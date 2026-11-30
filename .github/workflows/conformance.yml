@@ -1,10 +1,25 @@
 name: conformance
 
-# The data store conformance suite on the real Roblox service (docs/bench.md): a place holding the
-# cases is saved to a private test experience and run there by an Open Cloud Luau execution task.
-# It talks to Roblox, so it only runs on demand and when the suite or its runner changes on main.
+# What this repository runs on the real Roblox service, through Open Cloud, on a private test
+# experience:
+#
+#   real-datastore     the data store conformance suite (docs/bench.md): one Luau execution task
+#   real-immutability  the immutability study (docs/immutability.md, section 5.5): two tasks, one
+#                      after the other; on demand only, since it measures and decides nothing
+#
+# It talks to Roblox, so it only runs on demand and when the conformance suite or its runner changes
+# on main.
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Which suite to run
+        type: choice
+        default: datastore
+        options:
+          - datastore
+          - immutability
+          - all
   push:
     branches: [main]
     paths:
@@ -25,6 +40,7 @@ concurrency:
 
 jobs:
   real-datastore:
+    if: github.event_name != 'workflow_dispatch' || inputs.suite != 'immutability'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -73,5 +89,59 @@ jobs:
           path: |
             bench-out/conformance/results.json
             bench-out/conformance/results.md
+          if-no-files-found: warn
+          retention-days: 30
+
+  # After the other job, never beside it: both save a version of the same place. It runs whatever
+  # the other job did, and only when asked for.
+  real-immutability:
+    needs: real-datastore
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.suite != 'datastore' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
+        with:
+          version: v1.2.0
+          cache: true
+
+      # nothing is sent to Roblox when they fail
+      - name: Specs of the study and of the runner
+        run: |
+          lune run spec -- bench/immutability
+          lune run spec -- bench/cloud
+
+      # The same measures on this runner, for the Lune column of the report.
+      - name: The study in Lune
+        timeout-minutes: 8
+        run: lune run immutability
+
+      # Two tasks of at most 300 seconds each, one after the other. No data store is touched, so
+      # there is nothing to delete afterwards.
+      - name: The study on real servers
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        env:
+          ROBLOX_CI_API_KEY: ${{ secrets.ROBLOX_CI_API_KEY }}
+          ROBLOX_CI_UNIVERSE_ID: ${{ secrets.ROBLOX_CI_UNIVERSE_ID }}
+          ROBLOX_CI_PLACE_ID: ${{ secrets.ROBLOX_CI_PLACE_ID }}
+        run: lune run immutability -- cloud
+
+      # `lune run immutability -- report <downloaded folder>` turns these into the tables of
+      # docs/immutability.md.
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: immutability-results
+          path: |
+            bench-out/immutability/lune/results.json
+            bench-out/immutability/lune/results.md
+            bench-out/immutability/cloud/results.json
+            bench-out/immutability/cloud/results.md
           if-no-files-found: warn
           retention-days: 30
