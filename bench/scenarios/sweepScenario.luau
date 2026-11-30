@@ -47,6 +47,9 @@ local function sweepScenario(
         releases = 0,
         releasesMisreported = 0,
         threadErrors = 0,
+        maxWriteShare = 0,
+        maxServerWriteShare = 0,
+        throttled = 0,
         virtualSeconds = 0,
         steps = 0,
     }
@@ -99,6 +102,9 @@ local function sweepScenario(
         summary.releases += metrics.releases
         summary.releasesMisreported += metrics.releasesMisreported
         summary.threadErrors += metrics.threadErrors
+        summary.maxWriteShare = math.max(summary.maxWriteShare, metrics.writeShare)
+        summary.maxServerWriteShare = math.max(summary.maxServerWriteShare, metrics.serverWriteShare)
+        summary.throttled += metrics.throttled
         summary.virtualSeconds += result.seconds
         summary.steps += result.steps
     end

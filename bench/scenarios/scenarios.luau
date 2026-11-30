@@ -13,6 +13,7 @@ local failingMigration = require("./stories/failingMigration")
 local floodedInbox = require("./stories/floodedInbox")
 local frozenServer = require("./stories/frozenServer")
 local frozenServerBuffered = require("./stories/frozenServerBuffered")
+local fullServerRenewals = require("./stories/fullServerRenewals")
 local gameUpdate = require("./stories/gameUpdate")
 local giftThenCrash = require("./stories/giftThenCrash")
 local isolatedTester = require("./stories/isolatedTester")
@@ -73,6 +74,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     dataStoreOutage1Hour,
     failedRead,
     shutdownFiftyPlayers,
+    fullServerRenewals,
     ordinaryActionSpam,
     tradeSpam,
     unboundedList,

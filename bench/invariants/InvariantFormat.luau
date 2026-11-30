@@ -30,4 +30,7 @@ return table.freeze({
     SWITCH_BOUND_SECONDS = 60,
     -- How long a bug that creates value may go unseen by the audit (I3): a day.
     AUDIT_DELAY_SECONDS = 86400,
+    -- The most the renewals of a full server may take of the write budget of the experience
+    -- (E10): the share the library states, `SessionFormat.RENEW_BUDGET_SHARE`.
+    RENEW_BUDGET_SHARE = 0.35,
 })

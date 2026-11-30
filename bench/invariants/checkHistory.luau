@@ -11,6 +11,7 @@ local checkOwnerWrites = require("./checkOwnerWrites")
 local checkPlayersServed = require("./checkPlayersServed")
 local checkReceipts = require("./checkReceipts")
 local checkRefusedLoads = require("./checkRefusedLoads")
+local checkRenewalBudget = require("./checkRenewalBudget")
 local checkSavedOnKey = require("./checkSavedOnKey")
 local checkSchema = require("./checkSchema")
 local checkShutdown = require("./checkShutdown")
@@ -44,6 +45,7 @@ local CHECKS: { InvariantTypes.Check } = {
     checkTools,
     checkAudit,
     checkNaming,
+    checkRenewalBudget,
     measureDataLost,
     checkLossless,
     measureErroredWrites,
@@ -74,6 +76,9 @@ local function checkHistory(result: ScenarioTypes.RunResult): InvariantTypes.Rep
             releasesMisreported = 0,
             releases = 0,
             threadErrors = 0,
+            writeShare = 0,
+            serverWriteShare = 0,
+            throttled = 0,
         },
     }
     local facts = readFacts(result)

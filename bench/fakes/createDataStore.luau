@@ -44,9 +44,25 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         end
     end
 
-    local function takeExperience(op: string, cost: DataStoreTypes.Cost)
+    -- Takes the request from the budgets of the server. It waits in the queue of its call when
+    -- the server is over its rate, and fails with a throttle code when that queue is full.
+    local function takeServer(op: string, key: string, requestTypes: { string })
+        local problem: unknown = nil
+        local ok = xpcall(function()
+            context.budget.acquire(op, requestTypes)
+        end, function(raised: unknown)
+            problem = raised
+        end)
+        if not ok then
+            context.throttled(op, store, key, "server")
+            error(problem, 0)
+        end
+    end
+
+    local function takeExperience(op: string, key: string, cost: DataStoreTypes.Cost)
         local exhausted = context.experience.take(cost)
         if exhausted ~= nil then
+            context.throttled(op, store, key, "experience")
             error(`{op}: {exhausted} request was throttled by experience limits.`, 0)
         end
     end
@@ -136,8 +152,8 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         if entry ~= nil then
             return deepCopy(entry.value), entry.info
         end
-        context.budget.acquire("GetAsync", GET_BUDGET)
-        takeExperience("GetAsync", READ)
+        takeServer("GetAsync", key, GET_BUDGET)
+        takeExperience("GetAsync", key, READ)
         local half = faults.sampleLatency() / 2
         travelOut("GetAsync", key, half)
         local value, info, writes = backend.read(store, key)
@@ -158,8 +174,8 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         -- Serialised at the call: later changes to the caller's table do not reach the service.
         local sent = deepCopy(value)
         local metadata = if options then options:GetMetadata() else nil
-        context.budget.acquire("SetAsync", SET_BUDGET)
-        takeExperience("SetAsync", WRITE)
+        takeServer("SetAsync", key, SET_BUDGET)
+        takeExperience("SetAsync", key, WRITE)
         local half = faults.sampleLatency() / 2
         travelOut("SetAsync", key, half)
         local info = atService("SetAsync", key, half, function(): DataStoreTypes.KeyInfo
@@ -187,7 +203,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         if entry ~= nil then
             value, info, writes = deepCopy(entry.value), entry.info, entry.writes
         else
-            takeExperience("UpdateAsync", READ)
+            takeExperience("UpdateAsync", key, READ)
             travelOut("UpdateAsync", key, half)
             atTheService, travelled = true, true
         end
@@ -213,8 +229,8 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
             local sent = deepCopy(result)
             if not charged then
                 charged = true
-                context.budget.acquire("UpdateAsync", UPDATE_BUDGET)
-                takeExperience("UpdateAsync", WRITE)
+                takeServer("UpdateAsync", key, UPDATE_BUDGET)
+                takeExperience("UpdateAsync", key, WRITE)
             end
             if travelled then
                 scheduler.sleep(half, SimFormat.SERVICE_OWNER)
@@ -236,8 +252,8 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
 
     function self.RemoveAsync(_: DataStoreTypes.DataStore, key: string): (unknown, DataStoreTypes.KeyInfo?)
         checkKey(key)
-        context.budget.acquire("RemoveAsync", SET_BUDGET)
-        takeExperience("RemoveAsync", WRITE)
+        takeServer("RemoveAsync", key, SET_BUDGET)
+        takeExperience("RemoveAsync", key, WRITE)
         local half = faults.sampleLatency() / 2
         travelOut("RemoveAsync", key, half)
         local value, info = backend.remove(store, key, server)

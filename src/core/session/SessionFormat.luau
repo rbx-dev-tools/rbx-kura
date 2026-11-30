@@ -18,6 +18,11 @@ return table.freeze({
     -- The renewal is the periodic save (E3): this is also the most a crash loses, and the longest
     -- a holder takes to see a release request.
     RENEW_PERIOD_SECONDS = 10,
+    -- The most the renewals may take of the writes a player brings to the budget of the
+    -- experience, 20 a minute (requirements section 0, E10): `RENEW_PERIOD_SECONDS` is chosen so
+    -- that 60 / period stays under this share of them. The bench measures it on a full server
+    -- (scenario `fullServerRenewals`).
+    RENEW_BUDGET_SHARE = 0.35,
     -- Spreads the renewals of players who joined together: a period is shortened by up to this.
     RENEW_JITTER = 0.2,
     -- The holder stops letting value out this long before its lease ends.
