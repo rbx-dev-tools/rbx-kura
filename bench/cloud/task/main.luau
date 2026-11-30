@@ -1,0 +1,72 @@
+--!nocheck
+--!nolint
+-- The script of the Luau execution task: the one file of the suite that names Roblox APIs. It
+-- builds the engine of `bench/conformance/real/RealTypes.luau` from the real services and hands it
+-- to `runOnServer`, which is plain Luau. The runner puts `local OPTIONS = { ... }` in front of it.
+--
+-- It is not analysed: the bench is checked against the standard Luau platform, which knows none of
+-- the globals below. Keep it to one line per engine member, with no logic of its own.
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local runOnServer = require(ServerStorage.bench.conformance.real.runOnServer)
+
+local uncached = Instance.new("DataStoreGetOptions")
+uncached.UseCache = false
+
+local engine = {
+    getDataStore = function(name)
+        return DataStoreService:GetDataStore(name)
+    end,
+    getUncached = function(name, key)
+        return DataStoreService:GetDataStore(name):GetAsync(key, uncached)
+    end,
+    setWithMetadata = function(name, key, value, userIds, metadata)
+        local options = Instance.new("DataStoreSetOptions")
+        options:SetMetadata(metadata)
+        return DataStoreService:GetDataStore(name):SetAsync(key, value, userIds, options)
+    end,
+    listVersions = function(name, key)
+        local pages = DataStoreService:GetDataStore(name):ListVersionsAsync(key, Enum.SortDirection.Ascending)
+        local listed = {}
+        while true do
+            for _, item in pages:GetCurrentPage() do
+                table.insert(listed, { version = item.Version, createdMs = item.CreatedTime, deleted = item.IsDeleted })
+            end
+            if pages.IsFinished then
+                return listed
+            end
+            pages:AdvanceToNextPageAsync()
+        end
+    end,
+    getVersion = function(name, key, version)
+        return (DataStoreService:GetDataStore(name):GetVersionAsync(key, version))
+    end,
+    budget = function(requestType)
+        return DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType[requestType])
+    end,
+    spawn = function(fn)
+        task.spawn(fn)
+    end,
+    wait = function(seconds)
+        task.wait(seconds)
+    end,
+    clock = os.clock,
+    spin = function(seconds)
+        local stop = os.clock() + seconds
+        -- selene: allow(empty_loop)
+        while os.clock() < stop do
+        end
+    end,
+    nowMs = function()
+        return DateTime.now().UnixTimestampMillis
+    end,
+    encode = function(value)
+        return HttpService:JSONEncode(value)
+    end,
+    print = print,
+}
+
+-- selene: allow(undefined_variable)
+return runOnServer(engine, OPTIONS)

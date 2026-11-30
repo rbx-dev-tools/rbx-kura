@@ -1,0 +1,21 @@
+{
+  "name": "conformance",
+  "globIgnorePaths": ["**/*.spec.luau"],
+  "tree": {
+    "$className": "DataModel",
+    "ServerStorage": {
+      "bench": {
+        "$className": "Folder",
+        "conformance": {
+          "$path": "bench/conformance"
+        },
+        "fakes": {
+          "$path": "bench/fakes"
+        },
+        "spec": {
+          "$path": "bench/spec"
+        }
+      }
+    }
+  }
+}
