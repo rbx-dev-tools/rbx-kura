@@ -11,7 +11,7 @@ local TestingTypes = require("./TestingTypes")
 local deepCopy = require("../libraries/deepCopy")
 
 type Entry = { value: unknown, version: number, created: number, updated: number, userIds: { number } }
-type Timer = { at: number, order: number, run: () -> () }
+type Timer = { at: number, order: number, owner: string, run: () -> () }
 
 -- Unix time of second 0 of a world, so stamps look like dates.
 local EPOCH_SECONDS = 1_800_000_000
@@ -21,7 +21,10 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
     local order = 0
     local timers: { Timer } = {}
     local entries: { [string]: Entry } = {}
-    local failing: { [string]: TestingTypes.FailWhen } = {}
+    local failing: { [string]: { TestingTypes.FailWhen } } = {}
+    -- Servers that stopped for good, and servers whose threads are held until `thaw`.
+    local stopped: { [string]: boolean } = {}
+    local frozen: { [string]: boolean } = {}
     local closers: { [string]: { () -> () } } = {}
     local outage = false
     local warnings: { string }, failures: { string } = {}, {}
@@ -35,9 +38,9 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
         end
     end
 
-    local function later(seconds: number, run: () -> ()): Timer
+    local function later(owner: string, seconds: number, run: () -> ()): Timer
         order += 1
-        local timer: Timer = { at = now + math.max(seconds, 0), order = order, run = run }
+        local timer: Timer = { at = now + math.max(seconds, 0), order = order, owner = owner, run = run }
         table.insert(timers, timer)
         return timer
     end
@@ -62,8 +65,8 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
             error("502: API Services rejected request with error. HTTP 500 (Internal Server Error)", 0)
         end
         local name = op .. "/" .. key
-        local when = failing[name]
-        failing[name] = nil
+        local queue = failing[name]
+        local when = if queue then table.remove(queue, 1) else nil
         if when == "before" then
             error("502: API Services rejected request with error. HTTP 500 (Internal Server Error)", 0)
         end
@@ -134,7 +137,7 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
             tasks = {
                 spawn = start,
                 delay = function(seconds: number, fn: () -> ()): () -> ()
-                    local timer = later(seconds, fn)
+                    local timer = later(jobId, seconds, fn)
                     return function()
                         local index = table.find(timers, timer)
                         if index ~= nil then
@@ -145,7 +148,7 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
                 wait = function(seconds: number): number
                     local thread = coroutine.running()
                     local from = now
-                    later(seconds, function()
+                    later(jobId, seconds, function()
                         local ok, problem = coroutine.resume(thread)
                         if not ok then
                             table.insert(failures, debug.traceback(thread, tostring(problem)))
@@ -192,7 +195,7 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
                 local earlier = nextTimer == nil
                     or timer.at < nextTimer.at
                     or (timer.at == nextTimer.at and timer.order < nextTimer.order)
-                if timer.at <= target and earlier then
+                if timer.at <= target and earlier and not frozen[timer.owner] then
                     nextTimer = timer
                 end
             end
@@ -201,7 +204,9 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
             end
             table.remove(timers, table.find(timers, nextTimer))
             now = math.max(now, nextTimer.at)
-            start(nextTimer.run)
+            if not stopped[nextTimer.owner] then
+                start(nextTimer.run)
+            end
         end
         now = target
     end
@@ -217,7 +222,19 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
             write(storeName .. "/" .. key, value, nil)
         end,
         failNext = function(op: string, key: string, when: TestingTypes.FailWhen)
-            failing[op .. "/" .. key] = when
+            local name = op .. "/" .. key
+            local queue = failing[name] or {}
+            failing[name] = queue
+            table.insert(queue, when)
+        end,
+        stop = function(jobId: string)
+            stopped[jobId] = true
+        end,
+        freeze = function(jobId: string)
+            frozen[jobId] = true
+        end,
+        thaw = function(jobId: string)
+            frozen[jobId] = nil
         end,
         setOutage = function(down: boolean)
             outage = down
