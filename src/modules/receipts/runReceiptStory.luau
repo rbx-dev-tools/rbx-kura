@@ -78,6 +78,7 @@ local function runReceiptStory(seed: number, steps: number): { string }
             world.failNext("UpdateAsync", bench.keyOf(userId), "before")
         elseif when == "none" then
             -- The write goes through untouched.
+            return
         else
             exhaustiveMatch(when)
         end

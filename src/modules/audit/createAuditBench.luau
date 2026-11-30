@@ -59,14 +59,15 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
                 error("the collector answered 503")
             elseif how == "hang" then
                 coroutine.yield()
+                table.insert(landed, batch)
             elseif how == "slow" then
                 ports.tasks.wait(seconds)
+                table.insert(landed, batch)
             elseif how == "ok" then
-                -- The collector answers at once.
+                table.insert(landed, batch)
             else
                 exhaustiveMatch(how)
             end
-            table.insert(landed, batch)
         end,
     }, config)
 
