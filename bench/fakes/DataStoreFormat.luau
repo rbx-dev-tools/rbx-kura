@@ -47,8 +47,18 @@ return table.freeze({
     ERROR_VALUE_TOO_LARGE = "105: Serialized value exceeds the size limit of a key",
     ERROR_KEY_NAME = "102: Key name is empty or exceeds the 50 character limit",
     ERROR_CANNOT_STORE = "104: Cannot store this value in a data store",
-    -- How the service writes a buffer in the JSON it keeps: an object around its bytes in base64.
-    -- Pinned by the conformance case `storesBuffers`.
+    -- How HttpService:JSONEncode writes a buffer, and so how a data store keeps it (docs/values.md):
+    -- an object around its bytes, in base64, or compressed by zstd and then in base64 under the key
+    -- `zbase64`. Both forms come from Roblox's own output (forum samples, then the conformance case
+    -- `storesBuffers`).
     BUFFER_JSON_PREFIX = '{"m":null,"t":"buffer","base64":"',
+    BUFFER_ZJSON_PREFIX = '{"m":null,"t":"buffer","zbase64":"',
     BUFFER_JSON_SUFFIX = '"}',
+    -- The zstd level the fakes compress a buffer with. NOT MEASURED YET: blocks of small inputs are
+    -- the same at every level from 1 to 9, which is all the forum samples show. The case
+    -- `storesBuffers` compares Roblox's frames with every level of EncodingService and reports the
+    -- one that matches; put it here.
+    ZSTD_LEVEL = 3,
+    -- The first four bytes of a zstd frame.
+    ZSTD_MAGIC = "\x28\xB5\x2F\xFD",
 })

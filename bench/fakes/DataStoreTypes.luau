@@ -152,4 +152,16 @@ export type Faults = {
     failNext: (op: string, key: string, when: FailWhen) -> (),
 }
 
+-- The header of a zstd frame (readFrameHeader).
+export type FrameHeader = {
+    -- Bytes from the magic number to the first block.
+    length: number,
+    -- The frame header descriptor byte.
+    descriptor: number,
+    singleSegment: boolean,
+    checksum: boolean,
+    -- The size of the content, when the frame declares it.
+    contentSize: number?,
+}
+
 return nil

@@ -13,7 +13,7 @@ local SimFormat = require("../sim/SimFormat")
 local SimTypes = require("../sim/SimTypes")
 local createKeyInfo = require("./createKeyInfo")
 local deepCopy = require("./deepCopy")
-local stableEncode = require("./stableEncode")
+local encodeRobloxJson = require("./encodeRobloxJson")
 
 type Record = {
     value: unknown,
@@ -75,7 +75,8 @@ local function createBackend(
         op: string,
         metadata: { [string]: unknown }?
     ): DataStoreTypes.KeyInfo
-        local bytes = #stableEncode(value)
+        -- The size Roblox counts: the value as HttpService:JSONEncode writes it (docs/values.md).
+        local bytes = #encodeRobloxJson(value)
         if bytes > limits.valueBytes then
             error(DataStoreFormat.ERROR_VALUE_TOO_LARGE, 0)
         end
@@ -88,7 +89,7 @@ local function createBackend(
         end
         local record = records[key]
         if record == nil then
-            record = {
+            local created: Record = {
                 value = nil,
                 writes = 0,
                 createdMs = nowMs,
@@ -100,7 +101,8 @@ local function createBackend(
                 metadata = {},
                 backups = {},
             }
-            records[key] = record
+            record = created
+            records[key] = created
         end
         if record.versionHour ~= hour then
             if record.value ~= nil then
