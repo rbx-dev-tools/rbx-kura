@@ -44,8 +44,8 @@ type Held = {
     lastSaved: GameTypes.GameData?,
 }
 
--- `freezeValues` is the option of the core: off here by default, as in production (the bench is
--- not Studio); on, every value handed out is deep-frozen (docs/values.md measures what it costs).
+-- `freezeValues` is the option of the core: nil keeps its default, which freezes every value
+-- handed out; false turns it off (docs/values.md compares the two).
 local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Adapter
     local naming: NamingTypes.Context = { game = GAME, environment = "test", dataVersion = DATA_VERSION }
     local store = buildName(naming, NamingFormat.PLAYER_KIND, nil, false).store

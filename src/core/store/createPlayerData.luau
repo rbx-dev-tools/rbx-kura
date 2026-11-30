@@ -57,7 +57,9 @@ local function createPlayerData(
         freshReadBeforeWrite = if config.freshReadBeforeWrite ~= nil
             then config.freshReadBeforeWrite
             else SessionFormat.FRESH_READ_BEFORE_WRITE,
-        freezeValues = if config.freezeValues ~= nil then config.freezeValues else isStudio,
+        -- On everywhere by default: it costs under 2% of the check every edit already pays
+        -- (docs/values.md), and a change in place would otherwise escape the totals of A3.
+        freezeValues = if config.freezeValues ~= nil then config.freezeValues else true,
         strictUpdates = if config.strictUpdates ~= nil then config.strictUpdates else isStudio,
         collectors = {},
         listeners = {},
