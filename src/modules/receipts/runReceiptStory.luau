@@ -11,13 +11,16 @@
 --
 -- Returns the breaches, each with the step it was seen at. The same seed gives the same story.
 local ReceiptTypes = require("./ReceiptTypes")
+local TestingTypes = require("../../testing/TestingTypes")
 local createReceiptBench = require("./createReceiptBench")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 
 local PRODUCT = 501
 local COINS = 100
 local PLAYERS = { 1234567890, 2345678901, 3456789012 }
 -- What the next write of the buyer's key does: nothing special, lands and raises, or fails.
-local FAULTS: { string } = { "", "", "", "", "", "after", "after", "before", "before" }
+local FAULTS: { TestingTypes.StoryFault } =
+    { "none", "none", "none", "none", "none", "after", "after", "before", "before" }
 
 local function runReceiptStory(seed: number, steps: number): { string }
     -- Park and Miller's generator: every product stays far below 2^53.
@@ -76,11 +79,15 @@ local function runReceiptStory(seed: number, steps: number): { string }
     end
 
     local function fault(userId: number)
-        local when = FAULTS[pick(#FAULTS)]
+        local when: TestingTypes.StoryFault = FAULTS[pick(#FAULTS)]
         if when == "after" then
             world.failNext("UpdateAsync", bench.keyOf(userId), "after")
         elseif when == "before" then
             world.failNext("UpdateAsync", bench.keyOf(userId), "before")
+        elseif when == "none" then
+            -- The write goes through untouched.
+        else
+            exhaustiveMatch(when)
         end
     end
 

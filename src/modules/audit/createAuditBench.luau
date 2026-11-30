@@ -7,6 +7,7 @@ local createAudit = require("./createAudit")
 local createManualPorts = require("../createManualPorts")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayerData = require("../../core/store/createPlayerData")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local watchPlugins = require("../../testing/watchPlugins")
 
 -- How the sink answers: at once, after `seconds`, by raising, or never.
@@ -65,13 +66,17 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
     }, {
         send = function(batch: AuditTypes.Batch)
             table.insert(received, batch)
-            local how, seconds = mode, latency
+            local how: Mode, seconds = mode, latency
             if how == "raise" then
                 error("the collector answered 503")
             elseif how == "hang" then
                 coroutine.yield()
             elseif how == "slow" then
                 ports.tasks.wait(seconds)
+            elseif how == "ok" then
+                -- The collector answers at once.
+            else
+                exhaustiveMatch(how)
             end
             table.insert(landed, batch)
         end,

@@ -4,6 +4,9 @@ local ServiceTypes = require("../core/services/ServiceTypes")
 
 export type FailWhen = "before" | "after"
 
+-- What a seeded story does to the next write of a key: nothing special, or one of the faults above.
+export type StoryFault = FailWhen | "none"
+
 -- One simulated experience: data stores every server shares, and one clock.
 export type MemoryWorld = {
     -- The services of one more server, with its own job id.

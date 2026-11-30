@@ -16,6 +16,7 @@ local classifyError = require("./classifyError")
 local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
 local endSession = require("./endSession")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
 local readFresh = require("./readFresh")
@@ -66,6 +67,8 @@ local function send(
         return { seen = nil, committed = false, outcome = classifyError(answer.message) }
     elseif answer.status == "timeout" then
         return { seen = nil, committed = false, outcome = "Unknown" }
+    elseif answer.status ~= "returned" then
+        return exhaustiveMatch(answer.status)
     end
     local seen = last.seen
     if seen == nil then
