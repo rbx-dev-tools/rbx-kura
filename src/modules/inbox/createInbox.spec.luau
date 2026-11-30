@@ -1,3 +1,4 @@
+local InboxTypes = require("./InboxTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local StandinFormat = require("../../../bench/standin/StandinFormat")
 local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
@@ -109,6 +110,8 @@ return function(spec: SpecTypes.Spec)
             expect.equal(a.standin.exitsOpen(1001), false, "and value is frozen meanwhile")
             local frozen = stage.gift(a, 1001, 1002, 5)
             expect.equal(frozen and frozen.result(), { ok = false, reason = "Frozen" })
+            local note = stage.letter(a, 1001, 1002)
+            expect.equal(note and note.result(), { ok = false, reason = "Frozen" }, "a message too: it crosses a key")
             heal()
             stage.sleep(25)
             expect.equal(gift.status(), "done")
@@ -226,6 +229,56 @@ return function(spec: SpecTypes.Spec)
             stage.sleep(5)
             expect.truthy(opened, "acquire, apply the inbox, release")
             expect.equal(balance(a, 1001), 85)
+        end)
+    end)
+
+    spec.test("a pair stays in order when its first entry is refused for now by a target held here", function(expect)
+        runOnStage(13, function(stage)
+            local a = stage.node("A")
+            start(stage, a, a)
+            -- The target's slice is busy, as under a transaction: its credits wait.
+            local apply = a.standin.host.apply
+            local busy = true
+            a.standin.host.apply = function(session, operation, args, counterpart): InboxTypes.Applied
+                if busy and session.record == "player/u1002" then
+                    return { ok = false, reason = "Busy", deltas = {}, uniquesIn = {}, uniquesOut = {} }
+                end
+                return apply(session, operation, args, counterpart)
+            end
+            stage.letter(a, 1001, 1002)
+            stage.gift(a, 1001, 1002, 30)
+            stage.letter(a, 1001, 1002)
+            stage.sleep(25)
+            local waiting = findStored(stage.world, "player/u1002")
+            assert(waiting ~= nil, "no waiting")
+            expect.equal(waiting.inbox, {}, "no later entry went to the key past the first")
+            expect.equal(waiting.applied, {}, "and nothing was applied or parked")
+            expect.equal(waiting.parked, {})
+            busy = false
+            stage.sleep(25)
+            expect.equal(balance(a, 1002), 30)
+            local letters = shaped(MAIL, a.standin.read(1002, "mail")).letters
+            expect.equal(letters, { "player/u1001:1", "player/u1001:2" }, "in the order sent")
+            expect.equal(a.inbox.outgoing(1001), {})
+        end)
+    end)
+
+    spec.test("a loaded outbox is delivered at once, not at the next save of its new owner", function(expect)
+        runOnStage(14, function(stage)
+            local a, b = stage.node("A"), stage.node("B")
+            start(stage, a, nil)
+            local heal = stage.world.faults.add({ kind = "error", op = "UpdateAsync", key = "u1002" })
+            stage.gift(a, 1001, 1002, 30)
+            stage.sleep(3)
+            stage.leave(a, 1001)
+            stage.sleep(3)
+            heal()
+            expect.equal(findStored(stage.world, "player/u1002"), nil, "never deposited")
+            stage.join(b, 1001)
+            expect.truthy(stage.joined(b, 1001, 30), "the source loads elsewhere")
+            stage.sleep(2)
+            local target = findStored(stage.world, "player/u1002")
+            expect.truthy(target ~= nil and target.inbox["player/u1001#1"] ~= nil, "delivered by the load")
         end)
     end)
 
