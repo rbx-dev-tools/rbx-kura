@@ -38,14 +38,18 @@ local function settleSave(
         state.savedApplied[session.sessionId] = inKey
 
         local carried: { [unknown]: unknown } = asTable(save.memory[InboxFormat.ZONE_OUTBOX]) or {}
-        if next(carried) ~= nil then
-            local source = sourceOf(state, session)
-            for key in carried do
-                if type(key) == "string" then
-                    source.durable[key] = true
-                end
+        -- An entry of the snapshot that was acknowledged while the save was in flight is gone
+        -- from memory: only those still there are waiting to leave.
+        local waiting: { [unknown]: unknown } = asTable(host.zone(session, InboxFormat.ZONE_OUTBOX)) or {}
+        local leaving = false
+        for key in carried do
+            if type(key) == "string" and waiting[key] ~= nil then
+                sourceOf(state, session).durable[key] = true
+                leaving = true
             end
-            deliverOutbox(state, source)
+        end
+        if leaving then
+            deliverOutbox(state, sourceOf(state, session))
         end
         raiseCounters(state, session, InboxFormat.ZONE_SENT, seen[InboxFormat.ZONE_SENT])
         raiseCounters(state, session, InboxFormat.ZONE_APPLIED, seen[InboxFormat.ZONE_APPLIED])
