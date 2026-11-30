@@ -195,3 +195,23 @@
   background: var(--brand-soft);
   color: inherit;
 }
+
+/* Buttons. Material draws `.md-button` in the primary colour, which here is the page colour of
+ * the header (white in light mode, near black in dark mode), so a button was invisible on the
+ * page. They take the accent instead, filled for the primary button and outlined for the rest. */
+.md-typeset .md-button {
+  color: var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
+}
+.md-typeset .md-button--primary {
+  color: #ffffff;
+  background-color: var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
+}
+.md-typeset .md-button:focus,
+.md-typeset .md-button:hover {
+  color: #ffffff;
+  background-color: var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
+  filter: brightness(1.1);
+}
