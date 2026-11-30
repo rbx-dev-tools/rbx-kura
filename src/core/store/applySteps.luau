@@ -58,7 +58,7 @@ local function applySteps(
         if not outcome.applied then
             return refuse("Refused", outcome.result), results, applied
         end
-        local reason, detail = checkSlice(entry, outcome.data)
+        local reason, detail = checkSlice(entry, outcome.data, context.validateEveryWrite)
         if reason ~= nil then
             return refuse(reason, detail), results, applied
         end

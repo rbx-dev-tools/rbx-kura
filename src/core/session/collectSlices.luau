@@ -15,7 +15,7 @@ local function collectSlices(context: SessionTypes.Context, session: SessionType
                 if not ok then
                     context.raise(`beforeSave of slice "{key}": {tostring(collected)}`)
                 elseif collected ~= nil then
-                    local reason, detail = checkSlice(context.slices.slices[key], collected)
+                    local reason, detail = checkSlice(context.slices.slices[key], collected, context.validateEveryWrite)
                     if reason ~= nil then
                         context.services.report.count("collect.refused", 1)
                         context.services.report.warn(`beforeSave of slice "{key}" refused ({reason}): {detail or ""}`)

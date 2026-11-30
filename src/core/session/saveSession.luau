@@ -133,6 +133,7 @@ local function saveSession(
             revision = revision,
             slices = slices,
             migrations = session.migrations,
+            removed = session.removed,
             release = release,
             releaseRevisions = session.releaseRevisions,
             savedRevision = session.savedRevision,

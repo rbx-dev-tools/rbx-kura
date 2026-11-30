@@ -68,6 +68,12 @@ local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?
     local seen = saw("Saved", true, stored, record.zones)
     -- The stored data, with each slice this build declares replaced. Unknown slices stay (S1).
     local data = table.clone(record.data)
+    -- A slice a record migration moved elsewhere leaves the key in the write that stores where
+    -- it went (S6).
+    local removed: { string } = input.removed or {}
+    for _, key in removed do
+        data[key] = nil
+    end
     for key, slice in input.slices do
         data[key] = slice
     end

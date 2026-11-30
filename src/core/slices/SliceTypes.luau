@@ -34,6 +34,9 @@ export type Registry = {
     slices: { [string]: Entry },
     -- The keys in the order the slices were declared: loads and saves walk them in that order.
     order: { string },
+    -- The migrations that move data between slices (S6), in the order they were declared. Absent
+    -- until the first is declared.
+    recordMigrations: { PlayerDataTypes.RecordMigration }?,
 }
 
 -- Why a load refuses a record it read: written by a newer format, a migration that threw, or a
@@ -50,6 +53,9 @@ export type Prepared = {
     data: { [string]: unknown },
     -- "<slice key>/<migration name>" of the migrations this load ran, for the next save to list.
     migrations: { string },
+    -- The keys of slices a record migration of this load moved elsewhere: the next save removes
+    -- them from the key (S6).
+    removed: { string }?,
 }
 
 -- What the declared totals and uniques give for one value of a slice.

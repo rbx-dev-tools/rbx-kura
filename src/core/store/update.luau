@@ -33,7 +33,7 @@ local function update(
     if new == nil then
         return refuse("Refused")
     end
-    local reason, detail = checkSlice(entry, new)
+    local reason, detail = checkSlice(entry, new, context.validateEveryWrite)
     if reason ~= nil then
         return refuse(reason, detail)
     end

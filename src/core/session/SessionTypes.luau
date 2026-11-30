@@ -49,6 +49,8 @@ export type Session = {
     data: { [string]: unknown },
     -- Migrations the load ran, which the saves list in the record.
     migrations: { string },
+    -- Keys a record migration of the load moved elsewhere, which the saves remove from the key.
+    removed: { string }?,
     -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the
     -- load, then as the plug-ins replace them. A zone is replaced as a whole, never changed in
     -- place, so a shallow copy of this table is the snapshot of a save.
@@ -122,6 +124,8 @@ export type Context = {
     freshReadBeforeWrite: boolean,
     freezeValues: boolean,
     strictUpdates: boolean,
+    -- Encodes and validates the stored form of a slice after every edit (I6, design 20.4).
+    validateEveryWrite: boolean,
     collectors: { [string]: { Collector } },
     listeners: { [string]: { Listener } },
     binders: { Binder },
@@ -166,6 +170,8 @@ export type SaveInput = {
     slices: { [string]: unknown },
     -- Migrations the load ran, to list in the record.
     migrations: { string },
+    -- Keys to remove from the key: slices a record migration of the load moved elsewhere (S6).
+    removed: { string }?,
     -- Whether this save releases the record: saving and releasing are one write (P4).
     release: boolean,
     -- The revisions of the releases this session sent, this one included.

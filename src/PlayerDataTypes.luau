@@ -34,7 +34,36 @@ export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
 
 -- A migration of one slice, named once and for all. `down` is the way back that the two-step
 -- activation of requirement S3 needs; version 1 of the core applies every migration at once.
-export type Migration = { name: string, up: (old: unknown) -> unknown, down: ((new: unknown) -> unknown)? }
+-- `validate` checks the output of `up` before the next step runs (S5): a step with none is checked
+-- by the next one that has one, and the last by the slice's own `validate`.
+export type Migration = {
+    name: string,
+    up: (old: unknown) -> unknown,
+    down: ((new: unknown) -> unknown)?,
+    validate: ((value: unknown) -> boolean)?,
+}
+
+-- A migration of the record that moves data between slices (requirement S6, design 24.2): a
+-- rename, a merge, a split. It runs on the stored form of the slices, before their codecs and
+-- before the migrations of each slice, and its result is adopted with them or not at all.
+export type RecordMigration = {
+    -- Unique in the game, and never the name of a migration of a slice it touches.
+    name: string,
+    -- The keys of the slices it reads, and of those it writes. A slice it reads and does not write
+    -- is removed from the key by the save that stores the result. Every slice it writes is declared.
+    reads: { string },
+    writes: { string },
+    -- Pure. Given the stored form of the slices it reads (nil for one the record does not hold),
+    -- returns the stored form of the slices it writes, by key.
+    up: (slices: { [string]: unknown }) -> { [string]: unknown },
+    down: ((slices: { [string]: unknown }) -> { [string]: unknown })?,
+    -- The quantities that are value, by name: each function is given the slices it touches, by
+    -- key, before the migration and after it, and must count the same value in both shapes.
+    -- Required when a slice it writes declares totals.
+    totals: { [string]: (slices: { [string]: unknown }) -> number }?,
+    -- The totals it may lower, by name. Any other total that changes refuses the load.
+    loses: { [string]: boolean }?,
+}
 
 -- Two pure functions with no Roblox API, so the same file decodes the slice in a Lune tool (S4).
 export type Codec<T> = { encode: (value: T) -> unknown, decode: (stored: unknown) -> T }
@@ -120,6 +149,10 @@ export type Config = {
     -- Refuses with an error a plain update that lowers a declared total (A3). On in Studio by
     -- default; elsewhere the update is applied and counted.
     strictUpdates: boolean?,
+    -- Encodes each slice and validates its stored form after every edit, not only at the save
+    -- (I6, design 20.4), so a codec that writes a form a data store refuses is found at the edit
+    -- that caused it. Off by default; always on in Studio, where false is ignored with a warning.
+    validateEveryWrite: boolean?,
 }
 
 export type PlayerDataSignals = {
@@ -140,6 +173,8 @@ export type PlayerDataSignals = {
 export type PlayerData = {
     slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
     operation: <T, A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R>,
+    -- Declares a migration that moves data between slices (S6), after the slices it writes.
+    recordMigration: (definition: RecordMigration) -> (),
 
     -- Nil when no session is held. Never yields.
     read: <T>(id: Id, slice: Slice<T>) -> T?,

@@ -118,6 +118,7 @@ local function acquireRecord(
             session.epoch = seen.epoch
             session.data = prepared.data
             session.migrations = prepared.migrations
+            session.removed = prepared.removed
             -- A copy of the table, not of the zones: a zone is replaced, never changed in place.
             session.zones = table.clone(seen.zones or {})
             if committed then

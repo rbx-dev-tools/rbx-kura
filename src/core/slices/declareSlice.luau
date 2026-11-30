@@ -24,6 +24,15 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         end
         names[migration.name] = true
     end
+    -- A record migration lists its name under every slice it touches: a migration of the slice
+    -- with the same name would be taken for it.
+    local moves: { PlayerDataTypes.RecordMigration } = registry.recordMigrations or {}
+    for _, moved in moves do
+        local touches = table.find(moved.reads, key) ~= nil or table.find(moved.writes, key) ~= nil
+        if touches and names[moved.name] then
+            error(`the migration "{moved.name}" of slice "{key}" has the name of a record migration`, 0)
+        end
+    end
     local codec = definition.codec
     local entry: SliceTypes.Entry = {
         key = key,
@@ -37,9 +46,9 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         decode = if codec then codec.decode else nil,
         maxBytes = definition.maxBytes or SliceFormat.SLICE_MAX_BYTES,
     }
-    local reason, detail = checkSlice(entry, entry.default)
+    local reason, detail = checkSlice(entry, entry.default, true)
     if reason == nil and entry.studio ~= nil then
-        reason, detail = checkSlice(entry, entry.studio)
+        reason, detail = checkSlice(entry, entry.studio, true)
     end
     if reason ~= nil then
         error(`a default of slice "{key}" is refused ({reason}): {detail or ""}`, 0)

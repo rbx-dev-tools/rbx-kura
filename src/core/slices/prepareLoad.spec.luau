@@ -1,10 +1,26 @@
 -- What a load makes of a stored record (design 10): filling, migrations, refusals.
 local RecordTypes = require("../record/RecordTypes")
+local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
 local declareSlice = require("./declareSlice")
 local prepareLoad = require("./prepareLoad")
+
+-- The kinds of invalid UTF-8 the conformance suite writes on the real service (requirements,
+-- section 0): `JSONDecode` keeps such bytes, so a stored record can hold them.
+local INVALID_UTF8 = {
+    { name = "lone continuation byte", bytes = "\x80" },
+    { name = "truncated 2-byte sequence", bytes = "\xC3" },
+    { name = "truncated 3-byte sequence", bytes = "\xE2\x82" },
+    { name = "overlong slash in 2 bytes", bytes = "\xC0\xAF" },
+    { name = "overlong slash in 3 bytes", bytes = "\xE0\x80\xAF" },
+    { name = "encoded surrogate D800", bytes = "\xED\xA0\x80" },
+    { name = "encoded surrogate DFFF", bytes = "\xED\xBF\xBF" },
+    { name = "code point above U+10FFFF", bytes = "\xF4\x90\x80\x80" },
+    { name = "5-byte form", bytes = "\xF8\x88\x80\x80\x80" },
+    { name = "byte FF", bytes = "\xFF" },
+}
 
 local function recordWith(data: { [string]: unknown }, migrations: { string }): RecordTypes.Record
     return {
@@ -86,5 +102,99 @@ return function(spec: SpecTypes.Spec)
         expect.equal(prepared.reason, "Corrupt")
         local kept = asTable(stored.data.coins)
         expect.equal(if kept then kept.balance else nil, "many")
+    end)
+
+    spec.test("each kind of invalid UTF-8 in a stored record refuses the load: Corrupt, slice named", function(expect)
+        for _, kind in INVALID_UTF8 do
+            local stored = recordWith({ coins = { balance = 5 }, settings = { name = `a{kind.bytes}z` } }, {})
+            local prepared = prepareLoad(registry(false), stored, false)
+            expect.equal(prepared.reason, "Corrupt", kind.name)
+            local detail = prepared.detail or ""
+            expect.truthy(string.find(detail, 'slice "settings"', 1, true) ~= nil, kind.name)
+            expect.truthy(string.find(detail, "name: a string that is not valid UTF-8", 1, true) ~= nil, kind.name)
+        end
+    end)
+
+    spec.test("each refused shape in a stored record refuses the load before any codec runs", function(expect)
+        local decoded = 0
+        local slices: SliceTypes.Registry = { slices = {}, order = {} }
+        declareSlice(slices, {
+            key = "bag",
+            default = { items = {} },
+            codec = {
+                encode = function(value: unknown): unknown
+                    return value
+                end,
+                decode = function(stored: unknown): unknown
+                    decoded += 1
+                    return stored
+                end,
+            },
+        })
+        local deep: unknown = true
+        for _ = 1, SliceFormat.MAX_DEPTH + 1 do
+            deep = { inner = deep }
+        end
+        local shapes: { { name: string, value: unknown, says: string } } = {
+            { name = "holes", value = { items = { [1] = "a", [3] = "c" } }, says = "items: an array with holes" },
+            { name = "mixed keys", value = { items = { "a", name = "b" } }, says = "items: a table that mixes" },
+            { name = "a key not UTF-8", value = { items = { ["\xFF"] = true } }, says = "items: a key that is not" },
+            { name = "too deep", value = { items = deep }, says = "nested deeper than" },
+        }
+        for _, shape in shapes do
+            local prepared = prepareLoad(slices, recordWith({ bag = shape.value }, {}), false)
+            expect.equal(prepared.reason, "Corrupt", shape.name)
+            expect.truthy(string.find(prepared.detail or "", shape.says, 1, true) ~= nil, shape.name)
+        end
+        expect.equal(decoded, 0, "the codec never saw a refused form")
+    end)
+
+    spec.test("a decoded value a data store would refuse is caught after the codec", function(expect)
+        local slices: SliceTypes.Registry = { slices = {}, order = {} }
+        declareSlice(slices, {
+            key = "name",
+            default = { text = "" },
+            validate = function(): boolean
+                return true
+            end,
+            codec = {
+                encode = function(value: unknown): unknown
+                    return value
+                end,
+                -- A codec that turns stored bytes into a string the next save could not write.
+                decode = function(stored: unknown): unknown
+                    local fields = asTable(stored)
+                    return { text = (if fields then tostring(fields.hex) else "") .. "\xC3" }
+                end,
+            },
+        })
+        local prepared = prepareLoad(slices, recordWith({ name = { hex = "41" } }, {}), false)
+        expect.equal(prepared.reason, "Corrupt")
+        expect.truthy(
+            string.find(prepared.detail or "", "once decoded, a string that is not valid UTF-8", 1, true) ~= nil
+        )
+    end)
+
+    spec.test("the validator of the slice checks the last step: MigrationFailed, the step named", function(expect)
+        local slices: SliceTypes.Registry = { slices = {}, order = {} }
+        declareSlice(slices, {
+            key = "coins",
+            default = { balance = 0 },
+            migrations = {
+                {
+                    name = "to-table",
+                    up = function(old: unknown): unknown
+                        return { balance = tostring(old) }
+                    end,
+                },
+            },
+        })
+        local stored = recordWith({ coins = 12 }, {})
+        local prepared = prepareLoad(slices, stored, false)
+        expect.equal(prepared.reason, "MigrationFailed")
+        expect.truthy(
+            string.find(prepared.detail or "", 'what the migration "coins/to-table" produced', 1, true) ~= nil
+        )
+        expect.equal(stored.data.coins, 12, "the record is untouched")
     end)
 end

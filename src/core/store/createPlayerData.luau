@@ -20,6 +20,7 @@ local closeSessions = require("../session/closeSessions")
 local createHost = require("./createHost")
 local createSignals = require("./createSignals")
 local declareOperation = require("../operations/declareOperation")
+local declareRecordMigration = require("../slices/declareRecordMigration")
 local declareSlice = require("../slices/declareSlice")
 local exitRefusal = require("../session/exitRefusal")
 local loadSession = require("../session/loadSession")
@@ -64,11 +65,16 @@ local function createPlayerData(
             else SessionFormat.FRESH_READ_BEFORE_WRITE,
         freezeValues = if config.freezeValues ~= nil then config.freezeValues else isStudio,
         strictUpdates = if config.strictUpdates ~= nil then config.strictUpdates else isStudio,
+        -- Forced on in Studio (C4): turning it off there is ignored, with the warning below.
+        validateEveryWrite = isStudio or config.validateEveryWrite == true,
         collectors = {},
         listeners = {},
         binders = {},
         raise = services.report.fail,
     }
+    if isStudio and config.validateEveryWrite == false then
+        services.report.warn("validateEveryWrite stays on in Studio: the option is ignored there")
+    end
     services.server.bindToClose(function()
         closeSessions(context)
     end)
@@ -100,6 +106,10 @@ local function createPlayerData(
         local entry = declareOperation(context.operations, context.slices, erased)
         local handle: Operation<A, R> = { name = entry.name, slice = entry.slice }
         return handle
+    end
+
+    local function recordMigration(definition: PlayerDataTypes.RecordMigration)
+        declareRecordMigration(context.slices, definition)
     end
 
     local function read<T>(id: Id, handle: Slice<T>): T?
@@ -190,6 +200,7 @@ local function createPlayerData(
     return {
         slice = slice,
         operation = operation,
+        recordMigration = recordMigration,
         read = read,
         update = updateSlice,
         apply = apply,
