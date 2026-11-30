@@ -1,0 +1,245 @@
+-- What a role plays its scenarios on: one instance of the core over the wired ports of its
+-- server, the one slice of the run, the marks, and the calls that send an event with what the
+-- core answered. Every signal of the core becomes an event too, with the wall clock and the local
+-- clock of the moment it fired, and everything the core reports (a warning, a counter, a defect)
+-- goes the same way.
+local CoreRunFormat = require("./CoreRunFormat")
+local CoreRunTypes = require("./CoreRunTypes")
+local NamingTypes = require("../../src/core/naming/NamingTypes")
+local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local ServiceTypes = require("../../src/core/services/ServiceTypes")
+local buildName = require("../../src/core/naming/buildName")
+local createPlayerData = require("../../src/core/store/createPlayerData")
+local createSync = require("./createSync")
+local createWire = require("./createWire")
+local describeRecord = require("./describeRecord")
+
+type Id = CoreRunTypes.Id
+type Fields = CoreRunTypes.Fields
+type Heard = { name: string, id: Id, value: string }
+
+-- Between two looks at the signals heard so far.
+local SIGNAL_POLL_SECONDS = 0.1
+
+local function round(seconds: number): number
+    return math.floor(seconds * 1000 + 0.5) / 1000
+end
+
+local function createStage(
+    engine: CoreRunTypes.Engine,
+    options: CoreRunTypes.Options,
+    lines: { string }
+): CoreRunTypes.Stage
+    local services = engine.services
+    local clocks, tasks = services.clocks, services.tasks
+    local started = clocks.clock()
+    local sent = 0
+
+    local function emit(scenario: string, name: string, fields: Fields)
+        sent += 1
+        local event: CoreRunTypes.Event = {
+            kind = "event",
+            role = options.role,
+            scenario = scenario,
+            name = name,
+            n = sent,
+            at = engine.nowMs(),
+            t = round(clocks.clock() - started),
+            fields = fields,
+        }
+        local line = CoreRunFormat.RECORD_PREFIX .. engine.encode(event)
+        table.insert(lines, line)
+        engine.print(line)
+    end
+
+    local function cutText(message: string): string
+        return string.sub(message, 1, CoreRunFormat.MESSAGE_LENGTH)
+    end
+
+    -- The ports the core gets: those of the server, with its reports turned into events.
+    local reporting: ServiceTypes.Services = {
+        dataStores = services.dataStores,
+        clocks = clocks,
+        tasks = tasks,
+        server = services.server,
+        random = services.random,
+        report = {
+            warn = function(message: string)
+                emit(CoreRunFormat.RUN, "report.warn", { message = cutText(message) })
+            end,
+            fail = function(message: string)
+                emit(CoreRunFormat.RUN, "report.fail", { message = cutText(message) })
+            end,
+            count = function(name: string, amount: number)
+                emit(CoreRunFormat.RUN, "report.count", { name = name, amount = amount })
+            end,
+        },
+        players = services.players,
+        messaging = services.messaging,
+    }
+    local wire = createWire(reporting)
+    local playerData = createPlayerData(wire.services, {
+        game = CoreRunFormat.GAME,
+        dataVersion = CoreRunFormat.DATA_VERSION,
+        environment = "test",
+        testRun = options.runId,
+    })
+    local default: CoreRunTypes.Progress = { coins = 0, visits = {} }
+    local progress = playerData.slice({ key = CoreRunFormat.SLICE_KEY, default = default })
+
+    local naming: NamingTypes.Context = {
+        game = CoreRunFormat.GAME,
+        environment = "test",
+        dataVersion = CoreRunFormat.DATA_VERSION,
+        testRun = options.runId,
+    }
+    local sync = createSync(engine, buildName(naming, CoreRunFormat.SYNC_KIND, nil, false).store)
+
+    local scenarios: { [Id]: string } = { [CoreRunFormat.WORLD_ID] = "handoff" }
+    for scenario, userId in CoreRunFormat.PLAYERS do
+        scenarios[userId] = scenario
+    end
+    local function scenarioOf(id: Id): string
+        return scenarios[id] or CoreRunFormat.RUN
+    end
+    local function recordOf(id: Id): string
+        return if type(id) == "number" then "player" else "world"
+    end
+
+    local heard: { Heard } = {}
+    local function hear(name: string, id: Id, value: string, revision: number?)
+        table.insert(heard, { name = name, id = id, value = value })
+        emit(scenarioOf(id), `signal.{name}`, { record = recordOf(id), value = value, revision = revision })
+    end
+    local signals = playerData.signals
+    signals.loaded.connect(function(id: Id)
+        hear("loaded", id, "loaded", nil)
+    end)
+    signals.saved.connect(function(id: Id, outcome: PlayerDataTypes.SaveOutcome, revision: number)
+        hear("saved", id, outcome, revision)
+    end)
+    signals.saveResolved.connect(function(id: Id, revision: number, outcome: PlayerDataTypes.SaveOutcome)
+        hear("saveResolved", id, outcome, revision)
+    end)
+    signals.exitsChanged.connect(function(id: Id, open: boolean)
+        hear("exitsChanged", id, if open then "open" else "closed", nil)
+    end)
+    signals.sessionLost.connect(function(id: Id)
+        hear("sessionLost", id, "lost", nil)
+    end)
+    signals.released.connect(function(id: Id, how: string)
+        hear("released", id, how, nil)
+    end)
+
+    local function read(id: Id): CoreRunTypes.Progress?
+        return playerData.read(id, progress)
+    end
+
+    local function load(scenario: string, id: Id): PlayerDataTypes.Session?
+        local before = clocks.clock()
+        local result = playerData.loadAsync(id)
+        local seconds = round(clocks.clock() - before)
+        if not result.ok then
+            emit(scenario, "load", { record = recordOf(id), ok = false, reason = result.reason, seconds = seconds })
+            return nil
+        end
+        local data = read(id)
+        emit(scenario, "load", {
+            record = recordOf(id),
+            ok = true,
+            seconds = seconds,
+            coins = if data then data.coins else nil,
+            visits = if data then data.visits else nil,
+            exitsOpen = playerData.exitsOpen(id),
+        })
+        return result.value
+    end
+
+    local function save(scenario: string, id: Id): string
+        local before = clocks.clock()
+        local outcome = playerData.saveAsync(id)
+        emit(scenario, "save", {
+            record = recordOf(id),
+            outcome = outcome,
+            seconds = round(clocks.clock() - before),
+            exitsOpen = playerData.exitsOpen(id),
+        })
+        return outcome
+    end
+
+    local function release(scenario: string, session: PlayerDataTypes.Session): string
+        local before = clocks.clock()
+        local outcome = playerData.releaseAsync(session)
+        emit(
+            scenario,
+            "release",
+            { record = recordOf(session.id), outcome = outcome, seconds = round(clocks.clock() - before) }
+        )
+        return outcome
+    end
+
+    local function add(id: Id, coins: number, visit: string?): boolean
+        local result = playerData.update(id, progress, function(data: CoreRunTypes.Progress): CoreRunTypes.Progress?
+            local visits = table.clone(data.visits)
+            if visit ~= nil then
+                table.insert(visits, visit)
+            end
+            return { coins = data.coins + coins, visits = visits }
+        end)
+        return result.ok
+    end
+
+    local function snapshot(scenario: string, label: string, id: Id)
+        local name = playerData.nameOf(id)
+        -- Past the wire: the eye of the run is never cut off.
+        local ok, value, info = pcall(services.dataStores.getFresh, name.store, name.key)
+        local fields: Fields = if ok then describeRecord(value, info) else { present = false, readable = false }
+        fields.label = label
+        fields.record = recordOf(id)
+        fields.read = ok
+        emit(scenario, "snapshot", fields)
+    end
+
+    local function awaitSignal(name: string, id: Id, seconds: number, value: string?): boolean
+        local stop = clocks.clock() + seconds
+        while true do
+            for _, signal in heard do
+                if signal.name == name and signal.id == id and (value == nil or signal.value == value) then
+                    return true
+                end
+            end
+            if clocks.clock() >= stop then
+                return false
+            end
+            tasks.wait(SIGNAL_POLL_SECONDS)
+        end
+    end
+
+    return {
+        role = options.role,
+        engine = engine,
+        playerData = playerData,
+        progress = progress,
+        wire = wire,
+        sync = sync,
+        emit = emit,
+        elapsed = function(): number
+            return clocks.clock() - started
+        end,
+        left = function(): number
+            return CoreRunFormat.TASK_BUDGET_SECONDS - (clocks.clock() - started)
+        end,
+        wait = function(seconds: number)
+            tasks.wait(seconds)
+        end,
+        load = load,
+        save = save,
+        release = release,
+        add = add,
+        read = read,
+        snapshot = snapshot,
+        awaitSignal = awaitSignal,
+    }
+end
+
+return createStage
