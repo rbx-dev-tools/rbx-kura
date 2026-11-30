@@ -13,38 +13,12 @@ local createReceipts = require("./createReceipts")
 local readRecord = require("../../core/record/readRecord")
 local watchPlugins = require("../../testing/watchPlugins")
 
--- The data of the test record: coins, and how many times each purchase was granted.
-export type Wallet = { coins: number, grants: { [string]: number } }
-export type GrantArgs = { purchaseId: string, coins: number }
+type Wallet = TestingTypes.ReceiptWallet
+type GrantArgs = TestingTypes.ReceiptGrantArgs
 
-export type Server = {
-    job: string,
-    playerData: PlayerDataTypes.PlayerData,
-    receipts: ReceiptTypes.Receipts,
-    plugin: PlayerDataTypes.Plugin,
-    -- Adds coins and counts the grant of the purchase. Refuses an amount that is not positive.
-    grantCoins: PlayerDataTypes.Operation<GrantArgs, number>,
-    -- Loads a record, letting time pass until the load answers. True when it is held.
-    load: (id: number) -> boolean,
-    -- Saves and releases the record this server holds.
-    leave: (id: number) -> (),
-    -- While true, a write of this server waits after it was asked for, until `resume`.
-    hold: (holding: boolean) -> (),
-    -- Lets the oldest held write go.
-    resume: () -> (),
-    wallet: (id: number) -> Wallet?,
-    -- Saves of this server that ended, whatever they answered.
-    saves: () -> number,
-}
+type Server = TestingTypes.ReceiptBenchServer
 
-export type Bench = {
-    world: TestingTypes.MemoryWorld,
-    server: (job: string, config: ReceiptTypes.Config?) -> Server,
-    -- What the key of a player holds: the wallet and the receipts zone, nil when absent.
-    stored: (id: number) -> (Wallet?, unknown),
-    -- The key name of a player, for `world.failNext`.
-    keyOf: (id: number) -> string,
-}
+type Bench = TestingTypes.ReceiptBench
 
 local LOAD_SECONDS = 120
 

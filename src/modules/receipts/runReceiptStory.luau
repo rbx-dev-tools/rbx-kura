@@ -37,16 +37,16 @@ local function runReceiptStory(seed: number, steps: number): { string }
     local world = bench.world
     local breaches: { string } = {}
     local step = 0
-    local servers: { createReceiptBench.Server } = {}
+    local servers: { TestingTypes.ReceiptBenchServer } = {}
     local generation = 0
 
-    local function boot(): createReceiptBench.Server
+    local function boot(): TestingTypes.ReceiptBenchServer
         generation += 1
         local server = bench.server(`job{generation}`)
         server.receipts.handle(
             PRODUCT,
             server.grantCoins,
-            function(receipt: ReceiptTypes.ReceiptInfo): createReceiptBench.GrantArgs
+            function(receipt: ReceiptTypes.ReceiptInfo): TestingTypes.ReceiptGrantArgs
                 return { purchaseId = receipt.PurchaseId, coins = COINS }
             end
         )

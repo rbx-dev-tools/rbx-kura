@@ -3,6 +3,7 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ReceiptTypes = require("./ReceiptTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local TestingTypes = require("../../testing/TestingTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayerData = require("../../core/store/createPlayerData")
 local createReceiptBench = require("./createReceiptBench")
@@ -12,15 +13,15 @@ local USER = 1234567890
 local COINS = 501
 
 local function createServer(
-    bench: createReceiptBench.Bench,
+    bench: TestingTypes.ReceiptBench,
     job: string,
     config: ReceiptTypes.Config?
-): createReceiptBench.Server
+): TestingTypes.ReceiptBenchServer
     local server = bench.server(job, config)
     server.receipts.handle(
         COINS,
         server.grantCoins,
-        function(receipt: ReceiptTypes.ReceiptInfo): createReceiptBench.GrantArgs
+        function(receipt: ReceiptTypes.ReceiptInfo): TestingTypes.ReceiptGrantArgs
             return { purchaseId = receipt.PurchaseId, coins = 100 }
         end
     )
@@ -32,7 +33,7 @@ local function receiptOf(purchaseId: string, productId: number?): ReceiptTypes.R
 end
 
 -- How many times the key holds the grant of a purchase.
-local function granted(bench: createReceiptBench.Bench, purchaseId: string): number
+local function granted(bench: TestingTypes.ReceiptBench, purchaseId: string): number
     local wallet = bench.stored(USER)
     return if wallet ~= nil then wallet.grants[purchaseId] or 0 else 0
 end

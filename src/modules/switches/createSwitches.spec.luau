@@ -2,6 +2,7 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local SwitchFormat = require("./SwitchFormat")
 local SwitchTypes = require("./SwitchTypes")
+local TestingTypes = require("../../testing/TestingTypes")
 local createManualPorts = require("../createManualPorts")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayerData = require("../../core/store/createPlayerData")
@@ -15,7 +16,7 @@ local SESSION: PlayerDataTypes.Session = { id = 1234567890, sessionId = "job#1",
 -- The switches key, as the service holds it: what a tool wrote, how long a read takes and
 -- whether it fails. A read answers with the value the key held when it was sent.
 type Bench = {
-    ports: createManualPorts.ManualPorts,
+    ports: TestingTypes.ManualPorts,
     switches: SwitchTypes.Switches,
     plugin: PlayerDataTypes.Plugin,
     write: (value: unknown) -> (),

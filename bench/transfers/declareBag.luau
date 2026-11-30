@@ -10,7 +10,7 @@ local shaped = require("./shaped")
 type Bag = TransferGameTypes.Bag
 type ItemArgs = TransferGameTypes.ItemArgs
 
-export type Declared = { hand: InboxTypes.Transfer, items: DropTypes.Kind }
+type Declared = TransferTypes.BagTransfers
 
 local DEFAULT: Bag = { items = {}, minted = {}, gave = {}, got = {} }
 local ARGS: ItemArgs = { id = "" }

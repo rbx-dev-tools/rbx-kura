@@ -58,7 +58,7 @@ local function acquireRecord(
         elseif clocks.clock() - started.clock >= SessionFormat.LOAD_TIMEOUT_SECONDS then
             return "Timeout"
         end
-        local input: acquireTransform.Input = {
+        local input: SessionTypes.AcquireInput = {
             sessionId = session.sessionId,
             observed = if observation then observation.holder else nil,
             due = observation ~= nil and takeoverDue(observation, clocks),
@@ -79,7 +79,7 @@ local function acquireRecord(
         local committed = false
         local sentAt = readStamp(clocks)
         if record ~= nil then
-            local last: { seen: acquireTransform.Seen? } = {}
+            local last: { seen: SessionTypes.AcquireSeen? } = {}
             local function call(): boolean
                 local value = session.store:UpdateAsync(session.name.key, function(stored, info)
                     local new, saw = acquireTransform(input, stored)

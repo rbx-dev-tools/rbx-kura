@@ -1,15 +1,12 @@
 -- What the checker needs to know of the raw player data of a stored record, beyond its values:
 -- whether a build could read it, the slices in it that the test game does not declare, and the
 -- migrations a game that migrates by hand ran on it. An adapter calls it from `readStored`.
+local GameTypes = require("./GameTypes")
 local asTable = require("../../src/libraries/asTable")
 local createTemplate = require("./createTemplate")
 local validateGameData = require("./validateGameData")
 
-export type Inspection = {
-    corrupt: boolean,
-    unknown: { string },
-    migrations: { string },
-}
+type Inspection = GameTypes.Inspection
 
 local function inspectGameData(raw: unknown): Inspection
     local fields = asTable(raw)

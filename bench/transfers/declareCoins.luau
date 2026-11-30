@@ -9,7 +9,7 @@ local shaped = require("./shaped")
 type Coins = TransferGameTypes.Coins
 type GiftArgs = TransferGameTypes.GiftArgs
 
-export type Declared = { gift: InboxTypes.Transfer, bonus: InboxTypes.Transfer }
+type Declared = TransferTypes.CoinTransfers
 
 local DEFAULT: Coins = { balance = 0, minted = 0, sent = {}, received = {} }
 local ARGS: GiftArgs = { id = "", amount = 0 }

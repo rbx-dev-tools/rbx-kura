@@ -3,20 +3,15 @@
 -- kept as the key holds it less the entries memory lists as read in the zone `read`. It records
 -- what the core called it with.
 local PlayerDataTypes = require("../PlayerDataTypes")
+local TestingTypes = require("./TestingTypes")
 local asTable = require("../libraries/asTable")
 
 type Session = PlayerDataTypes.Session
 type SaveContext = PlayerDataTypes.SaveContext
 
-export type Saved = { outcome: PlayerDataTypes.SaveOutcome, mail: unknown, notes: unknown }
+type Saved = TestingTypes.NotesSaved
 
-export type NotesPlugin = {
-    -- Every `afterSave`, in order: the outcome, the zone `mail` the transform saw, and the zone
-    -- `notes` of the snapshot the save carried.
-    saves: { Saved },
-    -- The session ids `ended` was told of, in order.
-    ended: { string },
-}
+type NotesPlugin = TestingTypes.NotesPlugin
 
 local function createNotesPlugin(
     playerData: PlayerDataTypes.PlayerData,

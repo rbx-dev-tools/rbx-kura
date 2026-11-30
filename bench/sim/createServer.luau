@@ -2,7 +2,6 @@
 -- globals library code runs with, and what can happen to it (crash, freeze, shutdown).
 local DataStoreTypes = require("../fakes/DataStoreTypes")
 local SimFormat = require("./SimFormat")
-local SimTypes = require("./SimTypes")
 local WorldTypes = require("./WorldTypes")
 local createClock = require("./createClock")
 local createDataStore = require("../fakes/createDataStore")
@@ -10,17 +9,7 @@ local createGlobals = require("../fakes/createGlobals")
 local createServerBudget = require("../fakes/createServerBudget")
 local luau = require("@lune/luau")
 
-export type Parts = {
-    scheduler: SimTypes.Scheduler,
-    history: SimTypes.History,
-    backend: DataStoreTypes.Backend,
-    faults: DataStoreTypes.Faults,
-    cache: DataStoreTypes.CacheControl,
-    experience: DataStoreTypes.ExperienceBudget,
-    messaging: WorldTypes.MessagingBus,
-    limits: DataStoreTypes.Limits,
-    ids: SimTypes.Prng,
-}
+type Parts = WorldTypes.ServerParts
 
 local FRESH: DataStoreTypes.GetOptions = { UseCache = false }
 
@@ -47,7 +36,7 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
         return playerCount
     end)
     local sent = { count = 0 }
-    local context: createDataStore.Context = {
+    local context: DataStoreTypes.DataStoreContext = {
         sent = sent,
         refused = function(op: string, store: string, key: string)
             history.record({ kind = "storeRefused", server = name, store = store, key = key, id = op })

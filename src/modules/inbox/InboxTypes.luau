@@ -6,6 +6,7 @@
 -- operation moved are the core's types; what is declared here is the module's own.
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local RecordTypes = require("../../core/record/RecordTypes")
 
 -- A pending with the function that settles it, for whoever made it.
 export type PendingControl<R> = {
@@ -116,6 +117,22 @@ export type Inbox = {
     parked: (id: PlayerDataTypes.Id) -> { [string]: Delivery },
     -- Transfers of a held record not yet acknowledged, by key.
     outgoing: (id: PlayerDataTypes.Id) -> { [string]: Delivery },
+}
+
+export type DepositSeen = {
+    -- What the last run decided. Nil when the transform never ran.
+    decision: DepositDecision?,
+    -- The error of a run that threw.
+    problem: string?,
+}
+
+export type Swept = {
+    -- "Swept", or why nothing was done: the read failed, the key is absent, the value is not a
+    -- record this build can hold, the record was erased, or a server holds it.
+    outcome: "Swept" | "Unreadable" | "Absent" | RecordTypes.Problem | "Erased" | "Held",
+    -- Entries confirmed in their target's record, and entries left for a later pass.
+    delivered: number,
+    waiting: number,
 }
 
 return nil

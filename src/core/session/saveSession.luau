@@ -29,13 +29,13 @@ local startRelease = require("./startRelease")
 local tellSaved = require("./tellSaved")
 local writeRecord = require("../record/writeRecord")
 
-type Sent = { seen: saveTransform.Seen?, committed: boolean, outcome: SessionTypes.SaveOutcome }
+type Sent = { seen: SessionTypes.SaveSeen?, committed: boolean, outcome: SessionTypes.SaveOutcome }
 
 -- Sends the write and says what became of it. `Failed` cannot have landed; `Unknown` may have.
 local function send(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
-    input: saveTransform.Input,
+    input: SessionTypes.SaveInput,
     seconds: number
 ): Sent
     local services = context.services
@@ -49,7 +49,7 @@ local function send(
             end
         end
     end
-    local last: { seen: saveTransform.Seen? } = {}
+    local last: { seen: SessionTypes.SaveSeen? } = {}
     local function call(): boolean
         local value = session.store:UpdateAsync(session.name.key, function(stored, info)
             local record, seen = saveTransform(input, stored)

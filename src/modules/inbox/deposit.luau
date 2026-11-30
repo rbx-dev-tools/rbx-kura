@@ -36,7 +36,7 @@ local function deposit(
     local written = stampWritten(services)
     local store = services.dataStores.get(place.store)
     for _ = 1, InboxFormat.DEPOSIT_CONFIRM_TRIES do
-        local seen: depositTransform.Seen = {}
+        local seen: InboxTypes.DepositSeen = {}
         local transform = depositTransform(entry, limits, written, seen)
         local returned: unknown = nil
         local raised = attempt(function()

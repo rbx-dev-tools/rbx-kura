@@ -1,5 +1,6 @@
 -- The ports over the engine, on a fake engine: what each port asks of the engine and what it
 -- gives back. It proves the wiring of this file, not the engine: that needs a run in Roblox.
+local ServiceTypes = require("./ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createRobloxServices = require("./createRobloxServices")
 
@@ -113,7 +114,7 @@ local function createEngine(jobId: string, isStudio: boolean)
             end,
         }
     end
-    local engine: createRobloxServices.Engine = {
+    local engine: ServiceTypes.RobloxEngine = {
         game = game,
         task = task,
         Instance = {

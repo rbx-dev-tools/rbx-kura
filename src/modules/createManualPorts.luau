@@ -1,3 +1,4 @@
+local TestingTypes = require("../testing/TestingTypes")
 -- Clocks, tasks and a report with a manual time, for the specs of the modules: nothing moves
 -- until the spec calls `advance`. The three tables have the shapes of the core's `Services`. The
 -- modules that keep timers of their own (switches, audit) take these as plain functions, beside
@@ -9,29 +10,7 @@
 
 type Timer = { at: number, order: number, run: (() -> ())?, thread: thread?, started: number }
 
-export type ManualPorts = {
-    clocks: {
-        clock: () -> number,
-        time: () -> number,
-    },
-    tasks: {
-        spawn: (fn: () -> ()) -> (),
-        delay: (seconds: number, fn: () -> ()) -> () -> (),
-        wait: (seconds: number) -> number,
-    },
-    report: {
-        warn: (message: string) -> (),
-        count: (name: string, amount: number) -> (),
-    },
-    -- Lets `seconds` pass and runs what was waiting, in the order of the times it waited for.
-    advance: (seconds: number) -> (),
-    -- Moves one clock alone, as a freeze or a correction of the wall clock does.
-    jump: (which: "clock" | "time", seconds: number) -> (),
-    now: () -> number,
-    warnings: { string },
-    counts: { [string]: number },
-    errors: { string },
-}
+type ManualPorts = TestingTypes.ManualPorts
 
 local function createManualPorts(): ManualPorts
     local now = 0

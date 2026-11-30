@@ -10,12 +10,7 @@ local carryKeyInfo = require("../../core/record/carryKeyInfo")
 local decideDeposit = require("./decideDeposit")
 local writeRecord = require("../../core/record/writeRecord")
 
-export type Seen = {
-    -- What the last run decided. Nil when the transform never ran.
-    decision: InboxTypes.DepositDecision?,
-    -- The error of a run that threw.
-    problem: string?,
-}
+type Seen = InboxTypes.DepositSeen
 
 local function depositTransform(
     entry: InboxTypes.Delivery,

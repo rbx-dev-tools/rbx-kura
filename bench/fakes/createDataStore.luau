@@ -20,23 +20,10 @@
 local DataStoreFormat = require("./DataStoreFormat")
 local DataStoreTypes = require("./DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
-local SimTypes = require("../sim/SimTypes")
 local deepCopy = require("../../src/libraries/deepCopy")
 local stableEncode = require("./stableEncode")
 
-export type Context = {
-    scheduler: SimTypes.Scheduler,
-    backend: DataStoreTypes.Backend,
-    faults: DataStoreTypes.Faults,
-    cache: DataStoreTypes.CacheControl,
-    experience: DataStoreTypes.ExperienceBudget,
-    budget: DataStoreTypes.ServerBudget,
-    -- Counts the requests that left the server.
-    sent: { count: number },
-    -- Called when the data store refuses a value: one it cannot keep, or one too large.
-    refused: (op: string, store: string, key: string) -> (),
-    server: string,
-}
+type Context = DataStoreTypes.DataStoreContext
 
 type Cached = { value: unknown, info: DataStoreTypes.KeyInfo, writes: number, expires: number }
 

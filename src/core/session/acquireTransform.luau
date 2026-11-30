@@ -16,34 +16,12 @@
 -- template over existing data (E5). A refusal comes before the lock (S3).
 local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
-local SliceTypes = require("../slices/SliceTypes")
 local createRecord = require("../record/createRecord")
 local readRecord = require("../record/readRecord")
 
-export type Input = {
-    -- Made before the first call and kept for every retry.
-    sessionId: string,
-    -- The holder watched so far, and whether it stayed still long enough (design 7.5).
-    observed: SessionTypes.Holder?,
-    due: boolean,
-    written: RecordTypes.Written,
-    prepare: (record: RecordTypes.Record) -> SliceTypes.Prepared,
-}
+type Input = SessionTypes.AcquireInput
 
-export type Seen = {
-    outcome: "Acquired" | "Waiting" | "Refused",
-    -- Why, when refused.
-    reason: string?,
-    detail: string?,
-    -- An earlier attempt had landed: the session starts with no lease (design 7.3).
-    adopted: boolean,
-    -- The holder to watch, when waiting.
-    holder: SessionTypes.Holder?,
-    epoch: number,
-    prepared: SliceTypes.Prepared?,
-    -- The zones of the record this session now holds: what the memory of its plug-ins starts as.
-    zones: { [string]: unknown }?,
-}
+type Seen = SessionTypes.AcquireSeen
 
 local function refused(reason: string, detail: string?): Seen
     return { outcome = "Refused", reason = reason, detail = detail, adopted = false, epoch = 0 }

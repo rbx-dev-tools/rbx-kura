@@ -11,20 +11,9 @@
 -- real job ids, every call of the core going through these ports.
 local ServiceTypes = require("./ServiceTypes")
 
-export type Engine = {
-    -- The DataModel, the `task` library and `Instance`, as a script of the game sees them.
-    game: any,
-    task: any,
-    Instance: any,
-    warn: ((message: string) -> ())?,
-}
+type Engine = ServiceTypes.RobloxEngine
 
-export type Options = {
-    -- What the game calls the build it runs: the place version when absent.
-    build: string?,
-    -- Where the counters of requirement X3 go. Nowhere when absent.
-    count: ((name: string, amount: number) -> ())?,
-}
+type Options = ServiceTypes.RobloxOptions
 
 local function createRobloxServices(engine: Engine, options: Options?): ServiceTypes.Services
     local game, task = engine.game, engine.task

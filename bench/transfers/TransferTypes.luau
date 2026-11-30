@@ -159,4 +159,8 @@ export type Report = {
     counters: { [string]: number },
 }
 
+export type BagTransfers = { hand: InboxTypes.Transfer, items: DropTypes.Kind }
+
+export type CoinTransfers = { gift: InboxTypes.Transfer, bonus: InboxTypes.Transfer }
+
 return nil

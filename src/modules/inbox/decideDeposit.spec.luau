@@ -96,7 +96,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("the transform writes the record, keeps the key info and records its decision", function(expect)
-        local seen: depositTransform.Seen = {}
+        local seen: InboxTypes.DepositSeen = {}
         local transform = depositTransform(entry(1), LIMITS, WRITTEN, seen)
         local info: ServiceTypes.KeyInfo = {
             Version = "v",

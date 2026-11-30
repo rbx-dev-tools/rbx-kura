@@ -1,5 +1,8 @@
 -- Types of the simulated mode that ships to games (requirement A8): synchronous services with a
 -- clock the test moves, and failures on demand.
+local AuditTypes = require("../modules/audit/AuditTypes")
+local PlayerDataTypes = require("../PlayerDataTypes")
+local ReceiptTypes = require("../modules/receipts/ReceiptTypes")
 local ServiceTypes = require("../core/services/ServiceTypes")
 
 export type FailWhen = "before" | "after"
@@ -35,6 +38,90 @@ export type MemoryWorld = {
     warnings: { string },
     failures: { string },
     counts: { [string]: number },
+}
+
+export type ManualPorts = {
+    clocks: {
+        clock: () -> number,
+        time: () -> number,
+    },
+    tasks: {
+        spawn: (fn: () -> ()) -> (),
+        delay: (seconds: number, fn: () -> ()) -> () -> (),
+        wait: (seconds: number) -> number,
+    },
+    report: {
+        warn: (message: string) -> (),
+        count: (name: string, amount: number) -> (),
+    },
+    -- Lets `seconds` pass and runs what was waiting, in the order of the times it waited for.
+    advance: (seconds: number) -> (),
+    -- Moves one clock alone, as a freeze or a correction of the wall clock does.
+    jump: (which: "clock" | "time", seconds: number) -> (),
+    now: () -> number,
+    warnings: { string },
+    counts: { [string]: number },
+    errors: { string },
+}
+
+-- How the sink answers: at once, after `seconds`, by raising, or never.
+export type AuditBenchMode = "ok" | "slow" | "raise" | "hang"
+
+export type AuditBench = {
+    ports: ManualPorts,
+    audit: AuditTypes.Audit,
+    plugin: PlayerDataTypes.Plugin,
+    -- The batches the sink received, landed or not, and those it answered for.
+    received: { AuditTypes.Batch },
+    landed: { AuditTypes.Batch },
+    sink: (mode: AuditBenchMode, seconds: number?) -> (),
+    -- Applies an operation, as the core's `applied` signal tells it.
+    apply: (id: number, coins: number) -> (),
+    listening: () -> boolean,
+}
+
+-- The data of the test record: coins, and how many times each purchase was granted.
+export type ReceiptWallet = { coins: number, grants: { [string]: number } }
+
+export type ReceiptGrantArgs = { purchaseId: string, coins: number }
+
+export type ReceiptBenchServer = {
+    job: string,
+    playerData: PlayerDataTypes.PlayerData,
+    receipts: ReceiptTypes.Receipts,
+    plugin: PlayerDataTypes.Plugin,
+    -- Adds coins and counts the grant of the purchase. Refuses an amount that is not positive.
+    grantCoins: PlayerDataTypes.Operation<ReceiptGrantArgs, number>,
+    -- Loads a record, letting time pass until the load answers. True when it is held.
+    load: (id: number) -> boolean,
+    -- Saves and releases the record this server holds.
+    leave: (id: number) -> (),
+    -- While true, a write of this server waits after it was asked for, until `resume`.
+    hold: (holding: boolean) -> (),
+    -- Lets the oldest held write go.
+    resume: () -> (),
+    wallet: (id: number) -> ReceiptWallet?,
+    -- Saves of this server that ended, whatever they answered.
+    saves: () -> number,
+}
+
+export type ReceiptBench = {
+    world: MemoryWorld,
+    server: (job: string, config: ReceiptTypes.Config?) -> ReceiptBenchServer,
+    -- What the key of a player holds: the wallet and the receipts zone, nil when absent.
+    stored: (id: number) -> (ReceiptWallet?, unknown),
+    -- The key name of a player, for `world.failNext`.
+    keyOf: (id: number) -> string,
+}
+
+export type NotesSaved = { outcome: PlayerDataTypes.SaveOutcome, mail: unknown, notes: unknown }
+
+export type NotesPlugin = {
+    -- Every `afterSave`, in order: the outcome, the zone `mail` the transform saw, and the zone
+    -- `notes` of the snapshot the save carried.
+    saves: { NotesSaved },
+    -- The session ids `ended` was told of, in order.
+    ended: { string },
 }
 
 return nil

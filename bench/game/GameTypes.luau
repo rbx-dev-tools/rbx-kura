@@ -114,4 +114,19 @@ export type Platform = {
     setAnswerLoss: (chance: number) -> (),
 }
 
+export type BuildChanges = {
+    name: string?,
+    dataVersion: number?,
+    acknowledgedReset: boolean?,
+    migrations: { string }?,
+    brokenValidate: boolean?,
+    leak: number?,
+}
+
+export type Inspection = {
+    corrupt: boolean,
+    unknown: { string },
+    migrations: { string },
+}
+
 return nil

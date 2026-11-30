@@ -18,10 +18,7 @@ local inspectGameData = require("../game/inspectGameData")
 local luau = require("@lune/luau")
 local readGameData = require("../game/readGameData")
 
-export type Options = {
-    -- `AUTO_SAVE_PERIOD`, 300 seconds in the library.
-    autoSavePeriod: number?,
-}
+type Options = AdapterTypes.ProfileStoreOptions
 
 local SOURCE_PATH = "bench/reference/profilestore/ProfileStore.luau"
 local STORE = "PlayerData"

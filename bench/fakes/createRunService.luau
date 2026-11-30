@@ -2,6 +2,7 @@
 -- The frame loop only runs once something listens, and stops with the server.
 local SimFormat = require("../sim/SimFormat")
 local SimTypes = require("../sim/SimTypes")
+local WorldTypes = require("../sim/WorldTypes")
 local createSignal = require("./createSignal")
 
 -- The table is read by untyped library code, so it is `any` at this boundary.
@@ -15,7 +16,7 @@ local function createRunService(
     local beating = false
     local connect = heartbeat.Connect
 
-    function heartbeat.Connect(self: createSignal.Signal, listener: (...any) -> ())
+    function heartbeat.Connect(self: WorldTypes.EngineSignal, listener: (...any) -> ())
         if not beating then
             beating = true
             scheduler.spawn(server, function()

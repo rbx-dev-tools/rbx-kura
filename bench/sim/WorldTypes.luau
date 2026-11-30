@@ -103,4 +103,41 @@ export type World = {
     playerCount: () -> number,
 }
 
+export type ServerParts = {
+    scheduler: SimTypes.Scheduler,
+    history: SimTypes.History,
+    backend: DataStoreTypes.Backend,
+    faults: DataStoreTypes.Faults,
+    cache: DataStoreTypes.CacheControl,
+    experience: DataStoreTypes.ExperienceBudget,
+    messaging: MessagingBus,
+    limits: DataStoreTypes.Limits,
+    ids: SimTypes.Prng,
+}
+
+export type GlobalsParts = {
+    scheduler: SimTypes.Scheduler,
+    server: string,
+    jobId: string,
+    placeId: number,
+    clock: SimTypes.Clock,
+    ids: SimTypes.Prng,
+    log: { string },
+    dataStoreService: { [string]: any },
+    messagingService: MessagingService,
+    bindToClose: (callback: () -> ()) -> (),
+}
+
+-- An engine signal (RBXScriptSignal): `Connect`, `Once`, `Wait`, and `Fire` for the fake that owns
+-- it. Each listener runs in its own thread, started through `start` (the server's `task.spawn`).
+-- Listeners belong to library code and take whatever the signal carries, hence `any`.
+export type EngineConnection = { Connected: boolean, Disconnect: (self: any) -> () }
+
+export type EngineSignal = {
+    Connect: (self: EngineSignal, listener: (...any) -> ()) -> EngineConnection,
+    Once: (self: EngineSignal, listener: (...any) -> ()) -> EngineConnection,
+    Wait: (self: EngineSignal) -> ...any,
+    Fire: (self: EngineSignal, ...any) -> (),
+}
+
 return nil

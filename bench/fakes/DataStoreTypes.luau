@@ -1,6 +1,7 @@
 -- The data store port: the calls of Roblox's GlobalDataStore that the bench and the libraries use,
 -- with the same names, arguments and results. The fake implements it; a thin wrapper over a real
 -- GlobalDataStore satisfies it too, which is what lets the conformance suite run on both.
+local SimTypes = require("../sim/SimTypes")
 
 export type KeyInfo = {
     -- The version the key holds.
@@ -159,6 +160,20 @@ export type Faults = {
     -- without writing, "after" lets the write land and then fails the call. This is the form a
     -- game test can use without knowing the rules above.
     failNext: (op: string, key: string, when: FailWhen) -> (),
+}
+
+export type DataStoreContext = {
+    scheduler: SimTypes.Scheduler,
+    backend: Backend,
+    faults: Faults,
+    cache: CacheControl,
+    experience: ExperienceBudget,
+    budget: ServerBudget,
+    -- Counts the requests that left the server.
+    sent: { count: number },
+    -- Called when the data store refuses a value: one it cannot keep, or one too large.
+    refused: (op: string, store: string, key: string) -> (),
+    server: string,
 }
 
 return nil

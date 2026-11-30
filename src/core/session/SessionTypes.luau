@@ -4,6 +4,7 @@ local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
 local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local RecordTypes = require("../record/RecordTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SliceTypes = require("../slices/SliceTypes")
 
@@ -130,5 +131,68 @@ export type Context = {
 
 -- What a call that reads a key answers.
 export type Read = { value: unknown, info: ServiceTypes.KeyInfo? }
+
+export type AcquireInput = {
+    -- Made before the first call and kept for every retry.
+    sessionId: string,
+    -- The holder watched so far, and whether it stayed still long enough (design 7.5).
+    observed: Holder?,
+    due: boolean,
+    written: RecordTypes.Written,
+    prepare: (record: RecordTypes.Record) -> SliceTypes.Prepared,
+}
+
+export type AcquireSeen = {
+    outcome: "Acquired" | "Waiting" | "Refused",
+    -- Why, when refused.
+    reason: string?,
+    detail: string?,
+    -- An earlier attempt had landed: the session starts with no lease (design 7.3).
+    adopted: boolean,
+    -- The holder to watch, when waiting.
+    holder: Holder?,
+    epoch: number,
+    prepared: SliceTypes.Prepared?,
+    -- The zones of the record this session now holds: what the memory of its plug-ins starts as.
+    zones: { [string]: unknown }?,
+}
+
+export type SaveInput = {
+    sessionId: string,
+    epoch: number,
+    -- One more than the last revision sent.
+    revision: number,
+    -- The declared slices, encoded, by key.
+    slices: { [string]: unknown },
+    -- Migrations the load ran, to list in the record.
+    migrations: { string },
+    -- Whether this save releases the record: saving and releasing are one write (P4).
+    release: boolean,
+    -- The revisions of the releases this session sent, this one included.
+    releaseRevisions: { [number]: boolean },
+    -- The last revision this session saw saved.
+    savedRevision: number,
+    written: RecordTypes.Written,
+    -- What the zones become in this write, from the zones the key holds: the zones of the
+    -- plug-ins merged with the snapshot of memory, every other zone as it was (design 11.1).
+    -- Pure: the service may run it several times.
+    mergeZones: (stored: { [string]: unknown }) -> { [string]: unknown },
+}
+
+export type SaveSeen = {
+    outcome: "Saved" | "NotOwned",
+    -- The key names this session as its owner.
+    owned: boolean,
+    -- The revision of this session the key holds, when its last write is of this session.
+    stored: number?,
+    -- A release this session sent is in the key.
+    releaseLanded: boolean,
+    -- A release request that targets this session is in the key.
+    requested: boolean,
+    -- A write this session saw saved is gone from the key.
+    lost: boolean,
+    -- The zones the key held, by name. None when the value was not a record.
+    zones: { [string]: unknown },
+}
 
 return nil

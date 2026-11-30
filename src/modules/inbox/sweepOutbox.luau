@@ -15,14 +15,7 @@ local readDeliveries = require("./readDeliveries")
 local readRecord = require("../../core/record/readRecord")
 local sortedEntries = require("./sortedEntries")
 
-export type Swept = {
-    -- "Swept", or why nothing was done: "Unreadable" (the read failed), "Absent", "Corrupt",
-    -- "NewerData", "Erased", "Held".
-    outcome: string,
-    -- Entries confirmed in their target's record, and entries left for a later pass.
-    delivered: number,
-    waiting: number,
-}
+type Swept = InboxTypes.Swept
 
 local function sweepOutbox(
     services: ServiceTypes.Services,
@@ -41,7 +34,7 @@ local function sweepOutbox(
     end
     local record, problem = readRecord(value)
     if record == nil then
-        return { outcome = problem or "Corrupt", delivered = 0, waiting = 0 }
+        return { outcome = if problem == "NewerData" then "NewerData" else "Corrupt", delivered = 0, waiting = 0 }
     elseif record.meta.erased ~= nil then
         return { outcome = "Erased", delivered = 0, waiting = 0 }
     elseif record.meta.owner.sessionId ~= nil then

@@ -10,7 +10,7 @@ local MINE, THEIRS = "job-b#4", "job-a#1"
 local WRITTEN: RecordTypes.Written = { build = "1", server = "job-b", place = 1234567890, at = 1800000000 }
 local HOLDER: SessionTypes.Holder = { sessionId = THEIRS, epoch = 3, renewCount = 7 }
 
-local function input(observed: SessionTypes.Holder?, due: boolean, refuse: string?): acquireTransform.Input
+local function input(observed: SessionTypes.Holder?, due: boolean, refuse: string?): SessionTypes.AcquireInput
     return {
         sessionId = MINE,
         observed = observed,

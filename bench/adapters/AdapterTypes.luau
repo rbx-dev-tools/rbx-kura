@@ -163,4 +163,9 @@ export type Adapter = {
     boot: (server: WorldTypes.Server, options: BootOptions) -> Library,
 }
 
+export type ProfileStoreOptions = {
+    -- `AUTO_SAVE_PERIOD`, 300 seconds in the library.
+    autoSavePeriod: number?,
+}
+
 return nil

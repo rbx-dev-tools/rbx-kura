@@ -2,7 +2,7 @@
 -- the spec fires, and a sink whose answers the spec decides. The instance loads no record: the
 -- audit only listens, so what it is told is what the core tells of an applied operation.
 local AuditTypes = require("./AuditTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local TestingTypes = require("../../testing/TestingTypes")
 local createAudit = require("./createAudit")
 local createManualPorts = require("../createManualPorts")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
@@ -10,21 +10,9 @@ local createPlayerData = require("../../core/store/createPlayerData")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local watchPlugins = require("../../testing/watchPlugins")
 
--- How the sink answers: at once, after `seconds`, by raising, or never.
-export type Mode = "ok" | "slow" | "raise" | "hang"
+type Mode = TestingTypes.AuditBenchMode
 
-export type Bench = {
-    ports: createManualPorts.ManualPorts,
-    audit: AuditTypes.Audit,
-    plugin: PlayerDataTypes.Plugin,
-    -- The batches the sink received, landed or not, and those it answered for.
-    received: { AuditTypes.Batch },
-    landed: { AuditTypes.Batch },
-    sink: (mode: Mode, seconds: number?) -> (),
-    -- Applies an operation, as the core's `applied` signal tells it.
-    apply: (id: number, coins: number) -> (),
-    listening: () -> boolean,
-}
+type Bench = TestingTypes.AuditBench
 
 local function createAuditBench(config: AuditTypes.Config?): Bench
     local ports = createManualPorts()

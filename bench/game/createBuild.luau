@@ -2,14 +2,7 @@
 -- no bug. A scenario gives the fields it changes.
 local GameTypes = require("./GameTypes")
 
-export type Changes = {
-    name: string?,
-    dataVersion: number?,
-    acknowledgedReset: boolean?,
-    migrations: { string }?,
-    brokenValidate: boolean?,
-    leak: number?,
-}
+type Changes = GameTypes.BuildChanges
 
 local function createBuild(changes: Changes?): GameTypes.Build
     local given: Changes = changes or {}

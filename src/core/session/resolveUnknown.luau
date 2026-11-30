@@ -16,12 +16,11 @@
 -- the cache: it was in the key once. "Failed" is only concluded from a write that committed,
 -- which the service ran on the value it holds.
 local SessionTypes = require("./SessionTypes")
-local saveTransform = require("./saveTransform")
 
 local function resolveUnknown(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
-    seen: saveTransform.Seen,
+    seen: SessionTypes.SaveSeen,
     committed: boolean
 )
     local pending = session.unresolved
