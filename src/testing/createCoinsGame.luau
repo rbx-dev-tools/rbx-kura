@@ -18,9 +18,18 @@ export type CoinsGame = {
     startLoad: (id: PlayerDataTypes.Id) -> () -> PlayerDataTypes.Result<PlayerDataTypes.Session>?,
 }
 
-local function createCoinsGame(world: TestingTypes.MemoryWorld, jobId: string): CoinsGame
+local function createCoinsGame(
+    world: TestingTypes.MemoryWorld,
+    jobId: string,
+    freshReadBeforeWrite: boolean?
+): CoinsGame
     local services = world.server(jobId)
-    local playerData = createPlayerData(services, { game = "spec", dataVersion = 1, environment = "test" })
+    local playerData = createPlayerData(services, {
+        game = "spec",
+        dataVersion = 1,
+        environment = "test",
+        freshReadBeforeWrite = freshReadBeforeWrite,
+    })
     local empty: Coins = { balance = 0 }
     local coins = playerData.slice({
         key = "coins",

@@ -137,6 +137,22 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.balance(USER_ID), nil, "the session ended")
     end)
 
+    spec.test("with a fresh read before each write, a lost session is seen without a write", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a", true)
+        game.playerData.loadAsync(USER_ID)
+        expect.equal(game.playerData.saveAsync(USER_ID), "Saved", "the option changes no outcome")
+        local record = asTable(world.stored(STORE, KEY))
+        local meta = if record then asTable(record.meta) else nil
+        if record ~= nil and meta ~= nil then
+            meta.owner = { sessionId = "job-b#1", epoch = 2, renewCount = 0 }
+            world.put(STORE, KEY, record)
+        end
+        -- A write would raise and leave the outcome unknown: the fresh read decides before it.
+        world.failNext("UpdateAsync", KEY, "before")
+        expect.equal(game.playerData.saveAsync(USER_ID), "NotOwned")
+    end)
+
     spec.test("the shutdown releases every session and refuses new loads", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
