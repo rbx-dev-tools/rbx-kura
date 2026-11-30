@@ -16,6 +16,12 @@ table.freeze(PLAYERS)
 local BARRIER: { [string]: string } = { A = "B", B = "A" }
 table.freeze(BARRIER)
 
+-- The roles played in the main thread of their task, with no thread apart (`runRole`). C ends on
+-- `releaseAsync`, a wait of the core: its task completes only if the core wakes that thread
+-- through the engine (requirement E12). On run gh-46504263721-1 it ran until its deadline.
+local DIRECT_ROLES: { [string]: boolean } = { C = true }
+table.freeze(DIRECT_ROLES)
+
 return table.freeze({
     -- What a printed line starts with when it is an event. The rest of the line is its JSON.
     RECORD_PREFIX = "REALCORE-RECORD ",
@@ -27,6 +33,7 @@ return table.freeze({
     SYNC_KIND = "sync",
     ROLES = table.freeze({ "A", "B", "C" }),
     BARRIER = BARRIER,
+    DIRECT_ROLES = DIRECT_ROLES,
     SCENARIOS = table.freeze({ "handoff", "releaseRequest", "erroredSave", "leaseUnconfirmed", "crashTakeover" }),
     -- Events that belong to no scenario: the start, the end, what the library reported.
     RUN = "run",

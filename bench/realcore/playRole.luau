@@ -1,5 +1,5 @@
--- The part of one role in every scenario, over the core loaded on the ports it is given. It runs
--- in a thread of its own, never in the main thread of the task: `runRole` explains why.
+-- The part of one role in every scenario, over the core loaded on the ports it is given. Whether
+-- it runs in the main thread of the task or in a thread of its own is the choice of `runRole`.
 --
 -- A role first leaves its mark and waits for the other one, so tasks that were queued apart begin
 -- together. Then it plays its scripts in order. A script that throws ends alone, and one that
