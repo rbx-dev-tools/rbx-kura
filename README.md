@@ -34,7 +34,7 @@ This library starts from that list of failures rather than from an API:
 | Step | State |
 |---|---|
 | Requirements | written and reviewed; English version in progress (`docs/requirements.md`) |
-| Fault-injection bench, run against ProfileStore as a baseline | in progress |
+| Fault-injection bench, run against ProfileStore as a baseline | built and run in simulation: 22 scenarios, invariants on the recorded history, a data store conformance suite ([`docs/bench.md`](docs/bench.md)); baseline on ProfileStore as patched by Scribe in [`docs/bench-baseline.md`](docs/bench-baseline.md). The fake data stores are not yet checked against the real service |
 | Core (ownership, writes, slices) | not started |
 | Modules (receipts, transfers, trades) | not started |
 | Trial on real servers | not started |
