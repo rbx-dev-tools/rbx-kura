@@ -6,7 +6,7 @@ A player-data library for Roblox, meant for all of the owner's games. Public rep
 
 - `docs/requirements.md` is the source of truth: every guarantee, how it is kept, which test proves it, and which games it applies to (a core every game uses, modules a game turns on). A change of design starts as a change there.
 - The research behind it (16 libraries read in their code, an independent counter-review, distributed-systems and game-backend literature) is in the owner's private notes, `roblox/donnees/`. Read the relevant library note before copying an idea from it, and credit it.
-- Follow the conventions of the voxel-engine repository (`CLAUDE.md` and `docs/architecture.md` there), which are the reference for every Roblox project of the owner: one function per file, types in `*Types.luau` that return nil, constants in `*Format.luau`, specs next to their file as `<name>.spec.luau`, strict Luau with no unexplained cast, files under 300 lines.
+- Follow the conventions of the voxel-engine repository (`CLAUDE.md` and `docs/architecture.md` there), which are the reference for every Roblox project of the owner: one function per file, types in `*Types.luau` that return nil, constants in `*Format.luau`, specs next to their file as `<name>.spec.luau`, strict Luau with no unexplained cast.
 
 ## Code conventions, checked at every review
 
@@ -18,6 +18,7 @@ Every branch is reviewed against this list before it is merged; a green report i
 - **Strict under both type solvers**: the old one and LuauSolverV2 (games of the owner use each). No type functions, no `read` property modifiers, no `const`. No `:: any` and no `any` in a public type unless a comment on the line says which fact Luau cannot express; narrow from `unknown` at every boundary.
 - **Pure where the contract says pure**: operations, migrations and codecs take what they need as arguments and never yield.
 - **Errors keep their stack**: capture with `xpcall` and `debug.traceback` inside the handler, never after `pcall` returns.
+- **File length**: aim under 300 lines, and split a file past 500 before adding to it. Between the two, split only when it makes the code clearer (a spec moved next to the file it tests, a function that has its own name); never split a coherent file just to meet a count.
 - **Measured platform facts go to section 0 of `docs/requirements.md`** with the run that measured them, the one place every agent reads, never only in a report.
 
 ## How work is done here
