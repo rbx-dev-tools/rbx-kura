@@ -23,6 +23,8 @@ lune run bench -- list                          the scenarios
 lune run bench -- replay frozenServer 4         one scenario, one seed
 lune run bench -- sweep --seeds 40              seeds 1 to 40 of every scenario
 lune run bench -- sweep --seeds 40 --scenario soup --adapter naive
+lune run conformance -- simulate                the conformance report, from the simulated engine
+lune run conformance                            the conformance suite on the real service (needs a key)
 ```
 
 - `replay` prints every violation and the measures of the run, and writes the whole history to
@@ -46,7 +48,9 @@ stylua --check bench .lune
 `lune setup` installs in the home directory. The bench passes the strict analysis of luau-lsp
 1.69.0 with no error. The one file that is not analysed is the third-party library
 (`bench/reference/profilestore/ProfileStore.luau`): it is kept byte for byte, starts with
-`--!nocheck`, and is left out of formatting too.
+`--!nocheck`, and is left out of formatting too. `bench/cloud/task/main.luau`, the script of the
+Luau execution task, is `--!nocheck` as well: it is the one file that names Roblox globals, which
+the standard platform does not know.
 
 ## Reuse of KeepBlox's bench: decided against, ideas credited
 
@@ -275,10 +279,10 @@ shared behaviour as cases that can run against either:
 - what only a fake can do is an optional capability the case declares in `needs`: `faults`
   (`failNext`) and `limits` (limits small enough to reach).
 
-In Lune, `conformanceCases.spec.luau` runs every case on the fake. On a real Roblox server (a jest
-suite run through Open Cloud Luau Execution, later and from elsewhere), a runner loops over the same
-list with a harness built on `DataStoreService`, `task` and `ListVersionsAsync`, and skips the
-cases whose `needs` it cannot provide. Nothing in this repository talks to Roblox.
+In Lune, `conformanceCases.spec.luau` runs every case on the fake. On a real Roblox server, a
+runner loops over the same list with a harness built on `DataStoreService`, `task` and
+`ListVersionsAsync`, and skips the cases whose `needs` it cannot provide: see
+[Running the conformance suite on the real service](#running-the-conformance-suite-on-the-real-service).
 
 | Case | On the real service |
 |---|---|
@@ -290,23 +294,149 @@ cases whose `needs` it cannot provide. Nothing in this repository talks to Roblo
 | `transformErrorDoesNotWrite` | yes |
 | `refusesUnstorableValues` | yes (the real service refuses some values and changes others; the case accepts both) |
 | `updatedTimeIsServiceClock` | yes, within the tolerance of the server's own clock |
-| `hourlyVersions` | yes, slow: it waits for the next UTC hour |
+| `hourlyVersions` | could, but not by this route: it waits for the next UTC hour and a task lasts 300 seconds. The `versionPerWrite` measurement covers what fits |
 | `committedWriteThenError` | no: needs `faults` |
 | `errorBeforeWrite` | no: needs `faults` |
 | `experienceBudgetThrottles` | no: needs `limits`; on a live experience it would burn the budget every server shares |
 | `serverQueueOverflows` | no: needs `limits`, for the same reason |
-| `keyThroughputLimit` | no: needs `limits`; possible on a throwaway key with 4 MB writes, not written yet |
+| `keyThroughputLimit` | no: needs `limits`. The `keyThroughput` measurement does it on a throwaway key with 1.6 MB writes |
 
-To measure on the real service, because fakes disagree and the documentation does not say:
+To measure on the real service, because fakes disagree and the documentation does not say. Each
+question names the measurement of the real run that speaks to it; none has been read yet.
 
-- whether an `UpdateAsync` whose transform is run again draws on the budgets again (here: no);
-- whether a request over the experience budget fails or waits (here: fails at once);
-- whether a write over the per-key throughput fails or waits (here: fails);
-- whether a cancelled `UpdateAsync` still costs a write (here: it costs both at the call);
-- the per-server rates and the size of the start-up burst (here: 60 + 40 x players, one minute's
-  worth at the start);
-- whether `Version` changes at every write or only with the hourly version (here: hourly);
-- whether MessagingService delivers to a server that resumes after a freeze.
+1. **Q1.** Whether an `UpdateAsync` whose transform is run again draws on the budgets again (here:
+   no). Measured by `rerunCost`: pending first run.
+2. **Q2.** Whether a request over the experience budget fails or waits (here: fails at once). Not
+   measured: passing the budget takes more than 300 requests in a minute, which the run does not
+   send.
+3. **Q3.** Whether a write over the per-key throughput fails or waits (here: fails). Measured by
+   `keyThroughput`: pending first run.
+4. **Q4.** Whether a cancelled `UpdateAsync` still costs a write (here: it costs both at the call).
+   Measured by `callCosts`: pending first run.
+5. **Q5.** The per-server rates and the size of the start-up burst (here: 60 + 40 x players, one
+   minute's worth at the start). In part, by `startupBudgets` and `budgetRefill`, which read the
+   budgets the engine reports for a server with no player and send nothing: pending first run. The
+   rates under load and with players are not measured.
+6. **Q6.** Whether `Version` changes at every write or only with the hourly version (here: hourly).
+   Measured by `versionPerWrite`: pending first run. Its hourly half needs a run within 75 seconds
+   of a UTC hour.
+7. **Q7.** Whether MessagingService delivers to a server that resumes after a freeze. Not measured:
+   a Luau execution task cannot freeze the server it runs on.
+
+## Running the conformance suite on the real service
+
+`lune run conformance` takes the suite to a real Roblox server and brings back, per case, whether
+it passes there and whether the fake agrees. It is the only part of this repository that talks to
+Roblox, and it only does so with a key given in the environment.
+
+### How it works
+
+1. `rojo build conformance.project.json` builds a small place: `bench/conformance`, `bench/fakes`
+   and `bench/spec` under `ServerStorage.bench`, specs left out. The cases are the files the Lune
+   spec runs, unchanged; their relative requires resolve in the place as they do on disk.
+2. The place is saved as a new version of a private test place (Open Cloud place publishing, with
+   `versionType=Saved`: nothing is published).
+3. An Open Cloud Luau execution task runs `bench/cloud/task/main.luau` on that version. That script
+   is the one file that names Roblox APIs: it builds the engine of
+   `bench/conformance/real/RealTypes.luau` from `DataStoreService`, `task`, `DateTime` and
+   `HttpService`, and hands it to `runOnServer`, which is plain Luau like the rest of the bench.
+4. `runOnServer` runs each case that needs neither `faults` nor `limits` and is not `slow`, behind
+   the same port, on the real `DataStoreService`, and makes the measurements below. Every result is
+   one line of JSON behind the prefix `CONFORMANCE-RECORD`, printed and also returned.
+5. The runner polls the task, reads its logs, and runs the same cases on the fake in Lune. A case
+   that passes on both sides is `pass`; one that passes on one side only is a `divergence` (the fake
+   does not model the service there); `fail` is both; `skipped` and `missing` say why.
+6. The stores of the run are deleted, whatever happened before.
+
+The report is printed, written to `bench-out/conformance/results.md` and `results.json`, and on
+GitHub added to the job summary. The run exits with 1 on a divergence, a failure, a task that did
+not reach its end, or a store left behind. A measurement never fails a run.
+
+Why a plain Lune runner and not jest: the cases are plain functions with their own `expect`, and
+the Lune spec runner already drives them. Jest would add a package manager, the jest packages in
+the place, a second way to write an assertion and a report to translate back, to run fourteen
+functions. The runner needs two tools the repository already pins, Lune and Rojo, and four Open
+Cloud endpoints (save a place version, create and read a Luau execution task, write a data store
+entry, list and delete data stores).
+
+### Store names and cleanup
+
+Every run has its own stores, named in one place (`bench/conformance/real/storeName.luau`,
+requirement N3): `rbxpd-ci_<run id>_cases` and `rbxpd-ci_<run id>_probes`. The run id is
+`gh-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>` on GitHub Actions and `local-<random>` anywhere else, so
+two runs never share a key and a rerun starts from empty stores.
+
+At the end the runner deletes both stores through Open Cloud, plus any other store the experience
+lists under the run's prefix, and never a store of another name. Open Cloud documents a deleted
+store as gone from the experience at once and removed for good after 30 days. If the runner is killed first, the
+workflow's next step deletes them (`lune run conformance -- cleanup`, same run id); locally, run
+`lune run conformance -- cleanup --run-id <id>` with the id the run printed.
+
+### The measurements
+
+Made in the same task, on the `probes` store. Two of them need a write that the server did not
+make: while the task runs, the runner writes a rising count to two keys through Open Cloud, once a
+second for a minute.
+
+| Measurement | For | What it does | Requests |
+|---|---|---|---|
+| `startupBudgets` | Q5 | Reads the request budgets a new server reports | none |
+| `updateReadsCache` | the cache the fake does not model | Reads a key the runner changes, two seconds after a first read: plain `GetAsync`, what a transform is given, `GetAsync` without the cache | about 10 |
+| `rerunCost` | Q1 | An `UpdateAsync` whose transform burns 1.5 s while the runner writes the key, against the same call on a quiet key; budgets read around both | at most 4 |
+| `callCosts` | Q4 | Budgets around a read, a write, an `UpdateAsync` committed, cancelled and with a transform that throws (does it raise?), a removal | 6 |
+| `updateDropsMetadata` | user ids and metadata | Sets a key with a user id and metadata, then updates it with a transform that returns the value alone | 3 |
+| `versionPerWrite` | Q6 | `Version` after each of three writes, `ListVersionsAsync`, `UpdatedTime` against the server clock; one more write after the hour when it is at most 75 s away | about 5 |
+| `keyThroughput` | Q3 | Three writes of 1.6 MB to one key, 25 s each to return | 3 |
+| `budgetRefill` | Q5 | Reads the budgets, waits 6 idle seconds, reads again | none |
+
+The exact error texts come for free: the store the cases use records every error a call raises,
+and the report lists them.
+
+What was shrunk or left out to stay cheap: Q2 and the rates of Q5 under load would need hundreds
+of requests a minute, so they are not driven; `keyThroughput` stops at the first write that fails
+or waits; the hourly version is only seen by a run started just before a UTC hour (dispatch it at
+minute 57 or 58).
+
+### Costs
+
+One run is one saved place version, one task of about one to two minutes (five at most), about a
+hundred data store requests from the server, at most 120 small writes through Open Cloud, and
+4.8 MB written to a key that is deleted with its store. The job takes a few minutes and is stopped
+at 12.
+
+### Triggering it
+
+The workflow is `.github/workflows/conformance.yml`. It runs on `workflow_dispatch` and on a push
+to main that touches the suite, the runner or the workflow:
+
+```
+gh workflow run conformance.yml --ref main
+gh run watch
+gh run download --name conformance-results
+```
+
+It reads three repository secrets, passed to the runner through the environment and to nothing
+else: `ROBLOX_CI_API_KEY`, `ROBLOX_CI_UNIVERSE_ID` and `ROBLOX_CI_PLACE_ID`. The key and the ids
+are never printed: the runner replaces them in everything it prints or writes, and the artifact
+holds the report only.
+
+### Running it yourself
+
+Use an experience made for this and nothing else: the run saves a version of its place and
+creates and deletes data stores in it. Create an Open Cloud API key restricted to that experience
+with: data stores objects (create, read, update, delete, list), versions (list, read) and control
+(list, delete); universe places write; Luau execution sessions read and write. Then:
+
+```
+ROBLOX_CI_API_KEY=... ROBLOX_CI_UNIVERSE_ID=... ROBLOX_CI_PLACE_ID=... lune run conformance
+```
+
+Keep the key in your shell or your secret manager, never in a file of this repository.
+
+To see the report without Roblox, `lune run conformance -- simulate` runs the same task on the
+simulated engine (`bench/cloud/createSimEngine.luau`) and prints the same tables, marked as
+simulated. It checks the runner, not the service: the cases pass because the fake passes them,
+and the measurements read as the fake behaves.
 
 ## Known limits
 
@@ -338,6 +468,10 @@ To measure on the real service, because fakes disagree and the documentation doe
 bench/sim                           scheduler, clocks, servers, world, history
 bench/fakes                         data stores, budgets, faults, messaging, engine globals
 bench/conformance                   the data store conformance suite
+bench/conformance/real              what runs on a Roblox server: harness, measurements, records
+bench/cloud                         the Open Cloud runner that takes the suite there
+.lune/conformance.luau              its command
+conformance.project.json            the place it builds
 bench/adapters                      the adapter interface and the adapters
 bench/game                          the test game and the platform
 bench/invariants                    the checks
