@@ -8,10 +8,11 @@ local StandinTypes = require("./StandinTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createStandinServices = require("./createStandinServices")
 local standinApply = require("./standinApply")
-local standinExitsOpen = require("./standinExitsOpen")
+local standinExitRefusal = require("./standinExitRefusal")
 local standinLoad = require("./standinLoad")
 local standinRelease = require("./standinRelease")
 local standinSave = require("./standinSave")
+local standinSteps = require("./standinSteps")
 
 local PLAYER_PREFIX, WORLD_PREFIX = "player/u", "world/w"
 
@@ -84,7 +85,7 @@ local function createStandin(server: WorldTypes.Server, world: WorldTypes.World)
         end,
         exitsOpen = function(session: InboxTypes.Session): boolean
             local memory = memoryOf(session)
-            return memory ~= nil and standinExitsOpen(context, memory)
+            return memory ~= nil and standinExitRefusal(context, memory, nil) == nil
         end,
         ended = function(listener: (session: InboxTypes.Session) -> ()): LibraryTypes.Cleanup
             table.insert(context.endListeners, listener)
@@ -152,6 +153,17 @@ local function createStandin(server: WorldTypes.Server, world: WorldTypes.World)
             return standinRelease(context, memory)
         end,
         save = host.save,
+        steps = function(
+            session: InboxTypes.Session,
+            steps: { StandinTypes.Step },
+            commit: boolean
+        ): StandinTypes.Tried
+            local memory = memoryOf(session)
+            if memory == nil then
+                return { ok = false, reason = "NotLoaded", slices = {} }
+            end
+            return standinSteps(context, memory, steps, commit)
+        end,
         read = function(id: InboxTypes.Id, slice: string): unknown
             local memory = heldBy(id)
             return if memory ~= nil then memory.data[slice] else nil
@@ -165,7 +177,7 @@ local function createStandin(server: WorldTypes.Server, world: WorldTypes.World)
         end,
         exitsOpen = function(id: InboxTypes.Id): boolean
             local memory = heldBy(id)
-            return memory ~= nil and standinExitsOpen(context, memory)
+            return memory ~= nil and standinExitRefusal(context, memory, nil) == nil
         end,
     }
 end
