@@ -14,3 +14,6 @@ lune_packages/
 # Local scratch and bench output
 .scratch/
 bench-out/
+
+# Local secrets and ids of the CI experience: never committed
+.secrets/
