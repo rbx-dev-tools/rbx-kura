@@ -27,6 +27,7 @@ local nameRecord = require("../naming/nameRecord")
 local observe = require("./observe")
 local resolveContext = require("../naming/resolveContext")
 local startRelease = require("../session/startRelease")
+local teleportSession = require("../session/teleportSession")
 local update = require("./update")
 
 type Id = PlayerDataTypes.Id
@@ -202,6 +203,13 @@ local function createPlayerData(
         saveAsync = saveAsync,
         loadAsync = loadAsync,
         releaseAsync = releaseAsync,
+        teleportAsync = function(id: Id, send: () -> (), cancelled: (() -> boolean)?): Result<nil>
+            return teleportSession(context, id, send, cancelled)
+        end,
+        sessionOf = function(id: Id): PlayerDataTypes.Session?
+            local session = context.held[id]
+            return if session ~= nil then session.handle else nil
+        end,
         observe = function(bind: (id: Id) -> PlayerDataTypes.Cleanup?): PlayerDataTypes.Cleanup
             return observe(context, bind)
         end,

@@ -15,6 +15,7 @@ export type Id = PlayerDataTypes.Id
 export type Cleanup = PlayerDataTypes.Cleanup
 export type Result<R> = PlayerDataTypes.Result<R>
 export type SaveOutcome = PlayerDataTypes.SaveOutcome
+export type TeleportRefusal = PlayerDataTypes.TeleportRefusal
 export type Slice<T> = PlayerDataTypes.Slice<T>
 export type SliceDefinition<T> = PlayerDataTypes.SliceDefinition<T>
 export type Operation<A, R> = PlayerDataTypes.Operation<A, R>

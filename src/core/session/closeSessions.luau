@@ -33,9 +33,8 @@ local function closeSessions(context: SessionTypes.Context)
         local session = context.sessions[path]
         if session ~= nil then
             table.insert(ends, session.ended)
-            if session.state == "Held" then
-                startRelease(context, session, "Saved")
-            end
+            -- Held, or in a teleport: a session that loads or releases already ends by itself.
+            startRelease(context, session, "Saved")
         end
     end
     local function settled(): boolean

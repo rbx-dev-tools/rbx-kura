@@ -12,8 +12,20 @@ export type Id = PlayerDataTypes.Id
 export type SaveOutcome = PlayerDataTypes.SaveOutcome
 
 -- "Held" has two faces, open and frozen, and the difference is not a state: it is what
--- `exitsOpen` computes from the clocks at every call.
-export type State = "Loading" | "Held" | "Releasing" | "Ended"
+-- `exitsOpen` computes from the clocks at every call. A teleport (design 23.1) has two states of
+-- its own, both read-only with the exits closed, as "Releasing" is: "Teleporting" while its one
+-- write that saves and releases is asked for or in flight, and "Resolving" once that write
+-- answered `Unknown`, until a later write tells whether the release landed.
+export type State =
+    "Loading"
+    | "Held"
+    | "Teleporting"
+    | "Resolving"
+    | "Releasing"
+    | "Ended"
+    | "Held"
+    | "Releasing"
+    | "Ended"
 
 -- A holder as a taker observed it. Liveness is the counter, never a date.
 export type Holder = { sessionId: string, epoch: number, renewCount: number }
@@ -25,8 +37,9 @@ export type Observation = { holder: Holder, since: LibraryTypes.Stamp }
 -- string when it infers the type a lane carries.
 export type Answer = { outcome: SaveOutcome }
 
--- What a lane carries: a save, or the save that releases.
-export type SaveKind = "save" | "release"
+-- What a lane carries: a save, the save that releases and is tried until it lands, or the one try
+-- of a teleport to save and release.
+export type SaveKind = "save" | "teleport" | "release" | "release"
 
 -- When the next periodic save or retry is due: `after` seconds from `from`.
 export type Due = { from: LibraryTypes.Stamp, after: number }

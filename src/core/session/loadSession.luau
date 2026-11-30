@@ -25,9 +25,15 @@ local startRelease = require("./startRelease")
 
 type Lane = LibraryTypes.Lane<SessionTypes.SaveKind, SessionTypes.Answer>
 
--- A queued save and a release coalesce into the release.
+-- A queued save and a release coalesce into the release, and a queued save and the write of a
+-- teleport into that write: both carry the save.
 local function merge(queued: SessionTypes.SaveKind, asked: SessionTypes.SaveKind): SessionTypes.SaveKind
-    return if queued == "release" or asked == "release" then "release" else "save"
+    if queued == "release" or asked == "release" then
+        return "release"
+    elseif queued == "teleport" or asked == "teleport" then
+        return "teleport"
+    end
+    return "save"
 end
 
 local function loadSession(
@@ -74,7 +80,9 @@ local function loadSession(
         elseif kind == "release" or session.state == "Releasing" then
             return { outcome = releaseSession(context, session) }
         end
-        return { outcome = saveSession(context, session, false, SessionFormat.CALL_TIMEOUT_SECONDS) }
+        -- A teleport saves and releases in one try: it is cancelled when that write does not land.
+        local releases = kind == "teleport" and session.state == "Teleporting"
+        return { outcome = saveSession(context, session, releases, SessionFormat.CALL_TIMEOUT_SECONDS) }
     end
     local lane: Lane = createLane(services.tasks.spawn, services.tasks.resume, perform, merge)
     session.lane = lane

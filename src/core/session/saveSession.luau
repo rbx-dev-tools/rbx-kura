@@ -21,6 +21,7 @@ local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
 local readFresh = require("./readFresh")
 local readStamp = require("../../libraries/readStamp")
+local reopenSession = require("./reopenSession")
 local resolveUnknown = require("./resolveUnknown")
 local saveTransform = require("./saveTransform")
 local scheduleSaves = require("./scheduleSaves")
@@ -188,10 +189,17 @@ local function saveSession(
     end
     if outcome == "NotOwned" then
         endSession(context, session, if session.state == "Releasing" then "NotOwned" else "lost", "NotOwned", tell)
-    elseif outcome == "Saved" and release then
+    elseif outcome == "Saved" and (release or (seen ~= nil and seen.releaseLanded)) then
+        -- This write released the record, or found in the key the release of a teleport whose
+        -- outcome was unknown (design 23.1): either way the session is over.
         endSession(context, session, session.releaseReason, "Saved", tell)
     else
         tell()
+        if outcome == "Saved" then
+            -- A write of the session committed after the unknown release of a teleport, which
+            -- can therefore no longer land: the session is held again.
+            reopenSession(context, session, "Resolving")
+        end
         if outcome == "Saved" and seen ~= nil and seen.requested then
             -- Another server asked for the record: exits close now, then the save that releases.
             startRelease(context, session, "Requested")
