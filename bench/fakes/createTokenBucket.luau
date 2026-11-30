@@ -1,16 +1,23 @@
--- A request budget that refills continuously at `perMinute()` and holds at most one minute's worth.
--- It starts full. The rate is read at every use, because it follows the number of players.
+-- A request budget that refills continuously at `perMinute()`. It starts with `startMinutes` of
+-- that rate and never holds more than `capMinutes` of it (one minute each when not given). The rate
+-- is read at every use, because it follows the number of players.
 local DataStoreTypes = require("./DataStoreTypes")
 local SimTypes = require("../sim/SimTypes")
 
-local function createTokenBucket(scheduler: SimTypes.Scheduler, perMinute: () -> number): DataStoreTypes.TokenBucket
-    local tokens = perMinute()
+local function createTokenBucket(
+    scheduler: SimTypes.Scheduler,
+    perMinute: () -> number,
+    startMinutes: number?,
+    capMinutes: number?
+): DataStoreTypes.TokenBucket
+    local cap = capMinutes or 1
+    local tokens = perMinute() * math.min(startMinutes or 1, cap)
     local refilledAt = scheduler.now()
 
     local function refill()
         local now = scheduler.now()
         local rate = perMinute()
-        tokens = math.min(rate, tokens + (now - refilledAt) * rate / 60)
+        tokens = math.min(rate * cap, tokens + (now - refilledAt) * rate / 60)
         refilledAt = now
     end
 

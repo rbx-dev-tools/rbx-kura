@@ -30,6 +30,8 @@ local case: ConformanceTypes.Case = {
         end
 
         expect.equal(finished, CALLERS, "every call returned")
+        -- Past the few seconds a server may serve its own last value of the key from its cache.
+        harness.wait(5)
         expect.equal((harness.store("a"):GetAsync(key)), { count = CALLERS }, "no update was lost")
         expect.truthy(calls >= CALLERS, "each transform ran at least once")
     end,

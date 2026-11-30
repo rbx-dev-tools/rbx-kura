@@ -19,7 +19,8 @@ return table.freeze({
     MEASURE_DEADLINE_SECONDS = 200,
     -- The request types whose budget is read around a call.
     BUDGET_TYPES = table.freeze({ "GetAsync", "SetIncrementAsync", "UpdateAsync" }),
-    -- The keys the runner writes from outside the server, about once a second, as `{ n = count }`.
+    -- The keys the runner writes from outside the server, a little more than once a second, as
+    -- `{ n = count }`.
     OUTSIDE_CACHE_KEY = "outsideCache",
     OUTSIDE_CONTENDED_KEY = "outsideContended",
     -- Written by the task first, so the store exists before the runner writes to it.
@@ -36,6 +37,4 @@ return table.freeze({
     -- A write that has not returned by then is reported as waiting.
     THROUGHPUT_WAIT_SECONDS = 25,
     REFILL_SECONDS = 6,
-    -- A made-up user id of the right shape, attached to one key of the metadata measurement.
-    PLACEHOLDER_USER_ID = 1234567890,
 })

@@ -6,7 +6,7 @@ local readBudgets = require("../readBudgets")
 local measurement: RealTypes.Measurement = {
     name = "startupBudgets",
     question = "Q5",
-    fake = "60 requests of each type per minute for a server with no player, a full minute's worth at the start",
+    fake = "120 of each type for a new server with no player: two minutes of its rate of 60 a minute",
     run = function(context: RealTypes.MeasureContext): RealTypes.Measured
         local budgets = readBudgets(context.engine)
         return {

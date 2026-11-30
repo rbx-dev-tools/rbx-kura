@@ -22,10 +22,10 @@ local engine = {
     getUncached = function(name, key)
         return DataStoreService:GetDataStore(name):GetAsync(key, uncached)
     end,
-    setWithMetadata = function(name, key, value, userIds, metadata)
+    createSetOptions = function(metadata)
         local options = Instance.new("DataStoreSetOptions")
         options:SetMetadata(metadata)
-        return DataStoreService:GetDataStore(name):SetAsync(key, value, userIds, options)
+        return options
     end,
     listVersions = function(name, key)
         local pages = DataStoreService:GetDataStore(name):ListVersionsAsync(key, Enum.SortDirection.Ascending)

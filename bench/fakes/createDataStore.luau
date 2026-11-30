@@ -1,13 +1,21 @@
 -- One server's handle on a data store: the port of DataStoreTypes over the shared backend.
 --
 -- Around each atomic backend operation it adds what a real call has: the request budgets, the
--- injected faults and the latency. A request travels to the service on a service thread, so once it
--- has left, a frozen or crashed server no longer stops it; the answer travels back on a thread of
--- the server, so a frozen server only sees it when it resumes.
+-- injected faults, the latency and the server's read cache. A request travels to the service on a
+-- service thread, so once it has left, a frozen or crashed server no longer stops it; the answer
+-- travels back on a thread of the server, so a frozen server only sees it when it resumes.
 --
--- UpdateAsync is a read, the transform run on the server, then a write that only commits if the key
--- was not written meanwhile; otherwise the transform is run again on the new value. A transform that
--- returns nil cancels the write.
+-- The cache, as measured on the real service: a value the server read or wrote is served again for
+-- a few seconds without a request, at no cost and in no time, to GetAsync and to the first run of
+-- an UpdateAsync transform alike. It can be stale: another server may have written the key since.
+--
+-- UpdateAsync runs the transform on the cached value when there is one, on a read of the service
+-- otherwise, then sends a write that only commits if the key was not written since that value was
+-- read; otherwise the transform is run again on the service's value. A transform that returns nil
+-- cancels the write. The budgets are drawn once, when the first write is sent: a cancelled call
+-- costs nothing and a transform run again costs nothing more, as measured. That a commit after a
+-- stale cached read is still conditional is an ASSUMPTION, the safe one for the service to make:
+-- the `staleCacheCommit` measurement of the conformance run is there to settle it.
 local DataStoreFormat = require("./DataStoreFormat")
 local DataStoreTypes = require("./DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
@@ -19,28 +27,55 @@ export type Context = {
     scheduler: SimTypes.Scheduler,
     backend: DataStoreTypes.Backend,
     faults: DataStoreTypes.Faults,
+    cache: DataStoreTypes.CacheControl,
     experience: DataStoreTypes.ExperienceBudget,
     budget: DataStoreTypes.ServerBudget,
     server: string,
 }
 
+type Cached = { value: unknown, info: DataStoreTypes.KeyInfo, writes: number, expires: number }
+
 local READ: DataStoreTypes.Cost = table.freeze({ read = true, write = false })
 local WRITE: DataStoreTypes.Cost = table.freeze({ read = false, write = true })
-local BOTH: DataStoreTypes.Cost = table.freeze({ read = true, write = true })
+local GET_BUDGET = table.freeze({ "GetAsync" })
+local SET_BUDGET = table.freeze({ "SetIncrementAsync" })
+local UPDATE_BUDGET = table.freeze({ "UpdateAsync", "SetIncrementAsync" })
 
 local function createDataStore(context: Context, store: string): DataStoreTypes.DataStore
     local scheduler, backend, faults = context.scheduler, context.backend, context.faults
     local server = context.server
+    local cached: { [string]: Cached } = {}
 
-    local function admit(op: string, key: string, cost: DataStoreTypes.Cost)
+    local function checkKey(key: string)
         if type(key) ~= "string" or key == "" or #key > 50 then
             error(DataStoreFormat.ERROR_KEY_NAME, 0)
         end
-        context.budget.acquire(op, cost)
+    end
+
+    local function takeExperience(op: string, cost: DataStoreTypes.Cost)
         local exhausted = context.experience.take(cost)
         if exhausted ~= nil then
             error(`{op}: {exhausted} request was throttled by experience limits.`, 0)
         end
+    end
+
+    -- What the server keeps of a value it just read or wrote. A key that holds nothing is not kept.
+    local function remember(key: string, value: unknown, info: DataStoreTypes.KeyInfo?, writes: number)
+        local lifetime = context.cache.sampleLifetime()
+        if value == nil or info == nil or lifetime <= 0 then
+            cached[key] = nil
+            return
+        end
+        cached[key] = { value = deepCopy(value), info = info, writes = writes, expires = scheduler.now() + lifetime }
+    end
+
+    local function recall(key: string): Cached?
+        local entry = cached[key]
+        if entry ~= nil and scheduler.now() < entry.expires then
+            return entry
+        end
+        cached[key] = nil
+        return nil
     end
 
     -- The request travels to the service. An injected error fails it there, before any write.
@@ -89,25 +124,43 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
     local self = {}
 
     function self.GetAsync(_: DataStoreTypes.DataStore, key: string): (unknown, DataStoreTypes.KeyInfo?)
-        admit("GetAsync", key, READ)
+        checkKey(key)
+        local entry = recall(key)
+        if entry ~= nil then
+            return deepCopy(entry.value), entry.info
+        end
+        context.budget.acquire("GetAsync", GET_BUDGET)
+        takeExperience("GetAsync", READ)
         local half = faults.sampleLatency() / 2
         travelOut("GetAsync", key, half)
-        local value, info = backend.read(store, key)
+        local value, info, writes = backend.read(store, key)
         travelBack("GetAsync", key, half, false)
+        remember(key, value, info, writes)
         return value, info
     end
 
-    function self.SetAsync(_: DataStoreTypes.DataStore, key: string, value: unknown, userIds: { number }?): string
+    function self.SetAsync(
+        _: DataStoreTypes.DataStore,
+        key: string,
+        value: unknown,
+        userIds: { number }?,
+        options: DataStoreTypes.SetOptions?
+    ): string
         checkStorable(value)
+        checkKey(key)
         -- Serialised at the call: later changes to the caller's table do not reach the service.
         local sent = deepCopy(value)
-        admit("SetAsync", key, WRITE)
+        local metadata = if options then options:GetMetadata() else nil
+        context.budget.acquire("SetAsync", SET_BUDGET)
+        takeExperience("SetAsync", WRITE)
         local half = faults.sampleLatency() / 2
         travelOut("SetAsync", key, half)
         local info = atService(half, function(): DataStoreTypes.KeyInfo
-            return backend.write(store, key, sent, userIds, server, "SetAsync")
+            return backend.write(store, key, sent, userIds, server, "SetAsync", metadata)
         end)
+        local writes = backend.writeCount(store, key)
         travelBack("SetAsync", key, half, true)
+        remember(key, sent, info, writes)
         return info.Version
     end
 
@@ -116,17 +169,34 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         key: string,
         transform: DataStoreTypes.Transform
     ): (unknown, DataStoreTypes.KeyInfo?)
-        admit("UpdateAsync", key, BOTH)
+        checkKey(key)
         local half = faults.sampleLatency() / 4
-        travelOut("UpdateAsync", key, half)
+        local entry = recall(key)
+        local value: unknown, info: DataStoreTypes.KeyInfo?, writes = nil, nil, 0
+        -- Whether the thread stands at the service, with an answer to bring back.
+        local atTheService = false
+        -- Whether a request of this call already left the server.
+        local travelled = false
+        if entry ~= nil then
+            value, info, writes = deepCopy(entry.value), entry.info, entry.writes
+        else
+            takeExperience("UpdateAsync", READ)
+            travelOut("UpdateAsync", key, half)
+            atTheService, travelled = true, true
+        end
+
+        local charged = false
         while true do
-            local value, info, writes = backend.read(store, key)
-            scheduler.sleep(half, server)
+            if atTheService then
+                value, info, writes = backend.read(store, key)
+                scheduler.sleep(half, server)
+                remember(key, value, info, writes)
+            end
             -- A transform that throws or yields cancels the write without an error and is not run
-            -- again, as KeepBlox's bench measured on the real service. It runs in its own thread so a
-            -- yield is seen instead of suspending the call.
+            -- again, as measured on the real service. It runs in its own thread so a yield is seen
+            -- instead of suspending the call.
             local thread = coroutine.create(transform)
-            local ok, result, userIds = coroutine.resume(thread, value, info)
+            local ok, result, userIds, metadata = coroutine.resume(thread, value, info)
             if not ok or coroutine.status(thread) ~= "dead" or result == nil then
                 return nil, nil
             end
@@ -134,23 +204,38 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
             -- The value is serialised when the transform returns: what the caller does to its
             -- tables while the request travels does not reach the service.
             local sent = deepCopy(result)
-            scheduler.sleep(half, SimFormat.SERVICE_OWNER)
+            if not charged then
+                charged = true
+                context.budget.acquire("UpdateAsync", UPDATE_BUDGET)
+                takeExperience("UpdateAsync", WRITE)
+            end
+            if travelled then
+                scheduler.sleep(half, SimFormat.SERVICE_OWNER)
+            else
+                travelOut("UpdateAsync", key, half)
+            end
+            atTheService, travelled = true, true
             if backend.writeCount(store, key) == writes then
                 local written = atService(half, function(): DataStoreTypes.KeyInfo
-                    return backend.write(store, key, sent, userIds, server, "UpdateAsync")
+                    return backend.write(store, key, sent, userIds, server, "UpdateAsync", metadata)
                 end)
+                local count = backend.writeCount(store, key)
                 travelBack("UpdateAsync", key, half, true)
+                remember(key, sent, written, count)
                 return sent, written
             end
         end
     end
 
     function self.RemoveAsync(_: DataStoreTypes.DataStore, key: string): (unknown, DataStoreTypes.KeyInfo?)
-        admit("RemoveAsync", key, WRITE)
+        checkKey(key)
+        context.budget.acquire("RemoveAsync", SET_BUDGET)
+        takeExperience("RemoveAsync", WRITE)
         local half = faults.sampleLatency() / 2
         travelOut("RemoveAsync", key, half)
         local value, info = backend.remove(store, key, server)
         travelBack("RemoveAsync", key, half, true)
+        cached[key] = nil
         return value, info
     end
 

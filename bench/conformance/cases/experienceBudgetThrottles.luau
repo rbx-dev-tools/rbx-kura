@@ -1,5 +1,7 @@
 -- The experience has a request budget per minute, shared by all its servers. A request over it
--- fails, and the budget comes back with time. UpdateAsync spends a read and a write.
+-- fails, and the budget comes back with time. An UpdateAsync that commits spends a write.
+-- Every read is of another key: a key read twice by one server is served from its cache the second
+-- time, which is no request at all.
 -- It needs limits small enough to reach: on the real service this would burn the budget of a live
 -- experience, so the real harness does not offer the capability.
 local ConformanceTypes = require("../ConformanceTypes")
@@ -21,7 +23,7 @@ local case: ConformanceTypes.Case = {
         for index = 1, budget + 20 do
             local store = harness.store(`caller{index % callers}`)
             local ok = pcall(function()
-                store:GetAsync(key)
+                store:GetAsync(harness.key(`experienceBudgetThrottles{index}`))
             end)
             if ok then
                 succeeded += 1
@@ -37,7 +39,8 @@ local case: ConformanceTypes.Case = {
         local store = harness.store("caller0")
         store:GetAsync(key)
 
-        -- UpdateAsync draws on both budgets: with the writes spent, it fails though reads remain.
+        -- An UpdateAsync that commits draws on the write budget: with the writes spent, it fails
+        -- though reads remain.
         local writes = 0
         for index = 1, budget + 20 do
             local ok = pcall(function()

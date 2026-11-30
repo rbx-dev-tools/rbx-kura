@@ -13,7 +13,7 @@ local LATEST_START_SECONDS = 150
 local measurement: RealTypes.Measurement = {
     name = "versionPerWrite",
     question = "Q6",
-    fake = "one version per key and per UTC hour: the writes of one hour share their Version",
+    fake = "Version changes at every write; the key lists one version per UTC hour",
     run = function(context: RealTypes.MeasureContext): RealTypes.Measured
         local engine, store, key = context.engine, context.store, "versionPerWrite"
 

@@ -1,6 +1,6 @@
 -- Every measurement of a run on the real service, in the order they are made. Those before the
--- cases need the runner's writes from outside the server, which only last the first minute of the
--- task. The entries with no `run` are the open questions this route cannot answer, kept in the
+-- cases need the runner's writes from outside the server, which only last the first minute and a
+-- half of the task. The entries with no `run` are the open questions this route cannot answer, kept in the
 -- list so that every report says so.
 local RealTypes = require("./RealTypes")
 local budgetRefill = require("./measurements/budgetRefill")
@@ -8,7 +8,6 @@ local callCosts = require("./measurements/callCosts")
 local keyThroughput = require("./measurements/keyThroughput")
 local rerunCost = require("./measurements/rerunCost")
 local startupBudgets = require("./measurements/startupBudgets")
-local updateDropsMetadata = require("./measurements/updateDropsMetadata")
 local updateReadsCache = require("./measurements/updateReadsCache")
 local versionPerWrite = require("./measurements/versionPerWrite")
 
@@ -30,7 +29,6 @@ local measurementList: { beforeCases: { RealTypes.Measurement }, afterCases: { R
     beforeCases = { startupBudgets, updateReadsCache, rerunCost },
     afterCases = {
         callCosts,
-        updateDropsMetadata,
         versionPerWrite,
         keyThroughput,
         budgetRefill,

@@ -33,6 +33,7 @@ local case: ConformanceTypes.Case = {
         if firstInfo and secondInfo then
             expect.truthy(secondInfo.UpdatedTime >= firstInfo.UpdatedTime, "UpdatedTime never goes back")
             expect.equal(secondInfo.CreatedTime, firstInfo.CreatedTime, "CreatedTime stays")
+            expect.truthy(secondInfo.Version ~= firstInfo.Version, "Version changes at every write")
         end
     end,
 }

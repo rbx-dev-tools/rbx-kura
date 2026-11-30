@@ -15,6 +15,7 @@ export type Parts = {
     history: SimTypes.History,
     backend: DataStoreTypes.Backend,
     faults: DataStoreTypes.Faults,
+    cache: DataStoreTypes.CacheControl,
     experience: DataStoreTypes.ExperienceBudget,
     messaging: WorldTypes.MessagingBus,
     limits: DataStoreTypes.Limits,
@@ -40,14 +41,16 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
         parts.ids.integer(0, 0xFFFFFFFFFFFF)
     )
 
+    local budget = createServerBudget(scheduler, parts.limits, function(): number
+        return playerCount
+    end)
     local context: createDataStore.Context = {
         scheduler = scheduler,
         backend = parts.backend,
         faults = parts.faults,
+        cache = parts.cache,
         experience = parts.experience,
-        budget = createServerBudget(scheduler, parts.limits, function(): number
-            return playerCount
-        end),
+        budget = budget,
         server = name,
     }
 
@@ -120,6 +123,7 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
             environment.script = { Name = moduleName }
             return luau.load(bytecode, { debugName = moduleName, environment = environment, injectGlobals = false })()
         end,
+        budget = budget,
         getDataStore = getDataStore,
         spawn = function(fn: (...any) -> (), ...: any): thread
             return scheduler.spawn(name, fn, ...)

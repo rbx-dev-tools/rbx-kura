@@ -21,6 +21,8 @@ local function simulateTask(
     local stats: CloudTypes.OutsideStats = { sent = 0, failed = 0 }
 
     runInWorld(1, function(world)
+        -- Every cached value lives its full 4 seconds, so the cache measurements meet a stale read.
+        world.cache.lifetime.min = world.cache.lifetime.max
         local writer = world.addServer(WRITER)
         local store = writer.getDataStore(storeName(options.runId, RealFormat.PURPOSE_PROBES))
         writer.spawn(function()

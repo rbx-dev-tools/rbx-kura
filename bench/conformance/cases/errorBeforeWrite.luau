@@ -14,6 +14,8 @@ local case: ConformanceTypes.Case = {
         local store = harness.store("a")
         local key = harness.key("errorBeforeWrite")
         store:SetAsync(key, { count = 1 })
+        -- Past the cache: the calls below have to ask the service, which is where they fail.
+        harness.wait(5)
 
         local calls = 0
         faults.failNext("UpdateAsync", key, "before")
@@ -26,6 +28,7 @@ local case: ConformanceTypes.Case = {
         expect.equal(calls, 0, "the transform never ran")
         expect.equal((store:GetAsync(key)), { count = 1 }, "the value is untouched")
 
+        harness.wait(5)
         faults.failNext("GetAsync", key, "before")
         expect.fails(function()
             store:GetAsync(key)

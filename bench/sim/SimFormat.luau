@@ -26,4 +26,5 @@ return table.freeze({
     STREAM_SCENARIO = 5,
     STREAM_IDS = 6,
     STREAM_MESSAGING = 7,
+    STREAM_CACHE = 8,
 })

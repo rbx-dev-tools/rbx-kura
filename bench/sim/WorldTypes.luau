@@ -45,6 +45,8 @@ export type Server = {
     -- Runs the source of a module with this server's globals and returns what it returns. Call it
     -- from a thread of this server.
     loadModule: (bytecode: string, name: string) -> any,
+    -- The request budgets of this server, by request type.
+    budget: DataStoreTypes.ServerBudget,
     -- The handle of this server on a data store, as game code gets it from DataStoreService.
     getDataStore: (name: string) -> DataStoreTypes.DataStore,
     -- Starts a thread of this server.
@@ -75,6 +77,8 @@ export type World = {
     history: SimTypes.History,
     backend: DataStoreTypes.Backend,
     faults: DataStoreTypes.Faults,
+    -- The read cache of the servers: on by default, with lifetimes drawn from the seed.
+    cache: DataStoreTypes.CacheControl,
     messaging: MessagingBus,
     -- The random source of the scenario script, and the one of the simulated players.
     scenarioRandom: SimTypes.Prng,

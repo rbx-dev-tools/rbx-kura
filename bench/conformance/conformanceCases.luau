@@ -6,12 +6,12 @@ local committedWriteThenError = require("./cases/committedWriteThenError")
 local errorBeforeWrite = require("./cases/errorBeforeWrite")
 local experienceBudgetThrottles = require("./cases/experienceBudgetThrottles")
 local hourlyVersions = require("./cases/hourlyVersions")
-local keyThroughputLimit = require("./cases/keyThroughputLimit")
 local refusesUnstorableValues = require("./cases/refusesUnstorableValues")
 local removeReturnsOldValue = require("./cases/removeReturnsOldValue")
 local serverQueueOverflows = require("./cases/serverQueueOverflows")
 local setThenGet = require("./cases/setThenGet")
 local transformErrorDoesNotWrite = require("./cases/transformErrorDoesNotWrite")
+local updateClearsUserIdsAndMetadata = require("./cases/updateClearsUserIdsAndMetadata")
 local updateNilCancels = require("./cases/updateNilCancels")
 local updateRerunsOnConflict = require("./cases/updateRerunsOnConflict")
 local updateTransformsValue = require("./cases/updateTransformsValue")
@@ -23,6 +23,7 @@ local conformanceCases: { ConformanceTypes.Case } = {
     updateNilCancels,
     updateRerunsOnConflict,
     removeReturnsOldValue,
+    updateClearsUserIdsAndMetadata,
     transformErrorDoesNotWrite,
     refusesUnstorableValues,
     updatedTimeIsServiceClock,
@@ -31,7 +32,6 @@ local conformanceCases: { ConformanceTypes.Case } = {
     errorBeforeWrite,
     experienceBudgetThrottles,
     serverQueueOverflows,
-    keyThroughputLimit,
 }
 
 return conformanceCases

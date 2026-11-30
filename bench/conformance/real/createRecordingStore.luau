@@ -25,10 +25,16 @@ local function createRecordingStore(
         return value, info
     end
 
-    function self.SetAsync(_: DataStoreTypes.DataStore, key: string, value: unknown, userIds: { number }?): string
+    function self.SetAsync(
+        _: DataStoreTypes.DataStore,
+        key: string,
+        value: unknown,
+        userIds: { number }?,
+        options: DataStoreTypes.SetOptions?
+    ): string
         local version = ""
         local ok, problem = pcall(function()
-            version = inner:SetAsync(key, value, userIds)
+            version = inner:SetAsync(key, value, userIds, options)
         end)
         if not ok then
             raise("SetAsync", problem)

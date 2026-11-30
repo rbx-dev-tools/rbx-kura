@@ -12,12 +12,19 @@ export type KeyInfo = {
     GetMetadata: (self: KeyInfo) -> { [string]: unknown },
 }
 
--- Returns the new value, or nil to cancel the write. It must not yield.
+-- What `SetAsync` takes as its options: Roblox's DataStoreSetOptions, of which only the metadata
+-- is read.
+export type SetOptions = {
+    GetMetadata: (self: SetOptions) -> { [string]: unknown },
+}
+
+-- Returns the new value, or nil to cancel the write, then the user ids and the metadata the key
+-- keeps: those it does not return are cleared. It must not yield.
 export type Transform = (value: unknown, info: KeyInfo?) -> (unknown, { number }?, { [string]: unknown }?)
 
 export type DataStore = {
     GetAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),
-    SetAsync: (self: DataStore, key: string, value: unknown, userIds: { number }?) -> string,
+    SetAsync: (self: DataStore, key: string, value: unknown, userIds: { number }?, options: SetOptions?) -> string,
     UpdateAsync: (self: DataStore, key: string, transform: Transform) -> (unknown, KeyInfo?),
     RemoveAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),
 }
@@ -43,8 +50,16 @@ export type Commit = {
 export type Backend = {
     -- A copy of the value, its key info, and a counter that changes on every write to the key.
     read: (store: string, key: string) -> (unknown, KeyInfo?, number),
-    -- Throws on a value too large or on a key written faster than the throughput limit.
-    write: (store: string, key: string, value: unknown, userIds: { number }?, writer: string, op: string) -> KeyInfo,
+    -- Throws on a value too large. The user ids and the metadata replace what the key had.
+    write: (
+        store: string,
+        key: string,
+        value: unknown,
+        userIds: { number }?,
+        writer: string,
+        op: string,
+        metadata: { [string]: unknown }?
+    ) -> KeyInfo,
     remove: (store: string, key: string, writer: string) -> (unknown, KeyInfo?),
     writeCount: (store: string, key: string) -> number,
     versions: (store: string, key: string) -> { VersionInfo },
@@ -58,6 +73,9 @@ export type Limits = {
     experienceWritePerPlayer: number,
     serverBase: number,
     serverPerPlayer: number,
+    -- How many minutes of its rate a server's budget holds when the server starts, and at most.
+    serverStartMinutes: number,
+    serverCapMinutes: number,
     queueLength: number,
     keyBytesPerMinute: number,
     valueBytes: number,
@@ -70,7 +88,7 @@ export type TokenBucket = {
     secondsUntil: (count: number) -> number,
 }
 
--- What a call draws from the budgets: UpdateAsync draws a read and a write.
+-- What a request draws from the experience budget.
 export type Cost = { read: boolean, write: boolean }
 
 export type ExperienceBudget = {
@@ -80,12 +98,26 @@ export type ExperienceBudget = {
     availableWrites: () -> number,
 }
 
+-- The budgets of one server, one per request type as `GetRequestBudgetForRequestType` names them:
+-- GetAsync, SetIncrementAsync (SetAsync and RemoveAsync draw on it) and UpdateAsync.
 export type ServerBudget = {
-    -- Takes what the call costs, waiting in the queue of `op` while the server is over its rate.
-    -- Throws at once when that queue is full.
-    acquire: (op: string, cost: Cost) -> (),
+    -- Takes one request from the budget of each type, waiting in the queue of `op` while the server
+    -- is over its rate. Throws at once when that queue is full.
+    acquire: (op: string, requestTypes: { string }) -> (),
     queued: (op: string) -> number,
+    -- What the budget of a request type holds now.
+    available: (requestType: string) -> number,
 }
+
+-- The read cache of a server: a value it read or wrote is served again, without a request, for a
+-- few seconds. How long each cached value lives is drawn from the seed within `lifetime`; a
+-- scenario narrows or widens the range, and `max = 0` turns the cache off.
+export type CacheControl = {
+    lifetime: Latency,
+    sampleLifetime: () -> number,
+}
+
+export type Latency = { min: number, max: number }
 
 export type FailWhen = "before" | "after"
 
@@ -106,8 +138,6 @@ export type FaultRule = {
     seconds: number?,
     message: string?,
 }
-
-export type Latency = { min: number, max: number }
 
 export type Faults = {
     -- Round trip of one request, drawn per call.

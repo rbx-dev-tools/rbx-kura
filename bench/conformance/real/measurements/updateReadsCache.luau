@@ -13,7 +13,8 @@ local numberField = require("../../../fakes/numberField")
 local measurement: RealTypes.Measurement = {
     name = "updateReadsCache",
     question = "-",
-    fake = "no cache: GetAsync and UpdateAsync always read the service",
+    fake = "a value read or written is served from the cache for up to 4 seconds, to GetAsync and to the "
+        .. "first run of a transform",
     run = function(context: RealTypes.MeasureContext): RealTypes.Measured
         local engine, store, key = context.engine, context.store, RealFormat.OUTSIDE_CACHE_KEY
         local primed = awaitOutside(context, key)

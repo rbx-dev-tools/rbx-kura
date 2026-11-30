@@ -31,6 +31,8 @@ export type Harness = {
     -- Every version the key still has, oldest first (Roblox: `ListVersionsAsync` and
     -- `GetVersionAsync`, paged by the harness).
     versions: (key: string) -> { DataStoreTypes.VersionInfo },
+    -- The options of a `SetAsync` that attaches metadata to the key (Roblox: a DataStoreSetOptions).
+    setOptions: (metadata: { [string]: unknown }) -> DataStoreTypes.SetOptions,
     -- Only on a fake.
     faults: FaultControl?,
     -- Only when the harness runs with limits small enough to reach: what they are.

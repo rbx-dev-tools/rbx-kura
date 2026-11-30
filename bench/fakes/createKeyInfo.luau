@@ -5,7 +5,8 @@ local function createKeyInfo(
     version: string,
     createdMs: number,
     updatedMs: number,
-    userIds: { number }
+    userIds: { number },
+    metadata: { [string]: unknown }
 ): DataStoreTypes.KeyInfo
     return {
         Version = version,
@@ -15,7 +16,7 @@ local function createKeyInfo(
             return table.clone(userIds)
         end,
         GetMetadata = function(_self: DataStoreTypes.KeyInfo): { [string]: unknown }
-            return {}
+            return table.clone(metadata)
         end,
     }
 end

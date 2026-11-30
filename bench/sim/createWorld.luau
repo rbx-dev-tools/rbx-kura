@@ -5,6 +5,7 @@ local DataStoreTypes = require("../fakes/DataStoreTypes")
 local SimFormat = require("./SimFormat")
 local WorldTypes = require("./WorldTypes")
 local createBackend = require("../fakes/createBackend")
+local createCacheControl = require("../fakes/createCacheControl")
 local createExperienceBudget = require("../fakes/createExperienceBudget")
 local createFaults = require("../fakes/createFaults")
 local createHistory = require("./createHistory")
@@ -54,12 +55,14 @@ local function createWorld(seed: number, options: WorldTypes.WorldOptions?): Wor
             end
         end
     )
+    local cache = createCacheControl(createPrng(seed, SimFormat.STREAM_CACHE))
     local messaging = createMessagingBus(scheduler, createPrng(seed, SimFormat.STREAM_MESSAGING), history)
     local parts: createServer.Parts = {
         scheduler = scheduler,
         history = history,
         backend = backend,
         faults = faults,
+        cache = cache,
         experience = createExperienceBudget(scheduler, limits, playerCount),
         messaging = messaging,
         limits = limits,
@@ -72,6 +75,7 @@ local function createWorld(seed: number, options: WorldTypes.WorldOptions?): Wor
         history = history,
         backend = backend,
         faults = faults,
+        cache = cache,
         messaging = messaging,
         scenarioRandom = createPrng(seed, SimFormat.STREAM_SCENARIO),
         gameRandom = createPrng(seed, SimFormat.STREAM_GAME),

@@ -29,6 +29,8 @@ return function(spec: SpecTypes.Spec)
         local seen: { unknown } = {}
         local world = runInWorld(1, function(world)
             world.faults.latency.min, world.faults.latency.max = 0.4, 0.4
+            -- No cache: A must ask the service, and freeze while the answer travels.
+            world.cache.lifetime.max = 0
             local a, b = world.addServer("A"), world.addServer("B")
             a.getDataStore(STORE):SetAsync("k", { owner = "A" })
             a.spawn(function()
@@ -46,6 +48,79 @@ return function(spec: SpecTypes.Spec)
         end)
         expect.equal(seen, { { owner = "A" }, { owner = "B" } }, "values the transform saw")
         expect.equal((world.backend.read(STORE, "k")), { owner = "A", note = "late" })
+    end)
+
+    spec.test("a server reads its own cached value for a few seconds, at no cost and in no time", function(expect)
+        runInWorld(1, function(world)
+            world.cache.lifetime.min, world.cache.lifetime.max = 4, 4
+            local a, b = world.addServer("A"), world.addServer("B")
+            a.getDataStore(STORE):SetAsync("k", { n = 1 })
+            b.getDataStore(STORE):SetAsync("k", { n = 2 })
+
+            local budget, started = a.budget.available("GetAsync"), world.scheduler.now()
+            expect.equal((a.getDataStore(STORE):GetAsync("k")), { n = 1 }, "A still reads what it wrote")
+            expect.equal(world.scheduler.now(), started, "without a request")
+            expect.equal(a.budget.available("GetAsync"), budget, "and without drawing on its budget")
+            expect.equal((b.getDataStore(STORE):GetAsync("k")), { n = 2 }, "B reads its own write")
+
+            world.sleep(4.1)
+            expect.equal((a.getDataStore(STORE):GetAsync("k")), { n = 2 }, "past the cache, A asks the service")
+            expect.truthy(a.budget.available("GetAsync") < budget + 4.2, "which is a request")
+        end)
+    end)
+
+    spec.test("a transform first given a stale cached value is run again before anything commits", function(expect)
+        local seen: { unknown } = {}
+        local world = runInWorld(1, function(world)
+            world.cache.lifetime.min, world.cache.lifetime.max = 4, 4
+            local a, b = world.addServer("A"), world.addServer("B")
+            a.getDataStore(STORE):SetAsync("k", { count = 1 })
+            b.getDataStore(STORE):SetAsync("k", { count = 10 })
+            a.getDataStore(STORE):UpdateAsync("k", function(value)
+                table.insert(seen, value)
+                return { count = numberField(value, "count", 0) + 1 }
+            end)
+        end)
+        expect.equal(seen, { { count = 1 }, { count = 10 } }, "the cached value, then the service's")
+        expect.equal((world.backend.read(STORE, "k")), { count = 11 }, "B's write was not lost")
+    end)
+
+    spec.test("with a lifetime of zero the cache is off", function(expect)
+        runInWorld(1, function(world)
+            world.cache.lifetime.max = 0
+            local a, b = world.addServer("A"), world.addServer("B")
+            a.getDataStore(STORE):SetAsync("k", { n = 1 })
+            b.getDataStore(STORE):SetAsync("k", { n = 2 })
+            expect.equal((a.getDataStore(STORE):GetAsync("k")), { n = 2 })
+        end)
+    end)
+
+    spec.test("UpdateAsync draws on the budgets when it commits, once, and not when it cancels", function(expect)
+        runInWorld(1, function(world)
+            world.faults.latency.min, world.faults.latency.max = 0, 0
+            local a = world.addServer("A")
+            local store = a.getDataStore(STORE)
+            local function budgets(): { number }
+                return {
+                    a.budget.available("UpdateAsync"),
+                    a.budget.available("SetIncrementAsync"),
+                    a.budget.available("GetAsync"),
+                }
+            end
+            store:SetAsync("k", { n = 1 })
+            local before = budgets()
+            store:UpdateAsync("k", function()
+                return nil
+            end)
+            store:UpdateAsync("k", function()
+                error("the transform failed")
+            end)
+            expect.equal(budgets(), before, "a cancelled call and a transform that throws cost nothing")
+            store:UpdateAsync("k", function()
+                return { n = 2 }
+            end)
+            expect.equal(budgets(), { before[1] - 1, before[2] - 1, before[3] }, "a commit: one of each write type")
+        end)
     end)
 
     spec.test("a request that left a server commits even if the server crashes", function(expect)

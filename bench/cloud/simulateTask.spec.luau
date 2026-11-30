@@ -35,7 +35,7 @@ return function(spec: SpecTypes.Spec)
                 passed += 1
             end
         end
-        expect.equal(passed, 8, "the cases that run on the real service")
+        expect.equal(passed, 9, "the cases that run on the real service")
     end)
 
     spec.test("the errors the store raised during a case come back with it", function(expect)
@@ -57,7 +57,7 @@ return function(spec: SpecTypes.Spec)
             expect.truthy(measure.status ~= "failed", `{measure.name}: {measure.reading}`)
             expect.truthy(#measure.reading > 0 and #measure.fake > 0, "a reading and what the fake does")
         end
-        expect.equal(#output.measures, 10)
+        expect.equal(#output.measures, 9)
         expect.equal(byName.experienceBudget.status, "skipped")
         expect.equal(byName.messagingAfterFreeze.status, "skipped")
         expect.equal(byName.updateReadsCache.status, "measured", "the outside writer was seen")
@@ -69,7 +69,10 @@ return function(spec: SpecTypes.Spec)
         local alone =
             parseOutputLines((simulateTask({ runId = "local-0a1b2c3d", hourWindowSeconds = 75 }, encode, false)))
         for _, measure in alone.measures do
-            if measure.name == "updateReadsCache" or measure.name == "rerunCost" then
+            local needsOutside = measure.name == "updateReadsCache"
+                or measure.name == "rerunCost"
+                or measure.name == "staleCacheCommit"
+            if needsOutside then
                 expect.equal(measure.status, "skipped", measure.name)
             end
         end

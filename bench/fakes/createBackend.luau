@@ -2,9 +2,11 @@
 --
 -- Each call is one atomic operation at the true time it runs. It keeps, per key: the value, a
 -- counter that changes on every write (what UpdateAsync compares to detect a conflict), the service
--- clock's creation and update times, and the versions. A key gets one version per UTC hour: the
--- first write of an hour opens a version and keeps the previous hour's last value as a backup, the
--- later writes of that hour replace the value in place.
+-- clock's creation and update times, the user ids and the metadata of the last write, and the
+-- versions. `Version` changes at every write, as measured on the real service, while the versions a
+-- key lists are one per UTC hour: the last value written in each hour that saw a write.
+--
+-- The documented 4 MB a key accepts per minute is not enforced: see DataStoreFormat.
 local DataStoreFormat = require("./DataStoreFormat")
 local DataStoreTypes = require("./DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
@@ -13,8 +15,6 @@ local createKeyInfo = require("./createKeyInfo")
 local deepCopy = require("./deepCopy")
 local stableEncode = require("./stableEncode")
 
-type Written = { at: number, bytes: number }
-
 type Record = {
     value: unknown,
     writes: number,
@@ -22,10 +22,11 @@ type Record = {
     updatedMs: number,
     version: string,
     versionHour: number,
+    -- When the first write of the current hour was made: what the hour's version is dated by.
     versionCreatedMs: number,
     userIds: { number },
+    metadata: { [string]: unknown },
     backups: { DataStoreTypes.VersionInfo },
-    written: { Written },
 }
 
 local function createBackend(
@@ -46,7 +47,7 @@ local function createBackend(
     end
 
     local function infoOf(record: Record): DataStoreTypes.KeyInfo
-        return createKeyInfo(record.version, record.createdMs, record.updatedMs, record.userIds)
+        return createKeyInfo(record.version, record.createdMs, record.updatedMs, record.userIds, record.metadata)
     end
 
     local function nextVersion(): string
@@ -65,31 +66,14 @@ local function createBackend(
         return deepCopy(record.value), infoOf(record), record.writes
     end
 
-    -- Counts the bytes written to the key in the last minute, and refuses the write that passes the limit.
-    local function charge(record: Record, bytes: number)
-        local now = scheduler.now()
-        local kept: { Written } = {}
-        local total = bytes
-        for _, written in record.written do
-            if written.at > now - 60 then
-                table.insert(kept, written)
-                total += written.bytes
-            end
-        end
-        record.written = kept
-        if total > limits.keyBytesPerMinute then
-            error(DataStoreFormat.ERROR_KEY_THROUGHPUT, 0)
-        end
-        table.insert(kept, { at = now, bytes = bytes })
-    end
-
     local function write(
         store: string,
         key: string,
         value: unknown,
         userIds: { number }?,
         writer: string,
-        op: string
+        op: string,
+        metadata: { [string]: unknown }?
     ): DataStoreTypes.KeyInfo
         local bytes = #stableEncode(value)
         if bytes > limits.valueBytes then
@@ -109,33 +93,36 @@ local function createBackend(
                 writes = 0,
                 createdMs = nowMs,
                 updatedMs = nowMs,
-                version = nextVersion(),
+                version = "",
                 versionHour = hour,
                 versionCreatedMs = nowMs,
                 userIds = {},
+                metadata = {},
                 backups = {},
-                written = {},
             }
             records[key] = record
         end
-        charge(record, bytes)
         if record.versionHour ~= hour then
-            table.insert(record.backups, {
-                version = record.version,
-                createdMs = record.versionCreatedMs,
-                value = record.value,
-            })
-            record.version = nextVersion()
+            if record.value ~= nil then
+                table.insert(record.backups, {
+                    version = record.version,
+                    createdMs = record.versionCreatedMs,
+                    value = record.value,
+                })
+            end
             record.versionHour = hour
             record.versionCreatedMs = nowMs
         end
         if record.value == nil then
             record.createdMs = nowMs
         end
+        record.version = nextVersion()
         record.value = deepCopy(value)
         record.writes += 1
         record.updatedMs = nowMs
+        -- A write that names no user ids or no metadata clears them.
         record.userIds = if userIds then table.clone(userIds) else {}
+        record.metadata = if metadata then table.clone(metadata) else {}
         onCommit({ store = store, key = key, writer = writer, op = op, value = deepCopy(value) })
         return infoOf(record)
     end

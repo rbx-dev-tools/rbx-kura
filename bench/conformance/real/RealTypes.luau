@@ -14,14 +14,8 @@ export type Engine = {
     getDataStore: (name: string) -> DataStoreTypes.DataStore,
     -- `GetAsync` with `DataStoreGetOptions.UseCache = false`.
     getUncached: (name: string, key: string) -> (unknown, DataStoreTypes.KeyInfo?),
-    -- `SetAsync` with user ids and a `DataStoreSetOptions` holding the metadata. Returns the version.
-    setWithMetadata: (
-        name: string,
-        key: string,
-        value: unknown,
-        userIds: { number },
-        metadata: { [string]: unknown }
-    ) -> string,
+    -- A `DataStoreSetOptions` holding the metadata.
+    createSetOptions: (metadata: { [string]: unknown }) -> DataStoreTypes.SetOptions,
     -- Every page of `ListVersionsAsync`, oldest first.
     listVersions: (name: string, key: string) -> { ListedVersion },
     -- The value of `GetVersionAsync`.
@@ -65,7 +59,7 @@ export type CaseRecord = {
 export type MeasureRecord = {
     kind: "measure",
     name: string,
-    -- The open question of docs/bench.md it speaks to ("Q1" to "Q7"), or "-".
+    -- The open question of docs/bench.md it speaks to ("Q1" to "Q8"), or "-".
     question: string,
     -- What the fake does today, to read the result against.
     fake: string,

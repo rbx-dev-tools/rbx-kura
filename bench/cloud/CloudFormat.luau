@@ -28,10 +28,11 @@ return table.freeze({
     RETRIES = 3,
     RETRY_SECONDS = 3,
 
-    -- The outside writer: one write to each measurement key per round, a round a second, for a
-    -- minute at most once the task is seen running. At most 120 Open Cloud writes a run.
-    OUTSIDE_ROUNDS = 60,
-    OUTSIDE_ROUND_SECONDS = 1,
+    -- The outside writer: one write to each measurement key per round, then half a second, for
+    -- about a minute and a half at most once the task is seen running. At most 240 Open Cloud
+    -- writes a run.
+    OUTSIDE_ROUNDS = 120,
+    OUTSIDE_ROUND_SECONDS = 0.5,
 
     -- The version measurement waits for the next UTC hour when it is at most this far.
     HOUR_WINDOW_SECONDS = 75,

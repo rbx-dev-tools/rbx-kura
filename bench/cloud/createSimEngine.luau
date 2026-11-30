@@ -2,15 +2,14 @@
 -- (`runOnServer`, the real harness, the measurements) also runs in Lune, where a spec can check it
 -- and `lune run conformance -- simulate` can show a whole report without talking to Roblox.
 --
--- It is the fake behind another door: the request budgets read a constant and a transform cannot
--- hold its call open, so the measurements come out as the fake behaves, not as the service does.
+-- It is the fake behind another door: a transform cannot hold its call open and a read without the
+-- cache is a plain read, so the measurements come out as the fake behaves, not as the service does.
 local DataStoreTypes = require("../fakes/DataStoreTypes")
 local RealTypes = require("../conformance/real/RealTypes")
 local SimFormat = require("../sim/SimFormat")
 local WorldTypes = require("../sim/WorldTypes")
 
 local SERVER = "real"
-local BUDGET = 60
 
 local function createSimEngine(
     world: WorldTypes.World,
@@ -19,24 +18,27 @@ local function createSimEngine(
 ): RealTypes.Engine
     local scheduler = world.scheduler
 
+    local function serverOf(): WorldTypes.Server
+        return world.findServer(SERVER) or world.addServer(SERVER)
+    end
+
     local function storeOf(name: string): DataStoreTypes.DataStore
-        local server = world.findServer(SERVER) or world.addServer(SERVER)
-        return server.getDataStore(name)
+        return serverOf().getDataStore(name)
     end
 
     return {
         getDataStore = storeOf,
         getUncached = function(name: string, key: string): (unknown, DataStoreTypes.KeyInfo?)
-            return storeOf(name):GetAsync(key)
+            -- Straight from the service: no cache, and no latency either.
+            local value, info = world.backend.read(name, key)
+            return value, info
         end,
-        setWithMetadata = function(
-            name: string,
-            key: string,
-            value: unknown,
-            userIds: { number },
-            _metadata: { [string]: unknown }
-        ): string
-            return storeOf(name):SetAsync(key, value, userIds)
+        createSetOptions = function(metadata: { [string]: unknown }): DataStoreTypes.SetOptions
+            return {
+                GetMetadata = function(_self: DataStoreTypes.SetOptions): { [string]: unknown }
+                    return metadata
+                end,
+            }
         end,
         listVersions = function(name: string, key: string): { RealTypes.ListedVersion }
             local listed: { RealTypes.ListedVersion } = {}
@@ -53,8 +55,8 @@ local function createSimEngine(
             end
             return nil
         end,
-        budget = function(_requestType: string): number
-            return BUDGET
+        budget = function(requestType: string): number
+            return math.floor(serverOf().budget.available(requestType))
         end,
         spawn = function(fn: () -> ())
             -- Started at once, as `task.spawn` does, and kept as a thread of the caller.

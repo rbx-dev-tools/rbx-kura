@@ -1,5 +1,6 @@
--- A key keeps one version per UTC hour: the writes of one hour share a version, and the first write
--- of the next hour opens a new one while the previous hour's last value stays readable.
+-- A key lists one version per UTC hour: the writes of one hour leave one listed version, their last,
+-- and the first write of the next hour opens a new one while the previous hour's last value stays
+-- readable. (`Version` itself changes at every write: see `updateTransformsValue`.)
 local ConformanceTypes = require("../ConformanceTypes")
 
 local HOUR_MS = 3_600_000

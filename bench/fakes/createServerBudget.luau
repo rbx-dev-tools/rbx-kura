@@ -1,5 +1,8 @@
--- The request budget of one server. A request over the server's rate waits in the queue of its
--- call; a queue holds 30 requests, and the next one fails at once.
+-- The request budgets of one server, one per request type. A request over the server's rate waits
+-- in the queue of its call; a queue holds 30 requests, and the next one fails at once.
+--
+-- A budget starts with two minutes of its rate (120 for a server with no player, as measured on the
+-- real service) and refills at the rate.
 local DataStoreFormat = require("./DataStoreFormat")
 local DataStoreTypes = require("./DataStoreTypes")
 local SimTypes = require("../sim/SimTypes")
@@ -15,35 +18,43 @@ local function createServerBudget(
     local function rate(): number
         return limits.serverBase + limits.serverPerPlayer * players()
     end
-    local reads = createTokenBucket(scheduler, rate)
-    local writes = createTokenBucket(scheduler, rate)
+    local buckets: { [string]: DataStoreTypes.TokenBucket } = {}
+    for _, requestType in DataStoreFormat.REQUEST_TYPES do
+        buckets[requestType] = createTokenBucket(scheduler, rate, limits.serverStartMinutes, limits.serverCapMinutes)
+    end
     local queues: { [string]: { Ticket } } = {}
     local ticketCount = 0
 
-    local function wait(cost: DataStoreTypes.Cost): number
-        return math.max(
-            if cost.read then reads.secondsUntil(1) else 0,
-            if cost.write then writes.secondsUntil(1) else 0
-        )
+    local function bucketOf(requestType: string): DataStoreTypes.TokenBucket
+        local bucket = buckets[requestType]
+        if bucket == nil then
+            error(`no request budget named {requestType}`, 2)
+        end
+        return bucket
     end
 
-    local function take(cost: DataStoreTypes.Cost)
-        if cost.read then
-            reads.take(1)
+    local function wait(requestTypes: { string }): number
+        local longest = 0
+        for _, requestType in requestTypes do
+            longest = math.max(longest, bucketOf(requestType).secondsUntil(1))
         end
-        if cost.write then
-            writes.take(1)
+        return longest
+    end
+
+    local function take(requestTypes: { string })
+        for _, requestType in requestTypes do
+            bucketOf(requestType).take(1)
         end
     end
 
-    local function acquire(op: string, cost: DataStoreTypes.Cost)
+    local function acquire(op: string, requestTypes: { string })
         local queue = queues[op]
         if queue == nil then
             queue = {}
             queues[op] = queue
         end
-        if #queue == 0 and wait(cost) == 0 then
-            take(cost)
+        if #queue == 0 and wait(requestTypes) == 0 then
+            take(requestTypes)
             return
         end
         if #queue >= limits.queueLength then
@@ -54,11 +65,11 @@ local function createServerBudget(
         local ticket: Ticket = { id = ticketCount }
         table.insert(queue, ticket)
         -- First in, first out: only the head of the queue may leave it.
-        while queue[1] ~= ticket or wait(cost) > 0 do
-            scheduler.sleep(math.max(wait(cost), 0.01))
+        while queue[1] ~= ticket or wait(requestTypes) > 0 do
+            scheduler.sleep(math.max(wait(requestTypes), 0.01))
         end
         table.remove(queue, 1)
-        take(cost)
+        take(requestTypes)
     end
 
     return {
@@ -66,6 +77,9 @@ local function createServerBudget(
         queued = function(op: string): number
             local queue = queues[op]
             return if queue then #queue else 0
+        end,
+        available = function(requestType: string): number
+            return bucketOf(requestType).available()
         end,
     }
 end

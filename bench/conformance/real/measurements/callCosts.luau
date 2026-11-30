@@ -13,8 +13,8 @@ end
 local measurement: RealTypes.Measurement = {
     name = "callCosts",
     question = "Q4",
-    fake = "UpdateAsync draws a read and a write at the call, cancelled or not; "
-        .. "a transform that throws cancels without an error",
+    fake = "an UpdateAsync that commits draws 1 UpdateAsync and 1 SetIncrementAsync, one that cancels "
+        .. "nothing; a transform that throws cancels without an error",
     run = function(context: RealTypes.MeasureContext): RealTypes.Measured
         local engine, store, key = context.engine, context.store, "callCosts"
 

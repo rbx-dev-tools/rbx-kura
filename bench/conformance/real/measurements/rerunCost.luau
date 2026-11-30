@@ -30,7 +30,7 @@ end
 local measurement: RealTypes.Measurement = {
     name = "rerunCost",
     question = "Q1",
-    fake = "a transform run again costs nothing more: the budgets are drawn once, at the call",
+    fake = "a transform run again costs nothing more: the budgets are drawn once, when the first write is sent",
     run = function(context: RealTypes.MeasureContext): RealTypes.Measured
         if awaitOutside(context, RealFormat.OUTSIDE_CONTENDED_KEY) == nil then
             return { skipped = true, reading = "no write from outside the server was seen", fields = {} }

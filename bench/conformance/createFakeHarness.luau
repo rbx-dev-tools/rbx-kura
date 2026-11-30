@@ -40,6 +40,13 @@ local function createFakeHarness(world: WorldTypes.World, limits: DataStoreTypes
         versions = function(key: string): { DataStoreTypes.VersionInfo }
             return world.backend.versions(STORE, key)
         end,
+        setOptions = function(metadata: { [string]: unknown }): DataStoreTypes.SetOptions
+            return {
+                GetMetadata = function(_self: DataStoreTypes.SetOptions): { [string]: unknown }
+                    return metadata
+                end,
+            }
+        end,
         faults = { failNext = world.faults.failNext },
         limits = limits,
     }
