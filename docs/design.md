@@ -5,9 +5,11 @@ implement from. The requirement ids used here (A1, P3, T2...) are the ones of th
 fault-injection bench that proves each of them is described in [`bench.md`](bench.md), and the
 numbers to beat are in [`bench-baseline.md`](bench-baseline.md).
 
-Nothing here is built yet. Where this design departs from the requirements or adds to them, the
-change is listed in [Deviations and additions](#15-deviations-and-additions), and it is a proposal
-for `requirements.md`, which stays the source of truth.
+Version 1 of the core, session mode, is built in `src/` from sections 3 to 10; the modules of
+section 11 are not. Where this design departs from the requirements or adds to them, the change
+is listed in [Deviations and additions](#15-deviations-and-additions), and it is a proposal for
+`requirements.md`, which stays the source of truth. What the implementation changed or left out
+is at the end of that list.
 
 ## Contents
 
@@ -818,7 +820,8 @@ revision `r`:
 
 | The next transform sees | Revision `r` was | Then |
 |---|---|---|
-| owner mine, `lastSession = { mine, n }` with `n >= r` | `Saved` | `saveResolved(id, r, "Saved")` |
+| owner mine, `lastSession = { mine, r }` | `Saved` | `saveResolved(id, r, "Saved")` |
+| owner mine, `lastSession = { mine, n }` with `n > r` | unknown for good | `saveResolved(id, r, "Unknown")`: a later write of this session replaced it, and whether `r` had landed before can no longer be told. Claiming `Saved` here would declare saved a state that may never have been in the key, which the bench caught as a breach of E1. |
 | owner mine, `lastSession.revision < r`, **and this new write commits** | `Failed` | `saveResolved(id, r, "Failed")`. The old call can no longer land: the key changed under it, and if the service runs its transform again, the revision check cancels it. |
 | the same, but the new call fails too | still `Unknown` | wait for the next one |
 | no owner, `lastSession = { mine, r }`, and `r` was a release | `Saved` | `released("Saved")`: a release that landed and raised is recognised (scenario `releaseWrittenButErrored`) |
@@ -1722,6 +1725,45 @@ the requirements; the others make T2 and T3 exact.
     (T2, A6), with `unresolved` when they cannot say yet.
 29. **Deposits strictly in sequence**, each only after every earlier one of the pair is confirmed,
     for the owner and the sweeper alike (T3).
+
+**Changes made while implementing version 1 of the core** (`src/`, session mode).
+
+30. **An unknown save is resolved `Saved` only by its own revision in the key** (8.2). A later
+    revision of the same session settles it as unknown for good. The first draft of the table
+    said "at or above", and the bench reported it under E1 (`repeatedSaveFailures`).
+31. **The load loop reads first** (7.5). Each turn is a fresh read, the transform of write 1
+    evaluated on it, and a call of write 1 only when that evaluation writes something. One read
+    more than "call write 1 first" for a free record; in exchange every answer that ends a load
+    or adopts a record comes from a fresh read, with one code path.
+32. **A cancel of write 2 that the fresh read contradicts counts as `Failed`** and is tried again
+    after the back-off (6.5, rule 1). This covers the row "a confirmed write is gone", which is
+    only believed on a fresh read.
+33. **The periodic save is one timer per session, armed again after every save**, whoever asked
+    for it, so a save the game asked for and that failed is retried after one second and not at
+    the next period (7.4).
+34. **Bounds that are no safety rule count on `os.clock` alone**: the load timeout, the give-up of
+    a release, the budget of a shutdown. The larger of two local durations stays for the lease and
+    the smaller for the taker's wait (7.3, 7.5).
+35. **`once` is declared with the operation and handed to the listeners of `applied`**, with the
+    measured deltas. The core keeps no list of ids across saves: that is the zone of the module
+    that needs it (receipts, inbox), so the core alone answers no `Duplicate`.
+36. **Migrations listed for a slice this build does not declare are ignored** at load, since that
+    slice is not touched; and a slice the record never had lists its migrations at the first
+    save, because it starts in the newest shape (10).
+37. **A migration applies at once, with or without a `down`**: the two-step activation of S3
+    needs the switches module.
+38. **Names of files.** `declareSlice` and `declareOperation` for `slice` and `operation`;
+    `acquireRecord` is the load loop and `loadSession` what surrounds it (7.6); `nameRecord` is
+    the one place an id becomes a name; `createSession`, `startRelease`, `endSession`,
+    `announceExits`, `collectSlices`, `readFresh`, `commitSlice` and `createSignals` are pieces
+    the layout of section 2 did not name. `testing/createMemoryWorld` gives several servers over
+    one set of stores and one clock, with `stop`, `freeze` and `failNext`.
+39. **Two options and one port**: `freezeValues` and `strictUpdates` in the configuration (both
+    on in Studio by default), and `report.fail` for an error caught in a listener.
+40. **Not built yet**: `createRobloxServices` (the one file that names the engine, which the
+    strict analysis on the standard platform cannot check), the manifest check at start (N5; its
+    transform exists), `createBreaker` and the quarantine copy (I4), `createTokenBucket` (E6), the
+    Studio warning above a few writes per second (A5), the age credit of 7.5 (off by design).
 
 ## 16. To settle on the bench and on the real service
 
