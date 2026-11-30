@@ -10,13 +10,13 @@
 --   T5  at rest, once every receipt was replayed on a healthy server, every purchase is granted.
 --
 -- Returns the breaches, each with the step it was seen at. The same seed gives the same story.
-local ReceiptTypes = require("./ReceiptTypes")
+local ReceiptBenchFormat = require("./ReceiptBenchFormat")
 local TestingTypes = require("../../testing/TestingTypes")
 local createReceiptBench = require("./createReceiptBench")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 
-local PRODUCT = 501
-local COINS = 100
+local PRODUCT = ReceiptBenchFormat.PRODUCT
+local COINS = ReceiptBenchFormat.COINS
 local PLAYERS = { 1234567890, 2345678901, 3456789012 }
 -- What the next write of the buyer's key does: nothing special, lands and raises, or fails.
 local FAULTS: { TestingTypes.StoryFault } =
@@ -42,15 +42,7 @@ local function runReceiptStory(seed: number, steps: number): { string }
 
     local function boot(): TestingTypes.ReceiptBenchServer
         generation += 1
-        local server = bench.server(`job{generation}`)
-        server.receipts.handle(
-            PRODUCT,
-            server.grantCoins,
-            function(receipt: ReceiptTypes.ReceiptInfo): TestingTypes.ReceiptGrantArgs
-                return { purchaseId = receipt.PurchaseId, coins = COINS }
-            end
-        )
-        return server
+        return bench.sellCoins(`job{generation}`)
     end
     servers[1], servers[2] = boot(), boot()
 

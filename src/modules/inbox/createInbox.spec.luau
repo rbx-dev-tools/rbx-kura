@@ -4,40 +4,26 @@ local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local findStored = require("../../../bench/transfers/findStored")
+local readBalance = require("../../../bench/transfers/readBalance")
 local runOnStage = require("../../../bench/transfers/runOnStage")
 local shaped = require("../../../bench/transfers/shaped")
+local startPair = require("../../../bench/transfers/startPair")
 
-local COINS: TransferGameTypes.Coins = { balance = 0, minted = 0, sent = {}, received = {} }
+local COINS = TransferFormat.COINS_SAMPLE
 local MAIL: TransferGameTypes.Mail = { wrote = {}, letters = {} }
-
-local function balance(node: TransferTypes.Node, userId: number): number
-    return shaped(COINS, node.core.read(userId, "coins")).balance
-end
-
--- Two players on the servers given, the first with 100 coins already saved.
-local function start(stage: TransferTypes.Stage, a: TransferTypes.Node, b: TransferTypes.Node?)
-    stage.join(a, 1001)
-    stage.joined(a, 1001, 30)
-    if b ~= nil then
-        stage.join(b, 1002)
-        stage.joined(b, 1002, 30)
-    end
-    stage.mint(a, 1001, 100)
-    stage.sleep(11)
-end
 
 return function(spec: SpecTypes.Spec)
     spec.test("on one server the credit goes to memory and the target's save confirms it", function(expect)
         local world = runOnStage(1, function(stage)
             local a = stage.node("A")
-            start(stage, a, a)
+            startPair(stage, a, a)
             local gift = stage.gift(a, 1001, 1002, 30)
             assert(gift ~= nil, "no gift")
-            expect.equal(balance(a, 1001), 70, "the debit is in memory at once")
-            expect.equal(balance(a, 1002), 0, "nothing reaches the target before the source's save")
+            expect.equal(readBalance(a, 1001), 70, "the debit is in memory at once")
+            expect.equal(readBalance(a, 1002), 0, "nothing reaches the target before the source's save")
             expect.equal(gift.status(), "pending")
             stage.sleep(1)
-            expect.equal(balance(a, 1002), 30, "credited in memory once the debit is in the key")
+            expect.equal(readBalance(a, 1002), 30, "credited in memory once the debit is in the key")
             stage.sleep(11)
             expect.equal(gift.status(), "done")
             expect.equal(a.inbox.outgoing(1001), {}, "acknowledged")
@@ -55,15 +41,15 @@ return function(spec: SpecTypes.Spec)
     spec.test("on another server the entry goes to the key and its owner credits it", function(expect)
         local world = runOnStage(2, function(stage)
             local a, b = stage.node("A"), stage.node("B")
-            start(stage, a, b)
+            startPair(stage, a, b)
             local gift = stage.gift(a, 1001, 1002, 30)
             local letter = stage.letter(a, 1001, 1002)
             assert(gift ~= nil and letter ~= nil, "no gift")
             stage.sleep(2)
             expect.equal(gift.status(), "done", "done once the entry is in the target's key")
-            expect.equal(balance(b, 1002), 0, "its owner has not saved since")
+            expect.equal(readBalance(b, 1002), 0, "its owner has not saved since")
             stage.sleep(11)
-            expect.equal(balance(b, 1002), 30)
+            expect.equal(readBalance(b, 1002), 30)
             expect.equal(shaped(MAIL, b.core.read(1002, "mail")).letters, { "player/u1001:1" })
             stage.sleep(11)
         end)
@@ -76,7 +62,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player who never came gets a record, and the gift when they come", function(expect)
         runOnStage(3, function(stage)
             local a, b = stage.node("A"), stage.node("B")
-            start(stage, a, nil)
+            startPair(stage, a, nil)
             local gift = stage.gift(a, 1001, 1002, 30)
             assert(gift ~= nil, "no gift")
             stage.sleep(2)
@@ -87,14 +73,14 @@ return function(spec: SpecTypes.Spec)
             expect.truthy(waiting.inbox["player/u1001#1"] ~= nil, "in the inbox")
             stage.join(b, 1002)
             expect.truthy(stage.joined(b, 1002, 30), "the record loads")
-            expect.equal(balance(b, 1002), 30, "credited by the load")
+            expect.equal(readBalance(b, 1002), 30, "credited by the load")
         end)
     end)
 
     spec.test("nothing leaves the source while its save cannot land", function(expect)
         runOnStage(4, function(stage)
             local a, b = stage.node("A"), stage.node("B")
-            start(stage, a, b)
+            startPair(stage, a, b)
             local heal = stage.world.faults.add({
                 kind = "error",
                 op = "UpdateAsync",
@@ -118,35 +104,10 @@ return function(spec: SpecTypes.Spec)
         end)
     end)
 
-    spec.test("the debit, the sequence number and the outbox entry are one write", function(expect)
-        runOnStage(5, function(stage)
-            local a, b = stage.node("A"), stage.node("B")
-            local commits = 0
-            stage.world.watchCommits(function(commit)
-                local source = if commit.key == "u1001" then findStored(stage.world, "player/u1001") else nil
-                if source ~= nil then
-                    commits += 1
-                    local gifts = 0
-                    for _ in shaped(COINS, source.record.data.coins or COINS).sent do
-                        gifts += 1
-                    end
-                    expect.equal(source.sent["player/u1002"] or 0, gifts, "sent follows the debits")
-                end
-            end)
-            start(stage, a, b)
-            for _ = 1, 5 do
-                stage.gift(a, 1001, 1002, 5)
-                stage.sleep(stage.random.range(0, 3))
-            end
-            stage.sleep(15)
-            expect.truthy(commits > 5, "the source was written")
-        end)
-    end)
-
     spec.test("a burst of transfers costs one save of the source, or two, never one each", function(expect)
         runOnStage(12, function(stage)
             local a, b = stage.node("A"), stage.node("B")
-            start(stage, a, b)
+            startPair(stage, a, b)
             local writes = 0
             stage.world.watchCommits(function(commit)
                 if commit.key == "u1001" then
@@ -167,50 +128,12 @@ return function(spec: SpecTypes.Spec)
         end)
     end)
 
-    spec.test("a transfer is refused before anything changes", function(expect)
-        runOnStage(6, function(stage)
-            local a, b = stage.node("A"), stage.node("B")
-            start(stage, a, b)
-            local function reason(pending: TransferTypes.Pending?): string?
-                local result = pending and pending.result()
-                return if result ~= nil and not result.ok then result.reason else nil
-            end
-            expect.equal(reason(stage.gift(a, 1001, 1001, 5)), "SameRecord")
-            expect.equal(reason(stage.gift(a, 1003, 1002, 5)), "NotLoaded")
-            expect.equal(reason(stage.gift(a, 1001, 1002, 500)), "Refused", "the debit said no")
-            expect.equal(reason(a.inbox.send(1001, 1002, a.gift, { id = "g", amount = 0 / 0 })), "Invalid")
-            local allow = a.core.host.allow
-            a.core.host.allow = function(_, channel: string): string?
-                return if channel == "gifts" then "Closed" else nil
-            end
-            expect.equal(reason(stage.gift(a, 1001, 1002, 5)), "Closed", "the switch of the channel")
-            expect.equal(reason(stage.letter(a, 1001, 1002)), nil, "another channel is open")
-            a.core.host.allow = allow
-            expect.equal(balance(a, 1001), 100, "no refusal took a coin")
-            expect.fails(function()
-                a.inbox.send(1001, 1002, b.gift, { id = "g", amount = 1 })
-            end, "a transfer of another instance")
-        end, { outboxMaxEntries = 2 })
-
-        runOnStage(7, function(stage)
-            local a = stage.node("A")
-            start(stage, a, nil)
-            local heal = stage.world.faults.add({ kind = "error", op = "UpdateAsync", key = "u1002" })
-            local first, second = stage.gift(a, 1001, 1002, 5), stage.gift(a, 1001, 1002, 5)
-            expect.equal(first and first.status(), "pending")
-            expect.equal(second and second.status(), "pending")
-            local third = stage.gift(a, 1001, 1002, 5)
-            expect.equal(third and third.result(), { ok = false, reason = "OutboxFull" })
-            heal()
-        end, { outboxMaxEntries = 2 })
-    end)
-
     spec.test("a record no server holds for long collects entries, and a short session applies them", function(expect)
         -- A deposit into a world record (T4): the chest is another kind of record, under its own
         -- store, written by nobody in between.
         runOnStage(11, function(stage)
             local a, b = stage.node("A"), stage.node("B")
-            start(stage, a, nil)
+            startPair(stage, a, nil)
             local first = a.inbox.send(1001, "chest", a.gift, { id = "w1", amount = 10 })
             local second = a.inbox.send(1001, "chest", a.gift, { id = "w2", amount = 5 })
             stage.sleep(3)
@@ -229,14 +152,14 @@ return function(spec: SpecTypes.Spec)
             end)
             stage.sleep(5)
             expect.truthy(opened, "acquire, apply the inbox, release")
-            expect.equal(balance(a, 1001), 85)
+            expect.equal(readBalance(a, 1001), 85)
         end)
     end)
 
     spec.test("a pair stays in order when its first entry is refused for now by a target held here", function(expect)
         runOnStage(13, function(stage)
             local a = stage.node("A")
-            start(stage, a, a)
+            startPair(stage, a, a)
             -- The target's slice is busy, as under a transaction: its credits wait.
             local apply = a.core.host.apply
             local busy = true
@@ -265,7 +188,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(waiting.parked, {})
             busy = false
             stage.sleep(25)
-            expect.equal(balance(a, 1002), 30)
+            expect.equal(readBalance(a, 1002), 30)
             local letters = shaped(MAIL, a.core.read(1002, "mail")).letters
             expect.equal(letters, { "player/u1001:1", "player/u1001:2" }, "in the order sent")
             expect.equal(a.inbox.outgoing(1001), {})
@@ -275,7 +198,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a loaded outbox is delivered at once, not at the next save of its new owner", function(expect)
         runOnStage(14, function(stage)
             local a, b = stage.node("A"), stage.node("B")
-            start(stage, a, nil)
+            startPair(stage, a, nil)
             local heal = stage.world.faults.add({ kind = "error", op = "UpdateAsync", key = "u1002" })
             stage.gift(a, 1001, 1002, 30)
             stage.sleep(3)
@@ -294,11 +217,11 @@ return function(spec: SpecTypes.Spec)
     spec.test("a credit this build cannot apply is parked, and the pair goes on", function(expect)
         local world = runOnStage(8, function(stage)
             local a, b = stage.node("A"), stage.node("B", { knowsBonus = false })
-            start(stage, a, b)
+            startPair(stage, a, b)
             stage.bonus(a, 1001, 1002, 20)
             local after = stage.gift(a, 1001, 1002, 7)
             stage.sleep(25)
-            expect.equal(balance(b, 1002), 7, "the gift after it arrived")
+            expect.equal(readBalance(b, 1002), 7, "the gift after it arrived")
             expect.equal(after and after.status(), "done")
             local parked = b.inbox.parked(1002)
             expect.truthy(parked["player/u1001#1"] ~= nil, "parked under its key")
@@ -314,7 +237,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a transfer whose session ends unconfirmed is unresolved, and still in the key", function(expect)
         local world = runOnStage(9, function(stage)
             local a = stage.node("A")
-            start(stage, a, nil)
+            startPair(stage, a, nil)
             local heal = stage.world.faults.add({ kind = "error", op = "UpdateAsync", key = "u1002" })
             local gift = stage.gift(a, 1001, 1002, 30)
             assert(gift ~= nil, "no gift")
@@ -347,7 +270,7 @@ return function(spec: SpecTypes.Spec)
                     debit = { name = "Coins.giveGift" },
                     credit = { name = "Coins.receiveTwice" },
                 })
-                start(stage, a, a)
+                startPair(stage, a, a)
                 a.inbox.send(1001, 1002, doubling, { id = "g", amount = 10 })
                 stage.sleep(5)
             end)

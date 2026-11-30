@@ -108,6 +108,12 @@ export type ReceiptBenchServer = {
 export type ReceiptBench = {
     world: MemoryWorld,
     server: (job: string, config: ReceiptTypes.Config?) -> ReceiptBenchServer,
+    -- A server whose product `ReceiptBenchFormat.PRODUCT` grants `ReceiptBenchFormat.COINS` coins.
+    sellCoins: (job: string, config: ReceiptTypes.Config?) -> ReceiptBenchServer,
+    -- The receipt of a purchase by `ReceiptBenchFormat.USER`, of that product unless told.
+    receipt: (purchaseId: string, productId: number?) -> ReceiptTypes.ReceiptInfo,
+    -- How many times the key of that player holds the grant of a purchase.
+    granted: (purchaseId: string) -> number,
     -- What the key of a player holds: the wallet and the receipts zone, nil when absent.
     stored: (id: number) -> (ReceiptWallet?, unknown),
     -- The key name of a player, for `world.failNext`.

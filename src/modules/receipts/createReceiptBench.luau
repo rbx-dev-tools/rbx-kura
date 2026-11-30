@@ -3,6 +3,7 @@
 -- counts how many times each purchase was granted. The data stores answer at once; `hold` makes
 -- the writes of one server wait until `resume`, so a spec can act while a save is in flight.
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local ReceiptBenchFormat = require("./ReceiptBenchFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
 local TestingTypes = require("../../testing/TestingTypes")
@@ -161,17 +162,41 @@ local function createReceiptBench(): Bench
         return naming.nameOf(id)
     end
 
+    local function stored(id: number): (Wallet?, unknown)
+        local name = nameOf(id)
+        local record = readRecord(world.stored(name.store, name.key))
+        if record == nil then
+            return nil, nil
+        end
+        return readWallet(record.data.wallet), record.zones.receipts
+    end
+
     return {
         world = world,
         server = createServer,
-        stored = function(id: number): (Wallet?, unknown)
-            local name = nameOf(id)
-            local record = readRecord(world.stored(name.store, name.key))
-            if record == nil then
-                return nil, nil
-            end
-            return readWallet(record.data.wallet), record.zones.receipts
+        sellCoins = function(job: string, config: ReceiptTypes.Config?): Server
+            local server = createServer(job, config)
+            server.receipts.handle(
+                ReceiptBenchFormat.PRODUCT,
+                server.grantCoins,
+                function(receipt: ReceiptTypes.ReceiptInfo): GrantArgs
+                    return { purchaseId = receipt.PurchaseId, coins = ReceiptBenchFormat.COINS }
+                end
+            )
+            return server
         end,
+        receipt = function(purchaseId: string, productId: number?): ReceiptTypes.ReceiptInfo
+            return {
+                PurchaseId = purchaseId,
+                PlayerId = ReceiptBenchFormat.USER,
+                ProductId = productId or ReceiptBenchFormat.PRODUCT,
+            }
+        end,
+        granted = function(purchaseId: string): number
+            local wallet = stored(ReceiptBenchFormat.USER)
+            return if wallet ~= nil then wallet.grants[purchaseId] or 0 else 0
+        end,
+        stored = stored,
         keyOf = function(id: number): string
             return nameOf(id).key
         end,
