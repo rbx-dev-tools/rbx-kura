@@ -1,6 +1,7 @@
 -- The outcomes of a save and what they do to the lease (design 7.3, 8), on the simulated
 -- services: a save that fails, one that lands and raises, a release that lands and raises, a
 -- session that was taken, and the shutdown.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
@@ -115,6 +116,30 @@ return function(spec: SpecTypes.Spec)
         world.advance(2)
         expect.equal(outcome.value, "Saved")
         expect.equal(released, { "Saved" })
+    end)
+
+    spec.test("a plug-in is told whether the save that answered wrote the record", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local told: { string } = {}
+        game.playerData.host.register({
+            name = "spec-written",
+            zones = {},
+            afterSave = function(_, outcome: string, _, save: PlayerDataTypes.SaveContext)
+                table.insert(told, `{outcome} {if save.written then "written" else "not written"}`)
+            end,
+        })
+        local loaded = game.playerData.loadAsync(USER_ID)
+        expect.equal(game.playerData.saveAsync(USER_ID), "Saved")
+        -- The release lands and raises; its retry finds it in the key and writes nothing.
+        world.failNext("UpdateAsync", KEY, "after")
+        world.server("job-helper").tasks.spawn(function()
+            if loaded.ok then
+                game.playerData.releaseAsync(loaded.value)
+            end
+        end)
+        world.advance(2)
+        expect.equal(told, { "Saved written", "Unknown not written", "Saved not written" })
     end)
 
     spec.test("a session whose record was taken writes nothing and is told so", function(expect)

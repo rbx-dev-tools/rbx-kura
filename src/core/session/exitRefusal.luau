@@ -1,18 +1,17 @@
 -- Why value may not leave a record now, or nil when it may (requirements P2, A9): the server is
--- closing, the local lease is not open (`exitsOpen`, the whole rule of the lease), or a plug-in
--- closes the exits for its own reason: a switch, a pending transaction, a support freeze (design
--- 7.3). `slice` asks for one slice; nil asks for the record as a whole.
+-- closing or the local lease is not open (`leaseRefusal`), or a plug-in closes the exits for its
+-- own reason: a switch, a pending transaction, a support freeze (design 7.3). `slice` asks for
+-- one slice; nil asks for the record as a whole.
 --
 -- Computed at the call, like the lease. A plug-in that throws here closes the exits: the doubt
 -- goes to the safe side, and the error to the report.
 local SessionTypes = require("./SessionTypes")
-local exitsOpen = require("./exitsOpen")
+local leaseRefusal = require("./leaseRefusal")
 
 local function exitRefusal(context: SessionTypes.Context, session: SessionTypes.Session, slice: string?): string?
-    if context.closing then
-        return "Closing"
-    elseif not exitsOpen(context, session) then
-        return "Frozen"
+    local closed = leaseRefusal(context, session)
+    if closed ~= nil then
+        return closed
     end
     for _, plugin in context.plugins do
         local blocked = plugin.exitBlocked

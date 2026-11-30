@@ -9,15 +9,24 @@
 -- slice it touches, or it is refused with the reason ("Frozen", "Closing", what a plug-in closes
 -- them with) and nothing changes.
 --
+-- A slice a plug-in reserves is not changed at all, value or not (`changeRefusal`): the change is
+-- refused with the reason of the plug-in ("Busy" for a pending transaction).
+--
+-- `mode` says what becomes of steps that were accepted (`StoreTypes.StepsMode`): kept, or tried
+-- and dropped, or kept without asking the plug-ins whether value may leave, for the steps of a
+-- transaction that committed. The lease of the core is asked in every mode.
+--
 -- `counterpart` is the other record of a transfer, when a module applies the steps: it goes to
 -- the listeners of `applied` with the session, the record and the totals after each step.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
+local changeRefusal = require("../session/changeRefusal")
 local checkSlice = require("../slices/checkSlice")
 local classifyFlow = require("../operations/classifyFlow")
 local commitSlice = require("./commitSlice")
 local exitRefusal = require("../session/exitRefusal")
+local leaseRefusal = require("../session/leaseRefusal")
 local runOperation = require("../operations/runOperation")
 
 local function refuse(reason: string, detail: unknown?): StoreTypes.Outcome
@@ -28,7 +37,8 @@ local function applySteps(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     steps: { PlayerDataTypes.Step },
-    counterpart: string?
+    counterpart: string?,
+    mode: StoreTypes.StepsMode
 ): (StoreTypes.Outcome, { unknown }, { PlayerDataTypes.Applied })
     local results: { unknown } = {}
     local applied: { PlayerDataTypes.Applied } = {}
@@ -97,14 +107,26 @@ local function applySteps(
             table.insert(gone, unique)
         end
     end
+    for _, change in changes do
+        local reserved = changeRefusal(context, session, change.slice)
+        if reserved ~= nil then
+            return refuse(reserved), results, applied
+        end
+    end
     if classifyFlow(net, gone) then
-        local closed = exitRefusal(context, session, nil)
-        for _, change in changes do
-            closed = closed or exitRefusal(context, session, change.slice)
+        local closed = leaseRefusal(context, session)
+        if mode ~= "decided" then
+            closed = closed or exitRefusal(context, session, nil)
+            for _, change in changes do
+                closed = closed or exitRefusal(context, session, change.slice)
+            end
         end
         if closed ~= nil then
             return refuse(closed), results, applied
         end
+    end
+    if mode == "trial" then
+        return { ok = true, value = results }, results, applied
     end
     for _, change in changes do
         commitSlice(context, session, change.slice, change.new, change.old, change.operation)

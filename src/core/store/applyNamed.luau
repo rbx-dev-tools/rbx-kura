@@ -38,7 +38,7 @@ local function applyNamed(
     local results: { unknown } = {}
     local events: { PlayerDataTypes.Applied } = {}
     local ran, problem = pcall(function()
-        outcome, results, events = applySteps(context, session, { step }, counterpart)
+        outcome, results, events = applySteps(context, session, { step }, counterpart, "keep")
     end)
     local event = events[1]
     if not ran or outcome == nil then

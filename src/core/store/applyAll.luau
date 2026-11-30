@@ -28,7 +28,7 @@ local function applyAll(
     if session == nil then
         return refuse("NotLoaded"), none
     end
-    local outcome, results = applySteps(context, session, steps, nil)
+    local outcome, results = applySteps(context, session, steps, nil, "keep")
     return outcome, results
 end
 

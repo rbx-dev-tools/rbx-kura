@@ -20,6 +20,12 @@ export type Change = {
     operation: string,
 }
 
+-- What `applySteps` does with steps that were accepted. "keep": they change memory and the
+-- listeners are told, as `apply` does. "trial": nothing is kept and nobody is told; the answer
+-- says whether they would be accepted now. "decided": kept, and no plug-in is asked whether value
+-- may leave, because that exit was decided earlier, by a prepare that a write made durable.
+export type StepsMode = "keep" | "trial" | "decided"
+
 -- The change of an update, with its types erased: the new value, or nil to change nothing.
 export type Edit = (data: unknown) -> unknown
 

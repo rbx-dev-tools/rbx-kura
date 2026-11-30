@@ -5,8 +5,12 @@
 -- total or drops a unique item raises with `strictUpdates` (Studio and tests), and elsewhere is
 -- applied and counted, because refusing it in production would turn a missed test into a broken
 -- game.
+--
+-- A slice a plug-in reserves is not changed at all (`changeRefusal`): the update is refused with
+-- the reason of the plug-in, "Busy" for a pending transaction, and `edit` is not called.
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
+local changeRefusal = require("../session/changeRefusal")
 local checkSlice = require("../slices/checkSlice")
 local commitSlice = require("./commitSlice")
 local measureTotals = require("../slices/measureTotals")
@@ -26,6 +30,10 @@ local function update(
         return refuse("NotLoaded")
     elseif session.state ~= "Held" then
         return refuse("Releasing")
+    end
+    local reserved = changeRefusal(context, session, key)
+    if reserved ~= nil then
+        return refuse(reserved)
     end
     local entry = context.slices.slices[key]
     local old = session.data[key]

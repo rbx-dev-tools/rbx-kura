@@ -118,6 +118,7 @@ local function saveSession(
         revision = revision,
         releases = release,
         memory = table.clone(session.zones),
+        written = false,
     }
     local plugins = table.clone(context.plugins)
     local sentAt = readStamp(clocks)
@@ -146,6 +147,7 @@ local function saveSession(
         return session.endOutcome
     end
 
+    save.written = sent.committed
     local outcome: SessionTypes.SaveOutcome = sent.outcome
     local seen = sent.seen
     if seen ~= nil then

@@ -18,7 +18,7 @@ end
 
 local function save(memory: { [string]: unknown }): PlayerDataTypes.SaveContext
     local session: PlayerDataTypes.Session = { id = 1002, sessionId = "job#1", record = "player/u1002" }
-    return { session = session, revision = 1, releases = false, memory = memory }
+    return { session = session, revision = 1, releases = false, memory = memory, written = true }
 end
 
 return function(spec: SpecTypes.Spec)

@@ -9,10 +9,12 @@ local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordFormat = require("../record/RecordFormat")
 local SessionTypes = require("../session/SessionTypes")
+local StoreFormat = require("./StoreFormat")
 local applyNamed = require("./applyNamed")
 local exitRefusal = require("../session/exitRefusal")
 local locateRecord = require("../naming/locateRecord")
 local recordName = require("../naming/recordName")
+local trySteps = require("./trySteps")
 
 type Handle = PlayerDataTypes.Session
 
@@ -70,6 +72,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         services = services,
         strict = context.strictUpdates,
         register = register,
+        supports = function(hook: string): boolean
+            return StoreFormat.PLUGIN_HOOKS[hook] == true
+        end,
         recordOf = function(id: PlayerDataTypes.Id): string
             return recordName(context.naming, id, isStudio)
         end,
@@ -115,6 +120,18 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
                 }
             end
             return applyNamed(context, session, operation, args, counterpart)
+        end,
+        steps = function(
+            handle: Handle,
+            steps: { PlayerDataTypes.NamedStep },
+            mode: PlayerDataTypes.StepsMode,
+            counterpart: string?
+        ): PlayerDataTypes.Tried
+            local session = sessionBy(handle)
+            if session == nil then
+                return { ok = false, reason = "NotLoaded", slices = {} }
+            end
+            return trySteps(context, session, steps, mode, counterpart)
         end,
         save = function(handle: Handle): PlayerDataTypes.SaveOutcome
             local session = sessionBy(handle)

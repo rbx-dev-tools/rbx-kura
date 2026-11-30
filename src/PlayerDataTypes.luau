@@ -29,6 +29,13 @@ export type Pending<R> = {
     settled: (listener: (result: Result<R>) -> ()) -> Cleanup,
 }
 
+-- A pending with the function that settles it, for the module that made it.
+export type PendingControl<R> = {
+    pending: Pending<R>,
+    -- Settles once; later calls do nothing.
+    settle: (status: PendingStatus, result: Result<R>) -> (),
+}
+
 -- What a save did (requirement E1). `Failed` cannot have landed; `Unknown` may have.
 export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
 
@@ -186,6 +193,25 @@ export type Moved = {
     balances: { [string]: number },
 }
 
+-- One operation by its name, bound to a record: what a module stores of a step.
+export type NamedStep = { operation: string, args: unknown }
+
+-- What `host.steps` does with accepted steps. "trial": nothing is kept, nobody is told.
+-- "decided": kept, and no plug-in is asked whether value may leave, an exit a prepare decided
+-- earlier and a write made durable. The lease of the core is asked either way.
+export type StepsMode = "trial" | "decided"
+
+-- What a run of named steps on one session answered.
+export type Tried = {
+    ok: boolean,
+    -- When not ok: a reason of `Result`, what a plug-in reserves a slice with ("Busy"),
+    -- "UnknownOperation" for a name this build does not declare, "Raised" when one threw.
+    reason: string?,
+    detail: unknown?,
+    -- The keys of the slices the steps touch, sorted. Empty when a name is not declared.
+    slices: { string },
+}
+
 -- The write 2 the zones of a plug-in are merged into.
 export type SaveContext = {
     session: Session,
@@ -195,6 +221,10 @@ export type SaveContext = {
     -- The zones of the session as they were when the snapshot was taken, by name. A merge reads
     -- these and never the live memory, which may have moved since.
     memory: { [string]: unknown },
+    -- For `afterSave`: whether this call wrote the record. A save answers `Saved` without writing
+    -- when the key already held this revision or a release of this session: the zones seen are
+    -- then all the key holds. False while the transform runs.
+    written: boolean,
 }
 
 -- A module, as the core sees it (design 11.1): the zones of `meta` it owns, and what it does at
@@ -215,6 +245,9 @@ export type Plugin = {
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
     -- A reason to refuse value exits, for the whole record (`slice` nil) or for one slice.
     exitBlocked: ((session: Session, slice: string?) -> string?)?,
+    -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
+    -- Asked by every update, every operation and every `beforeSave` collector.
+    changeBlocked: ((session: Session, slice: string) -> string?)?,
     -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
     allow: ((session: Session, channel: string) -> string?)?,
     -- Before the releases of a shutdown. May yield, within a few seconds.
@@ -230,6 +263,9 @@ export type Host = {
     strict: boolean,
     -- Before any record is loaded: a session loaded earlier never met the plug-in.
     register: (plugin: Plugin) -> (),
+    -- Whether this core calls the member of `Plugin` of that name. A module that cannot keep its
+    -- guarantees without a hook asks before it registers, and refuses a core that lacks it.
+    supports: (hook: string) -> boolean,
     -- The record of an id, "<kind>/<key>", and where a record is stored. Nil for a name this
     -- game cannot place.
     recordOf: (id: Id) -> string,
@@ -249,6 +285,9 @@ export type Host = {
     -- Runs a named operation on the memory of a session, as `apply` does, and says what moved.
     -- `counterpart` is the other record of the transfer, for the listeners of `applied`.
     apply: (session: Session, operation: string, args: unknown, counterpart: string?) -> Moved,
+    -- Runs named operations on the memory of a session, all or nothing. Never yields, never
+    -- raises. The answer says whether the steps were accepted and which slices they touch.
+    steps: (session: Session, steps: { NamedStep }, mode: StepsMode, counterpart: string?) -> Tried,
     -- Yields. The outcome of a save whose snapshot is taken after the call.
     save: (session: Session) -> SaveOutcome,
     -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.
