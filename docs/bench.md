@@ -282,6 +282,17 @@ its specs (`runReceiptStory`), on the core over the memory world of `src/testing
 answers the platform misses, saves that fail or land and raise, changes of server with a
 release, with a takeover and without the old server noticing, and shutdowns.
 
+**The core with its transfers, 40 seeds** (`lune run bench -- sweep --seeds 40 --adapter
+playerdata`): 40 scenarios applicable, 10 not (they need transactions, refunds, switches, the
+audit, erasure or naming). No violation of P1, P2, P3, P4, E1, E2, E4, E5, E6, T3, T4, T5, S or
+I4: the transfer scenarios (`replayedDelivery`, `lateRedelivery`, `floodedInbox`) and every chest
+deposit now run through `inbox.send`. What is left is T1 and I1, in 9 scenarios that crash,
+freeze or cut off a server (`serverCrash`, `frozenServer`, `frozenServerBuffered`,
+`renewalFailing`, `serverLosesDataStore`, the two outages, `receiptGrantImpossible`, `soup`),
+and every case is a trade or a dropped item the test game still moves by hand on two keys, as
+long as the core has no transaction: the measure of the game's exposure, not of the library's
+writes.
+
 ## The test game
 
 `bench/game`. On each server, a player with a live session acts every one to three seconds:
