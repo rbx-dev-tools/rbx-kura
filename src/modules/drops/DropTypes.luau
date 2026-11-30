@@ -1,0 +1,64 @@
+-- Types of the dropped items (requirement T1, design 11.3). An item on the ground never belongs
+-- to memory alone: it stays in the record of whoever dropped it, marked as on the ground, until
+-- someone picks it up, and the pick-up is a transfer from the dropper to the picker.
+--
+-- The mark is double. The game's own slice marks the item, through the `drop` operation, so the
+-- item stays among the `uniques` of the record (I1) and the game cannot spend it. The zone
+-- `meta.ground` lists it with what gives it back, so any later load can return it to its owner
+-- without knowing the shape of the slice.
+local InboxTypes = require("../inbox/InboxTypes")
+
+export type KindDefinition = {
+    -- Unique in the game, "Feature.noun".
+    name: string,
+    -- Marks the item as on the ground in its slice. It must move no total and no unique item.
+    drop: InboxTypes.OperationRef,
+    -- The inverse of `drop`: the item is the owner's again.
+    restore: InboxTypes.OperationRef,
+    -- Whose debit takes an item that is on the ground out of the dropper's slice, and whose
+    -- credit gives it to the picker.
+    transfer: InboxTypes.Transfer,
+}
+
+export type Kind = { name: string, drop: string, restore: string, transfer: InboxTypes.Transfer }
+
+-- The stored shape of an entry of `meta.ground`, by item id: enough to give the item back.
+export type Grounded = { kind: string, args: unknown }
+
+-- An item on the ground of this server.
+export type Dropped = {
+    item: string,
+    -- Who dropped it, and the session that held their record then.
+    id: InboxTypes.Id,
+    session: InboxTypes.Session,
+    kind: Kind,
+    args: unknown,
+    -- Cancels the timer that gives it back.
+    cancel: () -> (),
+}
+
+export type State = {
+    host: InboxTypes.Host,
+    inbox: InboxTypes.Inbox,
+    kinds: { [string]: Kind },
+    -- By item id. Server memory only: what it holds is also in the dropper's record.
+    ground: { [string]: Dropped },
+    returnSeconds: number,
+}
+
+export type Config = { returnSeconds: number? }
+
+export type Drops = {
+    kind: (definition: KindDefinition) -> Kind,
+    -- Puts an item of a held record on the ground of this server. `args` is what the three
+    -- operations and the transfer of the kind are given. Never yields.
+    drop: (id: InboxTypes.Id, kind: Kind, item: string, args: unknown) -> InboxTypes.Result<nil>,
+    -- A transfer from the dropper to the picker. The debit is in memory at once.
+    pickUp: (pickerId: InboxTypes.Id, item: string) -> InboxTypes.Pending<nil>,
+    -- Gives an item back to whoever dropped it. Never yields.
+    takeBack: (item: string) -> InboxTypes.Result<nil>,
+    -- What lies on the ground of this server: item id -> who dropped it.
+    onGround: () -> { [string]: InboxTypes.Id },
+}
+
+return nil

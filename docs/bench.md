@@ -301,6 +301,10 @@ servers never come back, running servers shut down, and the final state is judge
 | `transactionInterleaved` | T2 | A gift through the library's transaction, with a crash, a concurrent writer or a contender injected at the step the seed picks. Not applicable to a library without transactions |
 | `soup` | several | Twenty minutes of everything on three servers and ten players |
 
+The transfers module and the dropped items have scenarios of their own, with their own checks and
+their own command (`lune run transfers`): see [`transfers.md`](transfers.md). They run on a
+stand-in host (`bench/standin`) until the core can host a plug-in.
+
 ## The data store conformance suite
 
 The fake data store is only worth what it shares with the real one. `bench/conformance` states that

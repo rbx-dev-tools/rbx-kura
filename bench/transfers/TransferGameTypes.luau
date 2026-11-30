@@ -1,0 +1,33 @@
+-- Types of the test game of the transfers: what a player owns, shaped so that the checker can
+-- tell, from the stored records alone, whether each transfer happened exactly once. Every table
+-- is a dictionary with string keys or a plain array, so it stores as it is.
+
+-- Coins. `sent` and `received` keep every gift by its id, on both sides.
+export type Coins = {
+    balance: number,
+    minted: number,
+    sent: { [string]: number },
+    received: { [string]: number },
+}
+
+-- Unique items. An item is "held" or on the "ground"; either way it is in the record.
+-- `minted` keeps every id this record created, `gave` and `got` count the hand-overs of each id.
+export type Bag = {
+    items: { [string]: string },
+    minted: { [string]: boolean },
+    gave: { [string]: number },
+    got: { [string]: number },
+}
+
+-- Messages: a transfer that moves no value. `wrote` lists "<target>:<n>" in the order written,
+-- `letters` lists "<source>:<n>" in the order received; `n` rises with every letter of a pair.
+export type Mail = {
+    wrote: { string },
+    letters: { string },
+}
+
+export type GiftArgs = { id: string, amount: number }
+export type ItemArgs = { id: string }
+export type LetterArgs = { from: string, to: string, n: number }
+
+return nil
