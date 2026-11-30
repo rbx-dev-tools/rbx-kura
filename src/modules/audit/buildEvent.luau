@@ -1,21 +1,21 @@
 -- The audit event of one applied operation (design 11.5). Pure: the event shares no table with
--- what it was built from, so it can wait in a buffer while the game goes on.
+-- what it was built from, so it can wait in a buffer while the game goes on. The record, the
+-- session, the other record and the totals after come from the core, with the operation.
 local AuditTypes = require("./AuditTypes")
 
 local function buildEvent(applied: AuditTypes.Applied, context: AuditTypes.EventContext): AuditTypes.OperationEvent
-    local balances = context.balances
     return {
         operation = applied.operation,
         category = applied.category,
         id = applied.id,
-        record = context.record,
+        record = applied.record,
         deltas = table.clone(applied.deltas),
-        balances = if balances ~= nil then table.clone(balances) else nil,
+        balances = table.clone(applied.balances),
         uniquesIn = table.clone(applied.uniquesIn),
         uniquesOut = table.clone(applied.uniquesOut),
-        counterpart = context.counterpart,
+        counterpart = applied.counterpart,
         once = applied.once,
-        session = context.session,
+        session = applied.session,
         build = context.build,
         server = context.server,
         at = context.at,

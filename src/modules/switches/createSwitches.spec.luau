@@ -1,20 +1,23 @@
-local PluginTypes = require("../PluginTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local SwitchFormat = require("./SwitchFormat")
 local SwitchTypes = require("./SwitchTypes")
 local createManualPorts = require("../createManualPorts")
+local createMemoryWorld = require("../../testing/createMemoryWorld")
+local createPlayerData = require("../../core/store/createPlayerData")
 local createSwitches = require("./createSwitches")
+local watchPlugins = require("../../testing/watchPlugins")
 
 local POLL = SwitchFormat.SWITCH_POLL_SECONDS
 local STALE = SwitchFormat.SWITCH_STALE_SECONDS
-local SESSION: PluginTypes.Session = { id = 1234567890, sessionId = "job#1" }
+local SESSION: PlayerDataTypes.Session = { id = 1234567890, sessionId = "job#1", record = "player/u1234567890" }
 
 -- The switches key, as the service holds it: what a tool wrote, how long a read takes and
 -- whether it fails. A read answers with the value the key held when it was sent.
 type Bench = {
     ports: createManualPorts.ManualPorts,
     switches: SwitchTypes.Switches,
-    plugin: PluginTypes.Plugin,
+    plugin: PlayerDataTypes.Plugin,
     write: (value: unknown) -> (),
     failing: (failing: boolean) -> (),
     latency: (seconds: number) -> (),
@@ -27,12 +30,12 @@ local function createBench(config: SwitchTypes.Config?, first: unknown, down: bo
     local ports = createManualPorts()
     local value: unknown = first
     local failing, latency, reads = down == true, slow or 0.25, 0
-    local plugins: { PluginTypes.Plugin } = {}
-    local switches = createSwitches({
-        plug = function(plugin: PluginTypes.Plugin)
-            table.insert(plugins, plugin)
-        end,
-    }, {
+    local playerData, plugins = watchPlugins(createPlayerData(createMemoryWorld().server("job"), {
+        game = "mygame",
+        dataVersion = 1,
+        environment = "test",
+    }))
+    local switches = createSwitches(playerData, {
         read = function(): unknown
             reads += 1
             local held, fails = value, failing
@@ -245,11 +248,23 @@ return function(spec: SpecTypes.Spec)
         expect.equal(blocked(bench), "Closed", "readOnly still closes them")
     end)
 
-    spec.test("the plug-in owns no zone and carries a zone through", function(expect)
+    spec.test("the plug-in owns no zone, so every zone is carried through by the core", function(expect)
         local bench = createBench(nil, nil)
         expect.equal(bench.plugin.zones, {})
-        local save: PluginTypes.SaveContext = { session = SESSION, revision = 1, releases = false }
-        expect.equal(bench.plugin.merge("other", { a = 1 }, nil, save), { a = 1 })
+        expect.equal(bench.plugin.merge, nil)
+    end)
+
+    spec.test("a channel is open while the switch of its name is on", function(expect)
+        local bench = createBench(nil, { gifts = true, trades = false })
+        local allow = bench.plugin.allow
+        if allow == nil then
+            error("the plug-in answers no channel")
+        end
+        expect.equal(allow(SESSION, "gifts"), "Closed", "before the first read")
+        bench.ports.advance(1)
+        expect.equal(allow(SESSION, "gifts"), nil)
+        expect.equal(allow(SESSION, "trades"), "Closed")
+        expect.equal(allow(SESSION, "deposits"), "Closed", "a name nobody set")
     end)
 
     spec.test("stop ends the polling", function(expect)

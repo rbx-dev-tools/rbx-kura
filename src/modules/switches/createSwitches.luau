@@ -11,8 +11,10 @@
 -- the larger of the two local durations, so no clock can make a read look more recent.
 --
 -- The delay before a switch takes effect on a server is at most one period plus one read, as
--- long as reads succeed.
-local PluginTypes = require("../PluginTypes")
+-- long as reads succeed. `readOnly` closes every value exit of every record (`exitBlocked`), and
+-- each other switch is the channel of its name for the modules that ask the core (`allow`): the
+-- shop, gifts, trades, deposits.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SwitchFormat = require("./SwitchFormat")
 local SwitchTypes = require("./SwitchTypes")
 local readSwitches = require("./readSwitches")
@@ -20,7 +22,7 @@ local readSwitches = require("./readSwitches")
 type Stamp = { clock: number, time: number }
 
 local function createSwitches(
-    host: SwitchTypes.Host,
+    playerData: PlayerDataTypes.PlayerData,
     ports: SwitchTypes.Ports,
     config: SwitchTypes.Config?
 ): SwitchTypes.Switches
@@ -130,18 +132,20 @@ local function createSwitches(
         end
     end)
 
-    host.plug({
+    playerData.host.register({
         name = SwitchFormat.PLUGIN_NAME,
         zones = {},
-        merge = function(_zone: string, stored: unknown, _memory: unknown, _save: PluginTypes.SaveContext): unknown
-            return stored
-        end,
         -- `readOnly` closes every value exit; saves continue.
-        exitBlocked = function(_session: PluginTypes.Session, _slice: string?): string?
+        exitBlocked = function(_: PlayerDataTypes.Session, _: string?): string?
             if get(SwitchFormat.READ_ONLY) or (blockWhenUnreadable and not readable()) then
                 return SwitchFormat.CLOSED_REASON
             end
             return nil
+        end,
+        -- A channel is the switch of its name: the shop, gifts, trades, deposits. Closed while
+        -- the switch is off or the switches cannot be read.
+        allow = function(_: PlayerDataTypes.Session, channel: string): string?
+            return if get(channel) then nil else SwitchFormat.CLOSED_REASON
         end,
     })
 
