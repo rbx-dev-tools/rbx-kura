@@ -1,0 +1,116 @@
+-- Sends a transfer from a record this server holds to any other record (design 11.3, steps 1 and
+-- 2). Never yields: the debit is in memory at once, and the delivery is observable through the
+-- `Pending` it returns, which settles as done once the entry is durably in the target's record.
+--
+-- In one change of memory: the debit runs, the totals it lowered become the amounts of the entry
+-- and the unique items it took out its `uniques` (measured, never declared), `sent[target] + 1`
+-- gives the sequence number, and the entry joins the outbox. They are then in the same snapshot
+-- and the same write (T1). A save is asked for at once, and nothing leaves the source before a
+-- save that carried the entry is `Saved`.
+--
+-- Every check comes before the debit, so a refusal changes nothing and settles the `Pending` at
+-- once: "SameRecord", "NotLoaded", "NoTarget", "Frozen", what `allow` answers (a closed switch,
+-- the rate limit), "OutboxFull", "Invalid" (arguments a data store would refuse), or what the
+-- debit itself answered.
+local InboxFormat = require("./InboxFormat")
+local InboxTypes = require("./InboxTypes")
+local asTable = require("../../libraries/asTable")
+local createPending = require("./createPending")
+local deepCopy = require("../../libraries/deepCopy")
+local deliverOutbox = require("./deliverOutbox")
+local entryKey = require("./entryKey")
+local isStorable = require("../../libraries/isStorable")
+local readCounters = require("./readCounters")
+local refusedPending = require("./refusedPending")
+local sourceOf = require("./sourceOf")
+
+local function refused(state: InboxTypes.State, id: string, reason: string, detail: unknown?): InboxTypes.Pending<nil>
+    return refusedPending(id, state.raise, reason, detail)
+end
+
+local function send(
+    state: InboxTypes.State,
+    fromId: InboxTypes.Id,
+    toId: InboxTypes.Id,
+    transfer: InboxTypes.Transfer,
+    args: unknown
+): InboxTypes.Pending<nil>
+    local host = state.host
+    if state.transfers[transfer.name] ~= transfer then
+        error(`the transfer "{transfer.name}" was not declared by this inbox`, 0)
+    end
+    local from, to = host.recordOf(fromId), host.recordOf(toId)
+    local label = `{from}>{to}`
+    local session = host.sessionOf(from)
+    if from == to then
+        return refused(state, label, "SameRecord")
+    elseif session == nil then
+        return refused(state, label, "NotLoaded")
+    elseif host.locate(to) == nil then
+        return refused(state, label, "NoTarget")
+    elseif not host.exitsOpen(session) then
+        return refused(state, label, "Frozen")
+    end
+    local allow = host.allow
+    local closed = if allow ~= nil then allow(session, transfer.channel) else nil
+    if closed ~= nil then
+        return refused(state, label, closed)
+    end
+    local outbox: { [unknown]: unknown } = {}
+    local waiting = 0
+    local stored: { [unknown]: unknown } = asTable(host.zone(session, InboxFormat.ZONE_OUTBOX)) or {}
+    for key, value in stored do
+        outbox[key] = value
+        waiting += 1
+    end
+    if waiting >= state.limits.outboxMaxEntries then
+        return refused(state, label, "OutboxFull")
+    end
+    local carried: unknown = nil
+    if args ~= nil then
+        local storable, problem = isStorable(args)
+        if not storable then
+            return refused(state, label, "Invalid", problem)
+        end
+        -- A copy: the entry lives in a zone, and a zone is never changed in place.
+        carried = deepCopy(args)
+    end
+
+    local debit = host.apply(session, transfer.debit, carried, to)
+    if not debit.ok then
+        return refused(state, label, debit.reason or "Refused", debit.detail)
+    end
+    local amounts: { [string]: number } = {}
+    for total, moved in debit.deltas do
+        if moved < 0 then
+            amounts[total] = -moved
+        end
+    end
+    local sent = readCounters(host.zone(session, InboxFormat.ZONE_SENT))
+    local seq = (sent[to] or 0) + 1
+    sent[to] = seq
+    local entry: InboxTypes.Delivery = {
+        from = from,
+        to = to,
+        seq = seq,
+        operation = transfer.credit,
+        args = carried,
+        amounts = amounts,
+        uniques = if #debit.uniquesOut > 0 then table.clone(debit.uniquesOut) else nil,
+    }
+    local key = entryKey(to, seq)
+    outbox[key] = entry
+    host.setZone(session, InboxFormat.ZONE_SENT, sent)
+    host.setZone(session, InboxFormat.ZONE_OUTBOX, outbox)
+
+    local control = createPending(`{from}>{key}`, state.raise)
+    local source = sourceOf(state, session)
+    source.pendings[key] = control
+    host.services.tasks.spawn(function()
+        host.save(session)
+    end)
+    deliverOutbox(state, source)
+    return control.pending
+end
+
+return send
