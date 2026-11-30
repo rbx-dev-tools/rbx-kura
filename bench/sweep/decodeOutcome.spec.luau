@@ -85,4 +85,42 @@ return function(spec: SpecTypes.Spec)
             decodeOutcome(serde.encode("json", fields))
         end, "a missing measure")
     end)
+
+    spec.test("refuses an outcome cut short or of the wrong types, never reading it as clean", function(expect)
+        local function broken(change: (fields: any) -> (), what: string)
+            -- The decoded JSON, changed by hand as a broken worker could have written it.
+            local fields: any = serde.decode("json", encodeOutcome(sample()))
+            change(fields)
+            expect.fails(function()
+                decodeOutcome(serde.encode("json", fields))
+            end, what)
+        end
+        broken(function(fields)
+            fields.violations = nil
+        end, "no violations")
+        broken(function(fields)
+            fields.violations = "none"
+        end, "violations that are not a list")
+        broken(function(fields)
+            fields.violations[1].user = true
+        end, "a user that is not a number")
+        broken(function(fields)
+            fields.violations[1].user = "someone"
+        end, "a user that is not a number in text")
+        broken(function(fields)
+            fields.violations[1].server = 12
+        end, "a server that is not a string")
+        broken(function(fields)
+            fields.metrics.staleWindows = nil
+        end, "no stale windows")
+        broken(function(fields)
+            fields.metrics.recognisesOwnWrite = "true"
+        end, "a boolean as text")
+        expect.fails(function()
+            decodeOutcome("[1, 2]")
+        end, "a list")
+        expect.fails(function()
+            decodeOutcome("{not json")
+        end, "not JSON")
+    end)
 end
