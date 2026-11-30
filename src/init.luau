@@ -20,6 +20,7 @@ export type SliceDefinition<T> = PlayerDataTypes.SliceDefinition<T>
 export type Operation<A, R> = PlayerDataTypes.Operation<A, R>
 export type OperationDefinition<T, A, R> = PlayerDataTypes.OperationDefinition<T, A, R>
 export type Migration = PlayerDataTypes.Migration
+export type RecordMigration = PlayerDataTypes.RecordMigration
 export type Codec<T> = PlayerDataTypes.Codec<T>
 export type Step = PlayerDataTypes.Step
 export type Session = PlayerDataTypes.Session

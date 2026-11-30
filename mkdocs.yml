@@ -126,6 +126,7 @@ nav:
       - Transfers and dropped items (in progress): modules/transfers.md
       - Trades (in progress): modules/trades.md
       - Audit and switches (in progress): modules/audit-and-switches.md
+      - Player text: modules/player-text.md
   - Internals:
       - Requirements: requirements.md
       - Design of the core: design.md
