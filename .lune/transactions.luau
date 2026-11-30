@@ -9,7 +9,7 @@
 -- summary and writes it to `bench-out/`. With `ours`, the default, it exits with 1 on a breach;
 -- with `naive` it exits with 1 when a scenario did NOT catch the naive transaction.
 --
--- The servers run on the stand-in host of `bench/standin` until the core has its adapter.
+-- The servers run on the core of the library, as the transfer scenarios do.
 local TradeTypes = require("../bench/transactions/TradeTypes")
 local checkTrades = require("../bench/transactions/checkTrades")
 local formatTradeSweep = require("../bench/transactions/formatTradeSweep")
@@ -21,7 +21,7 @@ local sweepTrades = require("../bench/transactions/sweepTrades")
 local tradeScenarios = require("../bench/transactions/tradeScenarios")
 
 local OUT = "bench-out"
-local HOST = "stand-in"
+local HOST = "core"
 
 local positional: { string } = {}
 local options: { [string]: string } = {}

@@ -1,8 +1,8 @@
 -- What the key of a player holds, read from the service itself, for specs: its coins, whether it
 -- has the item, and its zone `tx`.
-local StandinFormat = require("../standin/StandinFormat")
 local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
 local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
+local TransferFormat = require("../transfers/TransferFormat")
 local TransferGameTypes = require("../transfers/TransferGameTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local readRecord = require("../../src/core/record/readRecord")
@@ -17,7 +17,7 @@ local function storedPlayer(
     userId: number,
     item: string
 ): (number, boolean, TransactionTypes.Memory)
-    local record = readRecord((world.backend.read(StandinFormat.PLAYER_STORE, `u{userId}`)))
+    local record = readRecord((world.backend.read(TransferFormat.PLAYER_STORE, `u{userId}`)))
     assert(record ~= nil, "no record")
     local coins, bag = shaped(COINS, record.data.coins or COINS), shaped(BAG, record.data.bag or BAG)
     return coins.balance, bag.items[item] ~= nil, readZone(record.zones[TransactionFormat.ZONE])

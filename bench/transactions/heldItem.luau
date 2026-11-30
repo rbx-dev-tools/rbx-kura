@@ -6,7 +6,7 @@ local shaped = require("../transfers/shaped")
 local BAG: TransferGameTypes.Bag = { items = {}, minted = {}, gave = {}, got = {} }
 
 local function heldItem(node: TradeTypes.Node, userId: number, item: string): boolean
-    return shaped(BAG, node.base.standin.read(userId, "bag")).items[item] ~= nil
+    return shaped(BAG, node.base.core.read(userId, "bag")).items[item] ~= nil
 end
 
 return heldItem

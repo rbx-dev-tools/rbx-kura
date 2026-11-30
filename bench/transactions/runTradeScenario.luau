@@ -35,7 +35,7 @@ local function runTradeScenario(
     world.scheduler.run()
     local counters: { [string]: number } = {}
     for _, node in stage.nodes do
-        for name, amount in node.base.standin.counters do
+        for name, amount in node.base.core.counters do
             counters[name] = (counters[name] or 0) + amount
         end
     end

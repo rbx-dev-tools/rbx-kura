@@ -1,9 +1,9 @@
-local StandinFormat = require("../../standin/StandinFormat")
 local TradeFormat = require("../TradeFormat")
 local TradeTypes = require("../TradeTypes")
+local TransferFormat = require("../../transfers/TransferFormat")
 
 local USERS = { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
-local STORES = { StandinFormat.PLAYER_STORE, TradeFormat.DECISION_STORE }
+local STORES = { TransferFormat.PLAYER_STORE, TradeFormat.DECISION_STORE }
 
 local scenario: TradeTypes.Scenario = {
     name = "tradeSoup",

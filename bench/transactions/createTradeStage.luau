@@ -31,7 +31,7 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
         sleep = world.sleep,
         join = function(node: TradeTypes.Node, userId: number)
             node.server.spawn(function()
-                local session = node.base.standin.load(userId)
+                local session = node.base.core.load(userId)
                 if session ~= nil then
                     node.base.sessions[userId] = session
                 end
@@ -50,16 +50,16 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
             node.base.sessions[userId] = nil
             if session ~= nil then
                 node.server.spawn(function()
-                    node.base.standin.release(session)
+                    node.base.core.release(session)
                 end)
             end
         end,
         mint = function(node: TradeTypes.Node, userId: number, amount: number): boolean
-            return running(node) and node.base.standin.apply(userId, "Coins.mint", amount).ok
+            return running(node) and node.base.core.apply(userId, "Coins.mint", amount).ok
         end,
         mintItem = function(node: TradeTypes.Node, userId: number): string?
             local id = world.nextId("item")
-            if running(node) and node.base.standin.apply(userId, "Bag.mint", { id = id }).ok then
+            if running(node) and node.base.core.apply(userId, "Bag.mint", { id = id }).ok then
                 return id
             end
             return nil

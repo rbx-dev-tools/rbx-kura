@@ -1,7 +1,7 @@
 local SimFormat = require("../../sim/SimFormat")
-local StandinFormat = require("../../standin/StandinFormat")
 local TradeFormat = require("../TradeFormat")
 local TradeTypes = require("../TradeTypes")
+local TransferFormat = require("../../transfers/TransferFormat")
 local openMarket = require("../openMarket")
 
 local scenario: TradeTypes.Scenario = {
@@ -36,7 +36,7 @@ local scenario: TradeTypes.Scenario = {
         local lag = if random.chance(0.5) then 0 else random.range(0.02, 0.7)
         local seen = 0
         stage.watchWrites("A", function(_: number, store: string)
-            if store ~= StandinFormat.PLAYER_STORE then
+            if store ~= TransferFormat.PLAYER_STORE then
                 return
             end
             seen += 1

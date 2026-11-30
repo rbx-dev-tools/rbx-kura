@@ -1,12 +1,12 @@
-local StandinFormat = require("../../standin/StandinFormat")
 local TradeTypes = require("../TradeTypes")
+local TransferFormat = require("../../transfers/TransferFormat")
 local openMarket = require("../openMarket")
 
 local scenario: TradeTypes.Scenario = {
     name = "latePrepare",
-    summary = "The write that prepares a participant is held on its way for a minute or two. "
+    summary = "The writes that prepare a participant are held on their way for a minute or two. "
         .. "Meanwhile another server takes that record, and its player trades and earns there. "
-        .. "The prepare then lands, long after everything about the trade was settled: it must "
+        .. "The prepares then land, long after everything about the trade was settled: they must "
         .. "change nothing.",
     proves = { "T2", "E2", "P1" },
     patterns = { "PrepareIgnoresOutcome" },
@@ -22,16 +22,17 @@ local scenario: TradeTypes.Scenario = {
         stage.joined(c, 1003, 30)
         stage.mint(c, 1003, 100)
 
-        -- The next write of A to the record of one participant, most often the second one.
+        -- Every write of A to the record of one participant from now on, most often the second
+        -- one: the core gives a call up after its time limit and a save is then sent again, so
+        -- one slow write alone would be followed by a fast one that lands.
         local late = if random.chance(0.75) then 1002 else 1001
         world.faults.add({
             kind = "delay",
             op = "UpdateAsync",
             server = "A",
-            store = StandinFormat.PLAYER_STORE,
+            store = TransferFormat.PLAYER_STORE,
             key = `u{late}`,
             seconds = random.range(45, 130),
-            count = 1,
         })
         stage.trade(a, 1001, 1002, item, random.integer(1, 100))
         stage.sleep(random.range(1, 5))

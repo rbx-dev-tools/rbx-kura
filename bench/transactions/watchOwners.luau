@@ -3,8 +3,8 @@
 -- value it replaced, and the epoch of a key never goes down. The zones are not owned data: other
 -- servers may write them. Returns the list the breaches are added to.
 local DataStoreTypes = require("../fakes/DataStoreTypes")
-local StandinFormat = require("../standin/StandinFormat")
 local TradeTypes = require("./TradeTypes")
+local TransferFormat = require("../transfers/TransferFormat")
 local WorldTypes = require("../sim/WorldTypes")
 local readRecord = require("../../src/core/record/readRecord")
 local stableEncode = require("../fakes/stableEncode")
@@ -16,7 +16,7 @@ local function watchOwners(world: WorldTypes.World): { TradeTypes.OwnerBreach }
     local last: { [string]: Last } = {}
     local jobs: { [string]: string } = {}
     world.watchCommits(function(commit: DataStoreTypes.Commit)
-        if commit.store ~= StandinFormat.PLAYER_STORE then
+        if commit.store ~= TransferFormat.PLAYER_STORE then
             return
         end
         local record = if commit.value ~= nil then readRecord(commit.value) else nil

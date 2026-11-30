@@ -1,11 +1,11 @@
 -- Types of the transaction scenarios: the stories the transactions module is run through, one
 -- seed at a time, and what is checked on the records they leave.
 --
--- A scenario only sees a `Stage`. The servers run on the stand-in host (`bench/standin`), with
--- the transfers module beside the transactions, until the core has its plug-in interface on the
--- main branch; the stories and the checks then stay as they are. Each scenario runs with one of
--- two libraries: `ours`, the module of `src/modules/transactions`, and `naive`, a transaction
--- made of one write per record with no decision, which every scenario must catch.
+-- A scenario only sees a `Stage`. The servers run on the core of the library (the node of the
+-- transfer scenarios), with the transfers module beside the transactions. Each scenario runs with
+-- one of two libraries: `ours`, the module of `src/modules/transactions`, and `naive`, a
+-- transaction made of one write per record with no decision, which every scenario must catch.
+local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 local SimTypes = require("../sim/SimTypes")
 local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
@@ -14,31 +14,34 @@ local WorldTypes = require("../sim/WorldTypes")
 
 export type Library = "ours" | "naive"
 
-export type Pending = TransactionTypes.Pending<nil>
+export type Pending = PlayerDataTypes.Pending<nil>
 
--- One simulated server: the node of the transfer scenarios (host, inbox, test game), with a
--- transaction on top.
--- What a spec changes about one server: the parts of the host the stand-in does not have, and the
--- limits of the module.
+-- What a spec changes about one server: a plug-in beside the module that closes a channel
+-- (`allow`) or the value exits (`exitBlocked`) as the switches do, the members of the host the
+-- module is given (`host` replaces them in place), and the limits of the module.
 export type NodeOptions = {
-    closing: (() -> boolean)?,
-    allow: ((session: TransactionTypes.Session, channel: string) -> string?)?,
+    allow: ((session: PlayerDataTypes.Session, channel: string) -> string?)?,
+    exitBlocked: ((session: PlayerDataTypes.Session, slice: string?) -> string?)?,
+    host: ((host: PlayerDataTypes.Host) -> ())?,
     maxParticipants: number?,
     abortSeconds: number?,
 }
 
+-- One simulated server: the node of the transfer scenarios (core, inbox, test game), with a
+-- transaction on top.
 export type Node = {
     name: string,
     server: WorldTypes.Server,
     base: TransferTypes.Node,
     library: Library,
-    -- Nil on a naive node.
+    -- The module and its state, for specs. Nil on a naive node.
     transactions: TransactionTypes.Transactions?,
-    transact: (steps: { TransactionTypes.Step }) -> Pending,
+    state: TransactionTypes.State?,
+    transact: (steps: { PlayerDataTypes.Step }) -> Pending,
     -- The sweep of orphan transactions, through short sessions on this server. Yields.
     sweep: (ids: { string }) -> TransactionTypes.SweepReport,
-    -- The plug-in the module registered, for the hooks the stand-in never calls. Nil on a naive node.
-    plugin: TransactionTypes.Plugin?,
+    -- The plug-in the module registered, for a spec that calls a hook itself. Nil on a naive node.
+    plugin: PlayerDataTypes.Plugin?,
 }
 
 -- One trade a story started: an item against coins.

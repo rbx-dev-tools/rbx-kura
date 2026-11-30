@@ -6,9 +6,9 @@
 -- the tool has run once. Returns whether nothing was left: no pending transaction, no decision
 -- key, no transfer on its way, no record held. Before it stops, the last server is asked what
 -- each trade ended as (`outcome` of the module).
-local StandinFormat = require("../standin/StandinFormat")
 local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
+local TransferFormat = require("../transfers/TransferFormat")
 local readStored = require("../transfers/readStored")
 local readTrades = require("./readTrades")
 
@@ -56,7 +56,7 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
     for round = 1, TradeFormat.REST_ROUNDS do
         local rest = stage.node(`rest{round}`)
         local users: { number } = {}
-        for _, key in world.backend.keys(StandinFormat.PLAYER_STORE) do
+        for _, key in world.backend.keys(TransferFormat.PLAYER_STORE) do
             local userId = userOf(key)
             if userId ~= nil then
                 table.insert(users, userId)

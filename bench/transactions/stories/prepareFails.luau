@@ -1,6 +1,6 @@
 local SimFormat = require("../../sim/SimFormat")
-local StandinFormat = require("../../standin/StandinFormat")
 local TradeTypes = require("../TradeTypes")
+local TransferFormat = require("../../transfers/TransferFormat")
 local openMarket = require("../openMarket")
 
 local scenario: TradeTypes.Scenario = {
@@ -23,7 +23,7 @@ local scenario: TradeTypes.Scenario = {
             kind = if random.chance(0.5) then "committedError" else "error",
             op = "UpdateAsync",
             server = "A",
-            store = StandinFormat.PLAYER_STORE,
+            store = TransferFormat.PLAYER_STORE,
             key = "u1002",
         })
         stage.trade(a, 1001, 1002, item, random.integer(1, 100))

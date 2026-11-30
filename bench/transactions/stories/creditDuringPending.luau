@@ -1,5 +1,5 @@
-local StandinFormat = require("../../standin/StandinFormat")
 local TradeTypes = require("../TradeTypes")
+local TransferFormat = require("../../transfers/TransferFormat")
 local openMarket = require("../openMarket")
 
 local scenario: TradeTypes.Scenario = {
@@ -24,7 +24,7 @@ local scenario: TradeTypes.Scenario = {
             kind = "delay",
             op = "UpdateAsync",
             server = "A",
-            store = StandinFormat.PLAYER_STORE,
+            store = TransferFormat.PLAYER_STORE,
             key = "u1001",
             seconds = random.range(1, 5),
             count = 1,

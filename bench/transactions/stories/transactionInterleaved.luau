@@ -1,6 +1,6 @@
-local StandinFormat = require("../../standin/StandinFormat")
 local TradeFormat = require("../TradeFormat")
 local TradeTypes = require("../TradeTypes")
+local TransferFormat = require("../../transfers/TransferFormat")
 local openMarket = require("../openMarket")
 
 -- A write that changes nothing and moves the key on.
@@ -48,7 +48,7 @@ local scenario: TradeTypes.Scenario = {
                 -- release request would do the same to a compare and set in progress.
                 c.server.spawn(function()
                     pcall(function()
-                        c.server.getDataStore(StandinFormat.PLAYER_STORE):UpdateAsync(`u{target}`, identity)
+                        c.server.getDataStore(TransferFormat.PLAYER_STORE):UpdateAsync(`u{target}`, identity)
                     end)
                     for _, key in world.backend.keys(TradeFormat.DECISION_STORE) do
                         pcall(function()

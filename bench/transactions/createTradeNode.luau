@@ -1,15 +1,15 @@
 -- One simulated server of the transaction scenarios: the node of the transfer scenarios (the
--- stand-in host, the transfers module, the coins and the bag of the test game), with the
+-- core of the library, the transfers module, the coins and the bag of the test game), with the
 -- transactions module registered on the same host, or the naive transaction in its place.
-local StandinFormat = require("../standin/StandinFormat")
+local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local TradeTypes = require("./TradeTypes")
 local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createDecisionStore = require("./createDecisionStore")
 local createNode = require("../transfers/createNode")
-local createTradeHost = require("./createTradeHost")
 local createTransactions = require("../../src/modules/transactions/createTransactions")
 local naiveTransact = require("./naiveTransact")
+local openSweepSession = require("./openSweepSession")
 local sweepTransactions = require("../../src/modules/transactions/sweepTransactions")
 
 -- Sets a slice to a whole value: what the naive transaction writes with.
@@ -24,58 +24,54 @@ local function createTradeNode(
     options: TradeTypes.NodeOptions?
 ): TradeTypes.Node
     local base = createNode(world, name)
-    local standin = base.standin
+    local core = base.core
     local decisions = createDecisionStore(base.server, world)
-    standin.operation({ name = "Coins.adopt", slice = "coins", run = adopt })
-    standin.operation({ name = "Bag.adopt", slice = "bag", run = adopt })
+    core.operation({ name = "Coins.adopt", slice = "coins", run = adopt })
+    core.operation({ name = "Bag.adopt", slice = "bag", run = adopt })
+
+    -- What a spec puts on the server beside the module: a switch, a read-only mode.
+    local allow, exitBlocked = options and options.allow, options and options.exitBlocked
+    if allow ~= nil or exitBlocked ~= nil then
+        core.host.register({ name = "spec-switches", zones = {}, allow = allow, exitBlocked = exitBlocked })
+    end
 
     local transactions: TransactionTypes.Transactions? = nil
-    local plugin: TransactionTypes.Plugin? = nil
-    local transact: (steps: { TransactionTypes.Step }) -> TradeTypes.Pending
+    local state: TransactionTypes.State? = nil
+    local plugin: PlayerDataTypes.Plugin? = nil
+    local transact: (steps: { PlayerDataTypes.Step }) -> TradeTypes.Pending
     if library == "ours" then
-        local host = createTradeHost(standin)
-        local register = host.register
-        host.register = function(registered: TransactionTypes.Plugin)
+        -- The host of the core, with the members a spec replaces.
+        local host = table.clone(core.host)
+        host.register = function(registered: PlayerDataTypes.Plugin)
             plugin = registered
-            register(registered)
+            core.host.register(registered)
         end
-        host.closing = options and options.closing
-        host.allow = options and options.allow
-        local made = createTransactions(host, {
+        local change = options and options.host
+        if change ~= nil then
+            change(host)
+        end
+        local made, madeState = createTransactions(host, {
             decisions = decisions,
             maxParticipants = options and options.maxParticipants,
             abortSeconds = options and options.abortSeconds,
         })
-        transactions = made
+        transactions, state = made, madeState
         transact = made.transact
     else
-        transact = function(steps: { TransactionTypes.Step }): TradeTypes.Pending
-            return naiveTransact(standin, steps)
+        transact = function(steps: { PlayerDataTypes.Step }): TradeTypes.Pending
+            return naiveTransact(core, steps)
         end
     end
 
     local ports: TransactionTypes.SweepPorts = {
         decisions = decisions,
-        open = function(record: string): (TransactionTypes.Session?, string?)
-            local prefix = "player/u"
-            local userId = tonumber(string.sub(record, #prefix + 1))
-            if string.sub(record, 1, #prefix) ~= prefix or userId == nil then
-                return nil, "Unknown"
-            end
-            if world.backend.read(StandinFormat.PLAYER_STORE, `u{string.format("%d", userId)}`) == nil then
-                -- A record that was never written holds nothing to resolve.
-                return nil, "Erased"
-            end
-            local session = standin.load(userId)
-            if session == nil then
-                return nil, "Held"
-            end
-            return session, nil
+        open = function(record: string): (PlayerDataTypes.Session?, string?)
+            return openSweepSession(core, record)
         end,
-        close = function(session: TransactionTypes.Session)
-            standin.release(session)
+        close = function(session: PlayerDataTypes.Session)
+            core.release(session)
         end,
-        zone = standin.host.zone,
+        zone = core.host.zone,
         wait = base.server.sleep,
     }
 
@@ -85,6 +81,7 @@ local function createTradeNode(
         base = base,
         library = library,
         transactions = transactions,
+        state = state,
         plugin = plugin,
         transact = transact,
         sweep = function(ids: { string }): TransactionTypes.SweepReport

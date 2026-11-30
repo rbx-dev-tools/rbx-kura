@@ -6,7 +6,7 @@ local shaped = require("../transfers/shaped")
 local COINS: TransferGameTypes.Coins = { balance = 0, minted = 0, sent = {}, received = {} }
 
 local function heldCoins(node: TradeTypes.Node, userId: number): number
-    return shaped(COINS, node.base.standin.read(userId, "coins")).balance
+    return shaped(COINS, node.base.core.read(userId, "coins")).balance
 end
 
 return heldCoins

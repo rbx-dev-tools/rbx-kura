@@ -1,7 +1,7 @@
 -- Constants of the transaction scenarios.
 return table.freeze({
-    -- The store of the decision keys, beside the stores of the stand-in.
-    DECISION_STORE = "standin.tx",
+    -- The store of the decision keys, beside the stores of the records.
+    DECISION_STORE = "bench.tx",
     -- Bringing a run to rest: rounds of "a fresh server loads every record, sweeps, releases".
     REST_ROUNDS = 4,
     RELEASE_SECONDS = 40,

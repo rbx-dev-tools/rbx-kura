@@ -2,23 +2,23 @@
 -- has none. The future value of each slice is worked out at the start, then each record in turn
 -- is given its future values and saved, one write per record. No future state beside the
 -- current one, no decision, no reservation, and the result is what the coordinator saw of its
--- own saves. It runs on the same host as the module, so only the protocol differs.
-local StandinTypes = require("../standin/StandinTypes")
+-- own saves. It runs on the same core as the module, so only the protocol differs.
+local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
-local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
-local createPending = require("../../src/modules/transactions/createPending")
+local TransferTypes = require("../transfers/TransferTypes")
+local createPending = require("../../src/libraries/createPending")
 local groupSteps = require("../../src/modules/transactions/groupSteps")
 
 -- The operation that sets a slice to a whole value, by slice.
 local ADOPT: { [string]: string } = { coins = "Coins.adopt", bag = "Bag.adopt" }
 
-type Leg = { session: TransactionTypes.Session, future: { StandinTypes.Step } }
+type Leg = { session: PlayerDataTypes.Session, future: { PlayerDataTypes.NamedStep } }
 
 local started = 0
 
-local function naiveTransact(standin: StandinTypes.Standin, steps: { TransactionTypes.Step }): TradeTypes.Pending
-    local host = standin.host
+local function naiveTransact(core: TransferTypes.Core, steps: { PlayerDataTypes.Step }): TradeTypes.Pending
+    local host = core.host
     started += 1
     local control = createPending(`naive{started}`, host.services.report.fail)
     local function refuse(reason: string): TradeTypes.Pending
@@ -26,7 +26,7 @@ local function naiveTransact(standin: StandinTypes.Standin, steps: { Transaction
         return control.pending
     end
 
-    local ids: { [string]: TransactionTypes.Id } = {}
+    local ids: { [string]: PlayerDataTypes.Id } = {}
     for _, step in steps do
         ids[host.recordOf(step.id)] = step.id
     end
@@ -37,29 +37,29 @@ local function naiveTransact(standin: StandinTypes.Standin, steps: { Transaction
         if session == nil then
             return refuse("NotLoaded")
         end
-        local tried = standin.steps(session, grouped.steps[record], false)
+        local tried = host.steps(session, grouped.steps[record], "trial", nil)
         if not tried.ok then
             return refuse(tried.reason or "Refused")
         end
         -- The future values: the steps are run, what they made is read, and memory is put back,
         -- with no wait in between.
-        local before: { StandinTypes.Step } = {}
-        local future: { StandinTypes.Step } = {}
+        local before: { PlayerDataTypes.NamedStep } = {}
+        local future: { PlayerDataTypes.NamedStep } = {}
         for _, slice in tried.slices do
-            table.insert(before, { operation = ADOPT[slice], args = standin.read(ids[record], slice) })
+            table.insert(before, { operation = ADOPT[slice], args = core.read(ids[record], slice) })
         end
-        standin.steps(session, grouped.steps[record], true)
+        host.steps(session, grouped.steps[record], "decided", nil)
         for _, slice in tried.slices do
-            table.insert(future, { operation = ADOPT[slice], args = standin.read(ids[record], slice) })
+            table.insert(future, { operation = ADOPT[slice], args = core.read(ids[record], slice) })
         end
-        standin.steps(session, before, true)
+        host.steps(session, before, "decided", nil)
         table.insert(legs, { session = session, future = future })
     end
 
     host.services.tasks.spawn(function()
         for _, leg in legs do
             local saved = false
-            if standin.steps(leg.session, leg.future, true).ok then
+            if host.steps(leg.session, leg.future, "decided", nil).ok then
                 for _ = 1, TradeFormat.NAIVE_SAVE_TRIES do
                     saved = host.save(leg.session) == "Saved"
                     if saved or not host.isHeld(leg.session) then
