@@ -1,192 +1,127 @@
--- Runs every measure of the immutability study and returns the report, in Markdown
--- (docs/immutability.md explains the method). `rounds` sets the number of timed rounds.
+-- The driver of the immutability study, the same in Lune and on a Roblox server: it builds each
+-- variant's plan, probes native code, observes the Luau table facts, counts the shapes, then times
+-- every measure, the variants interleaved round by round so they meet the same server state. Each
+-- result is handed to `emit` as a record (ImmutTypes) as soon as it is known, so a task stopped
+-- half way still reports what it measured.
 local ImmutFormat = require("../ImmutFormat")
 local ImmutTypes = require("../ImmutTypes")
-local collectTables = require("./collectTables")
-local countChanged = require("./countChanged")
-local createCachedTotals = require("./createCachedTotals")
-local createRunners = require("./createRunners")
-local deepFreeze = require("../../../src/libraries/deepFreeze")
-local draftOps = require("../styles/draftOps")
-local findTargets = require("../fixtures/findTargets")
-local inventoryTotals = require("./inventoryTotals")
-local makeInventory = require("../fixtures/makeInventory")
-local makeQuests = require("../fixtures/makeQuests")
-local manualOps = require("../styles/manualOps")
-local mutableOps = require("../styles/mutableOps")
-local smallOps = require("../styles/smallOps")
-local timeRuns = require("./timeRuns")
+local measureShapes = require("./measureShapes")
 
-type Inventory = ImmutTypes.Inventory
-
-local OPTIONS = { "A", "A-nofreeze", "B", "B-origin", "B-noshare", "C" }
-local OPERATIONS = { "wear", "addBonus", "addEnchantment", "stack", "split", "move", "remove", "add", "repairAll" }
-
-local function count(set: { [unknown]: boolean }): number
-    local total = 0
-    for _ in set do
-        total += 1
+-- The batch that makes one round of `run` last about ROUND_SECONDS.
+local function calibrate(variant: ImmutTypes.Variant, run: () -> ()): number
+    run()
+    local batch = 1
+    while true do
+        local elapsed = variant.timeRound(run, batch)
+        if elapsed >= ImmutFormat.ROUND_SECONDS / 4 or batch >= ImmutFormat.MAX_BATCH then
+            local wanted = math.floor(batch * ImmutFormat.ROUND_SECONDS / math.max(elapsed, 1e-9) + 0.5)
+            return math.clamp(wanted, 1, ImmutFormat.MAX_BATCH)
+        end
+        batch = math.min(ImmutFormat.MAX_BATCH, batch * 8)
     end
-    return total
 end
 
-local function format(timing: ImmutTypes.Timing): string
-    return string.format("%.1f", timing.median)
-end
+local function runStudy(variants: { ImmutTypes.Variant }, settings: ImmutTypes.Settings, emit: (record: unknown) -> ())
+    local clock = settings.clock
+    local started = clock()
+    local task = settings.task
 
-local function runStudy(rounds: number): { string }
-    local lines: { string } = {}
-    local function say(text: string)
-        table.insert(lines, text)
+    local plans: { ImmutTypes.Plan } = {}
+    for index, variant in variants do
+        local plan = variant.buildPlan()
+        plans[index] = plan
+        assert(#plan.measures == #plans[1].measures, "the variants do not measure the same things")
+        local meta: ImmutTypes.MetaRecord = {
+            kind = "meta",
+            task = task,
+            variant = variant.name,
+            luau = _VERSION,
+            rounds = settings.rounds,
+            items = plan.items,
+            tables = plan.tables,
+            buildMs = plan.buildMs,
+            freezeMs = plan.freezeMs,
+        }
+        emit(meta)
     end
 
-    local built = os.clock()
-    local inventory = makeInventory(ImmutFormat.SEED, ImmutFormat.INVENTORY_SIZE)
-    local built2 = os.clock()
-    local loadCopy = os.clock()
-    deepFreeze(inventory)
-    local frozenIn = os.clock() - loadCopy
-    local targets = findTargets(inventory)
-    local oldTables: { [unknown]: boolean } = {}
-    collectTables(inventory, {}, oldTables)
-    local tableCount = count(oldTables)
-
-    say(`Luau: {_VERSION}; rounds: {rounds}; inventory: {#inventory.items} items, {tableCount} tables`)
-    say(
-        `Built in {string.format("%.1f", (built2 - built) * 1e3)} ms; first deep freeze (load) in `
-            .. `{string.format("%.2f", frozenIn * 1e3)} ms`
-    )
-    say("")
-
-    -- 1. What each option produces: tables made and kept, items an identity observer sees changed,
-    -- drafts made (C). Option B also makes and drops one deep copy of every table of the slice.
-    say("## Shape of the new value (inventory of 2 000 items)")
-    say("")
-    say(
-        "| operation | new tables kept: A, C / B-origin / B / B-noshare | items seen changed: A, C / B-origin / B "
-            .. "/ B-noshare | drafts made (C) |"
-    )
-    say("|---|---|---|---|")
-    for _, name in OPERATIONS do
-        local runners = createRunners(
-            (manualOps :: any)[name], -- the operation names are the keys of each style
-            (mutableOps :: any)[name],
-            (draftOps :: any)[name]
-        )
-        local kept: { [string]: number } = {}
-        local seen: { [string]: number } = {}
-        local stats: ImmutTypes.Stats = { transient = 0 }
-        for _, option in OPTIONS do
-            local new = runners[option](inventory, targets, if option == "C" then stats else { transient = 0 })
-            local made: { [unknown]: boolean } = {}
-            collectTables(new, oldTables, made)
-            kept[option] = count(made)
-            seen[option] = countChanged(inventory, new)
-        end
-        assert(kept.A == kept.C and seen.A == seen.C, `options A and C disagree on {name}`)
-        local function four(by: { [string]: number }): string
-            return `{by.A} / {by["B-origin"]} / {by.B} / {by["B-noshare"]}`
-        end
-        say(`| {name} | {four(kept)} | {four(seen)} | {stats.transient} |`)
-    end
-    say("")
-
-    -- 2. Time of one operation, by option.
-    say("## Time of one operation, microseconds (median of the rounds)")
-    say("")
-    say("| slice, operation | " .. table.concat(OPTIONS, " | ") .. " |")
-    say("|---|" .. string.rep("---|", #OPTIONS))
-
-    local coins: ImmutTypes.Coins = { balance = 100 }
-    deepFreeze(coins)
-    local coinRunners = createRunners(smallOps.earnManual, smallOps.earnMutable, smallOps.earnMutable)
-    local cells: { string } = {}
-    for _, option in OPTIONS do
-        table.insert(cells, format(timeRuns(coinRunners[option], coins, targets, ImmutFormat.BATCH_SMALL, rounds)))
-    end
-    say("| coins, earn | " .. table.concat(cells, " | ") .. " |")
-
-    local quests = makeQuests(ImmutFormat.SEED, ImmutFormat.QUEST_COUNT)
-    deepFreeze(quests)
-    local questRunners = createRunners(smallOps.progressManual, smallOps.progressMutable, smallOps.progressMutable)
-    cells = {}
-    for _, option in OPTIONS do
-        table.insert(cells, format(timeRuns(questRunners[option], quests, targets, ImmutFormat.BATCH_SMALL, rounds)))
-    end
-    say("| quests (50), progress one | " .. table.concat(cells, " | ") .. " |")
-
-    for _, name in OPERATIONS do
-        local runners = createRunners((manualOps :: any)[name], (mutableOps :: any)[name], (draftOps :: any)[name])
-        local batch = if name == "repairAll" then ImmutFormat.BATCH_BULK else ImmutFormat.BATCH_BIG
-        cells = {}
-        for _, option in OPTIONS do
-            table.insert(cells, format(timeRuns(runners[option], inventory, targets, batch, rounds)))
-        end
-        say(`| inventory (2 000), {name} | ` .. table.concat(cells, " | ") .. " |")
-    end
-    say("")
-
-    -- 3. What compares values afterwards, on the inventory.
-    say("## Comparisons after the operation, microseconds (median)")
-    say("")
-    local worn = createRunners(manualOps.wear, mutableOps.wear, draftOps.wear).A(inventory, targets, { transient = 0 })
-    local function constant(run: () -> ()): ImmutTypes.Runner<Inventory>
-        return function(old: Inventory, _targets: ImmutTypes.Targets, _stats: ImmutTypes.Stats): Inventory
-            run()
-            return old
+    local spins: { { number } } = {}
+    for round = 1, ImmutFormat.SPIN_ROUNDS do
+        for index, variant in variants do
+            spins[index] = spins[index] or {}
+            local before = clock()
+            variant.spin(ImmutFormat.SPIN_COUNT + round)
+            table.insert(spins[index], clock() - before)
         end
     end
-    local full = timeRuns(
-        constant(function()
-            inventoryTotals(inventory)
-            inventoryTotals(worn)
-        end),
-        inventory,
-        targets,
-        ImmutFormat.BATCH_BIG,
-        rounds
-    )
-    local cached = createCachedTotals()
-    cached(inventory)
-    local cachedTime = timeRuns(
-        constant(function()
-            cached(inventory)
-            cached(createRunners(manualOps.wear, mutableOps.wear, draftOps.wear)["A-nofreeze"](inventory, targets, {
-                transient = 0,
-            }))
-        end),
-        inventory,
-        targets,
-        ImmutFormat.BATCH_BIG,
-        rounds
-    )
-    local wearOnly = timeRuns(
-        createRunners(manualOps.wear, mutableOps.wear, draftOps.wear)["A-nofreeze"],
-        inventory,
-        targets,
-        ImmutFormat.BATCH_BIG,
-        rounds
-    )
-    local observe = timeRuns(
-        constant(function()
-            countChanged(inventory, worn)
-        end),
-        inventory,
-        targets,
-        ImmutFormat.BATCH_BIG,
-        rounds
-    )
-    say("| comparison | time |")
-    say("|---|---|")
-    say(`| totals and uniques, full pass on old and new (today) | {format(full)} |`)
-    say(
-        `| materials total cached per item, old and new, after a wear (cache cost only: `
-            .. `{format(cachedTime)} minus a wear {format(wearOnly)}) | `
-            .. `{string.format("%.1f", cachedTime.median - wearOnly.median)} |`
-    )
-    say(`| identity diff of the 2 000 slots (an observer, a store) | {format(observe)} |`)
-    say("")
-    return lines
+    for index, variant in variants do
+        local probe: ImmutTypes.ProbeRecord =
+            { kind = "probe", task = task, variant = variant.name, seconds = spins[index] }
+        emit(probe)
+    end
+
+    for _, variant in variants do
+        for _, check in variant.observeSemantics() do
+            local record: ImmutTypes.CheckRecord = {
+                kind = "check",
+                task = task,
+                variant = variant.name,
+                what = check.what,
+                ok = check.ok,
+                detail = check.detail,
+            }
+            emit(record)
+        end
+    end
+
+    for _, shape in measureShapes(task) do
+        emit(shape)
+    end
+
+    local stopped: string? = nil
+    for position, measure in plans[1].measures do
+        if settings.deadline ~= nil and clock() - started > settings.deadline then
+            stopped = `deadline reached before measure {position} of {#plans[1].measures}`
+            break
+        end
+        local batch = calibrate(variants[1], measure.run)
+        local times: { { number } } = {}
+        local heaps: { { number } } = {}
+        for index, variant in variants do
+            local own = plans[index].measures[position]
+            assert(own.row == measure.row and own.option == measure.option, "the plans differ")
+            times[index], heaps[index] = {}, {}
+            for _ = 1, ImmutFormat.WARMUP_ROUNDS do
+                variant.timeRound(own.run, batch)
+            end
+        end
+        for round = 1, settings.rounds do
+            for step = 1, #variants do
+                -- every other round the other way round, so no variant always follows the other
+                local index = if round % 2 == 1 then step else #variants + 1 - step
+                local elapsed, heap = variants[index].timeRound(plans[index].measures[position].run, batch)
+                table.insert(times[index], elapsed / batch * 1e6)
+                table.insert(heaps[index], heap * 1024 / batch)
+            end
+        end
+        for index, variant in variants do
+            local record: ImmutTypes.TimeRecord = {
+                kind = "time",
+                task = task,
+                variant = variant.name,
+                group = measure.group,
+                row = measure.row,
+                option = measure.option,
+                batch = batch,
+                rounds = times[index],
+                heap = heaps[index],
+            }
+            emit(record)
+        end
+    end
+
+    local ending: ImmutTypes.EndRecord = { kind = "end", task = task, seconds = clock() - started, stopped = stopped }
+    emit(ending)
 end
 
 return runStudy

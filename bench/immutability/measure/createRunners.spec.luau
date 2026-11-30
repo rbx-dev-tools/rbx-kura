@@ -12,7 +12,18 @@ local mutableOps = require("../styles/mutableOps")
 type Inventory = ImmutTypes.Inventory
 
 local OPERATIONS = { "wear", "addBonus", "addEnchantment", "stack", "split", "move", "remove", "add", "repairAll" }
-local OPTIONS = { "A", "A-nofreeze", "B", "B-origin", "B-noshare", "C" }
+local OPTIONS = {
+    "A",
+    "A-nofreeze",
+    "B",
+    "B-nofreeze",
+    "B-origin",
+    "B-origin-nofreeze",
+    "B-noshare",
+    "B-noshare-nofreeze",
+    "C",
+    "C-nofreeze",
+}
 
 return function(spec: SpecTypes.Spec)
     spec.test("every option gives the value the operation means, and leaves the old one as it was", function(expect)
