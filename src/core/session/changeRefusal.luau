@@ -11,11 +11,17 @@ local function changeRefusal(context: SessionTypes.Context, session: SessionType
     for _, plugin in context.plugins do
         local blocked = plugin.changeBlocked
         if blocked ~= nil then
-            local ok, reason = pcall(blocked, session.handle, slice)
-            if not ok then
-                context.raise(`changeBlocked of the plug-in "{plugin.name}": {tostring(reason)}`)
+            local reason: string? = nil
+            local problem: string? = nil
+            xpcall(function()
+                reason = blocked(session.handle, slice)
+            end, function(raised: unknown)
+                problem = debug.traceback(tostring(raised), 2)
+            end)
+            if problem ~= nil then
+                context.raise(`changeBlocked of the plug-in "{plugin.name}": {problem}`)
                 return "Frozen"
-            elseif type(reason) == "string" then
+            elseif reason ~= nil then
                 return reason
             end
         end

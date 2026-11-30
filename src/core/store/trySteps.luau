@@ -32,11 +32,15 @@ local function trySteps(
     end
     table.sort(slices)
     local outcome: StoreTypes.Outcome? = nil
-    local ran, problem = pcall(function()
+    -- The stack is taken where the error is raised: it is gone once the call has returned.
+    local problem: string? = nil
+    xpcall(function()
         outcome = applySteps(context, session, named, counterpart, mode)
+    end, function(raised: unknown)
+        problem = debug.traceback(tostring(raised), 2)
     end)
-    if not ran or outcome == nil then
-        return { ok = false, reason = "Raised", detail = tostring(problem), slices = slices }
+    if outcome == nil then
+        return { ok = false, reason = "Raised", detail = problem, slices = slices }
     elseif not outcome.ok then
         return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail, slices = slices }
     end
