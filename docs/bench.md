@@ -210,8 +210,15 @@ Adapters today:
 - `createNaiveAdapter`: `GetAsync`, `SetAsync` every 30 seconds, no lock, the template when a read
   fails. With `naive-transact` its two-write "transaction" is offered as a transaction.
 
-Our own library will be a third adapter, and the place where the interface grows named
-operations.
+- `createPlayerDataAdapter` (`--adapter playerdata`): the core of this repository, session mode,
+  through its public API. The test game still changes `session.data` in place, so the adapter
+  hands that table to each save through the library's `beforeSave` hook, and `isActive` is the
+  library's `exitsOpen`. It has no transaction and no transfer yet, so the gifts and the chest
+  deposits of the test game are still two changes made by hand. The read without the cache that
+  the core polls with is emulated in `createBenchServices`, by reading again until the answer
+  took time, until the fake has one.
+
+That third adapter is the place where the interface grows named operations.
 
 ## The test game
 
