@@ -284,6 +284,15 @@ Adapters today:
   "outside the mode", and fails only on a breach of a stated one (`isStated`). Ownership and value
   (P1, P2, T1, I1) are broken by design there, and coins are destroyed when two servers hold one
   record and the last complete state wins: that is the mode, and the reason it is for settings.
+  **40 seeds** (2026-12-01): no breach of a stated requirement but E5, in 9 runs (`unnoticedDeparture`
+  and `lostReleaseMessage` seed 11, `massDepartures` 6 and 31, `receiptReplay` 37,
+  `shutdownDuringPurchase` 25, `soup` 15 and 17). Each is the checker of E5
+  (`checkTemplateOverwrite`) judging a load by what the key held at its `loaded` event, not at its
+  read: in seed 11 of `unnoticedDeparture` the read succeeded at 177.1 s, the old server, which
+  had not seen the departure, committed at 177.3 s, and the session was announced at 177.4 s with
+  the value it read. No read failed and no template was written: it is the last complete state
+  winning between two holders. Before E5 is claimed for the mode, the checker must compare with
+  the key at the read for a library with no lock in the key.
 
 The receipt scenarios (`receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`) thus
 run the receipts module on the core. The module is also held to T5 and E2 by seeded stories in
