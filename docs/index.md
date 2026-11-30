@@ -32,7 +32,7 @@ This library starts from that list of failures rather than from an API. [Guarant
 
 | Part | State |
 |---|---|
-| Requirements | written, reviewed, version 5 ([Requirements](requirements.md)) |
+| Requirements | written and reviewed ([Requirements](requirements.md)) |
 | Fault-injection bench | 23 scenarios with invariants on the recorded history, run against ProfileStore as a baseline ([The bench](bench.md)) |
 | Core, session mode | version 1 written: the record, the three conditional writes, the lease, the handover, slices, named operations, signals. Runs in Lune and on the bench; not yet in Roblox |
 | Modules | receipts, switches, audit, transfers and dropped items written with their specs; wiring to the core in progress. Trades: in progress |

@@ -52,6 +52,8 @@ Some failures cannot be prevented with what Roblox offers today: DataStore has n
 - **The outcome of a write whose error is ambiguous, until the next read.** A DataStore call can fail and still have written. The library reports `Unknown` and settles it at the next write; it cannot know sooner.
 - **History.** DataStore keeps one version per key and per UTC hour, for 30 days. Up to an hour of history per key can be missing from a restore, and anything older than 30 days is gone unless the game keeps its own copies.
 - **Duplication born from a bug in the game's own logic.** An operation that gives coins it should not give is applied as written. Only the audit events and the switches catch it, after the fact.
+- **A refund Roblox notified while the game's webhook endpoint was down.** Roblox does not send it again, so the withdrawal never reaches the record.
+- **The progress since the last save of a server closed without `BindToClose`**, such as a moderation shutdown. It counts as a crash: the loss is bounded by one renewal period, and the record is taken over after its lease.
 
 And for this library in particular, version 1:
 
