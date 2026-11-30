@@ -56,7 +56,11 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         end
         for _, zone in plugin.zones do
             if context.slices.slices[zone] ~= nil then
-                error(`the zone "{zone}" of the plug-in "{plugin.name}" is the key of a declared slice (A15)`, 0)
+                error(
+                    `the zone "{zone}" of the plug-in "{plugin.name}" is the key of the slice declared at `
+                        .. `{context.slices.slices[zone].site or "?"} (A15)`,
+                    0
+                )
             end
         end
         table.insert(context.plugins, plugin)

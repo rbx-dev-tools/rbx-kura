@@ -16,6 +16,7 @@ local SliceTypes = require("../slices/SliceTypes")
 local StoreTypes = require("./StoreTypes")
 local addToList = require("../../libraries/addToList")
 local applyAll = require("./applyAll")
+local callerSite = require("../../libraries/callerSite")
 local checkNames = require("../control/checkNames")
 local closeSessions = require("../session/closeSessions")
 local createHost = require("./createHost")
@@ -99,13 +100,17 @@ local function createPlayerData(
         end
         for _, plugin in context.plugins do
             if table.find(plugin.zones, definition.key) ~= nil then
-                error(`{label} is named like the zone "{definition.key}" of the plug-in "{plugin.name}" (A15)`, 0)
+                error(
+                    `{label} at {callerSite()} is named like the zone "{definition.key}" of the plug-in "{plugin.name}" (A15)`,
+                    0
+                )
             end
         end
         local own = resolveOptions(config, definition, environment, warnedOptions, services.report.warn)
         -- T is erased for the registry; the copy carries the size limit in force for the slice.
         local erased: SliceTypes.Definition = table.clone((definition :: unknown) :: SliceTypes.Definition)
         erased.maxBytes = own.maxBytes
+        erased.site = callerSite()
         local entry = declareSlice(context.slices, erased)
         local handle: Slice<T> = { key = entry.key, default = definition.default }
         return handle
@@ -120,6 +125,7 @@ local function createPlayerData(
             run = (definition.run :: unknown) :: OperationTypes.Run,
             category = definition.category,
             once = (definition.once :: unknown) :: OperationTypes.Once?,
+            site = callerSite(),
         }
         local entry = declareOperation(context.operations, context.slices, erased)
         local handle: Operation<A, R> = { name = entry.name, slice = entry.slice }

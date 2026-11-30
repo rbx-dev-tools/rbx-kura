@@ -6,6 +6,8 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 -- erased.
 export type Definition = {
     key: string,
+    -- Where the game declared it, "source:line" (A15).
+    site: string?,
     default: unknown,
     studio: unknown?,
     validate: ((value: unknown) -> boolean)?,
@@ -19,6 +21,7 @@ export type Definition = {
 -- A declared slice, every optional part resolved.
 export type Entry = {
     key: string,
+    site: string?,
     default: unknown,
     studio: unknown?,
     validate: (value: unknown) -> boolean,

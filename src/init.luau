@@ -5,6 +5,7 @@ local PlayerDataTypes = require("@self/PlayerDataTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
 local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
+local checkDeclarations = require("@self/testing/checkDeclarations")
 local createPlayerData = require("@self/core/store/createPlayerData")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
 local parseName = require("@self/core/naming/parseName")
@@ -43,4 +44,8 @@ return {
     bindPlayers = bindPlayers,
     buildName = buildName,
     parseName = parseName,
+    -- What a game's own Lune specs use (A8, A15).
+    testing = table.freeze({
+        checkDeclarations = checkDeclarations,
+    }),
 }

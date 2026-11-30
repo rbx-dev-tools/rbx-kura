@@ -2,6 +2,7 @@
 -- are given, the development checks still firing in Studio and tests when an option turns them
 -- off, and a slice that declares value refused in an `unlocked` instance.
 local ControlTypes = require("../control/ControlTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayerData = require("./createPlayerData")
@@ -87,5 +88,32 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(string.find(message, "unlocked", 1, true) ~= nil, message)
         local settings = playerData.slice({ key = "settings", default = { music = true } })
         expect.equal(settings.key, "settings", "a slice with no value is accepted")
+    end)
+
+    spec.test("a slice and the zone of a plug-in never share a name, in either order", function(expect)
+        local world = createMemoryWorld()
+        local playerData = createPlayerData(world.server("job-a"), { game = "spec", dataVersion = 1 })
+        playerData.host.register({
+            name = "spec-mail",
+            zones = { "mail" },
+            merge = function(_: string, stored: unknown, _: unknown, _: PlayerDataTypes.SaveContext): unknown
+                return stored
+            end,
+        })
+        local slice = expect.fails(function()
+            playerData.slice({ key = "mail", default = { count = 0 } })
+        end)
+        expect.truthy(string.find(slice, 'zone "mail" of the plug-in "spec-mail"', 1, true) ~= nil, slice)
+        playerData.slice({ key = "notes", default = { count = 0 } })
+        local zone = expect.fails(function()
+            playerData.host.register({
+                name = "spec-notes",
+                zones = { "notes" },
+                merge = function(_: string, stored: unknown, _: unknown, _: PlayerDataTypes.SaveContext): unknown
+                    return stored
+                end,
+            })
+        end)
+        expect.truthy(string.find(zone, "is the key of the slice declared at", 1, true) ~= nil, zone)
     end)
 end

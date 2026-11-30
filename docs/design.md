@@ -981,6 +981,15 @@ result), `Frozen`, `Busy` (the slice is reserved by a transaction), `Closed` (a 
 (E6), `SeveralRecords`, `Yielded` (game code yielded, 20.3). They form one `Reason` union
 (section 21).
 
+**Collisions (A15).** A duplicate slice key or operation name raises at its declaration, and the
+message names both places, taken by `callerSite` (the first frame outside the library's own files,
+so a wrapper of `testing/` is skipped). A slice key that is the zone of a registered plug-in is
+refused by `slice`, and a plug-in whose zone is a declared slice key by `register`, so the order
+does not matter. `testing.checkDeclarations(declare)` runs the game's declarations on a test
+instance and also refuses a slice named like a zone of any official module
+(`TestingFormat.MODULE_ZONES`), turned on or not; `checkDeclarations.spec` proves the three
+collisions on `bench/fixtures/declareGames.luau`.
+
 ### 9.2 What changed from the reviewer's shape, and why
 
 | Reviewer's shape | Here | Why |
