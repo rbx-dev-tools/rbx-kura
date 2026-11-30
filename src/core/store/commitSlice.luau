@@ -1,0 +1,34 @@
+-- Keeps a new value of a slice in a session's memory and tells the listeners of `changed`, once,
+-- synchronously, with the old value and the name of the operation (nil for a plain update)
+-- (requirement A5). Values are immutable: with `freezeValues` the new one is deep-frozen, so a
+-- change in place raises.
+local SessionTypes = require("../session/SessionTypes")
+local attempt = require("../../libraries/attempt")
+local deepFreeze = require("../../libraries/deepFreeze")
+
+local function commitSlice(
+    context: SessionTypes.Context,
+    session: SessionTypes.Session,
+    key: string,
+    new: unknown,
+    old: unknown,
+    operation: string?
+)
+    if context.freezeValues then
+        deepFreeze(new)
+    end
+    session.data[key] = new
+    local listeners = context.listeners[key]
+    if listeners ~= nil then
+        for _, listener in table.clone(listeners) do
+            local problem = attempt(function()
+                listener(session.id, new, old, operation)
+            end)
+            if problem ~= nil then
+                context.raise(`changed of slice "{key}": {problem}`)
+            end
+        end
+    end
+end
+
+return commitSlice
