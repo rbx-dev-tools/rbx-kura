@@ -77,7 +77,7 @@ local function createBackend(
     ): DataStoreTypes.KeyInfo
         -- The size Roblox counts: the value as HttpService:JSONEncode writes it (docs/values.md).
         local bytes = #encodeRobloxJson(value)
-        if bytes > limits.valueBytes then
+        if bytes >= limits.valueBytes then
             error(DataStoreFormat.ERROR_VALUE_TOO_LARGE, 0)
         end
         local nowMs = serviceMs()

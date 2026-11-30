@@ -26,7 +26,9 @@ return table.freeze({
         -- the real service three writes of 1.6 MB to one key in a few seconds were all accepted,
         -- so what happens past the limit (and when) is not known yet.
         keyBytesPerMinute = 4 * 1024 * 1024,
-        -- Size of one value.
+        -- Size of one value: a value whose HttpService:JSONEncode length reaches this is refused.
+        -- Measured by run gh-46513061746-1: a JSON of 4,194,303 bytes accepted, 4,194,304 refused,
+        -- and 6 MiB of zeros (a JSON of 320 bytes) accepted.
         valueBytes = 4 * 1024 * 1024,
     }),
     -- How long a server may serve a value from its cache instead of asking the service: up to the
@@ -44,7 +46,7 @@ return table.freeze({
         RemoveAsync = 306,
     }),
     ERROR_SERVICE = "502: API Services rejected request with error. HTTP 500 (Internal Server Error)",
-    ERROR_VALUE_TOO_LARGE = "105: Serialized value exceeds the size limit of a key",
+    ERROR_VALUE_TOO_LARGE = "105: Serialized value exceeds 4MB limit.",
     ERROR_KEY_NAME = "102: Key name is empty or exceeds the 50 character limit",
     ERROR_CANNOT_STORE = "104: Cannot store this value in a data store",
     -- How HttpService:JSONEncode writes a buffer, and so how a data store keeps it (docs/values.md):
@@ -54,11 +56,18 @@ return table.freeze({
     BUFFER_JSON_PREFIX = '{"m":null,"t":"buffer","base64":"',
     BUFFER_ZJSON_PREFIX = '{"m":null,"t":"buffer","zbase64":"',
     BUFFER_JSON_SUFFIX = '"}',
-    -- The zstd level the fakes compress a buffer with. NOT MEASURED YET: blocks of small inputs are
-    -- the same at every level from 1 to 9, which is all the forum samples show. The case
-    -- `storesBuffers` compares Roblox's frames with every level of EncodingService and reports the
-    -- one that matches; put it here.
-    ZSTD_LEVEL = 3,
+    -- The zstd level HttpService:JSONEncode compresses a buffer with: every compressed buffer of
+    -- run gh-46513061746-1 (4 contents, 1 KB to 3 MB) was exactly the frame of
+    -- EncodingService:CompressBuffer at level 1.
+    ZSTD_LEVEL = 1,
+    -- JSONEncode writes a buffer compressed when its zstd frame is at least this many bytes shorter
+    -- than its bytes, and in base64 otherwise. Measured by the same run for every size from 0 to
+    -- 200 bytes of 4 contents: zeros switch at 19 bytes, a repeated text at 37, packed records go
+    -- back and forth between 121 and 150 as their frame does, random bytes never compress. Among
+    -- the rules tried (frame shorter by 1 to 17 bytes, base64 lengths of the frame and the bytes
+    -- compared with 0 to 16 bytes of margin, JSON lengths compared), this one alone gives every
+    -- form measured.
+    ZSTD_MIN_GAIN = 2,
     -- The first four bytes of a zstd frame.
     ZSTD_MAGIC = "\x28\xB5\x2F\xFD",
 })

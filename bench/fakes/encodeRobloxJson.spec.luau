@@ -51,7 +51,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(readFrameHeader("not a frame"), nil)
     end)
 
-    spec.test("a buffer is compressed only when its frame is shorter than its bytes", function(expect)
+    spec.test("a buffer is compressed only when its frame is two bytes shorter or more", function(expect)
         local prefix = #DataStoreFormat.BUFFER_JSON_PREFIX
         expect.equal(encodeRobloxJson(buffer.create(0)), DataStoreFormat.BUFFER_JSON_PREFIX .. '"}', "empty")
         expect.equal(encodeRobloxJson(buffer.create(1)), DataStoreFormat.BUFFER_JSON_PREFIX .. 'AA=="}', "one byte")
@@ -84,7 +84,7 @@ return function(spec: SpecTypes.Spec)
         end, "padding in the middle")
     end)
 
-    spec.test("the fake data store counts a value at its JSONEncode length", function(expect)
+    spec.test("the fake data store refuses a value from its JSONEncode length on", function(expect)
         local zeros = buffer.create(100_000)
         local figures = DataStoreFormat.LIMITS
         local limits: DataStoreTypes.Limits = {
@@ -97,7 +97,7 @@ return function(spec: SpecTypes.Spec)
             serverCapMinutes = figures.serverCapMinutes,
             queueLength = figures.queueLength,
             keyBytesPerMinute = figures.keyBytesPerMinute,
-            valueBytes = #encodeRobloxJson({ blob = zeros }),
+            valueBytes = #encodeRobloxJson({ blob = zeros }) + 1,
         }
         local backend = createBackend(createScheduler(createPrng(1)), limits, function() end)
         backend.write("s", "fits", { blob = zeros }, nil, "A", "SetAsync")
