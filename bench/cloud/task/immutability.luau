@@ -34,7 +34,16 @@ local variants = {
 
 local lines = {}
 -- selene: allow(undefined_variable)
-local settings = { rounds = OPTIONS.rounds, task = OPTIONS.task, deadline = OPTIONS.deadline, clock = os.clock }
+local settings = {
+    rounds = OPTIONS.rounds,
+    task = OPTIONS.task,
+    deadline = OPTIONS.deadline,
+    clock = os.clock,
+    -- a round never runs inside the engine's no-yield budget with the next one
+    yield = function()
+        task.wait()
+    end,
+}
 runStudy(variants, settings, function(record)
     local line = ImmutFormat.RECORD_PREFIX .. HttpService:JSONEncode(record)
     table.insert(lines, line)

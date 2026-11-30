@@ -8,10 +8,11 @@ local ImmutTypes = require("../ImmutTypes")
 local measureShapes = require("./measureShapes")
 
 -- The batch that makes one round of `run` last about ROUND_SECONDS.
-local function calibrate(variant: ImmutTypes.Variant, run: () -> ()): number
+local function calibrate(variant: ImmutTypes.Variant, run: () -> (), pause: () -> ()): number
     run()
     local batch = 1
     while true do
+        pause()
         local elapsed = variant.timeRound(run, batch)
         if elapsed >= ImmutFormat.ROUND_SECONDS / 4 or batch >= ImmutFormat.MAX_BATCH then
             local wanted = math.floor(batch * ImmutFormat.ROUND_SECONDS / math.max(elapsed, 1e-9) + 0.5)
@@ -25,9 +26,16 @@ local function runStudy(variants: { ImmutTypes.Variant }, settings: ImmutTypes.S
     local clock = settings.clock
     local started = clock()
     local task = settings.task
+    local yield = settings.yield
+    local function pause()
+        if yield ~= nil then
+            yield()
+        end
+    end
 
     local plans: { ImmutTypes.Plan } = {}
     for index, variant in variants do
+        pause()
         local plan = variant.buildPlan()
         plans[index] = plan
         assert(#plan.measures == #plans[1].measures, "the variants do not measure the same things")
@@ -49,6 +57,7 @@ local function runStudy(variants: { ImmutTypes.Variant }, settings: ImmutTypes.S
     for round = 1, ImmutFormat.SPIN_ROUNDS do
         for index, variant in variants do
             spins[index] = spins[index] or {}
+            pause()
             local before = clock()
             variant.spin(ImmutFormat.SPIN_COUNT + round)
             table.insert(spins[index], clock() - before)
@@ -84,7 +93,7 @@ local function runStudy(variants: { ImmutTypes.Variant }, settings: ImmutTypes.S
             stopped = `deadline reached before measure {position} of {#plans[1].measures}`
             break
         end
-        local batch = calibrate(variants[1], measure.run)
+        local batch = calibrate(variants[1], measure.run, pause)
         local times: { { number } } = {}
         local heaps: { { number } } = {}
         for index, variant in variants do
@@ -92,6 +101,7 @@ local function runStudy(variants: { ImmutTypes.Variant }, settings: ImmutTypes.S
             assert(own.row == measure.row and own.option == measure.option, "the plans differ")
             times[index], heaps[index] = {}, {}
             for _ = 1, ImmutFormat.WARMUP_ROUNDS do
+                pause()
                 variant.timeRound(own.run, batch)
             end
         end
@@ -99,6 +109,7 @@ local function runStudy(variants: { ImmutTypes.Variant }, settings: ImmutTypes.S
             for step = 1, #variants do
                 -- every other round the other way round, so no variant always follows the other
                 local index = if round % 2 == 1 then step else #variants + 1 - step
+                pause()
                 local elapsed, heap = variants[index].timeRound(plans[index].measures[position].run, batch)
                 table.insert(times[index], elapsed / batch * 1e6)
                 table.insert(heaps[index], heap * 1024 / batch)

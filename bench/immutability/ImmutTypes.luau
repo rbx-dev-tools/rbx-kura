@@ -104,6 +104,10 @@ export type Settings = {
     -- Seconds since the start after which no measure starts; nil for no limit.
     deadline: number?,
     clock: () -> number,
+    -- Hands control back to the engine between two timed rounds; nil in Lune. A Roblox script that
+    -- runs about ten seconds without yielding is stopped ("Script timeout: exhausted allowed
+    -- execution time"), which ended both tasks of the first run on the real engine.
+    yield: (() -> ())?,
 }
 
 -- The records the driver emits, one per line, read back by the report.
