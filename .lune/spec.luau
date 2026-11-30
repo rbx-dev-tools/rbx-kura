@@ -1,4 +1,4 @@
--- Runs every `<name>.spec.luau` under `bench/`: `lune run spec`, or `lune run spec -- <part of a path>`
+-- Runs every `<name>.spec.luau` under `bench/` and `src/`: `lune run spec`, or `lune run spec -- <part of a path>`
 -- to run the specs whose path contains the given text. A spec file returns one function that takes
 -- the spec table and declares its tests. Exits with 1 when a test fails.
 local SpecTypes = require("../bench/spec/SpecTypes")
@@ -27,6 +27,9 @@ local load: (path: string) -> any = require
 local filter = if process.args[1] == "--" then process.args[2] else process.args[1]
 local paths: { string } = {}
 collect("bench", paths)
+if fs.isDir("src") then
+    collect("src", paths)
+end
 
 local failed, passed = 0, 0
 for _, path in paths do
