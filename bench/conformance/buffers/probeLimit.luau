@@ -1,7 +1,8 @@
 -- Where the size limit of a value bites, for buffers: which writes are refused around the point
--- where the JSONEncode length of the value passes `limit`. Notes every write. For incompressible
--- bytes: the largest buffer whose JSON fits and the next one, then, while the service keeps
--- accepting, larger ones until a refusal, and the gap halved. For compressible bytes: zeros whose
+-- where the JSONEncode length of the value reaches `limit` (the shortest JSON refused, measured on
+-- the real service: run gh-46513061746-1). Notes every write. For incompressible bytes: the largest
+-- buffer whose JSON fits and the next one, then, while the service keeps accepting, larger ones
+-- until a refusal, and the gap halved. For compressible bytes: zeros whose
 -- raw size alone is past the limit, and packed records on both sides of the limit once compressed.
 -- Returns every write it made.
 local BufferFormat = require("./BufferFormat")
@@ -59,7 +60,7 @@ local function probeLimit(harness: ConformanceTypes.Harness, limit: number): { B
     end
 
     -- Incompressible bytes.
-    local fits, fitsJson, over, overJson = findLength(jsonOf("random"), limit, 3 * limit // 4, most)
+    local fits, fitsJson, over, overJson = findLength(jsonOf("random"), limit - 1, 3 * limit // 4, most)
     harness.note(`random: json {fitsJson} at {fits} bytes, {overJson or "-"} at {over or "-"} bytes`)
     local accepted = fits
     local refused: number? = nil
@@ -93,7 +94,7 @@ local function probeLimit(harness: ConformanceTypes.Harness, limit: number): { B
     if canWrite() then
         write("zeros", limit + limit // 2)
     end
-    local packedFits, _, packedOver = findLength(jsonOf("packed"), limit, limit, most)
+    local packedFits, _, packedOver = findLength(jsonOf("packed"), limit - 1, limit, most)
     if canWrite() then
         write("packed", packedFits)
     end
