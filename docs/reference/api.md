@@ -40,7 +40,7 @@ An unknown name, in the configuration or in a declaration, raises with the names
 
 ## The instance
 
-Five notions: **slice**, **read**, **update**, **operation**, **observe**.
+Five notions: **slice**, **read**, **update**, **operation**, **observe**. The calls that take a function of a slice's data are on [the slice handle](#the-slice-handle).
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -58,11 +58,23 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**.
 | `sessionOf(id)` | no | The session this server holds for an id, or `nil`. |
 | `releaseAsync(session)` | yes | Saves and releases a session. |
 | `observe(bind)` | no | Calls `bind` for every held session, now and later; what it returns runs when the session ends. |
-| `changed(slice, listener)` | no | Every change of a slice, with the new and old value and the operation's name. |
-| `beforeSave(slice, collect)` | no | Lets a feature hand over a value when a save takes its snapshot. |
 | `nameOf(id)` | no | The store and key of a record. |
 | `allow(hook)` | no | Asks `hook` before every operation and plain update of the game, and before the debits and restores of the modules (`request.origin`); a reason it returns refuses the call. Never asked about a credit or a purchase grant, which the core applies whatever the hooks say. Returns the function that removes it ([Writing a small module](../concepts/writing-a-module.md)). |
 | `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
+
+## The slice handle
+
+What `slice` returns carries every call that takes a function of the slice's data. There the type of the data is known, so that function needs no annotation under either type solver ([design 9.4](../design.md#94-completion-and-type-errors-under-both-solvers)).
+
+| Call | Yields | What it does |
+|---|---|---|
+| `total(name, measure)` | no | Declares a quantity that is value: lowering it is a value exit. Before the first load. |
+| `uniques(list)` | no | Declares how the unique items held are listed: dropping one is a value exit. Once, before the first load. |
+| `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `category` and `once`. Any other field is refused. |
+| `update(id, edit)` | no | Replaces the value with what `edit` returns. |
+| `changed(listener)` | no | Every change of the slice, with the new and old value and the operation's name. |
+| `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot. |
+| `key`, `default` | | The slice's key and default. |
 
 ## Results
 

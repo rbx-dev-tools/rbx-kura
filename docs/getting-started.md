@@ -93,26 +93,29 @@ export type Coins = { balance: number }
 
 local noCoins: Coins = { balance = 0 }
 
-return playerData.slice({
+local CoinsSlice = playerData.slice({
     key = "coins",
     default = noCoins,
     -- What a new profile starts with in Studio, so testing a shop needs no grinding.
     studio = { balance = 10000 },
-    -- The quantities that are value. The library measures them before and after every change,
-    -- so it can tell when value leaves the record.
-    totals = {
-        coins = function(data: Coins): number
-            return data.balance
-        end,
-    },
 })
+
+-- The quantities that are value. The library measures them before and after every change, so it
+-- can tell when value leaves the record. Declared on the handle, before the first load: there
+-- `data` is typed with no annotation.
+CoinsSlice.total("coins", function(data)
+    return data.balance
+end)
+
+return CoinsSlice
 ```
 
 What the library does with a declaration:
 
 - the validator is inferred from the default when the slice gives none: the same type for each field, recursively;
 - fields the stored value lacks are filled from the default at load, and fields the default lacks are kept;
-- slices the game does not declare (a feature that was removed, a place of the universe that does not know them) are kept untouched in the record.
+- slices the game does not declare (a feature that was removed, a place of the universe that does not know them) are kept untouched in the record;
+- a field of the definition that is not an option (`maxBytse`) is refused with an error, since Luau lets an extra field through a table.
 
 A slice with nothing of value, settings for example, is just a key and a default:
 
@@ -135,7 +138,7 @@ print(coins.balance)
 ## Update
 
 ```luau
-local result = playerData.update(userId, settings, function(data)
+local result = settings.update(userId, function(data)
     return { music = false, language = data.language }
 end)
 if not result.ok then
@@ -143,7 +146,7 @@ if not result.ok then
 end
 ```
 
-`update` takes a function that returns the new value (or `nil` to change nothing). It never yields: the change is made in memory and goes out with the next save. Two updates with no wait between them go out in the same save, so an ordinary action costs no DataStore request at all.
+`update`, a call of the slice's handle, takes a function that returns the new value (or `nil` to change nothing). It never yields: the change is made in memory and goes out with the next save. Two updates with no wait between them go out in the same save, so an ordinary action costs no DataStore request at all.
 
 Every result of the library has the same shape: `{ ok = true, value = ... }` or `{ ok = false, reason = "...", detail = ... }`.
 
@@ -157,13 +160,14 @@ Anything that moves value out of a record, such as spending coins, is a named op
 ```luau
 -- Coins/spendCoins.luau
 local CoinsSlice = require("./CoinsSlice")
-local playerData = require("../Data/PlayerData")
 
-return playerData.operation({
+return CoinsSlice.operation({
     name = "Coins.spend",
-    slice = CoinsSlice,
     category = "Shop",
-    run = function(data: CoinsSlice.Coins, amount: number): (CoinsSlice.Coins?, number)
+    -- `data` needs no annotation: the slice's handle gives its type. The arguments do, since
+    -- nothing else says what they are. An operation that can refuse also states its results:
+    -- LuauSolverV2 would otherwise take them from the first `return`, the `nil` one.
+    run = function(data, amount: number): (CoinsSlice.Coins?, number)
         if data.balance < amount then
             return nil, data.balance -- nil refuses, and the second value says why
         end
@@ -218,7 +222,7 @@ playerData.observe(function(userId)
 end)
 
 -- Fired once per change of the slice, with the old value and the operation's name.
-playerData.changed(CoinsSlice, function(userId, new, old, operation)
+CoinsSlice.changed(function(userId, new, old, operation)
     CoinsChannel.send(userId, new.balance)
 end)
 ```

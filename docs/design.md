@@ -174,6 +174,7 @@ src/
     store/
       StoreTypes.luau
       createPlayerData.luau         builds the instance: registry, sessions, plug-ins
+      createSliceHandle.luau        the typed handle of a slice and its calls (9.4)
       read.luau
       update.luau
       apply.luau
@@ -216,6 +217,7 @@ src/
 bench/adapters/createPlayerDataAdapter.luau     the third adapter (section 12), with createCoreSend
                                                 (transfers), readCoreStored, readCoreTransit
                                                 and readCoreWorld
+bench/completion/                                 completion and type errors under both solvers (9.4)
 tools/                              Lune tools over Open Cloud: read, decode, freeze, order,
                                     restore, erase, sweep (X2, X4, X5)
 ```
@@ -950,8 +952,6 @@ export type SliceDefinition<T> = {
     default: T,
     studio: T?, -- what a new profile starts with in Studio, instead of `default`
     validate: ((value: unknown) -> boolean)?, -- inferred from `default` when absent
-    totals: { [string]: (data: T) -> number }?, -- the quantities that are value
-    uniques: ((data: T) -> { [string]: boolean })?, -- ids of unique items held (I1)
     migrations: { Migration }?,
     codec: Codec<T>?,
     maxBytes: number?, -- E7
@@ -959,18 +959,30 @@ export type SliceDefinition<T> = {
 
 export type OperationDefinition<T, A, R> = {
     name: string, -- unique in the game, "Feature.verb"
-    slice: Slice<T>,
     run: (data: T, args: A) -> (T?, R), -- pure; nil refuses, and R then says why
     category: string?, -- for analytics: "Gameplay", "Shop"...
     once: ((args: A) -> string)?, -- an id that makes the operation apply at most once
 }
 
+-- The handle of a slice carries every call that takes a function of its data (9.4).
+export type Slice<T> = {
+    key: string,
+    default: T,
+    total: (name: string, measure: (data: T) -> number) -> (), -- a quantity that is value
+    uniques: (list: (data: T) -> { [string]: boolean }) -> (), -- ids of unique items held (I1)
+    operation: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R>,
+    update: (id: Id, edit: (data: T) -> T?) -> Result<T>,
+    changed: (listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
+    beforeSave: (collect: (id: Id, data: T) -> T?) -> Cleanup,
+}
+
+-- `sample` is never called: it carries the types of the arguments and of the result (9.4).
+export type Operation<A, R> = { name: string, slice: string, sample: (args: A) -> R }
+
 export type PlayerData = {
     slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
-    operation: <T, A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R>,
 
     read: <T>(id: Id, slice: Slice<T>) -> T?, -- nil when no session is held
-    update: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Result<T>,
     apply: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Result<R>,
     step: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step,
     applyAll: (steps: { Step }) -> Result<{ unknown }>, -- one record, all or nothing, synchronous
@@ -982,8 +994,6 @@ export type PlayerData = {
     releaseAsync: (session: Session) -> SaveOutcome, -- yields
 
     observe: (bind: (id: Id) -> Cleanup?) -> Cleanup,
-    changed: <T>(slice: Slice<T>, listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
-    beforeSave: <T>(slice: Slice<T>, collect: (id: Id, data: T) -> T?) -> Cleanup,
     signals: PlayerDataSignals,
     host: Host, -- what a module is built on (11.1)
 }
@@ -1006,7 +1016,9 @@ How each requirement of section 1 is met:
 - **A2.** A slice is `key` and `default`. `inferValidator` builds the validator from the default:
   the same type for each field of the template, recursively; an array or a map takes the type of
   the template's first element, and an empty table accepts any storable table. Fields the stored
-  value lacks are filled from the default at load; fields the template lacks are kept.
+  value lacks are filled from the default at load; fields the template lacks are kept. Totals and
+  uniques are declared on the handle, before the first load (9.4); a field of the definition that
+  is not an option is refused.
 - **A3.** `runOperation` measures the declared totals and uniques before and after. A change that
   lowers a total or drops a unique id is a **value exit**: it needs `exitsOpen`, or the result is
   `{ ok = false, reason = "Frozen" }` and nothing changes. The developer declares nothing per
@@ -1022,6 +1034,8 @@ How each requirement of section 1 is met:
 - **A6.** `Result` everywhere. `Pending` exists only for what crosses a key.
 - **A7.** `Slice<T>` and `Operation<A, R>` carry their types; `read` returns `T?`, `apply` checks
   `args` against `A`. No game file needs a cast.
+- **A16.** The calls that take a function of a slice's data are methods of its handle, so that
+  function needs no annotation; section 9.4 gives the reasons and the one exception.
 - **A8.** Section 3, and `testing/`.
 
 Values are immutable: `edit` and `run` return a new value and never change a value anyone else
@@ -1056,14 +1070,14 @@ collisions on `bench/fixtures/declareGames.luau`.
 
 | Reviewer's shape | Here | Why |
 |---|---|---|
-| free functions `slice(def)`, `operation(def)` | methods of the instance made by `createPlayerData` | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share nothing, and no module has state at require time. |
+| free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createPlayerData`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share nothing, and no module has state at require time. On the handle, `run` gets the type of its data with no annotation (9.4). |
 | first argument `key` | `id` | "Key" already means the slice's key and the data store key. The game passes a player id; only the naming function turns it into a key (N1). |
 | `update(...) -> boolean` | `-> Result<T>` | A refusal has a reason the game must tell apart: not loaded, invalid, too large. A6 asks for readable results. |
 | `apply(key, op, args, id?)` | `once` in the operation's definition | An idempotency id that a call site can forget will be forgotten. Declared with the operation, it cannot be, and it is in the audit event. |
 | `operation { flow? }` | no `flow`; `category` only | Source, destination and amounts are measured from `totals`, not declared. A declared flow can lie; a measured one cannot. |
 | nothing for two slices of one player | `applyAll(steps)` | Buying an item lowers coins in one slice and adds the item in another. It must stay synchronous (A1) and be all or nothing; `transact` is neither needed nor synchronous. |
 | `transact(id, steps)` on the store | `transactions.transact(steps)`, id made by the module | Transactions are a module; a game without trades does not load it. A caller-made id invites reuse; the id is on the `Pending` for the audit. |
-| `observe`, `changed`, `beforeSave` | kept, plus `signals` | The reviewer's shape had no way to hear `saved` with its outcome, `sessionLost` or `released`, which A5 lists. Signals follow the owner's convention (a signal, never a callback given at creation). |
+| `observe`, `changed`, `beforeSave` | kept, plus `signals`; `changed` and `beforeSave` on the slice's handle | The reviewer's shape had no way to hear `saved` with its outcome, `sessionLost` or `released`, which A5 lists. Signals follow the owner's convention (a signal, never a callback given at creation). |
 | nothing | `exitsOpen(id)` and `exitsChanged` | The interface has to grey a shop out when value is frozen. KeepBlox keeps this confidence internal, which the game then cannot act on. |
 | nothing | `loadAsync` returns a session, `releaseAsync` takes it | A release by key lets the handler of an old visit release a new one. `bindPlayers` does both for a game that wants the default. |
 | `Receipts.handle`, `Leaderboards.add`, `Switches.get` | `createReceipts(playerData, ...)` and so on | Modules are built on an instance, as plug-ins (11.1). The verbs are kept: `receipts.handle`, `switches.get`. |
@@ -1086,7 +1100,8 @@ local playerData = RobloxPlayerData.createPlayerData(RobloxPlayerData.createRobl
 return playerData
 ```
 
-A feature declares its slice and its operations in its own files, and nothing else knows them:
+A feature declares its slice and its operations in its own files, and nothing else knows them.
+Nothing the library hands out is annotated: the handle of the slice types `data` (9.4).
 
 ```luau
 -- Coins/CoinsSlice.luau
@@ -1094,28 +1109,30 @@ local playerData = require("../PlayerData")
 
 export type Coins = { balance: number }
 
-return playerData.slice({
+local NO_COINS: Coins = { balance = 0 }
+
+local CoinsSlice = playerData.slice({
     key = "coins",
-    default = { balance = 0 } :: Coins,
+    default = NO_COINS,
     studio = { balance = 10000 },
-    totals = {
-        coins = function(data: Coins): number
-            return data.balance
-        end,
-    },
 })
+
+-- The quantity that is value (A3), declared on the handle before the first load.
+CoinsSlice.total("coins", function(data)
+    return data.balance
+end)
+
+return CoinsSlice
 ```
 
 ```luau
 -- Coins/earnCoins.luau
 local CoinsSlice = require("./CoinsSlice")
-local playerData = require("../PlayerData")
 
-return playerData.operation({
+return CoinsSlice.operation({
     name = "Coins.earn",
-    slice = CoinsSlice,
     category = "Gameplay",
-    run = function(data: CoinsSlice.Coins, amount: number): (CoinsSlice.Coins?, number)
+    run = function(data, amount: number)
         local balance = data.balance + amount
         return { balance = balance }, balance
     end,
@@ -1123,12 +1140,12 @@ return playerData.operation({
 ```
 
 ```luau
--- Coins/spendCoins.luau: lowers the total "coins", so the library treats it as a value exit
-return playerData.operation({
+-- Coins/spendCoins.luau: lowers the total "coins", so the library treats it as a value exit.
+-- It can refuse, so it states its results (9.4).
+return CoinsSlice.operation({
     name = "Coins.spend",
-    slice = CoinsSlice,
     category = "Shop",
-    run = function(data: CoinsSlice.Coins, amount: number): (CoinsSlice.Coins?, number)
+    run = function(data, amount: number): (CoinsSlice.Coins?, number)
         if data.balance < amount then
             return nil, data.balance
         end
@@ -1146,16 +1163,16 @@ if not paid.ok then
     -- "Refused" (not enough, paid.detail is the balance), "Frozen" (value frozen), "NotLoaded"
     return
 end
+local left = paid.value -- a number
 ```
 
 A gift, with the inbox module (11.3). The feature declares the debit, the credit, and the pair:
 
 ```luau
 -- Coins/giftCoins.luau
-local giveCoins = playerData.operation({
+local giveCoins = CoinsSlice.operation({
     name = "Coins.giveGift",
-    slice = CoinsSlice,
-    run = function(data: CoinsSlice.Coins, args: { amount: number }): (CoinsSlice.Coins?, nil)
+    run = function(data, args: { amount: number }): (CoinsSlice.Coins?, nil)
         if args.amount <= 0 or data.balance < args.amount then
             return nil, nil
         end
@@ -1163,10 +1180,9 @@ local giveCoins = playerData.operation({
     end,
 })
 
-local receiveCoins = playerData.operation({
+local receiveCoins = CoinsSlice.operation({
     name = "Coins.receiveGift",
-    slice = CoinsSlice,
-    run = function(data: CoinsSlice.Coins, args: { amount: number }): (CoinsSlice.Coins?, nil)
+    run = function(data, args: { amount: number })
         return { balance = data.balance + args.amount }, nil
     end,
 })
@@ -1190,10 +1206,50 @@ playerData.observe(function(userId)
     return stop -- called when the session ends, for any reason
 end)
 
-playerData.changed(CoinsSlice, function(userId, new, old, operation)
+CoinsSlice.changed(function(userId, new, old, operation)
     CoinsChannel.send(userId, new.balance)
 end)
 ```
+
+### 9.4 Completion and type errors under both solvers
+
+A game is written against the library under the old type solver or under LuauSolverV2, and the
+developer must get completion and type errors on every value the library hands out, with no
+annotation (requirement A16). What each solver infers was measured with luau-lsp run as a
+language server (section 0 of the requirements), and decided four things:
+
+- **Every call that takes a function of a slice's data is a method of the slice's handle**:
+  `operation`, `update`, `changed`, `beforeSave`, `total` and `uniques`. Neither solver types the
+  parameters of a function from a generic of the same call: with `playerData.operation({ slice,
+  run = function(data, ...) })`, the old solver lost the types of the fields the body used
+  (`balance: any`) and LuauSolverV2 reported an error, even now and then with `data` annotated;
+  the same held for `totals` in a slice's definition. On the handle, the type of the data is
+  already known, and both solvers type `data` with no annotation.
+  `read`, `apply` and `step` take no such function and stay on the instance: their results are
+  inferred from the handle they are given.
+- **An operation handle's `sample` is required.** It is never called (`carryTypes` raises): it
+  carries the types of the arguments and of the result. While it was optional, the old solver
+  inferred neither through it, so `apply(id, earn, "ten")` passed and `result.value` had no type.
+- **A misspelt option is refused when declared.** Luau accepts an extra field in a table literal
+  under both solvers, so `maxBytse = 4000`, or `totals` left in a slice's definition from before
+  this change, would be dropped without a word. `declareSlice` and the handle's `operation` raise
+  on any field that is not an option.
+- **What Luau cannot do, and what the developer writes there:**
+  - Under LuauSolverV2, a `run` that refuses (`return nil, why`) in one branch and returns new data
+    in another states its results, `): (Coins?, number)`. When the expected results of a function
+    hold a generic (the result `R`), LuauSolverV2 types them from the first `return`, and `nil`
+    there is not a `Coins`. No shape of the API avoids it without a second way to refuse. `data`
+    still needs nothing, and an operation that cannot refuse needs nothing either.
+  - The arguments of `run` are annotated, `amount: number`: nothing else says what they are, and
+    they become the type `apply` checks.
+  - Under the old solver, the options of `slice({ ... })` and `operation({ ... })` are not offered
+    while typing: its autocomplete gives no expected type to a table passed to a generic call.
+    LuauSolverV2 offers them, and a misspelt one is refused when declared under both.
+
+`lune run completion` asks luau-lsp, under each solver, for completion, hover and diagnostics at
+the marks of a game feature written with no annotation (`bench/completion/fixtures`), and of a
+fixture that records the solver facts above, so a change of the types or of Luau that breaks one
+fails the check.
 
 ## 10. Loading a record: schema, migrations, corruption
 
@@ -1941,6 +1997,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | A6 | `Result`, `Pending`; a transaction's `Pending` settled from `meta.resolved` of the participants | spec; TLC `ReportMatchesKeys` |
 | A7 | `Slice<T>`, `Operation<A, R>` | strict analysis of the examples and of the bench adapter |
 | A8 | `ServiceTypes`, `testing/` | the bench itself runs the core in Lune; spec for `failNext` |
+| A16 | `Slice<T>` carrying the calls that take a function of its data (`createSliceHandle`), `Operation<A, R>` with a required `sample` (`carryTypes`), unknown options refused (`findUnknownField`) | `lune run completion` (`bench/completion`), both solvers; spec `createSliceHandle` |
 | P1 | `saveTransform` (epoch, absent lock), `acquireTransform`, no `SetAsync` | invariant P1 in every scenario; `stolenReleasedThenOldWrites` |
 | P2 | `exitsOpen`, `elapsedSince`, exits closed after `Failed` or `Unknown`, while `Releasing` and on an adopted acquisition; TLC `LeaseImpliesHolder`, `NoStaleExit` | `frozenServer`, `frozenServerBuffered`, `serverLosesDataStore`, `repeatedSaveFailures`; `failedSaveThenTransfer` |
 | P3 | `takeoverDue`, the conditional takeover of `acquireTransform` | `clockSkew`, `serverLosesDataStore`, `lostReleaseMessage`; `renewalFailing` |

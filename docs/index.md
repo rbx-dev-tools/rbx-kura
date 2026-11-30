@@ -6,7 +6,7 @@ Player data for Roblox games that does not lose or duplicate what players own. A
 local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
 
 local balance = playerData.read(userId, coins)          -- never yields
-playerData.update(userId, coins, function(data)         -- written by the next save
+coins.update(userId, function(data)                     -- written by the next save
     return { balance = data.balance + 10 }
 end)
 ```
