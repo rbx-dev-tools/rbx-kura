@@ -27,14 +27,11 @@ local games: { ValuesTypes.Profile } = {}
 local sizes: { { name: string, items: number } } =
     { { name = "new player", items = 5 }, { name = "regular", items = 150 }, { name = "veteran", items = 1500 } }
 for _, size in sizes do
-    table.insert(
-        games,
-        {
-            name = size.name,
-            source = `game profile, {size.items} items`,
-            value = gameProfile(createPrng(7, size.items), size.items),
-        }
-    )
+    table.insert(games, {
+        name = size.name,
+        source = `game profile, {size.items} items`,
+        value = gameProfile(createPrng(7, size.items), size.items),
+    })
 end
 local soup = benchProfiles(1)
 local fromBench: { ValuesTypes.Profile } = { soup[1], soup[math.max(1, #soup // 2)], soup[#soup] }
