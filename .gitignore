@@ -17,3 +17,9 @@ bench-out/
 
 # Local secrets and ids of the CI experience: never committed
 .secrets/
+
+# TLA+ tools and TLC output
+tla2tools.jar
+spec/**/states/
+spec/**/*_TTrace_*
+spec/**/*.out
