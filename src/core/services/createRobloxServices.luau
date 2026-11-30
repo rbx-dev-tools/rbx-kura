@@ -6,7 +6,9 @@
 -- The engine comes in as an argument, and is `any` here, for one reason: this repository is
 -- analysed on the standard platform, which knows no Roblox global and no Roblox type, and the
 -- library must load in Lune. Every value read from the engine below is therefore unchecked by the
--- analysis; the spec next to this file runs it on a fake engine. It has not run in Roblox yet.
+-- analysis; the spec next to this file runs it on a fake engine. On Roblox it carries the core
+-- suite on real servers (docs/bench.md, "The core on real servers"): three real servers with
+-- real job ids, every call of the core going through these ports.
 local ServiceTypes = require("./ServiceTypes")
 
 export type Engine = {

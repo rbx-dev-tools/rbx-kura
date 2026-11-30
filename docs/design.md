@@ -1952,7 +1952,21 @@ it. None changes a guarantee of the requirements.
   `ListVersionsAsync` keeps one per hour; a transform that returns the value alone clears user ids
   and metadata; an empty server starts with 120 requests of each type. Not confirmed: the limit
   of 4 MB a minute per key. Not measured: the experience budget, messaging after a freeze.
-- Still to measure on the real service: whether `UpdatedTime` of successive writes of one key
+- Measured by the first run of the core on real servers (`docs/bench.md`, "First results of the
+  core suite"), with the production timings of section 5 and the ports of
+  `createRobloxServices`: a takeover of a cut holder at 35.6 s for a bound of 35 s, its exits
+  closed by themselves 8.4 s after the cut and its stale save refused; a release on request
+  landing 0.25 s after the exits closed, the taker loaded in 11.4 s (bound 24 s); a handoff gap of
+  1.2 to 1.6 s; the exits of an adopted record closed for 4.75 s until its confirming save; no
+  two owners and no write by a non-owner. Settled there too: three tasks run on three servers
+  with real job ids, store names with dots are accepted, and the end of a Luau execution task
+  shuts its server down, which runs `BindToClose` (a held record was released 0.4 s later).
+- Still to measure on the real service: whether `BindToClose` waits its full 30 s when
+  `closeSessions` waited on a session. A gate wakes its waiters with `coroutine.resume` from the
+  thread that opens it, so the callback returns on the thread of the last session to end, and
+  the engine may not see it return (a Luau execution task whose script ended that way ran until
+  its timeout). Nothing is lost either way: every release is over before `CLOSE_BUDGET_SECONDS`;
+  only the end of the shutdown may come later than it needs to. Whether `UpdatedTime` of successive writes of one key
   never goes back (before the age credit is turned on); the exact length of the cache window, and
   whether this server's own writes refresh it; which local clocks advance across a real freeze.
 - Each broken variant of [`spec/README.md`](../spec/README.md) should exist as a mutation that a

@@ -1,0 +1,39 @@
+-- What each role plays, in order. A and B play every scenario against each other; C only joins
+-- as the second taker of `crashTakeover`. `needs` is the time a script may take, in seconds: a
+-- role skips a script when its task has less left.
+local CoreRunFormat = require("../CoreRunFormat")
+local CoreRunTypes = require("../CoreRunTypes")
+local crashHolder = require("./crashHolder")
+local crashTaker = require("./crashTaker")
+local erroredHolder = require("./erroredHolder")
+local erroredTaker = require("./erroredTaker")
+local handoffHolder = require("./handoffHolder")
+local handoffTaker = require("./handoffTaker")
+local leaseHolder = require("./leaseHolder")
+local requestHolder = require("./requestHolder")
+local requestTaker = require("./requestTaker")
+local taskEndHolder = require("./taskEndHolder")
+local taskEndWatcher = require("./taskEndWatcher")
+
+local roleScripts: { [string]: { CoreRunTypes.RoleScript } } = {
+    A = {
+        { scenario = "handoff", needs = 20, run = handoffHolder },
+        { scenario = "releaseRequest", needs = 45, run = requestHolder },
+        { scenario = "erroredSave", needs = 25, run = erroredHolder },
+        { scenario = "leaseUnconfirmed", needs = 30, run = leaseHolder },
+        { scenario = "crashTakeover", needs = 100, run = crashHolder },
+        { scenario = CoreRunFormat.TASK_END, needs = 10, run = taskEndHolder },
+    },
+    B = {
+        { scenario = "handoff", needs = 20, run = handoffTaker },
+        { scenario = "releaseRequest", needs = 45, run = requestTaker },
+        { scenario = "erroredSave", needs = 25, run = erroredTaker },
+        { scenario = "crashTakeover", needs = 100, run = crashTaker },
+        { scenario = CoreRunFormat.TASK_END, needs = 50, run = taskEndWatcher },
+    },
+    C = {
+        { scenario = "crashTakeover", needs = 100, run = crashTaker },
+    },
+}
+
+return roleScripts

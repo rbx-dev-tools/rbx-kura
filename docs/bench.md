@@ -10,7 +10,8 @@ and its invariants pass here, not when the code compiles. It is first run agains
 a baseline: see `docs/bench-baseline.md`.
 
 A simulated bench only tests its simulations. What it cannot tell is listed under
-[Known limits](#known-limits); a trial on real servers stays a separate step.
+[Known limits](#known-limits). The core also runs on real servers, on a few scenarios: see
+[The core on real servers](#the-core-on-real-servers).
 
 ## Running it
 
@@ -26,6 +27,8 @@ lune run bench -- sweep --seeds 40 --scenario soup --adapter naive
 lune run bench -- sweep --seeds 40 --cache off  the same sweep with the read cache of the servers off
 lune run conformance -- simulate                the conformance report, from the simulated engine
 lune run conformance                            the conformance suite on the real service (needs a key)
+lune run realcore -- simulate                   the core on real servers, from simulated servers
+lune run realcore                               the core on real Roblox servers (needs a key)
 ```
 
 - `replay` prints every violation and the measures of the run, and writes the whole history to
@@ -59,9 +62,9 @@ the type inference limits the games analyse with, and fails on any diagnostic. T
 1.69.0 with no error under both solvers, and uses nothing only the new one knows (no type function,
 no `read` or `write` property). The one file that is not analysed is the third-party library
 (`bench/reference/profilestore/ProfileStore.luau`): it is kept byte for byte, starts with
-`--!nocheck`, and is left out of formatting and lints too. `bench/cloud/task/main.luau`, the script
-of the Luau execution task, is `--!nocheck` as well: it is the one file that names Roblox globals,
-which the standard platform does not know.
+`--!nocheck`, and is left out of formatting and lints too. The two scripts of the Luau execution
+tasks, `bench/cloud/task/main.luau` and `realcore.luau`, are `--!nocheck` as well: they are the
+files that name Roblox globals, which the standard platform does not know.
 
 ## Reuse of KeepBlox's bench: decided against, ideas credited
 
@@ -620,6 +623,190 @@ simulated engine (`bench/cloud/createSimEngine.luau`) and prints the same tables
 simulated. It checks the runner, not the service: the cases pass because the fake passes them,
 and the measurements read as the fake behaves.
 
+## The core on real servers
+
+`lune run realcore` takes the core of the library (`src/core`, session mode) to real Roblox servers
+and the real data stores. Until this suite the core had only run in the simulation, and its ports
+over the engine (`createRobloxServices`) only against a fake engine.
+
+### What runs
+
+The runner builds the same place as the conformance suite, now with `src` and `bench/realcore` in
+it, saves it as a version of the test place, and starts **three Luau execution tasks at once** on
+that version: three real servers of one universe, on the same data stores. Each task runs
+`bench/cloud/task/realcore.luau`, which builds the ports with the core's own
+`createRobloxServices` and hands them to `runRole`, which plays the role in a thread of its own
+(see "First results of the core suite" for why). Everything else is plain Luau, the same files
+the simulation runs.
+
+- **No player is needed.** A role drives sessions by record id through the public API of the core
+  (`loadAsync`, `update`, `saveAsync`, `releaseAsync`, `exitsOpen`, the signals). `bindPlayers` is
+  not exercised.
+- **The tasks share nothing but the data stores and their clocks.** A role leaves a mark in a
+  store of the run when a step is done, and the other waits for it with reads without the cache
+  (`createSync`). Two tasks queued apart first wait for the first mark of each other; the third,
+  which only joins `crashTakeover`, stays out when it finds the record already taken.
+- **The timings are the production ones.** The durations of the protocol are constants of
+  `SessionFormat`, not parameters of an instance: 30 s of lease, 5 s of takeover margin, 10 s
+  between renewals. A whole run takes about 100 s with them (130 s in the simulation), inside the
+  300 s of a task, so nothing was shortened: what is measured is what a game gets.
+- **Failures are injected at the ports.** `createWire` wraps the ports the core is given and, key
+  by key, cuts a server off (every call raises, nothing is sent), lets a write land and then
+  raises, or holds a call back. The core runs unchanged behind it. This is how a real server plays
+  a crash: for the data stores it is gone, while its threads live on and can still be asked what
+  they believe. Ending the task instead would prove nothing, since nothing says a server stops
+  with its task; the `taskEnd` measurement below looks at exactly that.
+- **Every result is an event**: one line of JSON behind the prefix `REALCORE-RECORD`, with the
+  wall clock of the server, its local clock and a count. Every signal of the core becomes one,
+  every call of a role with its answer and its duration, every snapshot of a key (a read without
+  the cache, with the stamp of the service), and everything the core reports. Servers and
+  sessions are named by digests, never by their job id.
+
+| Scenario | Roles | What is played |
+|---|---|---|
+| `handoff` | A, B | A loads, updates, saves and releases a player record and a world record; B then loads both and must read the data, without waiting |
+| `releaseRequest` | A, B | B loads a record A holds. A must report the request at its next renewal, close its exits, save and release; B must acquire within a renewal period, a poll and 10 s of slack (24 s), with what A changed after its last save |
+| `erroredSave` | A, B | A save of A lands and its call raises: it must answer `Unknown`, then be recognised as saved at the next write through `lastSession` and the revision. The release is made to raise the same way and must still be reported saved; B must find the record free |
+| `leaseUnconfirmed` | A | The acquisition lands and raises, so the load adopts the record with no lease, and the write that confirms it is held back 3 s: the exits must be closed at every look until it is saved, and open after. A save that fails must close them again |
+| `crashTakeover` | A, B, C | A is cut off without a release. B and C load the record: neither may get it before 35 s on its own clock. The exits of A must have closed by themselves before that. The first taker is then asked for the record by the second and hands it over. A, reconnected, saves: it must be refused, and the 1000 coins it believed in must never reach the key |
+
+### What is judged
+
+`judgeRun` reads the events of the three tasks and gives each scenario a verdict: **pass**,
+**fail** with the evidence, or **inconclusive** (a role did not get that far, an injection did not
+take, or two wall clocks are too close to order). Besides the check of each scenario, all five are
+held to:
+
+- **no two owners** (`checkOwners`): the spans in which two servers had their exits open on the
+  same record never overlap. They are read on two wall clocks, so an overlap under 2 s is
+  inconclusive, and a longer one fails;
+- **the invariants of the record** (`checkRecords`), on the snapshots of its key put in the order
+  of the stamps of the service: the epoch never goes down, an epoch has one owner, the renewal
+  count never goes down within an epoch, no write by a non-owner (once an owner has written, the
+  last write in the key is its own), and the key of a player record keeps its one user id;
+- **takeover not before its bound**: the duration of the load of a taker, on the clock the core
+  itself reads, is at least `LEASE_SECONDS + TAKEOVER_MARGIN_SECONDS`.
+
+An error the core reports through `report.fail` (a defect, never an outcome) fails the run. The
+`taskEnd` measurement is never a verdict: A leaves one record held when its task ends, and B reads
+the key 25 s later. Released means the server ran `BindToClose` when its task ended; still renewed
+means it lived on; untouched means it stopped without a word.
+
+`judgeRun.spec.luau` proves the judge bites: the events of a good run, changed in one place the way
+a broken protocol would have sent them (a takeover at 34 s, exits open on two servers, a stale
+save accepted, an epoch going down, an update lost, a landed save resolved as failed), fail the
+scenario they belong to. The same scenarios run in Lune on simulated servers
+(`simulateCoreTasks`), which is what `lune run realcore -- simulate` and the specs use: the suite
+passes there before it is sent anywhere.
+
+### Store names and cleanup of the core suite
+
+The stores of a run come out of the core's own naming function (requirement N3), for the game
+`rbxpd-ci`, the environment `test`, and the run id as the test run:
+`rbxpd-ci.player.test.v1.r<run id>`, the same with `world`, and with `sync` for the marks. The run
+id is the one of the conformance suite (`gh-<run>-<attempt>` or `local-<random>`). At the end the
+runner deletes these three, plus any other store the experience lists that the naming function
+built for that run, and never a store of another name. The next step of the workflow does it again
+for a runner that was killed (`lune run realcore -- cleanup`, same run id).
+
+Nothing identifies the experience in what is printed or kept: the key and the ids are replaced in
+every line, the report names servers by digest, and the artifact holds the report and the events
+only. The player records use made-up user ids (`1234567890` and the five after it): no player is
+involved, and the keys are deleted with their stores.
+
+### Triggering the core suite
+
+It is the job `real-core` of `.github/workflows/conformance.yml`, which runs after `real-datastore`
+and never beside it (both save a version of the same place):
+
+```
+gh workflow run conformance.yml --ref main -f suite=core     the core only
+gh workflow run conformance.yml --ref main                   both suites
+gh run watch
+gh run download --name core-results
+```
+
+It reads the same three secrets and needs the same key as the conformance suite. One run is one
+saved place version, three tasks of two to three minutes, about 150 data store requests a server,
+and three small stores that are deleted. Locally, with the key in the environment:
+`lune run realcore`; without one, `lune run realcore -- simulate [--seed <n>]`.
+
+### What the core suite cannot tell
+
+- **One run is one interleaving.** The simulation sweeps seeds; here a scenario is played once a
+  run, at the pace the service answers that day.
+- **A crash is a cut wire.** The server that "crashes" still runs, which is the harder case for
+  the lease (it can still act) and says nothing of what a real crash does to a write in flight.
+- **Nobody freezes.** A task cannot stop the threads of its server and resume them.
+- **Two clocks.** "No two owners" compares wall clocks of two servers, with 2 s of tolerance. The
+  takeover bound and the lease of the holder are each read on one clock and need none.
+- **No player, no shutdown with players, no budget pressure**: a server with no player has the
+  smallest request budgets, and the run stays far below them.
+
+### First results of the core suite
+
+**Run 1** (`gh-46504263721-1`): the five scenarios pass, the library reported no defect, three
+distinct servers, the three stores deleted. The run is marked failed for one reason, outside the
+protocol: task C ran until its timeout (below).
+
+| Scenario | Measure | Real run 1 | Bound |
+|---|---|---|---|
+| `handoff` | gap between the two owners, player and world | 1.2 s, 1.6 s | none |
+| `handoff` | load of the taker | 0.25 s, 0.32 s | no wait |
+| `releaseRequest` | gap between the two owners | 3.8 s | |
+| `releaseRequest` | load of the taker, from its first call | 11.4 s | 24 s |
+| `releaseRequest` | from the holder's exits closing to its release | 0.25 s | |
+| `erroredSave` | gap between the two owners, load of the taker | 3.4 s, 0.32 s | |
+| `leaseUnconfirmed` | exits closed after the adoption, until the confirming save | 4.75 s, 19 looks of 19 | 3 s held back |
+| `crashTakeover` | takeover by the first taker (B) | 35.6 s | 35 s at least |
+| `crashTakeover` | exits of the cut holder closed, after the cut | 8.4 s | before 35 s |
+| `crashTakeover` | load of the second taker (C), asked and handed over | 47.8 s | |
+| `crashTakeover` | stale save of the holder once reconnected | `NotOwned` | refused |
+| `taskEnd` | record left held when the task ended | released 0.4 s after the end | |
+
+What they show:
+
+- **The protocol holds on the real service, with the production timings.** The takeover came 0.6 s
+  after its bound of 35 s, on the taker's own clock; the cut holder closed its exits by itself 8.4
+  s after the cut, long before anyone could take the record; its seven saves while cut answered
+  `Unknown`, and the one after the wire came back was refused (`NotOwned`, `sessionLost`), so the
+  1000 stale coins never reached the key. No two owners, no epoch going down, no write by a
+  non-owner, in every snapshot.
+- **A release on request is quick**: the holder noticed the request at its next renewal, and its
+  release landed 0.25 s after its exits closed. The taker loaded in 11.4 s, under half its bound.
+- **A handoff costs one to two seconds** between the release of one server and the load of the
+  next, and a load of a free record a third of a second.
+- **A landed save whose call raised is recognised** (`erroredSave`), and the injected failure of
+  `leaseUnconfirmed` is the only `Failed` of the run: the spurious `Failed` the simulation showed
+  once (a cached read between two saves) did not happen.
+- **The end of a task shuts its server down.** The record A left held was released 0.4 s after the
+  last event of A, by the stamp of the service read against A's wall clock: the server ran
+  `BindToClose` as soon as the task ended, and the core released.
+
+The unknowns the suite was written to settle:
+
+- **Three tasks, three servers**: yes. The three digests differ.
+- **`JobId`**: real on all three (no made-up id), `IsStudio` false, and the place version is the
+  build.
+- **Store names with dots** (`rbxpd-ci.player.test.v1.r<run id>`): accepted. Every load, save and
+  read went through, and the three stores were listed and deleted.
+- **The queue**: the three tasks started within 0.7 s of each other by their wall clocks; A found
+  the mark of B at once and B found the mark of A at its first poll (2.3 s). The 90 s of the
+  barrier are far more than needed. A task reported its end 2 to 5 s after its last event,
+  including the 2 s between two polls of the runner.
+
+**Why task C ran until its timeout.** C ended its role at 72 s and its task was stopped at 292 s
+(`DEADLINE_EXCEEDED`). Its last call was `releaseAsync`, which waits on a gate of the core, and a
+gate wakes its waiters with `coroutine.resume` from the thread that opens it, here the lane of the
+session. The main thread of the task was then running inside that `coroutine.resume`: when it
+returned, its results went back to the lane's thread, not to the engine, which never learned that
+the script had ended. A and B ended on a read of the data stores, which the engine resumes, and
+their tasks completed. The fix is in the suite: `runRole` plays the role in a thread of its own,
+and the main thread only waits for it with `task.wait` (`runApart`, whose spec plays both cases).
+The same property of the gate touches a game in one place: `closeSessions` is the `BindToClose`
+callback, and it returns on the thread of the last session to end. Whether the engine then waits
+for the full 30 s is not known (design, section 16).
+
 ## Known limits
 
 - **The services are models.** Latency is a uniform draw; errors are injected, never emergent;
@@ -664,9 +851,10 @@ bench/sim                           scheduler, clocks, servers, world, history
 bench/fakes                         data stores, budgets, faults, messaging, engine globals
 bench/conformance                   the data store conformance suite
 bench/conformance/real              what runs on a Roblox server: harness, measurements, records
-bench/cloud                         the Open Cloud runner that takes the suite there
-.lune/conformance.luau              its command
-conformance.project.json            the place it builds
+bench/cloud                         the Open Cloud runner that takes both suites there
+bench/realcore                      the core on real servers: roles, wire, marks, judge
+.lune/conformance.luau, realcore.luau   their commands
+conformance.project.json            the place they build
 bench/adapters                      the adapter interface and the adapters
 bench/game                          the test game and the platform
 bench/invariants                    the checks
