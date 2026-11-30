@@ -76,7 +76,12 @@ local function createBackend(
         metadata: { [string]: unknown }?
     ): DataStoreTypes.KeyInfo
         -- The size Roblox counts: the value as HttpService:JSONEncode writes it (docs/values.md).
-        local bytes = #encodeRobloxJson(value)
+        -- A value the encoder refuses, such as a string that is not UTF-8, is not stored.
+        local encoded, json = pcall(encodeRobloxJson, value)
+        if not encoded then
+            error(DataStoreFormat.ERROR_CANNOT_STORE, 0)
+        end
+        local bytes = #json
         if bytes >= limits.valueBytes then
             error(DataStoreFormat.ERROR_VALUE_TOO_LARGE, 0)
         end
