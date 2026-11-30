@@ -19,9 +19,13 @@ local LIMIT_SECONDS = 48 * 3600
 local function runScenario(
     scenario: ScenarioTypes.Scenario,
     adapter: AdapterTypes.Adapter,
-    seed: number
+    seed: number,
+    options: ScenarioTypes.RunOptions?
 ): ScenarioTypes.RunResult
     local world = createWorld(seed)
+    if options ~= nil and options.cacheOff then
+        world.cache.lifetime.min, world.cache.lifetime.max = 0, 0
+    end
     local platform = createPlatform(world, adapter)
     local scheduler = world.scheduler
     local finished = false

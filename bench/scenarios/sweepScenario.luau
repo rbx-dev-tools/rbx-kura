@@ -12,7 +12,8 @@ local function sweepScenario(
     scenario: ScenarioTypes.Scenario,
     adapter: AdapterTypes.Adapter,
     first: number,
-    last: number
+    last: number,
+    options: ScenarioTypes.RunOptions?
 ): SweepTypes.ScenarioSummary
     local summary: SweepTypes.ScenarioSummary = {
         scenario = scenario.name,
@@ -55,7 +56,7 @@ local function sweepScenario(
     local stale: { number } = {}
     local lost: { number } = {}
     for seed = first, last do
-        local result = runScenario(scenario, adapter, seed)
+        local result = runScenario(scenario, adapter, seed, options)
         local report = checkHistory(result)
         local metrics = report.metrics
         local breached: { [string]: boolean } = {}

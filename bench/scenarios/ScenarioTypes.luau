@@ -53,6 +53,12 @@ export type Scenario = {
     run: (stage: Stage) -> (),
 }
 
+-- What a run may change in the world before the story starts.
+export type RunOptions = {
+    -- Turns the read cache of the servers off: every read is a request. For comparisons.
+    cacheOff: boolean?,
+}
+
 export type RunResult = {
     scenario: string,
     adapter: AdapterTypes.Adapter,

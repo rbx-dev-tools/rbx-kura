@@ -23,6 +23,7 @@ lune run bench -- list                          the scenarios
 lune run bench -- replay frozenServer 4         one scenario, one seed
 lune run bench -- sweep --seeds 40              seeds 1 to 40 of every scenario
 lune run bench -- sweep --seeds 40 --scenario soup --adapter naive
+lune run bench -- sweep --seeds 40 --cache off  the same sweep with the read cache of the servers off
 lune run conformance -- simulate                the conformance report, from the simulated engine
 lune run conformance                            the conformance suite on the real service (needs a key)
 ```
