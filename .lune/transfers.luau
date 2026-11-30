@@ -8,7 +8,8 @@
 -- the seeds 1 to <count> (20 by default) of every scenario, or of the one given, prints the
 -- summary and writes it to `bench-out/`. Exits with 1 on a breach.
 --
--- The servers run on the stand-in host of `bench/standin` until the core has its adapter.
+-- Every server runs the core of the library (`src/core`) with the transfers and the dropped items
+-- built on it.
 local checkTransfers = require("../bench/transfers/checkTransfers")
 local formatTransferSweep = require("../bench/transfers/formatTransferSweep")
 local fs = require("@lune/fs")
@@ -19,7 +20,7 @@ local sweepTransfers = require("../bench/transfers/sweepTransfers")
 local transferScenarios = require("../bench/transfers/transferScenarios")
 
 local OUT = "bench-out"
-local HOST = "stand-in"
+local HOST = "core"
 
 local positional: { string } = {}
 local options: { [string]: string } = {}

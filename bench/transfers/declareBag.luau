@@ -3,8 +3,8 @@
 -- record: dropping moves nothing, picking up is the transfer.
 local DropTypes = require("../../src/modules/drops/DropTypes")
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
-local StandinTypes = require("../standin/StandinTypes")
 local TransferGameTypes = require("./TransferGameTypes")
+local TransferTypes = require("./TransferTypes")
 local shaped = require("./shaped")
 
 type Bag = TransferGameTypes.Bag
@@ -58,8 +58,8 @@ local function mint(data: unknown, args: unknown): (unknown, unknown)
     return new, nil
 end
 
-local function declareBag(standin: StandinTypes.Standin, inbox: InboxTypes.Inbox, drops: DropTypes.Drops): Declared
-    standin.slice({
+local function declareBag(core: TransferTypes.Core, inbox: InboxTypes.Inbox, drops: DropTypes.Drops): Declared
+    core.slice({
         key = "bag",
         default = DEFAULT,
         uniques = function(data: unknown): { [string]: boolean }
@@ -70,12 +70,12 @@ local function declareBag(standin: StandinTypes.Standin, inbox: InboxTypes.Inbox
             return held
         end,
     })
-    standin.operation({ name = "Bag.mint", slice = "bag", run = mint })
-    local give = standin.operation({ name = "Bag.give", slice = "bag", run = turn("held", nil, true) })
-    local take = standin.operation({ name = "Bag.take", slice = "bag", run = turn("ground", nil, true) })
-    local receiveItem = standin.operation({ name = "Bag.receive", slice = "bag", run = receive })
-    local markDropped = standin.operation({ name = "Bag.drop", slice = "bag", run = turn("held", "ground", false) })
-    local unmark = standin.operation({ name = "Bag.restore", slice = "bag", run = turn("ground", "held", false) })
+    core.operation({ name = "Bag.mint", slice = "bag", run = mint })
+    local give = core.operation({ name = "Bag.give", slice = "bag", run = turn("held", nil, true) })
+    local take = core.operation({ name = "Bag.take", slice = "bag", run = turn("ground", nil, true) })
+    local receiveItem = core.operation({ name = "Bag.receive", slice = "bag", run = receive })
+    local markDropped = core.operation({ name = "Bag.drop", slice = "bag", run = turn("held", "ground", false) })
+    local unmark = core.operation({ name = "Bag.restore", slice = "bag", run = turn("ground", "held", false) })
     return {
         hand = inbox.transfer({ name = "Bag.hand", debit = give, credit = receiveItem }),
         items = drops.kind({

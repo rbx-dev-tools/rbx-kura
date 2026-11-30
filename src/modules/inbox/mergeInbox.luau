@@ -10,7 +10,7 @@
 --
 -- A zone with nothing in it is removed from the record.
 local InboxFormat = require("./InboxFormat")
-local InboxTypes = require("./InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local asTable = require("../../libraries/asTable")
 local readCounters = require("./readCounters")
 local readDelivery = require("./readDelivery")
@@ -35,7 +35,7 @@ local function mergeCounters(stored: unknown, memory: unknown): unknown
     return orAbsent(merged)
 end
 
-local function mergeInbox(zone: string, stored: unknown, memory: unknown, save: InboxTypes.SaveContext): unknown
+local function mergeInbox(zone: string, stored: unknown, memory: unknown, save: PlayerDataTypes.SaveContext): unknown
     if zone == InboxFormat.ZONE_SENT or zone == InboxFormat.ZONE_APPLIED then
         return mergeCounters(stored, memory)
     elseif zone ~= InboxFormat.ZONE_INBOX then

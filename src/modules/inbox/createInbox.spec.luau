@@ -1,6 +1,6 @@
-local InboxTypes = require("./InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local StandinFormat = require("../../../bench/standin/StandinFormat")
+local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local findStored = require("../../../bench/transfers/findStored")
@@ -11,7 +11,7 @@ local COINS: TransferGameTypes.Coins = { balance = 0, minted = 0, sent = {}, rec
 local MAIL: TransferGameTypes.Mail = { wrote = {}, letters = {} }
 
 local function balance(node: TransferTypes.Node, userId: number): number
-    return shaped(COINS, node.standin.read(userId, "coins")).balance
+    return shaped(COINS, node.core.read(userId, "coins")).balance
 end
 
 -- Two players on the servers given, the first with 100 coins already saved.
@@ -64,7 +64,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(balance(b, 1002), 0, "its owner has not saved since")
             stage.sleep(11)
             expect.equal(balance(b, 1002), 30)
-            expect.equal(shaped(MAIL, b.standin.read(1002, "mail")).letters, { "player/u1001:1" })
+            expect.equal(shaped(MAIL, b.core.read(1002, "mail")).letters, { "player/u1001:1" })
             stage.sleep(11)
         end)
         local target = findStored(world, "player/u1002")
@@ -98,7 +98,7 @@ return function(spec: SpecTypes.Spec)
             local heal = stage.world.faults.add({
                 kind = "error",
                 op = "UpdateAsync",
-                store = StandinFormat.PLAYER_STORE,
+                store = TransferFormat.PLAYER_STORE,
                 key = "u1001",
             })
             local gift = stage.gift(a, 1001, 1002, 30)
@@ -107,7 +107,7 @@ return function(spec: SpecTypes.Spec)
             local target = findStored(stage.world, "player/u1002")
             expect.equal(target and target.inbox, {}, "no deposit without a durable debit")
             expect.equal(gift.status(), "pending")
-            expect.equal(a.standin.exitsOpen(1001), false, "and value is frozen meanwhile")
+            expect.equal(a.core.exitsOpen(1001), false, "and value is frozen meanwhile")
             local frozen = stage.gift(a, 1001, 1002, 5)
             expect.equal(frozen and frozen.result(), { ok = false, reason = "Frozen" })
             local note = stage.letter(a, 1001, 1002)
@@ -179,12 +179,13 @@ return function(spec: SpecTypes.Spec)
             expect.equal(reason(stage.gift(a, 1003, 1002, 5)), "NotLoaded")
             expect.equal(reason(stage.gift(a, 1001, 1002, 500)), "Refused", "the debit said no")
             expect.equal(reason(a.inbox.send(1001, 1002, a.gift, { id = "g", amount = 0 / 0 })), "Invalid")
-            a.standin.host.allow = function(_, channel: string): string?
+            local allow = a.core.host.allow
+            a.core.host.allow = function(_, channel: string): string?
                 return if channel == "gifts" then "Closed" else nil
             end
             expect.equal(reason(stage.gift(a, 1001, 1002, 5)), "Closed", "the switch of the channel")
             expect.equal(reason(stage.letter(a, 1001, 1002)), nil, "another channel is open")
-            a.standin.host.allow = nil
+            a.core.host.allow = allow
             expect.equal(balance(a, 1001), 100, "no refusal took a coin")
             expect.fails(function()
                 a.inbox.send(1001, 1002, b.gift, { id = "g", amount = 1 })
@@ -215,15 +216,15 @@ return function(spec: SpecTypes.Spec)
             stage.sleep(3)
             expect.equal(first.status(), "done")
             expect.equal(second.status(), "done")
-            local waiting = stage.world.backend.read(StandinFormat.WORLD_STORE, "wchest")
+            local waiting = stage.world.backend.read(TransferFormat.WORLD_STORE, "wchest")
             expect.truthy(waiting ~= nil, "the chest has a record of its own")
 
             local opened = false
             b.server.spawn(function()
-                local session = b.standin.load("chest")
+                local session = b.core.load("chest")
                 assert(session ~= nil, "no session")
-                expect.equal(shaped(COINS, b.standin.read("chest", "coins")).balance, 15, "credited by the load")
-                expect.equal(b.standin.release(session), "Saved")
+                expect.equal(shaped(COINS, b.core.read("chest", "coins")).balance, 15, "credited by the load")
+                expect.equal(b.core.release(session), "Saved")
                 opened = true
             end)
             stage.sleep(5)
@@ -237,11 +238,19 @@ return function(spec: SpecTypes.Spec)
             local a = stage.node("A")
             start(stage, a, a)
             -- The target's slice is busy, as under a transaction: its credits wait.
-            local apply = a.standin.host.apply
+            local apply = a.core.host.apply
             local busy = true
-            a.standin.host.apply = function(session, operation, args, counterpart): InboxTypes.Applied
+            a.core.host.apply = function(session, operation, args, counterpart): PlayerDataTypes.Moved
                 if busy and session.record == "player/u1002" then
-                    return { ok = false, reason = "Busy", deltas = {}, uniquesIn = {}, uniquesOut = {} }
+                    return {
+                        ok = false,
+                        reason = "Busy",
+                        value = nil,
+                        deltas = {},
+                        uniquesIn = {},
+                        uniquesOut = {},
+                        balances = {},
+                    }
                 end
                 return apply(session, operation, args, counterpart)
             end
@@ -257,7 +266,7 @@ return function(spec: SpecTypes.Spec)
             busy = false
             stage.sleep(25)
             expect.equal(balance(a, 1002), 30)
-            local letters = shaped(MAIL, a.standin.read(1002, "mail")).letters
+            local letters = shaped(MAIL, a.core.read(1002, "mail")).letters
             expect.equal(letters, { "player/u1001:1", "player/u1001:2" }, "in the order sent")
             expect.equal(a.inbox.outgoing(1001), {})
         end)
@@ -293,7 +302,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(after and after.status(), "done")
             local parked = b.inbox.parked(1002)
             expect.truthy(parked["player/u1001#1"] ~= nil, "parked under its key")
-            expect.equal(b.standin.counters["inbox.parked"], 1)
+            expect.equal(b.core.counters["inbox.parked"], 1)
         end)
         local target = findStored(world, "player/u1002")
         assert(target ~= nil, "no target")
@@ -324,7 +333,7 @@ return function(spec: SpecTypes.Spec)
         local message = expect.fails(function()
             runOnStage(10, function(stage)
                 local a = stage.node("A")
-                a.standin.operation({
+                a.core.operation({
                     name = "Coins.receiveTwice",
                     slice = "coins",
                     run = function(data: unknown, args: unknown): (unknown, unknown)

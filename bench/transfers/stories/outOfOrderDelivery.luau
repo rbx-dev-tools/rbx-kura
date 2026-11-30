@@ -1,5 +1,5 @@
 local InboxFormat = require("../../../src/modules/inbox/InboxFormat")
-local StandinFormat = require("../../standin/StandinFormat")
+local TransferFormat = require("../TransferFormat")
 local TransferTypes = require("../TransferTypes")
 local sweepOutbox = require("../../../src/modules/inbox/sweepOutbox")
 
@@ -29,14 +29,14 @@ local scenario: TransferTypes.Scenario = {
             world.faults.add({
                 kind = "error",
                 op = "UpdateAsync",
-                store = StandinFormat.PLAYER_STORE,
+                store = TransferFormat.PLAYER_STORE,
                 key = "u1002",
                 chance = 0.5,
             }),
             world.faults.add({
                 kind = "committedError",
                 op = "UpdateAsync",
-                store = StandinFormat.PLAYER_STORE,
+                store = TransferFormat.PLAYER_STORE,
                 key = "u1002",
                 chance = 0.2,
             }),
@@ -66,10 +66,10 @@ local scenario: TransferTypes.Scenario = {
         for _ = 1, 2 do
             c.server.spawn(function()
                 sweepOutbox(
-                    c.standin.services,
-                    c.standin.host.locate,
+                    c.core.services,
+                    c.core.host.locate,
                     LIMITS,
-                    { store = StandinFormat.PLAYER_STORE, key = "u1001" }
+                    { store = TransferFormat.PLAYER_STORE, key = "u1001" }
                 )
                 swept += 1
             end)

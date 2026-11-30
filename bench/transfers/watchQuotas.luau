@@ -3,7 +3,7 @@
 -- so a quota passed for an instant is seen. Returns the list it fills.
 local InboxFormat = require("../../src/modules/inbox/InboxFormat")
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
-local StandinFormat = require("../standin/StandinFormat")
+local TransferFormat = require("./TransferFormat")
 local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local readDeliveries = require("../../src/modules/inbox/readDeliveries")
@@ -26,7 +26,7 @@ local function watchQuotas(world: WorldTypes.World, limits: InboxTypes.Config?):
     local outboxMax = (limits and limits.outboxMaxEntries) or InboxFormat.OUTBOX_MAX_ENTRIES
     local breaches: { TransferTypes.QuotaBreach } = {}
     world.watchCommits(function(commit)
-        local record = if commit.store == StandinFormat.PLAYER_STORE then readRecord(commit.value) else nil
+        local record = if commit.store == TransferFormat.PLAYER_STORE then readRecord(commit.value) else nil
         if record == nil then
             return
         end

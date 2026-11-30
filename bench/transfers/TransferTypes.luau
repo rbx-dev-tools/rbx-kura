@@ -1,23 +1,59 @@
 -- Types of the transfer scenarios: the stories the transfers module and the dropped items are run
 -- through, one seed at a time, and what is checked on the records they leave.
 --
--- A scenario only sees a `Stage`. Today the stage puts each server on the stand-in host
--- (`bench/standin`); the day the core's adapter exists it puts them on the core, and the stories
--- and the checks stay as they are.
+-- A scenario only sees a `Stage`. The stage puts each server on the core of the library
+-- (`createCore`), with the transfers and the dropped items built on it as a game builds them.
 local DropTypes = require("../../src/modules/drops/DropTypes")
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
+local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SimTypes = require("../sim/SimTypes")
-local StandinTypes = require("../standin/StandinTypes")
 local WorldTypes = require("../sim/WorldTypes")
 
-export type Pending = InboxTypes.Pending<nil>
+export type Pending = PlayerDataTypes.Pending<nil>
+
+-- A slice and an operation of the test game, with their types erased: the game reads its records
+-- back as `unknown` and narrows them itself.
+export type SliceDefinition = {
+    key: string,
+    default: unknown,
+    totals: { [string]: (data: unknown) -> number }?,
+    uniques: ((data: unknown) -> { [string]: boolean })?,
+}
+
+export type OperationDefinition = {
+    name: string,
+    slice: string,
+    -- Pure. Nil refuses, and the second result then says why.
+    run: (data: unknown, args: unknown) -> (unknown, unknown),
+}
+
+-- The core of the library on one simulated server, and what a test game asks of it by name.
+export type Core = {
+    host: PlayerDataTypes.Host,
+    services: ServiceTypes.Services,
+    -- What `report.count` received, by name, and what `report.warn` received, in order.
+    counters: { [string]: number },
+    warnings: { string },
+    slice: (definition: SliceDefinition) -> (),
+    operation: (definition: OperationDefinition) -> PlayerDataTypes.Operation<unknown, unknown>,
+    -- Loads a record and takes its session. Yields. Nil when the load failed.
+    load: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Session?,
+    -- Saves and releases. Yields.
+    release: (session: PlayerDataTypes.Session) -> PlayerDataTypes.SaveOutcome,
+    save: (session: PlayerDataTypes.Session) -> PlayerDataTypes.SaveOutcome,
+    -- The value of a slice of a held record, nil when no session is held.
+    read: (id: PlayerDataTypes.Id, slice: string) -> unknown,
+    apply: (id: PlayerDataTypes.Id, operation: string, args: unknown) -> PlayerDataTypes.Moved,
+    exitsOpen: (id: PlayerDataTypes.Id) -> boolean,
+}
 
 -- One simulated server with the library and the test game on it.
 export type Node = {
     name: string,
     server: WorldTypes.Server,
-    standin: StandinTypes.Standin,
+    core: Core,
     inbox: InboxTypes.Inbox,
     drops: DropTypes.Drops,
     gift: InboxTypes.Transfer,
@@ -27,7 +63,7 @@ export type Node = {
     letter: InboxTypes.Transfer,
     items: DropTypes.Kind,
     -- The sessions this server took, by user id.
-    sessions: { [number]: InboxTypes.Session },
+    sessions: { [number]: PlayerDataTypes.Session },
 }
 
 export type NodeOptions = {

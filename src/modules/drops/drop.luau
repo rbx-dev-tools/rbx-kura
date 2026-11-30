@@ -10,7 +10,7 @@
 -- what the `drop` operation answered.
 local DropFormat = require("./DropFormat")
 local DropTypes = require("./DropTypes")
-local InboxTypes = require("../inbox/InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local deepCopy = require("../../libraries/deepCopy")
 local isStorable = require("../../libraries/isStorable")
 local readGround = require("./readGround")
@@ -19,11 +19,11 @@ local takeBack = require("./takeBack")
 
 local function drop(
     state: DropTypes.State,
-    id: InboxTypes.Id,
+    id: PlayerDataTypes.Id,
     kind: DropTypes.Kind,
     item: string,
     args: unknown
-): InboxTypes.Result<nil>
+): PlayerDataTypes.Result<nil>
     local host = state.host
     if state.kinds[kind.name] ~= kind then
         error(`the kind of dropped item "{kind.name}" was not declared by these drops`, 0)

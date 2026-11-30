@@ -2,8 +2,8 @@
 -- `Coins.receiveBonus` is declared only when `withBonus` is true: a server without it stands for
 -- a build that does not know the credit of an entry it receives, which must then be parked.
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
-local StandinTypes = require("../standin/StandinTypes")
 local TransferGameTypes = require("./TransferGameTypes")
+local TransferTypes = require("./TransferTypes")
 local shaped = require("./shaped")
 
 type Coins = TransferGameTypes.Coins
@@ -55,8 +55,8 @@ local function mint(data: unknown, args: unknown): (unknown, unknown)
     return new, nil
 end
 
-local function declareCoins(standin: StandinTypes.Standin, inbox: InboxTypes.Inbox, withBonus: boolean): Declared
-    standin.slice({
+local function declareCoins(core: TransferTypes.Core, inbox: InboxTypes.Inbox, withBonus: boolean): Declared
+    core.slice({
         key = "coins",
         default = DEFAULT,
         totals = {
@@ -65,11 +65,11 @@ local function declareCoins(standin: StandinTypes.Standin, inbox: InboxTypes.Inb
             end,
         },
     })
-    standin.operation({ name = "Coins.mint", slice = "coins", run = mint })
-    local giveGift = standin.operation({ name = "Coins.giveGift", slice = "coins", run = give })
-    local receiveGift = standin.operation({ name = "Coins.receiveGift", slice = "coins", run = receive })
+    core.operation({ name = "Coins.mint", slice = "coins", run = mint })
+    local giveGift = core.operation({ name = "Coins.giveGift", slice = "coins", run = give })
+    local receiveGift = core.operation({ name = "Coins.receiveGift", slice = "coins", run = receive })
     if withBonus then
-        standin.operation({ name = "Coins.receiveBonus", slice = "coins", run = receive })
+        core.operation({ name = "Coins.receiveBonus", slice = "coins", run = receive })
     end
     return {
         gift = inbox.transfer({ name = "Coins.gift", debit = giveGift, credit = receiveGift }),

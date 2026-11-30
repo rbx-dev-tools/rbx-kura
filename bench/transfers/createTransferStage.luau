@@ -53,7 +53,7 @@ local function createTransferStage(world: WorldTypes.World, limits: InboxTypes.C
         sleep = world.sleep,
         join = function(node: TransferTypes.Node, userId: number)
             node.server.spawn(function()
-                local session = node.standin.load(userId)
+                local session = node.core.load(userId)
                 if session ~= nil then
                     node.sessions[userId] = session
                 end
@@ -72,12 +72,12 @@ local function createTransferStage(world: WorldTypes.World, limits: InboxTypes.C
             node.sessions[userId] = nil
             if session ~= nil then
                 node.server.spawn(function()
-                    node.standin.release(session)
+                    node.core.release(session)
                 end)
             end
         end,
         mint = function(node: TransferTypes.Node, userId: number, amount: number): boolean
-            return running(node) and node.standin.apply(userId, "Coins.mint", amount).ok
+            return running(node) and node.core.apply(userId, "Coins.mint", amount).ok
         end,
         gift = function(node: TransferTypes.Node, from: number, to: number, amount: number): TransferTypes.Pending?
             return gift(node, from, to, amount, false)
@@ -89,7 +89,7 @@ local function createTransferStage(world: WorldTypes.World, limits: InboxTypes.C
             if not running(node) then
                 return nil
             end
-            local host = node.standin.host
+            local host = node.core.host
             local source, target = host.recordOf(from), host.recordOf(to)
             local pair = `{source}>{target}`
             local n = (letters[pair] or 0) + 1
@@ -98,7 +98,7 @@ local function createTransferStage(world: WorldTypes.World, limits: InboxTypes.C
         end,
         mintItem = function(node: TransferTypes.Node, userId: number): string?
             local id = world.nextId("item")
-            if running(node) and node.standin.apply(userId, "Bag.mint", { id = id }).ok then
+            if running(node) and node.core.apply(userId, "Bag.mint", { id = id }).ok then
                 return id
             end
             return nil
