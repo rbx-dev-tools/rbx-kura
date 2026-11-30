@@ -2228,6 +2228,11 @@ service; "layer" a test layer of requirements section 8.
 | 20 | Studio multiplayer layer on the second PC | section 8 | 26 | its first run: join, leave, close with players, teleport tried |
 | 21 | Shadow mode and the gradual switch | section 8 | 26 | the first game adopted runs in shadow mode with zero unexplained differences before the switch |
 | 22 | Section 0 kept in step: the buffer form rule in `encodeBufferJson`, `ZSTD_LEVEL = 1` | S4, E7 | 22 | spec per measured size of run gh-46513061746-1 |
+| 23 | `allow` and `applied` public, through `safeCall` and the yield check; a page on writing a small module | A14 | 11.1 | spec: a refusing hook leaves the slice unchanged; `applied` carries what moved |
+| 24 | `testing.checkDeclarations`: every slice and operation of a game on a test instance; slice keys refused when they name a module's zone | A15 | 9 | spec: each collision named with both declarations |
+| 25 | `report.log(event)` with levels and fields, `debug` switched on live, every protocol step logged | X7 | 26 | spec: each step's event and fields; nothing at `debug` when off |
+| 26 | A `plugins/` folder for small game plugins on the public hooks, each publishable as its own package; the official modules stay beside the core, tested and released with it | A14 | 11.1 | layout and one plugin (rate limit) with its spec |
+| 27 | A Claude skill `rbx-playerdata` for the owner's games: declare a slice, write a named operation, turn a module on, add the declaration check | 8 | 26 | written at adoption in the first game |
 
 ## 28. Credits
 
