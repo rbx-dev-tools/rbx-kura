@@ -21,10 +21,12 @@ type Bench = {
     reads: () -> number,
 }
 
-local function createBench(config: SwitchTypes.Config?, first: unknown, down: boolean?): Bench
+-- `down` makes the reads fail from the first one, and `slow` is how long reads take from the
+-- first one: the first read is sent while the module is created.
+local function createBench(config: SwitchTypes.Config?, first: unknown, down: boolean?, slow: number?): Bench
     local ports = createManualPorts()
     local value: unknown = first
-    local failing, latency, reads = down == true, 0.25, 0
+    local failing, latency, reads = down == true, slow or 0.25, 0
     local plugins: { PluginTypes.Plugin } = {}
     local switches = createSwitches({
         plug = function(plugin: PluginTypes.Plugin)
@@ -139,8 +141,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("the age counts from the instant the read was sent", function(expect)
-        local bench = createBench(nil, { shop = true })
-        bench.latency(10)
+        local bench = createBench(nil, { shop = true }, false, 10)
         bench.ports.advance(10)
         local age = bench.switches.age()
         expect.truthy(age ~= nil and age >= 10, "ten seconds old when it answers")
@@ -168,8 +169,8 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a read that answers after a later one is dropped", function(expect)
-        local bench = createBench(nil, { shop = true })
-        bench.latency(40)
+        -- The first read takes thirty-eight seconds and holds the value of its send.
+        local bench = createBench(nil, { shop = true }, false, 38)
         bench.ports.advance(1)
         bench.write({ shop = false })
         bench.latency(0.1)
@@ -182,17 +183,16 @@ return function(spec: SpecTypes.Spec)
         expect.equal(done, true)
         expect.equal(bench.switches.readable(), true)
         expect.equal(bench.switches.get("shop"), false)
-        bench.latency(40)
-        bench.ports.advance(20)
-        expect.equal(bench.switches.get("shop"), false, "the first read answered with the old value")
+        bench.ports.advance(37)
+        expect.equal(bench.reads(), 4, "the first read has answered, and no later one since")
+        expect.equal(bench.switches.get("shop"), false, "its old value is dropped")
     end)
 
     spec.test("a read that never answers does not stop the next one", function(expect)
-        local bench = createBench(nil, { shop = true })
-        bench.latency(100000)
-        bench.ports.advance(1)
+        local bench = createBench(nil, { shop = true }, false, 100000)
+        expect.equal(bench.reads(), 1)
         bench.latency(0.25)
-        bench.ports.advance(SwitchFormat.SWITCH_RETRY_SECONDS)
+        bench.ports.advance(SwitchFormat.SWITCH_RETRY_SECONDS + 1)
         expect.equal(bench.switches.get("shop"), true)
         expect.equal(bench.reads(), 2)
     end)

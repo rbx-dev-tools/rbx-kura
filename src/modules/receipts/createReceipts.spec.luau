@@ -1,3 +1,4 @@
+local PluginTypes = require("../PluginTypes")
 local ReceiptTypes = require("./ReceiptTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createHostDouble = require("./createHostDouble")
@@ -70,7 +71,9 @@ return function(spec: SpecTypes.Spec)
         expect.equal(granted(store, "r1"), 1, "the write landed")
         expect.equal(a.receipts.process(receiptOf("r1")), "NotProcessedYet", "value is frozen")
         a.double.host.saveAsync(USER)
+        expect.equal(a.double.saves(), 2)
         expect.equal(a.receipts.process(receiptOf("r1")), "PurchaseGranted")
+        expect.equal(a.double.saves(), 2, "the save saw the receipt in the key: no other save is needed")
         expect.equal(granted(store, "r1"), 1)
     end)
 
@@ -134,6 +137,54 @@ return function(spec: SpecTypes.Spec)
         a.double.resume()
         expect.equal(answers, { "PurchaseGranted", "PurchaseGranted" })
         expect.equal(granted(store, "r1"), 1)
+    end)
+
+    spec.test("a save carries the receipts of the instant it was asked for", function(expect)
+        local store: createHostDouble.Store = {}
+        local a = createServer(store, "a")
+        a.double.load(USER)
+        a.double.hold(true)
+        coroutine.wrap(a.receipts.process)(receiptOf("r1"))
+        coroutine.wrap(a.receipts.process)(receiptOf("r2"))
+        a.double.resume()
+        expect.equal(store[USER].zones.receipts, { r1 = 1 }, "r2 came after the snapshot")
+        expect.equal(store[USER].wallet.grants, { r1 = 1 })
+        a.double.resume()
+        expect.equal(store[USER].zones.receipts, { r1 = 1, r2 = 2 })
+    end)
+
+    spec.test("a late call about an older session touches nothing of the new one", function(expect)
+        local store: createHostDouble.Store = {}
+        local double = createHostDouble(store, "a")
+        local plugin: PluginTypes.Plugin? = nil
+        local receipts = createReceipts({
+            plug = function(plugged: PluginTypes.Plugin)
+                plugin = plugged
+                double.host.plug(plugged)
+            end,
+            apply = double.host.apply,
+            exitsOpen = double.host.exitsOpen,
+            saveAsync = double.host.saveAsync,
+            observe = double.host.observe,
+        })
+        receipts.handle(
+            COINS,
+            double.grantCoins,
+            function(receipt: ReceiptTypes.ReceiptInfo): createHostDouble.GrantArgs
+                return { purchaseId = receipt.PurchaseId, coins = 100 }
+            end
+        )
+        double.load(USER)
+        double.load(USER)
+        local old: PluginTypes.Session = { id = USER, sessionId = "a#1" }
+        local snapshot, afterSave = plugin and plugin.snapshot, plugin and plugin.afterSave
+        expect.truthy(snapshot ~= nil and afterSave ~= nil, "the plug-in")
+        if snapshot ~= nil and afterSave ~= nil then
+            expect.equal(snapshot(old, "receipts"), nil)
+            afterSave(old, "Saved", { receipts = { r1 = 1 } })
+        end
+        expect.equal(receipts.process(receiptOf("r1")), "PurchaseGranted")
+        expect.equal(granted(store, "r1"), 1, "r1 was not taken as saved: it was granted and saved")
     end)
 
     spec.test("a shutdown during a purchase: the save in flight decides, nothing new starts", function(expect)
