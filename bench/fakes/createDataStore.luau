@@ -35,8 +35,8 @@ export type Context = {
 
 type Cached = { value: unknown, info: DataStoreTypes.KeyInfo, writes: number, expires: number }
 
-local READ: DataStoreTypes.Cost = table.freeze({ read = true, write = false })
-local WRITE: DataStoreTypes.Cost = table.freeze({ read = false, write = true })
+local READ: DataStoreTypes.Cost = { read = true, write = false }
+local WRITE: DataStoreTypes.Cost = { read = false, write = true }
 local GET_BUDGET = table.freeze({ "GetAsync" })
 local SET_BUDGET = table.freeze({ "SetIncrementAsync" })
 local UPDATE_BUDGET = table.freeze({ "UpdateAsync", "SetIncrementAsync" })

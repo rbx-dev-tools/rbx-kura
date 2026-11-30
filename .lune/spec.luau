@@ -20,6 +20,10 @@ local function collect(directory: string, into: { string })
     end
 end
 
+-- `require` by a path only known at run time. The analysis resolves every `require` it can see, so
+-- it is called through a variable; what a spec file returns is checked below, hence `any`.
+local load: (path: string) -> any = require
+
 local filter = if process.args[1] == "--" then process.args[2] else process.args[1]
 local paths: { string } = {}
 collect("bench", paths)
@@ -41,10 +45,11 @@ for _, path in paths do
             end,
         }
         -- The path is only known at run time; Lune resolves it from this file.
-        local declare = (require)(`../{string.sub(path, 1, -6)}`)
-        if type(declare) ~= "function" then
+        local returned = load(`../{string.sub(path, 1, -6)}`)
+        if type(returned) ~= "function" then
             error(`{path} must return a function taking the spec table`)
         end
+        local declare: (spec: SpecTypes.Spec) -> () = returned
         declare(spec)
         stdio.write(`{path}\n`)
         for _, result in results do

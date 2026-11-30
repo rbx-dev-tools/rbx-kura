@@ -57,7 +57,7 @@ local function checkHistory(result: ScenarioTypes.RunResult): InvariantTypes.Rep
     for _, check in CHECKS do
         check(facts, report)
     end
-    table.sort(report.violations, function(a, b): boolean
+    table.sort(report.violations, function(a: InvariantTypes.Violation, b: InvariantTypes.Violation): boolean
         if a.t ~= b.t then
             return a.t < b.t
         end

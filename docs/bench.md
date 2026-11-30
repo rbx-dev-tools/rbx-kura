@@ -37,20 +37,29 @@ lune run conformance                            the conformance suite on the rea
   60 seconds), `naive` and `naive-transact` (the deliberately broken module, see below).
 - `bench-out/` is ignored by git.
 
-Type analysis and formatting, as the specs do not run them:
+Type analysis, formatting and lints, as the specs do not run them:
 
 ```
-luau-lsp analyze --platform=standard --ignore "bench/reference/**" bench .lune
+lune setup                                      once: the Lune type definitions, in the home directory
+lune run analyze                                strict analysis under the old solver, then the new one
+lune run analyze -- new                         one solver only: old or new
 stylua --check bench .lune
+selene bench .lune
 ```
+
+`lune run analyze` (`.lune/analyze.luau`) runs `luau-lsp analyze --platform=standard` on `bench`
+and `.lune`, and on `src` once it exists, once per type solver (`LuauSolverV2` off, then on), with
+the type inference limits the games analyse with, and fails on any diagnostic. The `check` workflow
+(`.github/workflows/check.yml`) runs the specs and these commands on every push and pull request.
 
 `.luaurc` sets strict mode for the whole repository and maps `@lune` to the definitions
 `lune setup` installs in the home directory. The bench passes the strict analysis of luau-lsp
-1.69.0 with no error. The one file that is not analysed is the third-party library
+1.69.0 with no error under both solvers, and uses nothing only the new one knows (no type function,
+no `read` or `write` property). The one file that is not analysed is the third-party library
 (`bench/reference/profilestore/ProfileStore.luau`): it is kept byte for byte, starts with
-`--!nocheck`, and is left out of formatting too. `bench/cloud/task/main.luau`, the script of the
-Luau execution task, is `--!nocheck` as well: it is the one file that names Roblox globals, which
-the standard platform does not know.
+`--!nocheck`, and is left out of formatting and lints too. `bench/cloud/task/main.luau`, the script
+of the Luau execution task, is `--!nocheck` as well: it is the one file that names Roblox globals,
+which the standard platform does not know.
 
 ## Reuse of KeepBlox's bench: decided against, ideas credited
 

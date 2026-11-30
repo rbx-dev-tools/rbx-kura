@@ -7,7 +7,7 @@ local STORE = "Spec"
 return function(spec: SpecTypes.Spec)
     spec.test("UpdateAsync reruns the transform of the call that lost the race", function(expect)
         local calls: { [string]: number } = { A = 0, B = 0 }
-        local world = runInWorld(1, function(world)
+        local ran = runInWorld(1, function(world)
             world.faults.latency.min, world.faults.latency.max = 0.2, 0.2
             for _, name in { "A", "B" } do
                 local server = world.addServer(name)
@@ -22,12 +22,12 @@ return function(spec: SpecTypes.Spec)
         end)
         -- Both read before either wrote: one commits, the other finds the key changed and reruns.
         expect.equal(calls.A + calls.B, 3, "transform runs")
-        expect.equal((world.backend.read(STORE, "k")), { count = 2 })
+        expect.equal((ran.backend.read(STORE, "k")), { count = 2 })
     end)
 
     spec.test("a frozen server's update is rerun on what was written meanwhile", function(expect)
         local seen: { unknown } = {}
-        local world = runInWorld(1, function(world)
+        local ran = runInWorld(1, function(world)
             world.faults.latency.min, world.faults.latency.max = 0.4, 0.4
             -- No cache: A must ask the service, and freeze while the answer travels.
             world.cache.lifetime.max = 0
@@ -47,7 +47,7 @@ return function(spec: SpecTypes.Spec)
             a.thaw()
         end)
         expect.equal(seen, { { owner = "A" }, { owner = "B" } }, "values the transform saw")
-        expect.equal((world.backend.read(STORE, "k")), { owner = "A", note = "late" })
+        expect.equal((ran.backend.read(STORE, "k")), { owner = "A", note = "late" })
     end)
 
     spec.test("a server reads its own cached value for a few seconds, at no cost and in no time", function(expect)
@@ -71,7 +71,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a transform first given a stale cached value is run again before anything commits", function(expect)
         local seen: { unknown } = {}
-        local world = runInWorld(1, function(world)
+        local ran = runInWorld(1, function(world)
             world.cache.lifetime.min, world.cache.lifetime.max = 4, 4
             local a, b = world.addServer("A"), world.addServer("B")
             a.getDataStore(STORE):SetAsync("k", { count = 1 })
@@ -82,7 +82,7 @@ return function(spec: SpecTypes.Spec)
             end)
         end)
         expect.equal(seen, { { count = 1 }, { count = 10 } }, "the cached value, then the service's")
-        expect.equal((world.backend.read(STORE, "k")), { count = 11 }, "B's write was not lost")
+        expect.equal((ran.backend.read(STORE, "k")), { count = 11 }, "B's write was not lost")
     end)
 
     spec.test("with a lifetime of zero the cache is off", function(expect)
@@ -124,7 +124,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a request that left a server commits even if the server crashes", function(expect)
-        local world = runInWorld(1, function(world)
+        local ran = runInWorld(1, function(world)
             world.faults.latency.min, world.faults.latency.max = 0.4, 0.4
             local a = world.addServer("A")
             local returned = false
@@ -137,11 +137,11 @@ return function(spec: SpecTypes.Spec)
             world.sleep(5)
             expect.equal(returned, false, "the crashed server never saw the answer")
         end)
-        expect.equal((world.backend.read(STORE, "k")), { saved = true })
+        expect.equal((ran.backend.read(STORE, "k")), { saved = true })
     end)
 
     spec.test("a value is serialised at the call: later changes to the table do not reach the key", function(expect)
-        local world = runInWorld(1, function(world)
+        local ran = runInWorld(1, function(world)
             world.faults.latency.min, world.faults.latency.max = 1, 1
             local a = world.addServer("A")
             local set, update = { coins = 1 }, { coins = 1 }
@@ -159,8 +159,8 @@ return function(spec: SpecTypes.Spec)
             world.sleep(0.3)
             update.coins = 2
         end)
-        expect.equal((world.backend.read(STORE, "set")), { coins = 1 })
-        expect.equal((world.backend.read(STORE, "update")), { coins = 1 })
+        expect.equal((ran.backend.read(STORE, "set")), { coins = 1 })
+        expect.equal((ran.backend.read(STORE, "update")), { coins = 1 })
     end)
 
     spec.test("an outage fails every call of the server it hits, and only that one", function(expect)
@@ -177,7 +177,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a committed error hides a write that happened", function(expect)
-        local world = runInWorld(1, function(world)
+        local ran = runInWorld(1, function(world)
             local a = world.addServer("A")
             world.faults.add({ kind = "committedError", op = "UpdateAsync", count = 1 })
             expect.fails(function()
@@ -186,7 +186,7 @@ return function(spec: SpecTypes.Spec)
                 end)
             end)
         end)
-        expect.equal((world.backend.read(STORE, "k")), { n = 1 })
+        expect.equal((ran.backend.read(STORE, "k")), { n = 1 })
     end)
 
     spec.test("a value a data store cannot keep is refused before any request", function(expect)

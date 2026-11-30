@@ -18,9 +18,12 @@ export type SetOptions = {
     GetMetadata: (self: SetOptions) -> { [string]: unknown },
 }
 
--- Returns the new value, or nil to cancel the write, then the user ids and the metadata the key
--- keeps: those it does not return are cleared. It must not yield.
-export type Transform = (value: unknown, info: KeyInfo?) -> (unknown, { number }?, { [string]: unknown }?)
+-- Returns the new value, or nil to cancel the write, then the user ids (`{ number }?`) and the
+-- metadata (`{ [string]: unknown }?`) the key keeps: those it does not return are cleared. It must
+-- not yield. The results are a variadic pack because a transform that returns the value alone is
+-- the common case, and the new type solver does not take a function that returns one value for
+-- one that returns three, optional or not. The fake narrows what comes back.
+export type Transform = (value: unknown, info: KeyInfo?) -> ...unknown
 
 export type DataStore = {
     GetAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),

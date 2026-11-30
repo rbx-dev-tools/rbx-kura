@@ -1,5 +1,6 @@
 -- Runs the whole conformance suite against the fake data stores. The cases that need small limits
 -- get a world built with them; the others run with Roblox's real figures.
+local ConformanceTypes = require("./ConformanceTypes")
 local DataStoreTypes = require("../fakes/DataStoreTypes")
 local SpecTypes = require("../spec/SpecTypes")
 local conformanceCases = require("./conformanceCases")
@@ -22,7 +23,8 @@ local SMALL_LIMITS: DataStoreTypes.Limits = {
 return function(spec: SpecTypes.Spec)
     for _, case in conformanceCases do
         spec.test(case.name, function(expect)
-            local limits = if table.find(case.needs, "limits") then SMALL_LIMITS else nil
+            local wanted: ConformanceTypes.Capability = "limits"
+            local limits = if table.find(case.needs, wanted) then SMALL_LIMITS else nil
             runInWorld(1, function(world)
                 case.run(createFakeHarness(world, limits), expect)
             end, { limits = limits })
