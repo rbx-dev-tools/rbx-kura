@@ -27,7 +27,7 @@ on:
       - "bench/conformance/**"
       - "bench/realcore/**"
       - "bench/cloud/**"
-      - "src/core/services/**"
+      - "src/core/**"
       - "src/libraries/**"
       - ".lune/conformance.luau"
       - ".lune/realcore.luau"

@@ -3,8 +3,8 @@
 -- raises exactly the error written here; `stableEncode.spec.luau` compares the two.
 --
 -- A value as text, with table keys sorted, so the same value always gives the same bytes. It is the
--- bench's own stand-in for the JSON a data store keeps: its length is the stored size, and two
--- values are equal when their texts are.
+-- bench's own stand-in for the JSON a data store keeps: two values are equal when their texts
+-- are. The stored size is measured by `storedSize`, on the form the service writes.
 --
 -- It throws on everything a real data store refuses or silently changes, so that a library cannot
 -- pass the bench with data it would lose in production: a number that is not finite, a function or
@@ -13,8 +13,8 @@
 -- that is not valid UTF-8 (the real service answers "Data stores can only accept valid UTF-8
 -- characters").
 --
--- A buffer is written as the service writes it: an object around its bytes in base64, so its
--- length is its stored size and two buffers are equal when their bytes are.
+-- A buffer is written as the service writes it: an object around its bytes in base64, so two
+-- buffers are equal when their bytes are.
 local DataStoreFormat = require("./DataStoreFormat")
 local asTable = require("../../src/libraries/asTable")
 local encodeBase64 = require("./encodeBase64")

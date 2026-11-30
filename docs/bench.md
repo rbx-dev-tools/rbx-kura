@@ -962,6 +962,10 @@ after it in one process, and after it with 8 workers:
 | `profilestore-60`, `naive`, `naive-transact`, `profilestore --cache off` | | | 66 s, 28 s, 66 s, 57 s |
 | Quick tier, `profilestore` | | 23 s | 5 s |
 
+These timings predate the measured stored size of the values (batch 2): each write of the fake now
+encodes twice, once to refuse what the service refuses and once to measure the stored form, so
+re-measure the table before comparing a later speed-up with it.
+
 ## Known limits
 
 - **The services are models.** Latency is a uniform draw; errors are injected, never emergent;

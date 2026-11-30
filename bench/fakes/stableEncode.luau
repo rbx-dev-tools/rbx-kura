@@ -1,6 +1,6 @@
 -- A value as text, with table keys sorted, so the same value always gives the same bytes: the
--- bench's own stand-in for the JSON a data store keeps. Its length is the stored size, and two
--- values are equal when their texts are. What the text is, and every value a data store refuses or
+-- bench's own stand-in for the JSON a data store keeps. Two values are equal when their texts are;
+-- the stored size is measured by `storedSize`, on the form the service writes. What the text is, and every value a data store refuses or
 -- silently changes, is written once, in `encodeStrictly`.
 --
 -- This is the fast path of the same function, for the values a data store keeps: it gives the
