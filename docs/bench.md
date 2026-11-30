@@ -39,14 +39,15 @@ lune run conformance                            the conformance suite on the rea
   `bench-out/sweep-<adapter>.md` (`-quick.md` for the quick tier). It exits with 1 when a
   guarantee was breached, and with 3 when a run failed (see [Speed](#speed)).
 - A sweep splits its seeds over worker processes: `--jobs` of them, one per core and at most 8 by
-  default, started with `--lune <program>`, else the program the `LUNE` environment variable
-  names, else `lune` on the path. Its report is the one a single process writes, byte for byte.
+  default and no more than the free memory holds, started with `--lune <program>`, else the
+  program the `LUNE` environment variable names, else the Lune binary rokit installed (never its
+  shim), else `lune` on the path. Its report is the one a single process writes, byte for byte.
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
   60 seconds), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and
   its variants, see below).
 - `bench-out/` is ignored by git.
-- The specs of `bench/sweep` start worker processes too: Lune must be on the path, or named by
-  `LUNE`.
+- The specs of `bench/sweep` start worker processes too, found the same way: Lune must be
+  installed by rokit, on the path, or named by `LUNE`.
 
 **When each sweep is run.**
 
@@ -629,19 +630,42 @@ and the measurements read as the fake behaves.
 starts that many workers (`lune run bench -- worker`), hands each one seed at a time and the next
 as soon as it answers, and reads back the outcome of each run: its violations, its measures, its
 length. `summariseSeeds` folds the outcomes in the order of the seeds, whoever ran them, which is
-what makes the report the same byte for byte; numbers cross the pipe as `%.17g` text, which reads
-back exactly. A run depends on its seed only, so a worker that never ran the seeds before it finds
-the same history.
+what makes the report the same byte for byte. Numbers cross the pipe as `%.17g` text
+(`exactNumber`), which reads back exactly, and the reader refuses a field missing, mistyped or
+unknown. Every measure is in one list, `InvariantFormat.METRICS`, which the digest, the pipe and
+the summary all go through and a spec holds to the measures of a real report. A run depends on
+its seed only, so a worker that never ran the seeds before it finds the same history.
 
-Nothing is dropped. Every run is guarded (`runScenario`, every 4096 steps): past its real seconds
-or its megabytes of heap it is abandoned with an error, 300 seconds and 1024 MB in a sweep
-(`--run-seconds`, `--run-mb`), 600 seconds and 2 GB for any other run. A run abandoned, a worker
-that dies or answers what cannot be read, and a worker the sweep kills because a run overstayed
-its limit by 30 seconds (a thread that never yields is out of reach of the guard) are each a
-failure of their seed: listed at the end of the report, left out of the summaries, and the sweep
-exits with 3. A worker ends after a failure, and the next seed goes to a fresh one. A launcher in
-front of Lune (a rokit shim) may outlive a kill; the guard of the run inside is then what stops
-it, so name the Lune binary with `--lune` or `LUNE` for long sweeps.
+Nothing is dropped, nor counted twice. Every run is guarded (`runScenario`, every 4096 steps):
+past its real seconds or its megabytes of heap it is abandoned, 300 seconds and 1024 MB unless
+`--run-seconds` and `--run-mb` say otherwise (`SimFormat.RUN_LIMITS`, the one default of every
+run). A seed that ends without an outcome is a `RunFailure` of a kind (`SweepTypes`): the run
+threw, passed its time or its heap, did not come to rest; its worker died, was killed, answered
+what cannot be read or for another seed, could not be started or spoken to; or no worker was left
+to run it. Each is listed at the end of the report with its kind, left out of the summaries, and
+the sweep exits with 3. A worker ends after a failure, and the next seed goes to a fresh one.
+
+When a run overstays its limit by 30 seconds, its guard could not act (a thread that never
+yields), and the sweep acts: it fails the seed, kills the worker and starts a fresh one at once.
+It never waits for the output of a killed worker to end. A launcher in front of Lune (a rokit
+shim) may keep that output open after the kill, the Lune behind it still running: the sweep goes
+on regardless, and the reader blocked on that output is left behind. To kill the run itself, the
+sweep starts the Lune binary rather than the shim: `--lune`, else `LUNE`, else the binary rokit
+installed for the version of `rokit.toml`, else `lune` on the path.
+
+**What the guards do not cover.**
+
+- The heap guard reads `gcinfo`, the Luau heap of the whole process: garbage not yet collected
+  counts, and so does what earlier runs of the same process left. In a worker, which runs one
+  seed after another, a run may be abandoned a little early; in one process (`--jobs 1`, the
+  specs) the limit holds for the process more than for the run. It is not the memory the system
+  sees either: the process takes more than its heap.
+- The guard runs between two steps of the scheduler. A thread that never yields never gives it
+  the hand: in a worker the sweep kills it after the grace, but with `--jobs 1` nothing does, and
+  the sweep hangs. Run a suspect scenario with workers, or under an outside time limit.
+- Every worker may reach its heap limit at once, so a sweep starts no more workers than the free
+  memory holds at `--run-mb` each (`capJobs`, read once at the start on Linux and Windows), and
+  says so when it starts fewer than asked.
 
 **What the time went to.** Measured before any change (3 seeds of every scenario): the simulation
 took three quarters of a run, `readFacts` a sixth, the checks themselves a twentieth (they already
@@ -731,6 +755,7 @@ bench/scenarios                     the scenario runner and the stories
 bench/sweep                         the sweep: its workers, its summary, its fingerprints
 bench/reference/profilestore        the baseline library (third-party)
 bench/spec                          the tiny spec runner's helpers
+bench/libraries                     small helpers of the bench that know nothing of it
 ```
 
 One function per file, named after it; types in `*Types.luau`, constants in `*Format.luau`; specs
