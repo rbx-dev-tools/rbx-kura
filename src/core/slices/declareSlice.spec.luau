@@ -75,7 +75,7 @@ return function(spec: SpecTypes.Spec)
             },
         })
         local entry = registry.slices.position
-        local encoded = encodeSlices(registry, { position = { x = 3, y = -4 } })
+        local encoded = encodeSlices(registry, { position = { x = 3, y = -4 } }, {}, true)
         expect.equal(encoded, { position = "3;-4" })
         local decode = entry.decode
         expect.equal(if decode then decode(encoded.position) else nil, { x = 3, y = -4 })

@@ -1,20 +1,42 @@
 -- The live values of a session as a data store keeps them: each declared slice through its codec,
 -- when it has one. Values are immutable, so a slice with no codec is stored as it is and the
 -- snapshot of a save costs nothing.
+--
+-- A slice whose live value is the very table the last confirmed write encoded reuses the stored
+-- form of that write (requirement E10, design 23.2): its codec does not run again, so a renewal
+-- with nothing changed does no work on the data. Identity is enough only because a value is never
+-- changed in place, which the freeze of values enforces: `reuse` is false when the instance does
+-- not freeze what it hands out, and a table is then encoded at every save, as a change made in
+-- place would otherwise never reach the key. A value that is not a table cannot change in place.
+--
+-- Returns the stored slices by key, and the form of each one, for the session to keep once the
+-- write is confirmed.
 local SliceTypes = require("./SliceTypes")
 
-local function encodeSlices(registry: SliceTypes.Registry, data: { [string]: unknown }): { [string]: unknown }
+local function encodeSlices(
+    registry: SliceTypes.Registry,
+    data: { [string]: unknown },
+    known: { [string]: SliceTypes.StoredForm },
+    reuse: boolean
+): ({ [string]: unknown }, { [string]: SliceTypes.StoredForm })
     local stored: { [string]: unknown } = {}
+    local forms: { [string]: SliceTypes.StoredForm } = {}
     for _, key in registry.order do
         local value = data[key]
         local encode = registry.slices[key].encode
-        if value ~= nil and encode ~= nil then
-            stored[key] = encode(value)
-        else
+        local form = known[key]
+        if value == nil or encode == nil then
             stored[key] = value
+        elseif form ~= nil and rawequal(form.live, value) and (reuse or type(value) ~= "table") then
+            stored[key] = form.stored
+            forms[key] = form
+        else
+            local encoded = encode(value)
+            stored[key] = encoded
+            forms[key] = { live = value, stored = encoded }
         end
     end
-    return stored
+    return stored, forms
 end
 
 return encodeSlices

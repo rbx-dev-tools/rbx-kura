@@ -30,6 +30,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         state = "Loading",
         data = {},
         migrations = {},
+        forms = {},
         zones = {},
         revision = 0,
         savedRevision = 0,

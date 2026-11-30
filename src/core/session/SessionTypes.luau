@@ -49,6 +49,9 @@ export type Session = {
     data: { [string]: unknown },
     -- Migrations the load ran, which the saves list in the record.
     migrations: { string },
+    -- The stored form of each slice that has a codec, as the last confirmed write sent it, with
+    -- the live value it came from (E10): a renewal with nothing changed writes these again.
+    forms: { [string]: SliceTypes.StoredForm },
     -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the
     -- load, then as the plug-ins replace them. A zone is replaced as a whole, never changed in
     -- place, so a shallow copy of this table is the snapshot of a save.

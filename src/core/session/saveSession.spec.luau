@@ -1,15 +1,129 @@
 -- The outcomes of a save and what they do to the lease (design 7.3, 8), on the simulated
 -- services: a save that fails, one that lands and raises, a release that lands and raises, a
--- session that was taken, and the shutdown.
+-- session that was taken, the shutdown, and the renewal that reuses the stored form (E10).
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local createPlayerData = require("../store/createPlayerData")
+local stableEncode = require("../../../bench/fakes/stableEncode")
 
 local USER_ID = 1234567890
 local STORE, KEY = "spec.player.test.v1", "u1234567890"
 
+type Point = { x: number, y: number }
+
+-- What the key holds: the data as the bytes a data store would keep, and the counters of its owner.
+local function storedRecord(world: TestingTypes.MemoryWorld): (string, number, number)
+    local record = asTable(world.stored(STORE, KEY))
+    local meta = if record then asTable(record.meta) else nil
+    local owner = if meta then asTable(meta.owner) else nil
+    local last = if meta then asTable(meta.lastSession) else nil
+    local renewCount = if owner and type(owner.renewCount) == "number" then owner.renewCount else -1
+    local revision = if last and type(last.revision) == "number" then last.revision else -1
+    return stableEncode(if record then record.data else nil), renewCount, revision
+end
+
 return function(spec: SpecTypes.Spec)
+    spec.test("a renewal with nothing changed runs no codec and no check, and writes the same data", function(expect)
+        local world = createMemoryWorld()
+        local playerData = createPlayerData(world.server("job-a"), {
+            game = "spec",
+            dataVersion = 1,
+            environment = "test",
+            freezeValues = true,
+        })
+        local encodes, decodes, checks = 0, 0, 0
+        local origin: Point = { x = 0, y = 0 }
+        local position = playerData.slice({
+            key = "position",
+            default = origin,
+            validate = function(value: unknown): boolean
+                checks += 1
+                return type(value) == "table"
+            end,
+            codec = {
+                encode = function(point: Point): unknown
+                    encodes += 1
+                    return `{point.x};{point.y}`
+                end,
+                decode = function(stored: unknown): Point
+                    decodes += 1
+                    local x, y = string.match(tostring(stored), "^(-?%d+);(-?%d+)$")
+                    return { x = tonumber(x) or 0, y = tonumber(y) or 0 }
+                end,
+            },
+        })
+        local outcomes: { string } = {}
+        playerData.signals.saved.connect(function(_, outcome: string)
+            table.insert(outcomes, outcome)
+        end)
+        expect.truthy(playerData.loadAsync(USER_ID).ok)
+        playerData.update(USER_ID, position, function(_: Point): Point?
+            return { x = 3, y = -4 }
+        end)
+        expect.equal(playerData.saveAsync(USER_ID), "Saved")
+        local data, renewCount, revision = storedRecord(world)
+        expect.truthy(string.find(data, "3;-4", 1, true) ~= nil, data)
+        local encoded, decoded, checked = encodes, decodes, checks
+
+        -- Three renewal periods with nothing changed.
+        world.advance(32)
+        local dataAfter, renewCountAfter, revisionAfter = storedRecord(world)
+        expect.equal(#outcomes, 4, "the save, then three renewals")
+        expect.equal(renewCountAfter, renewCount + 3, "each renewal is a write: the counter is its sign of life")
+        expect.equal(revisionAfter, revision + 3)
+        expect.equal(dataAfter, data, "the same data bytes")
+        expect.equal(encodes, encoded, "no codec ran")
+        expect.equal(decodes, decoded)
+        expect.equal(checks, checked, "no slice was checked again")
+
+        -- A change is encoded once, by the next write, and then reused in turn.
+        playerData.update(USER_ID, position, function(point: Point): Point?
+            return { x = point.x + 1, y = point.y }
+        end)
+        world.advance(22)
+        expect.equal(encodes, encoded + 2, "encoded by the check of the edit, then once by the next write")
+        expect.truthy(string.find(storedRecord(world), "4;-4", 1, true) ~= nil)
+    end)
+
+    spec.test("the stored form of a write that was not confirmed is not kept", function(expect)
+        local world = createMemoryWorld()
+        local playerData = createPlayerData(world.server("job-a"), {
+            game = "spec",
+            dataVersion = 1,
+            environment = "test",
+            freezeValues = true,
+        })
+        local encodes = 0
+        local level = playerData.slice({
+            key = "level",
+            default = { reached = 1 },
+            codec = {
+                encode = function(value: { reached: number }): unknown
+                    encodes += 1
+                    return value.reached
+                end,
+                decode = function(stored: unknown): { reached: number }
+                    return { reached = tonumber(stored) or 1 }
+                end,
+            },
+        })
+        expect.truthy(playerData.loadAsync(USER_ID).ok)
+        playerData.update(USER_ID, level, function(_): { reached: number }?
+            return { reached = 2 }
+        end)
+        local before = encodes
+        world.failNext("UpdateAsync", KEY, "before")
+        expect.equal(playerData.saveAsync(USER_ID), "Unknown")
+        expect.equal(encodes, before + 1)
+        expect.equal(playerData.saveAsync(USER_ID), "Saved")
+        expect.equal(encodes, before + 2, "the retry encodes again: only a confirmed write leaves its form")
+        expect.equal(playerData.saveAsync(USER_ID), "Saved")
+        expect.equal(encodes, before + 2, "and from then on it is reused")
+    end)
+
     spec.test("a failed save freezes value until a save lands, and the player keeps playing", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")

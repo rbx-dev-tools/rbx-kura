@@ -122,7 +122,10 @@ local function saveSession(
     local plugins = table.clone(context.plugins)
     local sentAt = readStamp(clocks)
     local sent: Sent = { seen = nil, committed = false, outcome = "Failed" }
-    local encoded, slices = pcall(encodeSlices, context.slices, session.data)
+    -- A slice that did not change since the last confirmed write goes out in the stored form of
+    -- that write: a renewal with nothing changed runs no codec (E10).
+    local encoded, slices, forms =
+        pcall(encodeSlices, context.slices, session.data, session.forms, context.freezeValues)
     if encoded then
         sent = send(context, session, {
             mergeZones = function(stored: { [string]: unknown }): { [string]: unknown }
@@ -155,6 +158,7 @@ local function saveSession(
         session.failures = 0
         if sent.committed then
             session.savedRevision = revision
+            session.forms = forms
             session.lastOutcome = "Saved"
             session.leaseStart = sentAt
         end
