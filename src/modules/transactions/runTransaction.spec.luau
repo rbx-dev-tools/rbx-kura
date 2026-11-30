@@ -1,0 +1,112 @@
+local SpecTypes = require("../../../bench/spec/SpecTypes")
+local StandinFormat = require("../../../bench/standin/StandinFormat")
+local TradeFormat = require("../../../bench/transactions/TradeFormat")
+local TransactionFormat = require("./TransactionFormat")
+local atWrite = require("../../../bench/transactions/atWrite")
+local balance = require("../../../bench/transactions/heldCoins")
+local decision = require("../../../bench/transactions/storedDecision")
+local holds = require("../../../bench/transactions/heldItem")
+local runOnTradeStage = require("../../../bench/transactions/runOnTradeStage")
+local start = require("../../../bench/transactions/startPair")
+local stored = require("../../../bench/transactions/storedPlayer")
+
+local PLAYERS, DECISIONS = StandinFormat.PLAYER_STORE, TradeFormat.DECISION_STORE
+local SELLER, BUYER = 1001, 1002
+
+return function(spec: SpecTypes.Spec)
+    spec.test(
+        "the result comes from the participants: a resolve that is not saved leaves it unresolved",
+        function(expect)
+            runOnTradeStage(8, function(stage)
+                local a = stage.node("A")
+                local item = start(stage, a)
+                -- Once the commit is written, the writes of the seller fail for a while.
+                atWrite(stage, "A", DECISIONS, 1, function()
+                    stage.world.faults.add({
+                        kind = "error",
+                        op = "UpdateAsync",
+                        server = "A",
+                        store = PLAYERS,
+                        key = "u1001",
+                        count = 2,
+                    })
+                end)
+                local trade = stage.trade(a, SELLER, BUYER, item, 30)
+                assert(trade ~= nil, "no trade")
+                local transactions = a.transactions
+                assert(transactions ~= nil, "no module")
+                stage.sleep(3)
+                expect.equal(trade.pending.await(), { ok = false, reason = "Unresolved" })
+                expect.equal(holds(a, BUYER, item), true, "both sides follow in memory at once")
+                expect.equal(holds(a, SELLER, item), false)
+                expect.equal(transactions.busy(SELLER, "bag"), true, "reserved until a saved write resolved it")
+                expect.truthy(decision(stage.world, trade.pending.id), "the key stays until the seller is resolved")
+                -- The next saves of the seller carry the resolution.
+                stage.sleep(25)
+                expect.equal(transactions.busy(SELLER, "bag"), false)
+                local answered: string? = nil
+                a.server.spawn(function()
+                    answered = transactions.outcome(trade.pending.id, { SELLER, BUYER })
+                end)
+                stage.sleep(2)
+                expect.equal(answered, "applied")
+                expect.equal(decision(stage.world, trade.pending.id), nil, "acknowledged on its own, then removed")
+                local _, sellerHas, sellerZone = stored(stage.world, SELLER, item)
+                expect.equal(sellerHas, false)
+                expect.equal(sellerZone.pending, nil)
+            end)
+        end
+    )
+
+    spec.test(
+        "a decision store that cannot be reached leaves the trade unresolved and reserved, then decided",
+        function(expect)
+            runOnTradeStage(9, function(stage)
+                local a = stage.node("A")
+                local item = start(stage, a)
+                local heal =
+                    stage.world.faults.add({ kind = "error", op = "UpdateAsync", server = "A", store = DECISIONS })
+                local trade = stage.trade(a, SELLER, BUYER, item, 30)
+                assert(trade ~= nil, "no trade")
+                local transactions = a.transactions
+                assert(transactions ~= nil, "no module")
+                stage.sleep(9)
+                expect.equal(trade.pending.status(), "unresolved")
+                expect.equal(transactions.busy(SELLER, "bag"), true)
+                expect.equal(holds(a, SELLER, item), true, "nothing is applied without a decision")
+                heal()
+                stage.sleep(12)
+                expect.equal(holds(a, BUYER, item), true, "the commit asked again was written")
+                expect.equal(balance(a, SELLER), 30)
+                expect.equal(transactions.busy(SELLER, "bag"), false)
+                expect.equal(trade.pending.status(), "unresolved", "a result settles once")
+                stage.sleep(3)
+                expect.equal(decision(stage.world, trade.pending.id), nil)
+            end)
+        end
+    )
+
+    spec.test("past the abort timeout a coordinator that could not decide asks for the abort", function(expect)
+        runOnTradeStage(10, function(stage)
+            local a = stage.node("A")
+            local item = start(stage, a)
+            local heal = stage.world.faults.add({ kind = "error", op = "UpdateAsync", server = "A", store = DECISIONS })
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            stage.sleep(TransactionFormat.ABORT_SECONDS + 5)
+            heal()
+            stage.sleep(20)
+            expect.equal(holds(a, SELLER, item), true)
+            expect.equal(balance(a, BUYER), 100)
+            local transactions = a.transactions
+            assert(transactions ~= nil, "no module")
+            expect.equal(transactions.busy(SELLER, "bag"), false)
+            local answered: string? = nil
+            a.server.spawn(function()
+                answered = transactions.outcome(trade.pending.id, { SELLER, BUYER })
+            end)
+            stage.sleep(2)
+            expect.equal(answered, "aborted")
+        end)
+    end)
+end

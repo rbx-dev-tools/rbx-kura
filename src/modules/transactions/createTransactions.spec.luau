@@ -1,0 +1,165 @@
+local SpecTypes = require("../../../bench/spec/SpecTypes")
+local StandinFormat = require("../../../bench/standin/StandinFormat")
+local TradeFormat = require("../../../bench/transactions/TradeFormat")
+local balance = require("../../../bench/transactions/heldCoins")
+local holds = require("../../../bench/transactions/heldItem")
+local runOnTradeStage = require("../../../bench/transactions/runOnTradeStage")
+local start = require("../../../bench/transactions/startPair")
+local stored = require("../../../bench/transactions/storedPlayer")
+
+local PLAYERS, DECISIONS = StandinFormat.PLAYER_STORE, TradeFormat.DECISION_STORE
+local SELLER, BUYER = 1001, 1002
+
+return function(spec: SpecTypes.Spec)
+    spec.test("a trade moves the item and the coins in both keys, and its decision key is removed", function(expect)
+        local item, id = "", ""
+        local world = runOnTradeStage(1, function(stage)
+            local a = stage.node("A")
+            item = start(stage, a)
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            id = trade.pending.id
+            expect.equal(trade.pending.status(), "pending")
+            stage.sleep(3)
+            expect.equal(trade.pending.status(), "done")
+            expect.equal(balance(a, SELLER), 30)
+            expect.equal(balance(a, BUYER), 70)
+            expect.equal(holds(a, SELLER, item), false)
+            expect.equal(holds(a, BUYER, item), true)
+            stage.sleep(2)
+        end)
+        local sellerCoins, sellerHas, sellerZone = stored(world, SELLER, item)
+        local buyerCoins, buyerHas, buyerZone = stored(world, BUYER, item)
+        expect.equal({ sellerCoins, buyerCoins }, { 30, 70 })
+        expect.equal({ sellerHas, buyerHas }, { false, true })
+        expect.equal(sellerZone.pending, nil)
+        expect.equal(sellerZone.resolved[id], { outcome = "applied", n = 1 })
+        expect.equal(buyerZone.resolved[id], { outcome = "applied", n = 1 })
+        expect.equal(world.backend.keys(DECISIONS), {}, "the decision key is removed")
+    end)
+
+    spec.test("until the decision the data is untouched and the slices are reserved", function(expect)
+        runOnTradeStage(2, function(stage)
+            local a = stage.node("A")
+            local item = start(stage, a)
+            local second = stage.mintItem(a, SELLER)
+            assert(second ~= nil, "no item")
+            local transactions = a.transactions
+            assert(transactions ~= nil, "no module")
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            expect.equal(holds(a, SELLER, item), true, "the current state stays in memory")
+            expect.equal(balance(a, BUYER), 100)
+            expect.equal(transactions.busy(SELLER, "bag"), true)
+            expect.equal(transactions.busy(SELLER, "mail"), false, "the other slices keep working")
+            expect.equal(transactions.busy(1003, nil), false)
+            local standin = a.base.standin
+            expect.equal(standin.apply(SELLER, "Bag.give", { id = second }).reason, "Busy")
+            expect.equal(standin.apply(BUYER, "Coins.giveGift", { id = "g", amount = 1 }).reason, "Busy")
+            expect.equal(standin.apply(BUYER, "Coins.mint", 5).ok, true, "a credit is not a value exit")
+            local other = stage.trade(a, SELLER, BUYER, second, 10)
+            assert(other ~= nil, "no trade")
+            expect.equal(other.pending.status(), "failed", "one transaction at a time per record")
+            expect.equal(other.pending.await(), { ok = false, reason = "Busy", detail = "player/u1001" })
+            stage.sleep(3)
+            expect.equal(trade.pending.status(), "done")
+            expect.equal(balance(a, BUYER), 75, "the credit made meanwhile is kept")
+            expect.equal(transactions.busy(SELLER, "bag"), false)
+            expect.equal(standin.apply(SELLER, "Bag.give", { id = second }).ok, true)
+        end)
+    end)
+
+    spec.test(
+        "a trade is refused at once, with nothing written, when a step or a record cannot take it",
+        function(expect)
+            local world = runOnTradeStage(3, function(stage)
+                local a = stage.node("A")
+                local item = start(stage, a)
+                local writes = #stage.world.history.events
+                local poor = stage.trade(a, SELLER, BUYER, item, 500)
+                local absent = stage.trade(a, SELLER, 1003, item, 5)
+                local wrong = stage.trade(a, BUYER, SELLER, item, 5)
+                assert(poor ~= nil and absent ~= nil and wrong ~= nil, "no trade")
+                expect.equal(poor.pending.result(), { ok = false, reason = "Refused", detail = "NotEnough" })
+                expect.equal(absent.pending.result(), { ok = false, reason = "NotLoaded", detail = "player/u1003" })
+                -- The seller is the first participant, and has no coins to pay with.
+                expect.equal(wrong.pending.result(), { ok = false, reason = "Refused", detail = "NotEnough" })
+                local transactions = a.transactions
+                assert(transactions ~= nil, "no module")
+                expect.equal(transactions.transact({}).result(), { ok = false, reason = "Invalid" })
+                expect.equal(transactions.busy(SELLER, nil), false, "nothing is reserved")
+                expect.equal(#stage.world.history.events, writes, "nothing was written")
+                stage.sleep(1)
+            end)
+            expect.equal(world.backend.keys(DECISIONS), {})
+        end
+    )
+
+    spec.test("a prepare that fails aborts the trade: nothing changes and both keys record it", function(expect)
+        local item, id = "", ""
+        local world = runOnTradeStage(4, function(stage)
+            local a = stage.node("A")
+            item = start(stage, a)
+            -- The second prepare, of the buyer, fails before it is written.
+            stage.world.faults.add({
+                kind = "error",
+                op = "UpdateAsync",
+                server = "A",
+                store = PLAYERS,
+                key = "u1002",
+                count = 1,
+            })
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            id = trade.pending.id
+            stage.sleep(4)
+            expect.equal(trade.pending.await(), { ok = false, reason = "Aborted", detail = "PrepareFailed" })
+            expect.equal(holds(a, SELLER, item), true)
+            expect.equal(balance(a, BUYER), 100)
+            local transactions = a.transactions
+            assert(transactions ~= nil, "no module")
+            expect.equal(transactions.busy(SELLER, "bag"), false, "the reservation ended")
+            stage.sleep(2)
+        end)
+        local sellerCoins, sellerHas, sellerZone = stored(world, SELLER, item)
+        local buyerCoins, buyerHas, buyerZone = stored(world, BUYER, item)
+        expect.equal({ sellerCoins, buyerCoins }, { 0, 100 })
+        expect.equal({ sellerHas, buyerHas }, { true, false })
+        expect.equal(sellerZone.pending, nil, "the prepare that landed was dropped")
+        expect.equal(sellerZone.resolved[id], { outcome = "aborted", n = 1 })
+        expect.equal(buyerZone.resolved[id], { outcome = "aborted", n = 1 }, "recorded where the prepare never landed")
+        expect.equal(world.backend.keys(DECISIONS), {}, "an abort is decided in the key, then removed")
+    end)
+
+    spec.test(
+        "a prepare that landed and raised is not trusted: the trade aborts and the prepare is dropped",
+        function(expect)
+            local item, id = "", ""
+            local world = runOnTradeStage(5, function(stage)
+                local a = stage.node("A")
+                item = start(stage, a)
+                stage.world.faults.add({
+                    kind = "committedError",
+                    op = "UpdateAsync",
+                    server = "A",
+                    store = PLAYERS,
+                    key = "u1001",
+                    count = 1,
+                })
+                local trade = stage.trade(a, SELLER, BUYER, item, 30)
+                assert(trade ~= nil, "no trade")
+                id = trade.pending.id
+                stage.sleep(4)
+                expect.equal(trade.pending.status(), "failed")
+                stage.sleep(2)
+            end)
+            local _, sellerHas, sellerZone = stored(world, SELLER, item)
+            local buyerCoins, _, buyerZone = stored(world, BUYER, item)
+            expect.equal(sellerHas, true)
+            expect.equal(buyerCoins, 100)
+            expect.equal(sellerZone.pending, nil)
+            expect.equal(sellerZone.resolved[id], { outcome = "aborted", n = 1 })
+            expect.equal(buyerZone.resolved[id], nil, "its prepare was never sent: nothing is written there")
+        end
+    )
+end
