@@ -40,12 +40,18 @@ export type Session = {
     userId: number?,
     -- "<jobId>#<n>": made before the first call of the load and never reused.
     sessionId: string,
+    -- What the game and the plug-ins name this session by. One table for the whole session.
+    handle: PlayerDataTypes.Session,
     epoch: number,
     state: State,
     -- Every declared slice by its key, as the game reads it.
     data: { [string]: unknown },
     -- Migrations the load ran, which the saves list in the record.
     migrations: { string },
+    -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the
+    -- load, then as the plug-ins replace them. A zone is replaced as a whole, never changed in
+    -- place, so a shallow copy of this table is the snapshot of a save.
+    zones: { [string]: unknown },
 
     -- The last revision sent, and the last one seen saved.
     revision: number,
@@ -101,6 +107,12 @@ export type Context = {
     sessions: { [string]: Session },
     -- The sessions a game can read, by id: from `loaded` to the end.
     held: { [Id]: Session },
+    -- The sessions that hold their record, by session id: from the acquisition to the end. This
+    -- is what a plug-in reaches through a handle.
+    acquired: { [string]: Session },
+    -- The plug-ins, in the order they registered, and who listens to the end of a session.
+    plugins: { PlayerDataTypes.Plugin },
+    endListeners: { (session: PlayerDataTypes.Session) -> () },
     -- Counts the loads of this server, for the session ids.
     loads: number,
     -- Set by the shutdown and never cleared: loads and value exits are refused (E4).

@@ -41,6 +41,8 @@ export type Seen = {
     holder: SessionTypes.Holder?,
     epoch: number,
     prepared: SliceTypes.Prepared?,
+    -- The zones of the record this session now holds: what the memory of its plug-ins starts as.
+    zones: { [string]: unknown }?,
 }
 
 local function refused(reason: string, detail: string?): Seen
@@ -76,7 +78,7 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
         if not fresh.ok then
             return nil, refused(fresh.reason or "Corrupt", fresh.detail)
         end
-        return created, { outcome = "Acquired", adopted = false, epoch = 1, prepared = fresh }
+        return created, { outcome = "Acquired", adopted = false, epoch = 1, prepared = fresh, zones = created.zones }
     end
     local record, problem = readRecord(value)
     if record == nil then
@@ -94,7 +96,9 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
     local owner = meta.owner
     local holderId = owner.sessionId
     if holderId == input.sessionId then
-        return nil, { outcome = "Acquired", adopted = true, epoch = owner.epoch, prepared = prepared }
+        local adopted: Seen =
+            { outcome = "Acquired", adopted = true, epoch = owner.epoch, prepared = prepared, zones = record.zones }
+        return nil, adopted
     end
     local observed = input.observed
     local still = holderId ~= nil
@@ -105,7 +109,9 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
     if holderId == nil or (input.due and still) then
         local mine: RecordTypes.Owner = { sessionId = input.sessionId, epoch = owner.epoch + 1, renewCount = 0 }
         local taken = with(record, mine, nil, input.written)
-        return taken, { outcome = "Acquired", adopted = false, epoch = mine.epoch, prepared = prepared }
+        local took: Seen =
+            { outcome = "Acquired", adopted = false, epoch = mine.epoch, prepared = prepared, zones = record.zones }
+        return taken, took
     end
 
     local holder: SessionTypes.Holder = { sessionId = holderId, epoch = owner.epoch, renewCount = owner.renewCount }

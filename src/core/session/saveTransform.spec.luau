@@ -18,6 +18,9 @@ local function input(revision: number, release: boolean): saveTransform.Input
         releaseRevisions = if release then { [revision] = true } else {},
         savedRevision = 0,
         written = WRITTEN,
+        mergeZones = function(zones: { [string]: unknown }): { [string]: unknown }
+            return zones
+        end,
     }
 end
 

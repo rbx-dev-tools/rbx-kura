@@ -24,6 +24,8 @@ export type Outcome = {
     deltas: { [string]: number },
     uniquesIn: { string },
     uniquesOut: { string },
+    -- The declared totals of the slice after the run. None when it was refused.
+    balances: { [string]: number },
 }
 
 return nil
