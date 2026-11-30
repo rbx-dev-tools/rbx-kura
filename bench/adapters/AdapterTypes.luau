@@ -50,6 +50,9 @@ export type Target = {
     world: string?,
 }
 
+-- Sends a transfer of `gameTransfers` from a session to another record (capability `transfers`).
+export type Send = (session: Session, target: Target, transfer: string, args: GameTypes.OperationArgs) -> boolean
+
 -- One operation the library applied, as its audit module reports it (requirements A4, I2).
 export type AuditEvent = {
     userId: number,
@@ -84,7 +87,7 @@ export type Library = {
     -- Optional capability `transfers`: sends a transfer of `gameTransfers` from a session to
     -- another record. True when it was accepted: the debit is then in the source, and the
     -- delivery is the library's business. False when it was refused: nothing changed.
-    send: ((session: Session, target: Target, transfer: string, args: GameTypes.OperationArgs) -> boolean)?,
+    send: Send?,
 }
 
 -- What the library last wrote, when it records it in the key (requirement E1).

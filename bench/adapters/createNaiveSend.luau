@@ -15,19 +15,12 @@ local readGameData = require("../game/readGameData")
 
 local ATTEMPTS = 3
 
-type Send = (
-    session: AdapterTypes.Session,
-    target: AdapterTypes.Target,
-    transfer: string,
-    args: GameTypes.OperationArgs
-) -> boolean
-
 local function createNaiveSend(
     server: WorldTypes.Server,
     profileStore: string,
     held: { [AdapterTypes.Session]: NaiveTypes.Held },
     byUser: { [number]: NaiveTypes.Held }
-): Send
+): AdapterTypes.Send
     local function credit(
         store: string,
         key: string,

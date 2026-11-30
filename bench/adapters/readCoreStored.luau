@@ -1,11 +1,13 @@
 -- What a stored value of the core means to the invariant checker: the game's slice as its data, the
 -- job id of `owner.sessionId` as the holder, the epoch, the last session (its revision as text),
--- and what the checks of the schema read. A slice the test game does not declare is a slice of the
--- record other than the game's, or a field of the game's slice the game does not know.
+-- the transfers waiting in its zones (in transit), and what the checks of the schema read. A slice
+-- the test game does not declare is a slice of the record other than the game's, or a field of the
+-- game's slice the game does not know.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local inspectGameData = require("../game/inspectGameData")
 local parseSessionId = require("../../src/core/naming/parseSessionId")
+local readCoreTransit = require("./readCoreTransit")
 local readGameData = require("../game/readGameData")
 local readRecord = require("../../src/core/record/readRecord")
 
@@ -33,6 +35,7 @@ local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
         holder = holder,
         epoch = owner.epoch,
         lastSession = if last then { session = last.session, revision = tostring(last.revision) } else nil,
+        inTransit = readCoreTransit(record.zones),
         migrations = inspection.migrations,
         unknown = unknown,
         corrupt = inspection.corrupt,

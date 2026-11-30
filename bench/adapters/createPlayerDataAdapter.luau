@@ -14,10 +14,13 @@
 -- `PurchaseGranted` only once that write is `Saved`.
 --
 -- The slice carries the validation and the migrations of the build (`declareCoreSlice`), so the
--- core refuses a record it cannot take inside the load (capability `schema`). Not mapped yet (the
--- modules are wired into the core apart, design 12): no other capability, so the test game changes
--- two profiles by hand for a gift or a deposit and has no tools, and the data version of the build
--- does not reach the naming context.
+-- core refuses a record it cannot take inside the load (capability `schema`). Gifts and chest
+-- deposits go through `inbox.send` of the transfers module (`createCoreSend`, capability
+-- `transfers`): the debit and its outbox entry in one write, the credit delivered once. The chests
+-- are world records of the core, read by `readCoreWorld`; no server holds one, so a deposit waits
+-- in the inbox of its chest, in transit. Not mapped yet (design 12): transactions, so a trade is
+-- still four changes by hand; the audit, the tools, the limits, and the data version of the build
+-- in the naming context.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local GameTypes = require("../game/GameTypes")
@@ -28,6 +31,7 @@ local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
 local createBenchServices = require("./createBenchServices")
+local createCoreSend = require("./createCoreSend")
 local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
 local declareCoreOperations = require("./declareCoreOperations")
@@ -35,6 +39,7 @@ local declareCoreSlice = require("./declareCoreSlice")
 local nameRecord = require("../../src/core/naming/nameRecord")
 local parseName = require("../../src/core/naming/parseName")
 local readCoreStored = require("./readCoreStored")
+local readCoreWorld = require("./readCoreWorld")
 local tamperCoreRecord = require("./tamperCoreRecord")
 
 -- One loaded profile, as the adapter follows it.
@@ -75,6 +80,11 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
         receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
             local grant = grants[receipt.PurchaseId]
             return grant ~= nil and grant()
+        end)
+        -- The transfers module of the library (design 11.3): gifts and chest deposits.
+        local send = createCoreSend(playerData, operations, function(session: AdapterTypes.Session): number?
+            local held = bySession[session]
+            return if held ~= nil and current[held.userId] == held then held.userId else nil
         end)
 
         local function heldOf(id: PlayerDataTypes.Id): Held?
@@ -206,12 +216,12 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
             return answer
         end
 
-        return { load = load, processReceipt = processReceipt }
+        return { load = load, processReceipt = processReceipt, send = send }
     end
 
     return {
         name = "rbx-playerdata core (session mode)",
-        capabilities = { schema = true },
+        capabilities = { schema = true, transfers = true },
         store = store,
         keyOf = function(userId: number): string
             return nameRecord(naming, userId, false).key
@@ -223,7 +233,7 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
         locksInKey = true,
         readStored = readCoreStored,
         tamper = tamperCoreRecord,
-        world = nil,
+        world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
         tools = {},
         boot = boot,
     }

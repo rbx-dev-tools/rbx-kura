@@ -1,12 +1,13 @@
 -- Declares every operation of `gameOperations` as a named operation of the core, on the game's
 -- slice, under the same name. The operations of the test game change a table in place; the core
 -- keeps immutable values, so each runs on a copy that the core adopts when the operation agrees.
+local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameTypes = require("../game/GameTypes")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local gameOperations = require("../game/gameOperations")
 local readGameData = require("../game/readGameData")
 
-export type CoreOperations = { [string]: PlayerDataTypes.Operation<GameTypes.OperationArgs, boolean> }
+type CoreOperations = CoreAdapterTypes.CoreOperations
 
 local function declareCoreOperations(
     playerData: PlayerDataTypes.PlayerData,
