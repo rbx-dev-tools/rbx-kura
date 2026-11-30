@@ -38,6 +38,9 @@ export type Core = {
     warnings: { string },
     slice: (definition: SliceDefinition) -> (),
     operation: (definition: OperationDefinition) -> PlayerDataTypes.Operation<unknown, unknown>,
+    -- A `beforeSave` collector of a declared slice: what it returns replaces the slice, nil
+    -- changes nothing.
+    collect: (slice: string, collect: (id: PlayerDataTypes.Id, data: unknown) -> unknown) -> (),
     -- Loads a record and takes its session. Yields. Nil when the load failed.
     load: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Session?,
     -- The same as a tool does it (`PlayerDataTypes.LoadMode`, "quiet"): no holder is asked for

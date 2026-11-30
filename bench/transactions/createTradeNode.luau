@@ -17,6 +17,11 @@ local function adopt(_: unknown, args: unknown): (unknown, unknown)
     return args, nil
 end
 
+-- A collector with nothing to flush.
+local function keep(_: PlayerDataTypes.Id, _: unknown): unknown
+    return nil
+end
+
 local function createTradeNode(
     world: WorldTypes.World,
     name: string,
@@ -28,6 +33,11 @@ local function createTradeNode(
     local decisions = createDecisionStore(base.server, world)
     core.operation({ name = "Coins.adopt", slice = "coins", run = adopt })
     core.operation({ name = "Bag.adopt", slice = "bag", run = adopt })
+    -- A game keeps collectors on the slices it trades (ammunition on an instance, a counter not
+    -- flushed yet). These change nothing; they are there so that every scenario runs with what a
+    -- collector brings: a save that skips a reserved slice, a release that waits for one.
+    core.collect("coins", keep)
+    core.collect("bag", keep)
 
     -- What a spec puts on the server beside the module: a switch, a read-only mode.
     local allow, exitBlocked = options and options.allow, options and options.exitBlocked

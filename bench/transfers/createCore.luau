@@ -89,6 +89,13 @@ local function createCore(
             end
             return if result.ok then result.value else nil
         end,
+        collect = function(slice: string, collect: (id: Id, data: unknown) -> unknown)
+            local handle = slices[slice]
+            if handle == nil then
+                error(`the collector names the slice "{slice}", which is not declared`, 0)
+            end
+            playerData.beforeSave(handle, collect)
+        end,
         loadQuiet = function(id: Id): (Session?, string?)
             local result = playerData.loadAsync(id, nil, "quiet")
             if result.ok then
