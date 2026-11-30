@@ -1,0 +1,49 @@
+-- Types of the data store conformance suite: the behaviour the fake claims to share with Roblox's
+-- real data stores, written as cases that can run against either.
+--
+-- A case is a plain function over the data store port and this harness. It uses no Lune API and no
+-- Roblox API: everything it needs from the runtime (starting a thread, waiting, the service time)
+-- comes through the harness, and what only a fake can do (inject a fault, shrink a limit) is an
+-- optional capability that the real backend does not provide.
+local DataStoreTypes = require("../fakes/DataStoreTypes")
+local SpecTypes = require("../spec/SpecTypes")
+
+export type Capability = "faults" | "limits"
+
+export type FaultControl = {
+    -- The next call of `op` on `key` fails once: "before" fails it without writing, "after" lets
+    -- the write land and then fails the call.
+    failNext: (op: string, key: string, when: DataStoreTypes.FailWhen) -> (),
+}
+
+export type Harness = {
+    -- A handle on the test store for an independent caller. On the fake, each caller name is its
+    -- own server; on the real service, every caller is the one server running the suite.
+    store: (caller: string) -> DataStoreTypes.DataStore,
+    -- A key that no other case and no earlier run uses.
+    key: (name: string) -> string,
+    -- Starts `fn` at once in its own thread (Roblox: `task.spawn`).
+    spawn: (fn: () -> ()) -> (),
+    -- Waits (Roblox: `task.wait`). On the fake, the time is virtual and costs nothing.
+    wait: (seconds: number) -> (),
+    -- Milliseconds since the Unix epoch, as close to the service clock as the runtime can tell.
+    serviceMs: () -> number,
+    -- Every version the key still has, oldest first (Roblox: `ListVersionsAsync` and
+    -- `GetVersionAsync`, paged by the harness).
+    versions: (key: string) -> { DataStoreTypes.VersionInfo },
+    -- Only on a fake.
+    faults: FaultControl?,
+    -- Only when the harness runs with limits small enough to reach: what they are.
+    limits: DataStoreTypes.Limits?,
+}
+
+export type Case = {
+    name: string,
+    -- Capabilities the case cannot run without.
+    needs: { Capability },
+    -- True when the case waits a long real time on the real service (an hour boundary, a minute).
+    slow: boolean,
+    run: (harness: Harness, expect: SpecTypes.Expect) -> (),
+}
+
+return nil

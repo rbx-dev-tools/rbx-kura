@@ -1,0 +1,125 @@
+-- The data store port: the calls of Roblox's GlobalDataStore that the bench and the libraries use,
+-- with the same names, arguments and results. The fake implements it; a thin wrapper over a real
+-- GlobalDataStore satisfies it too, which is what lets the conformance suite run on both.
+
+export type KeyInfo = {
+    -- The version the key holds.
+    Version: string,
+    -- Milliseconds since the Unix epoch, on the service clock.
+    CreatedTime: number,
+    UpdatedTime: number,
+    GetUserIds: (self: KeyInfo) -> { number },
+    GetMetadata: (self: KeyInfo) -> { [string]: unknown },
+}
+
+-- Returns the new value, or nil to cancel the write. It must not yield.
+export type Transform = (value: unknown, info: KeyInfo?) -> (unknown, { number }?, { [string]: unknown }?)
+
+export type DataStore = {
+    GetAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),
+    SetAsync: (self: DataStore, key: string, value: unknown, userIds: { number }?) -> string,
+    UpdateAsync: (self: DataStore, key: string, transform: Transform) -> (unknown, KeyInfo?),
+    RemoveAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),
+}
+
+-- One stored version of a key: the current one, or an hourly backup.
+export type VersionInfo = {
+    version: string,
+    createdMs: number,
+    value: unknown,
+}
+
+-- A committed write, as the service saw it.
+export type Commit = {
+    store: string,
+    key: string,
+    writer: string,
+    op: string,
+    -- A private copy of what the key holds after the write; nil after a removal.
+    value: unknown,
+}
+
+-- The service side: one atomic operation per call, no latency, no budget.
+export type Backend = {
+    -- A copy of the value, its key info, and a counter that changes on every write to the key.
+    read: (store: string, key: string) -> (unknown, KeyInfo?, number),
+    -- Throws on a value too large or on a key written faster than the throughput limit.
+    write: (store: string, key: string, value: unknown, userIds: { number }?, writer: string, op: string) -> KeyInfo,
+    remove: (store: string, key: string, writer: string) -> (unknown, KeyInfo?),
+    writeCount: (store: string, key: string) -> number,
+    versions: (store: string, key: string) -> { VersionInfo },
+    -- The keys of a store that hold a value, sorted.
+    keys: (store: string) -> { string },
+}
+
+export type Limits = {
+    experienceBase: number,
+    experienceReadPerPlayer: number,
+    experienceWritePerPlayer: number,
+    serverBase: number,
+    serverPerPlayer: number,
+    queueLength: number,
+    keyBytesPerMinute: number,
+    valueBytes: number,
+}
+
+export type TokenBucket = {
+    available: () -> number,
+    take: (count: number) -> boolean,
+    -- Seconds until `count` tokens are there; 0 when they already are.
+    secondsUntil: (count: number) -> number,
+}
+
+-- What a call draws from the budgets: UpdateAsync draws a read and a write.
+export type Cost = { read: boolean, write: boolean }
+
+export type ExperienceBudget = {
+    -- Takes what the call costs, or takes nothing and names the budget that is exhausted.
+    take: (cost: Cost) -> string?,
+    availableReads: () -> number,
+    availableWrites: () -> number,
+}
+
+export type ServerBudget = {
+    -- Takes what the call costs, waiting in the queue of `op` while the server is over its rate.
+    -- Throws at once when that queue is full.
+    acquire: (op: string, cost: Cost) -> (),
+    queued: (op: string) -> number,
+}
+
+export type FailWhen = "before" | "after"
+
+export type FaultKind = "error" | "committedError" | "delay"
+
+-- An injected failure. Every field that is set must match for the rule to apply.
+export type FaultRule = {
+    kind: FaultKind,
+    op: string?,
+    server: string?,
+    store: string?,
+    key: string?,
+    -- Probability that a matching call is hit; 1 when absent.
+    chance: number?,
+    -- How many calls the rule hits before it removes itself; unlimited when absent.
+    count: number?,
+    -- Extra seconds, for a delay.
+    seconds: number?,
+    message: string?,
+}
+
+export type Latency = { min: number, max: number }
+
+export type Faults = {
+    -- Round trip of one request, drawn per call.
+    latency: Latency,
+    -- Adds a rule and returns the function that removes it.
+    add: (rule: FaultRule) -> () -> (),
+    match: (kind: FaultKind, op: string, server: string, store: string, key: string) -> FaultRule?,
+    sampleLatency: () -> number,
+    -- The next call of `op` on `key` (in any store, from any server) fails once: "before" fails it
+    -- without writing, "after" lets the write land and then fails the call. This is the form a
+    -- game test can use without knowing the rules above.
+    failNext: (op: string, key: string, when: FailWhen) -> (),
+}
+
+return nil
