@@ -10,6 +10,7 @@ local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local acquireRecord = require("./acquireRecord")
 local announceExits = require("./announceExits")
+local attempt = require("../../libraries/attempt")
 local createLane = require("../../libraries/createLane")
 local createSession = require("./createSession")
 local deepFreeze = require("../../libraries/deepFreeze")
@@ -106,6 +107,12 @@ local function loadSession(
             context.raise(tostring(cleanup))
         elseif cleanup ~= nil and session.state ~= "Ended" then
             table.insert(session.cleanups, cleanup)
+        elseif cleanup ~= nil then
+            -- The session ended while it was being bound: its cleanup runs now.
+            local problem = attempt(cleanup)
+            if problem ~= nil then
+                context.raise(problem)
+            end
         end
     end
     return session, nil
