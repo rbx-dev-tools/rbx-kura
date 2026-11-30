@@ -99,11 +99,13 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
 
     function self.SetAsync(_: DataStoreTypes.DataStore, key: string, value: unknown, userIds: { number }?): string
         checkStorable(value)
+        -- Serialised at the call: later changes to the caller's table do not reach the service.
+        local sent = deepCopy(value)
         admit("SetAsync", key, WRITE)
         local half = faults.sampleLatency() / 2
         travelOut("SetAsync", key, half)
         local info = atService(half, function(): DataStoreTypes.KeyInfo
-            return backend.write(store, key, value, userIds, server, "SetAsync")
+            return backend.write(store, key, sent, userIds, server, "SetAsync")
         end)
         travelBack("SetAsync", key, half, true)
         return info.Version
@@ -129,13 +131,16 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
                 return nil, nil
             end
             checkStorable(result)
+            -- The value is serialised when the transform returns: what the caller does to its
+            -- tables while the request travels does not reach the service.
+            local sent = deepCopy(result)
             scheduler.sleep(half, SimFormat.SERVICE_OWNER)
             if backend.writeCount(store, key) == writes then
                 local written = atService(half, function(): DataStoreTypes.KeyInfo
-                    return backend.write(store, key, result, userIds, server, "UpdateAsync")
+                    return backend.write(store, key, sent, userIds, server, "UpdateAsync")
                 end)
                 travelBack("UpdateAsync", key, half, true)
-                return deepCopy(result), written
+                return sent, written
             end
         end
     end

@@ -7,7 +7,17 @@ local DataStoreFormat = require("./DataStoreFormat")
 local DataStoreTypes = require("./DataStoreTypes")
 local SimTypes = require("../sim/SimTypes")
 
-local function createFaults(random: SimTypes.Prng, latencyRandom: SimTypes.Prng): DataStoreTypes.Faults
+local function createFaults(
+    random: SimTypes.Prng,
+    latencyRandom: SimTypes.Prng,
+    onHit: ((
+        kind: DataStoreTypes.FaultKind,
+        op: string,
+        server: string,
+        store: string,
+        key: string
+    ) -> ())?
+): DataStoreTypes.Faults
     local rules: { DataStoreTypes.FaultRule } = {}
     local faults = {
         latency = { min = DataStoreFormat.LATENCY.min, max = DataStoreFormat.LATENCY.max },
@@ -46,6 +56,9 @@ local function createFaults(random: SimTypes.Prng, latencyRandom: SimTypes.Prng)
                     if rule.count <= 0 then
                         drop(rule)
                     end
+                end
+                if onHit then
+                    onHit(kind, op, server, store, key)
                 end
                 return rule
             end

@@ -31,6 +31,7 @@ local function createWorld(seed: number, options: WorldTypes.WorldOptions?): Wor
         return total
     end
 
+    local observers: { (commit: DataStoreTypes.Commit) -> () } = {}
     local backend = createBackend(scheduler, limits, function(commit: DataStoreTypes.Commit)
         history.record({
             kind = "commit",
@@ -40,8 +41,19 @@ local function createWorld(seed: number, options: WorldTypes.WorldOptions?): Wor
             detail = commit.op,
             value = commit.value,
         })
+        for _, observer in table.clone(observers) do
+            observer(commit)
+        end
     end)
-    local faults = createFaults(createPrng(seed, SimFormat.STREAM_FAULTS), createPrng(seed, SimFormat.STREAM_LATENCY))
+    local faults = createFaults(
+        createPrng(seed, SimFormat.STREAM_FAULTS),
+        createPrng(seed, SimFormat.STREAM_LATENCY),
+        function(kind, op, server, store, key)
+            if kind ~= "delay" then
+                history.record({ kind = "fault", server = server, store = store, key = key, id = op, detail = kind })
+            end
+        end
+    )
     local messaging = createMessagingBus(scheduler, createPrng(seed, SimFormat.STREAM_MESSAGING), history)
     local parts: createServer.Parts = {
         scheduler = scheduler,
@@ -84,6 +96,15 @@ local function createWorld(seed: number, options: WorldTypes.WorldOptions?): Wor
         nextId = function(prefix: string): string
             idCount += 1
             return `{prefix}{idCount}`
+        end,
+        watchCommits = function(observer: (commit: DataStoreTypes.Commit) -> ()): () -> ()
+            table.insert(observers, observer)
+            return function()
+                local index = table.find(observers, observer)
+                if index then
+                    table.remove(observers, index)
+                end
+            end
         end,
         playerCount = playerCount,
     }

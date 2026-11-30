@@ -86,6 +86,10 @@ export type World = {
     sleep: (seconds: number) -> (),
     -- A unique id, never reused in the run.
     nextId: (prefix: string) -> string,
+    -- Calls `observer` at each committed write, on the service, at the instant of the commit. The
+    -- observer must not yield; it may start threads, crash a server or add a fault. Returns the
+    -- function that stops it.
+    watchCommits: (observer: (commit: DataStoreTypes.Commit) -> ()) -> () -> (),
     -- Players connected to the experience, for its budget.
     playerCount: () -> number,
 }
