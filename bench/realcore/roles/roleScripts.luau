@@ -25,9 +25,9 @@ local roleScripts: { [string]: { CoreRunTypes.RoleScript } } = {
         { scenario = CoreRunFormat.TASK_END, needs = 10, run = taskEndHolder },
     },
     B = {
-        { scenario = "handoff", needs = 20, run = handoffTaker },
-        { scenario = "releaseRequest", needs = 45, run = requestTaker },
-        { scenario = "erroredSave", needs = 25, run = erroredTaker },
+        { scenario = "handoff", needs = 26, run = handoffTaker },
+        { scenario = "releaseRequest", needs = 48, run = requestTaker },
+        { scenario = "erroredSave", needs = 28, run = erroredTaker },
         { scenario = "crashTakeover", needs = 100, run = crashTaker },
         { scenario = CoreRunFormat.TASK_END, needs = 50, run = taskEndWatcher },
     },

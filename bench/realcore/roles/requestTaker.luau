@@ -16,6 +16,7 @@ local function requestTaker(stage: CoreRunTypes.Stage)
     stage.snapshot(SCENARIO, "taken", player)
     if held ~= nil then
         stage.add(player, 0, stage.role)
+        stage.wait(CoreRunFormat.TAKER_HOLD_SECONDS)
         stage.release(SCENARIO, held)
         stage.snapshot(SCENARIO, "released", player)
     end

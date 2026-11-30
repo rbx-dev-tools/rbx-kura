@@ -1,6 +1,7 @@
 -- Types of the slices as the core keeps them: a declaration with its types erased, so one registry
 -- holds the slices of every feature. The typed handle a game uses is `PlayerDataTypes.Slice<T>`.
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local RecordTypes = require("../record/RecordTypes")
 
 -- A slice declaration as the registry receives it: `PlayerDataTypes.SliceDefinition<T>` with T
 -- erased.
@@ -37,8 +38,8 @@ export type Registry = {
 }
 
 -- Why a load refuses a record it read: written by a newer format, a migration that threw, or a
--- value that is not what the slice declares.
-export type LoadRefusal = "NewerData" | "MigrationFailed" | "Corrupt"
+-- value that is not what the slice declares: the problems of a record, and one of the slices.
+export type LoadRefusal = RecordTypes.Problem | "MigrationFailed"
 
 -- What `prepareLoad` makes of a record: the data a session will hold, or a refusal.
 export type Prepared = {

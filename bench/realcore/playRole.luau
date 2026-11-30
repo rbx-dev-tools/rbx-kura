@@ -43,7 +43,8 @@ local function playRole(engine: CoreRunTypes.Engine, options: CoreRunTypes.Optio
         local ok = xpcall(function()
             script.run(stage)
         end, function(raised: unknown)
-            problem = string.sub(tostring(raised), 1, CoreRunFormat.MESSAGE_LENGTH)
+            -- The trace is taken in the handler, while the stack of the error is still there.
+            problem = string.sub(debug.traceback(tostring(raised), 2), 1, CoreRunFormat.MESSAGE_LENGTH)
         end)
         stage.emit(script.scenario, "end", { ok = ok, problem = problem })
     end
