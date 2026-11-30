@@ -5,7 +5,7 @@ local GameFormat = require("../game/GameFormat")
 local GameTypes = require("../game/GameTypes")
 local InvariantTypes = require("./InvariantTypes")
 local ScenarioTypes = require("../scenarios/ScenarioTypes")
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 local readGameData = require("../game/readGameData")
 local stableEncode = require("../fakes/stableEncode")
 

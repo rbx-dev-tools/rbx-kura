@@ -396,7 +396,8 @@ Roblox, and it only does so with a key given in the environment.
 ### How it works
 
 1. `rojo build conformance.project.json` builds a small place: `bench/conformance`, `bench/fakes`
-   and `bench/spec` under `ServerStorage.bench`, specs left out. The cases are the files the Lune
+   and `bench/spec` under `ServerStorage.bench`, and `src/libraries` (which the fakes share with
+   the library) under `ServerStorage.src`, specs left out. The cases are the files the Lune
    spec runs, unchanged; their relative requires resolve in the place as they do on disk.
 2. The place is saved as a new version of a private test place (Open Cloud place publishing, with
    `versionType=Saved`: nothing is published).

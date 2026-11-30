@@ -1,7 +1,7 @@
 -- A deep copy of a storable value. Values cross the data store boundary by copy, as they cross a
 -- serialisation in Roblox: neither side can change what the other holds. A buffer is a mutable
 -- reference, so it is copied too.
-local asTable = require("./asTable")
+local asTable = require("../../src/libraries/asTable")
 
 local function deepCopy(value: unknown): unknown
     if type(value) == "buffer" then

@@ -10,7 +10,7 @@
 -- the rule that chooses the form, and a limit on the JSON length that refuses from 4 MiB exactly.
 local ConformanceTypes = require("../ConformanceTypes")
 local DataStoreFormat = require("../../fakes/DataStoreFormat")
-local asTable = require("../../fakes/asTable")
+local asTable = require("../../../src/libraries/asTable")
 local describeForms = require("../buffers/describeForms")
 local makeContent = require("../buffers/makeContent")
 local probeLimit = require("../buffers/probeLimit")

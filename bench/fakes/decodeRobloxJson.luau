@@ -1,7 +1,7 @@
 -- HttpService:JSONDecode as the fakes emulate it in Lune: JSON text to a value, every object that
 -- HttpService:JSONEncode wrote for a buffer turned back into that buffer, from `base64` or from the
 -- zstd frame in `zbase64`.
-local asTable = require("./asTable")
+local asTable = require("../../src/libraries/asTable")
 local decodeBase64 = require("./decodeBase64")
 local serde = require("@lune/serde")
 

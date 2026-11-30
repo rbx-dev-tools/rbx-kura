@@ -1,7 +1,7 @@
 -- Narrows a stored value of unknown shape to the data of the test game, or nil when it is not one.
 -- Fields a library dropped or never wrote read as empty, so a half-written profile still checks.
 local GameTypes = require("./GameTypes")
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 
 local function numbers(value: unknown): { [string]: number }
     local result: { [string]: number } = {}

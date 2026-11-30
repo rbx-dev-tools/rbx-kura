@@ -10,7 +10,7 @@
 -- A buffer is written as the service writes it: an object around its bytes in base64, so its
 -- length is its stored size and two buffers are equal when their bytes are.
 local DataStoreFormat = require("./DataStoreFormat")
-local asTable = require("./asTable")
+local asTable = require("../../src/libraries/asTable")
 local encodeBase64 = require("./encodeBase64")
 
 local write: (value: unknown, out: { string }, open: { [unknown]: boolean }) -> ()

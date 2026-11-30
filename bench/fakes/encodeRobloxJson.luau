@@ -3,7 +3,7 @@
 -- is the size the fake data store counts against the limit of a value. Keys come in no set order,
 -- as in Roblox; the length does not depend on it.
 local DataStoreFormat = require("./DataStoreFormat")
-local asTable = require("./asTable")
+local asTable = require("../../src/libraries/asTable")
 local compressZstd = require("./compressZstd")
 local encodeBufferJson = require("./encodeBufferJson")
 local serde = require("@lune/serde")
