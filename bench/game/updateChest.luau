@@ -4,7 +4,7 @@
 local GameContextTypes = require("./GameContextTypes")
 local GameFormat = require("./GameFormat")
 local GameTypes = require("./GameTypes")
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 local readGameData = require("./readGameData")
 
 local function updateChest(context: GameContextTypes.Context, change: (chest: GameTypes.ChestData) -> ()): boolean

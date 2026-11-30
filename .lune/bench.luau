@@ -2,12 +2,14 @@
 --
 --   lune run bench -- list
 --   lune run bench -- replay <scenario> <seed> [--adapter <name>]
---   lune run bench -- sweep [--seeds <count>] [--adapter <name>] [--scenario <name>]
+--   lune run bench -- sweep [--seeds <count>] [--adapter <name>] [--scenario <name>] [--cache off]
 --
 -- `replay` runs one scenario for one seed, prints the violations and the measures, and writes the
 -- whole history to `bench-out/`. `sweep` runs the seeds 1 to <count> (20 by default) of every
 -- scenario, or of the one given, prints the summary and writes it to `bench-out/`. The adapters
--- are `profilestore` (the default), `profilestore-60` and `naive`. Exits with 1 on a breach.
+-- are `profilestore` (the default), `profilestore-60`, `naive`, `naive-transact` and
+-- `naive-modules`. `--cache off` runs without the read cache of the servers, to tell what the cache
+-- changes; its files are named `-nocache`. Exits with 1 on a breach.
 local adapterFactories = require("../bench/adapters/adapterFactories")
 local checkHistory = require("../bench/invariants/checkHistory")
 local formatHistory = require("../bench/scenarios/formatHistory")
@@ -58,6 +60,8 @@ if factory == nil then
     fail(`no adapter named {adapterName}; the adapters are: {table.concat(sortedKeys(adapterFactories), ", ")}`)
 end
 local command = positional[1]
+local cacheOff = options.cache == "off"
+local suffix = if cacheOff then "-nocache" else ""
 
 if command == "list" then
     for _, scenario in scenarios do
@@ -68,13 +72,13 @@ elseif command == "replay" then
     if positional[2] == nil or seed == nil then
         fail("usage: lune run bench -- replay <scenario> <seed> [--adapter <name>]")
     else
-        local result = runScenario(scenarioNamed(positional[2]), factory(), seed)
+        local result = runScenario(scenarioNamed(positional[2]), factory(), seed, { cacheOff = cacheOff })
         if not result.applicable then
-            stdio.write(`{result.scenario}: not applicable, {result.adapter.name} has no transaction across keys\n`)
+            stdio.write(`{result.scenario}: not applicable, {result.adapter.name} has no {result.missing or "?"}\n`)
             process.exit(0)
         end
         local report = checkHistory(result)
-        local path = `{OUT}/{adapterName}-{result.scenario}-{seed}.history.txt`
+        local path = `{OUT}/{adapterName}{suffix}-{result.scenario}-{seed}.history.txt`
         fs.writeDir(OUT)
         fs.writeFile(path, formatHistory(result))
         stdio.write(`{result.scenario}, {result.adapter.name}, seed {seed}: `)
@@ -112,7 +116,7 @@ elseif command == "sweep" then
     for _, scenario in scenarios do
         if options.scenario == nil or options.scenario == scenario.name then
             local started = os.clock()
-            local summary = sweepScenario(scenario, adapter, 1, seeds)
+            local summary = sweepScenario(scenario, adapter, 1, seeds, { cacheOff = cacheOff })
             table.insert(summaries, summary)
             breached = breached or next(summary.violations) ~= nil
             stdio.write(
@@ -121,8 +125,9 @@ elseif command == "sweep" then
             )
         end
     end
-    local text = `Adapter: {adapter.name}. Seeds 1 to {seeds} of each scenario.\n\n{formatSweep(summaries)}`
-    local path = `{OUT}/sweep-{adapterName}.md`
+    local cache = if cacheOff then " Read cache off." else ""
+    local text = `Adapter: {adapter.name}. Seeds 1 to {seeds} of each scenario.{cache}\n\n{formatSweep(summaries)}`
+    local path = `{OUT}/sweep-{adapterName}{suffix}.md`
     fs.writeDir(OUT)
     fs.writeFile(path, text)
     stdio.write(`\n{text}\nwritten to {path}\n`)

@@ -1,0 +1,45 @@
+-- What a stored value of the core means to the invariant checker: the game's slice as its data, the
+-- job id of `owner.sessionId` as the holder, the epoch, the last session (its revision as text),
+-- the transfers waiting in its zones (in transit), and what the checks of the schema read. A slice
+-- the test game does not declare is a slice of the record other than the game's, or a field of the
+-- game's slice the game does not know.
+local AdapterTypes = require("./AdapterTypes")
+local CoreAdapterFormat = require("./CoreAdapterFormat")
+local inspectGameData = require("../game/inspectGameData")
+local parseSessionId = require("../../src/core/naming/parseSessionId")
+local readCoreTransit = require("./readCoreTransit")
+local readGameData = require("../game/readGameData")
+local readRecord = require("../../src/core/record/readRecord")
+
+local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
+    local record = readRecord(value)
+    if record == nil then
+        return {}
+    end
+    local owner, last = record.meta.owner, record.meta.lastSession
+    local holder: string? = nil
+    if owner.sessionId ~= nil then
+        holder = parseSessionId(owner.sessionId)
+    end
+    local stored = record.data[CoreAdapterFormat.SLICE_KEY]
+    local inspection = inspectGameData(stored)
+    local unknown = table.clone(inspection.unknown)
+    for key in record.data do
+        if key ~= CoreAdapterFormat.SLICE_KEY then
+            table.insert(unknown, key)
+        end
+    end
+    table.sort(unknown)
+    return {
+        data = if stored ~= nil then readGameData(stored) else nil,
+        holder = holder,
+        epoch = owner.epoch,
+        lastSession = if last then { session = last.session, revision = tostring(last.revision) } else nil,
+        inTransit = readCoreTransit(record.zones),
+        migrations = inspection.migrations,
+        unknown = unknown,
+        corrupt = inspection.corrupt,
+    }
+end
+
+return readCoreStored

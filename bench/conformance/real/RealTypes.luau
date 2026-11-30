@@ -14,6 +14,8 @@ export type Engine = {
     getDataStore: (name: string) -> DataStoreTypes.DataStore,
     -- `GetAsync` with `DataStoreGetOptions.UseCache = false`.
     getUncached: (name: string, key: string) -> (unknown, DataStoreTypes.KeyInfo?),
+    -- A `DataStoreGetOptions` with that `UseCache`.
+    createGetOptions: (useCache: boolean) -> DataStoreTypes.GetOptions,
     -- A `DataStoreSetOptions` holding the metadata.
     createSetOptions: (metadata: { [string]: unknown }) -> DataStoreTypes.SetOptions,
     -- Every page of `ListVersionsAsync`, oldest first.

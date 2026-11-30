@@ -1,0 +1,94 @@
+-- Constants of the run of the core on real servers (docs/bench.md, "The core on real servers"),
+-- shared by the tasks and by the runner that judges what they sent.
+
+-- The record each scenario plays on. Made-up user ids of the right shape: no player is involved.
+local PLAYERS: { [string]: number } = {
+    handoff = 1234567890,
+    releaseRequest = 1234567891,
+    erroredSave = 1234567892,
+    leaseUnconfirmed = 1234567893,
+    crashTakeover = 1234567894,
+    taskEnd = 1234567895,
+}
+table.freeze(PLAYERS)
+
+-- The role whose mark a role waits for before it starts, so tasks queued apart begin together.
+local BARRIER: { [string]: string } = { A = "B", B = "A" }
+table.freeze(BARRIER)
+
+return table.freeze({
+    -- What a printed line starts with when it is an event. The rest of the line is its JSON.
+    RECORD_PREFIX = "REALCORE-RECORD ",
+    -- The naming context of the run: the stores come out of the core's own `buildName`, with the
+    -- run id as the test run (N3).
+    GAME = "rbxpd-ci",
+    DATA_VERSION = 1,
+    -- The store of the marks the tasks leave for each other.
+    SYNC_KIND = "sync",
+    ROLES = table.freeze({ "A", "B", "C" }),
+    BARRIER = BARRIER,
+    SCENARIOS = table.freeze({ "handoff", "releaseRequest", "erroredSave", "leaseUnconfirmed", "crashTakeover" }),
+    -- Events that belong to no scenario: the start, the end, what the library reported.
+    RUN = "run",
+    TASK_END = "taskEnd",
+    PLAYERS = PLAYERS,
+    -- The second record of the hand-over: a record of the world, named by a string.
+    WORLD_ID = "chest",
+    SLICE_KEY = "progress",
+
+    -- A role stops starting scenarios when less than their need is left of this. Open Cloud stops
+    -- a task at 300 seconds.
+    TASK_BUDGET_SECONDS = 270,
+    -- How often the main thread of a task looks whether its role is done (`runApart`).
+    END_POLL_SECONDS = 0.25,
+    -- How long a role waits for the other one to be up.
+    START_WAIT_SECONDS = 90,
+    -- Between two looks at a mark, and the tries of a mark that could not be written.
+    SYNC_POLL_SECONDS = 2,
+    MARK_TRIES = 3,
+    -- How long a role waits for the mark of the step before its own.
+    STEP_WAIT_SECONDS = 40,
+    -- How long the holder of `releaseRequest` waits to be asked for its record.
+    REQUEST_WAIT_SECONDS = 35,
+    -- How long the write that confirms a lease is held back in `leaseUnconfirmed`, and how often
+    -- the exits are looked at meanwhile.
+    HOLD_SECONDS = 3,
+    SAMPLE_SECONDS = 0.25,
+    -- How long the cut-off holder of `crashTakeover` waits for the takers to be done, at most.
+    CRASH_WAIT_SECONDS = 100,
+    -- How long the first taker waits to be asked for the record by the second.
+    FIRST_HOLD_SECONDS = 30,
+    -- How long the record a task left held is watched after that task ended.
+    TASK_END_WATCH_SECONDS = 25,
+    -- How long the watcher waits for that task to get there.
+    TASK_END_WAIT_SECONDS = 60,
+
+    -- What the injected errors say. Neither starts with an error code, so the core reads both as
+    -- "may have landed".
+    CUT_ERROR = "injected: this server is cut off from the data stores",
+    LANDED_ERROR = "injected: the write landed and the call raised",
+    -- An error text longer than this is cut in an event: a log line has a size limit.
+    MESSAGE_LENGTH = 300,
+
+    -- What the scenarios write, which the judge expects to find.
+    HANDOFF_COINS = 7,
+    WORLD_COINS = 3,
+    REQUEST_COINS = 11,
+    REQUEST_LATE_COINS = 1,
+    ERRORED_FIRST_COINS = 5,
+    ERRORED_SECOND_COINS = 2,
+    CRASH_COINS = 20,
+    -- Added in memory by the holder after it was cut off: it must never reach the key.
+    STALE_COINS = 1000,
+    TAKER_COINS = 1,
+
+    -- The judge. The wall clocks of two servers may disagree by this much: an order of events
+    -- closer than that is not decided.
+    CLOCK_TOLERANCE_MS = 2000,
+    -- Seconds of calls and polls allowed on top of a bound the protocol gives.
+    HANDOVER_SLACK_SECONDS = 10,
+    -- A load of a free record that takes longer than this waited for something.
+    FREE_LOAD_SECONDS = 10,
+    -- Allowed on top of a duration read from two events of one server.
+    LOCAL_SLACK_SECONDS = 1,
+})

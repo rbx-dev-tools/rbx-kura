@@ -1,0 +1,130 @@
+-- What a scenario script is given: the world, the platform, and the few things it does to them.
+local AdapterTypes = require("../adapters/AdapterTypes")
+local GameTypes = require("../game/GameTypes")
+local ScenarioTypes = require("./ScenarioTypes")
+local SimFormat = require("../sim/SimFormat")
+local WorldTypes = require("../sim/WorldTypes")
+
+local function createStage(
+    world: WorldTypes.World,
+    platform: GameTypes.Platform,
+    adapter: AdapterTypes.Adapter
+): ScenarioTypes.Stage
+    local scheduler = world.scheduler
+
+    -- Runs `fn` in a thread of the server and waits for it. An error of `fn` is the run's.
+    local function runOn(server: WorldTypes.Server, fn: () -> ())
+        local done = false
+        server.spawn(function()
+            fn()
+            done = true
+        end)
+        while not done and server.status() == "running" do
+            world.sleep(SimFormat.FRAME_SECONDS)
+        end
+    end
+
+    -- The machine the tools run on: not a game server, it has no game and no player.
+    local function toolServer(): WorldTypes.Server
+        return world.findServer(SimFormat.TOOLS_OWNER) or world.addServer(SimFormat.TOOLS_OWNER)
+    end
+
+    local function runTool(
+        name: string,
+        userId: number?,
+        detail: string?,
+        tool: ((server: WorldTypes.Server) -> boolean)?
+    ): boolean
+        local server = toolServer()
+        local ok = false
+        if tool ~= nil then
+            runOn(server, function()
+                local ran, answer = pcall(tool, server)
+                ok = ran and answer == true
+            end)
+        end
+        world.history.record({
+            kind = "tool",
+            server = server.name,
+            user = userId,
+            id = name,
+            detail = detail,
+            result = if ok then "done" else "failed",
+        })
+        return ok
+    end
+
+    local tools = adapter.tools
+    return {
+        world = world,
+        platform = platform,
+        adapter = adapter,
+        random = world.scenarioRandom,
+        server = function(name: string, options: WorldTypes.ServerOptions?, build: GameTypes.Build?): WorldTypes.Server
+            local server = world.addServer(name, options)
+            platform.gameOf(name, build)
+            return server
+        end,
+        act = function(server: string, userId: number, action: string, args: GameTypes.ActionArgs?)
+            scheduler.spawn(server, platform.gameOf(server).act, userId, action, args)
+        end,
+        onServer = function(name: string, fn: () -> ())
+            local server = world.findServer(name)
+            assert(server, `no server named {name}`)
+            runOn(server, fn)
+        end,
+        sleep = world.sleep,
+        waitServed = function(userId: number, server: string, timeout: number): boolean
+            local deadline = scheduler.now() + timeout
+            local game = platform.gameOf(server)
+            while not game.isServing(userId) and scheduler.now() < deadline do
+                world.sleep(0.25)
+            end
+            return game.isServing(userId)
+        end,
+        tools = {
+            erase = function(userId: number): boolean
+                local erase = tools.erase
+                return runTool("erase", userId, nil, erase and function(server: WorldTypes.Server): boolean
+                    return erase(server, userId)
+                end)
+            end,
+            refund = function(userId: number, purchaseId: string): boolean
+                local refund = tools.refund
+                return runTool("refund", userId, purchaseId, refund and function(server: WorldTypes.Server): boolean
+                    return refund(server, userId, purchaseId)
+                end)
+            end,
+            setSwitch = function(channel: string, on: boolean): boolean
+                local setSwitch = tools.setSwitch
+                local name = if on then "switchOn" else "switchOff"
+                return runTool(name, nil, channel, setSwitch and function(server: WorldTypes.Server): boolean
+                    return setSwitch(server, channel, on)
+                end)
+            end,
+            isolate = function(userId: number, on: boolean): boolean
+                local isolate = tools.isolate
+                local name = if on then "isolateOn" else "isolateOff"
+                return runTool(name, userId, nil, isolate and function(server: WorldTypes.Server): boolean
+                    return isolate(server, userId, on)
+                end)
+            end,
+            sweep = function(): boolean
+                return runTool("sweep", nil, nil, tools.sweep)
+            end,
+        },
+        tamper = function(userId: number, change: (data: { [unknown]: unknown }) -> ())
+            runTool("tamper", userId, nil, function(server: WorldTypes.Server): boolean
+                server.getDataStore(adapter.store):UpdateAsync(adapter.keyOf(userId), function(value: unknown): unknown
+                    if value == nil then
+                        return nil
+                    end
+                    return adapter.tamper(value, change)
+                end)
+                return true
+            end)
+        end,
+    }
+end
+
+return createStage

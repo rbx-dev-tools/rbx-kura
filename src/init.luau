@@ -24,6 +24,12 @@ export type Codec<T> = PlayerDataTypes.Codec<T>
 export type Step = PlayerDataTypes.Step
 export type Session = PlayerDataTypes.Session
 export type Applied = PlayerDataTypes.Applied
+export type Pending<R> = PlayerDataTypes.Pending<R>
+-- What a module is built on (design 11.1).
+export type Plugin = PlayerDataTypes.Plugin
+export type Host = PlayerDataTypes.Host
+export type SaveContext = PlayerDataTypes.SaveContext
+export type Moved = PlayerDataTypes.Moved
 export type Services = ServiceTypes.Services
 export type Name = NamingTypes.Name
 

@@ -1,5 +1,5 @@
 local InboxFormat = require("../../../src/modules/inbox/InboxFormat")
-local StandinFormat = require("../../standin/StandinFormat")
+local TransferFormat = require("../TransferFormat")
 local TransferTypes = require("../TransferTypes")
 local deposit = require("../../../src/modules/inbox/deposit")
 local readStored = require("../readStored")
@@ -28,7 +28,7 @@ local scenario: TransferTypes.Scenario = {
             kind = "committedError",
             op = "UpdateAsync",
             server = "A",
-            store = StandinFormat.PLAYER_STORE,
+            store = TransferFormat.PLAYER_STORE,
             key = "u1002",
         })
         for _ = 1, stage.random.integer(1, 3) do
@@ -66,7 +66,7 @@ local scenario: TransferTypes.Scenario = {
         local replayed = false
         d.server.spawn(function()
             for _, entry in copies do
-                deposit(d.standin.services, { store = StandinFormat.PLAYER_STORE, key = "u1002" }, entry, LIMITS)
+                deposit(d.core.services, { store = TransferFormat.PLAYER_STORE, key = "u1002" }, entry, LIMITS)
             end
             replayed = true
         end)

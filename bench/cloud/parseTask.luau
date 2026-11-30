@@ -1,6 +1,6 @@
 -- Reads a Luau execution task out of Open Cloud's answer, or nil when the answer is not one.
 local CloudTypes = require("./CloudTypes")
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 local decodeJson = require("./decodeJson")
 local entries = require("./entries")
 

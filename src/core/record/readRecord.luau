@@ -59,7 +59,7 @@ local function readWritten(value: unknown): RecordTypes.Written?
     return nil
 end
 
-local function readRecord(value: unknown): (RecordTypes.Record?, string?)
+local function readRecord(value: unknown): (RecordTypes.Record?, RecordTypes.Problem?)
     local fields = asTable(value)
     if fields == nil then
         return nil, "Corrupt"

@@ -7,19 +7,24 @@ local INJECTIONS = { "crash", "writer", "contender" }
 
 local scenario: ScenarioTypes.Scenario = {
     name = "transactionInterleaved",
-    summary = "A gift goes through the library's transaction across two keys while, at a step the "
+    summary = "A trade goes through the library's transaction across two keys while, at a step the "
         .. "seed picks, the server crashes, another server writes one of the keys, or another "
-        .. "server asks for one of the profiles. The gift must be whole or absent.",
+        .. "server asks for one of the profiles. The trade must be whole or absent.",
     proves = { "T2" },
-    needsTransact = true,
+    needs = { "transactions" },
+    lossless = false,
     run = function(stage)
         local world, random = stage.world, stage.random
         local a = stage.server("A")
         local c = stage.server("C")
         joinMany(stage, "A", 1001, 2)
         stage.sleep(random.range(20, 120))
+        -- The seller needs an item to sell, and the buyer coins to pay with.
+        stage.act("A", 1002, "mint")
+        stage.act("A", 1001, "earn")
+        stage.sleep(0.1)
 
-        -- The injection fires at the `step`-th profile write of A after the gift starts; step 0
+        -- The injection fires at the `step`-th profile write of A after the trade starts; step 0
         -- fires before the first one.
         local injection = INJECTIONS[random.integer(1, #INJECTIONS)]
         local step = random.integer(0, 3)
@@ -58,7 +63,7 @@ local scenario: ScenarioTypes.Scenario = {
                 end
             end
         end)
-        stage.act("A", 1001, "gift")
+        stage.act("A", 1001, "trade", { other = 1002 })
         if step == 0 then
             inject()
         end

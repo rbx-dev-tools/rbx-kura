@@ -8,7 +8,7 @@ stands. The requirement ids (T1, T3, E2, I1) are those of [`requirements.md`](re
 ## What a game writes
 
 ```luau
-local inbox = createInbox(host)
+local inbox = createInbox(playerData)
 local giftCoins = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
 
 -- The debit is in memory at once; the delivery is observable.
@@ -28,7 +28,7 @@ end)
 Dropped items, on top of the transfers:
 
 ```luau
-local drops = createDrops(host, inbox)
+local drops = createDrops(playerData, inbox)
 local swords = drops.kind({ name = "Bag.item", drop = markDropped, restore = unmark, transfer = handOver })
 
 drops.drop(userId, swords, "sword-00f3", { id = "sword-00f3" })
@@ -70,21 +70,22 @@ through memory instead of a deposit. The entry then goes to the key like any oth
 
 ## What the modules ask of the core
 
-They know the core only through `InboxTypes.Host`. The core has none of it yet, so it is the list
-of what a core adapter must provide:
+They know the core only through the host of an instance, `playerData.host`: the plug-in interface
+of [`design.md`](design.md), section 11.1, which every module is built on. What the transfers use
+of it:
 
 | Member | What it is |
 |---|---|
-| `register(plugin)` | The plug-in interface of design 11.1. Two things are added to it: `merge` and `afterSave` receive the **snapshot of the save** (`SaveContext.memory`, the zones as they were when the call left), because the inbox is filtered against the `applied` of the snapshot and never against live memory, which may have moved since. |
+| `register(plugin)` | The plug-in: `merge` for the five zones, `afterSave`, `resolveOnLoad`. `merge` and `afterSave` receive the **snapshot of the save** (`SaveContext.memory`, the zones as they were when the call left), because the inbox is filtered against the `applied` of the snapshot and never against live memory, which may have moved since. |
 | `zone`, `setZone` | The zones of a session in memory: they start as the record held them at the load, are replaced as a whole and never changed in place, so the snapshot of a save is free. |
-| `apply(session, operation, args)` | A named operation applied to the memory of a session, with what it moved: the differences of the totals, the unique ids in and out (`OperationTypes.Outcome` of the core), and a reason when refused. |
+| `apply(session, operation, args, counterpart)` | A named operation applied to the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, and a reason when refused. The counterpart goes to the audit. |
 | `sessionOf`, `isHeld`, `exitsOpen`, `ended` | The session this server holds on a record, whether it is still held, the lease check, and a signal when a session ends. |
 | `recordOf`, `locate` | The name of a record, `"<kind>/<key>"`, and where it is stored. |
-| `save(session)` | `saveAsync`. |
-| `allow(session, channel)` | Optional: the switch of the channel and the sender's rate limit (E6, X1). |
+| `save(session)` | `saveAsync` by handle: the outcome of a save whose snapshot is taken after the call. |
+| `allow(session, channel)` | The switch of the channel (X1), answered by the switches module when the game loads it. The sender's rate limit (E6) will answer through the same call. |
 
-`Result` and `Pending` are declared in `InboxTypes` under the shapes of design 9.1 until the core's
-public types have `Pending`.
+`Result`, `Pending`, the session handle and what an operation moved are the core's types
+(`PlayerDataTypes`); `InboxTypes` keeps what is the module's own.
 
 ## What this adds to the design
 
@@ -153,70 +154,65 @@ credited, the earlier one is refused as applied, and the checker reports its val
 
 ### On which host
 
-The scenarios see a `Stage` and nothing else. Today the stage puts each server on the **stand-in
-host** of `bench/standin`: sessions with an epoch, a revision and a local lease, the takeover of a
-holder that stays still, and the zones of every plug-in merged in each save. It is not the core
-and proves nothing about it. **On the core the scenarios are pending**: the core's adapter exists
-in its own branch, and it cannot host a plug-in until the core has the interface listed above. The
-day it does, `createNode` builds its host from the core, and the stories and the checks stay as
-they are.
+The scenarios see a `Stage` and nothing else, and the stage puts each server on **the core of the
+library**: `createCore` makes an instance with `createPlayerData` over the bench's fake data
+stores, and `createNode` builds the transfers and the dropped items on it as a game does. So the
+sessions under the modules are the real ones: the three writes, the release request and the
+handover, the adopted acquisition, the lanes, the fresh reads, and the zones merged inside
+write 2. The stand-in host the modules were first written against is deleted.
 
 ### Results
 
-On the stand-in host, 30 November 2026.
+On the core of the library, 30 November 2026.
 
-**Specs.** 194 pass. 69 of them are new: 56 next to the files of `src/modules`, 4 for the stand-in
-host, 9 for the scenarios and their checks.
+**Specs.** 347 pass, over the whole repository. Those of the two modules run on servers made by
+`createPlayerData`.
 
-**Sweep.** Seeds 1 to 40 of the eight scenarios, 320 runs, 11,161 transfers: no violation, and
+**Sweep.** Seeds 1 to 40 of the eight scenarios, 320 runs, 11,616 transfers: no violation, and
 nothing on its way at rest in any run.
 
 | Scenario | Transfers | Reported done | Parked | What the runs went through |
 |---|---|---|---|---|
-| `giftThenCrash` | 120 | 99 | 0 | 44 loads that found a holder and waited |
-| `lateRedelivery` | 160 | 79 | 0 | 105 deposits failed; 124 virtual hours |
-| `inboxFlood` | 1,004 | 1,004 | 0 | 503 sends refused by the outbox quota, 1,336 deposits refused by an inbox quota |
-| `outOfOrderDelivery` | 447 | 129 | 0 | 480 deposits failed, 12 refused by a quota, 237 saves of unknown outcome |
+| `giftThenCrash` | 120 | 102 | 0 | 44 loads that found a holder and waited |
+| `lateRedelivery` | 160 | 75 | 0 | 102 deposits failed; 124 virtual hours |
+| `inboxFlood` | 1,004 | 1,004 | 0 | 503 sends refused by the outbox quota, 1,313 deposits refused by an inbox quota |
+| `outOfOrderDelivery` | 447 | 140 | 0 | 498 deposits failed, 16 refused by a quota, 212 saves of unknown outcome, 15 failed |
 | `parkedCredit` | 240 | 240 | 80 | 80 credits parked |
-| `dropThenDropperCrashes` | 44 | 29 | 0 | 80 loads that waited for the dead server's lock |
+| `dropThenDropperCrashes` | 44 | 30 | 0 | 80 loads that waited for the dead server's lock |
 | `dropReturns` | 40 | 40 | 0 | 40 pick-ups refused, the dropper gone |
-| `transferSoup` | 9,106 | 8,880 | 0 | 982 deposits failed, 85 refused by a quota, 3,479 saves of unknown outcome, 75 sessions lost to another server, 828 sends refused as frozen |
+| `transferSoup` | 9,561 | 9,357 | 0 | 1,080 deposits failed, 116 refused by a quota, 3,449 saves of unknown outcome, 55 sessions lost to another server, 316 sends refused as frozen |
 
 "Reported done" is below "transfers" where a story kills or releases the source before the
 confirmation: such a transfer settles as unresolved, or never settles on a server that died, and is
 delivered by the next owner of the source.
 
-**Mutation.** 27 mutants of the two modules, each one changed line: a check removed, a mark not
-written, an entry not removed, a confirmation not waited for. Each was run against the specs and
-an 8-seed sweep. 23 were caught at once. The 4 that survived each showed a test that was missing,
-and has it now:
+**Mutation.** Done on the stand-in host the modules were first written against, not on the core:
+27 hand-made mutants of the two modules, each one changed line, run against the specs and an
+8-seed sweep. 23 were caught at once, and the 4 that survived each showed a missing test, which
+exists now (a pair that stays in order behind a credit refused for now, a message refused while
+value is frozen, an outbox delivered by the load, a pick-up that races the release of the
+dropper). The list was made by hand and was not kept as files, so it has not been run again on
+the core.
 
-| Mutant | Why it survived | Test added |
-|---|---|---|
-| every entry of a pair is tried in one pass | the delay after a failed deposit also holds the pair back, except when the first entry is refused *for now* by a target held on the same server: the next one then went to the key ahead of it | a pair stays in order behind a credit refused for now |
-| `send` does not check the lease | the debit of a gift is refused as frozen by the core anyway; a message has no such debit | a message is refused like a gift while value is frozen |
-| the outbox found at a load is not delivered at once | the next save of the new owner delivers it, up to a renewal period later | an outbox is delivered by the load |
-| a pick-up does not check that the dropper's session is the one that dropped | the end of a session already clears the ground; the release in flight was not tried | a pick-up that races the release of the dropper |
-
-Run again with those tests, all 27 are caught. A hand-made list is not a mutation tool: it says
-the tests bite where a hole was thought of.
-
-**What these numbers do not say.** They are numbers of the modules on the stand-in host. The
-session protocol under them is a simplified one, with no release request, no adopted acquisition
-beyond the plain case, and none of the core's lanes. The same sweep has to pass on the core before
-T1, T3 and I1 are called kept.
+**What these numbers do not say.** They are numbers of a simulation: the fake data stores, with
+their latency, their read cache and their injected faults. Nothing here has run in Roblox. The main
+bench (`lune run bench -- sweep --adapter playerdata`) sends the gifts and the chest deposits of
+its test game through `inbox.send` too; its trades are still made by hand, as long as the core has
+no transaction.
 
 ## Left to do
 
-- **Host on the core**, once it has the plug-in interface: `createNode` builds its host from the
-  core's adapter, and the sweep and the mutants run again.
+- **Mutants on the core**: a kept list of mutants of the two modules and of the plug-in interface,
+  run against the specs and a short sweep.
+- **Gifts and deposits of the main bench through `inbox.send`**, once the adapter interface of the
+  bench has a transfer.
 - **The tool `tools/sweepOutbox`** over Open Cloud. The function exists (`sweepOutbox`); the tool
   that reads a list of keys does not.
 - **Support orders** (X4) to apply a parked credit, and the return of an entry to its sender when
   the target is erased (not in version 1): today such an entry stays in the outbox and its
   `Pending` is unresolved.
-- **`allow`**: the switches of the channels (X1) and the per-player rate limit (E6) are asked of
-  the host and wired to nothing yet.
+- **The per-player rate limit** (E6) behind `allow`. The switch of a channel (X1) is answered by
+  the switches module; no scenario runs the two modules together yet.
 - **`sent` and `applied` keep one number per partner for ever.** A record that trades with ten
   thousand others keeps ten thousand numbers; the size limit of the record is the only bound.
 - **Parameters**: the quotas, the retry delays and the delay before a dropped item returns are the

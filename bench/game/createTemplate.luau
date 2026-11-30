@@ -11,6 +11,9 @@ local function createTemplate(): GameTypes.GameData
         received = {},
         deposits = {},
         purchases = {},
+        refunds = {},
+        notes = {},
+        migrations = {},
     }
 end
 

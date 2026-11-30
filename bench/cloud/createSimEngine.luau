@@ -2,8 +2,8 @@
 -- (`runOnServer`, the real harness, the measurements) also runs in Lune, where a spec can check it
 -- and `lune run conformance -- simulate` can show a whole report without talking to Roblox.
 --
--- It is the fake behind another door: a transform cannot hold its call open and a read without the
--- cache is a plain read, so the measurements come out as the fake behaves, not as the service does.
+-- It is the fake behind another door: a transform cannot hold its call open, so the measurements
+-- come out as the fake behaves, not as the service does.
 local DataStoreTypes = require("../fakes/DataStoreTypes")
 local RealTypes = require("../conformance/real/RealTypes")
 local SimFormat = require("../sim/SimFormat")
@@ -29,9 +29,10 @@ local function createSimEngine(
     return {
         getDataStore = storeOf,
         getUncached = function(name: string, key: string): (unknown, DataStoreTypes.KeyInfo?)
-            -- Straight from the service: no cache, and no latency either.
-            local value, info = world.backend.read(name, key)
-            return value, info
+            return serverOf().getFresh(name, key)
+        end,
+        createGetOptions = function(useCache: boolean): DataStoreTypes.GetOptions
+            return { UseCache = useCache }
         end,
         createSetOptions = function(metadata: { [string]: unknown }): DataStoreTypes.SetOptions
             return {

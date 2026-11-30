@@ -7,30 +7,24 @@
 -- next owner makes answers "already applied". A record a server holds is left to that server.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
+local NamingTypes = require("../../core/naming/NamingTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
+local attempt = require("../../libraries/attempt")
 local deposit = require("./deposit")
 local readDeliveries = require("./readDeliveries")
 local readRecord = require("../../core/record/readRecord")
 local sortedEntries = require("./sortedEntries")
-local tryCall = require("./tryCall")
 
-export type Swept = {
-    -- "Swept", or why nothing was done: "Unreadable" (the read failed), "Absent", "Corrupt",
-    -- "NewerData", "Erased", "Held".
-    outcome: string,
-    -- Entries confirmed in their target's record, and entries left for a later pass.
-    delivered: number,
-    waiting: number,
-}
+type Swept = InboxTypes.Swept
 
 local function sweepOutbox(
     services: ServiceTypes.Services,
-    locate: (record: string) -> InboxTypes.Place?,
+    locate: (record: string) -> NamingTypes.Name?,
     limits: InboxTypes.Limits,
-    place: InboxTypes.Place
+    place: NamingTypes.Name
 ): Swept
     local value: unknown = nil
-    local unread = tryCall(function()
+    local unread = attempt(function()
         value = services.dataStores.getFresh(place.store, place.key)
     end)
     if unread ~= nil then
@@ -40,7 +34,7 @@ local function sweepOutbox(
     end
     local record, problem = readRecord(value)
     if record == nil then
-        return { outcome = problem or "Corrupt", delivered = 0, waiting = 0 }
+        return { outcome = if problem == "NewerData" then "NewerData" else "Corrupt", delivered = 0, waiting = 0 }
     elseif record.meta.erased ~= nil then
         return { outcome = "Erased", delivered = 0, waiting = 0 }
     elseif record.meta.owner.sessionId ~= nil then

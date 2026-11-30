@@ -13,6 +13,9 @@ return table.freeze({
     PROJECT = "conformance.project.json",
     OUT = "bench-out/conformance",
     TASK_SOURCE = "bench/cloud/task/main.luau",
+    -- The core suite: where its report lands and the script of its tasks.
+    CORE_OUT = "bench-out/realcore",
+    CORE_TASK_SOURCE = "bench/cloud/task/realcore.luau",
 
     -- The task is asked to stop by then. Open Cloud accepts 300 seconds at most.
     TASK_TIMEOUT_SECONDS = 290,

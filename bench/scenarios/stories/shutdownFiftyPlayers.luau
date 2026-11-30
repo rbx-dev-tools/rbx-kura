@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "A server with fifty players shuts down while every data store call takes one to "
         .. "three seconds; eight players had just left, so their releases are still in flight.",
     proves = { "E4" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         stage.server("A")
         joinMany(stage, "A", 1001, 50)

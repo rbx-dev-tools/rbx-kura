@@ -20,4 +20,7 @@ export type Change = {
     operation: string,
 }
 
+-- The change of an update, with its types erased: the new value, or nil to change nothing.
+export type Edit = (data: unknown) -> unknown
+
 return nil

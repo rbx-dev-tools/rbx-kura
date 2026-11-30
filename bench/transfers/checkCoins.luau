@@ -4,11 +4,12 @@
 --   T1  a gift is in a `received` and in no `sent`
 --   T3  a gift was credited for more than its amount, is credited and still on its way, or has a
 --       durable debit, no credit and nothing on its way (value destroyed)
+local TransferFormat = require("./TransferFormat")
 local TransferGameTypes = require("./TransferGameTypes")
 local TransferTypes = require("./TransferTypes")
 local shaped = require("./shaped")
 
-local SAMPLE: TransferGameTypes.Coins = { balance = 0, minted = 0, sent = {}, received = {} }
+local SAMPLE = TransferFormat.COINS_SAMPLE
 local ARGS: TransferGameTypes.GiftArgs = { id = "", amount = 0 }
 
 local function checkCoins(

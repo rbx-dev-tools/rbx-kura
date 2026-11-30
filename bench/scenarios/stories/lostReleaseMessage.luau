@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "The same departure, but every message between servers is lost: the old server only "
         .. "learns from the key.",
     proves = { "P2", "P3", "P4" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         stage.server("A")
         stage.server("B")

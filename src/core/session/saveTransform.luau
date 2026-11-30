@@ -18,41 +18,14 @@
 -- A write that released by itself would leave the holder serving value from a record with no
 -- owner until the reply came back.
 local RecordTypes = require("../record/RecordTypes")
+local SessionTypes = require("./SessionTypes")
 local readRecord = require("../record/readRecord")
 
-export type Input = {
-    sessionId: string,
-    epoch: number,
-    -- One more than the last revision sent.
-    revision: number,
-    -- The declared slices, encoded, by key.
-    slices: { [string]: unknown },
-    -- Migrations the load ran, to list in the record.
-    migrations: { string },
-    -- Whether this save releases the record: saving and releasing are one write (P4).
-    release: boolean,
-    -- The revisions of the releases this session sent, this one included.
-    releaseRevisions: { [number]: boolean },
-    -- The last revision this session saw saved.
-    savedRevision: number,
-    written: RecordTypes.Written,
-}
+type Input = SessionTypes.SaveInput
 
-export type Seen = {
-    outcome: "Saved" | "NotOwned",
-    -- The key names this session as its owner.
-    owned: boolean,
-    -- The revision of this session the key holds, when its last write is of this session.
-    stored: number?,
-    -- A release this session sent is in the key.
-    releaseLanded: boolean,
-    -- A release request that targets this session is in the key.
-    requested: boolean,
-    -- A write this session saw saved is gone from the key.
-    lost: boolean,
-}
+type Seen = SessionTypes.SaveSeen
 
-local function saw(outcome: "Saved" | "NotOwned", owned: boolean, stored: number?): Seen
+local function saw(outcome: "Saved" | "NotOwned", owned: boolean, stored: number?, zones: { [string]: unknown }): Seen
     return {
         outcome = outcome,
         owned = owned,
@@ -60,13 +33,14 @@ local function saw(outcome: "Saved" | "NotOwned", owned: boolean, stored: number
         releaseLanded = false,
         requested = false,
         lost = false,
+        zones = zones,
     }
 end
 
 local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?, Seen)
     local record = if value ~= nil then readRecord(value) else nil
     if record == nil or record.meta.erased ~= nil then
-        return nil, saw("NotOwned", false, nil)
+        return nil, saw("NotOwned", false, nil, {})
     end
     local meta = record.meta
     local owner, last = meta.owner, meta.lastSession
@@ -75,23 +49,23 @@ local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?
     -- Write 1 of a later owner leaves `lastSession` as it is: until that owner saves, the key
     -- still shows that the last write of an owner was this release.
     if not mine and stored ~= nil and input.releaseRevisions[stored] then
-        local landed = saw("Saved", false, stored)
+        local landed = saw("Saved", false, stored, record.zones)
         landed.releaseLanded = true
         return nil, landed
     end
     if not mine then
-        return nil, saw("NotOwned", false, stored)
+        return nil, saw("NotOwned", false, stored, record.zones)
     end
     if stored ~= nil and stored >= input.revision then
-        return nil, saw("Saved", true, stored)
+        return nil, saw("Saved", true, stored, record.zones)
     end
     if (stored or 0) < input.savedRevision then
-        local gone = saw("NotOwned", true, stored)
+        local gone = saw("NotOwned", true, stored, record.zones)
         gone.lost = true
         return nil, gone
     end
 
-    local seen = saw("Saved", true, stored)
+    local seen = saw("Saved", true, stored, record.zones)
     -- The stored data, with each slice this build declares replaced. Unknown slices stay (S1).
     local data = table.clone(record.data)
     for key, slice in input.slices do
@@ -119,7 +93,7 @@ local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?
             written = input.written,
             erased = nil,
         },
-        zones = record.zones,
+        zones = input.mergeZones(record.zones),
     }
     return written, seen
 end

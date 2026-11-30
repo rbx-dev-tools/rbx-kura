@@ -80,4 +80,19 @@ export type Services = {
     messaging: unknown?,
 }
 
+export type RobloxEngine = {
+    -- The DataModel, the `task` library and `Instance`, as a script of the game sees them.
+    game: any,
+    task: any,
+    Instance: any,
+    warn: ((message: string) -> ())?,
+}
+
+export type RobloxOptions = {
+    -- What the game calls the build it runs: the place version when absent.
+    build: string?,
+    -- Where the counters of requirement X3 go. Nowhere when absent.
+    count: ((name: string, amount: number) -> ())?,
+}
+
 return nil

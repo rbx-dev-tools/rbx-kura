@@ -14,7 +14,7 @@ local deepCopy = require("../../libraries/deepCopy")
 local fillFromDefault = require("./fillFromDefault")
 local runMigrations = require("./runMigrations")
 
-local function refuse(reason: string, detail: string): SliceTypes.Prepared
+local function refuse(reason: SliceTypes.LoadRefusal, detail: string): SliceTypes.Prepared
     return { ok = false, reason = reason, detail = detail, data = {}, migrations = {} }
 end
 

@@ -1,4 +1,5 @@
 local InboxTypes = require("./InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local mergeInbox = require("./mergeInbox")
 
@@ -15,8 +16,9 @@ local function entry(seq: number): InboxTypes.Delivery
     }
 end
 
-local function save(memory: { [string]: unknown }): InboxTypes.SaveContext
-    return { memory = memory, releasing = false }
+local function save(memory: { [string]: unknown }): PlayerDataTypes.SaveContext
+    local session: PlayerDataTypes.Session = { id = 1002, sessionId = "job#1", record = "player/u1002" }
+    return { session = session, revision = 1, releases = false, memory = memory }
 end
 
 return function(spec: SpecTypes.Spec)

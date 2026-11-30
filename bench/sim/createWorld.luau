@@ -57,7 +57,7 @@ local function createWorld(seed: number, options: WorldTypes.WorldOptions?): Wor
     )
     local cache = createCacheControl(createPrng(seed, SimFormat.STREAM_CACHE))
     local messaging = createMessagingBus(scheduler, createPrng(seed, SimFormat.STREAM_MESSAGING), history)
-    local parts: createServer.Parts = {
+    local parts: WorldTypes.ServerParts = {
         scheduler = scheduler,
         history = history,
         backend = backend,

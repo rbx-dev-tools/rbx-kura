@@ -5,10 +5,10 @@
 -- player's leave is handled, the session is lost, or the server is gone. Whenever, in that time,
 -- the record is held by someone else (or by nobody: taken, then released), the server is stale.
 -- The seconds it stays so, not counting those it spent frozen, are one stale window. Every gift,
--- drop or deposit it lets through meanwhile is a breach.
+-- trade, drop or deposit it lets through meanwhile is a breach. A transaction that ended abandoned
+-- moved nothing and is not counted.
+local InvariantFormat = require("./InvariantFormat")
 local InvariantTypes = require("./InvariantTypes")
-
-local OUTFLOWS: { [string]: boolean } = { gift = true, drop = true, depositItem = true, depositCoins = true }
 
 type Serving = { stale: boolean, since: number }
 
@@ -71,7 +71,12 @@ local checkStaleServing: InvariantTypes.Check = function(facts, report)
                     close(server, states[server], event.t)
                     states[server] = nil
                 end
-            elseif OUTFLOWS[event.kind] and states[server] and states[server].stale then
+            elseif
+                InvariantFormat.OUTFLOWS[event.kind]
+                and states[server]
+                and states[server].stale
+                and not (event.id and facts.abandoned[event.id])
+            then
                 table.insert(report.violations, {
                     id = "P2",
                     rule = "value left through a server that no longer holds the record",

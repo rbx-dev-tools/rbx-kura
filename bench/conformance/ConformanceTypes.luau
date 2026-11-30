@@ -33,6 +33,9 @@ export type Harness = {
     versions: (key: string) -> { DataStoreTypes.VersionInfo },
     -- The options of a `SetAsync` that attaches metadata to the key (Roblox: a DataStoreSetOptions).
     setOptions: (metadata: { [string]: unknown }) -> DataStoreTypes.SetOptions,
+    -- The options of a `GetAsync` that says whether the server's cache may answer (Roblox: a
+    -- DataStoreGetOptions with `UseCache`).
+    getOptions: (useCache: boolean) -> DataStoreTypes.GetOptions,
     -- Only on a fake.
     faults: FaultControl?,
     -- Only when the harness runs with limits small enough to reach: what they are.

@@ -1,6 +1,5 @@
 local AuditFormat = require("./AuditFormat")
 local AuditTypes = require("./AuditTypes")
-local PluginTypes = require("../PluginTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createAuditBench = require("./createAuditBench")
 
@@ -36,7 +35,7 @@ return function(spec: SpecTypes.Spec)
                     operation = "Coins.earn",
                     category = "Gameplay",
                     id = 1234567890,
-                    record = "mygame.player.test.v1/u1234567890",
+                    record = "player/u1234567890",
                     deltas = { coins = 25 },
                     balances = { coins = 25 },
                     uniquesIn = {},
@@ -156,32 +155,22 @@ return function(spec: SpecTypes.Spec)
         expect.equal(bench.landed[1].dropped, 1)
     end)
 
-    spec.test("an operation whose record cannot be described is counted and does not raise", function(expect)
-        local bench = createAuditBench()
-        bench.breakRecords(true)
-        bench.apply(1234567890, 1)
-        bench.breakRecords(false)
-        bench.apply(1234567890, 1)
-        local stats = bench.audit.stats()
-        expect.equal({ stats.emitted, stats.dropped, stats.waiting }, { 2, 1, 1 })
-    end)
-
     spec.test("a module adds its own events, with the other record", function(expect)
         local bench = createAuditBench()
         bench.audit.emit({
             operation = "Coins.gift",
             id = 1234567890,
-            record = "mygame.player.test.v1/u1234567890",
+            record = "player/u1234567890",
             deltas = { coins = -50 },
             uniquesIn = {},
             uniquesOut = {},
-            counterpart = "mygame.player.test.v1/u2345678901",
+            counterpart = "player/u2345678901",
             build = "318",
             server = "job",
             at = 1796054400,
         })
         bench.ports.advance(PERIOD)
-        expect.equal(bench.landed[1].events[1].counterpart, "mygame.player.test.v1/u2345678901")
+        expect.equal(bench.landed[1].events[1].counterpart, "player/u2345678901")
     end)
 
     spec.test("a shutdown sends everything that waits and lets it land", function(expect)
@@ -221,12 +210,10 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#bench.received, 0)
     end)
 
-    spec.test("the plug-in owns no zone and carries a zone through", function(expect)
+    spec.test("the plug-in owns no zone, so every zone is carried through by the core", function(expect)
         local bench = createAuditBench()
         expect.equal(bench.plugin.zones, {})
-        local session: PluginTypes.Session = { id = 1234567890, sessionId = "job#1" }
-        local save: PluginTypes.SaveContext = { session = session, revision = 1, releases = false }
-        expect.equal(bench.plugin.merge("other", { a = 1 }, nil, save), { a = 1 })
+        expect.equal(bench.plugin.merge, nil)
     end)
 
     spec.test("conservation: with no hole, the collector's sum is the ledger's", function(expect)

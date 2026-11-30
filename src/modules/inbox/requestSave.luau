@@ -6,6 +6,7 @@
 -- its saves by itself, and the entries become durable with the one that lands.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local asTable = require("../../libraries/asTable")
 
 local function waiting(state: InboxTypes.State, source: InboxTypes.Source): boolean
@@ -25,7 +26,7 @@ local function requestSave(state: InboxTypes.State, source: InboxTypes.Source)
     source.saving = true
     local host = state.host
     host.services.tasks.spawn(function()
-        local outcome: InboxTypes.SaveOutcome = "Saved"
+        local outcome: PlayerDataTypes.SaveOutcome = "Saved"
         while outcome == "Saved" and host.isHeld(source.session) and waiting(state, source) do
             outcome = host.save(source.session)
         end

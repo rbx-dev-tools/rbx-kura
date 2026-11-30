@@ -27,7 +27,9 @@ type Wake = {
 }
 
 local function createScheduler(random: SimTypes.Prng): SimTypes.Scheduler
-    local heap = createHeap()
+    -- The cast names the item type: the new solver does not infer a generic from the annotation of
+    -- the variable its result goes to, and gives `Heap<unknown>`.
+    local heap = createHeap() :: createHeap.Heap<Wake>
     local now = 0
     local seq = 0
     local steps = 0
@@ -69,7 +71,9 @@ local function createScheduler(random: SimTypes.Prng): SimTypes.Scheduler
         end
         -- Someone else may resume this thread (a library resuming a thread it parked); only the
         -- scheduler's own wake, recognised by its marker, ends the sleep.
-        while coroutine.yield() ~= token do
+        local woken: unknown = nil
+        while woken ~= token do
+            woken = coroutine.yield()
         end
         return now - started
     end

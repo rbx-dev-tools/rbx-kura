@@ -1,4 +1,4 @@
-local StandinFormat = require("../../standin/StandinFormat")
+local TransferFormat = require("../TransferFormat")
 local TransferTypes = require("../TransferTypes")
 
 local PLAYERS = { 1001, 1002, 1003, 1004, 1005, 1006 }
@@ -26,11 +26,11 @@ local scenario: TransferTypes.Scenario = {
         stage.sleep(5)
 
         local heals = {
-            world.faults.add({ kind = "error", op = "UpdateAsync", store = StandinFormat.PLAYER_STORE, chance = 0.1 }),
+            world.faults.add({ kind = "error", op = "UpdateAsync", store = TransferFormat.PLAYER_STORE, chance = 0.1 }),
             world.faults.add({
                 kind = "committedError",
                 op = "UpdateAsync",
-                store = StandinFormat.PLAYER_STORE,
+                store = TransferFormat.PLAYER_STORE,
                 chance = 0.05,
             }),
         }

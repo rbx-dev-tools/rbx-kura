@@ -1,16 +1,32 @@
 name: conformance
 
-# The data store conformance suite on the real Roblox service (docs/bench.md): a place holding the
-# cases is saved to a private test experience and run there by an Open Cloud Luau execution task.
-# It talks to Roblox, so it only runs on demand and when the suite or its runner changes on main.
+# What this repository runs on the real Roblox service (docs/bench.md), through Open Cloud, on a
+# private test experience:
+#
+#   real-datastore  the data store conformance suite: one Luau execution task
+#   real-core       the core of the library on real servers: three tasks at once, three servers
+#
+# It talks to Roblox, so it only runs on demand and when a suite or its runner changes on main.
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Which suite to run
+        type: choice
+        default: both
+        options:
+          - both
+          - datastore
+          - core
   push:
     branches: [main]
     paths:
       - "bench/conformance/**"
+      - "bench/realcore/**"
       - "bench/cloud/**"
+      - "src/core/services/**"
       - ".lune/conformance.luau"
+      - ".lune/realcore.luau"
       - "conformance.project.json"
       - "rokit.toml"
       - ".github/workflows/conformance.yml"
@@ -25,6 +41,7 @@ concurrency:
 
 jobs:
   real-datastore:
+    if: github.event_name != 'workflow_dispatch' || inputs.suite != 'core'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -73,5 +90,58 @@ jobs:
           path: |
             bench-out/conformance/results.json
             bench-out/conformance/results.md
+          if-no-files-found: warn
+          retention-days: 30
+
+  # After the other job, never beside it: both save a version of the same place and both spend
+  # the request budgets of the same experience. It runs whatever the other job did.
+  real-core:
+    needs: real-datastore
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.suite != 'datastore') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
+        with:
+          version: v1.2.0
+          cache: true
+
+      # the same scenarios on simulated servers first: nothing is sent to Roblox when they fail
+      - name: Specs of the suite and of the runner
+        run: |
+          lune run spec -- bench/realcore
+          lune run spec -- bench/cloud
+
+      # Three tasks of at most 300 seconds each, started together.
+      - name: Run the core on real servers
+        timeout-minutes: 10
+        env:
+          ROBLOX_CI_API_KEY: ${{ secrets.ROBLOX_CI_API_KEY }}
+          ROBLOX_CI_UNIVERSE_ID: ${{ secrets.ROBLOX_CI_UNIVERSE_ID }}
+          ROBLOX_CI_PLACE_ID: ${{ secrets.ROBLOX_CI_PLACE_ID }}
+        run: lune run realcore
+
+      - name: Delete the stores of the run
+        if: always()
+        timeout-minutes: 2
+        env:
+          ROBLOX_CI_API_KEY: ${{ secrets.ROBLOX_CI_API_KEY }}
+          ROBLOX_CI_UNIVERSE_ID: ${{ secrets.ROBLOX_CI_UNIVERSE_ID }}
+          ROBLOX_CI_PLACE_ID: ${{ secrets.ROBLOX_CI_PLACE_ID }}
+        run: lune run realcore -- cleanup
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-results
+          path: |
+            bench-out/realcore/results.json
+            bench-out/realcore/results.md
+            bench-out/realcore/events.jsonl
           if-no-files-found: warn
           retention-days: 30

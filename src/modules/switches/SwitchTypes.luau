@@ -1,13 +1,6 @@
 -- Types of the switches module (design 11.6, requirement X1).
-local PluginTypes = require("../PluginTypes")
 
 export type Cleanup = () -> ()
-
--- What the module needs from the instance made by `createPlayerData`: a way to register its
--- plug-in, which is how `readOnly` closes every value exit (`exitBlocked`).
-export type Host = {
-    plug: (plugin: PluginTypes.Plugin) -> (),
-}
 
 -- The services the module runs on, as plain functions: each is a member of the core's
 -- `Services` (`clocks.clock`, `clocks.time`, `tasks.spawn`, `tasks.wait`, `report.warn`,

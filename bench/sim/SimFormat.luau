@@ -10,6 +10,8 @@ return table.freeze({
     SERVICE_OWNER = "service",
     -- Owner of the scenario script and of the platform (players, receipts).
     DIRECTOR_OWNER = "director",
+    -- Name of the machine the tools of a library run on: not a game server.
+    TOOLS_OWNER = "Tools",
     -- Owner reported when no simulated thread is running.
     NO_OWNER = "none",
     -- What `BindToClose` leaves a server before it is killed.

@@ -1,4 +1,5 @@
 -- Types of the runner that takes the conformance suite to a real Roblox server through Open Cloud.
+local CoreRunTypes = require("../realcore/CoreRunTypes")
 local RealTypes = require("../conformance/real/RealTypes")
 
 export type Headers = { [string]: string }
@@ -85,6 +86,23 @@ export type Report = {
     errors: { RealTypes.SeenError },
     unreadable: number,
     outside: OutsideStats,
+    cleanup: Cleanup,
+}
+
+-- One task of the core suite, by the role it played.
+export type CoreTask = { role: string, state: string, error: string?, seconds: number }
+
+-- The report of a run of the core on real servers.
+export type CoreReport = {
+    runId: string,
+    -- True when the tasks ran on simulated servers: nothing in the report comes from Roblox.
+    simulated: boolean,
+    -- True when every task ended, no scenario failed, the library reported no defect and the
+    -- stores were deleted. A scenario that could not be decided does not make it false.
+    ok: boolean,
+    tasks: { CoreTask },
+    judgement: CoreRunTypes.Judgement,
+    unreadable: number,
     cleanup: Cleanup,
 }
 

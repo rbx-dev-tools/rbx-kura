@@ -1,13 +1,14 @@
 local InboxTypes = require("./InboxTypes")
+local NamingTypes = require("../../core/naming/NamingTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local StandinFormat = require("../../../bench/standin/StandinFormat")
+local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local deposit = require("./deposit")
 local findStored = require("../../../bench/transfers/findStored")
 local runOnStage = require("../../../bench/transfers/runOnStage")
 local sweepOutbox = require("./sweepOutbox")
 
 local SOURCE, TARGET = "player/u1001", "player/u1002"
-local PLACE: InboxTypes.Place = { store = StandinFormat.PLAYER_STORE, key = "u1002" }
+local PLACE: NamingTypes.Name = { store = TransferFormat.PLAYER_STORE, key = "u1002" }
 local LIMITS: InboxTypes.Limits = { inboxMaxEntries = 3, inboxMaxPerSender = 2, outboxMaxEntries = 20 }
 
 local function entry(seq: number, from: string?): InboxTypes.Delivery
@@ -33,10 +34,10 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("a deposit lands once, and again is already there", function(expect)
         local world = runOnStage(1, function(stage)
-            local services = stage.node("A").standin.services
+            local services = stage.node("A").core.services
             expect.equal(deposit(services, PLACE, entry(1), LIMITS), "Delivered")
             expect.equal(deposit(services, PLACE, entry(1), LIMITS), "Delivered", "already there")
-            expect.equal(deposit(stage.node("B").standin.services, PLACE, entry(1), LIMITS), "Delivered")
+            expect.equal(deposit(stage.node("B").core.services, PLACE, entry(1), LIMITS), "Delivered")
         end)
         local target = findStored(world, TARGET)
         assert(target ~= nil, "no target")
@@ -46,7 +47,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a call that raises is failed, landed or not, and the next try settles it", function(expect)
         local world = runOnStage(2, function(stage)
-            local services = stage.node("A").standin.services
+            local services = stage.node("A").core.services
             stage.world.faults.failNext("UpdateAsync", "u1002", "before")
             expect.equal(deposit(services, PLACE, entry(1), LIMITS), "Failed")
             expect.equal(findStored(stage.world, TARGET), nil, "nothing was written")
@@ -61,7 +62,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the quotas and an erased record are told apart from a failure", function(expect)
         runOnStage(3, function(stage)
-            local services = stage.node("A").standin.services
+            local services = stage.node("A").core.services
             expect.equal(deposit(services, PLACE, entry(1), LIMITS), "Delivered")
             expect.equal(deposit(services, PLACE, entry(2), LIMITS), "Delivered")
             expect.equal(deposit(services, PLACE, entry(3), LIMITS), "InboxFull", "two of one sender")
@@ -69,8 +70,8 @@ return function(spec: SpecTypes.Spec)
             expect.equal(deposit(services, PLACE, entry(1, "player/u1004"), LIMITS), "InboxFull", "three in the inbox")
 
             local erased = released({ erased = 1796054400 })
-            stage.world.backend.write(StandinFormat.PLAYER_STORE, "u1005", erased, nil, "spec", "SetAsync")
-            local gone: InboxTypes.Place = { store = StandinFormat.PLAYER_STORE, key = "u1005" }
+            stage.world.backend.write(TransferFormat.PLAYER_STORE, "u1005", erased, nil, "spec", "SetAsync")
+            local gone: NamingTypes.Name = { store = TransferFormat.PLAYER_STORE, key = "u1005" }
             expect.equal(deposit(services, gone, entry(1), LIMITS), "Erased")
         end)
     end)
@@ -79,7 +80,7 @@ return function(spec: SpecTypes.Spec)
         local world = runOnStage(4, function(stage)
             local backend = stage.world.backend
             stage.world.cache.lifetime.min, stage.world.cache.lifetime.max = 4, 4
-            local services = stage.node("A").standin.services
+            local services = stage.node("A").core.services
             expect.equal(deposit(services, PLACE, entry(1), LIMITS), "Delivered")
             -- The owner consumes the entry on another server: this server's cache still shows it.
             backend.write(PLACE.store, PLACE.key, released({ applied = { [SOURCE] = 1 } }), nil, "spec", "SetAsync")
@@ -103,8 +104,8 @@ return function(spec: SpecTypes.Spec)
         local after = runOnStage(5, function(stage)
             local world = stage.world
             local node = stage.node("A")
-            local services, locate = node.standin.services, node.standin.host.locate
-            local source: InboxTypes.Place = { store = StandinFormat.PLAYER_STORE, key = "u1001" }
+            local services, locate = node.core.services, node.core.host.locate
+            local source: NamingTypes.Name = { store = TransferFormat.PLAYER_STORE, key = "u1001" }
             local function to(target: string, seq: number): InboxTypes.Delivery
                 local delivery = entry(seq)
                 delivery.to = target

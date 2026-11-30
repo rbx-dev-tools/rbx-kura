@@ -2,6 +2,8 @@ std = "roblox"
 
 exclude = [
   "globalTypes.d.luau",
+  # third-party code, kept byte for byte (THIRD-PARTY.md)
+  "bench/reference/**",
 ]
 
 [lints]

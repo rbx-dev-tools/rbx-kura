@@ -2,7 +2,6 @@
 -- globals library code runs with, and what can happen to it (crash, freeze, shutdown).
 local DataStoreTypes = require("../fakes/DataStoreTypes")
 local SimFormat = require("./SimFormat")
-local SimTypes = require("./SimTypes")
 local WorldTypes = require("./WorldTypes")
 local createClock = require("./createClock")
 local createDataStore = require("../fakes/createDataStore")
@@ -10,17 +9,9 @@ local createGlobals = require("../fakes/createGlobals")
 local createServerBudget = require("../fakes/createServerBudget")
 local luau = require("@lune/luau")
 
-export type Parts = {
-    scheduler: SimTypes.Scheduler,
-    history: SimTypes.History,
-    backend: DataStoreTypes.Backend,
-    faults: DataStoreTypes.Faults,
-    cache: DataStoreTypes.CacheControl,
-    experience: DataStoreTypes.ExperienceBudget,
-    messaging: WorldTypes.MessagingBus,
-    limits: DataStoreTypes.Limits,
-    ids: SimTypes.Prng,
-}
+type Parts = WorldTypes.ServerParts
+
+local FRESH: DataStoreTypes.GetOptions = { UseCache = false }
 
 local function createServer(parts: Parts, name: string, options: WorldTypes.ServerOptions?): WorldTypes.Server
     local scheduler, history = parts.scheduler, parts.history
@@ -44,7 +35,12 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
     local budget = createServerBudget(scheduler, parts.limits, function(): number
         return playerCount
     end)
-    local context: createDataStore.Context = {
+    local sent = { count = 0 }
+    local context: DataStoreTypes.DataStoreContext = {
+        sent = sent,
+        refused = function(op: string, store: string, key: string)
+            history.record({ kind = "storeRefused", server = name, store = store, key = key, id = op })
+        end,
         scheduler = scheduler,
         backend = parts.backend,
         faults = parts.faults,
@@ -125,6 +121,12 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
         end,
         budget = budget,
         getDataStore = getDataStore,
+        getFresh = function(storeName: string, key: string): (unknown, DataStoreTypes.KeyInfo?)
+            return getDataStore(storeName):GetAsync(key, FRESH)
+        end,
+        requests = function(): number
+            return sent.count
+        end,
         spawn = function(fn: (...any) -> (), ...: any): thread
             return scheduler.spawn(name, fn, ...)
         end,

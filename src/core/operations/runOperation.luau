@@ -22,6 +22,7 @@ local function runOperation(
             deltas = deltas,
             uniquesIn = uniquesIn,
             uniquesOut = uniquesOut,
+            balances = {},
         }
     end
     local before, after = measureTotals(slice, data), measureTotals(slice, new)
@@ -50,6 +51,7 @@ local function runOperation(
         deltas = deltas,
         uniquesIn = uniquesIn,
         uniquesOut = uniquesOut,
+        balances = after.totals,
     }
 end
 
