@@ -90,7 +90,9 @@ No code was copied. These ideas were taken from it, with thanks:
   messaging, shutdown with fifty players on a slow data store, an outage, a random soup);
 - facts its author measured on the real service and wrote down next to the fakes: a transform that
   throws or yields cancels the write without an error and is not run again; a request over the
-  experience budget fails rather than queues; the per-server request rate.
+  experience budget fails rather than queues; the per-server request rate. Our own run on the real
+  service has since confirmed the part about a transform that throws, and refined the last (see the
+  open questions).
 
 ## The model
 
@@ -130,18 +132,34 @@ Second 0 of a run is a UTC hour boundary.
 `GlobalDataStore`: `GetAsync`, `SetAsync`, `UpdateAsync`, `RemoveAsync`, key info with `Version`,
 `CreatedTime`, `UpdatedTime`.
 
-- `UpdateAsync` is a read, the transform run on the server, then a write that only commits if the
-  key was not written meanwhile; otherwise the transform is run again on the new value. Returning
-  nil cancels. A transform that throws or yields cancels without an error.
+- **Cache.** A value a server read or wrote is served to it again for a few seconds without a
+  request, in no time and at no cost, and it can be stale: another server may have written the key
+  since. `GetAsync` and the first run of an `UpdateAsync` transform both read it, as measured on
+  the real service. Each cached value draws its lifetime from the seed between 0 and 4 seconds, so
+  a sweep meets the stale read and the fresh one; a scenario changes the range through
+  `world.cache.lifetime`, and a maximum of 0 turns the cache off.
+- `UpdateAsync` runs the transform on the cached value when there is one, on a read of the service
+  otherwise, then sends a write that only commits if the key was not written since that value was
+  read; otherwise the transform is run again on the service's value. Returning nil cancels. A
+  transform that throws or yields cancels without an error. The user ids and the metadata of the
+  key are replaced by what the transform returns, and cleared when it returns none. **That the
+  commit stays conditional after a stale cached read is an assumption**: open question Q8.
 - A value is copied when the call is made and again when it is read. What a real data store refuses
   or silently changes is refused: a number that is not finite, a function, a table with mixed keys
   or holes, a table that contains itself, a key name over 50 characters, a value over 4 MB.
-- One version per key and per UTC hour: the first write of an hour opens a version and keeps the
-  previous hour's last value; later writes of that hour replace the value in place.
-- Budgets: per experience and per minute, reads 300 + 40 x players and writes 300 + 20 x players,
-  `UpdateAsync` drawing on both; a request over it fails. Per server, 60 + 40 x its players per
-  minute for each of reads and writes; a request over it waits in a queue of 30, and the next one
-  fails at once. Per key, 4 MB of writes a minute.
+- `Version` changes at every write. The versions a key lists are one per UTC hour: the last value
+  written in each hour that saw a write.
+- Budgets: per experience and per minute, reads 300 + 40 x players and writes 300 + 20 x players;
+  a request over it fails. Per server, one budget per request type (`GetAsync`,
+  `SetIncrementAsync`, `UpdateAsync`), each refilled at 60 + 40 x its players per minute, starting
+  with two minutes of that rate (120 for a server with no player, measured) and holding three at
+  most (a guess: 146 was seen); a request over it waits in a queue of 30, and the next one fails at
+  once. A request draws when it is sent: a read from the cache draws nothing, `SetAsync` and
+  `RemoveAsync` draw 1 `SetIncrementAsync`, and an `UpdateAsync` draws 1 `UpdateAsync` and
+  1 `SetIncrementAsync` once, when its first write is sent, so nothing when it cancels and nothing
+  more when its transform is run again.
+- The documented 4 MB of writes a minute per key is kept as a figure (`keyBytesPerMinute`) and
+  **not enforced**: unconfirmed, see Q3.
 - Latency: a round trip of 0.05 to 0.3 s by default, drawn per call, changed by a scenario (1 to
   3 s for the slow data store). The request travels on a service thread and the answer on a thread
   of the server, so a frozen server's write still lands and its answer waits.
@@ -294,34 +312,56 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | `transformErrorDoesNotWrite` | yes |
 | `refusesUnstorableValues` | yes (the real service refuses some values and changes others; the case accepts both) |
 | `updatedTimeIsServiceClock` | yes, within the tolerance of the server's own clock |
+| `updateClearsUserIdsAndMetadata` | yes |
 | `hourlyVersions` | could, but not by this route: it waits for the next UTC hour and a task lasts 300 seconds. The `versionPerWrite` measurement covers what fits |
 | `committedWriteThenError` | no: needs `faults` |
 | `errorBeforeWrite` | no: needs `faults` |
 | `experienceBudgetThrottles` | no: needs `limits`; on a live experience it would burn the budget every server shares |
 | `serverQueueOverflows` | no: needs `limits`, for the same reason |
-| `keyThroughputLimit` | no: needs `limits`. The `keyThroughput` measurement does it on a throwaway key with 1.6 MB writes |
 
-To measure on the real service, because fakes disagree and the documentation does not say. Each
-question names the measurement of the real run that speaks to it; none has been read yet.
+The questions the fakes disagreed on and the documentation does not settle, with what the first
+run on the real service answered (one run, one server with no player, 44 seconds). The fake now
+follows every answer below; a figure read from the request budgets is approximate, since they
+refill while a call runs and the engine does not report them at every instant.
 
-1. **Q1.** Whether an `UpdateAsync` whose transform is run again draws on the budgets again (here:
-   no). Measured by `rerunCost`: pending first run.
-2. **Q2.** Whether a request over the experience budget fails or waits (here: fails at once). Not
-   measured: passing the budget takes more than 300 requests in a minute, which the run does not
-   send.
-3. **Q3.** Whether a write over the per-key throughput fails or waits (here: fails). Measured by
-   `keyThroughput`: pending first run.
-4. **Q4.** Whether a cancelled `UpdateAsync` still costs a write (here: it costs both at the call).
-   Measured by `callCosts`: pending first run.
-5. **Q5.** The per-server rates and the size of the start-up burst (here: 60 + 40 x players, one
-   minute's worth at the start). In part, by `startupBudgets` and `budgetRefill`, which read the
-   budgets the engine reports for a server with no player and send nothing: pending first run. The
-   rates under load and with players are not measured.
-6. **Q6.** Whether `Version` changes at every write or only with the hourly version (here: hourly).
-   Measured by `versionPerWrite`: pending first run. Its hourly half needs a run within 75 seconds
-   of a UTC hour.
-7. **Q7.** Whether MessagingService delivers to a server that resumes after a freeze. Not measured:
-   a Luau execution task cannot freeze the server it runs on.
+1. **Q1.** Whether an `UpdateAsync` whose transform is run again draws on the budgets again.
+   **Run 1: no.** A call whose transform ran twice (`rerunCost`) cost no more than one that ran it
+   once.
+2. **Q2.** Whether a request over the experience budget fails or waits (here: fails at once).
+   **Still open.** Not measured: passing the budget takes more than 300 requests in a minute, which
+   the run does not send.
+3. **Q3.** Whether a write over the per-key throughput fails or waits. **Still open, and the limit
+   itself is unconfirmed**: three writes of 1.6 MB to one key within a few seconds (4.8 MB, over
+   the documented 4 MB a minute) were all accepted, each in about 0.3 s (`keyThroughput`). The
+   fake no longer enforces the limit until a run finds where it bites.
+4. **Q4.** Whether a cancelled `UpdateAsync` still costs a write. **Run 1: no, it costs nothing**
+   (`callCosts`): a transform that returns nil or throws on a cached value sends no request at all
+   (0 s, no budget). A committed `UpdateAsync` drew 1 from the `UpdateAsync` budget and 1 from
+   `SetIncrementAsync`, and nothing from `GetAsync`. A transform that throws does not make
+   `UpdateAsync` raise.
+5. **Q5.** The per-server rates and the size of the start-up burst. **Run 1, for a server with no
+   player**: every request type starts at 120 (`startupBudgets`) and refills by 6 in 6 idle
+   seconds, 60 a minute (`budgetRefill`). A budget was seen at 146, so it holds more than its
+   start; how much is not known. **Still open**: the rates with players and under load.
+6. **Q6.** Whether `Version` changes at every write or only with the hourly version. **Run 1: at
+   every write**, while `ListVersionsAsync` listed one version after three writes in one hour
+   (`versionPerWrite`). **Still open**: the hourly half, which needs a run within 75 seconds of a
+   UTC hour.
+7. **Q7.** Whether MessagingService delivers to a server that resumes after a freeze. **Still
+   open.** Not measured: a Luau execution task cannot freeze the server it runs on.
+8. **Q8, new and critical.** Run 1 showed that `GetAsync` **and the transform of `UpdateAsync`**
+   are given a value cached on the server while the key holds a newer one (`updateReadsCache`: the
+   transform saw 4, the key held 5). That transform returned nil, so the run does not say what a
+   commit does then. Does `UpdateAsync` run the transform again on the current value before it
+   commits, or can it commit a result computed from the stale value over the newer one? Measured
+   by `staleCacheCommit`: **pending run 2**. Until then the fake assumes the commit is still
+   conditional. If it is not, every library that trusts `UpdateAsync` for a read-modify-write
+   loses updates within 4 seconds of its own last read, and the fake has to model that.
+
+Also learned from run 1: a transform that returns the value alone clears the user ids and the
+metadata of the key (now the case `updateClearsUserIdsAndMetadata`); the errors a refused value
+raises are `tables cannot be cyclic` and `104: Cannot store Dictionary in data store. Data stores
+can only accept valid UTF-8 characters.`
 
 ## Running the conformance suite on the real service
 
@@ -374,20 +414,33 @@ workflow's next step deletes them (`lune run conformance -- cleanup`, same run i
 
 ### The measurements
 
-Made in the same task, on the `probes` store. Two of them need a write that the server did not
-make: while the task runs, the runner writes a rising count to two keys through Open Cloud, once a
-second for a minute.
+Made in the same task, on the `probes` store. Three of them need a write that the server did not
+make: while the task runs, the runner writes a rising count to two keys through Open Cloud, a
+little more than once a second, for about a minute and a half.
 
 | Measurement | For | What it does | Requests |
 |---|---|---|---|
 | `startupBudgets` | Q5 | Reads the request budgets a new server reports | none |
-| `updateReadsCache` | the cache the fake does not model | Reads a key the runner changes, two seconds after a first read: plain `GetAsync`, what a transform is given, `GetAsync` without the cache | about 10 |
+| `updateReadsCache` | the server's cache | Reads a key the runner changes, two seconds after a first read: plain `GetAsync`, what a transform is given, `GetAsync` without the cache | about 10 |
+| `staleCacheCommit` | Q8 | Three rounds: read the key to fill the cache, wait 2.5 s while the runner writes it, read what the service holds through the key's versions, then `UpdateAsync` with a transform that returns a value built from what it saw. Keeps every value the transform saw, how many times it ran, what the call returned and what the key held after | about 15 |
 | `rerunCost` | Q1 | An `UpdateAsync` whose transform burns 1.5 s while the runner writes the key, against the same call on a quiet key; budgets read around both | at most 4 |
 | `callCosts` | Q4 | Budgets around a read, a write, an `UpdateAsync` committed, cancelled and with a transform that throws (does it raise?), a removal | 6 |
-| `updateDropsMetadata` | user ids and metadata | Sets a key with a user id and metadata, then updates it with a transform that returns the value alone | 3 |
 | `versionPerWrite` | Q6 | `Version` after each of three writes, `ListVersionsAsync`, `UpdatedTime` against the server clock; one more write after the hour when it is at most 75 s away | about 5 |
 | `keyThroughput` | Q3 | Three writes of 1.6 MB to one key, 25 s each to return | 3 |
 | `budgetRefill` | Q5 | Reads the budgets, waits 6 idle seconds, reads again | none |
+
+How to read `staleCacheCommit`, round by round:
+
+- `atomic`: the transform first saw the cached count, was run again on a newer one, and that
+  result was committed. `UpdateAsync` is safe behind a stale cache; the fake is right.
+- `stale`: the transform ran once, on the cached count, and the call returned that result as
+  committed while the service held a newer count. An update was lost: `UpdateAsync` is not atomic
+  within the cache window, and the fake and the requirements have to change.
+- `refused`: the transform ran once on the cached count and the call raised. Nothing stale was
+  committed, but the caller has to retry by itself.
+- `fresh`: the transform was given a count newer than the cached one, so the cache was not used
+  that time (it expired, or reading the versions refreshed it). Nothing learned.
+- `unmoved`: the service still held the cached count. Nothing learned.
 
 The exact error texts come for free: the store the cases use records every error a call raises,
 and the report lists them.
@@ -400,7 +453,8 @@ minute 57 or 58).
 ### Costs
 
 One run is one saved place version, one task of about one to two minutes (five at most), about a
-hundred data store requests from the server, at most 120 small writes through Open Cloud, and
+hundred and twenty data store requests from the server, at most 240 small writes through Open
+Cloud, and
 4.8 MB written to a key that is deleted with its store. The job takes a few minutes and is stopped
 at 12.
 
@@ -441,8 +495,10 @@ and the measurements read as the fake behaves.
 ## Known limits
 
 - **The services are models.** Latency is a uniform draw; errors are injected, never emergent;
-  there is no partial outage by region, no slow degradation, no DataStore cache
-  (`GetAsync` always reads the service), no `ListKeysAsync`, no ordered stores, no MemoryStore.
+  there is no partial outage by region, no slow degradation, no `ListKeysAsync`, no ordered
+  stores, no MemoryStore. The read cache is modelled from one run on the real service: its
+  lifetime is drawn between 0 and 4 seconds, and whether a missing key is cached is not known (the
+  fake does not cache it).
 - **A freeze is all or nothing.** Every thread of the server stops and its clocks run on. A server
   whose Luau threads stall while the engine still answers the network is not modelled, except by
   the buffered-messages variant.

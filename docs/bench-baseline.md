@@ -13,6 +13,15 @@ are the numbers our own library has to beat, on the scenarios it will be held to
 - To reproduce: `lune run bench -- sweep --seeds 40 --adapter profilestore` (or `profilestore-60`);
   one run: `lune run bench -- replay <scenario> <seed> --adapter <adapter>`.
 
+**These numbers predate the fake's alignment on the real service.** Since the first conformance run
+(`docs/bench.md`, open questions), the fake has a read cache, budgets drawn at the commit, a larger
+start-up budget and no per-key throughput limit, which changes the interleavings of every seed. A
+four-seed sweep before and after shows the same picture (the scenarios that were clean stay clean,
+the same requirement ids are breached in the others, P1 never), with counts and durations that
+differ, sometimes by a lot at that sample size (`soup`: slowest load 90 s then 163 s, 2 failed loads
+of 276 where there were none). The forty-seed tables below have not been rerun and should be before
+they are compared with anything.
+
 This is a simulation. Every number below is what the model of `docs/bench.md` gives, with its
 limits; none has been checked on real servers yet.
 
