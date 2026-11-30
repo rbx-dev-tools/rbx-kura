@@ -35,7 +35,7 @@ This library starts from that list of failures rather than from an API:
 |---|---|
 | Requirements | written and reviewed ([`docs/requirements.md`](docs/requirements.md)) |
 | Fault-injection bench, run against ProfileStore as a baseline | built and run in simulation: 22 scenarios, invariants on the recorded history, a data store conformance suite ([`docs/bench.md`](docs/bench.md)); baseline on ProfileStore as patched by Scribe in [`docs/bench-baseline.md`](docs/bench-baseline.md). The conformance suite runs on the real service through Open Cloud (`.github/workflows/conformance.yml`); the fake follows its first run, and one question it raised is pending |
-| Core (ownership, writes, slices) | version 1, session mode, built in `src/` from [`docs/design.md`](docs/design.md): the record, the three conditional writes, the lease, the handover between servers, slices, named operations, signals. It runs in Lune on injected services (`src/testing`), has its specs next to its files, and is the third adapter of the bench (`--adapter playerdata`). Not built: the port over the real engine. Not run in Roblox yet |
+| Core (ownership, writes, slices) | version 1, session mode, built in `src/` from [`docs/design.md`](docs/design.md): the record, the three conditional writes, the lease, the handover between servers, slices, named operations, signals. It runs in Lune on injected services (`src/testing`), has its specs next to its files, and is the third adapter of the bench (`--adapter playerdata`). The port over the real engine is written and only run on a fake engine: nothing here has run in Roblox yet |
 | Modules (receipts, transfers, trades) | not started |
 | Trial on real servers | not started |
 

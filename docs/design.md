@@ -1760,10 +1760,13 @@ the requirements; the others make T2 and T3 exact.
     one set of stores and one clock, with `stop`, `freeze` and `failNext`.
 39. **Two options and one port**: `freezeValues` and `strictUpdates` in the configuration (both
     on in Studio by default), and `report.fail` for an error caught in a listener.
-40. **Not built yet**: `createRobloxServices` (the one file that names the engine, which the
-    strict analysis on the standard platform cannot check), the manifest check at start (N5; its
-    transform exists), `createBreaker` and the quarantine copy (I4), `createTokenBucket` (E6), the
-    Studio warning above a few writes per second (A5), the age credit of 7.5 (off by design).
+40. **`createRobloxServices` takes the engine as an argument**, `{ game, task, Instance, warn }`,
+    instead of naming Roblox globals (section 9.3 calls it with none). The repository is analysed
+    on the standard platform, which knows no Roblox global, and the library must load in Lune.
+    Its spec runs it on a fake engine. It has not run in Roblox.
+41. **Not built yet**: the manifest check at start (N5; its transform exists), `createBreaker`
+    and the quarantine copy (I4), `createTokenBucket` (E6), the Studio warning above a few writes
+    per second (A5), the age credit of 7.5 (off by design).
 
 ## 16. To settle on the bench and on the real service
 

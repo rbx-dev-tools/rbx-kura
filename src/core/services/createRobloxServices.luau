@@ -1,0 +1,165 @@
+-- The ports of the core over the real engine (design 3): the only file of the library that
+-- touches it. The game hands over the globals it runs with:
+--
+--   local services = createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })
+--
+-- The engine comes in as an argument, and is `any` here, for one reason: this repository is
+-- analysed on the standard platform, which knows no Roblox global and no Roblox type, and the
+-- library must load in Lune. Every value read from the engine below is therefore unchecked by the
+-- analysis; the spec next to this file runs it on a fake engine. It has not run in Roblox yet.
+local ServiceTypes = require("./ServiceTypes")
+
+export type Engine = {
+    -- The DataModel, the `task` library and `Instance`, as a script of the game sees them.
+    game: any,
+    task: any,
+    Instance: any,
+    warn: ((message: string) -> ())?,
+}
+
+export type Options = {
+    -- What the game calls the build it runs: the place version when absent.
+    build: string?,
+    -- Where the counters of requirement X3 go. Nowhere when absent.
+    count: ((name: string, amount: number) -> ())?,
+}
+
+local function createRobloxServices(engine: Engine, options: Options?): ServiceTypes.Services
+    local game, task = engine.game, engine.task
+    local dataStoreService = game:GetService("DataStoreService")
+    local playersService = game:GetService("Players")
+    local warn: (message: string) -> () = engine.warn or print
+    local count = if options then options.count else nil
+
+    -- GetAsync with UseCache = false: the value the service holds, not the one this server cached.
+    local uncached = engine.Instance.new("DataStoreGetOptions")
+    uncached.UseCache = false
+
+    local stores: { [string]: ServiceTypes.DataStore } = {}
+    local function get(name: string): ServiceTypes.DataStore
+        local known = stores[name]
+        if known ~= nil then
+            return known
+        end
+        local store = dataStoreService:GetDataStore(name)
+        local port: ServiceTypes.DataStore = {
+            UpdateAsync = function(_, key: string, transform: ServiceTypes.Transform): (unknown, ServiceTypes.KeyInfo?)
+                return store:UpdateAsync(key, transform)
+            end,
+            SetAsync = function(_, key: string, value: unknown): string
+                return store:SetAsync(key, value)
+            end,
+        }
+        stores[name] = port
+        return port
+    end
+
+    local jobId: string = game.JobId
+    if jobId == "" then
+        -- Studio has no job id: one is made up, so two Studio sessions never share a session id.
+        jobId = "studio-" .. game:GetService("HttpService"):GenerateGUID(false)
+    end
+    local build: string? = if options then options.build else nil
+
+    local players: ServiceTypes.PlayersPort = {
+        observe = function(joined: (userId: number, left: (onLeft: () -> ()) -> ()) -> ()): () -> ()
+            -- One visit per Player object. Nothing is kept by Player: the departure of a visit is
+            -- recognised by comparing the object that leaves with the one that arrived.
+            local function arrived(player: any)
+                local callbacks: { () -> () } = {}
+                local connection: any = nil
+                connection = playersService.PlayerRemoving:Connect(function(removed: any)
+                    if removed == player then
+                        connection:Disconnect()
+                        for _, callback in callbacks do
+                            task.spawn(callback)
+                        end
+                    end
+                end)
+                joined(player.UserId, function(onLeft: () -> ())
+                    table.insert(callbacks, onLeft)
+                end)
+            end
+            local added = playersService.PlayerAdded:Connect(arrived)
+            for _, player in playersService:GetPlayers() do
+                task.spawn(arrived, player)
+            end
+            return function()
+                added:Disconnect()
+            end
+        end,
+        kick = function(userId: number, message: string)
+            local player = playersService:GetPlayerByUserId(userId)
+            if player ~= nil then
+                player:Kick(message)
+            end
+        end,
+    }
+
+    return {
+        dataStores = {
+            get = get,
+            getFresh = function(name: string, key: string): (unknown, ServiceTypes.KeyInfo?)
+                get(name)
+                return dataStoreService:GetDataStore(name):GetAsync(key, uncached)
+            end,
+        },
+        clocks = {
+            clock = function(): number
+                return os.clock()
+            end,
+            time = function(): number
+                return os.time()
+            end,
+        },
+        tasks = {
+            spawn = function(fn: () -> ())
+                task.spawn(fn)
+            end,
+            delay = function(seconds: number, fn: () -> ()): () -> ()
+                local cancelled = false
+                task.delay(seconds, function()
+                    if not cancelled then
+                        fn()
+                    end
+                end)
+                return function()
+                    cancelled = true
+                end
+            end,
+            wait = function(seconds: number): number
+                return task.wait(seconds)
+            end,
+        },
+        server = {
+            jobId = jobId,
+            placeId = game.PlaceId,
+            build = build or tostring(game.PlaceVersion),
+            isStudio = game:GetService("RunService"):IsStudio(),
+            bindToClose = function(callback: () -> ())
+                game:BindToClose(callback)
+            end,
+        },
+        random = {
+            next = function(): number
+                return math.random()
+            end,
+        },
+        report = {
+            warn = function(message: string)
+                warn("[playerdata] " .. message)
+            end,
+            fail = function(message: string)
+                warn("[playerdata] error: " .. message)
+            end,
+            count = function(name: string, amount: number)
+                if count ~= nil then
+                    count(name, amount)
+                end
+            end,
+        },
+        players = players,
+    }
+end
+
+return createRobloxServices

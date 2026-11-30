@@ -6,6 +6,7 @@ local ServiceTypes = require("@self/core/services/ServiceTypes")
 local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
 local createPlayerData = require("@self/core/store/createPlayerData")
+local createRobloxServices = require("@self/core/services/createRobloxServices")
 local parseName = require("@self/core/naming/parseName")
 
 export type PlayerData = PlayerDataTypes.PlayerData
@@ -28,6 +29,7 @@ export type Name = NamingTypes.Name
 
 return {
     createPlayerData = createPlayerData,
+    createRobloxServices = createRobloxServices,
     bindPlayers = bindPlayers,
     buildName = buildName,
     parseName = parseName,

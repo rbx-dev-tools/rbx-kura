@@ -1,0 +1,201 @@
+-- The ports over the engine, on a fake engine: what each port asks of the engine and what it
+-- gives back. It proves the wiring of this file, not the engine: that needs a run in Roblox.
+local SpecTypes = require("../../../bench/spec/SpecTypes")
+local createRobloxServices = require("./createRobloxServices")
+
+type Listener = (...unknown) -> ()
+
+local function createEvent()
+    local listeners: { Listener } = {}
+    return {
+        fire = function(...: unknown)
+            for _, listener in table.clone(listeners) do
+                listener(...)
+            end
+        end,
+        event = {
+            Connect = function(_: unknown, listener: Listener)
+                table.insert(listeners, listener)
+                return {
+                    Disconnect = function(_: unknown)
+                        local index = table.find(listeners, listener)
+                        if index ~= nil then
+                            table.remove(listeners, index)
+                        end
+                    end,
+                }
+            end,
+        },
+    }
+end
+
+-- A fake of what the port reads: `any` on purpose, as the engine is for this repository.
+local function createEngine(jobId: string, isStudio: boolean)
+    local calls: { string } = {}
+    local kicked: { string } = {}
+    local closers: { () -> () } = {}
+    local added, removing = createEvent(), createEvent()
+    local present: { any } = {}
+    local store = {
+        UpdateAsync = function(_: unknown, key: string, transform: (unknown, unknown) -> unknown): (unknown, unknown)
+            table.insert(calls, "UpdateAsync " .. key)
+            return transform(41, nil), nil
+        end,
+        GetAsync = function(_: unknown, key: string, options: any): (unknown, unknown)
+            table.insert(calls, `GetAsync {key} UseCache={tostring(options and options.UseCache)}`)
+            return 41, nil
+        end,
+        SetAsync = function(_: unknown, key: string): string
+            table.insert(calls, "SetAsync " .. key)
+            return "1"
+        end,
+    }
+    local services: { [string]: any } = {
+        DataStoreService = {
+            GetDataStore = function(_: unknown, name: string)
+                table.insert(calls, "GetDataStore " .. name)
+                return store
+            end,
+        },
+        Players = {
+            PlayerAdded = added.event,
+            PlayerRemoving = removing.event,
+            GetPlayers = function(_: unknown)
+                return table.clone(present)
+            end,
+            GetPlayerByUserId = function(_: unknown, userId: number)
+                for _, player in present do
+                    if player.UserId == userId then
+                        return player
+                    end
+                end
+                return nil
+            end,
+        },
+        RunService = {
+            IsStudio = function(_: unknown): boolean
+                return isStudio
+            end,
+        },
+        HttpService = {
+            GenerateGUID = function(_: unknown): string
+                return "0f8fad5b-d9cb-469f-a165-70867728950e"
+            end,
+        },
+    }
+    local game: any = {
+        JobId = jobId,
+        PlaceId = 1234567890,
+        PlaceVersion = 318,
+        GetService = function(_: unknown, name: string)
+            return services[name]
+        end,
+        BindToClose = function(_: unknown, callback: () -> ())
+            table.insert(closers, callback)
+        end,
+    }
+    local task: any = {
+        spawn = function(fn: (...unknown) -> (), ...: unknown)
+            fn(...)
+        end,
+        delay = function(_: number, fn: () -> ())
+            fn()
+        end,
+        wait = function(seconds: number): number
+            return seconds
+        end,
+    }
+    local function player(userId: number): any
+        return {
+            UserId = userId,
+            Kick = function(_: unknown, message: string)
+                table.insert(kicked, `{userId} {message}`)
+            end,
+        }
+    end
+    local engine: createRobloxServices.Engine = {
+        game = game,
+        task = task,
+        Instance = {
+            new = function(className: string): any
+                return { ClassName = className, UseCache = true }
+            end,
+        },
+    }
+    return {
+        engine = engine,
+        calls = calls,
+        kicked = kicked,
+        closers = closers,
+        present = present,
+        player = player,
+        added = added.fire,
+        removing = removing.fire,
+    }
+end
+
+return function(spec: SpecTypes.Spec)
+    spec.test("the data store port passes the calls through, and the fresh read skips the cache", function(expect)
+        local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
+        local services = createRobloxServices(fake.engine)
+        local store = services.dataStores.get("mygame.player.prod.v1")
+        local value = store:UpdateAsync("u1234567890", function(stored: unknown)
+            return if type(stored) == "number" then stored + 1 else nil, nil, nil
+        end)
+        expect.equal(value, 42)
+        expect.equal((services.dataStores.getFresh("mygame.player.prod.v1", "u1234567890")), 41)
+        expect.equal(fake.calls[2], "UpdateAsync u1234567890")
+        expect.equal(fake.calls[#fake.calls], "GetAsync u1234567890 UseCache=false")
+    end)
+
+    spec.test("the server port reads the job, the place and the build, and binds the close", function(expect)
+        local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
+        local services = createRobloxServices(fake.engine)
+        expect.equal(services.server.jobId, "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20")
+        expect.equal(services.server.placeId, 1234567890)
+        expect.equal(services.server.build, "318")
+        expect.equal(services.server.isStudio, false)
+        services.server.bindToClose(function() end)
+        expect.equal(#fake.closers, 1)
+
+        local studio = createRobloxServices(createEngine("", true).engine, { build = "dev" })
+        expect.equal(studio.server.jobId, "studio-0f8fad5b-d9cb-469f-a165-70867728950e", "made up in Studio")
+        expect.equal(studio.server.isStudio, true)
+        expect.equal(studio.server.build, "dev")
+    end)
+
+    spec.test("a departure ends the visit of that Player object and no other", function(expect)
+        local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
+        local services = createRobloxServices(fake.engine)
+        local players = services.players
+        if players == nil then
+            error("the engine port has no players")
+        end
+        local first = fake.player(1234567890)
+        table.insert(fake.present, first)
+        local events: { string } = {}
+        local visits = 0
+        players.observe(function(userId: number, left: (onLeft: () -> ()) -> ())
+            visits += 1
+            local visit = visits
+            table.insert(events, `joined {userId} visit {visit}`)
+            left(function()
+                table.insert(events, `left {userId} visit {visit}`)
+            end)
+        end)
+        expect.equal(events, { "joined 1234567890 visit 1" }, "a player already there is observed")
+
+        -- The same player comes back before the old Player object was removed.
+        local second = fake.player(1234567890)
+        fake.added(second)
+        fake.removing(first)
+        expect.equal(events[#events], "left 1234567890 visit 1", "the old visit ended, not the new one")
+        fake.removing(first)
+        expect.equal(#events, 3, "and only once")
+        fake.removing(second)
+        expect.equal(events[#events], "left 1234567890 visit 2")
+
+        players.kick(1234567890, "moved")
+        expect.equal(fake.kicked, { "1234567890 moved" })
+    end)
+end
