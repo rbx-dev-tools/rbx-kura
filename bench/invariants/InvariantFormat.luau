@@ -30,6 +30,13 @@ return table.freeze({
     SWITCH_BOUND_SECONDS = 60,
     -- How long a bug that creates value may go unseen by the audit (I3): a day.
     AUDIT_DELAY_SECONDS = 86400,
+    -- How long the server a player was teleported to may take to load their record (E9): the
+    -- source released it before it sent the player, so the load finds it free. A load that waits
+    -- for a release or a takeover takes longer than this.
+    TELEPORT_LOAD_SECONDS = 5,
+    -- How long a teleported player may be without a session on a server that lives on, before
+    -- the checker says they never got one.
+    TELEPORT_SESSION_SECONDS = 60,
     -- The most the renewals of a full server may take of the write budget of the experience
     -- (E10): the share the library states, `SessionFormat.RENEW_BUDGET_SHARE`.
     RENEW_BUDGET_SHARE = 0.35,

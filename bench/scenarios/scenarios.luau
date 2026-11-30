@@ -44,6 +44,10 @@ local shutdownFiftyPlayers = require("./stories/shutdownFiftyPlayers")
 local soup = require("./stories/soup")
 local stolenReleasedThenOldWrites = require("./stories/stolenReleasedThenOldWrites")
 local switchOffDuringTrade = require("./stories/switchOffDuringTrade")
+local teleportInitFailed = require("./stories/teleportInitFailed")
+local teleportSaveFailed = require("./stories/teleportSaveFailed")
+local teleportSaveUnknown = require("./stories/teleportSaveUnknown")
+local teleportSaved = require("./stories/teleportSaved")
 local tradeSpam = require("./stories/tradeSpam")
 local transactionInterleaved = require("./stories/transactionInterleaved")
 local unboundedList = require("./stories/unboundedList")
@@ -75,6 +79,10 @@ local scenarios: { ScenarioTypes.Scenario } = {
     failedRead,
     shutdownFiftyPlayers,
     fullServerRenewals,
+    teleportSaved,
+    teleportSaveFailed,
+    teleportSaveUnknown,
+    teleportInitFailed,
     ordinaryActionSpam,
     tradeSpam,
     unboundedList,

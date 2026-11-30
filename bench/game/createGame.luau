@@ -130,6 +130,26 @@ local function createGame(
             cancelled = function(): boolean
                 return slot.left
             end,
+            -- The record was released for a teleport that did not happen: the library loads it
+            -- again here, a new session of the same visit.
+            onReloading = function()
+                if slot.done or slot.left then
+                    return
+                end
+                if slot.session ~= nil then
+                    context.record(userId, { kind = "sessionEnd", detail = "released" })
+                    slot.session = nil
+                end
+                context.record(userId, { kind = "loadStart" })
+            end,
+            onReloaded = function(reloaded: AdapterTypes.Session)
+                if slot.done or slot.left then
+                    return
+                end
+                slot.session = reloaded
+                context.record(userId, { kind = "loaded", amount = reloaded.read().earned })
+                server.spawn(drive, slot, reloaded)
+            end,
         })
         if session == nil then
             context.record(userId, {
@@ -178,10 +198,35 @@ local function createGame(
         end
     end
 
+    local function teleport(userId: number, instance: string, send: () -> ()): string
+        local slot = slots[userId]
+        local session = if slot then slot.session else nil
+        local teleportSession = if session then session.teleport else nil
+        if slot == nil or slot.instance ~= instance or slot.left or session == nil or teleportSession == nil then
+            return "NotLoaded"
+        end
+        context.record(userId, { kind = "teleportStart" })
+        local result = teleportSession(function()
+            -- The library says the record is saved and released: this session is over.
+            context.record(userId, { kind = "sessionEnd", detail = "released" })
+            slot.session = nil
+            send()
+        end)
+        context.record(userId, { kind = "teleportEnd", result = result })
+        if result == "Sent" then
+            slot.left = true
+            close(slot)
+            server.playerLeft(userId)
+        end
+        return result
+    end
+
     return {
         server = server.name,
         join = join,
         leave = leave,
+        teleport = teleport,
+        teleportFailed = join,
         isServing = function(userId: number): boolean
             local slot = slots[userId]
             return slot ~= nil and slot.session ~= nil and slot.session.isActive()

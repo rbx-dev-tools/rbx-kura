@@ -18,6 +18,7 @@ local checkShutdown = require("./checkShutdown")
 local checkStaleServing = require("./checkStaleServing")
 local checkStoreRefusals = require("./checkStoreRefusals")
 local checkTakeovers = require("./checkTakeovers")
+local checkTeleports = require("./checkTeleports")
 local checkTemplateOverwrite = require("./checkTemplateOverwrite")
 local checkThreadErrors = require("./checkThreadErrors")
 local checkTools = require("./checkTools")
@@ -46,6 +47,7 @@ local CHECKS: { InvariantTypes.Check } = {
     checkAudit,
     checkNaming,
     checkRenewalBudget,
+    checkTeleports,
     measureDataLost,
     checkLossless,
     measureErroredWrites,
