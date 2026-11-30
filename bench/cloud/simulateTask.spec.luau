@@ -57,7 +57,7 @@ return function(spec: SpecTypes.Spec)
             expect.truthy(measure.status ~= "failed", `{measure.name}: {measure.reading}`)
             expect.truthy(#measure.reading > 0 and #measure.fake > 0, "a reading and what the fake does")
         end
-        expect.equal(#output.measures, 9)
+        expect.equal(#output.measures, 10)
         expect.equal(byName.experienceBudget.status, "skipped")
         expect.equal(byName.messagingAfterFreeze.status, "skipped")
         expect.equal(byName.updateReadsCache.status, "measured", "the outside writer was seen")
