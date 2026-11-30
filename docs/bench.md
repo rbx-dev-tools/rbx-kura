@@ -142,8 +142,8 @@ Second 0 of a run is a UTC hour boundary.
   otherwise, then sends a write that only commits if the key was not written since that value was
   read; otherwise the transform is run again on the service's value. Returning nil cancels. A
   transform that throws or yields cancels without an error. The user ids and the metadata of the
-  key are replaced by what the transform returns, and cleared when it returns none. **That the
-  commit stays conditional after a stale cached read is an assumption**: open question Q8.
+  key are replaced by what the transform returns, and cleared when it returns none. That the
+  commit stays conditional after a stale cached read was measured on the real service: Q8.
 - A value is copied when the call is made and again when it is read. What a real data store refuses
   or silently changes is refused: a number that is not finite, a function, a table with mixed keys
   or holes, a table that contains itself, a key name over 50 characters, a value over 4 MB.
@@ -349,14 +349,15 @@ refill while a call runs and the engine does not report them at every instant.
    UTC hour.
 7. **Q7.** Whether MessagingService delivers to a server that resumes after a freeze. **Still
    open.** Not measured: a Luau execution task cannot freeze the server it runs on.
-8. **Q8, new and critical.** Run 1 showed that `GetAsync` **and the transform of `UpdateAsync`**
-   are given a value cached on the server while the key holds a newer one (`updateReadsCache`: the
-   transform saw 4, the key held 5). That transform returned nil, so the run does not say what a
-   commit does then. Does `UpdateAsync` run the transform again on the current value before it
-   commits, or can it commit a result computed from the stale value over the newer one? Measured
-   by `staleCacheCommit`: **pending run 2**. Until then the fake assumes the commit is still
-   conditional. If it is not, every library that trusts `UpdateAsync` for a read-modify-write
-   loses updates within 4 seconds of its own last read, and the fake has to model that.
+8. **Q8.** Run 1 showed that `GetAsync` **and the transform of `UpdateAsync`** are given a value
+   cached on the server while the key holds a newer one (`updateReadsCache`: the transform saw 4,
+   the key held 5). That transform returned nil, so the run did not say what a commit does then.
+   Does `UpdateAsync` run the transform again on the current value before it commits, or can it
+   commit a result computed from the stale value over the newer one? **Answered by run 2: the
+   commit is conditional.** `staleCacheCommit` was `atomic` in 3 of 3 rounds: the transform first
+   saw the cached count, was run again on the current one, and that result was committed (it saw
+   12 then 14, 18 then 21, 25 then 28). The fake is right as it stands. The measurement stays in
+   the suite, so a change of the service would show as a `stale` round.
 
 Also learned from run 1: a transform that returns the value alone clears the user ids and the
 metadata of the key (now the case `updateClearsUserIdsAndMetadata`); the errors a refused value

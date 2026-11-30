@@ -1,0 +1,1667 @@
+# Design of the core and its modules
+
+How the library keeps the guarantees of [`requirements.md`](requirements.md), precisely enough to
+implement from. The requirement ids used here (A1, P3, T2...) are the ones of that document. The
+fault-injection bench that proves each of them is described in [`bench.md`](bench.md), and the
+numbers to beat are in [`bench-baseline.md`](bench-baseline.md).
+
+Nothing here is built yet. Where this design departs from the requirements or adds to them, the
+change is listed in [Deviations and additions](#15-deviations-and-additions), and it is a proposal
+for `requirements.md`, which stays the source of truth.
+
+## Contents
+
+1. [Principles](#1-principles)
+2. [Components and file layout](#2-components-and-file-layout)
+3. [Injected services](#3-injected-services)
+4. [The record](#4-the-record)
+5. [Parameters](#5-parameters)
+6. [The three writes](#6-the-three-writes)
+7. [The session protocol](#7-the-session-protocol)
+8. [Save outcomes](#8-save-outcomes)
+9. [The developer API](#9-the-developer-api)
+10. [Loading a record: schema, migrations, corruption](#10-loading-a-record-schema-migrations-corruption)
+11. [Modules](#11-modules)
+12. [Plugging into the bench](#12-plugging-into-the-bench)
+13. [Failure analysis](#13-failure-analysis)
+14. [Requirement map](#14-requirement-map)
+15. [Deviations and additions](#15-deviations-and-additions)
+16. [To settle on the bench and on the real service](#16-to-settle-on-the-bench-and-on-the-real-service)
+17. [Credits](#17-credits)
+
+## 1. Principles
+
+Six rules decide everything below.
+
+1. **The key is the only judge.** Every decision about ownership is taken inside an `UpdateAsync`
+   transform, on the value the service holds. Memory, messages and clocks only decide when to ask.
+2. **Two fences, not one.** The *storage fence* (the epoch checked in every transform) stops a
+   stale server from writing. The *local lease* (a duration on the server's own clock) stops a
+   stale server from letting value out of memory before it has heard that it is stale. The baseline
+   has the first and not the second, which is where its P2 breaches come from.
+3. **Liveness is a counter, never a date.** A taker proves a holder dead by watching a counter stay
+   still for a duration measured on the taker's own clock. No date written by one server is ever
+   compared with the clock of another.
+4. **A write is a complete state, built before it is sent.** A retry or a late duplicate can then
+   only write the same thing or be refused, never apply twice.
+5. **Value leaves through a door the library holds.** A named operation that lowers a declared
+   total, or anything that touches another key, goes through one check (`exitsOpen`) computed at
+   the moment of the call.
+6. **The core knows no module.** Receipts, inbox, transactions, audit and switches are plug-ins
+   with their own zone of the record. A game without transfers loads none of them and its record
+   carries none of their zones.
+
+## 2. Components and file layout
+
+The layout follows the owner's conventions for Roblox projects: one function per file, named after
+it; types in a `*Types.luau` that returns `nil`; constants in a `*Format.luau` that returns a frozen
+table; the spec next to its file as `<name>.spec.luau`; strict Luau (set by `.luaurc`) with no
+unexplained cast; every file under 300 lines. Requires are relative strings, as in `bench/`,
+because the library must load in Lune and under any mount point a game chooses.
+
+Dependencies go one way: `libraries` knows nothing; `core` requires `libraries`; `modules` require
+`core` and `libraries`; `testing` requires all three. No file of `core` requires a module.
+
+```
+src/
+  init.luau                         the public table, re-exports only
+  PlayerDataTypes.luau              public types (Slice, Operation, Result, Pending, SaveOutcome...)
+
+  libraries/                        knows no player data
+    createSignal.luau               connect(listener) -> cleanup, fire
+    createTokenBucket.luau          rate limits (E6)
+    createLane.luau                 one write in flight per key, one queued, coalesced
+    nextBackoff.luau                exponential delay with jitter
+    deepFreeze.luau                 freezes a value in Studio and tests
+    isStorable.luau                 what a data store accepts (no NaN, no mixed keys, no holes)
+    measureBytes.luau               encoded size of a value
+    elapsedSince.luau               the two-clock duration of section 7.3
+
+  core/
+    services/
+      ServiceTypes.luau             the ports of section 3
+      createRobloxServices.luau     the ports over the real engine (the only file that touches it)
+    naming/
+      NamingTypes.luau              Context, Subject, Name
+      NamingFormat.luau             prefixes, separators, length limits
+      buildName.luau                (context, kind, subject) -> { store, key }
+      parseName.luau                the inverse
+      resolveContext.luau           context of this server: environment, Studio, overrides
+      buildSessionId.luau           "<jobId>#<n>", and parseSessionId.luau
+    record/
+      RecordTypes.luau              the stored shape of section 4
+      RecordFormat.luau             format number, zone names, who may write each zone
+      readRecord.luau               narrows `unknown` to Record, or says why not
+      createRecord.luau             the record of a key that never existed
+      carryKeyInfo.luau             user ids and metadata to return from every transform
+      stampWritten.luau             build and server of this write
+    slices/
+      SliceTypes.luau
+      SliceFormat.luau              size limits
+      slice.luau                    declares a slice, returns its typed handle
+      inferValidator.luau           a validator from a default value
+      fillFromDefault.luau          adds the fields a stored value lacks
+      measureTotals.luau            runs the declared totals of a slice
+      checkSlice.luau               validate, storable, size (E7)
+      prepareLoad.luau              decode, migrate, fill, validate: a copy or a refusal
+      runMigrations.luau
+      encodeSlices.luau             live values to stored values (codec, pending "down")
+    operations/
+      OperationTypes.luau
+      operation.luau                declares a named operation
+      runOperation.luau             pure: data, args -> new data, result, deltas
+      classifyFlow.luau             is this change a value exit
+    session/
+      SessionTypes.luau
+      SessionFormat.luau            every duration of the protocol
+      createSessions.luau           the sessions of this server, by key
+      loadSession.luau              the load loop
+      acquireTransform.luau         write 1
+      saveTransform.luau            write 2
+      saveSession.luau              snapshot, send, classify, resolve
+      scheduleSaves.luau            per-profile deadline and retry (E3)
+      releaseSession.luau           save and release in one write
+      exitsOpen.luau                the lease check, computed at call time
+      takeoverDue.luau              has the holder been still long enough
+      classifyError.luau            Failed or Unknown, from an error text
+      resolveUnknown.luau           Unknown to Saved or Failed, from lastSession
+      closeSessions.luau            BindToClose (E4)
+      createBreaker.luau            stops loads above a failure rate (I4)
+    store/
+      StoreTypes.luau
+      createPlayerData.luau         builds the instance: registry, sessions, plug-ins
+      read.luau
+      update.luau
+      apply.luau
+      applyAll.luau
+      step.luau
+      observe.luau
+      onChanged.luau
+      onBeforeSave.luau
+      bindPlayers.luau              PlayerAdded and PlayerRemoving to load and release
+      PluginTypes.luau              the plug-in interface of section 11.1
+
+  modules/
+    receipts/                       ReceiptTypes, ReceiptFormat, createReceipts, processReceipt,
+                                    mergeReceipts
+    inbox/                          InboxTypes, InboxFormat, createInbox, transfer, send,
+                                    depositTransform, deliverOutbox, applyInbox, mergeInbox,
+                                    sweepOutbox
+    transactions/                   TransactionTypes, TransactionFormat, createTransactions,
+                                    transact, prepareParticipant, decideTransform,
+                                    resolveTransaction, acknowledgeTransform, mergeTransaction,
+                                    sweepTransactions
+    audit/                          AuditTypes, createAudit, createAnalyticsSink
+    switches/                       SwitchTypes, SwitchFormat, createSwitches, readSwitches
+    leaderboards/                   createLeaderboards (derived data, after version 1 of the core)
+
+  testing/                          ships to games (A8)
+    createMemoryServices.luau       synchronous ports with a manual clock
+    createMemoryDataStore.luau      the port of bench/fakes, without latency
+    failNext.luau                   failNext(op, key, "before" | "after")
+
+bench/adapters/createPlayerDataAdapter.luau     the third adapter (section 12)
+tools/                              Lune tools over Open Cloud: read, decode, freeze, order,
+                                    restore, erase, sweep (X2, X4, X5)
+```
+
+Every file above has its spec next to it. A spec of `core` runs on `testing/createMemoryServices`;
+the protocol as a whole is proved by the bench, not by specs.
+
+## 3. Injected services
+
+The core never names a Roblox global. `createPlayerData(services, config)` receives every service
+as a port, so the same code runs in Roblox, in Lune specs and in the bench (A8). The data store
+port is exactly `DataStore` of [`bench/fakes/DataStoreTypes.luau`](../bench/fakes/DataStoreTypes.luau),
+which mirrors `GlobalDataStore`.
+
+```luau
+export type Services = {
+    -- DataStoreService. `getFresh` is GetAsync with UseCache = false: the value the service
+    -- holds now, not the one this server cached (6.5).
+    dataStores: {
+        get: (name: string) -> DataStoreTypes.DataStore,
+        getFresh: (name: string, key: string) -> (unknown, DataStoreTypes.KeyInfo?),
+    },
+    clocks: {
+        clock: () -> number, -- os.clock: local durations only
+        time: () -> number, -- os.time: second local measure of a duration, and display
+    },
+    tasks: {
+        spawn: (fn: () -> ()) -> (),
+        delay: (seconds: number, fn: () -> ()) -> () -> (), -- returns its cancel
+        wait: (seconds: number) -> number,
+    },
+    server: {
+        jobId: string, -- made up in Studio, where JobId is empty
+        placeId: number,
+        build: string, -- place version, or what the game gives
+        isStudio: boolean,
+        bindToClose: (callback: () -> ()) -> (),
+    },
+    random: { next: () -> number }, -- jitter only; seeded in the bench
+    report: {
+        warn: (message: string) -> (),
+        count: (name: string, amount: number) -> (), -- counters for X3
+    },
+    -- Only bindPlayers uses it. Nothing in the core is keyed by a Player.
+    players: PlayersPort?,
+    -- Reserved. Version 1 sends and receives no message (P5).
+    messaging: MessagingPort?,
+}
+
+export type PlayersPort = {
+    -- Calls `joined` for each player present and each arrival. `left` fires once for that visit.
+    observe: (joined: (userId: number, left: (onLeft: () -> ()) -> ()) -> ()) -> () -> (),
+    kick: (userId: number, message: string) -> (),
+}
+```
+
+`MarketplaceService`, `AnalyticsService` and ordered data stores are ports of the modules that need
+them, not of the core.
+
+## 4. The record
+
+One key per player holds everything (S1). The same shape serves any other kind of record (a world
+key, T4); only the naming differs.
+
+### 4.1 Type
+
+```luau
+-- core/record/RecordTypes.luau
+export type Owner = {
+    -- Absent when nobody holds the record. An absent lock is nobody's, never "still ours".
+    sessionId: string?,
+    -- Goes up by one at every acquisition, never down, and stays when the record is released.
+    epoch: number,
+    -- Goes up by one at every write of the owner. The sign of life a taker watches.
+    renewCount: number,
+}
+
+-- The last write of an owner, so an owner can recognise its own write after an error (E1).
+export type LastSession = { session: string, revision: number }
+
+-- Third-party zone: asks the holder to save and release. It names the session it targets,
+-- so a late request never ends a later session.
+export type ReleaseRequest = { target: string, targetEpoch: number, by: string }
+
+export type Written = { build: string, server: string, place: number, at: number }
+
+export type Meta = {
+    owner: Owner,
+    lastSession: LastSession?,
+    release: ReleaseRequest?, -- third-party zone (core)
+    migrations: { string }, -- "<slice key>/<migration name>", in the order applied
+    written: Written, -- stamped by every write, whoever makes it (I5)
+    erased: number?, -- stronger than the lock (X5)
+
+    -- Zones of modules, absent when the module is off:
+    receipts: { [string]: number }?, -- owner zone: purchase id -> order of arrival
+    sent: { [string]: number }?, -- owner zone: target record -> last sequence number used
+    applied: { [string]: number }?, -- owner zone: source record -> last sequence number applied
+    outbox: { [string]: Delivery }?, -- owner zone: debited, not yet acknowledged
+    parked: { [string]: Delivery }?, -- owner zone: received, could not be applied
+    inbox: { [string]: Delivery }?, -- third-party zone
+    tx: PreparedTransaction?, -- transaction zone: at most one
+    orders: { [string]: SupportOrder }?, -- third-party zone
+
+    -- Zones written by a build this server does not know are carried through unchanged.
+    [string]: unknown,
+}
+
+export type Record = {
+    format: number, -- RecordFormat.FORMAT, 1
+    -- Every slice by its key. A slice this build does not declare is kept as it is (A2, S1).
+    data: { [string]: unknown },
+    meta: Meta,
+}
+
+export type Delivery = {
+    from: string, -- source record, "<kind>/<key>"
+    to: string,
+    seq: number, -- per pair of source and target
+    operation: string, -- name of the credit operation
+    args: unknown,
+    amounts: { [string]: number }, -- total name -> amount, measured at the debit
+}
+
+export type PreparedTransaction = {
+    id: string,
+    participants: { string },
+    future: { [string]: unknown }, -- slice key -> value if committed
+    at: number,
+}
+
+export type SupportOrder = { kind: "apply" | "freeze" | "thaw", operation: string?, args: unknown? }
+
+return nil
+```
+
+**The lease date is not a field.** The only date the protocol reads is `KeyInfo.UpdatedTime`, which
+the service stamps with its own clock. A server never writes its own `os.time` into anything the
+protocol decides on (`written.at` and `erased` are for people and tools).
+
+`KeyInfo.Version` changes at every write on the real service, while `ListVersionsAsync` keeps one
+version per UTC hour. The protocol decides on neither: what it compares is in the value (epoch,
+`renewCount`, revision), so it reads the same in the fake, in a tool and after a restore.
+
+**Key info.** Every transform returns `value, userIds, metadata`, with the user ids and the
+metadata it was given (`carryKeyInfo`), because a transform that returns the value alone clears both
+(observed by qvyra in Geode, and confirmed by our first run on the real service). The first write of a player record sets
+`userIds = { userId }`.
+
+### 4.2 Who writes what
+
+| Zone | Written by | Rule |
+|---|---|---|
+| `data`, `meta.owner`, `lastSession`, `migrations`, `receipts`, `sent`, `applied`, `outbox`, `parked` | the owner only | through write 2, cancelled when the epoch changed |
+| `meta.owner` at acquisition | a taker | through write 1 only |
+| `meta.release` | any server | sets a request; never touches another field |
+| `meta.inbox` | any server, tools | adds an entry; never removes one |
+| `meta.orders` | tools | adds an order |
+| `meta.tx` | the coordinator, which in version 1 is the owner | see 11.4 |
+| `meta.erased` | the erasure tool | ignores the lock |
+| `meta.written` | every write | |
+
+The owner's save never takes a third-party zone from memory: it starts from the stored value of
+the zone and lets the zone's plug-in merge it. Entries leave a third-party zone only in an owner's
+write that also carries their effect.
+
+### 4.3 Example
+
+A player with coins, an inventory, one gift sent and not yet acknowledged, one gift received and
+not yet applied, held by a server.
+
+```luau
+{
+    format = 1,
+    data = {
+        coins = { balance = 1250 },
+        inventory = { items = { ["sword-00f3"] = { kind = "sword", madeBy = "Forge.craft" } } },
+        seasonPass = { tier = 3 }, -- declared by another place of the universe: kept as it is
+    },
+    meta = {
+        owner = { sessionId = "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20#12", epoch = 41, renewCount = 7 },
+        lastSession = { session = "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20#12", revision = 7 },
+        migrations = { "coins/balance-table" },
+        written = {
+            build = "318",
+            server = "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20",
+            place = 1234567890,
+            at = 1796054400,
+        },
+        receipts = { ["1234567890_receipt_a1"] = 1 },
+        sent = { ["player/u2345678901"] = 3 },
+        applied = { ["player/u3456789012"] = 1 },
+        outbox = {
+            ["player/u2345678901#3"] = {
+                from = "player/u1234567890",
+                to = "player/u2345678901",
+                seq = 3,
+                operation = "Coins.receiveGift",
+                args = { amount = 50 },
+                amounts = { coins = 50 },
+            },
+        },
+        inbox = {
+            ["player/u3456789012#2"] = {
+                from = "player/u3456789012",
+                to = "player/u1234567890",
+                seq = 2,
+                operation = "Coins.receiveGift",
+                args = { amount = 10 },
+                amounts = { coins = 10 },
+            },
+        },
+    },
+}
+```
+
+A released record has `owner = { epoch = 41, renewCount = 9 }` with no `sessionId`. Every table is
+a dictionary with string keys or a plain array, so it stores as it is (S4: no dense encoding).
+
+## 5. Parameters
+
+Every duration and limit is a named constant in a `*Format.luau`. None is final: the bench fixes
+them before version 1 (requirements, section 8). The values below are where the sweeps start.
+
+### 5.1 `SessionFormat`
+
+| Name | Start | Why this value |
+|---|---|---|
+| `LEASE_SECONDS` | 30 | Long enough to survive two failed renewals. Short enough that taking a dead holder's record (35 s) beats the baseline's 46.7 s. |
+| `RENEW_PERIOD_SECONDS` | 10 | The renewal is the periodic save (E3), so this is also the most a crash loses (baseline: 270 s, or 62 s with a 60 s auto-save) and the longest a holder takes to see a release request. 6 commits a minute per player. Measured on the real service: a commit draws one `UpdateAsync` and one write and no read, a cancelled call draws nothing, and a server with no player starts with 120 of each type. |
+| `RENEW_JITTER` | 0.2 | Spreads the renewals of players who joined together. |
+| `EXIT_MARGIN_SECONDS` | 5 | The holder stops letting value out 5 s before its lease ends. Covers clock rate differences (1 percent of 30 s is 0.3 s), a frame, and slack. |
+| `TAKEOVER_MARGIN_SECONDS` | 5 | The taker waits the whole lease plus this. With the exit margin, a holder stops at 25 s and a taker takes at 35 s: 10 s between them. |
+| `SERVICE_CLOCK_TOLERANCE_SECONDS` | 2 | Taken off the age credit of 7.5, for stamps of the service that would disagree. |
+| `SAVE_RETRY_SECONDS` | 1, 2, 4, 8, then the period | A failed save is tried again at once, not at the next period (the baseline waits a full period: 731 s lost in `repeatedSaveFailures`). Each with 25 percent jitter (P5). |
+| `CALL_TIMEOUT_SECONDS` | 20 | A call with no answer after this counts as `Unknown` and the lane moves on. |
+| `LOAD_POLL_SECONDS` | 0.5, 1, 1, 2, 2, then 4 | A released record is seen within a second; a wait of 35 s costs about 12 fresh reads, which draw on the read budget the saves leave untouched. |
+| `CACHE_WINDOW_SECONDS` | 5 | How long a value this server read may be served again to `GetAsync` and to a transform (6.5). About 4 s observed by qvyra; our run saw a stale value 2 s after a read. One second of margin. |
+| `FRESH_READ_BEFORE_WRITE` | false | A fresh read before every write that may commit. Off since run 2 on the real service showed a commit from a cached read to be refused and rerun (Q8, atomic in 3 of 3 rounds); kept as a named option (6.5). |
+| `LOAD_TIMEOUT_SECONDS` | 90 | More than the 30 s of `BindToClose` plus a takeover (35 s) plus retries (P4). |
+| `REJOIN_WAIT_SECONDS` | 30 | How long a load waits for this server's own release in flight. |
+| `RELEASE_GIVE_UP_SECONDS` | 25 | A release that cannot land is abandoned; the lease then ends by itself. |
+| `CLOSE_BUDGET_SECONDS` | 25 | Of the 30 s of `BindToClose`. |
+| `IMMEDIATE_WRITES_PER_MINUTE` | 6, burst 3 | Per player, for the gestures that write at once (E6). |
+| `BREAKER_WINDOW_SECONDS`, `BREAKER_MIN_LOADS`, `BREAKER_RATE`, `BREAKER_COOLDOWN_SECONDS` | 60, 20, 0.3, 300 | I4: above this rate of refused loads, the code is what is wrong. |
+
+### 5.2 Other formats
+
+| Format | Name | Start | Why |
+|---|---|---|---|
+| `SliceFormat` | `SLICE_MAX_BYTES` | 262144 | Default per slice (E7); a slice can declare its own. |
+| | `RECORD_WARN_BYTES`, `RECORD_MAX_BYTES` | 1048576, 3145728 | Of the 4 MB of a key; a transaction doubles the slices it touches. The documented limit of 4 MB a minute per key was not reached by three writes of 1.6 MB in our run, so nothing here relies on it. |
+| | `CHANGED_WARN_PER_SECOND` | 10 | A5: warning in Studio. |
+| `ReceiptFormat` | `RECEIPTS_KEPT` | 500 | Purchase ids remembered per player. |
+| `InboxFormat` | `INBOX_MAX_ENTRIES`, `INBOX_MAX_PER_SENDER` | 100, 10 | T3 quotas. |
+| | `OUTBOX_MAX_ENTRIES` | 20 | A sender with this many undelivered transfers is refused at once. |
+| | `DELIVERY_RETRY_SECONDS` | 2 to 60, doubling | |
+| `TransactionFormat` | `TX_MAX_PARTICIPANTS` | 4 | |
+| | `TX_ABORT_SECONDS` | 15 | An undecided transaction this old is aborted by its coordinator (T6). |
+| | `TX_SWEEP_SECONDS` | 86400 | Age at which the sweeper looks at a marker. |
+| `SwitchFormat` | `SWITCH_POLL_SECONDS` | 30 | The delay before a switch takes effect is at most this plus a round trip (X1). |
+| | `SWITCH_STALE_SECONDS` | 120 | Without a successful read for this long, every switch is closed. |
+| `RecordFormat` | `PREMIGRATION_KEEP_DAYS` | 14 | S3. |
+
+The "maximum accepted loss" of the requirements is `RENEW_PERIOD_SECONDS` plus one call: what a
+crash can take.
+
+## 6. The three writes
+
+The core makes three kinds of write, each one `UpdateAsync` with a pure transform that never
+yields. `SetAsync` is never used on a record. A transform records what it saw in a variable of the
+call, so the caller knows why it cancelled; when the service runs the transform again after a
+conflict, the last run is the one that counts.
+
+A transform is a pure function of the value it is given and of the call's input, and nothing in
+it assumes that value is the latest: the service may hand it a cached one (6.5). Every condition
+is evaluated again at every run.
+
+A transform is wrapped so that an error inside it becomes a cancel with a reason, because a
+transform that throws cancels silently and is not run again (a fact measured by XopoIII for
+KeepBlox).
+
+### 6.1 Write 1, `acquireTransform`: take, ask, or take over
+
+Input: the session id of this load (made before the first call and kept for every retry), the
+holder observed so far `{ sessionId, epoch, renewCount }`, and `due`, whether the taker has waited
+long enough (7.5), computed before the call.
+
+| Stored value | The transform returns | Outcome |
+|---|---|---|
+| absent | a new record, owner `{ sessionId = mine, epoch = 1, renewCount = 0 }` | `Acquired` |
+| not a record of a known format | nil | `Refused: Corrupt` |
+| `meta.erased` set | nil | `Refused: Erased` |
+| lists a migration this build does not know | nil | `Refused: NewerData` (S3: before the lock) |
+| `prepareLoad` fails on its data (section 10) | nil | `Refused: Corrupt` or `MigrationFailed` (E5, I4, S2) |
+| owner is this session | nil | `Acquired` (an earlier attempt landed and raised) |
+| no owner | owner `{ mine, epoch + 1, 0 }`, `release` cleared | `Acquired` |
+| another owner, equal to the one observed, and `due` | the same | `Acquired` (takeover) |
+| another owner, no request that targets it | the record with `release = { target, targetEpoch, by = mine }` | `Waiting`, holder observed |
+| another owner, request already there | nil | `Waiting`, holder observed |
+
+Write 1 changes `meta.owner`, `meta.release` and `meta.written` only. It never writes `data`: the
+prepared data lives in memory and reaches the key with the first save. So a load can never put a
+template over existing data (E5).
+
+### 6.2 Write 2, `saveTransform`: save, renew, release
+
+Input: a snapshot taken when the call is made: session id, epoch, `revision` (one more than the
+last one sent), the encoded slices, the owner zones as memory has them, and whether this save
+releases.
+
+| Stored value | The transform returns | Outcome |
+|---|---|---|
+| absent, or not a record | nil | `NotOwned` |
+| `meta.erased` set | nil | `NotOwned` |
+| owner absent, `lastSession` is `{ mine, revision }` of a release I sent | nil | `Saved` (my release landed, 8.2) |
+| owner absent, or another session, or another epoch | nil | `NotOwned` |
+| owner is mine, `lastSession.revision >= revision` | nil | `Saved` (this very write landed already, or a later one did) |
+| owner is mine, `lastSession.revision` lower than the last revision this session saw `Saved`, on a fresh read | nil | `NotOwned`, counted as `write.lost`: a confirmed write is gone from the key (6.5) |
+| owner is mine | the new record, below | `Saved` |
+
+The new record:
+
+- `data`: the stored `data`, with each slice this build declares replaced by the snapshot's value.
+  Unknown slices stay.
+- `meta.owner.renewCount + 1`; `meta.lastSession = { mine, revision }`; `meta.written` stamped.
+- each plug-in zone: `plugin.merge(stored zone, memory zone)` (11.1).
+- if the snapshot releases, **or the stored `meta.release` targets this session and epoch**:
+  `owner.sessionId` removed, `release` removed. A holder thus saves and releases in one write (P4).
+  A request that targets another session is removed and ignored.
+
+The condition "owner is mine" is `sessionId == mine and epoch == mine`. An absent lock fails it:
+after a takeover and a release by the taker, the former holder finds no lock and writes nothing
+(the flaw seen in Nevermore's DataStore, scenario `stolenReleasedThenOldWrites`).
+
+The revision check is the stamp of KeepBlox (XopoIII): a duplicate of an old save that the service
+runs late can never put older data back.
+
+### 6.3 Write 3: a third-party zone
+
+`requestRelease` is part of write 1. The others belong to modules (`depositTransform`, the support
+order, the erasure). Each reads the record, changes its own zone and `meta.written`, returns the
+key info it was given, and cancels on anything unexpected. None changes `renewCount`, so a
+third-party write never looks like a sign of life from the holder.
+
+### 6.4 One lane per key
+
+`createLane` gives every key of this server one lane: at most one call in flight and one queued.
+A queued save and a queued release coalesce into the release. Because a snapshot is taken when the
+call leaves and not when it is asked for, two updates with no wait between them go out in the same
+save (A1), and coalescing needs no merge. Nothing ever removes a queued release from a lane (E4).
+
+### 6.5 The read cache: what a transform may be looking at
+
+**What is known** (first run of the conformance suite on the real service, the measurement
+`updateReadsCache` of [`bench.md`](bench.md)). A server that read a key is served that value again
+for a few seconds, by `GetAsync` and by `UpdateAsync` alike: a transform was given 4 while the key
+held 5. `GetAsync` with `UseCache = false` returned 5. A cancelled `UpdateAsync` draws no budget,
+and qvyra measured for Geode that it answers within milliseconds: it never asked the service. So
+**a transform that returns nil on its first run has only given an opinion about the cache.**
+
+**What the commit does** (run 2 on the real service, question Q8 of [`bench.md`](bench.md), the
+measurement `staleCacheCommit`: atomic in 3 of 3 rounds). A commit computed from a cached value is
+refused: the transform first saw the cached value, was run again on the current one, and that
+result was committed (it saw 12 then 14, 18 then 21, 25 then 28). `UpdateAsync` stays a
+compare-and-set behind a stale cache. The cache can therefore mislead a transform that cancels,
+and never one that commits.
+
+**Rules that follow.**
+
+1. **A cancel that ends something is confirmed on a fresh read.** Before a session ends on
+   `NotOwned`, before a load is refused, before a deposit is counted as `AlreadyApplied`, the same
+   pure function is evaluated on `getFresh`. Without this, a save sent within the window of an
+   older read (a poll just before the acquisition) could see the previous owner and end a session
+   that holds the record.
+2. **Polls are fresh reads.** `loadSession` polls with `getFresh` and calls write 1 only when that
+   read shows something to write: a free record, a missing request, or a takeover that is due. A
+   poll through a cancelled `UpdateAsync` would be free but could keep showing a holder that has
+   released; Geode's change of server went from 5.1 s to 0.6 s with a fresh read before the retry.
+3. **What a takeover relies on comes from one value**: the holder observed and the `UpdatedTime`
+   used for the age credit are taken from the same read or the same committed write.
+4. **A lost write stays visible.** The value carries the epoch, `lastSession.revision` and the id
+   of every third-party entry, so a writer that reads the key again can tell that something it saw
+   committed is gone (the last row of 6.2). It costs nothing and is the alarm if the service ever
+   behaves otherwise.
+
+**What the cache does at each point.**
+
+| Point | Effect of the cache | Safe because |
+|---|---|---|
+| write 2 | the first run may see an old value; if it returns a record, the commit is refused and the run on the current value decides | the decision that counts is made on the stored value |
+| write 2 cancels on the first run | a false `NotOwned` is possible | rule 1 |
+| write 1, takeover | the first run may see the holder as observed although it renewed; the commit is refused, the rerun sees the new `renewCount` and cancels | the takeover is still conditional on the stored owner |
+| the wait before a takeover | a stale observation shows an older `renewCount`; the takeover then fails on the current one and the observation starts again | the wait can only get **longer**, never shorter. The holder's last renewal is never later than the instant the taker saw the value, cached or not |
+| age credit | `U1` and the holder observed come from the same value (rule 3). If that value was stale, the holder renewed since and the takeover fails on `renewCount`. If the takeover commits, no renewal followed that value, so `U1` is not earlier than the holder's last write | the credit is never larger than the time really passed |
+| third-party writes | a deposit computed on a stale record is refused and rerun on the current one | no entry and no owner write is lost |
+
+**`FRESH_READ_BEFORE_WRITE`, off by default.** A named option that puts a `getFresh` before every
+write that may commit, at the price of one read per write. Run 2 made it unnecessary; it stays as
+the switch to pull if a later measure contradicts run 2.
+
+**If a later measure contradicts run 2.** Three rounds are a measurement, not a proof, and the
+service can change. A commit that replaced a newer value would show as `write.lost` (rule 4) and
+as a `stale` round of `staleCacheCommit`, which the conformance suite keeps running. The answer
+would then be, in order: turn `FRESH_READ_BEFORE_WRITE` on and add `CACHE_WINDOW_SECONDS` to the
+takeover wait; if a fresh read does not decide what the transform is given, send no committing
+write to a key within `CACHE_WINDOW_SECONDS` of this server's last read of it; and if a commit
+were unchecked even then, no client rule could make a conditional write safe, P1 would become
+"detected within one renewal period", and section 10 of the requirements would have to say so.
+
+## 7. The session protocol
+
+A session is this server's hold on one record, from an acquisition to a release or a loss. Sessions
+are kept by key in `createSessions`. Nothing is keyed by a `Player` (P4).
+
+### 7.1 States
+
+```mermaid
+stateDiagram-v2
+    [*] --> Loading: load
+    Loading --> Loading: Waiting (poll)
+    Loading --> Held: Acquired, plug-ins resolved
+    Loading --> [*]: Refused, timeout, cancelled
+    Held --> Releasing: release, close, request seen
+    Held --> [*]: NotOwned (sessionLost)
+    Releasing --> [*]: Saved (released)
+    Releasing --> [*]: NotOwned, or gave up
+```
+
+`Held` has two faces, `Open` and `Frozen`, and the difference is **not a stored state**: it is the
+value of `exitsOpen`, computed from the clock at every call (7.3). No timer moves a session from
+one to the other, so a server that wakes from a freeze is `Frozen` in whatever order its threads
+resume.
+
+| State | Reads and updates | Value exits | Writes it makes |
+|---|---|---|---|
+| `Loading` | none (`read` gives nil) | none | write 1, by polls |
+| `Held`, `Open` | yes | yes | write 2 every period and on demand |
+| `Held`, `Frozen` | yes: the player keeps playing | refused, `Frozen` | write 2, retried with back-off |
+| `Releasing` | reads only | refused | write 2 with release |
+| ended | none | none | none |
+
+### 7.2 Events and transitions
+
+| From | Event | Write | To | Announced |
+|---|---|---|---|---|
+| none | `load(id)` | write 1 | `Loading` | |
+| none | `load(id)` while this server releases the same key | none: waits for that release, up to `REJOIN_WAIT_SECONDS`, then write 1 | `Loading` | |
+| none | `load(id)` while this server holds the same key (old visit not ended) | releases the old session first, then as above | `Loading` | old: `released` |
+| `Loading` | write 1 says `Acquired` | | `Held` after `resolveOnLoad` of each plug-in | `loaded` |
+| `Loading` | `Waiting` | write 1 again after the next `LOAD_POLL_SECONDS` | `Loading` | |
+| `Loading` | `Refused`, or `LOAD_TIMEOUT_SECONDS`, or the caller cancelled | none (a session acquired meanwhile is released) | none | load result `{ ok = false, reason }` |
+| `Loading` | call failed | write 1 again, with back-off | `Loading` | |
+| `Held` | period elapsed, `saveAsync`, a plug-in asks | write 2 | `Held` | `beforeSave`, `saved` |
+| `Held` | write 2 says `Saved` | | `Held`, lease restarted | `saved(Saved)` |
+| `Held` | write 2 says `Failed` or `Unknown` | retried per `SAVE_RETRY_SECONDS` | `Held`, `Frozen` until a `Saved` | `saved`, `exitsChanged(false)` |
+| `Held` | write 2 says `NotOwned` | none, ever again | ended | `sessionLost` |
+| `Held` | write 2 saw a request and released | | ended | `released("Requested")` |
+| `Held` | `release`, shutdown | write 2 with release | `Releasing` | |
+| `Releasing` | `Saved` | | ended | `released("Saved")` |
+| `Releasing` | `Failed` or `Unknown` | write 2 with release again, until `RELEASE_GIVE_UP_SECONDS` | `Releasing`, then ended | `released("Unknown")` if it gave up |
+| `Releasing` | `NotOwned` | | ended | `released("NotOwned")` |
+
+Each load makes a new session with a new id, `"<jobId>#<n>"` with `n` counting the loads of this
+server. A release takes the session, not the key, so the handler of an old visit can never release
+the session of a new one (scenario `rejoinOldPlayerReferenced`).
+
+### 7.3 The local lease (P2)
+
+```luau
+-- core/session/exitsOpen.luau, the whole rule
+local function exitsOpen(session: Session, clocks: Clocks): boolean
+    return session.state == "Held"
+        and session.lastOutcome == "Saved"
+        and elapsedSince(session.leaseStart, clocks) < SessionFormat.LEASE_SECONDS - SessionFormat.EXIT_MARGIN_SECONDS
+end
+```
+
+- `leaseStart` is read **before** the call is sent, and kept only if that call answers `Saved` (or
+  `Acquired`). The write reached the service after that instant, so the lease the server grants
+  itself always ends before the one a taker has to wait for.
+- The check is made **at the call**, on the clock, by the code that is about to let value out. A
+  check scheduled once a second, as in KeepBlox, leaves a second in which a woken server acts on
+  stale data; with ProfileStore that window lasted up to 2.5 s in `frozenServer` and leaked value
+  in 24 seeds of 40.
+- `lastOutcome` must be `Saved`. After a `Failed` or an `Unknown`, value stays frozen until a save
+  lands, however fresh the lease: a save that fails may be the first sign that the record was
+  taken (scenario `repeatedSaveFailures`, and "failed save followed by a transfer").
+- `elapsedSince` returns the **larger** of two local durations: the difference of `os.clock` and
+  the difference of `os.time`. If one of them stopped while the server was frozen, the other still
+  shows the gap. A wall clock that jumps forward only freezes value early, which is safe. The taker
+  uses the **smaller** of the two for its wait (7.5). Both are durations on one machine; no date
+  crosses to another server.
+- A module can close exits for its own reason through `exitBlocked` (a pending transaction, a
+  switch, a support freeze).
+
+The idea of a holder that stops by itself before its lock expires, timed with `os.clock`, is from
+Suphi's DataStore Module (5uphi). The storage fence and the lease together are what Kleppmann's
+article on distributed locking and Chubby describe.
+
+**What the lease is for, given that writes are fenced anyway.** A stale server's saves are refused,
+so nothing it does reaches its own record, and a transfer only leaves a record after a save that
+landed (11.3). The lease covers what the library does not write: value handed over in memory by
+the game, and a shop that answers a purchase. In a game with no transfers it has no visible effect.
+
+### 7.4 Renewal
+
+`scheduleSaves` gives each session its own deadline: `RENEW_PERIOD_SECONDS` after its last send,
+with jitter. There is no rotation over the profiles, so twenty-six departures cannot delay the four
+players who stay (scenario `massDepartures`). A renewal is write 2 with the current data; a profile
+with nothing changed still writes, because `renewCount` is its sign of life. After a failure the
+next attempt follows `SAVE_RETRY_SECONDS`.
+
+### 7.5 Taking a record from another server (P3, P4)
+
+The load loop, `loadSession`:
+
+1. Make the session id. Call write 1.
+2. On `Waiting`, remember the holder observed, `{ sessionId, epoch, renewCount }`, and
+   `observedAt`: the clock read **after** the call or the fresh read returned. If the holder differs from the one
+   remembered, in any of the three fields, start the observation again.
+3. Poll with a fresh read per `LOAD_POLL_SECONDS` (6.5), and call write 1 again only when the
+   read shows a free record, a missing request or a takeover that is due. A holder that is alive sees the request at its next
+   renewal, at most `RENEW_PERIOD_SECONDS` later, and releases in that write; the next poll then
+   finds no owner and acquires.
+4. When `takeoverDue` says the holder stayed the same for `LEASE_SECONDS + TAKEOVER_MARGIN_SECONDS`
+   since `observedAt`, the next call of write 1 carries `due = true`, and the transform takes the
+   record **only if the stored owner is still exactly the one observed**.
+5. Give up at `LOAD_TIMEOUT_SECONDS`: the player is sent away with a message, nothing was written
+   but a request (E5).
+
+Why a live holder is never taken: a holder whose lease is open renewed less than 25 s ago by its
+own clock, each renewal changes `renewCount`, and the taker needs 35 s of its own clock without a
+change. The taker reads its clock after its observation and the holder before its send, so every
+error of timing lengthens the taker's wait or shortens the holder's lease. A taker that freezes in
+the middle only waits longer. A holder's renewal that lands after the takeover is cancelled by the
+epoch, and since a lease only restarts on `Saved`, that holder's lease is not extended.
+
+Taking over as a conditional write on what was observed, with a counter as the sign of life, is
+from KeepBlox (XopoIII). The release request written in the key itself, which needs no
+MessagingService, is from DataKeep (noahrepublic). A call that fails during a load is never read as "held": it is retried, and no takeover follows
+from an error (a separation Nevermore's DataStore makes, by Quenty). The baseline takes at 45 s
+whether the holder is
+alive or not, and compares wall clocks of two servers after 630 s; both rules are gone.
+
+**Age credit from the service clock.** Without a date, a record left held by a server that crashed
+would cost every later load the full 35 s, even a day later. The service's own clock gives a safe
+shortcut. When the taker first observes the holder, the transform is given `UpdatedTime` of the
+stored value, `U1`: the holder's last write is not later than `U1`. When the taker's request
+commits, the call returns `UpdatedTime` of that write, `U2`. Both are stamps of the service, so
+`U2 - U1` is time that had already passed since the holder's last sign of life when the taker
+started watching. `takeoverDue` counts `max(0, (U2 - U1) / 1000 - SERVICE_CLOCK_TOLERANCE_SECONDS)`
+towards the wait. A third-party write after the holder's last renewal makes `U1` later and the
+credit smaller, never larger. The takeover stays conditional on the unchanged owner. The credit can
+be turned off (`SERVICE_AGE_CREDIT`), and stays off until the real service is shown to stamp one
+key's writes consistently (section 16). That a commit computed from a cached value is refused,
+which the credit also needs, is settled (6.5).
+The first run measured `UpdatedTime` 191 ms behind the server's own clock, well inside the
+tolerance.
+
+### 7.6 Quick return to the same server
+
+`createSessions` keeps, by key, the session of this server and the promise of its release. A load
+that finds a release in flight waits for it instead of asking the service who holds the record
+(the answer would be "this server", and the load would wait for itself). A load that finds a
+session still held (the previous `Player` object was not handled yet) releases it first. In both
+cases the new load has its own session id and its own epoch.
+
+### 7.7 Shutdown (E4)
+
+`closeSessions` is the `BindToClose` callback:
+
+1. Mark the server closing: loads are refused, exits are refused (`Closing`), plug-ins get
+   `beforeClose` (a transaction in flight is decided or left for the next owner, 11.4).
+2. Release every held session, all in parallel, each through its lane.
+3. Wait for every release, **including those already in flight** when the shutdown began, up to
+   `CLOSE_BUDGET_SECONDS`.
+
+A periodic save that was queued becomes the release; a save in flight is followed by the release.
+No path clears the closing mark or drops a queued release, so a save can never cancel a shutdown in
+progress. Both rules are the lessons of Nevermore's DataStore (Quenty).
+
+### 7.8 Outage (P5)
+
+When calls fail, sessions stay `Held` and `Frozen`: nobody is kicked, updates continue in memory,
+and saves are retried with jitter up to the period. When the service returns, the first `Saved`
+reopens exits. If another server took the record meanwhile (the player moved), the first answer is
+`NotOwned` and the session ends: the progress made on the cut-off server is lost, and nothing else.
+No record counts as dead because nothing was written for a long time: after an outage of an hour a
+taker still has to see the holder stay still, so a release that was pending cannot be overtaken by
+a load that starts from older data, which is how the baseline lost 1516 s in `dataStoreOutage1Hour`.
+
+## 8. Save outcomes
+
+### 8.1 The four outcomes (E1)
+
+| Outcome | Meaning | Lease | Session |
+|---|---|---|---|
+| `Saved` | The transform's write committed and the call returned it; or a later transform saw it in the key. | restarts at the `leaseStart` of that call | continues |
+| `NotOwned` | A transform saw another owner, another epoch, no owner or no record, **and a fresh read confirmed it** (6.5). Nothing was written. | closed | ends, `sessionLost` |
+| `Failed` | The call raised with an error that cannot follow a commit: a refusal made before the request left (budget, full queue), or a value the service refuses (size, shape). | closed until a `Saved` | continues, retries |
+| `Unknown` | The call raised with anything else, or gave no answer within `CALL_TIMEOUT_SECONDS`. The write may have landed. | closed until a `Saved` | continues, retries |
+
+`classifyError` holds the table of error codes that mean `Failed`. Anything it does not know is
+`Unknown`. A save that says what happened to it instead of succeeding silently is from Scribe
+(ericplane); `Unknown` as a fourth answer, not a failure, is from Ledger (XoifaiI).
+
+`saved(id, outcome, revision)` fires once per save, when the call ends.
+
+### 8.2 Resolving `Unknown` at the next read
+
+`lastSession = { session, revision }` is in the record (an idea from Geode, by qvyra). Every
+transform of this session reports what it saw there, and `resolveUnknown` settles the pending
+revision `r`:
+
+| The next transform sees | Revision `r` was | Then |
+|---|---|---|
+| owner mine, `lastSession = { mine, n }` with `n >= r` | `Saved` | `saveResolved(id, r, "Saved")` |
+| owner mine, `lastSession.revision < r`, **and this new write commits** | `Failed` | `saveResolved(id, r, "Failed")`. The old call can no longer land: the key changed under it, and if the service runs its transform again, the revision check cancels it. |
+| the same, but the new call fails too | still `Unknown` | wait for the next one |
+| no owner, `lastSession = { mine, r }`, and `r` was a release | `Saved` | `released("Saved")`: a release that landed and raised is recognised (scenario `releaseWrittenButErrored`) |
+| another owner or epoch | stays `Unknown` | the session ends. Whether the last save landed cannot be known any more, and is not claimed. |
+
+The retry after an `Unknown` is a new snapshot with revision `r + 1`, not a resend: the data may
+have moved, and the write is a complete state either way (E2).
+
+The baseline cannot do this: its record keeps no `lastSession`, so 591 releases of 591 in
+`changeOfServer` landed without being reported saved.
+
+## 9. The developer API
+
+Five notions: **slice**, **read**, **update**, **operation**, **observe**.
+
+### 9.1 Shape
+
+```luau
+-- PlayerDataTypes.luau (extract)
+export type Id = number | string -- a user id, or the id of another kind of record
+export type Cleanup = () -> ()
+
+export type Result<R> = { ok: true, value: R } | { ok: false, reason: string, detail: unknown? }
+export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
+
+export type Pending<R> = {
+    id: string,
+    status: () -> "pending" | "done" | "failed" | "unresolved",
+    result: () -> Result<R>?,
+    await: () -> Result<R>, -- yields
+    settled: (listener: (result: Result<R>) -> ()) -> Cleanup,
+}
+
+export type Migration = { name: string, up: (old: unknown) -> unknown, down: ((new: unknown) -> unknown)? }
+export type Codec<T> = { encode: (value: T) -> unknown, decode: (stored: unknown) -> T }
+
+export type SliceDefinition<T> = {
+    key: string,
+    default: T,
+    studio: T?, -- what a new profile starts with in Studio, instead of `default`
+    validate: ((value: unknown) -> boolean)?, -- inferred from `default` when absent
+    totals: { [string]: (data: T) -> number }?, -- the quantities that are value
+    uniques: ((data: T) -> { [string]: boolean })?, -- ids of unique items held (I1)
+    migrations: { Migration }?,
+    codec: Codec<T>?,
+    maxBytes: number?, -- E7
+}
+
+export type OperationDefinition<T, A, R> = {
+    name: string, -- unique in the game, "Feature.verb"
+    slice: Slice<T>,
+    run: (data: T, args: A) -> (T?, R), -- pure; nil refuses, and R then says why
+    category: string?, -- for analytics: "Gameplay", "Shop"...
+    once: ((args: A) -> string)?, -- an id that makes the operation apply at most once
+}
+
+export type PlayerData = {
+    slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
+    operation: <T, A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R>,
+
+    read: <T>(id: Id, slice: Slice<T>) -> T?, -- nil when no session is held
+    update: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Result<T>,
+    apply: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Result<R>,
+    step: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step,
+    applyAll: (steps: { Step }) -> Result<{ unknown }>, -- one record, all or nothing, synchronous
+    exitsOpen: (id: Id) -> boolean,
+
+    saveAsync: (id: Id) -> SaveOutcome, -- yields
+    loadAsync: (id: Id, cancelled: (() -> boolean)?) -> Result<Session>, -- yields
+    releaseAsync: (session: Session) -> SaveOutcome, -- yields
+
+    observe: (bind: (id: Id) -> Cleanup?) -> Cleanup,
+    changed: <T>(slice: Slice<T>, listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
+    beforeSave: <T>(slice: Slice<T>, collect: (id: Id, data: T) -> T?) -> Cleanup,
+    signals: PlayerDataSignals,
+}
+
+export type PlayerDataSignals = {
+    loaded: Signal<Id>,
+    saved: Signal<Id, SaveOutcome, number>,
+    saveResolved: Signal<Id, number, SaveOutcome>,
+    exitsChanged: Signal<Id, boolean>,
+    sessionLost: Signal<Id>,
+    released: Signal<Id, string>,
+}
+```
+
+How each requirement of section 1 is met:
+
+- **A1.** `read`, `update`, `apply`, `applyAll`, `step`, `exitsOpen` never yield: they work on the
+  session's memory. Only `loadAsync`, `saveAsync`, `releaseAsync`, `Pending.await` and the modules'
+  receipts and transactions wait for the service.
+- **A2.** A slice is `key` and `default`. `inferValidator` builds the validator from the default:
+  the same type for each field of the template, recursively; an array or a map takes the type of
+  the template's first element, and an empty table accepts any storable table. Fields the stored
+  value lacks are filled from the default at load; fields the template lacks are kept.
+- **A3.** `runOperation` measures the declared totals and uniques before and after. A change that
+  lowers a total or drops a unique id is a **value exit**: it needs `exitsOpen`, or the result is
+  `{ ok = false, reason = "Frozen" }` and nothing changes. The developer declares nothing per
+  operation; the machine sees it. A plain `update` that lowers a total is refused with an error in
+  Studio and in tests, and counted in production. A game with no `totals` never meets any of this.
+- **A4.** `run` is `(data, args) -> (new data or nil, result)`. The source is the record, the
+  destination is the record (a local operation), another record (a transfer, 11.3) or nothing; the
+  amounts are the measured differences of the totals. They are computed, so an operation cannot
+  declare an amount it did not move.
+- **A5.** `observe` covers loaded and ended; the signals cover the rest. `changed` fires once per
+  `update` or operation that returned a new value, synchronously, with the old value and the
+  operation's name (nil for an update).
+- **A6.** `Result` everywhere. `Pending` exists only for what crosses a key.
+- **A7.** `Slice<T>` and `Operation<A, R>` carry their types; `read` returns `T?`, `apply` checks
+  `args` against `A`. No game file needs a cast.
+- **A8.** Section 3, and `testing/`.
+
+Values are immutable: `edit` and `run` return a new value and never change the one they get. In
+Studio and in tests every value handed out is deep-frozen, so a mutation in place raises. This is
+what makes the snapshot of a save free, `changed` able to give the old value, and the totals
+comparable (immutable data and pure commits are from DataForge by PepeElToro41 and from
+Kampfkarren's descriptions of uright; the shape of a slice declaration is uright's too).
+
+Reasons a `Result` can carry: `NotLoaded`, `Refused` (the operation returned nil; `detail` is its
+result), `Frozen`, `Busy` (the slice is reserved by a transaction), `Closed` (a switch),
+`Closing`, `Invalid`, `TooLarge`, `Duplicate` (the `once` id was already applied), `Limited`
+(E6), `SeveralRecords`.
+
+### 9.2 What changed from the reviewer's shape, and why
+
+| Reviewer's shape | Here | Why |
+|---|---|---|
+| free functions `slice(def)`, `operation(def)` | methods of the instance made by `createPlayerData` | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share nothing, and no module has state at require time. |
+| first argument `key` | `id` | "Key" already means the slice's key and the data store key. The game passes a player id; only the naming function turns it into a key (N1). |
+| `update(...) -> boolean` | `-> Result<T>` | A refusal has a reason the game must tell apart: not loaded, invalid, too large. A6 asks for readable results. |
+| `apply(key, op, args, id?)` | `once` in the operation's definition | An idempotency id that a call site can forget will be forgotten. Declared with the operation, it cannot be, and it is in the audit event. |
+| `operation { flow? }` | no `flow`; `category` only | Source, destination and amounts are measured from `totals`, not declared. A declared flow can lie; a measured one cannot. |
+| nothing for two slices of one player | `applyAll(steps)` | Buying an item lowers coins in one slice and adds the item in another. It must stay synchronous (A1) and be all or nothing; `transact` is neither needed nor synchronous. |
+| `transact(id, steps)` on the store | `transactions.transact(steps)`, id made by the module | Transactions are a module; a game without trades does not load it. A caller-made id invites reuse; the id is on the `Pending` for the audit. |
+| `observe`, `changed`, `beforeSave` | kept, plus `signals` | The reviewer's shape had no way to hear `saved` with its outcome, `sessionLost` or `released`, which A5 lists. Signals follow the owner's convention (a signal, never a callback given at creation). |
+| nothing | `exitsOpen(id)` and `exitsChanged` | The interface has to grey a shop out when value is frozen. KeepBlox keeps this confidence internal, which the game then cannot act on. |
+| nothing | `loadAsync` returns a session, `releaseAsync` takes it | A release by key lets the handler of an old visit release a new one. `bindPlayers` does both for a game that wants the default. |
+| `Receipts.handle`, `Leaderboards.add`, `Switches.get` | `createReceipts(playerData, ...)` and so on | Modules are built on an instance, as plug-ins (11.1). The verbs are kept: `receipts.handle`, `switches.get`. |
+| `run: (T, A) -> (T?, R)` | kept as it is | |
+| `saveAsync(key) -> SaveOutcome` | kept | |
+
+### 9.3 A feature using it
+
+The game creates its instance once:
+
+```luau
+-- PlayerData.luau, in the game
+local RobloxPlayerData = require("@pkg/playerdata")
+
+local playerData = RobloxPlayerData.createPlayerData(RobloxPlayerData.createRobloxServices(), {
+    game = "mygame",
+    dataVersion = 1,
+})
+
+return playerData
+```
+
+A feature declares its slice and its operations in its own files, and nothing else knows them:
+
+```luau
+-- Coins/CoinsSlice.luau
+local playerData = require("../PlayerData")
+
+export type Coins = { balance: number }
+
+return playerData.slice({
+    key = "coins",
+    default = { balance = 0 } :: Coins,
+    studio = { balance = 10000 },
+    totals = {
+        coins = function(data: Coins): number
+            return data.balance
+        end,
+    },
+})
+```
+
+```luau
+-- Coins/earnCoins.luau
+local CoinsSlice = require("./CoinsSlice")
+local playerData = require("../PlayerData")
+
+return playerData.operation({
+    name = "Coins.earn",
+    slice = CoinsSlice,
+    category = "Gameplay",
+    run = function(data: CoinsSlice.Coins, amount: number): (CoinsSlice.Coins?, number)
+        local balance = data.balance + amount
+        return { balance = balance }, balance
+    end,
+})
+```
+
+```luau
+-- Coins/spendCoins.luau: lowers the total "coins", so the library treats it as a value exit
+return playerData.operation({
+    name = "Coins.spend",
+    slice = CoinsSlice,
+    category = "Shop",
+    run = function(data: CoinsSlice.Coins, amount: number): (CoinsSlice.Coins?, number)
+        if data.balance < amount then
+            return nil, data.balance
+        end
+        return { balance = data.balance - amount }, data.balance - amount
+    end,
+})
+```
+
+Using them, synchronously:
+
+```luau
+local earned = playerData.apply(userId, earnCoins, 25)
+local paid = playerData.apply(userId, spendCoins, 100)
+if not paid.ok then
+    -- "Refused" (not enough, paid.detail is the balance), "Frozen" (value frozen), "NotLoaded"
+    return
+end
+```
+
+A gift, with the inbox module (11.3). The feature declares the debit, the credit, and the pair:
+
+```luau
+-- Coins/giftCoins.luau
+local giveCoins = playerData.operation({
+    name = "Coins.giveGift",
+    slice = CoinsSlice,
+    run = function(data: CoinsSlice.Coins, args: { amount: number }): (CoinsSlice.Coins?, nil)
+        if args.amount <= 0 or data.balance < args.amount then
+            return nil, nil
+        end
+        return { balance = data.balance - args.amount }, nil
+    end,
+})
+
+local receiveCoins = playerData.operation({
+    name = "Coins.receiveGift",
+    slice = CoinsSlice,
+    run = function(data: CoinsSlice.Coins, args: { amount: number }): (CoinsSlice.Coins?, nil)
+        return { balance = data.balance + args.amount }, nil
+    end,
+})
+
+return inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
+```
+
+```luau
+-- The debit is in memory at once; the delivery is observable.
+local gift = inbox.send(fromUserId, toUserId, giftCoins, { amount = 50 })
+gift.settled(function(result)
+    -- { ok = true } once the gift is durably in the target's record, on any server or offline
+end)
+```
+
+A system binds to loaded profiles the way the owner's conventions bind to a session:
+
+```luau
+playerData.observe(function(userId)
+    local stop = startPassiveIncome(userId)
+    return stop -- called when the session ends, for any reason
+end)
+
+playerData.changed(CoinsSlice, function(userId, new, old, operation)
+    CoinsChannel.send(userId, new.balance)
+end)
+```
+
+## 10. Loading a record: schema, migrations, corruption
+
+`prepareLoad(record, registry)` is a pure function that runs **inside write 1**, on a copy. It
+either returns the data the session will hold or a refusal, and on a refusal the transform returns
+nil: no lock is taken and nothing is written.
+
+For each slice this build declares, in order: decode with the slice's codec; run the migrations the
+record does not list; fill from the default; validate; check the size. Slices the build does not
+declare are not touched.
+
+- **Unknown migration (S3).** If `meta.migrations` lists a name this build does not know, the
+  refusal comes before anything else: `NewerData`. An older server refuses a record only when a
+  migration really ran on it (the idea is from DataStack, by itzbbbbas).
+- **Failed migration (S2).** All migrations of all slices run on the copy; one error refuses the
+  load with `MigrationFailed`, the record is untouched, the player is sent away, and the breaker
+  counts it. Migrations that run on a copy adopted only when all succeed are from Branch
+  (PraxPrix-Studios).
+- **Two-step deployment (S3).** A migration with a `down` is *pending* until the switch
+  `migration.<slice>/<name>` is on. While pending, a load runs `up` in memory and every save runs
+  `down` before writing, so the key keeps the old shape and the name is not listed: servers of the
+  previous build still read it. Once the switch is on (it lives in the switches store, so every
+  place of the universe sees it), saves write the new shape, list the name, and keep the old value
+  of the slice in `meta.premigration` for `PREMIGRATION_KEEP_DAYS`. A migration with no `down`
+  applies at once; that is the form for a game before release, where the rule is a reset anyway.
+  Migrations with a way back are KeepBlox's (XopoIII).
+- **Corruption (I4).** A slice that does not decode or validate refuses the load with `Corrupt`.
+  The record stays in the key exactly as it was, which is the quarantine; a copy of the raw value
+  also goes to the store `quarantine` under `<key>.<UpdatedTime>`, best effort. A slice is never
+  reset to its default by the library. `createBreaker` counts refused loads: above `BREAKER_RATE`
+  over `BREAKER_WINDOW_SECONDS` with at least `BREAKER_MIN_LOADS`, loads stop on this server for
+  `BREAKER_COOLDOWN_SECONDS` and the counter `loads.stopped` goes out, because a validator that
+  refuses everyone is a bug in the build, not in the data.
+- **Size (E7).** `checkSlice` measures a slice when `update` or an operation changes it and refuses
+  with `TooLarge` over its `maxBytes`. It also refuses a value the data store would refuse or
+  change (NaN, mixed keys, holes, invalid UTF-8), so the refusal comes at the edit and not at the
+  save. Player text must go through the game's filter before `update`; the library checks shape,
+  not content.
+- **Codecs (S4).** A codec is two pure Luau functions with no Roblox API, so the same file is its
+  Lune decoder. A spec round-trips every codec. No dense encoding in version 1.
+
+## 11. Modules
+
+### 11.1 The plug-in interface
+
+A module is a function `create<Module>(playerData, config)` that registers a plug-in and returns
+its own API. The core calls a plug-in at five points and knows nothing else about it.
+
+```luau
+-- core/store/PluginTypes.luau
+export type Plugin = {
+    name: string,
+    zones: { string }, -- the fields of `meta` it owns
+    -- Pure, never yields. Runs inside write 2: what the zone becomes in this write.
+    merge: (zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown,
+    -- After a write 2 whose outcome is known, with the zones as that transform saw them.
+    afterSave: ((session: Session, outcome: SaveOutcome, seen: { [string]: unknown }) -> ())?,
+    -- During a load, after write 1 and before `loaded`. May yield. False fails the load, and
+    -- the session is released without any change to the zones.
+    resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
+    -- A reason to refuse value exits, for the whole record or for one slice.
+    exitBlocked: ((session: Session, slice: string?) -> string?)?,
+    -- Before the releases of a shutdown. May yield, within the close budget.
+    beforeClose: (() -> ())?,
+}
+```
+
+A zone the server has no plug-in for is carried through every write unchanged, so a place of the
+universe that does not load a module never destroys that module's data.
+
+### 11.2 Receipts (T5, T6)
+
+**Zone.** `meta.receipts`, owner zone: purchase id to order of arrival, trimmed to the
+`RECEIPTS_KEPT` most recent.
+
+**API.** `receipts.handle(productId, operation, argsOf)` binds a product to a grant operation.
+`receipts.process(receiptInfo)` is the function the game gives to `ProcessReceipt`.
+
+**Protocol.**
+
+1. No held session for the buyer, or `exitsOpen` false, or the switch `shop` off, or the server
+   closing: answer `NotProcessedYet`.
+2. The purchase id is in the receipts **as last saved**: answer `PurchaseGranted`.
+3. The purchase id is in memory but not saved yet: go to 5.
+4. Apply the grant operation in memory, with the purchase id as its `once` id. The receipt and the
+   grant are one change of memory, so they are in the same snapshot and the same write.
+5. `saveAsync`. `Saved`: answer `PurchaseGranted`. Anything else: answer `NotProcessedYet`.
+
+**Failure behaviour.** A grant that cannot land is never acknowledged. If the save was `Unknown`
+and had landed, the platform asks again and step 2 answers. If the session is lost, the grant goes
+with the memory, was never durable, and the platform asks the next server. The purchase id in the
+profile and the answer only after a durable write are ProfileStore's pattern (MadStudio), made safe
+by Scribe's awaited save (ericplane); returning `NotProcessedYet` and never writing elsewhere is
+Kampfkarren's advice.
+
+**A purchase for someone else** grants through a transfer (11.3): the debit operation is empty and
+the outbox entry is in the same write as the receipt. The answer is `PurchaseGranted` once that
+write is `Saved`; the delivery follows T3.
+
+**Refund (T6).** The refund webhook is outside the game. It ends as a support order
+`{ kind = "apply", operation = "<withdrawal>", args }` in `meta.orders`, keyed by the refund id.
+The owner applies an order like an inbox entry (below): effect and removal in one write.
+
+### 11.3 Inbox and transfers (T1, T3, T4)
+
+**Zones.** Owner: `sent`, `applied`, `outbox`, `parked`. Third party: `inbox`.
+
+**API.** `inbox.transfer({ name, debit, credit })` pairs a debit operation with a credit operation.
+`inbox.send(fromId, toId, transfer, args) -> Pending<nil>`.
+
+**Protocol.** This is the transactional outbox, with a per-pair sequence number in place of a set
+of applied ids, so what a record remembers is one number per partner.
+
+1. **Debit, in memory.** `send` checks `exitsOpen`, the switch for the transfer's channel, the
+   player's rate limit (E6) and `OUTBOX_MAX_ENTRIES`. It runs the debit; the totals' differences
+   become `amounts`. In the same change of memory: `sent[target] + 1` gives `seq`, and the entry
+   `outbox["<target>#<seq>"]` is added. A refusal settles the `Pending` at once.
+2. **Debit durable (T1).** A save is asked for at once. Nothing leaves the source until that save
+   is `Saved`: the debit and the outgoing entry are then in the key, in one write.
+3. **Deposit.** One entry at a time per target, in order of `seq`.
+   - Target held by this server: the credit is applied to its memory directly (step 4), and the
+     source's entry waits for the target's next `Saved`.
+   - Otherwise `depositTransform` on the target's key: cancel with `AlreadyApplied` when
+     `seq <= applied[source]`, with `AlreadyThere` when the entry is in the inbox, with `InboxFull`
+     over a quota, with `Erased` on an erased record; else add the entry. A key that does not exist
+     gets a record with no owner and the entry.
+   - `AlreadyApplied` and `AlreadyThere` count as delivered. `InboxFull` and failures are retried
+     per `DELIVERY_RETRY_SECONDS`.
+4. **Credit, by the target's owner.** `afterSave` and `resolveOnLoad` see the inbox. For each
+   source, entries with `seq > applied[source]` are applied in ascending order: the credit
+   operation runs on memory and `applied[source] = seq` is set in the same change. The owner's next
+   write then carries the credit, the new `applied`, and an `inbox` without every entry at or below
+   `applied`. **Credit, mark and removal are one write.**
+5. **Acknowledge.** When the deposit is confirmed, the source removes the outbox entry in memory;
+   its next save makes that durable. The `Pending` settles `done` at the confirmation.
+
+A credit that cannot be applied (its operation is unknown to this build, refuses, or raises) is
+moved to `parked` with `applied` advanced, in the same write: the pair is not blocked and the value
+is not lost; support can apply it by an order.
+
+Conservation is checked where it can be: the credit must raise the same totals by the `amounts` of
+the entry. A mismatch is an error in Studio and tests and an audit event in production.
+
+**Sweeper.** `deliverOutbox` runs while the source is held (retries), and in `resolveOnLoad` when a
+record is loaded with an outbox, before anything else. `tools/sweepOutbox` does the same from
+outside for a list of keys: it reads a record nobody holds and deposits its entries; it cannot
+acknowledge, and does not need to, because a later deposit by the owner answers `AlreadyApplied`.
+
+**Failure behaviour.**
+
+| Crash or failure | What is left | Why it is safe |
+|---|---|---|
+| before the source's save | nothing durable | the debit was memory only |
+| after the source's save, before the deposit (`giftThenCrash`) | debit and outbox entry in the source's key | delivered at the next load of the source or by the sweeper; value is in transit, not lost, never doubled |
+| deposit landed, call raised | the entry in the inbox, the source unsure | the retry answers `AlreadyThere` or `AlreadyApplied` |
+| after the deposit, before the acknowledgement | entry in both | redelivery is refused by `seq`; the acknowledgement follows |
+| target's owner crashes after the credit in memory | inbox entry still stored, `applied` not advanced | the next owner applies it; the first application was never durable |
+| late redelivery after the entry was consumed | `seq <= applied[source]` | `AlreadyApplied` |
+| stale source server | its save is `NotOwned` | step 2 never completes, nothing is deposited |
+| target's record restored from a backup | `applied` is the larger of the two (X2) | an old entry cannot be applied again |
+
+**What a game does with it.**
+
+- *A gift* is a transfer. Scribe's outbox for gifts (ericplane) is the origin of this module.
+- *A dropped item* stays in the dropper's record, marked as on the ground, until someone picks it
+  up; the pick-up is a transfer from the dropper to the picker. An item on the ground thus belongs
+  to a key at every instant (T1), and comes back to its owner if nobody takes it.
+- *A deposit into a world key* (T4) is a transfer to a record of another kind. A world record that
+  a server holds is a session like any other (P1 to P3). A record no server holds for long (a
+  shared chest) collects entries in its inbox, and is compacted by a short session: acquire, apply
+  the inbox, release.
+
+Not in version 1: returning an entry to its sender when the target can never take it.
+
+### 11.4 Transactions (T2, T6)
+
+For what must change in several records or not at all: a trade. The protocol is DataForge's two
+phases with a decision marker (PepeElToro41), driven by Ledger's named operations (XoifaiI): each
+participant's change is a list of steps, not a function over a profile. The decision in one key
+that any reader can finish is Percolator's.
+
+**Scope in version 1.** Every participant is a record whose session the coordinating server holds
+with exits open. A trade between two players on the same server, or between a player and a world
+record that server holds. Value that must cross servers goes through the inbox.
+
+**Zones and keys.** `meta.tx` in each participant, at most one (one transaction at a time per
+profile). One **decision record** per transaction, in the store `tx`, under the transaction id:
+
+```luau
+export type Decision = {
+    state: "committed" | "aborted",
+    participants: { string },
+    acknowledged: { [string]: boolean },
+    by: string, -- session that decided
+    at: number,
+}
+```
+
+**Protocol.** `transactions.transact(steps) -> Pending<nil>`.
+
+0. **Local.** Check the switch of the channel, `exitsOpen` and the absence of a `tx` for every
+   participant, in key order. Run every step on memory with `runOperation`, without committing:
+   this gives, per participant, the future value of each slice touched. Any refusal ends here with
+   nothing written. The slices touched are **reserved**: `update` and operations on them answer
+   `Busy` until the decision. Other slices keep working.
+1. **Prepare.** For each participant, write 2 now, with `meta.tx = { id, participants, future }`.
+   The current value of the reserved slices stays in `data`, untouched, beside the future one (the
+   heart of DataForge's design: an abort has nothing to undo). All must be `Saved`.
+2. **Decide.** One `UpdateAsync` on the decision key, `decideTransform`: if the key is absent,
+   write `committed` (or `aborted` if a prepare was not `Saved`, the switch went off, or
+   `TX_ABORT_SECONDS` passed); if it is present, keep it. The stored state is the decision,
+   whoever wrote it. An unknown outcome is retried; the transform is the same compare-and-set, so
+   retrying is harmless.
+3. **Apply.** `committed`: the future values replace the reserved slices in memory (`changed`
+   fires). `aborted`: they are dropped. The reservation ends, and the `Pending` settles.
+4. **Clean.** Each participant's next write 2, asked for at once, carries no `meta.tx` (and the new
+   data, if committed). `mergeTransaction` removes a stored `tx` **only when the session holds the
+   decision for that id**; a save that knows no decision carries the `tx` through.
+5. **Acknowledge and remove.** When the coordinator has `Saved` the clean write of every
+   participant, it removes the decision key. A participant cleaned by another server acknowledges
+   with `acknowledgeTransform` (`acknowledged[key] = true`), and whoever completes the set removes
+   the key.
+
+**Meeting a prepared record.** `resolveOnLoad` of a server that acquires a record with `meta.tx`:
+
+1. Run `decideTransform` with `aborted`: **if nobody decided, the abort is written first**, in the
+   decision key, before the lock on the record is used for anything. This is the rule Silo
+   (ratplier) shows the need for: lifting the lock of an undecided transaction without writing the
+   abort lets it commit on the other side alone.
+2. Apply what the decision key says: adopt `future`, or drop it.
+3. Clean and acknowledge as above. If the decision store cannot be reached, the load fails and the
+   session is released with `tx` untouched.
+
+**The one invariant of the marker.** A decision record is removed only after every participant was
+seen clean, by its owner's `Saved` write or by the sweeper inside a session. So a `committed`
+marker always outlives every prepared participant, and an absent marker can only mean undecided or
+finished. A commit that lands late, after an abort was written, finds the key present and keeps the
+abort. A commit that lands late after everything was cleaned and removed creates a marker no
+participant refers to; the sweeper finds every participant clean and removes it.
+
+**Sweeper (T6).** `tools/sweepTransactions` lists the decision keys older than `TX_SWEEP_SECONDS`.
+For each participant it takes a short session through the normal load, which resolves and cleans
+it, then acknowledges. An erased record counts as acknowledged. A record held by a live server is
+left to that server.
+
+**Failure behaviour.** Checked at every step by `transactionInterleaved`, with a crash, a
+concurrent writer and a contender.
+
+| Failure | What is left | Outcome |
+|---|---|---|
+| crash before any prepare | nothing | no transaction |
+| a prepare is `Failed`, `Unknown` or `NotOwned` | some records prepared, perhaps one the coordinator is unsure of | the coordinator decides `aborted`; a prepare that had landed is dropped by the clean write, and one that lands late is cancelled by the revision check |
+| crash after prepares, before the decision | records with `tx`, no marker | the first server to load one writes `aborted`, then drops |
+| coordinator slow, a taker aborts first | marker `aborted` | the coordinator's commit keeps the marker, reads `aborted`, drops |
+| decision landed, call raised | marker present | the retry reads it |
+| crash after `committed` | marker and prepared records | each next owner adopts `future`; no state in between is ever served, because a load does not finish before the resolution |
+| a participant's session is taken during the transaction | its prepare or clean write is `NotOwned` | before the decision: abort. After it: the taker resolves that record from the marker |
+| shutdown during a transaction | `beforeClose` waits for the decision within the budget; else records are released with `tx` | the next owner resolves; a release never drops a `tx`. A trade cut by a shutdown cannot end applied on one side |
+| double fault: prepare reported failed but landed, then the clean write fails | `tx` stored, marker `aborted` | `data` was never changed by the prepare, so there is nothing to put back; the `tx` is dropped by the next write that knows the decision. A journal cleared without restoring the data cannot happen, since no data was changed |
+| the same sword in two trades | the second `transact` finds a `tx`, or a reserved slice | `Busy` |
+| switch `trades` turned off mid-way | checked at step 0 and again before step 2 | abort |
+
+Cost for two players: two prepares, one decision, two clean writes, one removal. The prepares and
+the clean writes are full saves, so they also renew the lease.
+
+### 11.5 Audit events (A4, I2, I5)
+
+Every operation applied produces one event, in memory, with no request:
+
+```luau
+export type OperationEvent = {
+    operation: string,
+    category: string?,
+    record: string,
+    deltas: { [string]: number }, -- total name -> difference
+    uniquesIn: { string }, uniquesOut: { string },
+    counterpart: string?, -- the other record of a transfer or transaction
+    once: string?,
+    session: string, build: string, server: string, at: number,
+}
+```
+
+`createAudit(playerData, sink)` hands events to a sink in batches, once a minute and at shutdown.
+A lost batch is tolerated: the audit detects, it guarantees nothing. `createAnalyticsSink` maps
+events to the economy events of `AnalyticsService` (source when the totals rise, sink when they
+fall), which is enough for a modest game. A large economy gives a sink that posts to its collector,
+where the checks of I3 run. `meta.written` on every record is the part of I5 that needs no sink.
+
+### 11.6 Switches (X1)
+
+**Store.** One key, `switches`, in a global store named by the naming function for the
+environment: `{ [name]: boolean }`. Written by a tool, never by a game server.
+
+**Protocol.** Each server reads it every `SWITCH_POLL_SECONDS` with `GetAsync`. `switches.get(name)`
+is synchronous, from the last read. Base names: `shop`, `readOnly`. With transfers: `gifts`,
+`trades`, `deposits`. Pending migrations use `migration.<slice>/<name>`. Tester overrides (N4) live
+in the same value.
+
+**Failure behaviour.** Until the first successful read, and after `SWITCH_STALE_SECONDS` without
+one, every switch is closed. An absent key means the defaults of the game's configuration. The
+delay before a switch takes effect is at most the poll period plus a round trip, and the bench
+measures it. `readOnly` closes every value exit through `exitBlocked`; saves continue.
+
+### 11.7 Naming (N1 to N5)
+
+One function builds the store name and the key, and one function reads them back. No other code
+concatenates a name or reads a user id out of a key.
+
+```luau
+export type Context = {
+    game: string, -- a short prefix chosen by the game
+    environment: "production" | "staging" | "test" | "studio",
+    dataVersion: number,
+    place: number?, -- only for data a game keeps per place
+    tester: string?, -- an isolated profile for one player (N4)
+    testRun: string?, -- stores of one integration run
+}
+export type Subject = { kind: "player", userId: number } | { kind: "world", id: string }
+export type Name = { store: string, key: string }
+
+buildName: (context: Context, storeKind: string, subject: Subject?) -> Name
+parseName: (name: Name) -> (Context, string, Subject?)?
+```
+
+| Part | Format | Example |
+|---|---|---|
+| store | `<game>.<kind>.<env>.v<dataVersion>` then `.p<place>` and `.r<testRun>` when set | `mygame.player.prod.v1`, `mygame.player.test.v1.r20261130a` |
+| player key | `u<userId>` then `.t<tester>` when set | `u1234567890`, `u1234567890.tfresh2` |
+| world key | `w<id>` | `wplot-17` |
+
+- **N1.** `u<userId>` is the only place a user id becomes a key, and `parseName` the only place it
+  comes back. Scoped and global ids are both numbers and round-trip the same way.
+- **N2.** The key never leaves the experience and nothing in a record refers to another game.
+- **N3.** `resolveContext` decides the environment once at start. `buildName` raises when
+  `server.isStudio` and the environment is `production`: Studio never touches production, whatever
+  the configuration says. Both names are checked against the 50 character limits.
+- **N4.** `tester` and a fresh `dataVersion` for one player come from the overrides in the switches
+  store, so isolating a tester is a change of configuration.
+- **N5.** At start the instance reads the key `manifest` of a fixed store: the store names this
+  game has used per environment. A name that is not there, when others are, is reported, and in
+  production the start fails unless the configuration states the reset
+  (`acknowledgedReset = dataVersion`). The new name is then added.
+
+### 11.8 Leaderboards
+
+Not in version 1 of the core: custom leaderboards are shared data (P6). The hook exists:
+`createLeaderboards` listens to `saved` and writes a declared total to an ordered store. It is
+derived data that the next save repairs, so it is the one place where `SetAsync` is acceptable.
+
+### 11.9 Tools: support, restore, erasure (X2, X4, X5)
+
+Lune tools over Open Cloud, built on the same `readRecord`, `parseName` and transforms.
+
+- **Support (X4).** Read and decode; leave an order in `meta.orders`. The owner applies it like an
+  inbox entry. A `freeze` order closes exits for that record through `exitBlocked`.
+- **Restore (X2).** Refuses a record with an owner (it leaves a release request and asks to retry)
+  and one with a `tx` or an outbox. Writes the data of the chosen hourly version with
+  `epoch + 1`, the union of the receipts, the larger of each `sent` and `applied`, and the current
+  inbox. Never restores an erased record.
+- **Erasure (X5).** Writes a record with `meta.erased`, no data and `epoch + 1`, ignoring the
+  lock; every later write 2 of a session answers `NotOwned` and the player is sent away. Then
+  removes the key and returns the key, the date and the version removed as the proof. A new record
+  under that key starts at epoch 1; sessions from before cannot match it, since a session id is
+  never reused.
+
+## 12. Plugging into the bench
+
+The core becomes the third adapter of
+[`bench/adapters/AdapterTypes.luau`](../bench/adapters/AdapterTypes.luau),
+`createPlayerDataAdapter`. It adds no behaviour.
+
+| Adapter member | From the core |
+|---|---|
+| `store`, `keyOf`, `userOf` | `buildName` and `parseName` with a test context |
+| `locksInKey` | true |
+| `hasTransactions` | true |
+| `readStored(value)` | `readRecord`: `data` from the slices, `holder` from the job id in `owner.sessionId`, `epoch`, `lastSession` (its revision as text) |
+| `boot(server)` | `createPlayerData(services, config)`, with ports built from the server: `getDataStore`, `spawn`, `sleep`, its clock, its job id, `BindToClose` from its globals |
+| `load(userId, hooks)` | `loadAsync(userId, hooks.cancelled)`; `hooks.onSave` from `signals.saved`; `hooks.onSessionLost` from `sessionLost` and from `released("Requested")` |
+| `session.isActive()` | `exitsOpen(userId)` |
+| `session.save()`, `session.release()` | `saveAsync`, `releaseAsync` |
+| `processReceipt` | `receipts.process` |
+| `transact(changes)` | `transactions.transact(steps)` |
+
+The bench has to grow in four places (the first, second and fourth in the adapter interface), as [`bench.md`](bench.md) foresaw ("the place where the
+interface grows named operations"). These are changes to the bench, to make with it:
+
+1. **Named operations.** `session.data` is a table the test game mutates; this library has no such
+   table. The adapter interface needs `session.apply(action, args)` and `session.read()`, and the
+   test game needs to act through them. The other adapters implement them by mutating their table.
+2. **Transfers.** A gift and a deposit must go through `inbox.send` when the library has one, the
+   way `transact` is already optional.
+3. **The fresh read.** The fake now models the read cache and the refused commit that run 2
+   confirmed. What the core still needs from it is the read without cache behind the port
+   (`getFresh`), so that polls and confirmed cancels (6.5) are exercised against a stale cache.
+4. **Value in transit.** `readStored` must return the outbox and the inbox, so a debit whose credit
+   is still in an outbox counts as in transit and not as destroyed.
+
+## 13. Failure analysis
+
+For each step: what a crash, a freeze, an unknown outcome or an outage leaves behind, and why that
+is safe. "Crash" is a server that stops where it stands; "freeze" one that stops and resumes with
+its threads in any order.
+
+### 13.1 Load
+
+| Step | Failure | What is left | Why it is safe |
+|---|---|---|---|
+| write 1, record free | crash before it lands | nothing | |
+| | crash after it lands | a lock with no server behind it | `renewCount` never moves; the next load takes it after 35 s, less the age credit |
+| | landed, call raised | a lock this load does not know it has | the retry carries the same session id and finds itself owner |
+| | outage | nothing; retries until `LOAD_TIMEOUT_SECONDS` | the player is sent away; nothing was written (E5) |
+| write 1, request | landed or not, crash of the taker | a request in the key | the holder releases at its next renewal; the record is then free for whoever comes. A request that outlives its target is ignored and removed |
+| waiting | taker freezes | nothing new | on resume it has waited longer, not less; the takeover is still conditional on the unchanged owner |
+| write 1, takeover | holder renews just before | the transform sees another `renewCount` | cancelled; the observation starts again |
+| | holder's renewal in flight lands after | cancelled by the epoch | the holder gets `NotOwned`, and its lease was never extended by that call |
+| | holder frozen, resumes after | its `exitsOpen` is false at once (its lease ended 10 s before the takeover) | no value leaves; its first save says `NotOwned` |
+| | clocks skewed between servers | nothing compares them | `clockSkew` |
+| `prepareLoad` refuses | | nothing written, no lock | the record is as it was (I4) |
+| `resolveOnLoad` fails | | a lock | released at once with zones untouched; or, after a crash, taken later |
+| the player left during the load | | a lock just acquired | released at once |
+
+### 13.2 Held
+
+| Step | Failure | What is left | Why it is safe |
+|---|---|---|---|
+| between saves | crash | the last `Saved` state and a lock | at most `RENEW_PERIOD_SECONDS` of this player's own progress is lost. No transfer is half done, because none leaves before its save (T1) |
+| | freeze | memory ahead of the key | on resume, exits are closed by the clock before any thread acts. If the record was taken, everything since the last save is dropped by `NotOwned` |
+| write 2 | landed, call raised (`Unknown`) | the key ahead of what the server believes | exits closed; the next transform sees its own `lastSession` and resolves `Saved` |
+| | did not land (`Failed` or `Unknown`) | the key behind | exits closed; retried from 1 s; resolved `Failed` once a later write commits |
+| | no answer for 20 s | a call that may still land | counted `Unknown`; if it lands late, it is this session's older complete state, and a later save's revision check or the changed key stops it from overwriting newer data |
+| | outage, minutes or an hour | sessions `Held` and `Frozen`, nobody kicked | 7.8 |
+| | the experience budget is empty | `Failed` | retried with back-off; releases and receipts go first in the lane's order (E6) |
+| write 2 sees a request | | a released record, saved to the instant of the snapshot | edits made during that one round trip are lost; the player it concerns is already elsewhere |
+| write 2 sees another owner | | nothing written | confirmed on a fresh read, then `sessionLost`. The former holder never writes again |
+| a transform is given a cached value | | a commit is refused and the transform runs again; a cancel that ends something is checked on a fresh read (6.5) | no decision that ends or takes a session rests on a cached value |
+| stolen, released by the taker, then the old holder saves | | owner absent | an absent lock is not its own: `NotOwned` (`stolenReleasedThenOldWrites`) |
+
+### 13.3 Release, rejoin, shutdown
+
+| Step | Failure | What is left | Why it is safe |
+|---|---|---|---|
+| release | crash before it lands | a lock, the last `Saved` state | taken after the wait |
+| | landed, call raised | a released record, a server unsure | the retry sees no owner and its own `lastSession`: `Saved` (`releaseWrittenButErrored`). If another server acquired and saved in between, the outcome stays `Unknown`; the data is in the key either way |
+| | cannot land for 25 s | a lock | abandoned; the lease ends by itself, a taker waits 35 s |
+| quick return, release in flight | | | the load waits for the release of this server instead of asking the key |
+| quick return, old visit not ended | | | the load releases the old session; the old handler's release finds an ended session and does nothing |
+| shutdown | slow service | releases in flight at 25 s | what did not land stays locked with its last `Saved` state, at most one period old |
+| | a save queued behind | | it became the release |
+
+### 13.4 Modules
+
+The tables of 11.3 and 11.4 cover transfers and transactions step by step. For receipts:
+
+| Step | Failure | What is left | Why it is safe |
+|---|---|---|---|
+| grant in memory, before the save | crash | nothing | the platform asks again |
+| save `Unknown`, had landed | | receipt and grant in the key, answer `NotProcessedYet` | the replay finds the id in the saved state: `PurchaseGranted`, no second grant (`receiptReplay`) |
+| save cannot land | | grant in memory only | `NotProcessedYet` every time (`receiptGrantImpossible`); gone with the session if it is lost |
+| answer lost by the platform | | receipt in the key | the replay answers from the key |
+| shutdown during the purchase | | the release carries the grant, or not | acknowledged only if a `Saved` was seen; else replayed |
+
+## 14. Requirement map
+
+"To add" names a scenario the bench does not have yet. "Spec" is a Lune spec next to the file,
+where a scenario would prove nothing more.
+
+| Id | Kept by | Proved by |
+|---|---|---|
+| A1 | `read`, `update`, `apply`, `applyAll` on memory; snapshot at send in `saveSession` | spec; to add: `ordinaryActionSpam` (zero requests) |
+| A2 | `slice`, `inferValidator`, `fillFromDefault`, `saveTransform` keeping unknown slices | spec |
+| A3 | `runOperation`, `classifyFlow`, `exitsOpen`; `update` refusing a lowered total in Studio and tests | spec; `frozenServer` (P2 count) |
+| A4 | `operation`, `runOperation`, audit events | spec; to add: `conservationAudit` |
+| A5 | `signals`, `onChanged`, `observe` | spec |
+| A6 | `Result`, `Pending` | spec |
+| A7 | `Slice<T>`, `Operation<A, R>` | strict analysis of the examples and of the bench adapter |
+| A8 | `ServiceTypes`, `testing/` | the bench itself runs the core in Lune; spec for `failNext` |
+| P1 | `saveTransform` (epoch, absent lock), `acquireTransform`, no `SetAsync` | invariant P1 in every scenario; `stolenReleasedThenOldWrites` |
+| P2 | `exitsOpen`, `elapsedSince`, exits closed after `Failed` or `Unknown` | `frozenServer`, `frozenServerBuffered`, `serverLosesDataStore`, `repeatedSaveFailures`; to add: `failedSaveThenTransfer` |
+| P3 | `takeoverDue`, the conditional takeover of `acquireTransform` | `clockSkew`, `serverLosesDataStore`, `lostReleaseMessage`; to add: `renewalFailing` |
+| P4 | release request, release in write 2, `createSessions` by key, `loadSession` | `changeOfServer`, `rapidRejoinSameServer`, `rejoinOldPlayerReferenced`, `releaseWrittenButErrored`, `unnoticedDeparture`; to add: `gameUpdate` |
+| P5 | `Held` and `Frozen` with no kick, `nextBackoff`, no dead-by-age rule | `dataStoreOutage5Min`, `dataStoreOutage1Hour`, `serverLosesDataStore` |
+| P6 | the session mode isolated in `core/session` behind `createSessions` | every scenario run again per mode (none to add in version 1) |
+| E1 | `classifyError`, `resolveUnknown`, `lastSession` | invariant E1; `releaseWrittenButErrored`, `repeatedSaveFailures` |
+| E2 | complete states, revision check; `once`; per-pair `seq` | `repeatedSaveFailures`, `receiptReplay`; to add: `lateRedelivery` |
+| E3 | `scheduleSaves` | `massDepartures`, `repeatedSaveFailures`, `serverCrash` |
+| E4 | `closeSessions`, `createLane` | `shutdownFiftyPlayers` |
+| E5 | write 1 never writes data; `prepareLoad` refuses | invariant E5; `dataStoreOutage5Min`; to add: `failedRead` |
+| E6 | `createTokenBucket` per player, order of the lanes | to add: `ordinaryActionSpam`, `tradeSpam` |
+| E7 | `checkSlice`, `isStorable`, `measureBytes` | to add: `unboundedList`, `refusedString` |
+| T1 | inbox module, steps 1 and 2 | `giftThenCrash`, `serverCrash` (after the bench grows transfers) |
+| T2 | transactions module | `transactionInterleaved`; to add: `sameItemTwoTrades` |
+| T3 | inbox module, steps 3 to 5; quotas; sweeper | to add: `replayedDelivery`, `floodedInbox`; `giftThenCrash` |
+| T4 | inbox to a world record; short sessions | `soup`, `serverCrash` (chest deposits, invariant T4) |
+| T5 | receipts module | `receiptReplay`, `receiptGrantImpossible`; to add: `shutdownDuringPurchase` |
+| T6 | support orders; `TX_ABORT_SECONDS`, `sweepTransactions` | to add: `refund`, `orphanTransaction` |
+| I1 | `uniques` of a slice; transfers and transactions as the only way out | invariant I1 in every scenario |
+| I2 | audit module | to add: `conservationAudit` |
+| I3 | the sink's collector, outside the game servers | to add: `valueCreatingBug` |
+| I4 | `prepareLoad`, quarantine, `createBreaker` | to add: `corruptSlice`, `validateBrokenForAll` |
+| I5 | `stampWritten`, audit events | exercise, not a scenario |
+| S1 | one record, `data` by slice key, unknown slices kept | spec; to add: `unknownSliceKept` |
+| S2 | `prepareLoad`, `runMigrations` on a copy | to add: `failingMigration` |
+| S3 | `meta.migrations` checked in write 1; pending migrations with `down` | to add: `rollbackAfterPartialMigration`, `placesPublishedApart` |
+| S4 | no dense encoding; codecs are pure Luau | spec: round trip of each codec |
+| X1 | switches module | to add: `switchOffDuringTrade` |
+| X2 | `tools/restore` | exercise; spec of the merge |
+| X3 | `report.count`, the heartbeat of the game | the real-server trial |
+| X4 | `meta.orders`, tools | exercise; spec of the order merge |
+| X5 | `meta.erased`, `tools/erase` | to add: `erasureWhileConnected` |
+| X6 | nothing in version 1 | decision reviewed at release |
+| N1 | `buildName`, `parseName` | spec: round trip, global and scoped ids |
+| N2 | nothing of value outside the record; no id shared between games | to add: `scopedIdPlayer` |
+| N3 | `resolveContext`, `buildName` | spec: table of contexts, Studio refused on production |
+| N4 | overrides in the switches store | to add: `isolatedTester` |
+| N5 | the manifest and `acknowledgedReset` | to add: `nameVersionChanged` |
+
+## 15. Deviations and additions
+
+Each is a proposal to carry into `requirements.md`.
+
+**Deviations.**
+
+1. **Transactions only among records the coordinator holds (T2).** The requirement does not limit
+   them. Writing a prepared state into a record another server holds needs that server's
+   cooperation and a second protocol; the inbox already carries value across servers. The zone is
+   in the format so the limit can be lifted.
+2. **Reservation by slice, not by item (T2, "items are reserved").** A transaction reserves the
+   slices its steps touch, for the three round trips it lasts. Simpler to prove; coarser for the
+   player, whose inventory is busy for about a second.
+3. **No unattended sweeper for outbox entries (T3).** Entries are delivered by the source's owner,
+   at the source's next load, or by a tool given keys. A transfer whose source server crashed
+   waits for one of the three. Finding such records without a list costs an index write per
+   transfer; the bench should measure how long entries wait before that is paid for.
+4. **A plain update that lowers a total is applied in production (A3).** The requirement refuses
+   it in Studio and tests and is silent on production. Refusing there would turn a missed test
+   into a broken game; it is counted and reported instead.
+5. **A load gives up (P5 against the baseline).** After `LOAD_TIMEOUT_SECONDS` the arriving player
+   is sent away with a message. P5's "no kick" is kept for players already in a session.
+6. **`SetAsync` on leaderboard entries (P1 says never).** Only for derived data outside records.
+7. **Relative requires.** The owner's convention is an absolute alias; a library that loads in
+   Lune and under any mount cannot use one.
+
+**Additions.**
+
+8. **The epoch lives in `meta.owner`, which is always present**, with `sessionId` absent when the
+   record is free. One place for the epoch, and it survives a release, which is what "never goes
+   down" needs.
+9. **Renewal and periodic save are one write.** One period, one budget, and the most a crash loses
+   equals the renewal period.
+10. **A second local clock for the lease** (`elapsedSince`): the larger of two local durations for
+    the holder, the smaller for the taker. Guards against one clock stopping during a freeze.
+11. **Age credit from `UpdatedTime` (P3).** It compares two stamps of the service with each other,
+    never with a server's clock. P3's wording ("on the taker's own clock") should mention it. Off
+    until verified.
+12. **The release request names its target session and epoch.** From KeepBlox.
+13. **The revision check in write 2**, against a duplicate that lands late.
+14. **`Failed` is defined as "cannot have landed"**, from a table of error codes; all else is
+    `Unknown`.
+15. **Slice fields `uniques` and `maxBytes`**, which I1 and E7 need and A2 does not list; and
+    `down` on a migration, which the two steps of S3 need.
+16. **`applyAll`, `exitsOpen`, `exitsChanged`, `saveResolved`, `loadAsync` and `releaseAsync`** in
+    the API (9.2).
+17. **`parked` deliveries**, so a credit that cannot be applied blocks nothing and loses nothing.
+18. **Local delivery** of a transfer to a record the same server holds, which saves a write and
+    keeps the same guarantees.
+19. **Dropped items stay in the dropper's record** until picked up (T1), instead of a record for
+    the ground.
+20. **Short sessions** for records no server holds for long (T4), and for the transaction sweeper.
+21. **The naming manifest and the acknowledged reset (N5).**
+22. **A tombstone before the removal (X5)**, so a session connected during the erasure is fenced
+    by a record and not only by an absence. Geode keeps such a marker in the key.
+23. **Four changes to the bench** (section 12): three to the adapter interface, and the read
+    without cache behind the port.
+24. **A platform constraint to add to section 0 of the requirements**: `UpdateAsync` may give its
+    transform a value cached for a few seconds, and refuses a commit computed from it (run 2, Q8,
+    atomic in 3 of 3 rounds). With it, the rules of 6.5: fresh reads for polls and before a
+    session is ended, a lost write kept visible, the parameter `CACHE_WINDOW_SECONDS`, and
+    `FRESH_READ_BEFORE_WRITE` as an option that is off.
+
+## 16. To settle on the bench and on the real service
+
+- Every value of section 5, by sweeps: the stale-serving window must be zero in every scenario,
+  and the takeover of a dead holder, the loss on a crash and the load time must beat
+  [`bench-baseline.md`](bench-baseline.md).
+- Settled by run 2 on the real service (Q8, `staleCacheCommit`, atomic in 3 of 3 rounds): a commit
+  computed from a cached read is refused and the transform runs again. `FRESH_READ_BEFORE_WRITE`
+  is off. The conformance suite keeps the measurement, so a change of the service would show.
+- Measured by the first run on the real service, and folded in above: a transform can be given a
+  cached value; a cancelled `UpdateAsync` draws no budget, a commit draws one `UpdateAsync` and
+  one write; a rerun costs nothing more; `Version` changes at every write while
+  `ListVersionsAsync` keeps one per hour; a transform that returns the value alone clears user ids
+  and metadata; an empty server starts with 120 requests of each type. Not confirmed: the limit
+  of 4 MB a minute per key. Not measured: the experience budget, messaging after a freeze.
+- Still to measure on the real service: whether `UpdatedTime` of successive writes of one key
+  never goes back (before the age credit is turned on); the exact length of the cache window, and
+  whether this server's own writes refresh it; which local clocks advance across a real freeze.
+- The TLA+ specification of the handover and of the transaction (in `spec/`) should model the
+  three writes of section 6 and the marker invariant of 11.4.
+
+## 17. Credits
+
+Ideas only; no code of these projects is in this repository unless `THIRD-PARTY.md` says so. The
+credits table of [`requirements.md`](requirements.md#credits) has the links and licenses.
+
+| From | By | What this design takes |
+|---|---|---|
+| ProfileStore | MadStudio | The lock in the record; the purchase id in the profile (4, 11.2). The baseline. |
+| Scribe | ericplane | Save outcomes; the awaited save for receipts; the outbox for gifts (8, 11.2, 11.3). |
+| KeepBlox | XopoIII | A counter as the sign of life; takeover as a conditional write on what was observed; requests that name their target; the stamp against late writes; migrations with a way back (6, 7.5, 10). Its missing local expiry is why 7.3 exists. |
+| DataForge | PepeElToro41 | Two phases with the future state beside the current one and a decision marker; immutable data (11.4, 9). |
+| Ledger | XoifaiI | Named operations; an unresolved state that is observable; the decision that a later reader finishes (9, 8, 11.4). |
+| DataKeep | noahrepublic | The release request in the key, seen by the holder's next save (7.5). |
+| Geode | qvyra | `lastSession`, and the release that landed and raised recognised through it (8.2). The observations of the real service this design leans on: the cache seen by `UpdateAsync`, the fresh read before a retry, key info cleared by a transform that does not return it (6.5, 4.1). The erasure marker that stays in the key so a holder loses its session (11.9). Receipts kept in the record's meta, and a cursor saved with the data for deliveries (11.2, 11.3). A load refused, with nothing written, on newer or unreadable data (10). Its takeover of a live holder after 15 s and its wall-clock lease are what 7.5 avoids. |
+| Nevermore's DataStore | Quenty | Shutdown waits for the exits in flight, through one exit path; a save never cancels a shutdown in progress (7.7). Save and release in one write, and a quick return that waits for the release in flight (6.2, 7.6). An error of the data store during a load is never taken for a held lock (7.5). The counter-example of the absent lock taken for one's own, which is why the epoch survives a release (6.2). |
+| Silo | ratplier | The counter-example behind "abort first" (11.4). |
+| Suphi's DataStore Module | 5uphi | The holder stops by itself, timed with `os.clock` (7.3). |
+| DataStack | itzbbbbas | Refusal before the lock on an unknown migration; `failNext` (10, 2). |
+| Branch | PraxPrix-Studios | Migrations on a copy adopted only if all succeed (10). |
+| uright, DataStore2 | Kampfkarren | The slice declaration; one record per player; pure commits; `NotProcessedYet` when a grant cannot land (9, 11.2). |
