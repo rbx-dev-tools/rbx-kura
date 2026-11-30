@@ -7,6 +7,7 @@
 -- It is not analysed: the bench is checked against the standard Luau platform, which knows none of
 -- the globals below. Keep it to one line per engine member, with no logic of its own.
 local DataStoreService = game:GetService("DataStoreService")
+local EncodingService = game:GetService("EncodingService")
 local HttpService = game:GetService("HttpService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -70,6 +71,13 @@ local engine = {
     encode = function(value)
         return HttpService:JSONEncode(value)
     end,
+    decode = function(text)
+        return HttpService:JSONDecode(text)
+    end,
+    compressZstd = function(bytes, level)
+        return EncodingService:CompressBuffer(bytes, Enum.CompressionAlgorithm.Zstd, level)
+    end,
+    zstdLevels = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 },
     print = print,
 }
 

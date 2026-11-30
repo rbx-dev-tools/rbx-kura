@@ -76,10 +76,6 @@ for _, case in conformanceCases do
     table.insert(names, case.name)
 end
 
-local function encodeJson(value: unknown): string
-    return serde.encode("json", value)
-end
-
 -- Prints the report, writes it as JSON and Markdown, and adds it to the job summary on GitHub.
 local function publish(report: CloudTypes.Report): number
     local markdown = redact(formatReport(report), secrets)
@@ -97,7 +93,7 @@ end
 
 if command == "simulate" then
     local started = os.clock()
-    local lines, outside = simulateTask(options, encodeJson, true)
+    local lines, outside = simulateTask(options, true)
     local run: CloudTypes.TaskRun = { state = "COMPLETE", error = nil, lines = lines, seconds = os.clock() - started }
     local report = buildReport(
         runId,

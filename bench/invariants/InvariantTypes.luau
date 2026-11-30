@@ -103,6 +103,15 @@ export type Metrics = {
     threadErrors: number,
 }
 
+-- One measure of `Metrics` and how the summary of a sweep folds it over the seeds, into the field
+-- `into` of `SweepTypes.ScenarioSummary`: added up, the largest, true when any seed's is, or (a
+-- list of numbers) kept in the digests of each run only. `InvariantFormat.METRICS` lists them all.
+export type MetricFold =
+    { name: string, fold: "sum", into: string }
+    | { name: string, fold: "max", into: string }
+    | { name: string, fold: "any", into: string }
+    | { name: string, fold: "list" }
+
 export type Report = {
     violations: { Violation },
     metrics: Metrics,

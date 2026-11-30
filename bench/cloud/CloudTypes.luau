@@ -47,6 +47,8 @@ export type TaskRun = {
 export type Output = {
     cases: { RealTypes.CaseRecord },
     measures: { RealTypes.MeasureRecord },
+    -- What the cases reported while they ran, in order.
+    notes: { RealTypes.NoteRecord },
     -- Whether the task reached its end.
     done: boolean,
     -- Lines that carried the record prefix and could not be read.
@@ -82,6 +84,7 @@ export type Report = {
     taskSeconds: number,
     rows: { CaseRow },
     measures: { RealTypes.MeasureRecord },
+    notes: { RealTypes.NoteRecord },
     -- The distinct error texts the data store calls of the cases raised.
     errors: { RealTypes.SeenError },
     unreadable: number,

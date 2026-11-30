@@ -6,6 +6,7 @@ local FAIL = 'CONFORMANCE-RECORD {"kind":"case","name":"refuses","status":"fail"
     .. '"seconds":3,"errors":[{"op":"SetAsync","message":"104: Cannot store Array in data store."},{"op":7}]}'
 local MEASURE = 'CONFORMANCE-RECORD {"kind":"measure","name":"callCosts","question":"Q4","fake":"both",'
     .. '"status":"measured","reading":"a cancelled call took 1","fields":{"spent":{"UpdateAsync":1}},"seconds":2}'
+local NOTE = 'CONFORMANCE-RECORD {"kind":"note","case":"buffers","text":"zeros 1024: zbase64"}'
 local DONE = 'CONFORMANCE-RECORD {"kind":"done","seconds":42}'
 
 return function(spec: SpecTypes.Spec)
@@ -26,6 +27,12 @@ return function(spec: SpecTypes.Spec)
         expect.equal(output.measures[1].fields, { spent = { UpdateAsync = 1 } })
         expect.truthy(output.done, "the task reached its end")
         expect.equal(output.unreadable, 0)
+    end)
+
+    spec.test("a note of a case is read with the name of its case", function(expect)
+        local output = parseOutputLines({ NOTE, 'CONFORMANCE-RECORD {"kind":"note","case":"buffers"}' })
+        expect.equal(output.notes, { { kind = "note", case = "buffers", text = "zeros 1024: zbase64" } })
+        expect.equal(output.unreadable, 1, "a note with no text")
     end)
 
     spec.test("a record behind a log prefix is still read", function(expect)

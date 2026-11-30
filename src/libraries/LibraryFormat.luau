@@ -1,0 +1,21 @@
+-- Constants of the libraries.
+
+return table.freeze({
+    -- How HttpService:JSONEncode writes a buffer in base64: an object around the bytes. It writes
+    -- the bytes compressed by zstd instead, under a "zbase64" key one byte longer, when the frame
+    -- is at least 2 bytes shorter than the bytes (docs/values.md). Only the estimate of a size uses
+    -- this (estimateBytes); measureBytes asks the encoder.
+    BUFFER_JSON_PREFIX = '{"m":null,"t":"buffer","base64":"',
+    BUFFER_JSON_SUFFIX = '"}',
+    -- The shortest buffer JSONEncode can compress: a zstd frame of content takes 10 bytes at least
+    -- (header 6, block header 3, one byte of block), and it must be 2 bytes shorter than the bytes.
+    BUFFER_SHORTEST_COMPRESSED = 12,
+    -- How the bench's JSON encoder writes the numbers that %.17g writes shorter (estimateBytes, which
+    -- must never count less): -0 as "-0.0"; an integer below 1e21 may be written with all its
+    -- digits (1e17 as 100000000000000000); a number from 1e-5 up to 1e-4 in fixed notation
+    -- (0.0000152587890625), one byte longer than %g's exponent form.
+    NEGATIVE_ZERO_JSON = "-0.0",
+    INTEGER_DIGITS_BELOW = 1e21,
+    FIXED_SMALL_FROM = 1e-5,
+    FIXED_SMALL_BELOW = 1e-4,
+})

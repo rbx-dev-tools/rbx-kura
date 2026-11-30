@@ -22,6 +22,7 @@ local DataStoreTypes = require("./DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
 local deepCopy = require("../../src/libraries/deepCopy")
 local stableEncode = require("./stableEncode")
+local storedSize = require("./storedSize")
 
 type Context = DataStoreTypes.DataStoreContext
 
@@ -93,15 +94,19 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         end
     end
 
-    local function checkStorable(op: string, key: string, value: unknown)
+    -- Refuses what a data store cannot keep (`stableEncode` raises on it), and returns the size of
+    -- the value as stored, its JSON as the service writes it (`storedSize`).
+    local function checkStorable(op: string, key: string, value: unknown): number
         if value == nil then
             error(DataStoreFormat.ERROR_CANNOT_STORE, 0)
         end
         local ok = pcall(stableEncode, value)
-        if not ok then
+        local bytes = if ok then storedSize(value) else nil
+        if bytes == nil then
             context.refused(op, store, key)
             error(DataStoreFormat.ERROR_CANNOT_STORE, 0)
         end
+        return bytes
     end
 
     -- Runs one backend write on the service. If the service refuses it, the refusal still has to
@@ -153,7 +158,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         userIds: { number }?,
         options: DataStoreTypes.SetOptions?
     ): string
-        checkStorable("SetAsync", key, value)
+        local bytes = checkStorable("SetAsync", key, value)
         checkKey(key)
         -- Serialised at the call: later changes to the caller's table do not reach the service.
         local sent = deepCopy(value)
@@ -163,7 +168,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         local half = faults.sampleLatency() / 2
         travelOut("SetAsync", key, half)
         local info = atService("SetAsync", key, half, function(): DataStoreTypes.KeyInfo
-            return backend.write(store, key, sent, userIds, server, "SetAsync", metadata)
+            return backend.write(store, key, sent, userIds, server, "SetAsync", metadata, bytes)
         end)
         local writes = backend.writeCount(store, key)
         travelBack("SetAsync", key, half, true)
@@ -207,7 +212,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
             if not ok or coroutine.status(thread) ~= "dead" or result == nil then
                 return nil, nil
             end
-            checkStorable("UpdateAsync", key, result)
+            local bytes = checkStorable("UpdateAsync", key, result)
             -- The value is serialised when the transform returns: what the caller does to its
             -- tables while the request travels does not reach the service.
             local sent = deepCopy(result)
@@ -224,7 +229,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
             atTheService, travelled = true, true
             if backend.writeCount(store, key) == writes then
                 local written = atService("UpdateAsync", key, half, function(): DataStoreTypes.KeyInfo
-                    return backend.write(store, key, sent, userIds, server, "UpdateAsync", metadata)
+                    return backend.write(store, key, sent, userIds, server, "UpdateAsync", metadata, bytes)
                 end)
                 local count = backend.writeCount(store, key)
                 travelBack("UpdateAsync", key, half, true)

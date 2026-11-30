@@ -55,7 +55,9 @@ type Held = {
     unresolved: { [number]: GameTypes.GameData },
 }
 
-local function createPlayerDataAdapter(): AdapterTypes.Adapter
+-- `freezeValues` is the option of the core: nil keeps its default, which freezes every value
+-- handed out; false turns it off (docs/values.md compares the two).
+local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Adapter
     local naming: NamingTypes.Context = {
         game = CoreAdapterFormat.GAME,
         environment = "test",
@@ -68,6 +70,7 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
             game = CoreAdapterFormat.GAME,
             dataVersion = CoreAdapterFormat.DATA_VERSION,
             environment = "test",
+            freezeValues = freezeValues,
         })
         local gameSlice = declareCoreSlice(playerData, options.build)
         local operations = declareCoreOperations(playerData, gameSlice)

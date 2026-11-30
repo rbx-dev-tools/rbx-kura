@@ -1,12 +1,15 @@
 -- Whether a data store accepts a value and gives it back unchanged (requirement E7). Refused: a
 -- number that is not finite, a function or any other non-data value, a string that is not valid
 -- UTF-8, a table that mixes positions and string keys, an array with holes, a key that is neither,
--- and a table that contains itself. Returns false with the reason.
+-- and a table that contains itself. A buffer is accepted (a data store keeps its bytes, see
+-- measureBytes), unless `options.refuseBuffers` is set. Returns false with the reason.
+local LibraryTypes = require("./LibraryTypes")
 local asTable = require("./asTable")
+local isFiniteNumber = require("./isFiniteNumber")
 
-local check: (value: unknown, open: { [unknown]: boolean }) -> string?
+local check: (value: unknown, open: { [unknown]: boolean }, refuseBuffers: boolean) -> string?
 
-local function checkTable(fields: { [unknown]: unknown }, open: { [unknown]: boolean }): string?
+local function checkTable(fields: { [unknown]: unknown }, open: { [unknown]: boolean }, refuseBuffers: boolean): string?
     if open[fields] then
         return "a table that contains itself"
     end
@@ -25,7 +28,7 @@ local function checkTable(fields: { [unknown]: unknown }, open: { [unknown]: boo
         elseif key % 1 ~= 0 or key < 1 or key > length then
             return "an array with holes"
         end
-        local problem = check(item, open)
+        local problem = check(item, open, refuseBuffers)
         if problem ~= nil then
             return problem
         end
@@ -40,28 +43,27 @@ local function checkTable(fields: { [unknown]: unknown }, open: { [unknown]: boo
     return nil
 end
 
-function check(value: unknown, open: { [unknown]: boolean }): string?
+function check(value: unknown, open: { [unknown]: boolean }, refuseBuffers: boolean): string?
     local fields = asTable(value)
     if fields ~= nil then
-        return checkTable(fields, open)
+        return checkTable(fields, open, refuseBuffers)
     elseif type(value) == "number" then
-        if value ~= value or value == math.huge or value == -math.huge then
-            return "a number that is not finite"
-        end
-        return nil
+        return if isFiniteNumber(value) then nil else "a number that is not finite"
     elseif type(value) == "string" then
         return if utf8.len(value) == nil then "a string that is not valid UTF-8" else nil
     elseif type(value) == "boolean" then
         return nil
+    elseif type(value) == "buffer" then
+        return if refuseBuffers then "a buffer, which this value refuses" else nil
     end
     return `a {type(value)}`
 end
 
-local function isStorable(value: unknown): (boolean, string?)
+local function isStorable(value: unknown, options: LibraryTypes.StorableOptions?): (boolean, string?)
     if value == nil then
         return false, "nil"
     end
-    local problem = check(value, {})
+    local problem = check(value, {}, options ~= nil and options.refuseBuffers == true)
     return problem == nil, problem
 end
 

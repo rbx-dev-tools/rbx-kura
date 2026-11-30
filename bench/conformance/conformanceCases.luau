@@ -6,10 +6,13 @@ local committedWriteThenError = require("./cases/committedWriteThenError")
 local errorBeforeWrite = require("./cases/errorBeforeWrite")
 local experienceBudgetThrottles = require("./cases/experienceBudgetThrottles")
 local hourlyVersions = require("./cases/hourlyVersions")
+local luauTableSemantics = require("./cases/luauTableSemantics")
+local refusesInvalidUtf8 = require("./cases/refusesInvalidUtf8")
 local refusesUnstorableValues = require("./cases/refusesUnstorableValues")
 local removeReturnsOldValue = require("./cases/removeReturnsOldValue")
 local serverQueueOverflows = require("./cases/serverQueueOverflows")
 local setThenGet = require("./cases/setThenGet")
+local storesBuffers = require("./cases/storesBuffers")
 local transformErrorDoesNotWrite = require("./cases/transformErrorDoesNotWrite")
 local uncachedReadSeesService = require("./cases/uncachedReadSeesService")
 local updateClearsUserIdsAndMetadata = require("./cases/updateClearsUserIdsAndMetadata")
@@ -28,12 +31,15 @@ local conformanceCases: { ConformanceTypes.Case } = {
     updateClearsUserIdsAndMetadata,
     transformErrorDoesNotWrite,
     refusesUnstorableValues,
+    refusesInvalidUtf8,
+    storesBuffers,
     updatedTimeIsServiceClock,
     hourlyVersions,
     committedWriteThenError,
     errorBeforeWrite,
     experienceBudgetThrottles,
     serverQueueOverflows,
+    luauTableSemantics,
 }
 
 return conformanceCases

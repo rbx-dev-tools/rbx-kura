@@ -93,11 +93,19 @@ src/
     createTokenBucket.luau          rate limits (E6)
     createLane.luau                 one write in flight per key, one queued, coalesced
     nextBackoff.luau                exponential delay with jitter
-    deepFreeze.luau                 freezes a value in Studio and tests
-    isStorable.luau                 what a data store accepts (no NaN, no mixed keys, no holes)
-    measureBytes.luau               encoded size of a value
+    deepFreeze.luau                 freezes every value handed out (all environments, docs/values.md)
+    isStorable.luau                 what a data store accepts (no NaN, no mixed keys, no holes;
+                                    buffers unless refused)
+    measureBytes.luau               size of a value: the length of the services' JSONEncode
+    estimateBytes.luau              the same with no encoder, never below the encoder's length
+    containsBuffer.luau             whether a value holds a buffer (none in a live value)
+    isFiniteNumber.luau             not NaN and not infinite
+    deepCopy.luau                   a copy that shares no table and no buffer
+    LibraryFormat.luau              how JSONEncode writes a buffer in base64 or compressed, and
+                                    the numbers %.17g writes shorter than the encoder
     elapsedSince.luau               the two-clock duration of section 7.3
-    exhaustiveMatch.luau            ends a match on a literal union: the analysis checks every case
+    exhaustiveMatch.luau            ends a match on a union or a tag, typed never: every case checked
+    traceProblem.luau               the handler of xpcall: the error and the stack where it was raised
 
   core/
     services/
@@ -185,6 +193,9 @@ src/
     audit/                          AuditTypes, AuditFormat, createAudit, buildEvent,
                                     createAnalyticsSink, mapEconomyEvents
     switches/                       SwitchTypes, SwitchFormat, createSwitches, readSwitches
+    codecs/                         CodecTypes, codecs, one builder per Roblox datatype, bytesCodec, recordCodec,
+                                    arrayCodec, mapCodec; compact/: compactCodec, plainCodec,
+                                    packValue, unpackValue (docs/values.md)
     leaderboards/                   createLeaderboards (derived data, after version 1 of the core)
 
   testing/                          ships to games (A8)
@@ -240,6 +251,9 @@ export type Services = {
     },
     -- Only bindPlayers uses it. Nothing in the core is keyed by a Player.
     players: PlayersPort?,
+    -- HttpService:JSONEncode. The size of a value is the length of its text (E7), so the size
+    -- checked is the size Roblox computes; without it (a memory world) the size is estimated.
+    json: { encode: (value: unknown) -> string }?,
     -- Reserved. Version 1 sends and receives no message (P5).
     messaging: MessagingPort?,
 }
@@ -968,12 +982,16 @@ How each requirement of section 1 is met:
 - **A8.** Section 3, and `testing/`.
 
 Values are immutable: `edit` and `run` return a new value and never change a value anyone else
-holds (in copy mode they get a private copy to change). Every value handed out is deep-frozen by
-default in every environment, forced in Studio and tests, so a mutation in place raises; the
-writing modes and the checks built on this are section 19. This is
+holds (in copy mode they get a private copy to change). By default every value handed out is
+deep-frozen, in Studio and in production alike (`freezeValues`; the cost is measured in
+[`values.md`](values.md)), so a mutation in place raises; the writing modes and the checks built
+on this are section 19. This is
 what makes the snapshot of a save free, `changed` able to give the old value, and the totals
 comparable (immutable data and pure commits are from DataForge by PepeElToro41 and from
-Kampfkarren's descriptions of uright; the shape of a slice declaration is uright's too).
+Kampfkarren's descriptions of uright; the shape of a slice declaration is uright's too). A buffer
+cannot be frozen, so a live value never holds one: `checkSlice` refuses it at the edit, a load
+refuses it as `Corrupt`, and binary data lives in a string that a codec stores as a buffer
+(`codecs.bytes`, [`values.md`](values.md) section 1).
 
 Reasons a `Result` can carry: `NotLoaded`, `Refused` (the operation returned nil; `detail` is its
 result), `Frozen`, `Busy` (the slice is reserved by a transaction), `Closed` (a switch),
@@ -1158,12 +1176,16 @@ declare are not touched.
   refuses everyone is a bug in the build, not in the data.
 - **Size (E7).** `checkSlice` measures a slice when `update` or an operation changes it and refuses
   with `TooLarge` over its `maxBytes`. It also refuses a value the data store would refuse or
-  change (NaN, mixed keys, holes, invalid UTF-8), so the refusal comes at the edit and not at the
-  save. Player text is stored raw with its author and filtered at display, never before it is
-  stored (section 25); the library checks shape, not content. The stored form is checked again
-  before and after decoding (section 22).
+  change (NaN, mixed keys, holes, invalid UTF-8), and a buffer in the live value, so the refusal
+  comes at the edit and not at the save. Player text is stored raw with its author and filtered
+  at display, never before it is stored (section 25); the library checks shape, not content. The
+  stored form is checked again before and after decoding (section 22).
 - **Codecs (S4).** A codec is two pure Luau functions with no Roblox API, so the same file is its
-  Lune decoder. A spec round-trips every codec. No dense encoding in version 1.
+  Lune decoder. A spec round-trips every codec. `modules/codecs` builds the codecs of Roblox
+  datatypes from the constructors the game hands in, composes them (record, array, map), and
+  offers an opt-in compact codec that packs a slice into one buffer; plain JSON stays the default
+  ([`values.md`](values.md)). A size is the length of `HttpService:JSONEncode`, which writes a buffer in base64 or as a
+  zstd frame in base64 ([`values.md`](values.md)).
 
 ## 11. Modules
 
@@ -1818,7 +1840,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | S1 | one record, `data` by slice key, unknown slices kept | spec; `unknownSliceKept` |
 | S2 | `prepareLoad`, `runMigrations` on a copy | `failingMigration` |
 | S3 | `meta.migrations` checked in write 1; pending migrations with `down` | `rollbackAfterPartialMigration`, `placesPublishedApart` |
-| S4 | no dense encoding; codecs are pure Luau | spec: round trip of each codec |
+| S4 | plain JSON by default; codecs are pure Luau; the compact codec is opt-in and versioned | spec: round trip of each codec, corrupt compact buffers refused |
 | X1 | switches module | spec: closed until read and when stale, effect delay measured; `switchOffDuringTrade` |
 | X2 | `tools/restore` | exercise; spec of the merge |
 | X3 | `report.count`, the heartbeat of the game | the real-server trial |
@@ -1953,8 +1975,9 @@ the requirements; the others make T2 and T3 exact.
     `announceExits`, `collectSlices`, `readFresh`, `commitSlice` and `createSignals` are pieces
     the layout of section 2 did not name. `testing/createMemoryWorld` gives several servers over
     one set of stores and one clock, with `stop`, `freeze` and `failNext`.
-39. **Two options and one port**: `freezeValues` and `strictUpdates` in the configuration (both
-    on in Studio by default), and `report.fail` for an error caught in a listener.
+39. **Two options and one port**: `freezeValues` (on everywhere by default since `values.md`
+    measured it) and `strictUpdates` (on in Studio by default) in the configuration,
+    and `report.fail` for an error caught in a listener.
 40. **`createRobloxServices` takes the engine as an argument**, `{ game, task, Instance, warn }`,
     instead of naming Roblox globals (section 9.3 calls it with none). The repository is analysed
     on the standard platform, which knows no Roblox global, and the library must load in Lune.
