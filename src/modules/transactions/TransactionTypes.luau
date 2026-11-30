@@ -170,6 +170,13 @@ export type SweepPorts = {
     decisions: DecisionStore,
     -- Loads a record and takes its session. Yields. Nil with "Erased" for an erased record; nil
     -- with any other reason when the record cannot be taken now (a live server holds it).
+    --
+    -- The contract of a tool, which must never disturb a live server: `open` writes no release
+    -- request, and takes a record somebody holds only by a write that is conditional, inside its
+    -- transform, on the owner being exactly the one it watched stay still for a whole lease and
+    -- its margin. Reading the owner and then calling a plain load is not that: a holder that
+    -- renews between the two is asked for its record with players on it. `loadAsync` with the
+    -- mode "quiet" keeps this contract, and is what an `open` calls.
     open: (record: string) -> (PlayerDataTypes.Session?, string?),
     -- Saves and releases. Yields.
     close: (session: PlayerDataTypes.Session) -> (),

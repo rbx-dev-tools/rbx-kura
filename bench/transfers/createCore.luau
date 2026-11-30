@@ -89,6 +89,13 @@ local function createCore(
             end
             return if result.ok then result.value else nil
         end,
+        loadQuiet = function(id: Id): (Session?, string?)
+            local result = playerData.loadAsync(id, nil, "quiet")
+            if result.ok then
+                return result.value, nil
+            end
+            return nil, result.reason
+        end,
         release = function(session: Session): PlayerDataTypes.SaveOutcome
             return playerData.releaseAsync(session)
         end,

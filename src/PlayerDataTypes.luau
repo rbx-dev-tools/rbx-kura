@@ -161,7 +161,7 @@ export type PlayerData = {
 
     -- These three yield.
     saveAsync: (id: Id) -> SaveOutcome,
-    loadAsync: (id: Id, cancelled: (() -> boolean)?) -> Result<Session>,
+    loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> Result<Session>,
     releaseAsync: (session: Session) -> SaveOutcome,
 
     -- `bind` is called for every session held and every session loaded later; what it returns is
@@ -176,6 +176,14 @@ export type PlayerData = {
     -- What a module is built on (design 11.1). A game that loads no module never reads it.
     host: Host,
 }
+
+-- How a load treats a record another server holds (design 7.5). "ask", the default: the holder
+-- is asked for its record, and gives it within a save period. "quiet": nothing is ever asked of
+-- a holder. The load takes a record nobody holds, or one whose holder it watched stay still for
+-- a whole lease and its margin, by a write conditional on that very holder; a holder that moves
+-- ends it with "Held", and so does a session of this server on the record. This is the load of
+-- a tool, which must never take a record from a server with players on it (requirement T6).
+export type LoadMode = "ask" | "quiet"
 
 -- What one operation did to the memory of a session, for the module that applied it by name.
 export type Moved = {

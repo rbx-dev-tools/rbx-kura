@@ -40,6 +40,9 @@ export type Core = {
     operation: (definition: OperationDefinition) -> PlayerDataTypes.Operation<unknown, unknown>,
     -- Loads a record and takes its session. Yields. Nil when the load failed.
     load: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Session?,
+    -- The same as a tool does it (`PlayerDataTypes.LoadMode`, "quiet"): no holder is asked for
+    -- its record. Yields. Nil with the reason when the record was not taken.
+    loadQuiet: (id: PlayerDataTypes.Id) -> (PlayerDataTypes.Session?, string?),
     -- Saves and releases. Yields.
     release: (session: PlayerDataTypes.Session) -> PlayerDataTypes.SaveOutcome,
     save: (session: PlayerDataTypes.Session) -> PlayerDataTypes.SaveOutcome,

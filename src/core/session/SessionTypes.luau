@@ -138,6 +138,9 @@ export type AcquireInput = {
     -- The holder watched so far, and whether it stayed still long enough (design 7.5).
     observed: Holder?,
     due: boolean,
+    -- Whether a holder that is not taken over is asked for its record. False for a quiet load:
+    -- write 1 then never leaves a release request in the key.
+    request: boolean,
     written: RecordTypes.Written,
     prepare: (record: RecordTypes.Record) -> SliceTypes.Prepared,
 }

@@ -10,6 +10,12 @@
 --   the owner observed, and `due`           the same                                Acquired
 --   another owner, no request for it        the record with a request               Waiting
 --   another owner, request already there    nothing                                 Waiting
+--   another owner, and no request to make   nothing                                 Waiting
+--
+-- The last row is the quiet load of a tool (`input.request` false): it never asks a holder for
+-- its record, so a live server is never disturbed. Its takeover is the fifth row, decided here,
+-- on the value this very write replaces: a holder that renewed since it was watched is not the
+-- one observed, and nothing is written.
 --
 -- It changes `meta.owner`, `meta.release` and `meta.written` only, never `data`: the prepared
 -- data lives in memory and reaches the key with the first save, so a load can never put a
@@ -95,7 +101,9 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
     local holder: SessionTypes.Holder = { sessionId = holderId, epoch = owner.epoch, renewCount = owner.renewCount }
     local waiting: Seen = { outcome = "Waiting", adopted = false, holder = holder, epoch = owner.epoch }
     local release = meta.release
-    if release ~= nil and release.target == holderId and release.targetEpoch == owner.epoch then
+    if not input.request then
+        return nil, waiting
+    elseif release ~= nil and release.target == holderId and release.targetEpoch == owner.epoch then
         return nil, waiting
     end
     -- The request names the session it targets, so a late one never ends a later session.

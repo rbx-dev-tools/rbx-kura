@@ -13,12 +13,14 @@ local HOLDER: SessionTypes.Holder = { sessionId = THEIRS, epoch = 3, renewCount 
 local function input(
     observed: SessionTypes.Holder?,
     due: boolean,
-    refuse: SliceTypes.LoadRefusal?
+    refuse: SliceTypes.LoadRefusal?,
+    quiet: boolean?
 ): SessionTypes.AcquireInput
     return {
         sessionId = MINE,
         observed = observed,
         due = due,
+        request = quiet ~= true,
         written = WRITTEN,
         prepare = function(_: RecordTypes.Record): SliceTypes.Prepared
             return { ok = refuse == nil, reason = refuse, data = { coins = { balance = 1 } }, migrations = {} }
@@ -76,6 +78,24 @@ return function(spec: SpecTypes.Spec)
         expect.equal(seen.outcome, "Acquired")
         expect.equal(if record then record.meta.owner else nil, { sessionId = MINE, epoch = 4, renewCount = 0 })
         expect.equal(if record then record.meta.release else "kept", nil, "the request is cleared")
+    end)
+
+    spec.test("a quiet load asks nothing of a holder, and takes over only the very one it watched", function(expect)
+        local record, seen = acquireTransform(input(nil, false, nil, true), stored(THEIRS, nil))
+        expect.equal(record, nil, "no request is written")
+        expect.equal(seen.outcome, "Waiting")
+        expect.equal(seen.holder, HOLDER, "the holder to watch")
+        expect.equal((acquireTransform(input(HOLDER, false, nil, true), stored(THEIRS, nil))), nil, "not due: nothing")
+        local renewed: SessionTypes.Holder = { sessionId = THEIRS, epoch = 3, renewCount = 6 }
+        local moved, saw = acquireTransform(input(renewed, true, nil, true), stored(THEIRS, nil))
+        expect.equal(moved, nil, "the holder renewed since it was watched: nothing, not even a request")
+        expect.equal(saw.outcome, "Waiting")
+        local taken, took = acquireTransform(input(HOLDER, true, nil, true), stored(THEIRS, nil))
+        expect.equal(took.outcome, "Acquired")
+        expect.equal(if taken then taken.meta.owner else nil, { sessionId = MINE, epoch = 4, renewCount = 0 })
+        local free, got = acquireTransform(input(nil, false, nil, true), stored(nil, nil))
+        expect.equal(got.outcome, "Acquired", "a record nobody holds is taken as by any load")
+        expect.equal(if free then free.meta.owner.sessionId else nil, MINE)
     end)
 
     spec.test("a record this session already holds is adopted, with nothing written", function(expect)
