@@ -1,0 +1,47 @@
+-- The stored shape of a record (design 4.1). One key holds everything a player owns; the same
+-- shape serves any other kind of record, and only the naming differs.
+
+export type Owner = {
+    -- Absent when nobody holds the record. An absent lock is nobody's, never "still ours".
+    sessionId: string?,
+    -- Goes up by one at every acquisition, never down, and stays when the record is released.
+    epoch: number,
+    -- Goes up by one at every write of the owner. The sign of life a taker watches.
+    renewCount: number,
+}
+
+-- The last write of an owner, so an owner can recognise its own write after an error (E1).
+export type LastSession = { session: string, revision: number }
+
+-- Third-party zone: asks the holder to save and release. It names the session it targets, so a
+-- late request never ends a later session.
+export type ReleaseRequest = { target: string, targetEpoch: number, by: string }
+
+-- Who made a write. `at` is for people and tools: the protocol never reads it.
+export type Written = { build: string, server: string, place: number, at: number }
+
+-- The fields of `meta` the core reads. Every other field (the zones of modules, the zones of a
+-- build this server does not know) lives in `Record.zones` and is carried through every write.
+export type Meta = {
+    owner: Owner,
+    lastSession: LastSession?,
+    release: ReleaseRequest?,
+    -- "<slice key>/<migration name>", in the order applied.
+    migrations: { string },
+    written: Written?,
+    -- Stronger than the lock (X5).
+    erased: number?,
+}
+
+-- A record as the core reads it: narrowed from the stored value by `readRecord`, and turned back
+-- into a stored value by `writeRecord`.
+export type Record = {
+    format: number,
+    -- Every slice by its key. A slice this build does not declare is kept as it is (A2, S1).
+    data: { [string]: unknown },
+    meta: Meta,
+    -- Every other field of the stored `meta`, by name.
+    zones: { [string]: unknown },
+}
+
+return nil
