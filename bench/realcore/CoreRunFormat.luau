@@ -85,6 +85,10 @@ return table.freeze({
     -- The judge. The wall clocks of two servers may disagree by this much: an order of events
     -- closer than that is not decided.
     CLOCK_TOLERANCE_MS = 2000,
+    -- How long a taker that loads then releases keeps the record first: past the tolerance of two
+    -- clocks, with a margin. The overlap of two owners can never be longer than the taker's own
+    -- span, so a taker that released at once would hide a holder that closed its exits late.
+    TAKER_HOLD_SECONDS = 3,
     -- Seconds of calls and polls allowed on top of a bound the protocol gives.
     HANDOVER_SLACK_SECONDS = 10,
     -- A load of a free record that takes longer than this waited for something.

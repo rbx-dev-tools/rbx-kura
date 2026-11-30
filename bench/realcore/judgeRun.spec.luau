@@ -29,11 +29,17 @@ for _, line in lines do
     end
 end
 
--- A fresh copy of the events of the good run, changed by `change`, and what the judge says.
-local function judged(change: (event: Event) -> ()): { [string]: CoreRunTypes.ScenarioReport }
+-- A fresh copy of the events of the good run.
+local function goodEvents(): { Event }
     local events = parseEvents(lines, function(json: string): unknown
         return serde.decode("json", json)
     end)
+    return events
+end
+
+-- A fresh copy of the events of the good run, changed by `change`, and what the judge says.
+local function judged(change: (event: Event) -> ()): { [string]: CoreRunTypes.ScenarioReport }
+    local events = goodEvents()
     for _, event in events do
         change(event)
     end
@@ -86,36 +92,27 @@ return function(spec: SpecTypes.Spec)
     spec.test("two servers with their exits open at once fail, and a close call is undecided", function(expect)
         -- When the taker B opened its exits in the good run.
         local opened = 0
-        for _, event in
-            parseEvents(lines, function(json: string): unknown
-                return serde.decode("json", json)
-            end)
-        do
+        for _, event in goodEvents() do
             if is(event, "releaseRequest", "B", "signal.exitsChanged") and event.fields.value == "open" then
                 opened = event.at
             end
         end
-        -- The holder A closes its exits `overlapMs` after the taker opened its own, and the taker
-        -- keeps its own open at least as long. The overlap is set from the taker's opening, not
-        -- from the gap of the good run, which the timings of the simulated servers decide.
-        local function overlapping(overlapMs: number)
+        -- Only the holder A changes: it closes its exits `overlapMs` after the taker opened its
+        -- own. The taker is left as it ran: it keeps the record past the tolerance of two clocks
+        -- (`TAKER_HOLD_SECONDS`), so a holder that closed late shows as a second owner.
+        local function closedLate(overlapMs: number)
             return judged(function(event)
-                if event.name ~= "signal.exitsChanged" or event.fields.value ~= "closed" then
-                    return
-                end
-                if is(event, "releaseRequest", "A", "signal.exitsChanged") then
+                if is(event, "releaseRequest", "A", "signal.exitsChanged") and event.fields.value == "closed" then
                     event.at = opened + overlapMs
-                elseif is(event, "releaseRequest", "B", "signal.exitsChanged") then
-                    event.at = math.max(event.at, opened + overlapMs)
                 end
             end)
         end
         expect.truthy(opened > 0, "the taker opened its exits in the good run")
-        local far = overlapping(60000).releaseRequest
+        local far = closedLate(60000).releaseRequest
         expect.equal(far.verdict, "fail")
         expect.truthy(string.find(far.failures[1], "two owners", 1, true), far.failures[1])
         -- Half a second is an overlap inside the tolerance of two wall clocks.
-        local near = overlapping(500).releaseRequest
+        local near = closedLate(500).releaseRequest
         expect.equal(near.verdict, "inconclusive", table.concat(near.failures, "; "))
     end)
 
@@ -151,12 +148,25 @@ return function(spec: SpecTypes.Spec)
             end
         end)
         expect.equal(down.crashTakeover.verdict, "fail")
+        -- The second taker reads the epoch of the first in every snapshot it takes.
+        local firstEpoch = 0
+        for _, event in goodEvents() do
+            if is(event, "crashTakeover", FIRST, "snapshot") and event.fields.label == "taken" then
+                local epoch = event.fields.epoch
+                firstEpoch = if type(epoch) == "number" then epoch else 0
+            end
+        end
+        expect.truthy(firstEpoch > 0, "the first taker saw its epoch in the good run")
         local shared = judged(function(event)
-            if is(event, "crashTakeover", "B", "snapshot") or is(event, "crashTakeover", "C", "snapshot") then
-                event.fields.epoch = 2
+            if is(event, "crashTakeover", SECOND, "snapshot") then
+                event.fields.epoch = firstEpoch
             end
         end)
         expect.equal(shared.crashTakeover.verdict, "fail")
+        expect.truthy(
+            string.find(table.concat(shared.crashTakeover.failures, "; "), "two owners in epoch", 1, true) ~= nil,
+            table.concat(shared.crashTakeover.failures, "; ")
+        )
         local foreign = judged(function(event)
             if is(event, "erroredSave", "A", "snapshot") and event.fields.label == "resolved" then
                 event.fields.lastSession = "0badc0de#9"

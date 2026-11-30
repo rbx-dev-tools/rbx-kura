@@ -286,7 +286,10 @@ release, with a takeover and without the old server noticing, and shutdowns.
 playerdata`): 40 scenarios applicable, 10 not (they need transactions, refunds, switches, the
 audit, erasure or naming). No violation of P1, P2, P3, P4, E1, E2, E4, E5, E6, T3, T4, T5, S or
 I4: the transfer scenarios (`replayedDelivery`, `lateRedelivery`, `floodedInbox`) and every chest
-deposit now run through `inbox.send`. What is left is T1 and I1, in 9 scenarios that crash,
+deposit now run through `inbox.send`. T4 is held in a narrow sense there: no server of the test
+game holds a chest on this adapter, so the credit of a deposit never runs, and T4 proves only that
+the debit and its outbox entry are written together. A chest credited twice, and I1 for the items
+in a chest, are not tested on the core yet. What is left is T1 and I1, in 9 scenarios that crash,
 freeze or cut off a server (`serverCrash`, `frozenServer`, `frozenServerBuffered`,
 `renewalFailing`, `serverLosesDataStore`, the two outages, `receiptGrantImpossible`, `soup`),
 and every case is a trade or a dropped item the test game still moves by hand on two keys, as
@@ -336,7 +339,7 @@ the amount.
 | P2 | No value leaves through a server that no longer holds the record, or whose save failed | Every gift, trade, drop or deposit happens while the acting server is the holder, and while the last save its library reported for that session is not `Failed`, `Unknown` or `NotOwned` (the freeze of value). Measure: the **stale-serving window**, the seconds a superseded session stays served, frozen time not counted |
 | P3 | A record is never taken from a live holder | No write of another server moves the lock away from a server that runs and whose game still lets value leave that profile, judged at the instant of the write |
 | P4 | A player gets a session or a refusal, and finds everything | Every arrival ends in a load, a failed load or a kick. In a scenario marked `lossless` (a change of server, a game update), any progress lost is a breach. Measures: load time, failed loads |
-| T1 to T4 | Value is conserved across transfers | At rest, a credit is durable only with its debit, and once: gifts and trades (T1 by hand, T2 through a transaction, T3 through a transfer), chest deposits (T4). A debit durable without its credit is value destroyed, unless the transfer still waits in an outbox or an inbox: it is then **in transit**, counted apart. Destroyed value is a breach where the library carried the move (T2, T3, a deposit it sent). A transaction reported abandoned must leave nothing behind |
+| T1 to T4 | Value is conserved across transfers | At rest, a credit is durable only with its debit, and once: gifts and trades (T1 by hand, T2 through a transaction, T3 through a transfer), chest deposits (T4). A debit durable without its credit is value destroyed, unless the transfer still waits in an outbox or an inbox, or is parked there (refused by its credit for good, kept for a tool): it is then **in transit**, counted apart. Destroyed value is a breach where the library carried the move (T2, T3, a deposit it sent). A transaction reported abandoned must leave nothing behind |
 | T6 | Nothing stays hanging | At rest, no record is still prepared for a transaction. A refund a tool reported done is in the profile exactly once, or still waits in the record |
 | I1 | A unique item is in one place | At rest, no item id is in two containers. Items in none are counted as lost |
 | E1 | Saved means on the key | Every save reported `Saved` matches a write of exactly that data by that server. Measures: writes that landed while the call raised, whether the library later recognised them (it needs `lastSession` in the record), releases that landed but were not reported saved |
@@ -694,7 +697,9 @@ held to:
 
 - **no two owners** (`checkOwners`): the spans in which two servers had their exits open on the
   same record never overlap. They are read on two wall clocks, so an overlap under 2 s is
-  inconclusive, and a longer one fails;
+  inconclusive, and a longer one fails. An overlap can never be longer than the span of the
+  later server, so every taker that loads then releases keeps the record 3 s first
+  (`TAKER_HOLD_SECONDS`): released at once, it would hide a holder that never closed its exits;
 - **the invariants of the record** (`checkRecords`), on the snapshots of its key put in the order
   of the stamps of the service: the epoch never goes down, an epoch has one owner, the renewal
   count never goes down within an epoch, no write by a non-owner (once an owner has written, the
