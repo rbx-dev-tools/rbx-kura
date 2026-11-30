@@ -3,7 +3,8 @@
 -- (requirement S4). Raises on a value that is not storable (isStorable), so a refusal comes at the
 -- edit (checkSlice encodes every new value).
 local CompactFormat = require("./CompactFormat")
-local asTable = require("../../../libraries/asTable")
+local LibraryTypes = require("../../../libraries/LibraryTypes")
+local exhaustiveMatch = require("../../../libraries/exhaustiveMatch")
 local isStorable = require("../../../libraries/isStorable")
 
 type Writer = { bytes: buffer, at: number, interned: { [string]: number }, count: number }
@@ -74,26 +75,25 @@ local function writeNumber(writer: Writer, value: number)
     end
 end
 
-local function writeValue(writer: Writer, value: unknown, depth: number)
+local function writeValue(writer: Writer, value: LibraryTypes.Storable, depth: number)
     if depth > CompactFormat.MAX_DEPTH then
         error(`a value nested deeper than {CompactFormat.MAX_DEPTH} tables`, 0)
     end
-    local fields = asTable(value)
-    if fields ~= nil then
-        if #fields > 0 or next(fields) == nil then
+    if type(value) == "table" then
+        if #value > 0 or next(value) == nil then
             writeByte(writer, CompactFormat.ARRAY)
-            writeVarint(writer, #fields)
-            for index = 1, #fields do
-                writeValue(writer, fields[index], depth + 1)
+            writeVarint(writer, #value)
+            for index = 1, #value do
+                writeValue(writer, value[index], depth + 1)
             end
         else
             local count = 0
-            for _ in fields do
+            for _ in value do
                 count += 1
             end
             writeByte(writer, CompactFormat.MAP)
             writeVarint(writer, count)
-            for key, item in fields do
+            for key, item in value do
                 writeToken(writer, tostring(key))
                 writeValue(writer, item, depth + 1)
             end
@@ -111,6 +111,8 @@ local function writeValue(writer: Writer, value: unknown, depth: number)
         reserve(writer, buffer.len(value))
         buffer.copy(writer.bytes, writer.at, value)
         writer.at += buffer.len(value)
+    else
+        exhaustiveMatch(value)
     end
 end
 
@@ -121,7 +123,8 @@ local function packValue(value: unknown): buffer
     end
     local writer: Writer = { bytes = buffer.create(CompactFormat.START_BYTES), at = 0, interned = {}, count = 0 }
     writeByte(writer, CompactFormat.VERSION)
-    writeValue(writer, value, 0)
+    -- isStorable accepted it: it is one of the kinds of LibraryTypes.Storable.
+    writeValue(writer, value :: LibraryTypes.Storable, 0)
     local packed = buffer.create(writer.at)
     buffer.copy(packed, 0, writer.bytes, 0, writer.at)
     return packed

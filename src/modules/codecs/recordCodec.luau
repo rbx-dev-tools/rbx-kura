@@ -13,6 +13,7 @@
 -- round-trip spec of the game's codec does.
 local CodecTypes = require("./CodecTypes")
 local asTable = require("../../libraries/asTable")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local withPath = require("./withPath")
 
 local function convert(
@@ -29,7 +30,15 @@ local function convert(
     for key, field in source do
         local codec = if type(key) == "string" then fields[key] else nil
         if codec ~= nil and type(key) == "string" then
-            result[key] = withPath(key, if direction == "encode" then codec.encode else codec.decode, field)
+            local step: (unknown) -> unknown
+            if direction == "encode" then
+                step = codec.encode
+            elseif direction == "decode" then
+                step = codec.decode
+            else
+                return exhaustiveMatch(direction)
+            end
+            result[key] = withPath(key, step, field)
         else
             result[key] = field
         end

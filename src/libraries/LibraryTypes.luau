@@ -43,4 +43,7 @@ export type Clocks = {
 -- whose stored form must stay readable as JSON by tools that do not decode buffers.
 export type StorableOptions = { refuseBuffers: boolean? }
 
+-- A value that isStorable accepts, as a type: what a match over the kinds of a stored value covers.
+export type Storable = number | string | boolean | buffer | { [unknown]: Storable }
+
 return nil
