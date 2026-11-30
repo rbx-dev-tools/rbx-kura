@@ -4,9 +4,16 @@
 -- A slice value to measure, and where it comes from.
 export type Profile = { name: string, source: string, value: unknown }
 
--- One profile's sizes, in bytes: as JSON (measureBytes), the packed buffer, and that buffer as the
--- data store counts it (base64 in a JSON object).
-export type SizeRow = { name: string, source: string, json: number, packed: number, stored: number }
+-- One profile's sizes, in bytes: as JSON (measureBytes), the packed buffer, that buffer in plain
+-- base64 in its JSON object, and that buffer as JSONEncode writes it (compressed when it gains).
+export type SizeRow = {
+    name: string,
+    source: string,
+    json: number,
+    packed: number,
+    base64: number,
+    stored: number,
+}
 
 -- One profile's freeze costs, in microseconds per call. `load` freezes the whole value once;
 -- `update` freezes the new parts of one typical edit; `check` is what the core already spends on

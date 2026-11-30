@@ -37,7 +37,8 @@ local soup = benchProfiles(1)
 local fromBench: { ValuesTypes.Profile } = { soup[1], soup[math.max(1, #soup // 2)], soup[#soup] }
 
 stdio.write(
-    "## Sizes\n\n| Profile | Source | JSON | Packed | Packed as stored | Stored / JSON |\n|---|---|---|---|---|---|\n"
+    "## Sizes\n\n| Profile | Source | JSON | Packed | Packed in base64 | Packed as stored | Stored / JSON |\n"
+        .. "|---|---|---|---|---|---|---|\n"
 )
 local all = table.clone(games)
 for _, profile in fromBench do
@@ -45,7 +46,7 @@ for _, profile in fromBench do
 end
 for _, row in measureSizes(all) do
     stdio.write(
-        `| {row.name} | {row.source} | {row.json} | {row.packed} | {row.stored} | {string.format(
+        `| {row.name} | {row.source} | {row.json} | {row.packed} | {row.base64} | {row.stored} | {string.format(
             "%.2f",
             row.stored / row.json
         )} |\n`
