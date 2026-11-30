@@ -8,6 +8,18 @@ A player-data library for Roblox, meant for all of the owner's games. Public rep
 - The research behind it (16 libraries read in their code, an independent counter-review, distributed-systems and game-backend literature) is in the owner's private notes, `roblox/donnees/`. Read the relevant library note before copying an idea from it, and credit it.
 - Follow the conventions of the voxel-engine repository (`CLAUDE.md` and `docs/architecture.md` there), which are the reference for every Roblox project of the owner: one function per file, types in `*Types.luau` that return nil, constants in `*Format.luau`, specs next to their file as `<name>.spec.luau`, strict Luau with no unexplained cast, files under 300 lines.
 
+## Code conventions, checked at every review
+
+Every branch is reviewed against this list before it is merged; a green report is not a review.
+
+- **A field with a fixed set of values is a union of string literals**, never a plain `string`: reasons, kinds, states, outcomes, phases. A state machine is one `phase` union, never several booleans. A match on it ends with `exhaustiveMatch` (`src/libraries/exhaustiveMatch.luau`, a function taking `never`); the old solver only narrows the tag, so pass `x.kind`, never the table.
+- **One definition per type**, in a `*Types.luau`; a module imports what the core already defines (`src/PlayerDataTypes.luau`) instead of redefining it. No type exported from a function file.
+- **One function per file**, and no duplicate helper: look in `src/libraries/` and `bench/libraries/` before writing one, and put a generic helper there.
+- **Strict under both type solvers**: the old one and LuauSolverV2 (games of the owner use each). No type functions, no `read` property modifiers, no `const`. No `:: any` and no `any` in a public type unless a comment on the line says which fact Luau cannot express; narrow from `unknown` at every boundary.
+- **Pure where the contract says pure**: operations, migrations and codecs take what they need as arguments and never yield.
+- **Errors keep their stack**: capture with `xpcall` and `debug.traceback` inside the handler, never after `pcall` returns.
+- **Measured platform facts go to section 0 of `docs/requirements.md`** with the run that measured them, the one place every agent reads, never only in a report.
+
 ## How work is done here
 
 - **Prove before building.** The fault-injection bench (deterministic simulation in Lune) comes first; a feature is done when its scenario and invariants pass, not when it compiles.
