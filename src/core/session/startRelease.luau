@@ -13,7 +13,7 @@ local readStamp = require("../../libraries/readStamp")
 local function startRelease(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
-    reason: string
+    reason: SessionTypes.ReleaseReason
 ): LibraryTypes.Gate<SessionTypes.Answer>?
     local asked = session.releaseGate
     if asked ~= nil then

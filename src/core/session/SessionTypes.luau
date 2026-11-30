@@ -73,8 +73,8 @@ export type Session = {
     -- Set once a release was asked for: the answer of the call that serves it.
     releaseGate: LibraryTypes.Gate<Answer>?,
     releaseStart: LibraryTypes.Stamp?,
-    -- What `released` will say when the release is saved: "Saved" or "Requested".
-    releaseReason: string,
+    -- What `released` will say when the release is saved: asked by the game, or by another server.
+    releaseReason: ReleaseReason,
     -- The data was collected for the snapshot that releases: later tries send the same.
     finalCollected: boolean,
     -- A newer load of the same record, or its caller, gave this load up.
@@ -194,5 +194,8 @@ export type SaveSeen = {
     -- The zones the key held, by name. None when the value was not a record.
     zones: { [string]: unknown },
 }
+
+-- Why a session releases its record: the game asked (`Saved`), or another server did.
+export type ReleaseReason = "Saved" | "Requested"
 
 return nil

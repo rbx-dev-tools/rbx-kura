@@ -36,11 +36,15 @@ export type Registry = {
     order: { string },
 }
 
+-- Why a load refuses a record it read: written by a newer format, a migration that threw, or a
+-- value that is not what the slice declares.
+export type LoadRefusal = "NewerData" | "MigrationFailed" | "Corrupt"
+
 -- What `prepareLoad` makes of a record: the data a session will hold, or a refusal.
 export type Prepared = {
     ok: boolean,
-    -- "NewerData", "MigrationFailed" or "Corrupt" when not ok, and what went wrong.
-    reason: string?,
+    -- Why not, when not ok, and what went wrong.
+    reason: LoadRefusal?,
     detail: string?,
     -- Every declared slice by its key, decoded, migrated and filled.
     data: { [string]: unknown },
