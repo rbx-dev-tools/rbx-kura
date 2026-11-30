@@ -44,6 +44,9 @@ export type Server = {
     -- The place version, or what the game gives.
     build: string,
     isStudio: boolean,
+    -- True under the test world (the memory world of `testing/`, the bench): the development checks
+    -- are forced on there, as in Studio (requirement C4). Absent on a real server.
+    testWorld: boolean?,
     bindToClose: (callback: () -> ()) -> (),
 }
 

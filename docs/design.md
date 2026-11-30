@@ -2114,6 +2114,27 @@ only reader of options. It refuses an unknown name with the list of known ones (
 environment is `"studio"`, `"test"` (the memory world) or `"live"`; in the first two a `"forced"`
 check stays on, and turning it off warns once per name (C4). The table of tunables in the
 requirements is the documentation of this file; a spec compares the two lists.
+**As built** (`src/core/control/`). `ControlFormat.OPTIONS` holds the options this build takes,
+each with its `scopes`, its `kind` (`boolean`, `number`, `mode`), its `default` and its
+`development` rule: `mode`, `freshReadBeforeWrite`, `freezeValues` (forced), `strictUpdates`
+(forced), `maxBytes` (instance and slice) and `debug`. The options of the later items (`writes`,
+`replayCheck`, `doubleRun`, `detectYields`, `validateEveryWrite`, the slice scope of
+`freezeValues`) join the table with the item that builds them; `ControlFormat.ROWS` says, for
+every row of the requirements' table, whether it is options of this file, something set elsewhere
+(a field of a declaration, `SessionFormat`, an argument) or a later item, and
+`ControlFormat.spec` compares rows, order, scopes, defaults and the forced column with
+`docs/requirements.md`. `ControlFormat.FIELDS` lists what a declaration may hold besides options.
+
+- `checkNames(scope, declaration, label)` refuses, at `createPlayerData`, `slice` and
+  `operation`, any name that is neither a field nor an option of that scope, with the names the
+  scope knows: a typo and an option set where it means nothing raise at once (C2).
+- `readEnvironment(server)` gives `"studio"` (`isStudio`), `"test"` (`server.testWorld`, set by
+  the memory world of `testing/` and by every bench server) or `"live"`.
+- `resolveOptions(instance, slice, environment, warned, warn)` is the only reader: the slice's
+  value where the option takes the slice scope, else the instance's, else the default; a value of
+  the wrong kind raises. In Studio and tests a forced check is on whatever was set, and setting it
+  off warns once per name and instance. The instance keeps the result as `context.settings`, a
+  slice resolves its own (`maxBytes`) when it is declared.
 
 ### 18.2 Modes
 
@@ -2132,6 +2153,20 @@ is the component that builds write 1 and write 2 (section 6) and decides `exitsO
 
 No option turns one rule of a mode off (the epoch check, the lease, the release in one write).
 A developer who wants fewer guarantees for some data picks another mode for that kind of record.
+
+**As built.** A kind of record is an instance: `createPlayerData(services, { mode = "unlocked",
+game = ... })`, with its own `game` prefix so its stores are its own. `modeTransforms(mode)` gives
+the two writes of the mode, kept as `context.transforms`, and the load loop and the save call
+them. `acquireUnlocked` reads, refuses what this build cannot hold (erased, unreadable, newer,
+failed migration) and prepares the data, and writes nothing: a load sends no call, and the first
+save comes one renewal period later. `saveUnlocked` writes the complete state with no owner, keeps
+the slices it does not declare (S1), writes nothing for a late copy of a save of this session
+that is already there (E2), and never writes over an erased record or a value that is not a
+record. A save never ends an unlocked session: another server's write is the rule, not a loss.
+`exitsOpen` answers false. `slice` refuses `totals` and `uniques`, and `host.register` refuses a
+plug-in that declares `movesValue` (receipts, inbox, drops; transactions when they land). Spec:
+`modeTransforms.spec` (two servers at once, last state wins, a crash loses only what was not
+saved, modules refused) and `saveUnlocked.spec`.
 
 ## 19. Values in memory
 

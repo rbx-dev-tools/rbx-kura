@@ -87,6 +87,7 @@ The developer keeps control of everything that is a trade-off. The library picks
 
 | Tunable | Scope | Default | Studio and tests |
 |---|---|---|---|
+| Mode of a kind of record (C3) | instance | `session` | as set |
 | Freeze of values handed out (A10) | instance, slice | on | forced on |
 | Writing mode, `writes` (A10) | instance, slice, operation | `"copy"` | as set; each copy-mode operation is timed, with a warning above about 1 ms |
 | Codec of a slice (A2, S4) | slice | none: the live value is stored as it is | as set |
@@ -95,12 +96,15 @@ The developer keeps control of everything that is a trade-off. The library picks
 | Store and key naming (N3) | instance | the naming function | Studio never names a production store |
 | Lease, renewal period, margins, wait on join, load timeout (P2 to P4, E3) | instance | measured by the bench (section 8) | as set |
 | Retries and back-off after a throttle code (E3) | instance | measured | as set |
+| Fresh read before a write that may commit (P7) | instance | off | as set |
 | Size limit, `maxBytes` (E7) | instance, slice | a default under the 4 MiB of a key | as set |
 | Modules (receipts, inbox, transactions, audit, switches) | instance | off | as set |
 | Storage port (the injected services, A8) | instance | Roblox's services | the memory world in tests |
 | Replay check, double run (A11) | instance, slice | off | forced on |
 | Yield detection (A12) | instance | on | forced on |
+| Refusal of a plain update that lowers a total (A3) | instance | off: applied and counted | forced on |
 | Validation of the stored form at every write (I6) | instance, slice | off; at load and at the save it is always on | forced on |
+| Debug events of the log (X7) | instance | off | as set; switched on live per server |
 
 ## 0. Platform constraints
 

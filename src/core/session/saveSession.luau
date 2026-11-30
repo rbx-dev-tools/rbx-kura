@@ -22,7 +22,6 @@ local nextBackoff = require("../../libraries/nextBackoff")
 local readFresh = require("./readFresh")
 local readStamp = require("../../libraries/readStamp")
 local resolveUnknown = require("./resolveUnknown")
-local saveTransform = require("./saveTransform")
 local scheduleSaves = require("./scheduleSaves")
 local stampWritten = require("../record/stampWritten")
 local startRelease = require("./startRelease")
@@ -42,7 +41,7 @@ local function send(
     if context.freshReadBeforeWrite then
         local fresh = readFresh(context, session.name, seconds)
         if fresh ~= nil then
-            local record, seen = saveTransform(input, fresh.value)
+            local record, seen = context.transforms.save(input, fresh.value)
             if record == nil then
                 -- Decided on the value the service holds: nothing to send.
                 return { seen = seen, committed = false, outcome = seen.outcome }
@@ -52,7 +51,7 @@ local function send(
     local last: { seen: SessionTypes.SaveSeen? } = {}
     local function call(): boolean
         local value = session.store:UpdateAsync(session.name.key, function(stored, info)
-            local record, seen = saveTransform(input, stored)
+            local record, seen = context.transforms.save(input, stored)
             last.seen = seen
             if record == nil then
                 return nil, nil, nil
@@ -84,7 +83,7 @@ local function send(
     if fresh == nil then
         return { seen = nil, committed = false, outcome = "Failed" }
     end
-    local record, confirmed = saveTransform(input, fresh.value)
+    local record, confirmed = context.transforms.save(input, fresh.value)
     if record == nil and confirmed.outcome == "NotOwned" then
         if confirmed.lost then
             services.report.count("write.lost", 1)

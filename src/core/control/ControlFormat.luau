@@ -1,0 +1,119 @@
+-- Every option a game can set, declared once with its scopes, its default and what Studio and the
+-- tests do with it (design 18.1, requirements C1, C2, C4). `resolveOptions` is the only reader.
+-- The table of tunables in `docs/requirements.md` is the documentation of this file: `ROWS` says
+-- where each of its rows lives, and a spec compares the two.
+local ControlTypes = require("./ControlTypes")
+local SessionFormat = require("../session/SessionFormat")
+local SliceFormat = require("../slices/SliceFormat")
+
+local OPTIONS: { [string]: ControlTypes.Option } = {
+    -- The rules of the kind of record this instance holds (C3).
+    mode = { scopes = { "instance" }, kind = "mode", default = "session", development = "asSet" },
+    -- A fresh read before every write that may commit (design 6.5).
+    freshReadBeforeWrite = {
+        scopes = { "instance" },
+        kind = "boolean",
+        default = SessionFormat.FRESH_READ_BEFORE_WRITE,
+        development = "asSet",
+    },
+    -- Every value handed out is deep-frozen (A10).
+    freezeValues = { scopes = { "instance" }, kind = "boolean", default = true, development = "forced" },
+    -- A plain update that lowers a declared total raises, instead of being applied and counted (A3).
+    strictUpdates = { scopes = { "instance" }, kind = "boolean", default = false, development = "forced" },
+    -- The largest encoded size of a slice, in bytes (E7).
+    maxBytes = {
+        scopes = { "instance", "slice" },
+        kind = "number",
+        default = SliceFormat.SLICE_MAX_BYTES,
+        development = "asSet",
+    },
+    -- The events of every protocol step, at the level `debug` (X7). Also switched live.
+    debug = { scopes = { "instance" }, kind = "boolean", default = false, development = "asSet" },
+}
+for _, option in OPTIONS do
+    table.freeze(option.scopes)
+    table.freeze(option)
+end
+table.freeze(OPTIONS)
+
+-- The fields of a declaration that are not options: what it declares. A name that is neither a
+-- field of its scope nor an option of that scope is refused (C2).
+local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
+    instance = { game = true, dataVersion = true, environment = true, place = true, testRun = true },
+    slice = {
+        key = true,
+        default = true,
+        studio = true,
+        validate = true,
+        totals = true,
+        uniques = true,
+        migrations = true,
+        codec = true,
+    },
+    operation = { name = true, slice = true, run = true, category = true, once = true },
+}
+for _, fields in FIELDS do
+    table.freeze(fields)
+end
+table.freeze(FIELDS)
+
+-- Each row of the table of tunables in the requirements, in its order, and where it lives.
+local ROWS: { ControlTypes.Row } = {
+    { row = "Mode of a kind of record (C3)", kind = "options", options = { "mode" } },
+    { row = "Freeze of values handed out (A10)", kind = "options", options = { "freezeValues" } },
+    { row = "Writing mode, `writes` (A10)", kind = "pending", item = "4" },
+    { row = "Codec of a slice (A2, S4)", kind = "elsewhere", where = "the `codec` field of a slice" },
+    { row = "Compact stored form", kind = "pending", item = "the values branch" },
+    { row = "Buffers in a slice", kind = "pending", item = "the values branch" },
+    {
+        row = "Store and key naming (N3)",
+        kind = "elsewhere",
+        where = "the fields `game`, `environment`, `place` and `testRun` of the instance",
+    },
+    {
+        row = "Lease, renewal period, margins, wait on join, load timeout (P2 to P4, E3)",
+        kind = "elsewhere",
+        where = "SessionFormat",
+    },
+    { row = "Retries and back-off after a throttle code (E3)", kind = "elsewhere", where = "SessionFormat" },
+    { row = "Fresh read before a write that may commit (P7)", kind = "options", options = { "freshReadBeforeWrite" } },
+    { row = "Size limit, `maxBytes` (E7)", kind = "options", options = { "maxBytes" } },
+    {
+        row = "Modules (receipts, inbox, transactions, audit, switches)",
+        kind = "elsewhere",
+        where = "a `create<Module>(playerData)` call per module",
+    },
+    {
+        row = "Storage port (the injected services, A8)",
+        kind = "elsewhere",
+        where = "the services given to `createPlayerData`",
+    },
+    { row = "Replay check, double run (A11)", kind = "pending", item = "7 and 8" },
+    { row = "Yield detection (A12)", kind = "pending", item = "9" },
+    {
+        row = "Refusal of a plain update that lowers a total (A3)",
+        kind = "options",
+        options = { "strictUpdates" },
+    },
+    { row = "Validation of the stored form at every write (I6)", kind = "pending", item = "12" },
+    { row = "Debug events of the log (X7)", kind = "options", options = { "debug" } },
+}
+table.freeze(ROWS)
+
+-- Scopes the requirements give an option that this build does not take yet, with the item of
+-- design section 27 that adds them.
+local SCOPES_LATER: { [string]: { scope: ControlTypes.Scope, item: string } } = {
+    freezeValues = { scope = "slice", item = "3" },
+}
+table.freeze(SCOPES_LATER)
+
+-- What a development environment forces a forced check to.
+local FORCED_VALUE = true
+
+return table.freeze({
+    OPTIONS = OPTIONS,
+    FIELDS = FIELDS,
+    ROWS = ROWS,
+    SCOPES_LATER = SCOPES_LATER,
+    FORCED_VALUE = FORCED_VALUE,
+})

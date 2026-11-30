@@ -7,15 +7,16 @@
 -- `Slice<T>` and `Operation<A, R>`. Every cast in this file is that one step, in one direction or
 -- the other, and each value that comes back was checked at run time against the declaration its
 -- handle came from.
+local ControlTypes = require("../control/ControlTypes")
 local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
-local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local StoreTypes = require("./StoreTypes")
 local addToList = require("../../libraries/addToList")
 local applyAll = require("./applyAll")
+local checkNames = require("../control/checkNames")
 local closeSessions = require("../session/closeSessions")
 local createHost = require("./createHost")
 local createSignals = require("./createSignals")
@@ -23,9 +24,12 @@ local declareOperation = require("../operations/declareOperation")
 local declareSlice = require("../slices/declareSlice")
 local exitRefusal = require("../session/exitRefusal")
 local loadSession = require("../session/loadSession")
+local modeTransforms = require("../session/modeTransforms")
 local nameRecord = require("../naming/nameRecord")
 local observe = require("./observe")
+local readEnvironment = require("../control/readEnvironment")
 local resolveContext = require("../naming/resolveContext")
+local resolveOptions = require("../control/resolveOptions")
 local startRelease = require("../session/startRelease")
 local update = require("./update")
 
@@ -39,6 +43,10 @@ local function createPlayerData(
     config: PlayerDataTypes.Config
 ): PlayerDataTypes.PlayerData
     local isStudio = services.server.isStudio
+    checkNames("instance", config, "createPlayerData")
+    local environment: ControlTypes.Environment = readEnvironment(services.server)
+    local warnedOptions: { [string]: boolean } = {}
+    local settings = resolveOptions(config, nil, environment, warnedOptions, services.report.warn)
     local context: SessionTypes.Context = {
         services = services,
         naming = resolveContext({
@@ -59,11 +67,13 @@ local function createPlayerData(
         loads = 0,
         closing = false,
         closeStart = nil,
-        freshReadBeforeWrite = if config.freshReadBeforeWrite ~= nil
-            then config.freshReadBeforeWrite
-            else SessionFormat.FRESH_READ_BEFORE_WRITE,
-        freezeValues = if config.freezeValues ~= nil then config.freezeValues else isStudio,
-        strictUpdates = if config.strictUpdates ~= nil then config.strictUpdates else isStudio,
+        mode = settings.mode,
+        environment = environment,
+        settings = settings,
+        transforms = modeTransforms(settings.mode),
+        freshReadBeforeWrite = settings.freshReadBeforeWrite,
+        freezeValues = settings.freezeValues,
+        strictUpdates = settings.strictUpdates,
         collectors = {},
         listeners = {},
         binders = {},
@@ -81,14 +91,27 @@ local function createPlayerData(
     end
 
     local function slice<T>(definition: PlayerDataTypes.SliceDefinition<T>): Slice<T>
-        -- T is erased for the registry.
-        local erased: SliceTypes.Definition = (definition :: unknown) :: SliceTypes.Definition
+        local label = `the slice "{tostring(definition.key)}"`
+        checkNames("slice", definition, label)
+        if context.mode == "unlocked" and (definition.totals ~= nil or definition.uniques ~= nil) then
+            error(`{label} declares value (totals or uniques): an unlocked instance holds none (C3)`, 0)
+        end
+        for _, plugin in context.plugins do
+            if table.find(plugin.zones, definition.key) ~= nil then
+                error(`{label} is named like the zone "{definition.key}" of the plug-in "{plugin.name}" (A15)`, 0)
+            end
+        end
+        local own = resolveOptions(config, definition, environment, warnedOptions, services.report.warn)
+        -- T is erased for the registry; the copy carries the size limit in force for the slice.
+        local erased: SliceTypes.Definition = table.clone((definition :: unknown) :: SliceTypes.Definition)
+        erased.maxBytes = own.maxBytes
         local entry = declareSlice(context.slices, erased)
         local handle: Slice<T> = { key = entry.key, default = definition.default }
         return handle
     end
 
     local function operation<T, A, R>(definition: PlayerDataTypes.OperationDefinition<T, A, R>): Operation<A, R>
+        checkNames("operation", definition, `the operation "{tostring(definition.name)}"`)
         local erased: OperationTypes.Definition = {
             name = definition.name,
             slice = keyOf(definition.slice),

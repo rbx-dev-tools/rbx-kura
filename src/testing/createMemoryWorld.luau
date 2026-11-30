@@ -163,6 +163,7 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
                 placeId = 1234567890,
                 build = "test",
                 isStudio = false,
+                testWorld = true,
                 bindToClose = function(callback: () -> ())
                     table.insert(closers[jobId], callback)
                 end,

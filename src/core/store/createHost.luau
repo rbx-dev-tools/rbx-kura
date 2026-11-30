@@ -51,6 +51,14 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         if #plugin.zones > 0 and plugin.merge == nil then
             error(`the plug-in "{plugin.name}" owns zones and has no merge`, 0)
         end
+        if plugin.movesValue == true and context.mode == "unlocked" then
+            error(`the plug-in "{plugin.name}" moves value: an unlocked instance holds none (C3)`, 0)
+        end
+        for _, zone in plugin.zones do
+            if context.slices.slices[zone] ~= nil then
+                error(`the zone "{zone}" of the plug-in "{plugin.name}" is the key of a declared slice (A15)`, 0)
+            end
+        end
         table.insert(context.plugins, plugin)
     end
 

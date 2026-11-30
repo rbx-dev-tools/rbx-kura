@@ -12,7 +12,6 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
-local acquireTransform = require("./acquireTransform")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local nextBackoff = require("../../libraries/nextBackoff")
@@ -76,14 +75,14 @@ local function acquireRecord(
             -- The shutdown began while the read was away: nothing more is sent.
             return "Closing"
         end
-        local record, seen = acquireTransform(input, fresh.value)
+        local record, seen = context.transforms.acquire(input, fresh.value)
         local committed = false
         local sentAt = readStamp(clocks)
         if record ~= nil then
             local last: { seen: SessionTypes.AcquireSeen? } = {}
             local function call(): boolean
                 local value = session.store:UpdateAsync(session.name.key, function(stored, info)
-                    local new, saw = acquireTransform(input, stored)
+                    local new, saw = context.transforms.acquire(input, stored)
                     last.seen = saw
                     if new == nil then
                         return nil, nil, nil
@@ -126,7 +125,9 @@ local function acquireRecord(
                 session.leaseStart = sentAt
                 session.lastOutcome = "Saved"
             end
-            session.due = { from = sentAt, after = if committed then SessionFormat.RENEW_PERIOD_SECONDS else 0 }
+            -- An adopted record earns its lease with a save at once; an unlocked one has none to earn.
+            local earned = committed or context.mode == "unlocked"
+            session.due = { from = sentAt, after = if earned then SessionFormat.RENEW_PERIOD_SECONDS else 0 }
             return nil
         end
         local holder = seen.holder

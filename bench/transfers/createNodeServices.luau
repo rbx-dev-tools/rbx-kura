@@ -77,6 +77,7 @@ local function createNodeServices(
             placeId = server.placeId,
             build = "bench",
             isStudio = false,
+            testWorld = true,
             bindToClose = function(callback: () -> ())
                 -- The globals of a simulated server are `any`: this is its `game:BindToClose`.
                 server.globals.game:BindToClose(callback)

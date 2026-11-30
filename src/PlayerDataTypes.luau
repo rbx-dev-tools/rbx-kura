@@ -1,5 +1,6 @@
 -- The public types of the library (design 9.1): what a game names when it declares a slice or an
 -- operation and when it reads a result.
+local ControlTypes = require("./core/control/ControlTypes")
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
 local ServiceTypes = require("./core/services/ServiceTypes")
@@ -151,13 +152,22 @@ export type Config = {
     environment: NamingTypes.Environment?,
     place: number?,
     testRun: string?,
+    -- The options below are declared with their scopes and defaults in `ControlFormat` (C1, C2);
+    -- an unknown name is refused. "Forced": always on in Studio and under the test world (C4).
+    -- The rules of the records of this instance (C3): "session" by default, or "unlocked" for data
+    -- with no value (settings), with no owner and no lease.
+    mode: ControlTypes.Mode?,
     -- A fresh read before every write that may commit (design 6.5). Off by default.
     freshReadBeforeWrite: boolean?,
-    -- Deep-freezes every value handed out, so a change in place raises. On in Studio by default.
+    -- Deep-freezes every value handed out, so a change in place raises. On by default; forced.
     freezeValues: boolean?,
-    -- Refuses with an error a plain update that lowers a declared total (A3). On in Studio by
-    -- default; elsewhere the update is applied and counted.
+    -- Refuses with an error a plain update that lowers a declared total (A3). Off by default: the
+    -- update is applied and counted; forced.
     strictUpdates: boolean?,
+    -- The largest encoded size of a slice, in bytes, for the slices that set none (E7).
+    maxBytes: number?,
+    -- Emits the `debug` events of every protocol step to `report.log` (X7). Off by default.
+    debug: boolean?,
 }
 
 export type PlayerDataSignals = {
@@ -240,6 +250,9 @@ export type SaveContext = {
 export type Plugin = {
     name: string,
     zones: { string },
+    -- True for a module that moves value: receipts, transfers, transactions, drops. Refused by an
+    -- `unlocked` instance (C3).
+    movesValue: boolean?,
     -- Pure, never yields. Runs inside write 2, and again whenever the service runs the transform
     -- again: what the zone becomes in this write, from the stored zone and the snapshot of memory.
     -- Nil removes the zone from the record. Required of a plug-in that owns a zone.

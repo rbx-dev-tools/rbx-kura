@@ -1,5 +1,6 @@
 -- Types of the session protocol (design 7): this server's hold on one record, from an acquisition
 -- to a release or a loss, and what the pieces of one instance share.
+local ControlTypes = require("../control/ControlTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
 local OperationTypes = require("../operations/OperationTypes")
@@ -119,6 +120,11 @@ export type Context = {
     -- Set by the shutdown and never cleared: loads and value exits are refused (E4).
     closing: boolean,
     closeStart: LibraryTypes.Stamp?,
+    -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).
+    mode: ControlTypes.Mode,
+    environment: ControlTypes.Environment,
+    settings: ControlTypes.Settings,
+    transforms: Transforms,
     freshReadBeforeWrite: boolean,
     freezeValues: boolean,
     strictUpdates: boolean,
@@ -193,6 +199,13 @@ export type SaveSeen = {
     lost: boolean,
     -- The zones the key held, by name. None when the value was not a record.
     zones: { [string]: unknown },
+}
+
+-- Write 1 and write 2 of the mode of an instance (`modeTransforms`): pure functions of the stored
+-- value, run by the service as many times as it needs.
+export type Transforms = {
+    acquire: (input: AcquireInput, value: unknown) -> (RecordTypes.Record?, AcquireSeen),
+    save: (input: SaveInput, value: unknown) -> (RecordTypes.Record?, SaveSeen),
 }
 
 -- Why a session releases its record: the game asked (`Saved`), or another server did.
