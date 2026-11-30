@@ -21,6 +21,8 @@ local function resolveInMemory(
         return true
     end
     local host, prepared = state.host, hold.prepared
+    -- A refusal is counted the first time only: the steps are tried again after every saved write.
+    local first = hold.decided == nil
     hold.decided = decision
     if decision == "aborted" then
         askWrite(state, hold.session, nil, { id = prepared.id, outcome = "aborted" })
@@ -29,15 +31,15 @@ local function resolveInMemory(
     end
     local counterpart: string? = nil
     if #prepared.participants == 2 then
-        local first, second = prepared.participants[1], prepared.participants[2]
-        counterpart = if first == hold.session.record then second else first
+        local one, other = prepared.participants[1], prepared.participants[2]
+        counterpart = if one == hold.session.record then other else one
     end
     hold.applying = true
     local tried = host.steps(hold.session, prepared.steps, true, counterpart)
     hold.applying = false
     if not tried.ok then
         local reason = tried.reason or "Refused"
-        if not TransactionFormat.TRANSIENT_REASONS[reason] then
+        if first and not TransactionFormat.TRANSIENT_REASONS[reason] then
             host.services.report.count("transactions.stuck", 1)
             host.services.report.warn(
                 `transactions: the committed transaction {prepared.id} cannot be applied to {hold.session.record} ({reason})`
