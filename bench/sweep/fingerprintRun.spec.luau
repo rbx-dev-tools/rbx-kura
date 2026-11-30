@@ -10,7 +10,7 @@ local adapterFactories = require("../adapters/adapterFactories")
 local checkHistory = require("../invariants/checkHistory")
 local fingerprintRun = require("./fingerprintRun")
 local runScenario = require("../scenarios/runScenario")
-local scenarios = require("../scenarios/scenarios")
+local scenarioNamed = require("../scenarios/scenarioNamed")
 
 -- One case a line: adapter, scenario, seed, whether the read cache is on, then the two digests.
 -- Chosen to cover every adapter, the read cache off, large values (unboundedList), refused values
@@ -38,18 +38,15 @@ return function(spec: SpecTypes.Spec)
     spec.test("a fixed seed records the same history and gets the same verdicts as before", function(expect)
         for _, case in CASES do
             local adapter, name, seed, cache, history, verdicts = table.unpack(string.split(case, " "))
-            local found = false
-            for _, scenario in scenarios do
-                if scenario.name == name then
-                    found = true
-                    local cacheOff = cache == "nocache"
-                    local result =
-                        runScenario(scenario, adapterFactories[adapter](), tonumber(seed) or 0, { cacheOff = cacheOff })
-                    expect.truthy(result.applicable, `{case}: runs`)
-                    expect.equal(fingerprintRun(result, checkHistory(result)), `{history} {verdicts}`, case)
-                end
+            local scenario = scenarioNamed(name)
+            expect.truthy(scenario ~= nil, `a scenario named {name}`)
+            if scenario ~= nil then
+                local cacheOff = cache == "nocache"
+                local result =
+                    runScenario(scenario, adapterFactories[adapter](), tonumber(seed) or 0, { cacheOff = cacheOff })
+                expect.truthy(result.applicable, `{case}: runs`)
+                expect.equal(fingerprintRun(result, checkHistory(result)), `{history} {verdicts}`, case)
             end
-            expect.truthy(found, `a scenario named {name}`)
         end
     end)
 end

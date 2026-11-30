@@ -1,5 +1,6 @@
 local SpecTypes = require("../spec/SpecTypes")
 local SweepFormat = require("./SweepFormat")
+local scenarioNamed = require("../scenarios/scenarioNamed")
 local scenarios = require("../scenarios/scenarios")
 
 return function(spec: SpecTypes.Spec)
@@ -8,11 +9,7 @@ return function(spec: SpecTypes.Spec)
         for _, name in SweepFormat.QUICK_SCENARIOS do
             expect.truthy(not seen[name], `{name} is listed twice`)
             seen[name] = true
-            local found = false
-            for _, scenario in scenarios do
-                found = found or scenario.name == name
-            end
-            expect.truthy(found, `no scenario named {name}`)
+            expect.truthy(scenarioNamed(name) ~= nil, `no scenario named {name}`)
         end
         expect.truthy(#SweepFormat.QUICK_SCENARIOS < #scenarios, "the quick tier is a part of the sweep")
     end)

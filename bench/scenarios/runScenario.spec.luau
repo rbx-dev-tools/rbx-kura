@@ -3,15 +3,15 @@ local adapterFactories = require("../adapters/adapterFactories")
 local formatHistory = require("./formatHistory")
 local missingCapability = require("./missingCapability")
 local runScenario = require("./runScenario")
+local scenarioNamed = require("./scenarioNamed")
 local scenarios = require("./scenarios")
 
 local function historyOf(name: string, adapter: string, seed: number): string
-    for _, scenario in scenarios do
-        if scenario.name == name then
-            return formatHistory(runScenario(scenario, adapterFactories[adapter](), seed))
-        end
+    local scenario = scenarioNamed(name)
+    if scenario == nil then
+        error(`no scenario named {name}`)
     end
-    error(`no scenario named {name}`)
+    return formatHistory(runScenario(scenario, adapterFactories[adapter](), seed))
 end
 
 return function(spec: SpecTypes.Spec)
