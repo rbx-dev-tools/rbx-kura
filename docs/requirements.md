@@ -88,6 +88,8 @@ Checked against the official documentation on 2026-11-30: [error codes and limit
 | **Versions.** `keyInfo.Version` changes at every write, while `ListVersionsAsync` keeps one version per UTC hour: it listed one version after three writes in the same hour. | Run 1, `versionPerWrite` |
 | **Key info.** A transform that returns the value alone, without the user ids and the metadata, clears them. | Run 1, kept as the case `updateClearsUserIdsAndMetadata` |
 | **Throughput per key: unconfirmed.** Three writes of 1.6 MB to one key within a few seconds, 4.8 MB against the documented 4 MB per minute, were all accepted. Nothing may rely on that limit until a run finds where it bites. | Run 1, `keyThroughput` |
+| **Buffers in JSON.** A data store value goes through `HttpService:JSONEncode`, which writes a buffer as `{"m":null,"t":"buffer","base64":"..."}`, or `{"m":null,"t":"buffer","zbase64":"..."}` holding a zstd frame in base64: a single-segment frame that declares its content size, which zstd at levels 1 to 9 reproduces byte for byte for the two samples known. Short buffers stay in base64 (forum observations, which disagree on the size). The library measures a size with `JSONEncode` itself, through the services. | Roblox's output for two buffers, quoted in the developer forum; the case `storesBuffers` measures the rest at each run |
+| **The size limit and buffers.** A buffer of 3,145,704 pseudo-random bytes was accepted. Written as the fake wrote it then (base64, the object above), it takes 4,194,307 bytes, 3 over the 4 MiB of a key. So either `JSONEncode` writes it shorter, or the limit is not checked on that length. The fake refuses it: 3 bytes stricter than the service, on the safe side. | Run gh-46508905542-1, `storesBuffers` |
 
 **Still open**, to measure on the real service:
 
@@ -97,6 +99,7 @@ Checked against the official documentation on 2026-11-30: [error codes and limit
 - the new version at the UTC hour itself, which needs a run started just before one;
 - whether `UpdatedTime` of successive writes of one key never goes back (before the age credit of P3 is turned on);
 - whether MessagingService delivers to a server that resumes after a freeze, and which local clocks advance across a real freeze.
+- the zstd level `JSONEncode` compresses a buffer with, from what size it does, and what length the 4 MiB limit of a key is checked on (the notes of `storesBuffers`, docs/values.md).
 
 ## 1. What the developer sees (core)
 
@@ -136,7 +139,7 @@ Five notions for daily use: **slice**, **read**, **update**, **operation**, **ob
 | E4 | All | Shutdown saves everything that can be saved. | New operations stop, and saves run in parallel inside `BindToClose`, which also waits for the releases already in flight. A save never cancels a shutdown in progress (lessons from Nevermore's DataStore). | Scenario: 50 players, slow DataStore. |
 | E5 | All | A failed load destroys nothing. | The player is sent away with a message. A template is never saved over existing data. | Scenario: failed read. |
 | E6 | Mostly games with transfers, shared data or large profiles | Nobody empties everyone's budget. | By construction an ordinary action costs no request (A1). Only actions that write at once (trade, gift, deposit, forced save) have a per-player limit. Under pressure, releases and receipts go first. | Scenarios: spam of an ordinary action costs zero requests; spam of trades is limited. |
-| E7 | Games that save content coming from the player | A record does not grow until it breaks. | A maximum size per slice (`maxBytes`, with a default), checked when the slice is modified, on the size the data store counts: a buffer counts as its bytes in base64 inside a JSON object, as the service stores it. Buffers are storable unless the slice refuses them (`refuseBuffers`), and every copy of a value copies its buffers. Player text is sanitised before it is stored. An alert on the average size per player. | Scenarios: unbounded text or list; string refused by DataStore. Conformance: a buffer kept byte for byte, and the stored size at the limit. |
+| E7 | Games that save content coming from the player | A record does not grow until it breaks. | A maximum size per slice (`maxBytes`, with a default), checked when the slice is modified, on the size Roblox computes: the length of the value through `HttpService:JSONEncode`, taken from the services (a buffer is written in base64, or compressed by zstd and then in base64, section 0). Buffers are storable unless the slice refuses them (`refuseBuffers`), and every copy of a value copies its buffers. Player text is sanitised before it is stored. An alert on the average size per player. | Scenarios: unbounded text or list; string refused by DataStore. Conformance: a buffer kept byte for byte, how JSONEncode writes it, and the writes refused around the limit. |
 
 ## 4. Movements of value
 
@@ -286,6 +289,7 @@ Ids are never renumbered. A new requirement takes the next free id of its sectio
   - **Kept in the design only.** Relative requires (item 7): a code convention that serves A8 and guarantees nothing by itself. Where the epoch is stored in the record (item 8): a field layout, of which P1 keeps the rule that the epoch survives a release. The exact names and signatures of the API calls (item 16): A1, A5, A9 and P4 state what the game can do, the design names the calls. Local delivery of a transfer to a record the same server holds (item 18): one write saved, with the guarantees of T1 and T3 unchanged. The four changes to the bench (item 23): they alter the adapter interface of the bench and no guarantee. The parameter and option names of the read cache (item 24): P7 states the rules, the design the constants.
 - **Version 6** (2026-11-30). What a slice can store, copy and freeze, measured in [`values.md`](values.md).
   - **A2.** Optional slice field `refuseBuffers`.
-  - **E7.** A buffer is storable and counts as the base64 object the service stores; every copy of a value copies its buffers. A conformance case pins both on the real service.
+  - **E7.** A buffer is storable; every copy of a value copies its buffers. The size checked is the length of `HttpService:JSONEncode`, through the services, so it is the size Roblox computes (the bench emulates it). A conformance case measures the encoding of buffers and the limit on the real service.
+  - **Section 0.** How `JSONEncode` writes a buffer, and that run gh-46508905542-1 accepted a buffer past the limit as the fake counted it.
   - **S4.** Plain JSON stays the default. The codecs of Roblox datatypes are shipped, and a compact codec that packs a slice into one buffer is opt-in and versioned, for a slice measured to gain from it.
   - **Kept in the design only.** Values handed out are deep-frozen by default in every environment, no longer only in Studio and tests: measured at under 2% of the check an edit already pays, with no change on the bench (design 9.1).

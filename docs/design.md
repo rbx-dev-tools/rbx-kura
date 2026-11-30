@@ -78,9 +78,10 @@ src/
     deepFreeze.luau                 freezes every value handed out (all environments, docs/values.md)
     isStorable.luau                 what a data store accepts (no NaN, no mixed keys, no holes;
                                     buffers unless refused)
-    measureBytes.luau               encoded size of a value, a buffer as its base64 object
+    measureBytes.luau               size of a value: the length of the services' JSONEncode
+    estimateBytes.luau              the same with no encoder, a buffer as its base64 object
     deepCopy.luau                   a copy that shares no table and no buffer
-    LibraryFormat.luau              how a data store writes a buffer
+    LibraryFormat.luau              how JSONEncode writes a buffer in base64
     elapsedSince.luau               the two-clock duration of section 7.3
 
   core/
@@ -217,6 +218,9 @@ export type Services = {
     },
     -- Only bindPlayers uses it. Nothing in the core is keyed by a Player.
     players: PlayersPort?,
+    -- HttpService:JSONEncode. The size of a value is the length of its text (E7), so the size
+    -- checked is the size Roblox computes; without it (a memory world) the size is estimated.
+    json: { encode: (value: unknown) -> string }?,
     -- Reserved. Version 1 sends and receives no message (P5).
     messaging: MessagingPort?,
 }
@@ -1139,7 +1143,8 @@ declare are not touched.
   Lune decoder. A spec round-trips every codec. `modules/codecs` builds the codecs of Roblox
   datatypes from the constructors the game hands in, composes them (record, array, map), and
   offers an opt-in compact codec that packs a slice into one buffer; plain JSON stays the default
-  ([`values.md`](values.md)). A size counts a buffer as the base64 object the service stores.
+  ([`values.md`](values.md)). A size is the length of `HttpService:JSONEncode`, which writes a buffer in base64 or as a
+  zstd frame in base64 ([`values.md`](values.md)).
 
 ## 11. Modules
 

@@ -112,7 +112,7 @@ the threads.
 **Servers.** A server has a JobId, its own clocks, its own request budget, its handles on the data
 stores and on MessagingService, and its own copy of the library, loaded into its own globals:
 `game`, `game:GetService`, `task` (`spawn`, `defer`, `delay`, `wait`, `cancel`), `os.time` and
-`os.clock`, `RunService.Heartbeat`, `HttpService` (GUIDs from the seed, JSON), `BindToClose`,
+`os.clock`, `RunService.Heartbeat`, `HttpService` (GUIDs from the seed, JSON with buffers written as Roblox writes them), `BindToClose`,
 `Instance.new("DataStoreOptions")`, `warn` and `print`. A frame is 1/30 s. A server can:
 
 - **crash**: all its threads are dropped where they stand; a request that had already left still
@@ -332,7 +332,7 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | `removeReturnsOldValue` | yes |
 | `transformErrorDoesNotWrite` | yes |
 | `refusesUnstorableValues` | yes (the real service refuses some values and changes others; the case accepts both) |
-| `storesBuffers` | yes: a buffer kept byte for byte, and its stored size at the 4 MiB limit ([values.md](values.md)) |
+| `storesBuffers` | yes: a buffer kept byte for byte, how JSONEncode writes buffers, and the writes refused around the 4 MiB limit, every measure in the notes of the report ([values.md](values.md)) |
 | `updatedTimeIsServiceClock` | yes, within the tolerance of the server's own clock |
 | `updateClearsUserIdsAndMetadata` | yes |
 | `hourlyVersions` | could, but not by this route: it waits for the next UTC hour and a task lasts 300 seconds. The `versionPerWrite` measurement covers what fits |
@@ -401,11 +401,14 @@ Roblox, and it only does so with a key given in the environment.
    `versionType=Saved`: nothing is published).
 3. An Open Cloud Luau execution task runs `bench/cloud/task/main.luau` on that version. That script
    is the one file that names Roblox APIs: it builds the engine of
-   `bench/conformance/real/RealTypes.luau` from `DataStoreService`, `task`, `DateTime` and
-   `HttpService`, and hands it to `runOnServer`, which is plain Luau like the rest of the bench.
+   `bench/conformance/real/RealTypes.luau` from `DataStoreService`, `task`, `DateTime`,
+   `HttpService` and `EncodingService`, and hands it to `runOnServer`, which is plain Luau like
+   the rest of the bench.
 4. `runOnServer` runs each case that needs neither `faults` nor `limits` and is not `slow`, behind
    the same port, on the real `DataStoreService`, and makes the measurements below. Every result is
-   one line of JSON behind the prefix `CONFORMANCE-RECORD`, printed and also returned.
+   one line of JSON behind the prefix `CONFORMANCE-RECORD`, printed and also returned. What a case
+   measures while it runs (`harness.note`) is a record of its own, sent at once, and the report
+   lists these notes under "Notes of the cases" whatever the outcome of the case.
 5. The runner polls the task, reads its logs, and runs the same cases on the fake in Lune. A case
    that passes on both sides is `pass`; one that passes on one side only is a `divergence` (the fake
    does not model the service there); `fail` is both; `skipped` and `missing` say why.
