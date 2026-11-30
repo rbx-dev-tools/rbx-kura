@@ -48,6 +48,7 @@ local function buildReport(
         taskSeconds = run.seconds,
         rows = rows,
         measures = output.measures,
+        notes = output.notes,
         errors = errors,
         unreadable = output.unreadable,
         outside = outside,

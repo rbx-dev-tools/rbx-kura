@@ -14,6 +14,7 @@ export type Definition = {
     migrations: { PlayerDataTypes.Migration }?,
     codec: { encode: (value: unknown) -> unknown, decode: (stored: unknown) -> unknown }?,
     maxBytes: number?,
+    refuseBuffers: boolean?,
 }
 
 -- A declared slice, every optional part resolved.
@@ -28,12 +29,18 @@ export type Entry = {
     encode: ((value: unknown) -> unknown)?,
     decode: ((stored: unknown) -> unknown)?,
     maxBytes: number,
+    -- Refuses a buffer in the stored form (isStorable).
+    refuseBuffers: boolean,
+    -- The JSON encoder of the services, whose length is the size of a stored value (measureBytes).
+    encodeJson: ((value: unknown) -> string)?,
 }
 
 export type Registry = {
     slices: { [string]: Entry },
     -- The keys in the order the slices were declared: loads and saves walk them in that order.
     order: { string },
+    -- The JSON encoder of the services, handed to every slice declared here.
+    encodeJson: ((value: unknown) -> string)?,
 }
 
 -- Why a load refuses a record it read: written by a newer format, a migration that threw, or a

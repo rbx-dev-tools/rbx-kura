@@ -6,8 +6,8 @@
 -- when nobody took it for `returnSeconds`, when the owner takes it back, or at the owner's next
 -- load.
 --
--- Refusals: "NotLoaded", "AlreadyDropped", "Invalid" (arguments a data store would refuse), or
--- what the `drop` operation answered.
+-- Refusals: "NotLoaded", "AlreadyDropped", "Invalid" (arguments a data store would refuse, or that
+-- hold a buffer), or what the `drop` operation answered.
 local DropFormat = require("./DropFormat")
 local DropTypes = require("./DropTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
@@ -36,7 +36,11 @@ local function drop(
     end
     local carried: unknown = nil
     if args ~= nil then
-        local storable, problem = isStorable(args)
+        -- No buffer: the pick-up credits the picker with these arguments, and a live value refuses
+        -- a buffer (checkSlice), a refusal that would come after the dropper's debit and park the
+        -- entry. Binary data travels encoded as text, never as raw bytes in a string, which are
+        -- refused when they are not UTF-8 (docs/values.md, section 1).
+        local storable, problem = isStorable(args, { refuseBuffers = true })
         if not storable then
             return { ok = false, reason = "Invalid", detail = problem }
         end

@@ -4,18 +4,19 @@
 --
 -- It is the fake behind another door: a transform cannot hold its call open, so the measurements
 -- come out as the fake behaves, not as the service does.
+-- JSON and zstd are the fakes' emulation of HttpService and EncodingService.
+local DataStoreFormat = require("../fakes/DataStoreFormat")
 local DataStoreTypes = require("../fakes/DataStoreTypes")
 local RealTypes = require("../conformance/real/RealTypes")
 local SimFormat = require("../sim/SimFormat")
 local WorldTypes = require("../sim/WorldTypes")
+local compressZstd = require("../fakes/compressZstd")
+local decodeRobloxJson = require("../fakes/decodeRobloxJson")
+local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 
 local SERVER = "real"
 
-local function createSimEngine(
-    world: WorldTypes.World,
-    encode: (value: unknown) -> string,
-    print: (line: string) -> ()
-): RealTypes.Engine
+local function createSimEngine(world: WorldTypes.World, print: (line: string) -> ()): RealTypes.Engine
     local scheduler = world.scheduler
 
     local function serverOf(): WorldTypes.Server
@@ -75,7 +76,10 @@ local function createSimEngine(
         nowMs = function(): number
             return math.floor((SimFormat.EPOCH_SECONDS + scheduler.now()) * 1000)
         end,
-        encode = encode,
+        encode = encodeRobloxJson,
+        decode = decodeRobloxJson,
+        compressZstd = compressZstd,
+        zstdLevels = { DataStoreFormat.ZSTD_LEVEL },
         print = print,
     }
 end

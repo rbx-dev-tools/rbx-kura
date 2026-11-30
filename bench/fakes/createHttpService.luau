@@ -1,6 +1,8 @@
--- Roblox's HttpService, for what a data library uses of it: GUIDs from the seeded source, and JSON.
+-- Roblox's HttpService, for what a data library uses of it: GUIDs from the seeded source, and JSON
+-- with buffers written as Roblox writes them (encodeRobloxJson).
 local SimTypes = require("../sim/SimTypes")
-local serde = require("@lune/serde")
+local decodeRobloxJson = require("./decodeRobloxJson")
+local encodeRobloxJson = require("./encodeRobloxJson")
 
 local function hex(random: SimTypes.Prng, digits: number): string
     local parts: { string } = {}
@@ -18,10 +20,10 @@ local function createHttpService(random: SimTypes.Prng): { [string]: any }
             return if wrapInBraces == false then guid else `\{{guid}\}`
         end,
         JSONEncode = function(_: any, value: any): string
-            return serde.encode("json", value)
+            return encodeRobloxJson(value)
         end,
         JSONDecode = function(_: any, text: string): any
-            return serde.decode("json", text)
+            return decodeRobloxJson(text)
         end,
     }
 end

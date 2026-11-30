@@ -40,6 +40,7 @@ local REPORT: CloudTypes.Report = {
             seconds = 0,
         },
     },
+    notes = { { kind = "note", case = "buffers", text = "zeros 1024: zbase64 | 58 bytes" } },
     errors = { { op = "SetAsync", message = "104: Cannot store Array in data store." } },
     unreadable = 0,
     outside = { sent = 40, failed = 0 },
@@ -64,6 +65,11 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(has(text, "| callCosts | Q4 | measured | a cancelled call took 1 | both at the call |"))
         expect.truthy(has(text, '`callCosts`: `{"spent":1}`'))
         expect.truthy(not has(text, "`experienceBudget`: "), "no numbers for a measurement that has none")
+    end)
+
+    spec.test("the notes of the cases are listed with their case", function(expect)
+        local text = formatReport(REPORT)
+        expect.truthy(has(text, "- `buffers`: zeros 1024: zbase64 \\| 58 bytes"))
     end)
 
     spec.test("the error texts and the cleanup are reported", function(expect)

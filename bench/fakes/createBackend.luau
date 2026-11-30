@@ -13,7 +13,7 @@ local SimFormat = require("../sim/SimFormat")
 local SimTypes = require("../sim/SimTypes")
 local createKeyInfo = require("./createKeyInfo")
 local deepCopy = require("../../src/libraries/deepCopy")
-local stableEncode = require("./stableEncode")
+local storedSize = require("./storedSize")
 
 type Record = {
     value: unknown,
@@ -76,8 +76,13 @@ local function createBackend(
         metadata: { [string]: unknown }?,
         known: number?
     ): DataStoreTypes.KeyInfo
-        local bytes = known or #stableEncode(value)
-        if bytes > limits.valueBytes then
+        -- `known` is the size the data store measured already (`storedSize`), so a write encodes
+        -- its value once.
+        local bytes = known or storedSize(value)
+        if bytes == nil then
+            error(DataStoreFormat.ERROR_CANNOT_STORE, 0)
+        end
+        if bytes >= limits.valueBytes then
             error(DataStoreFormat.ERROR_VALUE_TOO_LARGE, 0)
         end
         local nowMs = serviceMs()

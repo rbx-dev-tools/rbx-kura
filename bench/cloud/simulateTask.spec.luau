@@ -3,15 +3,10 @@
 local SpecTypes = require("../spec/SpecTypes")
 local conformanceCases = require("../conformance/conformanceCases")
 local parseOutputLines = require("./parseOutputLines")
-local serde = require("@lune/serde")
 local simulateTask = require("./simulateTask")
 
-local function encode(value: unknown): string
-    return serde.encode("json", value)
-end
-
 return function(spec: SpecTypes.Spec)
-    local lines, outside = simulateTask({ runId = "local-0a1b2c3d", hourWindowSeconds = 75 }, encode, true)
+    local lines, outside = simulateTask({ runId = "local-0a1b2c3d", hourWindowSeconds = 75 }, true)
     local output = parseOutputLines(lines)
 
     spec.test("every case sends one record, and the task reaches its end", function(expect)
@@ -35,7 +30,7 @@ return function(spec: SpecTypes.Spec)
                 passed += 1
             end
         end
-        expect.equal(passed, 10, "the cases that run on the real service")
+        expect.equal(passed, 12, "the cases that run on the real service")
     end)
 
     spec.test("the errors the store raised during a case come back with it", function(expect)
@@ -66,8 +61,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("with no writer outside, the measurements that need one are skipped", function(expect)
-        local alone =
-            parseOutputLines((simulateTask({ runId = "local-0a1b2c3d", hourWindowSeconds = 75 }, encode, false)))
+        local alone = parseOutputLines((simulateTask({ runId = "local-0a1b2c3d", hourWindowSeconds = 75 }, false)))
         for _, measure in alone.measures do
             local needsOutside = measure.name == "updateReadsCache"
                 or measure.name == "rerunCost"

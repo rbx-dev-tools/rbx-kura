@@ -8,9 +8,11 @@
 -- string and of a number is remembered (a pure function of its input, so the memory changes no
 -- output), and a value the fast path would have to refuse is handed whole to `encodeStrictly`,
 -- which raises the error it always raised. The profile of the bench found a third to two thirds of
--- a run spent here before. `stableEncode.spec.luau` compares the two functions.
+-- a run spent here before. `stableEncode.spec.luau` compares the two functions. A buffer is
+-- written as `encodeStrictly` writes it: the object around its bytes in base64 the service keeps.
 local DataStoreFormat = require("./DataStoreFormat")
 local asTable = require("../../src/libraries/asTable")
+local encodeBase64 = require("./encodeBase64")
 local encodeStrictly = require("./encodeStrictly")
 
 local quoted: { [string]: string } = {}
@@ -140,6 +142,11 @@ function write(value: unknown, out: { string }, open: { [unknown]: boolean }): b
         return push(out, number(value))
     elseif type(value) == "string" then
         return push(out, quote(value))
+    elseif type(value) == "buffer" then
+        return push(
+            out,
+            DataStoreFormat.BUFFER_JSON_PREFIX .. encodeBase64(value) .. DataStoreFormat.BUFFER_JSON_SUFFIX
+        )
     end
     local fields = asTable(value)
     return fields ~= nil and writeTable(fields, out, open)

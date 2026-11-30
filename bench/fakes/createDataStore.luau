@@ -22,6 +22,7 @@ local DataStoreTypes = require("./DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
 local deepCopy = require("../../src/libraries/deepCopy")
 local stableEncode = require("./stableEncode")
+local storedSize = require("./storedSize")
 
 type Context = DataStoreTypes.DataStoreContext
 
@@ -93,17 +94,19 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         end
     end
 
-    -- Returns the length of the text of the value, its size as stored.
+    -- Refuses what a data store cannot keep (`stableEncode` raises on it), and returns the size of
+    -- the value as stored, its JSON as the service writes it (`storedSize`).
     local function checkStorable(op: string, key: string, value: unknown): number
         if value == nil then
             error(DataStoreFormat.ERROR_CANNOT_STORE, 0)
         end
-        local ok, text = pcall(stableEncode, value)
-        if not ok then
+        local ok = pcall(stableEncode, value)
+        local bytes = if ok then storedSize(value) else nil
+        if bytes == nil then
             context.refused(op, store, key)
             error(DataStoreFormat.ERROR_CANNOT_STORE, 0)
         end
-        return #text
+        return bytes
     end
 
     -- Runs one backend write on the service. If the service refuses it, the refusal still has to

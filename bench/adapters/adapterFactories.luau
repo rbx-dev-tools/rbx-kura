@@ -10,6 +10,10 @@ local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
     playerdata = function(): AdapterTypes.Adapter
         return createPlayerDataAdapter()
     end,
+    -- The same with values left unfrozen, the default before docs/values.md measured the freeze.
+    ["playerdata-unfrozen"] = function(): AdapterTypes.Adapter
+        return createPlayerDataAdapter(false)
+    end,
     -- ProfileStore 1.0.3 as patched by Scribe, with the library's own settings.
     profilestore = function(): AdapterTypes.Adapter
         return createProfileStoreAdapter()

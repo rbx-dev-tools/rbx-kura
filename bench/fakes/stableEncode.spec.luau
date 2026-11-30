@@ -33,6 +33,14 @@ local function randomValue(random: SimTypes.Prng, depth: number): unknown
     elseif kind <= 5 then
         return randomString(random)
     elseif kind == 6 then
+        if random.chance(0.3) then
+            -- A buffer, which the service keeps as an object around its bytes in base64.
+            local bytes = buffer.create(random.integer(0, 7))
+            for offset = 0, buffer.len(bytes) - 1 do
+                buffer.writeu8(bytes, offset, random.integer(0, 255))
+            end
+            return bytes
+        end
         return if random.chance(0.1) then print else nil
     end
     local fields: { [unknown]: unknown } = {}

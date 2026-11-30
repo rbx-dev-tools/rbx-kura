@@ -19,6 +19,7 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
     local game, task = engine.game, engine.task
     local dataStoreService = game:GetService("DataStoreService")
     local playersService = game:GetService("Players")
+    local httpService = game:GetService("HttpService")
     local warn: (message: string) -> () = engine.warn or print
     local count = if options then options.count else nil
 
@@ -48,7 +49,7 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
     local jobId: string = game.JobId
     if jobId == "" then
         -- Studio has no job id: one is made up, so two Studio sessions never share a session id.
-        jobId = "studio-" .. game:GetService("HttpService"):GenerateGUID(false)
+        jobId = "studio-" .. httpService:GenerateGUID(false)
     end
     local build: string? = if options then options.build else nil
 
@@ -150,6 +151,11 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
             end,
         },
         players = players,
+        json = {
+            encode = function(value: unknown): string
+                return httpService:JSONEncode(value)
+            end,
+        },
     }
 end
 

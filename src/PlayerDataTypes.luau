@@ -54,6 +54,9 @@ export type SliceDefinition<T> = {
     codec: Codec<T>?,
     -- The largest encoded size of the slice, in bytes (E7).
     maxBytes: number?,
+    -- Refuses a buffer in the stored value of the slice. Off by default: a data store keeps the
+    -- bytes of a buffer, but a tool that reads the stored JSON then sees base64.
+    refuseBuffers: boolean?,
 }
 
 -- The typed handle of a declared slice. `default` only carries the type: the registry of the
@@ -115,7 +118,8 @@ export type Config = {
     testRun: string?,
     -- A fresh read before every write that may commit (design 6.5). Off by default.
     freshReadBeforeWrite: boolean?,
-    -- Deep-freezes every value handed out, so a change in place raises. On in Studio by default.
+    -- Deep-freezes every value handed out, so a change in place raises. On by default, in Studio
+    -- and in production alike (docs/values.md measures the cost); false turns it off.
     freezeValues: boolean?,
     -- Refuses with an error a plain update that lowers a declared total (A3). On in Studio by
     -- default; elsewhere the update is applied and counted.
