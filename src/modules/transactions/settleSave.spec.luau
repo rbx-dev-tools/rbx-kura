@@ -54,6 +54,20 @@ return function(spec: SpecTypes.Spec)
         expect.equal(readZone(bench.host.zone(session, ZONE)).resolve, nil)
     end)
 
+    spec.test("an ask the key now carries the effect of is dropped from memory", function(expect)
+        local bench = createTransactionBench()
+        local session = bench.load(USER)
+        local future = prepared(session.record)
+        local asked = { resolved = {}, count = 0, prepare = future }
+        bench.host.setZone(session, ZONE, asked)
+        local save: PlayerDataTypes.SaveContext =
+            { session = session, revision = 7, releases = false, memory = { [ZONE] = asked }, written = true }
+        settleSave(bench.state, session, "Saved", {}, save)
+        local memory = readZone(bench.host.zone(session, ZONE))
+        expect.equal(memory.pending, future, "the key holds the future state")
+        expect.equal(memory.prepare, nil, "so the next write is not asked to store it again")
+    end)
+
     spec.test("an outcome the key already holds is believed, written or not", function(expect)
         local bench = createTransactionBench()
         local session = bench.load(USER)

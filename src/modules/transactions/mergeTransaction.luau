@@ -62,10 +62,8 @@ local function mergeTransaction(stored: unknown, memory: unknown, kept: number):
         resolved[oldest] = nil
         held -= 1
     end
-    local carried: unknown = pending
-    if foreign ~= nil then
-        carried = foreign
-    end
+    -- A pending state that could not be read is put back as it was.
+    local carried: unknown = if pending ~= nil then pending else foreign
     if carried == nil and held == 0 then
         return nil
     end

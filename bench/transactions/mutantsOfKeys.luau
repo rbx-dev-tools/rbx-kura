@@ -49,7 +49,12 @@ local mutants: { TradeTypes.Mutant } = {
     { file = "mergeTransaction", old = "if carried == nil and held == 0 then", new = "if carried == nil then" },
     { file = "mergeTransaction", old = "if carried == nil and held == 0 then", new = "if held == 0 then" },
     -- An unreadable pending state dropped by the next write: a lock lifted without its abort.
-    { file = "mergeTransaction", old = "if foreign ~= nil then", new = "if false then", model = "LiftWithoutAbort" },
+    {
+        file = "mergeTransaction",
+        old = "local carried: unknown = if pending ~= nil then pending else foreign",
+        new = "local carried: unknown = pending",
+        model = "LiftWithoutAbort",
+    },
 
     -- readZone
     { file = "readZone", old = "highest = math.max(highest, n)", new = "highest = 0" },
