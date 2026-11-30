@@ -1,0 +1,29 @@
+-- Types of the named operations as the core keeps them, with their types erased. The typed handle
+-- a game uses is `PlayerDataTypes.Operation<A, R>`.
+
+-- An operation declaration as the registry receives it.
+export type Definition = {
+    name: string,
+    slice: string,
+    run: (data: unknown, args: unknown) -> (unknown, unknown),
+    category: string?,
+    once: ((args: unknown) -> string)?,
+}
+
+export type Entry = Definition
+
+export type Registry = { [string]: Entry }
+
+-- What one run of an operation gives, nothing committed yet.
+export type Outcome = {
+    -- False when `run` returned nil: `result` then says why.
+    applied: boolean,
+    data: unknown,
+    result: unknown,
+    -- Total name -> difference, for the totals that moved.
+    deltas: { [string]: number },
+    uniquesIn: { string },
+    uniquesOut: { string },
+}
+
+return nil
