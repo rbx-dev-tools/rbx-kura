@@ -1,20 +1,11 @@
 -- The ports of the core (`src/core/services/ServiceTypes.luau`) over one simulated server: its
 -- data stores, its clocks, its threads, its job id and its BindToClose. It adds no behaviour.
 --
--- Two ports have no direct counterpart in the bench yet:
---
--- * `getFresh`, the read without the cache. The fake has no such read (design 12, point 3). A
---   read served from the cache takes no time in the fake, and a read of the service takes its
---   latency: this port reads again until the answer took time. The value is then the one the
---   service held, as `GetAsync` with `UseCache = false` gives on the real service, but it can
---   arrive up to the lifetime of the cached value later.
--- * `random`, for jitter. The adapter is not given the world's seeded sources, so the draws come
---   from a small generator seeded by the job id, which the seed of the run decides.
+-- One port has no direct counterpart in the bench: `random`, for jitter. The adapter is not given
+-- the world's seeded sources, so the draws come from a small generator seeded by the job id, which
+-- the seed of the run decides.
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local WorldTypes = require("../sim/WorldTypes")
-
--- Between two tries of a fresh read that the cache answered.
-local FRESH_RETRY_SECONDS = 0.1
 
 local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Services
     local stores: { [string]: ServiceTypes.DataStore } = {}
@@ -42,15 +33,8 @@ local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Serv
     end
 
     local function getFresh(name: string, key: string): (unknown, ServiceTypes.KeyInfo?)
-        local store = server.getDataStore(name)
-        while true do
-            local before = server.clock.clock()
-            local value, info = store:GetAsync(key)
-            if server.clock.clock() > before then
-                return value, info
-            end
-            server.sleep(FRESH_RETRY_SECONDS)
-        end
+        -- GetAsync with `UseCache = false`, which the fake models (design 12, point 3).
+        return server.getFresh(name, key)
     end
 
     return {
