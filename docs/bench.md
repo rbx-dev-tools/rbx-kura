@@ -528,7 +528,8 @@ The runner builds the same place as the conformance suite, now with `src` and `b
 it, saves it as a version of the test place, and starts **three Luau execution tasks at once** on
 that version: three real servers of one universe, on the same data stores. Each task runs
 `bench/cloud/task/realcore.luau`, which builds the ports with the core's own
-`createRobloxServices` and hands them to `runRole`. Everything else is plain Luau, the same files
+`createRobloxServices` and hands them to `runRole`, which plays the role in a thread of its own
+(see "First results of the core suite" for why). Everything else is plain Luau, the same files
 the simulation runs.
 
 - **No player is needed.** A role drives sessions by record id through the public API of the core
@@ -540,8 +541,8 @@ the simulation runs.
   which only joins `crashTakeover`, stays out when it finds the record already taken.
 - **The timings are the production ones.** The durations of the protocol are constants of
   `SessionFormat`, not parameters of an instance: 30 s of lease, 5 s of takeover margin, 10 s
-  between renewals. A whole run takes about 130 s with them, inside the 300 s of a task, so
-  nothing was shortened: what is measured is what a game gets.
+  between renewals. A whole run takes about 100 s with them (130 s in the simulation), inside the
+  300 s of a task, so nothing was shortened: what is measured is what a game gets.
 - **Failures are injected at the ports.** `createWire` wraps the ports the core is given and, key
   by key, cuts a server off (every call raises, nothing is sent), lets a write land and then
   raises, or holds a call back. The core runs unchanged behind it. This is how a real server plays
@@ -637,7 +638,67 @@ and three small stores that are deleted. Locally, with the key in the environmen
 
 ### First results of the core suite
 
-No run on the real service yet: the suite has passed on simulated servers only.
+**Run 1** (`gh-46504263721-1`): the five scenarios pass, the library reported no defect, three
+distinct servers, the three stores deleted. The run is marked failed for one reason, outside the
+protocol: task C ran until its timeout (below).
+
+| Scenario | Measure | Real run 1 | Bound |
+|---|---|---|---|
+| `handoff` | gap between the two owners, player and world | 1.2 s, 1.6 s | none |
+| `handoff` | load of the taker | 0.25 s, 0.32 s | no wait |
+| `releaseRequest` | gap between the two owners | 3.8 s | |
+| `releaseRequest` | load of the taker, from its first call | 11.4 s | 24 s |
+| `releaseRequest` | from the holder's exits closing to its release | 0.25 s | |
+| `erroredSave` | gap between the two owners, load of the taker | 3.4 s, 0.32 s | |
+| `leaseUnconfirmed` | exits closed after the adoption, until the confirming save | 4.75 s, 19 looks of 19 | 3 s held back |
+| `crashTakeover` | takeover by the first taker (B) | 35.6 s | 35 s at least |
+| `crashTakeover` | exits of the cut holder closed, after the cut | 8.4 s | before 35 s |
+| `crashTakeover` | load of the second taker (C), asked and handed over | 47.8 s | |
+| `crashTakeover` | stale save of the holder once reconnected | `NotOwned` | refused |
+| `taskEnd` | record left held when the task ended | released 0.4 s after the end | |
+
+What they show:
+
+- **The protocol holds on the real service, with the production timings.** The takeover came 0.6 s
+  after its bound of 35 s, on the taker's own clock; the cut holder closed its exits by itself 8.4
+  s after the cut, long before anyone could take the record; its seven saves while cut answered
+  `Unknown`, and the one after the wire came back was refused (`NotOwned`, `sessionLost`), so the
+  1000 stale coins never reached the key. No two owners, no epoch going down, no write by a
+  non-owner, in every snapshot.
+- **A release on request is quick**: the holder noticed the request at its next renewal, and its
+  release landed 0.25 s after its exits closed. The taker loaded in 11.4 s, under half its bound.
+- **A handoff costs one to two seconds** between the release of one server and the load of the
+  next, and a load of a free record a third of a second.
+- **A landed save whose call raised is recognised** (`erroredSave`), and the injected failure of
+  `leaseUnconfirmed` is the only `Failed` of the run: the spurious `Failed` the simulation showed
+  once (a cached read between two saves) did not happen.
+- **The end of a task shuts its server down.** The record A left held was released 0.4 s after the
+  last event of A, by the stamp of the service read against A's wall clock: the server ran
+  `BindToClose` as soon as the task ended, and the core released.
+
+The unknowns the suite was written to settle:
+
+- **Three tasks, three servers**: yes. The three digests differ.
+- **`JobId`**: real on all three (no made-up id), `IsStudio` false, and the place version is the
+  build.
+- **Store names with dots** (`rbxpd-ci.player.test.v1.r<run id>`): accepted. Every load, save and
+  read went through, and the three stores were listed and deleted.
+- **The queue**: the three tasks started within 0.7 s of each other by their wall clocks; A found
+  the mark of B at once and B found the mark of A at its first poll (2.3 s). The 90 s of the
+  barrier are far more than needed. A task reported its end 2 to 5 s after its last event,
+  including the 2 s between two polls of the runner.
+
+**Why task C ran until its timeout.** C ended its role at 72 s and its task was stopped at 292 s
+(`DEADLINE_EXCEEDED`). Its last call was `releaseAsync`, which waits on a gate of the core, and a
+gate wakes its waiters with `coroutine.resume` from the thread that opens it, here the lane of the
+session. The main thread of the task was then running inside that `coroutine.resume`: when it
+returned, its results went back to the lane's thread, not to the engine, which never learned that
+the script had ended. A and B ended on a read of the data stores, which the engine resumes, and
+their tasks completed. The fix is in the suite: `runRole` plays the role in a thread of its own,
+and the main thread only waits for it with `task.wait` (`runApart`, whose spec plays both cases).
+The same property of the gate touches a game in one place: `closeSessions` is the `BindToClose`
+callback, and it returns on the thread of the last session to end. Whether the engine then waits
+for the full 30 s is not known (design, section 16).
 
 ## Known limits
 
