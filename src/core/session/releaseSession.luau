@@ -3,11 +3,11 @@
 -- `RELEASE_GIVE_UP_SECONDS`, or within what a shutdown has left, is abandoned: the session ends,
 -- the lock stays in the key with the last saved state, and the lease ends by itself.
 --
--- Every wait and every call is cut to the time left, so a release in flight is over by the time
--- the shutdown stops waiting for it (E4).
+-- These two bounds are no safety rule, so they count on `os.clock` alone: a wall clock that
+-- steps must not cut a release short. Every wait and every call is cut to the time left, so a
+-- release in flight is over by the time the shutdown stops waiting for it (E4).
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
-local elapsedSince = require("../../libraries/elapsedSince")
 local endSession = require("./endSession")
 local nextBackoff = require("../../libraries/nextBackoff")
 local readStamp = require("../../libraries/readStamp")
@@ -19,10 +19,10 @@ local function releaseSession(context: SessionTypes.Context, session: SessionTyp
     local started = session.releaseStart or readStamp(clocks)
 
     local function left(): number
-        local seconds = SessionFormat.RELEASE_GIVE_UP_SECONDS - elapsedSince(started, clocks)
+        local seconds = SessionFormat.RELEASE_GIVE_UP_SECONDS - (clocks.clock() - started.clock)
         local closeStart = context.closeStart
         if closeStart ~= nil then
-            seconds = math.min(seconds, SessionFormat.CLOSE_BUDGET_SECONDS - elapsedSince(closeStart, clocks))
+            seconds = math.min(seconds, SessionFormat.CLOSE_BUDGET_SECONDS - (clocks.clock() - closeStart.clock))
         end
         return seconds
     end

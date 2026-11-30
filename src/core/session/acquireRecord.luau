@@ -14,7 +14,6 @@ local SessionTypes = require("./SessionTypes")
 local acquireTransform = require("./acquireTransform")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
-local elapsedSince = require("../../libraries/elapsedSince")
 local nextBackoff = require("../../libraries/nextBackoff")
 local prepareLoad = require("../slices/prepareLoad")
 local readFresh = require("./readFresh")
@@ -56,7 +55,7 @@ local function acquireRecord(
             return "Closing"
         elseif session.superseded or (cancelled ~= nil and cancelled()) then
             return "Cancelled"
-        elseif elapsedSince(started, clocks) >= SessionFormat.LOAD_TIMEOUT_SECONDS then
+        elseif clocks.clock() - started.clock >= SessionFormat.LOAD_TIMEOUT_SECONDS then
             return "Timeout"
         end
         local input: acquireTransform.Input = {
