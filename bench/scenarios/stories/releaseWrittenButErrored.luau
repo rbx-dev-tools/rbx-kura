@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "A player leaves; the write that releases the record lands, but the call raises. "
         .. "The player joins another server at once.",
     proves = { "P4", "E1" },
-    needsTransact = false,
+    needs = {},
+    lossless = true,
     run = function(stage)
         stage.server("A")
         stage.server("B")

@@ -33,6 +33,8 @@ export type Context = {
     budget: DataStoreTypes.ServerBudget,
     -- Counts the requests that left the server.
     sent: { count: number },
+    -- Called when the data store refuses a value: one it cannot keep, or one too large.
+    refused: (op: string, store: string, key: string) -> (),
     server: string,
 }
 
@@ -104,21 +106,28 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         end
     end
 
-    local function checkStorable(value: unknown)
+    local function checkStorable(op: string, key: string, value: unknown)
         if value == nil then
             error(DataStoreFormat.ERROR_CANNOT_STORE, 0)
         end
         local ok = pcall(stableEncode, value)
         if not ok then
+            context.refused(op, store, key)
             error(DataStoreFormat.ERROR_CANNOT_STORE, 0)
         end
     end
 
     -- Runs one backend write on the service. If the service refuses it, the refusal still has to
     -- travel back before the server sees it.
-    local function atService(half: number, operation: () -> DataStoreTypes.KeyInfo): DataStoreTypes.KeyInfo
+    local function atService(
+        op: string,
+        key: string,
+        half: number,
+        operation: () -> DataStoreTypes.KeyInfo
+    ): DataStoreTypes.KeyInfo
         local ok, result = pcall(operation)
         if not ok then
+            context.refused(op, store, key)
             scheduler.sleep(half, server)
             error(result, 0)
         end
@@ -157,7 +166,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         userIds: { number }?,
         options: DataStoreTypes.SetOptions?
     ): string
-        checkStorable(value)
+        checkStorable("SetAsync", key, value)
         checkKey(key)
         -- Serialised at the call: later changes to the caller's table do not reach the service.
         local sent = deepCopy(value)
@@ -166,7 +175,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         takeExperience("SetAsync", WRITE)
         local half = faults.sampleLatency() / 2
         travelOut("SetAsync", key, half)
-        local info = atService(half, function(): DataStoreTypes.KeyInfo
+        local info = atService("SetAsync", key, half, function(): DataStoreTypes.KeyInfo
             return backend.write(store, key, sent, userIds, server, "SetAsync", metadata)
         end)
         local writes = backend.writeCount(store, key)
@@ -211,7 +220,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
             if not ok or coroutine.status(thread) ~= "dead" or result == nil then
                 return nil, nil
             end
-            checkStorable(result)
+            checkStorable("UpdateAsync", key, result)
             -- The value is serialised when the transform returns: what the caller does to its
             -- tables while the request travels does not reach the service.
             local sent = deepCopy(result)
@@ -227,7 +236,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
             end
             atTheService, travelled = true, true
             if backend.writeCount(store, key) == writes then
-                local written = atService(half, function(): DataStoreTypes.KeyInfo
+                local written = atService("UpdateAsync", key, half, function(): DataStoreTypes.KeyInfo
                     return backend.write(store, key, sent, userIds, server, "UpdateAsync", metadata)
                 end)
                 local count = backend.writeCount(store, key)

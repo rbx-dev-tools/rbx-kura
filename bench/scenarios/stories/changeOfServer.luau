@@ -5,7 +5,8 @@ local scenario: ScenarioTypes.Scenario = {
     name = "changeOfServer",
     summary = "Players hop between three servers (teleports), arriving up to five seconds after they left.",
     proves = { "P4" },
-    needsTransact = false,
+    needs = {},
+    lossless = true,
     run = function(stage)
         local names = { "A", "B", "C" }
         for _, name in names do

@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "The same departure with working messages, but the wall clocks of the two servers "
         .. "are each off by up to 10 minutes, and their rates by up to 1 percent.",
     proves = { "P3" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         local random = stage.random
         stage.server("A", { clock = { offset = random.range(-600, 600), drift = random.range(-0.01, 0.01) } })

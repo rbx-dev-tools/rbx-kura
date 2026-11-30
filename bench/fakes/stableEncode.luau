@@ -5,7 +5,9 @@
 -- It throws on everything a real data store refuses or silently changes, so that a library cannot
 -- pass the bench with data it would lose in production: a number that is not finite, a function or
 -- other non-data value, a table that is neither a pure array nor a pure string-keyed dictionary
--- (mixed keys, an array with holes, non-string keys), and a table that contains itself.
+-- (mixed keys, an array with holes, non-string keys), a table that contains itself, and a string
+-- that is not valid UTF-8 (the real service answers "Data stores can only accept valid UTF-8
+-- characters").
 local asTable = require("./asTable")
 
 local write: (value: unknown, out: { string }, open: { [unknown]: boolean }) -> ()
@@ -21,6 +23,9 @@ local function writeTable(fields: { [unknown]: unknown }, out: { string }, open:
     for key in fields do
         count += 1
         if typeof(key) == "string" then
+            if utf8.len(key) == nil then
+                error("cannot store a key that is not valid UTF-8", 0)
+            end
             table.insert(names, key)
         elseif typeof(key) ~= "number" then
             error("cannot store a table indexed by a " .. typeof(key), 0)
@@ -66,6 +71,9 @@ function write(value: unknown, out: { string }, open: { [unknown]: boolean })
         end
         table.insert(out, string.format("%.17g", value))
     elseif typeof(value) == "string" then
+        if utf8.len(value) == nil then
+            error("cannot store a string that is not valid UTF-8", 0)
+        end
         table.insert(out, string.format("%q", value))
     elseif fields ~= nil then
         writeTable(fields, out, open)

@@ -13,6 +13,8 @@ local asTable = require("../fakes/asTable")
 local createTemplate = require("../game/createTemplate")
 local deepCopy = require("../fakes/deepCopy")
 local fs = require("@lune/fs")
+local gameOperations = require("../game/gameOperations")
+local inspectGameData = require("../game/inspectGameData")
 local luau = require("@lune/luau")
 local readGameData = require("../game/readGameData")
 
@@ -42,10 +44,14 @@ local function readStored(value: unknown): AdapterTypes.StoredProfile
     local active = if meta then asTable(meta.ActiveSession) else nil
     local holder = if active then active[2] else nil
     local epoch = if meta then meta.SessionLoadCount else nil
+    local inspection = inspectGameData(record.Data)
     return {
         data = readGameData(record.Data),
         holder = if typeof(holder) == "string" then holder else nil,
         epoch = if typeof(epoch) == "number" then epoch else nil,
+        migrations = inspection.migrations,
+        unknown = inspection.unknown,
+        corrupt = inspection.corrupt,
     }
 end
 
@@ -55,20 +61,26 @@ local function createProfileStoreAdapter(options: Options?): AdapterTypes.Adapte
     local bytecode = luau.compile(fs.readFile(SOURCE_PATH))
     local autoSavePeriod = if options then options.autoSavePeriod else nil
 
-    local function boot(server: WorldTypes.Server): AdapterTypes.Library
-        -- The library is untyped third-party code: the module, its store and its profiles are
-        -- `any`, and what comes out of them is narrowed before the bench uses it.
+    -- The library is untyped third-party code: the module, its store and its profiles are `any`,
+    -- and what comes out of them is narrowed before the bench uses it.
+    local function start(server: WorldTypes.Server): any
         local ProfileStore: any = server.loadModule(bytecode, "ProfileStore")
         if autoSavePeriod ~= nil then
             ProfileStore.SetConstant("AUTO_SAVE_PERIOD", autoSavePeriod)
         end
-        local store: any = ProfileStore.New(STORE, createTemplate())
+        return ProfileStore.New(STORE, createTemplate())
+    end
+
+    -- The library has no validation, no migration, no transfer and no audit: the build is the
+    -- game's business, and the test game does those by hand.
+    local function boot(server: WorldTypes.Server, _: AdapterTypes.BootOptions): AdapterTypes.Library
+        local store: any = start(server)
         local profiles: { [AdapterTypes.Session]: any } = {}
 
-        local function load(userId: number, hooks: AdapterTypes.SessionHooks): AdapterTypes.Session?
+        local function load(userId: number, hooks: AdapterTypes.SessionHooks): (AdapterTypes.Session?, string?)
             local profile: any = store:StartSessionAsync(tostring(userId), { Cancel = hooks.cancelled })
             if profile == nil then
-                return nil
+                return nil, nil
             end
             local releasing = false
             local lastContext: unknown, endingContext: unknown = nil, nil
@@ -112,7 +124,14 @@ local function createProfileStoreAdapter(options: Options?): AdapterTypes.Adapte
             end)
 
             local session: AdapterTypes.Session = {
-                data = profile.Data,
+                read = function(): GameTypes.GameData
+                    return profile.Data
+                end,
+                -- The profile's data is a plain table the game changes in place.
+                apply = function(name: string, args: GameTypes.OperationArgs): boolean
+                    local operation = gameOperations[name]
+                    return operation ~= nil and operation(profile.Data, args)
+                end,
                 isActive = function(): boolean
                     return profile:IsActive() == true
                 end,
@@ -135,20 +154,21 @@ local function createProfileStoreAdapter(options: Options?): AdapterTypes.Adapte
                 end,
             }
             profiles[session] = profile
-            return session
+            return session, nil
         end
 
         local function processReceipt(
             session: AdapterTypes.Session,
             purchaseId: string,
-            grant: (data: GameTypes.GameData) -> ()
+            operation: string,
+            args: GameTypes.OperationArgs
         ): GameTypes.ReceiptAnswer
             local profile: any = profiles[session]
             if profile == nil or profile:IsActive() ~= true then
                 return "NotProcessedYet"
             end
-            if session.data.purchases[purchaseId] == nil then
-                grant(session.data)
+            if session.read().purchases[purchaseId] == nil then
+                session.apply(operation, args)
             end
             local saved = readGameData(profile.LastSavedData)
             if saved ~= nil and saved.purchases[purchaseId] ~= nil then
@@ -162,7 +182,7 @@ local function createProfileStoreAdapter(options: Options?): AdapterTypes.Adapte
 
     return {
         name = if autoSavePeriod then `ProfileStore (auto-save {autoSavePeriod} s)` else "ProfileStore",
-        hasTransactions = false,
+        capabilities = { erasure = true },
         store = STORE,
         keyOf = function(userId: number): string
             return tostring(userId)
@@ -172,6 +192,22 @@ local function createProfileStoreAdapter(options: Options?): AdapterTypes.Adapte
         end,
         locksInKey = true,
         readStored = readStored,
+        tamper = function(value: unknown, change: (data: { [unknown]: unknown }) -> ()): unknown
+            local record = asTable(value)
+            local data = if record then asTable(record.Data) else nil
+            if data ~= nil then
+                change(data)
+            end
+            return value
+        end,
+        world = nil,
+        tools = {
+            -- `ProfileStore:RemoveAsync`, which the library documents for erasure requests.
+            erase = function(server: WorldTypes.Server, userId: number): boolean
+                local store: any = start(server)
+                return store:RemoveAsync(tostring(userId)) == true
+            end,
+        },
         boot = boot,
     }
 end

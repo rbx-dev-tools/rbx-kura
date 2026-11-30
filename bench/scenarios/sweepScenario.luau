@@ -5,6 +5,7 @@ local ScenarioTypes = require("./ScenarioTypes")
 local SweepTypes = require("./SweepTypes")
 local checkHistory = require("../invariants/checkHistory")
 local median = require("./median")
+local missingCapability = require("./missingCapability")
 local runScenario = require("./runScenario")
 
 local function sweepScenario(
@@ -17,8 +18,10 @@ local function sweepScenario(
         scenario = scenario.name,
         adapter = adapter.name,
         seeds = last - first + 1,
-        applicable = not scenario.needsTransact or adapter.hasTransactions,
+        applicable = missingCapability(scenario, adapter) == nil,
+        missing = missingCapability(scenario, adapter),
         violations = {},
+        rules = {},
         failingSeeds = {},
         examples = {},
         maxStaleSeconds = 0,
@@ -30,6 +33,7 @@ local function sweepScenario(
         itemsLost = 0,
         coinsDuplicated = 0,
         coinsDestroyed = 0,
+        coinsInTransit = 0,
         loads = 0,
         loadFailures = 0,
         kicks = 0,
@@ -64,6 +68,7 @@ local function sweepScenario(
                 table.insert(seeds, seed)
             end
             local rule = `{violation.id}: {violation.rule}`
+            summary.rules[rule] = (summary.rules[rule] or 0) + 1
             if summary.examples[rule] == nil then
                 summary.examples[rule] =
                     `seed {seed}, t={string.format("%.1f", violation.t)}, {violation.server or "-"}: {violation.detail}`
@@ -80,6 +85,7 @@ local function sweepScenario(
         summary.itemsLost += metrics.itemsLost
         summary.coinsDuplicated += metrics.coinsDuplicated
         summary.coinsDestroyed += metrics.coinsDestroyed
+        summary.coinsInTransit += metrics.coinsInTransit
         summary.loads += metrics.loads
         summary.loadFailures += metrics.loadFailures
         summary.kicks += metrics.kicks

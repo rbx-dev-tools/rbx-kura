@@ -5,7 +5,8 @@ local scenario: ScenarioTypes.Scenario = {
     name = "giftThenCrash",
     summary = "A gives coins to B, B leaves and is saved, then the server crashes before A is saved.",
     proves = { "T1" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         local a = stage.server("A")
         stage.server("B")

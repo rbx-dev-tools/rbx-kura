@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "Players buy products while the platform misses half the answers and one write in "
         .. "five raises after it landed; receipts are replayed on rejoin, also on another server.",
     proves = { "E2", "T5" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         local names = { "A", "B" }
         stage.server("A")

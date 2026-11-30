@@ -7,7 +7,8 @@
 -- `replay` runs one scenario for one seed, prints the violations and the measures, and writes the
 -- whole history to `bench-out/`. `sweep` runs the seeds 1 to <count> (20 by default) of every
 -- scenario, or of the one given, prints the summary and writes it to `bench-out/`. The adapters
--- are `profilestore` (the default), `profilestore-60` and `naive`. Exits with 1 on a breach.
+-- are `profilestore` (the default), `profilestore-60`, `naive`, `naive-transact` and
+-- `naive-modules`. Exits with 1 on a breach.
 local adapterFactories = require("../bench/adapters/adapterFactories")
 local checkHistory = require("../bench/invariants/checkHistory")
 local formatHistory = require("../bench/scenarios/formatHistory")
@@ -70,7 +71,7 @@ elseif command == "replay" then
     else
         local result = runScenario(scenarioNamed(positional[2]), factory(), seed)
         if not result.applicable then
-            stdio.write(`{result.scenario}: not applicable, {result.adapter.name} has no transaction across keys\n`)
+            stdio.write(`{result.scenario}: not applicable, {result.adapter.name} has no {result.missing or "?"}\n`)
             process.exit(0)
         end
         local report = checkHistory(result)

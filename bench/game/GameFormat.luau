@@ -21,6 +21,7 @@ return table.freeze({
     ACTIONS = table.freeze({
         table.freeze({ name = "earn", weight = 50 }),
         table.freeze({ name = "gift", weight = 12 }),
+        table.freeze({ name = "trade", weight = 4 }),
         table.freeze({ name = "drop", weight = 8 }),
         table.freeze({ name = "pickUp", weight = 10 }),
         table.freeze({ name = "depositItem", weight = 6 }),

@@ -7,9 +7,11 @@
 local AdapterTypes = require("../adapters/AdapterTypes")
 local ScenarioTypes = require("./ScenarioTypes")
 local SimFormat = require("../sim/SimFormat")
-local WorldTypes = require("../sim/WorldTypes")
 local createPlatform = require("../game/createPlatform")
+local createStage = require("./createStage")
 local createWorld = require("../sim/createWorld")
+local missingCapability = require("./missingCapability")
+local watchTakeovers = require("./watchTakeovers")
 
 -- A run that has not come to rest after this much virtual time is stuck.
 local LIMIT_SECONDS = 48 * 3600
@@ -24,49 +26,30 @@ local function runScenario(
     local scheduler = world.scheduler
     local finished = false
     local endedAt = 0
-
-    if scenario.needsTransact and not adapter.hasTransactions then
-        return {
-            scenario = scenario.name,
-            adapter = adapter,
-            seed = seed,
-            world = world,
-            applicable = false,
-            seconds = 0,
-            steps = 0,
-        }
+    local result: ScenarioTypes.RunResult = {
+        scenario = scenario.name,
+        adapter = adapter,
+        seed = seed,
+        world = world,
+        lossless = scenario.lossless,
+        applicable = false,
+        missing = missingCapability(scenario, adapter),
+        seconds = 0,
+        steps = 0,
+    }
+    if result.missing ~= nil then
+        return result
     end
 
-    local stage: ScenarioTypes.Stage = {
-        world = world,
-        platform = platform,
-        adapter = adapter,
-        random = world.scenarioRandom,
-        server = function(name: string, options: WorldTypes.ServerOptions?): WorldTypes.Server
-            local server = world.addServer(name, options)
-            platform.gameOf(name)
-            return server
-        end,
-        act = function(server: string, userId: number, action: string)
-            scheduler.spawn(server, platform.gameOf(server).act, userId, action)
-        end,
-        sleep = world.sleep,
-        waitServed = function(userId: number, server: string, timeout: number): boolean
-            local deadline = scheduler.now() + timeout
-            local game = platform.gameOf(server)
-            while not game.isServing(userId) and scheduler.now() < deadline do
-                world.sleep(0.25)
-            end
-            return game.isServing(userId)
-        end,
-    }
-
+    watchTakeovers(world, platform, adapter)
+    local stage = createStage(world, platform, adapter)
     scheduler.spawn(SimFormat.DIRECTOR_OWNER, function()
         world.history.record({ kind = "scenarioStart", detail = scenario.name })
         scenario.run(stage)
         world.history.record({ kind = "scenarioEnd" })
         for _, server in world.servers do
-            if server.status() == "frozen" then
+            -- The machine of the tools is not a game server: it just stops.
+            if server.status() == "frozen" or server.name == SimFormat.TOOLS_OWNER then
                 server.crash()
             end
         end
@@ -85,15 +68,10 @@ local function runScenario(
         error(`scenario {scenario.name}, seed {seed}: the run did not come to rest in {LIMIT_SECONDS} virtual seconds`)
     end
 
-    return {
-        scenario = scenario.name,
-        adapter = adapter,
-        seed = seed,
-        world = world,
-        applicable = true,
-        seconds = endedAt,
-        steps = scheduler.steps(),
-    }
+    result.applicable = true
+    result.seconds = endedAt
+    result.steps = scheduler.steps()
+    return result
 end
 
 return runScenario

@@ -49,6 +49,9 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
     local sent = { count = 0 }
     local context: createDataStore.Context = {
         sent = sent,
+        refused = function(op: string, store: string, key: string)
+            history.record({ kind = "storeRefused", server = name, store = store, key = key, id = op })
+        end,
         scheduler = scheduler,
         backend = parts.backend,
         faults = parts.faults,

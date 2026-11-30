@@ -1,0 +1,38 @@
+-- The named operations of the test game (requirement A4), by the name a session applies them
+-- with. A migration `<name>` is the operation `migration.<name>`.
+local GameTypes = require("./GameTypes")
+local addItem = require("./operations/addItem")
+local chestCoins = require("./operations/chestCoins")
+local chestItem = require("./operations/chestItem")
+local depositDebit = require("./operations/depositDebit")
+local earn = require("./operations/earn")
+local giftCredit = require("./operations/giftCredit")
+local giftDebit = require("./operations/giftDebit")
+local grantPurchase = require("./operations/grantPurchase")
+local leak = require("./operations/leak")
+local migrateFailing = require("./operations/migrateFailing")
+local migrateStamp = require("./operations/migrateStamp")
+local mint = require("./operations/mint")
+local refundPurchase = require("./operations/refundPurchase")
+local takeItem = require("./operations/takeItem")
+local writeNote = require("./operations/writeNote")
+
+local gameOperations: { [string]: GameTypes.Operation } = {
+    earn = earn,
+    leak = leak,
+    mint = mint,
+    giftDebit = giftDebit,
+    giftCredit = giftCredit,
+    takeItem = takeItem,
+    addItem = addItem,
+    depositDebit = depositDebit,
+    chestCoins = chestCoins,
+    chestItem = chestItem,
+    grantPurchase = grantPurchase,
+    refundPurchase = refundPurchase,
+    writeNote = writeNote,
+    ["migration.stamp"] = migrateStamp,
+    ["migration.failing"] = migrateFailing,
+}
+
+return gameOperations

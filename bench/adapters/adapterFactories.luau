@@ -15,11 +15,15 @@ local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
     end,
     -- The deliberately broken module that proves the invariants bite.
     naive = function(): AdapterTypes.Adapter
-        return createNaiveAdapter(false)
+        return createNaiveAdapter("plain")
     end,
     -- The same, with its two-write "transaction" offered as a transaction across keys.
     ["naive-transact"] = function(): AdapterTypes.Adapter
-        return createNaiveAdapter(true)
+        return createNaiveAdapter("transact")
+    end,
+    -- The same again, with naive transfers, audit and tools, for the scenarios of the modules.
+    ["naive-modules"] = function(): AdapterTypes.Adapter
+        return createNaiveAdapter("modules")
     end,
 }
 

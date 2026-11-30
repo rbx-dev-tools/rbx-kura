@@ -4,6 +4,17 @@ local GameTypes = require("../game/GameTypes")
 local SimTypes = require("../sim/SimTypes")
 local WorldTypes = require("../sim/WorldTypes")
 
+-- The tools of the library, run from a machine that is not a game server. Each call yields until
+-- the tool is done, records it in the history and returns whether it did what was asked. A
+-- scenario only calls the ones whose capability it lists in `needs`.
+export type StageTools = {
+    erase: (userId: number) -> boolean,
+    refund: (userId: number, purchaseId: string) -> boolean,
+    setSwitch: (channel: string, on: boolean) -> boolean,
+    isolate: (userId: number, on: boolean) -> boolean,
+    sweep: () -> boolean,
+}
+
 -- What a scenario script works with. It runs as the director thread of the world.
 export type Stage = {
     world: WorldTypes.World,
@@ -11,15 +22,21 @@ export type Stage = {
     adapter: AdapterTypes.Adapter,
     -- The scenario's own random source.
     random: SimTypes.Prng,
-    -- Starts a server and its game.
-    server: (name: string, options: WorldTypes.ServerOptions?) -> WorldTypes.Server,
+    -- Starts a server and its game, on the given build or on the default one.
+    server: (name: string, options: WorldTypes.ServerOptions?, build: GameTypes.Build?) -> WorldTypes.Server,
     -- Makes a player act now, on a thread of the server.
-    act: (server: string, userId: number, action: string) -> (),
+    act: (server: string, userId: number, action: string, args: GameTypes.ActionArgs?) -> (),
+    -- Runs `fn` in one thread of the server and waits for it to end: for what a server does in a row.
+    onServer: (server: string, fn: () -> ()) -> (),
     -- Lets true seconds pass.
     sleep: (seconds: number) -> (),
     -- Waits until the game of `server` serves the player, or until `timeout` seconds passed.
     -- Returns whether it does.
     waitServed: (userId: number, server: string, timeout: number) -> boolean,
+    tools: StageTools,
+    -- Changes the stored player data of a record nobody holds, as a tool or a build the scenario
+    -- does not run would leave it. Yields until the write is done.
+    tamper: (userId: number, change: (data: { [unknown]: unknown }) -> ()) -> (),
 }
 
 export type Scenario = {
@@ -28,8 +45,11 @@ export type Scenario = {
     summary: string,
     -- Requirement ids the scenario is there for.
     proves: { string },
-    -- True when the scenario only makes sense for a library with transactions across keys.
-    needsTransact: boolean,
+    -- The capabilities of `AdapterTypes.Adapter.capabilities` the scenario cannot run without.
+    needs: { string },
+    -- True when nothing in the story may cost a player progress: any progress lost is a breach of
+    -- P4 (a player who changes server finds everything).
+    lossless: boolean,
     run: (stage: Stage) -> (),
 }
 
@@ -38,8 +58,11 @@ export type RunResult = {
     adapter: AdapterTypes.Adapter,
     seed: number,
     world: WorldTypes.World,
+    lossless: boolean,
     -- False when the adapter lacks a capability the scenario needs: nothing was run.
     applicable: boolean,
+    -- The first capability that is missing, when not applicable.
+    missing: string?,
     -- Virtual seconds the run covered and scheduler steps it took.
     seconds: number,
     steps: number,
