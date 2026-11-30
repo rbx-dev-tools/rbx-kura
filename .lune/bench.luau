@@ -3,15 +3,19 @@
 --   lune run bench -- list
 --   lune run bench -- replay <scenario> <seed> [--adapter <name>]
 --   lune run bench -- sweep [--seeds <count>] [--adapter <name>] [--scenario <name>] [--cache off]
+--   lune run bench -- fingerprint [--seeds <count>] [--adapter <name>] [--scenario <name>]
 --
 -- `replay` runs one scenario for one seed, prints the violations and the measures, and writes the
 -- whole history to `bench-out/`. `sweep` runs the seeds 1 to <count> (20 by default) of every
 -- scenario, or of the one given, prints the summary and writes it to `bench-out/`. The adapters
 -- are `profilestore` (the default), `profilestore-60`, `naive`, `naive-transact` and
 -- `naive-modules`. `--cache off` runs without the read cache of the servers, to tell what the cache
--- changes; its files are named `-nocache`. Exits with 1 on a breach.
+-- changes; its files are named `-nocache`. Exits with 1 on a breach. `fingerprint` takes the same
+-- options as `sweep` and prints, for each run, the digests of its history and of its report
+-- (`bench/sweep/fingerprintRun`), to tell that a change kept every run as it was.
 local adapterFactories = require("../bench/adapters/adapterFactories")
 local checkHistory = require("../bench/invariants/checkHistory")
+local fingerprintRun = require("../bench/sweep/fingerprintRun")
 local formatHistory = require("../bench/scenarios/formatHistory")
 local formatSweep = require("../bench/scenarios/formatSweep")
 local fs = require("@lune/fs")
@@ -132,6 +136,20 @@ elseif command == "sweep" then
     fs.writeFile(path, text)
     stdio.write(`\n{text}\nwritten to {path}\n`)
     process.exit(if breached then 1 else 0)
+elseif command == "fingerprint" then
+    -- One line per run: scenario, seed, then the digests of its history and of its report.
+    local seeds = tonumber(options.seeds or "20") or 20
+    local adapter = factory()
+    for _, scenario in scenarios do
+        if options.scenario == nil or options.scenario == scenario.name then
+            for seed = 1, seeds do
+                local result = runScenario(scenario, adapter, seed, { cacheOff = cacheOff })
+                if result.applicable then
+                    stdio.write(`{scenario.name} {seed} {fingerprintRun(result, checkHistory(result))}\n`)
+                end
+            end
+        end
+    end
 else
-    fail("usage: lune run bench -- list | replay <scenario> <seed> | sweep [--seeds <count>] [--scenario <name>]")
+    fail("usage: lune run bench -- list | replay <scenario> <seed> | sweep | fingerprint [--seeds <count>]")
 end
