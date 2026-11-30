@@ -108,6 +108,7 @@ local function send(
     outbox[key] = entry
     host.setZone(session, InboxFormat.ZONE_SENT, sent)
     host.setZone(session, InboxFormat.ZONE_OUTBOX, outbox)
+    host.log("transfer", session, { outcome = "Sent", operation = transfer.name, counterpart = to })
 
     local control = createPending(`{from}>{key}`, state.raise)
     local source = sourceOf(state, session)

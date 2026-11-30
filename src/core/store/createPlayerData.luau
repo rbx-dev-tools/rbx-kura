@@ -71,6 +71,7 @@ local function createPlayerData(
         mode = settings.mode,
         environment = environment,
         settings = settings,
+        debug = settings.debug,
         transforms = modeTransforms(settings.mode),
         freshReadBeforeWrite = settings.freshReadBeforeWrite,
         freezeValues = settings.freezeValues,
@@ -245,6 +246,9 @@ local function createPlayerData(
                     table.remove(context.allowHooks, index)
                 end
             end
+        end,
+        setDebug = function(on: boolean)
+            context.debug = on
         end,
         signals = context.signals,
         nameOf = function(id: Id)

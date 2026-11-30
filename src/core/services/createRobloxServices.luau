@@ -148,6 +148,14 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
                     count(name, amount)
                 end
             end,
+            -- One line per event, which `LogService.MessageOut` sees (X7).
+            log = function(event: ServiceTypes.LogEvent)
+                if event.level == "warn" or event.level == "error" then
+                    warn(event.message)
+                else
+                    print(event.message)
+                end
+            end,
         },
         players = players,
     }

@@ -8,10 +8,12 @@
 local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordFormat = require("../record/RecordFormat")
+local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local applyNamed = require("./applyNamed")
 local exitRefusal = require("../session/exitRefusal")
 local locateRecord = require("../naming/locateRecord")
+local logStep = require("../report/logStep")
 local recordName = require("../naming/recordName")
 local safeRun = require("../../libraries/safeRun")
 
@@ -158,6 +160,11 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         end,
         closing = function(): boolean
             return context.closing
+        end,
+        log = function(step: ServiceTypes.LogStep, handle: Handle?, fields: ServiceTypes.LogFields)
+            if context.debug then
+                logStep(context, step, if handle ~= nil then sessionBy(handle) else nil, fields)
+            end
         end,
     }
 end

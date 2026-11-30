@@ -85,6 +85,8 @@ export type Session = {
     cancelExitsTimer: (() -> ())?,
     -- The timer of the next periodic save or retry.
     cancelSaveTimer: (() -> ())?,
+    -- The next save was started by the timer: a renewal, for the log (X7).
+    renewing: boolean,
     -- Opens when the session ends, with how: "lost", "Saved", "Requested", "NotOwned",
     -- "Unknown", or the reason a load stopped.
     ended: LibraryTypes.Gate<string>,
@@ -124,6 +126,8 @@ export type Context = {
     mode: ControlTypes.Mode,
     environment: ControlTypes.Environment,
     settings: ControlTypes.Settings,
+    -- Whether the `debug` events of the protocol are emitted (X7): the option, then switched live.
+    debug: boolean,
     transforms: Transforms,
     freshReadBeforeWrite: boolean,
     freezeValues: boolean,

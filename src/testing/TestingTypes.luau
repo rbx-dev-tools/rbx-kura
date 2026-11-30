@@ -38,6 +38,8 @@ export type MemoryWorld = {
     warnings: { string },
     failures: { string },
     counts: { [string]: number },
+    -- The events every server logged (X7), in order.
+    logs: { ServiceTypes.LogEvent },
 }
 
 -- Clocks, tasks and a report with a manual time, for the specs of the modules (`createManualPorts`).

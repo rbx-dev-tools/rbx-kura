@@ -7,6 +7,7 @@
 -- read, because the transform may have been given a cached value (design 6.5): when the fresh
 -- read disagrees, nothing was written and the save counts as failed, to be tried again.
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local announceExits = require("./announceExits")
@@ -17,6 +18,7 @@ local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
 local endSession = require("./endSession")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local logStep = require("../report/logStep")
 local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
 local readFresh = require("./readFresh")
@@ -174,6 +176,18 @@ local function saveSession(
         )
         session.due = { from = readStamp(clocks), after = after }
     end
+    if context.debug then
+        local renewal = session.renewing
+        local step: ServiceTypes.LogStep = if release then "release" elseif renewal then "renew" else "save"
+        logStep(context, step, session, {
+            outcome = outcome,
+            durations = { call = clocks.clock() - sentAt.clock },
+        })
+        if outcome == "Saved" and seen ~= nil and seen.requested then
+            logStep(context, "releaseRequest", session, { outcome = "Received" })
+        end
+    end
+    session.renewing = false
     context.signals.saved.fire(session.id, outcome, revision)
 
     -- The plug-ins hear of every write that ended, with the zones its last transform saw. When

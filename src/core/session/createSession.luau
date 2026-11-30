@@ -48,6 +48,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         exitsAnnounced = false,
         cancelExitsTimer = nil,
         cancelSaveTimer = nil,
+        renewing = false,
         ended = createEndGate(context.raise),
         endOutcome = "NotOwned",
         cleanups = {},

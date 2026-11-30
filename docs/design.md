@@ -2447,6 +2447,22 @@ A module, `playerText`, since filtering yields:
 - **Shadow mode** in production: an adapter that mirrors each write of the game's old system into
   the library's own stores, a comparison job that reads both and reports differences by slice and
   player, then a switch (X1) that moves the truth a share of players at a time.
+- **Structured logging** (X7, as built). The report port has an optional `log(event)`: a
+  `LogEvent` with a `level` (`debug`, `info`, `warn`, `error`), a `step` (`acquire`, `takeover`,
+  `releaseRequest`, `renew`, `save`, `release`, `freeze`, `transfer`, `transaction`), the fields
+  of the session (`record`, `user`, `session`, `epoch`) and of the step (`outcome`, `operation`,
+  `counterpart`, `durations`), and the one-line `message` `formatLog` builds from them. `logStep`
+  emits the `debug` event of a step while `context.debug` is on: the option `debug` at creation,
+  then `playerData.setDebug(on)` live, which a game wires to a switch, ConfigService or an admin
+  command. Callers that would build costly fields ask `context.debug` first, so nothing is
+  allocated while it is off. The load logs `acquire` (or `takeover` when it took a holder that
+  stopped, `releaseRequest` when it asked), every write 2 logs `renew` (started by the timer),
+  `save` or `release` with the duration of the call, a save that finds a request logs
+  `releaseRequest`, and `announceExits` logs `freeze` when the exits close or open. Modules log
+  through `host.log(step, session, fields)`: the inbox logs a transfer sent, credited or parked;
+  transactions will log their phases the same way. The Roblox sink prints one line per event
+  (`warn` for the two upper levels), which `LogService.MessageOut` sees; the memory world keeps
+  the events in `world.logs`; a game puts its own function in `services.report.log`.
 
 ## 27. Work for version 7
 

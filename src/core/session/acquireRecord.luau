@@ -14,6 +14,7 @@ local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
+local logStep = require("../report/logStep")
 local nextBackoff = require("../../libraries/nextBackoff")
 local prepareLoad = require("../slices/prepareLoad")
 local readFresh = require("./readFresh")
@@ -106,6 +107,9 @@ local function acquireRecord(
                 continue
             end
             seen = saw
+            if committed and saw.outcome == "Waiting" then
+                logStep(context, "releaseRequest", session, { outcome = "Sent" })
+            end
         end
 
         local prepared = seen.prepared
@@ -113,6 +117,7 @@ local function acquireRecord(
             if seen.detail ~= nil then
                 services.report.warn(`the load of {session.name.key} is refused ({seen.reason}): {seen.detail}`)
             end
+            logStep(context, "acquire", session, { outcome = seen.reason or "Corrupt" })
             return seen.reason or "Corrupt"
         elseif seen.outcome == "Acquired" and prepared ~= nil then
             session.epoch = seen.epoch
@@ -128,6 +133,12 @@ local function acquireRecord(
             -- An adopted record earns its lease with a save at once; an unlocked one has none to earn.
             local earned = committed or context.mode == "unlocked"
             session.due = { from = sentAt, after = if earned then SessionFormat.RENEW_PERIOD_SECONDS else 0 }
+            if context.debug then
+                logStep(context, if input.due and committed then "takeover" else "acquire", session, {
+                    outcome = if seen.adopted then "Adopted" elseif committed then "Acquired" else "Read",
+                    durations = { load = clocks.clock() - started.clock },
+                })
+            end
             return nil
         end
         local holder = seen.holder

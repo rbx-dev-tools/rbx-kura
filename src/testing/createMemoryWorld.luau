@@ -28,6 +28,7 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
     local closers: { [string]: { () -> () } } = {}
     local outage = false
     local warnings: { string }, failures: { string } = {}, {}
+    local logs: { ServiceTypes.LogEvent } = {}
     local counts: { [string]: number } = {}
 
     local function start(fn: () -> ())
@@ -184,6 +185,9 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
                 count = function(name: string, amount: number)
                     counts[name] = (counts[name] or 0) + amount
                 end,
+                log = function(event: ServiceTypes.LogEvent)
+                    table.insert(logs, event)
+                end,
             },
         }
     end
@@ -249,6 +253,7 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
         warnings = warnings,
         failures = failures,
         counts = counts,
+        logs = logs,
     }
 end
 

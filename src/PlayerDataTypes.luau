@@ -232,6 +232,9 @@ export type PlayerData = {
     -- Asks `hook` before every operation and every plain update; the first reason refuses it and
     -- nothing changes. What it returns removes the hook. `signals.applied` is the hook after.
     allow: (hook: AllowHook) -> Cleanup,
+    -- Switches the `debug` events of every protocol step on or off on this server, live (X7): from
+    -- a switch, ConfigService or an admin command. Starts as the option `debug`.
+    setDebug: (on: boolean) -> (),
     signals: PlayerDataSignals,
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,
@@ -327,6 +330,9 @@ export type Host = {
     allow: (session: Session, channel: string) -> Reason?,
     -- True once the shutdown began.
     closing: () -> boolean,
+    -- Emits the `debug` event of a step a module takes (a transfer, a transaction phase) about a
+    -- session, while the game has `debug` on (X7). Costs nothing while it is off.
+    log: (step: ServiceTypes.LogStep, session: Session?, fields: ServiceTypes.LogFields) -> (),
 }
 
 return nil
