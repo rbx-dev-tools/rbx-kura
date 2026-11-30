@@ -1580,6 +1580,12 @@ load. `createPlayerDataAdapter` maps them as follows:
 | `tools` | `tools/erase`, the support order of a refund, the switches store, the tester override, `tools/sweepOutbox` and `tools/sweepTransactions` |
 | `world` | the store of the world records and `readRecord` on them |
 
+Mapped so far: `read`, `apply`, the reason of a refused load, and of the `boot` options the
+migrations and the validation of the build, so the capabilities are `{ schema = true }`. Still to
+map, with the modules: `processReceipt` through `receipts.process` (the adapter follows its pattern
+by hand until then), `send`, `transact`, `audit`, `tools`, `world`, `inTransit` and `pending` in
+`readStored`, and `build.dataVersion` into the naming context.
+
 ## 13. Failure analysis
 
 For each step: what a crash, a freeze, an unknown outcome or an outage leaves behind, and why that

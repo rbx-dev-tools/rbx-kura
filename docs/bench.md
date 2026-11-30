@@ -256,26 +256,25 @@ Adapters today:
   into the target's key and tried again when the call raises), an audit, and tools that write a
   key with no regard for its holder while the servers never read the switches or the tester
   list. Its only purpose is to show that the invariants of the modules bite.
-
 - `createPlayerDataAdapter` (`--adapter playerdata`): the core of this repository, session mode,
-  through its public API. The test game still changes `session.data` in place, so the adapter
-  hands that table to each save through the library's `beforeSave` hook, and `isActive` is the
-  library's `exitsOpen`. It has no transaction and no transfer yet, so the gifts and the chest
-  deposits of the test game are still two changes made by hand. The read without the cache that
-  the core polls with is emulated in `createBenchServices`, by reading again until the answer
-  took time, until the fake has one.
+  through its public API; `docs/design.md`, section 12, says how each member maps. The game reads
+  through the library's `read` and acts through `apply`: each operation of `gameOperations` is
+  declared as an operation of the core, run on a copy the core adopts. A `beforeSave` collector
+  that changes nothing notes the value each save takes, and `isActive` is the library's
+  `exitsOpen`. The slice carries the validation and the migrations of the build, so its one
+  capability is `schema`; the read without the cache is the fake's own (`server.getFresh`). It has
+  no transaction, no transfer, no audit and no tool yet, so the gifts and the chest deposits of
+  the test game are still two changes made by hand, and the scenarios that need a module are not
+  applicable to it.
 
-That third adapter is the place where the interface grows named operations.
-
-**Pending that adapter**, the receipt scenarios (`receiptReplay`, `receiptGrantImpossible`,
-`shutdownDuringPurchase`) run against the two adapters above only: `processReceipt` of the third
-one will be `receipts.process` of `src/modules/receipts`. Until then the module is held to the
-same two rules, T5 and E2, by seeded stories in its specs (`runReceiptStory`): two servers over
-one store, answers the platform misses, saves that fail or land and raise, changes of server
-with and without a last save, and shutdowns. They prove the module against a stand-in for the
-core, not the core.
-Our own library will be a third adapter, `createPlayerDataAdapter`; `docs/design.md`, section 12,
-says how each member maps.
+**Pending the modules in that adapter**, the receipt scenarios (`receiptReplay`,
+`receiptGrantImpossible`, `shutdownDuringPurchase`) run on it with the pattern the design gives the
+receipts module (the grant in memory, `PurchaseGranted` once a save that holds it is `Saved`),
+written in the adapter: its `processReceipt` will be `receipts.process` of `src/modules/receipts`.
+Until then the module is held to the same two rules, T5 and E2, by seeded stories in its specs
+(`runReceiptStory`): two servers over one store, answers the platform misses, saves that fail or
+land and raise, changes of server with and without a last save, and shutdowns. They prove the
+module against a stand-in for the core, not the core.
 
 ## The test game
 
