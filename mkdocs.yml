@@ -132,3 +132,4 @@ nav:
       - The bench: bench.md
       - Baseline, ProfileStore: bench-baseline.md
       - Transfers, proof: transfers.md
+      - Transactions, proof: transactions.md
