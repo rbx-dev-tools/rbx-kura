@@ -5,11 +5,13 @@
 -- refused first, as "NewerData" (S3). Then, for each declared slice in order: decode, run the
 -- migrations the record does not list, fill from the default, validate. One failed migration
 -- refuses the load with "MigrationFailed" (S2); a slice that does not decode or validate refuses
--- it with "Corrupt" (I4). A slice is never reset to its default. Slices this build does not
--- declare are not looked at, nor are the migrations the record lists for them.
+-- it with "Corrupt" (I4), as does one whose live value would hold a buffer (checkSlice). A slice is
+-- never reset to its default. Slices this build does not declare are not looked at, nor are the
+-- migrations the record lists for them.
 local RecordTypes = require("../record/RecordTypes")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
+local containsBuffer = require("../../libraries/containsBuffer")
 local deepCopy = require("../../libraries/deepCopy")
 local fillFromDefault = require("./fillFromDefault")
 local runMigrations = require("./runMigrations")
@@ -77,6 +79,11 @@ local function prepareLoad(
             local ran_ok, valid = pcall(entry.validate, value)
             if not ran_ok or valid ~= true then
                 return refuse("Corrupt", `slice "{key}" does not pass its validator`)
+            end
+            if containsBuffer(value) then
+                -- A live value holds no buffer (checkSlice): a migration of the game turns one into
+                -- what the slice holds now, such as a string for codecs.bytes.
+                return refuse("Corrupt", `slice "{key}" holds a buffer in its live value`)
             end
             data[key] = value
             table.move(names, 1, #names, #ran + 1, ran)

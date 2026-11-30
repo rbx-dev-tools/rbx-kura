@@ -87,4 +87,36 @@ return function(spec: SpecTypes.Spec)
         local kept = asTable(stored.data.coins)
         expect.equal(if kept then kept.balance else nil, "many")
     end)
+
+    spec.test("a stored buffer that would reach a live value refuses the load, unless migrated", function(expect)
+        local function anything(_: unknown): boolean
+            return true
+        end
+        local slices: SliceTypes.Registry = { slices = {}, order = {} }
+        declareSlice(slices, { key = "blob", default = { data = "" }, validate = anything })
+        local stored = recordWith({ blob = { data = buffer.fromstring("\0\255") } }, {})
+        local prepared = prepareLoad(slices, stored, false)
+        expect.equal(prepared.ok, false)
+        expect.equal(prepared.reason, "Corrupt")
+
+        local migrated: SliceTypes.Registry = { slices = {}, order = {} }
+        declareSlice(migrated, {
+            key = "blob",
+            default = { data = "" },
+            validate = anything,
+            migrations = {
+                {
+                    name = "bytes-in-a-string",
+                    up = function(old: unknown): unknown
+                        local fields = asTable(old)
+                        local data = if fields then fields.data else nil
+                        return { data = if type(data) == "buffer" then buffer.tostring(data) else data }
+                    end,
+                },
+            },
+        })
+        local fixed = prepareLoad(migrated, stored, false)
+        expect.equal(fixed.ok, true)
+        expect.equal(fixed.data.blob, { data = "\0\255" })
+    end)
 end

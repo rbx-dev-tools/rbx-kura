@@ -18,9 +18,11 @@
 -- Stored forms: Vector2 `{ x, y }`, Vector3 `{ x, y, z }`, CFrame `{ x, y, z }` or its twelve
 -- components, Color3 `{ r, g, b }`, UDim `{ scale, offset }`, UDim2 the four numbers, NumberRange
 -- `{ min, max }`, BrickColor its number, DateTime its Unix time in milliseconds, an enum item its
--- name. Every decoder raises on a malformed stored value, which refuses the load as `Corrupt`.
+-- name, a string of bytes (`codecs.bytes`) a buffer. Every decoder raises on a malformed stored
+-- value, which refuses the load as `Corrupt`.
 local arrayCodec = require("./arrayCodec")
 local brickColorCodec = require("./brickColorCodec")
+local bytesCodec = require("./bytesCodec")
 local cframeCodec = require("./cframeCodec")
 local color3Codec = require("./color3Codec")
 local compactCodec = require("./compact/compactCodec")
@@ -46,6 +48,8 @@ return table.freeze({
     dateTime = dateTimeCodec,
     numberRange = numberRangeCodec,
     brickColor = brickColorCodec,
+    -- Binary data: a string in the live value, a buffer in the stored one.
+    bytes = bytesCodec,
     record = recordCodec,
     array = arrayCodec,
     map = mapCodec,
