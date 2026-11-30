@@ -1,18 +1,18 @@
--- The observable state of a transfer (requirement A6): pending, then settled once as done, failed
+-- The observable state of something that crosses a key (requirement A6), a transfer or a
+-- transaction, for the module that makes it: pending, then settled once as done, failed
 -- or unresolved, with its result. A thread that awaits it is resumed when it settles; an error in
 -- a listener or in a resumed thread goes to `raise`.
-local InboxTypes = require("./InboxTypes")
-local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
-local attempt = require("../../libraries/attempt")
-local createGate = require("../../libraries/createGate")
+local LibraryTypes = require("./LibraryTypes")
+local PlayerDataTypes = require("../PlayerDataTypes")
+local attempt = require("./attempt")
+local createGate = require("./createGate")
 
 type Result = PlayerDataTypes.Result<nil>
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
 local createFlag: (raise: (message: string) -> ()) -> LibraryTypes.Gate<boolean> = createGate
 
-local function createPending(id: string, raise: (message: string) -> ()): InboxTypes.PendingControl<nil>
+local function createPending(id: string, raise: (message: string) -> ()): PlayerDataTypes.PendingControl<nil>
     local arrived = createFlag(raise)
     local status: PlayerDataTypes.PendingStatus = "pending"
     local held: Result? = nil

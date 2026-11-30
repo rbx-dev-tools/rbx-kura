@@ -1,6 +1,6 @@
-local PlayerDataTypes = require("../../PlayerDataTypes")
-local SpecTypes = require("../../../bench/spec/SpecTypes")
-local attempt = require("../../libraries/attempt")
+local PlayerDataTypes = require("../PlayerDataTypes")
+local SpecTypes = require("../../bench/spec/SpecTypes")
+local attempt = require("./attempt")
 local createPending = require("./createPending")
 local refusedPending = require("./refusedPending")
 
