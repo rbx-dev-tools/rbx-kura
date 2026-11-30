@@ -1,4 +1,5 @@
 -- Types of a sweep: one scenario run over many seeds, and what is kept of it.
+local InvariantTypes = require("../invariants/InvariantTypes")
 
 export type ScenarioSummary = {
     scenario: string,
@@ -44,6 +45,30 @@ export type ScenarioSummary = {
     -- Virtual seconds simulated and scheduler steps taken, over all seeds.
     virtualSeconds: number,
     steps: number,
+}
+
+-- What one seed of one scenario gives the summary: the verdicts and measures of its run, and its
+-- length. The summary of a sweep folds these in the order of the seeds, whichever process ran
+-- them, so a sweep split over workers writes the same report as one run in a single process.
+export type SeedOutcome = {
+    scenario: string,
+    seed: number,
+    violations: { InvariantTypes.Violation },
+    metrics: InvariantTypes.Metrics,
+    -- Virtual seconds until rest, and scheduler steps.
+    seconds: number,
+    steps: number,
+    -- Real seconds the run and its checks took on the host: for progress lines, never in a report.
+    hostSeconds: number,
+}
+
+-- A run that ended in an error instead of a report: a thread of the bench threw outside the
+-- world, the run did not come to rest, it passed its limits, or its worker died or was killed.
+-- It is in no summary, and it fails the sweep.
+export type RunFailure = {
+    scenario: string,
+    seed: number,
+    message: string,
 }
 
 return nil
