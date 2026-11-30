@@ -1,7 +1,7 @@
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local StandinFormat = require("../../../bench/standin/StandinFormat")
 local TradeFormat = require("../../../bench/transactions/TradeFormat")
 local TransactionFormat = require("./TransactionFormat")
+local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local atWrite = require("../../../bench/transactions/atWrite")
 local balance = require("../../../bench/transactions/heldCoins")
 local decision = require("../../../bench/transactions/storedDecision")
@@ -10,7 +10,7 @@ local runOnTradeStage = require("../../../bench/transactions/runOnTradeStage")
 local start = require("../../../bench/transactions/startPair")
 local stored = require("../../../bench/transactions/storedPlayer")
 
-local PLAYERS, DECISIONS = StandinFormat.PLAYER_STORE, TradeFormat.DECISION_STORE
+local PLAYERS, DECISIONS = TransferFormat.PLAYER_STORE, TradeFormat.DECISION_STORE
 local SELLER, BUYER = 1001, 1002
 
 return function(spec: SpecTypes.Spec)
@@ -212,7 +212,7 @@ return function(spec: SpecTypes.Spec)
                     count = 1,
                 })
                 a.server.spawn(function()
-                    a.base.standin.save(session)
+                    a.base.core.save(session)
                 end)
             end)
             local trade = stage.trade(a, SELLER, BUYER, item, 30)
@@ -241,12 +241,12 @@ return function(spec: SpecTypes.Spec)
             stage.leave(a, BUYER)
             stage.sleep(25)
             -- A shutdown has nothing to wait for any more.
-            local plugin = a.plugin
-            assert(plugin ~= nil, "no plug-in")
+            local beforeClose = a.plugin and a.plugin.beforeClose
+            assert(beforeClose ~= nil, "no plug-in")
             local taken: number? = nil
             local before = stage.world.scheduler.now()
             a.server.spawn(function()
-                plugin.beforeClose()
+                beforeClose()
                 taken = stage.world.scheduler.now() - before
             end)
             stage.sleep(6)

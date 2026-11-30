@@ -12,7 +12,7 @@ local function resolveParticipant(
     hold: TransactionTypes.Hold,
     decision: TransactionTypes.DecisionState
 )
-    if hold.found ~= nil or not isServing(state, hold.session) then
+    if hold.phase == "resolved" or not isServing(state, hold.session) then
         return
     end
     if resolveInMemory(state, hold, decision) then

@@ -5,8 +5,8 @@ local DECISION_RETRY_SECONDS: { number } = { 0.5, 1, 2, 4 }
 table.freeze(DECISION_RETRY_SECONDS)
 
 -- Refusals of the steps of a committed transaction that pass by themselves: the lease reopens
--- with the next saved write, the session ends. Any other refusal is a defect of the game: the
--- transaction stays stored and reserved, and is counted.
+-- with the next saved write, the session ends. Any other refusal is a defect (this build cannot
+-- run a step it stored): the transaction stays stored and reserved, and is counted.
 local TRANSIENT_REASONS: { [string]: boolean } = {
     Frozen = true,
     Closing = true,
@@ -15,6 +15,11 @@ local TRANSIENT_REASONS: { [string]: boolean } = {
     Releasing = true,
 }
 table.freeze(TRANSIENT_REASONS)
+
+-- `changeBlocked` is what keeps every change away from a reserved slice, so that the steps a
+-- prepare accepted are still accepted at the resolve.
+local REQUIRED_HOOKS: { string } = { "merge", "afterSave", "resolveOnLoad", "exitBlocked", "changeBlocked" }
+table.freeze(REQUIRED_HOOKS)
 
 return table.freeze({
     -- The zone of `meta` the module owns: the pending transaction of the record and the outcomes
@@ -43,6 +48,8 @@ return table.freeze({
     CLOSE_SECONDS = 4,
     CLOSE_POLL_SECONDS = 0.1,
     TRANSIENT_REASONS = TRANSIENT_REASONS,
+    -- The hooks of a plug-in the module cannot keep its guarantees without.
+    REQUIRED_HOOKS = REQUIRED_HOOKS,
 
     -- A decision key is "<job id>.<n>": under the 50 characters of a key name.
     ID_SEPARATOR = ".",

@@ -1,5 +1,6 @@
 -- Narrows a stored value of unknown shape to the future state of a participant, or nil. Nothing
 -- here assumes the value was written by this build.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local TransactionTypes = require("./TransactionTypes")
 local asTable = require("../../libraries/asTable")
 
@@ -29,7 +30,7 @@ local function readPrepared(value: unknown): TransactionTypes.Prepared?
     if type(id) ~= "string" or participants == nil or slices == nil or listed == nil then
         return nil
     end
-    local steps: { TransactionTypes.NamedStep } = {}
+    local steps: { PlayerDataTypes.NamedStep } = {}
     for _, one in listed do
         local step = asTable(one)
         local operation = if step ~= nil then step.operation else nil

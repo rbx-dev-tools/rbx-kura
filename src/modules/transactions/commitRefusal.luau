@@ -7,8 +7,7 @@ local isServing = require("./isServing")
 
 local function commitRefusal(state: TransactionTypes.State, run: TransactionTypes.Run, startedAt: number): string?
     local host = state.host
-    local closing, allow = host.closing, host.allow
-    if closing ~= nil and closing() then
+    if host.closing() then
         return "Closing"
     elseif host.services.clocks.clock() - startedAt >= state.limits.abortSeconds then
         return "Timeout"
@@ -19,7 +18,7 @@ local function commitRefusal(state: TransactionTypes.State, run: TransactionType
         elseif not host.exitsOpen(hold.session) then
             return "Frozen"
         end
-        local closed = if allow ~= nil then allow(hold.session, state.limits.channel) else nil
+        local closed = host.allow(hold.session, state.limits.channel)
         if closed ~= nil then
             return closed
         end

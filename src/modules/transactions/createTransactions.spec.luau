@@ -1,15 +1,20 @@
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local StandinFormat = require("../../../bench/standin/StandinFormat")
 local TradeFormat = require("../../../bench/transactions/TradeFormat")
+local TransactionFormat = require("./TransactionFormat")
+local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local atWrite = require("../../../bench/transactions/atWrite")
+local attempt = require("../../libraries/attempt")
 local balance = require("../../../bench/transactions/heldCoins")
+local createTransactionBench = require("./createTransactionBench")
 local holds = require("../../../bench/transactions/heldItem")
 local runOnTradeStage = require("../../../bench/transactions/runOnTradeStage")
 local start = require("../../../bench/transactions/startPair")
 local stored = require("../../../bench/transactions/storedPlayer")
 
-local PLAYERS, DECISIONS = StandinFormat.PLAYER_STORE, TradeFormat.DECISION_STORE
+local PLAYERS, DECISIONS = TransferFormat.PLAYER_STORE, TradeFormat.DECISION_STORE
 local SELLER, BUYER = 1001, 1002
+local USER = 1234567890
 
 return function(spec: SpecTypes.Spec)
     spec.test("a trade moves the item and the coins in both keys, and its decision key is removed", function(expect)
@@ -54,19 +59,21 @@ return function(spec: SpecTypes.Spec)
             expect.equal(transactions.busy(SELLER, "bag"), true)
             expect.equal(transactions.busy(SELLER, "mail"), false, "the other slices keep working")
             expect.equal(transactions.busy(1003, nil), false)
-            local standin = a.base.standin
-            expect.equal(standin.apply(SELLER, "Bag.give", { id = second }).reason, "Busy")
-            expect.equal(standin.apply(BUYER, "Coins.giveGift", { id = "g", amount = 1 }).reason, "Busy")
-            expect.equal(standin.apply(BUYER, "Coins.mint", 5).ok, true, "a credit is not a value exit")
+            local core = a.base.core
+            expect.equal(core.apply(SELLER, "Bag.give", { id = second }).reason, "Busy")
+            expect.equal(core.apply(BUYER, "Coins.giveGift", { id = "g", amount = 1 }).reason, "Busy")
+            expect.equal(core.apply(BUYER, "Coins.mint", 5).reason, "Busy", "a credit changes the slice too")
+            expect.equal(core.apply(SELLER, "Bag.drop", { id = second }).reason, "Busy", "no value moves")
             local other = stage.trade(a, SELLER, BUYER, second, 10)
             assert(other ~= nil, "no trade")
             expect.equal(other.pending.status(), "failed", "one transaction at a time per record")
             expect.equal(other.pending.await(), { ok = false, reason = "Busy", detail = "player/u1001" })
             stage.sleep(3)
             expect.equal(trade.pending.status(), "done")
-            expect.equal(balance(a, BUYER), 75, "the credit made meanwhile is kept")
+            expect.equal(balance(a, BUYER), 70)
+            expect.equal(core.apply(BUYER, "Coins.mint", 5).ok, true)
             expect.equal(transactions.busy(SELLER, "bag"), false)
-            expect.equal(standin.apply(SELLER, "Bag.give", { id = second }).ok, true)
+            expect.equal(core.apply(SELLER, "Bag.give", { id = second }).ok, true)
         end)
     end)
 
@@ -191,5 +198,36 @@ return function(spec: SpecTypes.Spec)
             stage.sleep(4)
             expect.equal(trade.pending.status(), "done")
         end)
+    end)
+
+    spec.test("the module refuses a core that does not keep changes away from a reserved slice", function(expect)
+        local problem = attempt(function()
+            createTransactionBench(function(host: PlayerDataTypes.Host)
+                host.supports = function(hook: string): boolean
+                    return hook ~= "changeBlocked"
+                end
+            end)
+        end)
+        expect.equal(
+            problem,
+            'transactions: this core does not call "changeBlocked" of a plug-in, which the module cannot do without'
+        )
+    end)
+
+    spec.test("a record whose key holds a pending state takes no other transaction", function(expect)
+        local bench = createTransactionBench()
+        local session = bench.load(USER)
+        bench.host.apply(session, "Coins.earn", 50, nil)
+        -- No hold here: the zone alone says so, as after a prepare whose coordinator is gone.
+        local other = { id = "t7", participants = { session.record }, steps = {}, slices = {}, by = "b", at = 1 }
+        bench.host.setZone(session, TransactionFormat.ZONE, { pending = other, resolved = {}, count = 0 })
+        local refused = bench.transactions.transact({ bench.spend(USER, 5) })
+        expect.equal(refused.result(), { ok = false, reason = "Busy", detail = session.record })
+        bench.host.setZone(session, TransactionFormat.ZONE, { pending = { later = true }, resolved = {}, count = 0 })
+        expect.equal(bench.transactions.transact({ bench.spend(USER, 5) }).status(), "failed", "nor one it cannot read")
+        expect.equal(bench.calls.update, 0)
+        bench.host.setZone(session, TransactionFormat.ZONE, nil)
+        expect.equal(bench.transactions.transact({ bench.spend(USER, 5) }).result(), { ok = true })
+        expect.equal(bench.balance(USER), 45)
     end)
 end

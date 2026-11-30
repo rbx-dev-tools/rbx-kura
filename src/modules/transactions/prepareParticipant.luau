@@ -13,7 +13,7 @@ local function prepareParticipant(state: TransactionTypes.State, hold: Transacti
     if not isServing(state, session) then
         return false
     end
-    hold.sent = true
+    hold.phase = "prepared"
     askWrite(state, session, hold.prepared, nil)
     if host.save(session) ~= "Saved" then
         return false

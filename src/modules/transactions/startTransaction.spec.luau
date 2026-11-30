@@ -1,7 +1,8 @@
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local StandinFormat = require("../../../bench/standin/StandinFormat")
 local TradeFormat = require("../../../bench/transactions/TradeFormat")
 local TransactionFormat = require("./TransactionFormat")
+local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local atWrite = require("../../../bench/transactions/atWrite")
 local balance = require("../../../bench/transactions/heldCoins")
 local decision = require("../../../bench/transactions/storedDecision")
@@ -10,7 +11,7 @@ local runOnTradeStage = require("../../../bench/transactions/runOnTradeStage")
 local start = require("../../../bench/transactions/startPair")
 local stored = require("../../../bench/transactions/storedPlayer")
 
-local PLAYERS, DECISIONS = StandinFormat.PLAYER_STORE, TradeFormat.DECISION_STORE
+local PLAYERS, DECISIONS = TransferFormat.PLAYER_STORE, TradeFormat.DECISION_STORE
 local SELLER, BUYER = 1001, 1002
 
 return function(spec: SpecTypes.Spec)
@@ -48,8 +49,10 @@ return function(spec: SpecTypes.Spec)
         runOnTradeStage(22, function(stage)
             local closing = false
             local a = stage.node("A", {
-                closing = function(): boolean
-                    return closing
+                host = function(host: PlayerDataTypes.Host)
+                    host.closing = function(): boolean
+                        return closing
+                    end
                 end,
             })
             local item = start(stage, a)
@@ -73,13 +76,13 @@ return function(spec: SpecTypes.Spec)
         runOnTradeStage(23, function(stage)
             local a = stage.node("A")
             local item = start(stage, a)
-            local plugin = a.plugin
-            assert(plugin ~= nil, "no plug-in")
+            local beforeClose = a.plugin and a.plugin.beforeClose
+            assert(beforeClose ~= nil, "no plug-in")
             local function closeTime(): number
                 local taken: number? = nil
                 local before = stage.world.scheduler.now()
                 a.server.spawn(function()
-                    plugin.beforeClose()
+                    beforeClose()
                     taken = stage.world.scheduler.now() - before
                 end)
                 stage.sleep(TransactionFormat.CLOSE_SECONDS + 3)
@@ -119,13 +122,13 @@ return function(spec: SpecTypes.Spec)
         end)
     end)
 
-    spec.test("a committed step the game no longer accepts stays stored, reserved and counted", function(expect)
+    spec.test("nothing changes a reserved slice, so a committed step is still accepted", function(expect)
         runOnTradeStage(25, function(stage)
             local a = stage.node("A")
             local item = start(stage, a)
-            local standin = a.base.standin
-            -- The decision is held on its way, and meanwhile the game marks the sword as dropped:
-            -- no value leaves, so the reservation does not stop it, and `Bag.give` then refuses.
+            local core = a.base.core
+            -- The decision is held on its way, and meanwhile the game tries to mark the sword as
+            -- dropped: no value would leave, and `Bag.give` would then refuse a committed trade.
             stage.world.faults.add({
                 kind = "delay",
                 op = "UpdateAsync",
@@ -137,31 +140,37 @@ return function(spec: SpecTypes.Spec)
             local trade = stage.trade(a, SELLER, BUYER, item, 30)
             assert(trade ~= nil, "no trade")
             stage.sleep(1.5)
-            expect.equal(standin.apply(SELLER, "Bag.drop", { id = item }).ok, true)
+            expect.equal(core.apply(SELLER, "Bag.drop", { id = item }).reason, "Busy")
             stage.sleep(4)
-            expect.equal(trade.pending.result(), { ok = false, reason = "Unresolved" })
-            expect.equal(standin.counters["transactions.stuck"], 1)
-            expect.equal(#standin.warnings, 1)
-            expect.equal(balance(a, BUYER), 70, "the other side is applied")
-            expect.equal(balance(a, SELLER), 0, "nothing is applied in part")
-            local _, _, sellerZone = stored(stage.world, SELLER, item)
-            expect.truthy(sellerZone.pending, "the future state stays in the key")
-            local decided = decision(stage.world, trade.pending.id)
-            assert(decided ~= nil, "the key was removed")
-            expect.equal(decided.state, "committed")
-            expect.equal(decided.acknowledged, { ["player/u1002"] = true })
-            local transactions = a.transactions
-            assert(transactions ~= nil, "no module")
-            expect.equal(transactions.busy(SELLER, "bag"), true)
-
-            -- Once the game puts the sword back, the next saved write of the seller applies it.
-            expect.equal(standin.apply(SELLER, "Bag.restore", { id = item }).ok, true)
-            stage.sleep(25)
-            expect.equal(balance(a, SELLER), 30)
+            expect.equal(trade.pending.result(), { ok = true })
+            expect.equal(core.counters["transactions.stuck"], nil)
+            expect.equal(#core.warnings, 0)
+            expect.equal({ balance(a, BUYER), balance(a, SELLER) }, { 70, 30 })
             expect.equal(holds(a, SELLER, item), false)
-            expect.equal(transactions.busy(SELLER, "bag"), false)
             expect.equal(decision(stage.world, trade.pending.id), nil)
-            expect.equal(standin.counters["transactions.conflict"], nil)
+            expect.equal(core.apply(BUYER, "Bag.drop", { id = item }).ok, true, "the reservation is over")
+        end)
+    end)
+
+    spec.test("a read-only switch turned on after the commit does not stop the resolve", function(expect)
+        runOnTradeStage(31, function(stage)
+            local readOnly = false
+            local a = stage.node("A", {
+                exitBlocked = function(_: PlayerDataTypes.Session, _: string?): string?
+                    return if readOnly then "Closed" else nil
+                end,
+            })
+            local item = start(stage, a)
+            -- The switch closes every value exit at the instant the commit is in its key.
+            atWrite(stage, "A", DECISIONS, 1, function()
+                readOnly = true
+            end)
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            stage.sleep(4)
+            expect.equal(trade.pending.result(), { ok = true }, "that exit was decided at the prepare")
+            expect.equal({ balance(a, BUYER), balance(a, SELLER) }, { 70, 30 })
+            expect.equal(a.base.core.apply(BUYER, "Coins.giveGift", { id = "g", amount = 1 }).reason, "Closed")
         end)
     end)
 
@@ -181,19 +190,30 @@ return function(spec: SpecTypes.Spec)
         runOnTradeStage(27, function(stage)
             local a = stage.node("A", { abortSeconds = 300 })
             local item = start(stage, a)
-            -- The prepare of the buyer is saved, but took longer than the lease lasts.
+            -- The prepare of the buyer is slow, and meanwhile the saves of the seller fail: its
+            -- lease is no longer open when the coordinator comes to decide.
             stage.world.faults.add({
                 kind = "delay",
                 op = "UpdateAsync",
                 server = "A",
                 store = PLAYERS,
                 key = "u1002",
-                seconds = 28,
+                seconds = 14,
                 count = 1,
             })
+            atWrite(stage, "A", PLAYERS, 1, function()
+                local mend = stage.world.faults.add({
+                    kind = "error",
+                    op = "UpdateAsync",
+                    server = "A",
+                    store = PLAYERS,
+                    key = "u1001",
+                })
+                atWrite(stage, "A", PLAYERS, 1, mend)
+            end)
             local trade = stage.trade(a, SELLER, BUYER, item, 30)
             assert(trade ~= nil, "no trade")
-            stage.sleep(33)
+            stage.sleep(20)
             expect.equal(trade.pending.result(), { ok = false, reason = "Aborted", detail = "Frozen" })
             expect.equal(holds(a, SELLER, item), true)
         end)
@@ -208,19 +228,22 @@ return function(spec: SpecTypes.Spec)
             assert(trade ~= nil, "no trade")
             stage.sleep(6)
             expect.equal(trade.pending.status(), "done")
-            expect.equal(a.base.standin.counters["transactions.decisionUnreachable"], nil)
+            expect.equal(a.base.core.counters["transactions.decisionUnreachable"], nil)
         end)
     end)
 
     spec.test("the zone is merged from what the key holds, not from what memory believes", function(expect)
         runOnTradeStage(29, function(stage)
             local a = stage.node("A")
-            local plugin = a.plugin
-            assert(plugin ~= nil, "no plug-in")
+            local merge = a.plugin and a.plugin.merge
+            assert(merge ~= nil, "no plug-in")
+            local session: PlayerDataTypes.Session = { id = 1, sessionId = "job#1", record = "player/u1" }
+            local save: PlayerDataTypes.SaveContext =
+                { session = session, revision = 1, releases = false, memory = {}, written = false }
             local prepare = { id = "t1", participants = {}, steps = {}, slices = {}, by = "job", at = 1 }
             local inKey = { resolved = { t1 = { outcome = "applied", n = 1 } }, count = 1 }
             local memory = { resolved = {}, count = 0, prepare = prepare }
-            expect.equal(plugin.merge("tx", inKey, memory, { memory = {} }), inKey, "the prepare is refused")
+            expect.equal(merge("tx", inKey, memory, save), inKey, "the prepare is refused")
         end)
     end)
 end

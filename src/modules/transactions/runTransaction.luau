@@ -45,9 +45,9 @@ local function runTransaction(state: TransactionTypes.State, run: TransactionTyp
 
     -- Every participant follows in memory in one step, so the game never sees one side alone.
     for _, hold in run.holds do
-        if not hold.sent and decision == "aborted" then
+        if hold.phase == "reserved" and decision == "aborted" then
             -- Its prepare was never sent, so none can land: nothing to write.
-            hold.found = "aborted"
+            hold.phase, hold.found = "resolved", "aborted"
             if state.holds[hold.session.sessionId] == hold then
                 state.holds[hold.session.sessionId] = nil
             end

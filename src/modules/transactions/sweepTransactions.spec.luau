@@ -1,7 +1,7 @@
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local StandinFormat = require("../../../bench/standin/StandinFormat")
 local TradeFormat = require("../../../bench/transactions/TradeFormat")
 local TransactionTypes = require("./TransactionTypes")
+local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local atWrite = require("../../../bench/transactions/atWrite")
 local decision = require("../../../bench/transactions/storedDecision")
 local holds = require("../../../bench/transactions/heldItem")
@@ -10,7 +10,7 @@ local runOnTradeStage = require("../../../bench/transactions/runOnTradeStage")
 local start = require("../../../bench/transactions/startPair")
 local stored = require("../../../bench/transactions/storedPlayer")
 
-local PLAYERS, DECISIONS = StandinFormat.PLAYER_STORE, TradeFormat.DECISION_STORE
+local PLAYERS, DECISIONS = TransferFormat.PLAYER_STORE, TradeFormat.DECISION_STORE
 local SELLER, BUYER = 1001, 1002
 
 return function(spec: SpecTypes.Spec)
@@ -67,7 +67,7 @@ return function(spec: SpecTypes.Spec)
             stage.sleep(200)
             expect.equal(report, { removed = {}, left = { trade.pending.id }, absent = {} })
             expect.equal(holds(a, BUYER, item), true, "the live sessions were not touched")
-            expect.equal(a.base.standin.exitsOpen(BUYER), true)
+            expect.equal(a.base.core.exitsOpen(BUYER), true)
         end)
     end)
 end

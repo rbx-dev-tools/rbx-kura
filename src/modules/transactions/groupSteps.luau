@@ -1,15 +1,14 @@
 -- Sorts the steps of a transaction by the record they change: the participants, in the order of
 -- their names (the order every server takes them in), and the steps of each, in the order given.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local TransactionTypes = require("./TransactionTypes")
 
-export type Grouped = {
-    participants: { string },
-    steps: { [string]: { TransactionTypes.NamedStep } },
-}
-
-local function groupSteps(recordOf: (id: TransactionTypes.Id) -> string, steps: { TransactionTypes.Step }): Grouped
+local function groupSteps(
+    recordOf: (id: PlayerDataTypes.Id) -> string,
+    steps: { PlayerDataTypes.Step }
+): TransactionTypes.Grouped
     local participants: { string } = {}
-    local byRecord: { [string]: { TransactionTypes.NamedStep } } = {}
+    local byRecord: { [string]: { PlayerDataTypes.NamedStep } } = {}
     for _, step in steps do
         local record = recordOf(step.id)
         local list = byRecord[record]

@@ -8,7 +8,7 @@
 -- live server holds it, is left to that server and the key stays for a later sweep. The key is
 -- removed only when every participant is acknowledged.
 --
--- Returns "removed", "left", or "absent" when the key held no decision.
+-- Returns what became of the key: removed, left, or absent when it held no decision.
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local acknowledgeTransform = require("./acknowledgeTransform")
@@ -16,7 +16,7 @@ local attempt = require("../../libraries/attempt")
 local readDecision = require("./readDecision")
 local readZone = require("./readZone")
 
-local function sweepTransaction(ports: TransactionTypes.SweepPorts, id: string): string
+local function sweepTransaction(ports: TransactionTypes.SweepPorts, id: string): TransactionTypes.SweepResult
     local decision: TransactionTypes.Decision? = nil
     local unread = attempt(function()
         decision = readDecision(ports.decisions.read(id))
@@ -31,8 +31,11 @@ local function sweepTransaction(ports: TransactionTypes.SweepPorts, id: string):
         if not decision.acknowledged[record] then
             local session, reason = ports.open(record)
             if session ~= nil then
-                local pending = readZone(ports.zone(session, TransactionFormat.ZONE)).pending
-                if pending == nil or pending.id ~= id then
+                -- Clean means the session itself shows no pending state for this transaction: a
+                -- load is believed about nothing else.
+                local zone = readZone(ports.zone(session, TransactionFormat.ZONE))
+                local pending = zone.pending
+                if zone.foreign == nil and (pending == nil or pending.id ~= id) then
                     table.insert(clean, record)
                 end
                 ports.close(session)

@@ -4,57 +4,55 @@
 -- run as a trial: memory is not changed, the current state stays beside the future one until the
 -- decision. On success the slices the steps touch are reserved, and the coordinator starts in a
 -- thread of its own.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
-local createPending = require("./createPending")
+local createPending = require("../../libraries/createPending")
 local groupSteps = require("./groupSteps")
 local readZone = require("./readZone")
 local runTransaction = require("./runTransaction")
 
 local function startTransaction(
     state: TransactionTypes.State,
-    steps: { TransactionTypes.Step }
-): TransactionTypes.Pending<nil>
+    steps: { PlayerDataTypes.Step }
+): PlayerDataTypes.Pending<nil>
     local host = state.host
     local services = host.services
     state.started += 1
     local id = `{services.server.jobId}{TransactionFormat.ID_SEPARATOR}{string.format("%d", state.started)}`
     local control = createPending(id, state.raise)
 
-    local function refuse(reason: string, detail: unknown?): TransactionTypes.Pending<nil>
+    local function refuse(reason: string, detail: unknown?): PlayerDataTypes.Pending<nil>
         services.report.count("transactions.refused", 1)
         control.settle("failed", { ok = false, reason = reason, detail = detail })
         return control.pending
     end
 
-    local closing, allow = host.closing, host.allow
-    if closing ~= nil and closing() then
+    if host.closing() then
         return refuse("Closing")
     end
     local grouped = groupSteps(host.recordOf, steps)
     if #grouped.participants == 0 or #grouped.participants > state.limits.maxParticipants then
         return refuse("Invalid")
     end
-    local sessions: { TransactionTypes.Session } = {}
+    local sessions: { PlayerDataTypes.Session } = {}
     local slices: { { string } } = {}
     for index, record in grouped.participants do
         local session = host.sessionOf(record)
         if session == nil then
             return refuse("NotLoaded", record)
         end
-        local closed = if allow ~= nil then allow(session, state.limits.channel) else nil
+        local closed = host.allow(session, state.limits.channel)
+        local stored = readZone(host.zone(session, TransactionFormat.ZONE))
         if closed ~= nil then
             return refuse(closed, record)
         elseif not host.exitsOpen(session) then
             return refuse("Frozen", record)
-        elseif
-            state.holds[session.sessionId] ~= nil
-            or readZone(host.zone(session, TransactionFormat.ZONE)).pending ~= nil
-        then
+        elseif state.holds[session.sessionId] ~= nil or stored.pending ~= nil or stored.foreign ~= nil then
             -- One transaction at a time per record.
             return refuse("Busy", record)
         end
-        local tried = host.steps(session, grouped.steps[record], false, nil)
+        local tried = host.steps(session, grouped.steps[record], "trial", nil)
         if not tried.ok then
             return refuse(tried.reason or "Refused", tried.detail)
         end
@@ -83,9 +81,7 @@ local function startTransaction(
                 by = services.server.jobId,
                 at = at,
             },
-            sent = false,
-            applying = false,
-            asked = false,
+            phase = "reserved",
             run = run,
         }
         table.insert(run.holds, hold)

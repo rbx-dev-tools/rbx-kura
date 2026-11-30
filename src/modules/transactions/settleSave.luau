@@ -1,11 +1,16 @@
 -- After a write 2 of a session that was `Saved`: works out what the key now holds in the zone
--- `tx`, from the zone the transform saw and the snapshot it carried, and makes memory follow
--- (design 11.4, step 4). This is the one place a hold ends with an outcome: **what a transaction
--- did to a record is read from what a saved write of that record found or recorded, never from
--- the decision key** (broken/Transfer_ReportFromMarker).
+-- `tx`, and makes memory follow (design 11.4, step 4). This is the one place a hold ends with an
+-- outcome: **what a transaction did to a record is read from what a saved write of that record
+-- found or recorded, never from the decision key** (broken/Transfer_ReportFromMarker).
 --
--- The merge is run again here on the same two values. When the write had landed already and the
--- transform saw its own result, the merge of that result with the same snapshot is that result.
+-- What the key holds depends on whether this call wrote (`save.written`):
+--   it wrote          the merge of the zone its transform saw with the snapshot it carried, run
+--                     again here on the same two values
+--   it did not write  the zone its transform saw, and nothing else. The core answers `Saved`
+--                     without writing when the key already held this revision or a release of
+--                     this session: the snapshot of this call is in no key because of it, so an
+--                     outcome it asked for is not one the key holds.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local finishDecision = require("./finishDecision")
@@ -16,16 +21,20 @@ local resolveInMemory = require("./resolveInMemory")
 
 local function settleSave(
     state: TransactionTypes.State,
-    session: TransactionTypes.Session,
-    outcome: TransactionTypes.SaveOutcome,
+    session: PlayerDataTypes.Session,
+    outcome: PlayerDataTypes.SaveOutcome,
     seen: { [string]: unknown },
-    save: TransactionTypes.SaveContext
+    save: PlayerDataTypes.SaveContext
 )
     if outcome ~= "Saved" then
         return
     end
     local host, zone = state.host, TransactionFormat.ZONE
-    local key = readZone(mergeTransaction(seen[zone], save.memory[zone], state.limits.outcomesKept))
+    local held: unknown = seen[zone]
+    if save.written then
+        held = mergeTransaction(held, save.memory[zone], state.limits.outcomesKept)
+    end
+    local key = readZone(held)
     local pending = key.pending
     if host.isHeld(session) then
         -- Memory holds what the key holds, and what is still to ask: an ask the key now carries
@@ -40,6 +49,7 @@ local function settleSave(
         end
         local memory: TransactionTypes.Memory = {
             pending = pending,
+            foreign = key.foreign,
             resolved = key.resolved,
             count = key.count,
             prepare = prepare,
@@ -56,12 +66,12 @@ local function settleSave(
     local recorded = key.resolved[id]
     local run = hold.run
     if recorded ~= nil then
-        if hold.asked and hold.decided == "committed" and recorded.outcome ~= "applied" then
+        if hold.phase == "asked" and hold.decision == "committed" and recorded.outcome ~= "applied" then
             -- The steps went into the data of a write whose key says the transaction was aborted.
             host.services.report.count("transactions.conflict", 1)
             state.raise(`transactions: {session.record} applied {id}, which its key holds as aborted`)
         end
-        hold.found = recorded.outcome
+        hold.phase, hold.found = "resolved", recorded.outcome
         state.holds[session.sessionId] = nil
         if run ~= nil and run.finished then
             -- The coordinator already acknowledged what it had: this record goes on its own.
@@ -69,9 +79,10 @@ local function settleSave(
                 finishDecision(state, id, { session.record }, false)
             end)
         end
-    elseif run ~= nil and hold.decided ~= nil and not hold.asked and isServing(state, session) then
+    elseif run ~= nil and hold.phase == "decided" and isServing(state, session) then
         -- The decision is known and could not be applied before: the lease is open again now.
-        if resolveInMemory(state, hold, hold.decided) then
+        local decision: TransactionTypes.DecisionState? = hold.decision
+        if decision ~= nil and resolveInMemory(state, hold, decision) then
             host.services.tasks.spawn(function()
                 host.save(session)
             end)

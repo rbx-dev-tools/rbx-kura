@@ -11,7 +11,10 @@
 --      drops it, removes the pending state and records the outcome.
 --   3. The decision key is acknowledged for this record, in the background.
 --
--- A load does not finish before the resolution, so no state in between is ever served.
+-- A load does not finish before the resolution, so no state in between is ever served. A pending
+-- state this build cannot read fails the load at once and stays in the key as it is: nothing here
+-- can tell which transaction it belongs to, so nothing here may lift it.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local decide = require("./decide")
@@ -21,13 +24,18 @@ local resolveInMemory = require("./resolveInMemory")
 
 local function resolveLoad(
     state: TransactionTypes.State,
-    session: TransactionTypes.Session,
+    session: PlayerDataTypes.Session,
     seen: { [string]: unknown }
 ): boolean
     local host = state.host
     local services = host.services
-    local prepared = readZone(seen[TransactionFormat.ZONE]).pending
-    if prepared == nil then
+    local stored = readZone(seen[TransactionFormat.ZONE])
+    local prepared = stored.pending
+    if stored.foreign ~= nil then
+        services.report.count("transactions.loadUnreadable", 1)
+        services.report.warn(`transactions: {session.record} holds a pending transaction this build cannot read`)
+        return false
+    elseif prepared == nil then
         return true
     end
     local decision: TransactionTypes.DecisionState? = decide(state, prepared.id, "aborted", prepared.participants)
@@ -38,17 +46,16 @@ local function resolveLoad(
     local hold: TransactionTypes.Hold = {
         session = session,
         prepared = prepared,
-        sent = true,
-        applying = false,
-        asked = false,
+        phase = "prepared",
     }
     state.holds[session.sessionId] = hold
     local resolved = resolveInMemory(state, hold, decision)
-    if not resolved and host.save(session) == "Saved" then
+    if not resolved and host.save(session) == "Saved" and host.isHeld(session) then
         -- An acquisition adopted from an earlier try has no lease until its first saved write.
+        -- That save may have answered without this session holding the record any more.
         resolved = resolveInMemory(state, hold, decision)
     end
-    local outcome: TransactionTypes.SaveOutcome = if resolved then host.save(session) else "Failed"
+    local outcome: PlayerDataTypes.SaveOutcome = if resolved then host.save(session) else "Failed"
     if state.holds[session.sessionId] == hold then
         state.holds[session.sessionId] = nil
     end

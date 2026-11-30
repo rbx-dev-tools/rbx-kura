@@ -1,6 +1,7 @@
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransactionTypes = require("./TransactionTypes")
 local mergeTransaction = require("./mergeTransaction")
+local readZone = require("./readZone")
 
 local function prepared(id: string): TransactionTypes.Prepared
     return {
@@ -128,15 +129,37 @@ return function(spec: SpecTypes.Spec)
             },
             count = "many",
         }
-        expect.equal(mergeTransaction(stored, { resolve = { id = "t5", outcome = "later" } }, 20), nil)
+        local empty = { resolved = stored.resolved, count = stored.count }
+        expect.equal(mergeTransaction(empty, { resolve = { id = "t5", outcome = "later" } }, 20), nil)
         expect.equal(
             mergeTransaction(
-                stored,
+                empty,
                 { prepare = { id = "t1", participants = {}, slices = {}, steps = { { args = 1 } } } },
                 20
             ),
             nil,
             "a step with no operation"
         )
+    end)
+
+    spec.test("a pending state that cannot be read is carried through every write untouched", function(expect)
+        local foreign = { id = "t1", participants = "nobody", shape = { 2 } }
+        local stored = { pending = foreign, resolved = {}, count = 0 }
+        expect.equal(mergeTransaction(stored, nil, 20), { pending = foreign, resolved = {}, count = 0 })
+        local prepare = { id = "t2", participants = {}, slices = {}, steps = {}, by = "job", at = 1 }
+        expect.equal(
+            mergeTransaction(stored, { prepare = prepare }, 20),
+            { pending = foreign, resolved = {}, count = 0 },
+            "no other transaction takes its place"
+        )
+        expect.equal(
+            mergeTransaction(stored, { resolve = { id = "t1", outcome = "aborted" } }, 20),
+            { pending = foreign, resolved = { t1 = { outcome = "aborted", n = 1 } }, count = 1 },
+            "a resolve of the id it seems to carry does not lift it"
+        )
+        local read = readZone(stored)
+        expect.equal(read.pending, nil)
+        expect.equal(read.foreign, foreign)
+        expect.equal(readZone({ resolved = {}, count = 0 }).foreign, nil)
     end)
 end

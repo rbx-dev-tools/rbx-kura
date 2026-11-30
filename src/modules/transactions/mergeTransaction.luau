@@ -16,6 +16,10 @@
 --     else                                        the future state is stored beside the data
 --   memory asks for nothing                       the zone is carried through untouched
 --
+-- A pending state the key holds and this build cannot read is put back exactly as it was, in
+-- every case above, and a prepare is refused while it is there: dropping it would lift the lock
+-- of a transaction without its abort (broken/Transfer_LiftWithoutAbort).
+--
 -- The data of the same write is the snapshot of the slices: the module applies the steps in
 -- memory and asks to resolve as applied with no wait between the two, so the future state enters
 -- `data` in the write that removes it from the zone and records the outcome.
@@ -24,7 +28,7 @@ local readZone = require("./readZone")
 
 local function mergeTransaction(stored: unknown, memory: unknown, kept: number): TransactionTypes.Zone?
     local key, asked = readZone(stored), readZone(memory)
-    local pending = key.pending
+    local pending, foreign = key.pending, key.foreign
     local resolved = table.clone(key.resolved)
     local count = key.count
     local resolve, prepare = asked.resolve, asked.prepare
@@ -36,7 +40,7 @@ local function mergeTransaction(stored: unknown, memory: unknown, kept: number):
         if pending ~= nil and pending.id == resolve.id then
             pending = nil
         end
-    elseif prepare ~= nil and pending == nil and resolved[prepare.id] == nil then
+    elseif prepare ~= nil and pending == nil and foreign == nil and resolved[prepare.id] == nil then
         pending = prepare
     end
 
@@ -58,10 +62,14 @@ local function mergeTransaction(stored: unknown, memory: unknown, kept: number):
         resolved[oldest] = nil
         held -= 1
     end
-    if pending == nil and held == 0 then
+    local carried: unknown = pending
+    if foreign ~= nil then
+        carried = foreign
+    end
+    if carried == nil and held == 0 then
         return nil
     end
-    return { pending = pending, resolved = resolved, count = count }
+    return { pending = carried, resolved = resolved, count = count }
 end
 
 return mergeTransaction
