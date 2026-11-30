@@ -213,10 +213,11 @@ Adapters today:
 - `createPlayerDataAdapter` (`--adapter playerdata`): the core of this repository, session mode,
   through its public API. The test game still changes `session.data` in place, so the adapter
   hands that table to each save through the library's `beforeSave` hook, and `isActive` is the
-  library's `exitsOpen`. It has no transaction and no transfer yet, so the gifts and the chest
-  deposits of the test game are still two changes made by hand. The read without the cache that
-  the core polls with is emulated in `createBenchServices`, by reading again until the answer
-  took time, until the fake has one.
+  library's `exitsOpen`. Values handed out are frozen, the default of the core;
+  `--adapter playerdata-unfrozen` turns that off ([values.md](values.md)). It has no transaction
+  and no transfer yet, so the gifts and the chest deposits of the test game are still two
+  changes made by hand. The read without the cache that the core polls with is emulated in
+  `createBenchServices`, by reading again until the answer took time, until the fake has one.
 
 That third adapter is the place where the interface grows named operations.
 
@@ -331,6 +332,7 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | `removeReturnsOldValue` | yes |
 | `transformErrorDoesNotWrite` | yes |
 | `refusesUnstorableValues` | yes (the real service refuses some values and changes others; the case accepts both) |
+| `storesBuffers` | yes: a buffer kept byte for byte, and its stored size at the 4 MiB limit ([values.md](values.md)) |
 | `updatedTimeIsServiceClock` | yes, within the tolerance of the server's own clock |
 | `updateClearsUserIdsAndMetadata` | yes |
 | `hourlyVersions` | could, but not by this route: it waits for the next UTC hour and a task lasts 300 seconds. The `versionPerWrite` measurement covers what fits |
@@ -415,7 +417,7 @@ not reach its end, or a store left behind. A measurement never fails a run.
 
 Why a plain Lune runner and not jest: the cases are plain functions with their own `expect`, and
 the Lune spec runner already drives them. Jest would add a package manager, the jest packages in
-the place, a second way to write an assertion and a report to translate back, to run fourteen
+the place, a second way to write an assertion and a report to translate back, to run fifteen
 functions. The runner needs two tools the repository already pins, Lune and Rojo, and four Open
 Cloud endpoints (save a place version, create and read a Luau execution task, write a data store
 entry, list and delete data stores).

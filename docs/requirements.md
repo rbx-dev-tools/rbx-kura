@@ -4,7 +4,7 @@ What the library must guarantee, prevent, detect and repair, for every game that
 
 Each requirement states a guarantee, the means that keeps it, the test that proves it, and **for whom** it applies. A simple game must get a simple library: the heavy protections switch on only where a game needs them. Nothing counts as done until its test exists.
 
-**Revision:** version 5, 2026-11-30 (the decisions of the design, the fixes forced by the model checker and the facts measured on the real service). What changed in each version is in the [changelog](#changelog).
+**Revision:** version 6, 2026-11-30 (buffers, the codecs of Roblox datatypes, the compact form and the freeze measured in [`values.md`](values.md)). What changed in each version is in the [changelog](#changelog).
 
 ## Contents
 
@@ -105,7 +105,7 @@ Five notions for daily use: **slice**, **read**, **update**, **operation**, **ob
 | Id | Requirement |
 |---|---|
 | A1 | **Synchronous in memory.** Reading, updating and running an operation on a profile never yield. Two calls with no wait between them go out in the same save. A change that touches several slices of one player (`applyAll`) is synchronous too, and all or nothing. Only loads, releases, transactions between keys, receipts and forced saves are asynchronous. |
-| A2 | **A slice fits in a few lines.** `key` and `default` are required. `studio`, `validate` (derived from the default when missing), `totals`, `uniques` (I1), `maxBytes` (E7), `migrations` (each with an optional way back, S3) and `codec` are optional. Filling in missing fields from the template and keeping unknown slices are automatic. |
+| A2 | **A slice fits in a few lines.** `key` and `default` are required. `studio`, `validate` (derived from the default when missing), `totals`, `uniques` (I1), `maxBytes` (E7), `refuseBuffers` (E7), `migrations` (each with an optional way back, S3) and `codec` are optional. Filling in missing fields from the template and keeping unknown slices are automatic. |
 | A3 | **The machine recognises value leaving.** A write that lowers a declared total (`totals`) or that touches another key is an operation. A plain update that would do so is refused in Studio and in tests. In production it is applied, counted and reported: refusing it there would turn a missed test into a broken game. A game with no `totals` has nothing to do. |
 | A4 | **Named operations.** An operation is a pure function `(data, arguments) -> (new data or nil, result)` with a source, a destination and amounts. Operations feed analytics and leaderboards and, when the game has transfers, idempotency and audit. |
 | A5 | **Signals.** Loaded, about to save, saved with its outcome, an unknown outcome resolved (E1), session lost, released, and the freeze of value starting or ending (A9). `changed` per slice, fired once per write, with the previous value and the name of the operation. A warning in Studio above a few writes per second. |
@@ -136,7 +136,7 @@ Five notions for daily use: **slice**, **read**, **update**, **operation**, **ob
 | E4 | All | Shutdown saves everything that can be saved. | New operations stop, and saves run in parallel inside `BindToClose`, which also waits for the releases already in flight. A save never cancels a shutdown in progress (lessons from Nevermore's DataStore). | Scenario: 50 players, slow DataStore. |
 | E5 | All | A failed load destroys nothing. | The player is sent away with a message. A template is never saved over existing data. | Scenario: failed read. |
 | E6 | Mostly games with transfers, shared data or large profiles | Nobody empties everyone's budget. | By construction an ordinary action costs no request (A1). Only actions that write at once (trade, gift, deposit, forced save) have a per-player limit. Under pressure, releases and receipts go first. | Scenarios: spam of an ordinary action costs zero requests; spam of trades is limited. |
-| E7 | Games that save content coming from the player | A record does not grow until it breaks. | A maximum size per slice (`maxBytes`, with a default), checked when the slice is modified. Player text is sanitised before it is stored. An alert on the average size per player. | Scenarios: unbounded text or list; string refused by DataStore. |
+| E7 | Games that save content coming from the player | A record does not grow until it breaks. | A maximum size per slice (`maxBytes`, with a default), checked when the slice is modified, on the size the data store counts: a buffer counts as its bytes in base64 inside a JSON object, as the service stores it. Buffers are storable unless the slice refuses them (`refuseBuffers`), and every copy of a value copies its buffers. Player text is sanitised before it is stored. An alert on the average size per player. | Scenarios: unbounded text or list; string refused by DataStore. Conformance: a buffer kept byte for byte, and the stored size at the limit. |
 
 ## 4. Movements of value
 
@@ -166,7 +166,7 @@ Five notions for daily use: **slice**, **read**, **update**, **operation**, **ob
 | S1 | All | Every feature declares its part. | All slices of a player are in one key. Unknown slices are kept. | Generation check. |
 | S2 | All, from release | A failed migration breaks nothing. | Migrations are per slice and run on a copy, which is adopted only if everything succeeds. Otherwise the player is sent away and an alert fires. | Scenario: failing migration. |
 | S3 | All, from release | A deployment can be rolled back. | Two steps: first a build that can read the new shape, then activation. A migration that takes the two steps declares its way back: until activation, saves keep writing the old shape, which the previous build still reads. A migration with no way back applies at once, the form for a game before release. The copy from before the migration is kept N days. An old server refuses a record only if a migration ran on it, and it checks this **before taking the lock**: the record lists its named migrations, and a server that does not know one of them refuses without writing anything (an idea from DataStack). | Scenarios: rollback after 10 % migrated; places published separately. |
-| S4 | All | The format stays readable by our tools. | No dense custom encoding in version 1. Every codec has its Lune decoder. | Round trip of every codec. |
+| S4 | All | The format stays readable by our tools. | Plain JSON by default. A codec is pure Luau, so the same file is its Lune decoder; the codecs of Roblox datatypes store short arrays of numbers or names. The compact codec (a slice packed into one buffer) is opt-in and versioned, for a slice measured to gain from it ([`values.md`](values.md)). | Round trip of every codec; a corrupt compact buffer refused. |
 
 ## 7. Operations and repair (for release)
 
@@ -284,3 +284,8 @@ Ids are never renumbered. A new requirement takes the next free id of its sectio
   - **Section 8.** The conformance suite runs on the real service through a Lune runner, not jest, and its two runs are recorded. The TLA+ specifications exist, with their results. The parameter list gains the load timeout, the cache window and the margin condition of the model.
   - **Credits.** KeepBlox for the request that names its target, the revision stamp and the way back of a migration. Geode's observations are confirmed, and its erasure marker is credited.
   - **Kept in the design only.** Relative requires (item 7): a code convention that serves A8 and guarantees nothing by itself. Where the epoch is stored in the record (item 8): a field layout, of which P1 keeps the rule that the epoch survives a release. The exact names and signatures of the API calls (item 16): A1, A5, A9 and P4 state what the game can do, the design names the calls. Local delivery of a transfer to a record the same server holds (item 18): one write saved, with the guarantees of T1 and T3 unchanged. The four changes to the bench (item 23): they alter the adapter interface of the bench and no guarantee. The parameter and option names of the read cache (item 24): P7 states the rules, the design the constants.
+- **Version 6** (2026-11-30). What a slice can store, copy and freeze, measured in [`values.md`](values.md).
+  - **A2.** Optional slice field `refuseBuffers`.
+  - **E7.** A buffer is storable and counts as the base64 object the service stores; every copy of a value copies its buffers. A conformance case pins both on the real service.
+  - **S4.** Plain JSON stays the default. The codecs of Roblox datatypes are shipped, and a compact codec that packs a slice into one buffer is opt-in and versioned, for a slice measured to gain from it.
+  - **Kept in the design only.** Values handed out are deep-frozen by default in every environment, no longer only in Studio and tests: measured at under 2% of the check an edit already pays, with no change on the bench (design 9.1).

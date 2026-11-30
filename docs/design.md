@@ -75,9 +75,12 @@ src/
     createTokenBucket.luau          rate limits (E6)
     createLane.luau                 one write in flight per key, one queued, coalesced
     nextBackoff.luau                exponential delay with jitter
-    deepFreeze.luau                 freezes a value in Studio and tests
-    isStorable.luau                 what a data store accepts (no NaN, no mixed keys, no holes)
-    measureBytes.luau               encoded size of a value
+    deepFreeze.luau                 freezes every value handed out (all environments, docs/values.md)
+    isStorable.luau                 what a data store accepts (no NaN, no mixed keys, no holes;
+                                    buffers unless refused)
+    measureBytes.luau               encoded size of a value, a buffer as its base64 object
+    deepCopy.luau                   a copy that shares no table and no buffer
+    LibraryFormat.luau              how a data store writes a buffer
     elapsedSince.luau               the two-clock duration of section 7.3
 
   core/
@@ -158,6 +161,9 @@ src/
     audit/                          AuditTypes, AuditFormat, createAudit, buildEvent,
                                     createAnalyticsSink, mapEconomyEvents
     switches/                       SwitchTypes, SwitchFormat, createSwitches, readSwitches
+    codecs/                         CodecTypes, codecs, one builder per Roblox datatype, recordCodec,
+                                    arrayCodec, mapCodec; compact/: compactCodec, plainCodec,
+                                    packValue, unpackValue (docs/values.md)
     leaderboards/                   createLeaderboards (derived data, after version 1 of the core)
 
   testing/                          ships to games (A8)
@@ -937,8 +943,9 @@ How each requirement of section 1 is met:
   `args` against `A`. No game file needs a cast.
 - **A8.** Section 3, and `testing/`.
 
-Values are immutable: `edit` and `run` return a new value and never change the one they get. In
-Studio and in tests every value handed out is deep-frozen, so a mutation in place raises. This is
+Values are immutable: `edit` and `run` return a new value and never change the one they get. By
+default every value handed out is deep-frozen, in Studio and in production alike (`freezeValues`;
+the cost is measured in [`values.md`](values.md)), so a mutation in place raises. This is
 what makes the snapshot of a save free, `changed` able to give the old value, and the totals
 comparable (immutable data and pure commits are from DataForge by PepeElToro41 and from
 Kampfkarren's descriptions of uright; the shape of a slice declaration is uright's too).
@@ -1129,7 +1136,10 @@ declare are not touched.
   save. Player text must go through the game's filter before `update`; the library checks shape,
   not content.
 - **Codecs (S4).** A codec is two pure Luau functions with no Roblox API, so the same file is its
-  Lune decoder. A spec round-trips every codec. No dense encoding in version 1.
+  Lune decoder. A spec round-trips every codec. `modules/codecs` builds the codecs of Roblox
+  datatypes from the constructors the game hands in, composes them (record, array, map), and
+  offers an opt-in compact codec that packs a slice into one buffer; plain JSON stays the default
+  ([`values.md`](values.md)). A size counts a buffer as the base64 object the service stores.
 
 ## 11. Modules
 
@@ -1667,7 +1677,7 @@ where a scenario would prove nothing more.
 | S1 | one record, `data` by slice key, unknown slices kept | spec; to add: `unknownSliceKept` |
 | S2 | `prepareLoad`, `runMigrations` on a copy | to add: `failingMigration` |
 | S3 | `meta.migrations` checked in write 1; pending migrations with `down` | to add: `rollbackAfterPartialMigration`, `placesPublishedApart` |
-| S4 | no dense encoding; codecs are pure Luau | spec: round trip of each codec |
+| S4 | plain JSON by default; codecs are pure Luau; the compact codec is opt-in and versioned | spec: round trip of each codec, corrupt compact buffers refused |
 | X1 | switches module | spec: closed until read and when stale, effect delay measured; to add: `switchOffDuringTrade` |
 | X2 | `tools/restore` | exercise; spec of the merge |
 | X3 | `report.count`, the heartbeat of the game | the real-server trial |
@@ -1789,8 +1799,9 @@ the requirements; the others make T2 and T3 exact.
     `announceExits`, `collectSlices`, `readFresh`, `commitSlice` and `createSignals` are pieces
     the layout of section 2 did not name. `testing/createMemoryWorld` gives several servers over
     one set of stores and one clock, with `stop`, `freeze` and `failNext`.
-39. **Two options and one port**: `freezeValues` and `strictUpdates` in the configuration (both
-    on in Studio by default), and `report.fail` for an error caught in a listener.
+39. **Two options and one port**: `freezeValues` (on everywhere by default since `values.md`
+    measured it) and `strictUpdates` (on in Studio by default) in the configuration,
+    and `report.fail` for an error caught in a listener.
 40. **`createRobloxServices` takes the engine as an argument**, `{ game, task, Instance, warn }`,
     instead of naming Roblox globals (section 9.3 calls it with none). The repository is analysed
     on the standard platform, which knows no Roblox global, and the library must load in Lune.
