@@ -10,8 +10,8 @@
 --
 -- Every check comes before the debit, so a refusal changes nothing and settles the `Pending` at
 -- once: "SameRecord", "NotLoaded", "NoTarget", "Frozen", what `allow` answers (a closed switch,
--- the rate limit), "OutboxFull", "Invalid" (arguments a data store would refuse), or what the
--- debit itself answered.
+-- the rate limit), "OutboxFull", "Invalid" (arguments a data store would refuse, or that hold a
+-- buffer), or what the debit itself answered.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local asTable = require("../../libraries/asTable")
@@ -69,7 +69,11 @@ local function send(
     end
     local carried: unknown = nil
     if args ~= nil then
-        local storable, problem = isStorable(args)
+        -- No buffer: the credit writes the arguments into a live value of the target, which refuses
+        -- one (checkSlice), and that refusal would come after the debit and park the entry. Binary
+        -- data travels encoded as text, never as raw bytes in a string, which are refused when
+        -- they are not UTF-8 (docs/values.md, section 1).
+        local storable, problem = isStorable(args, { refuseBuffers = true })
         if not storable then
             return refused(state, label, "Invalid", problem)
         end

@@ -95,6 +95,17 @@ whole. The compact codec (section 3) packs a whole slice into a buffer the same 
 form only. `refuseBuffers = true` on a slice also refuses buffers in the stored form, for a slice
 whose stored JSON must stay readable by tools that do not decode base64 and zstd.
 
+The walk visits each table once, so a value that contains itself ends it and `isStorable` then
+refuses the cycle as `Invalid`; it no longer overflows the stack at the edit.
+
+The arguments of a transfer (`inbox.send`) and of a dropped item (`drops.drop`) are refused as
+`Invalid` when they hold a buffer, before the debit. The credit writes them into a live value of
+the target, which refuses a buffer, and that refusal would come on the target after the source's
+debit was saved, leaving the entry parked. They are not a live value of a codec either: an
+argument is stored as it is in the outbox, so a raw string of bytes is refused when it is not
+UTF-8. Binary data travels encoded as text (base64, for one) and the operation of the target
+decodes it into the string a slice with `codecs.bytes` holds.
+
 ### Strings that are not UTF-8
 
 A data store refuses a string that is not valid UTF-8. `isStorable` checks every string and key

@@ -3,6 +3,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local StandinFormat = require("../../../bench/standin/StandinFormat")
 local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
+local bufferOf = require("../../../bench/spec/bufferOf")
 local findStored = require("../../../bench/transfers/findStored")
 local runOnStage = require("../../../bench/transfers/runOnStage")
 local shaped = require("../../../bench/transfers/shaped")
@@ -179,6 +180,12 @@ return function(spec: SpecTypes.Spec)
             expect.equal(reason(stage.gift(a, 1003, 1002, 5)), "NotLoaded")
             expect.equal(reason(stage.gift(a, 1001, 1002, 500)), "Refused", "the debit said no")
             expect.equal(reason(a.inbox.send(1001, 1002, a.gift, { id = "g", amount = 0 / 0 })), "Invalid")
+            local blob = { id = "g", amount = 1, note = bufferOf(1) }
+            expect.equal(
+                reason(a.inbox.send(1001, 1002, a.gift, blob)),
+                "Invalid",
+                "a buffer, refused before the debit"
+            )
             a.standin.host.allow = function(_, channel: string): string?
                 return if channel == "gifts" then "Closed" else nil
             end
