@@ -1,4 +1,3 @@
-local TestingTypes = require("../testing/TestingTypes")
 -- Clocks, tasks and a report with a manual time, for the specs of the modules: nothing moves
 -- until the spec calls `advance`. The three tables have the shapes of the core's `Services`. The
 -- modules that keep timers of their own (switches, audit) take these as plain functions, beside
@@ -7,6 +6,7 @@ local TestingTypes = require("../testing/TestingTypes")
 --
 -- A thread started by `spawn` runs at once, up to its first wait, as `task.spawn` does. A thread
 -- that raises is recorded in `errors` and stops nothing else.
+local TestingTypes = require("../testing/TestingTypes")
 
 type Timer = { at: number, order: number, run: (() -> ())?, thread: thread?, started: number }
 

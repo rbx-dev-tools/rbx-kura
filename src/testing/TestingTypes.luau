@@ -40,6 +40,7 @@ export type MemoryWorld = {
     counts: { [string]: number },
 }
 
+-- Clocks, tasks and a report with a manual time, for the specs of the modules (`createManualPorts`).
 export type ManualPorts = {
     clocks: {
         clock: () -> number,

@@ -1,4 +1,7 @@
+-- A fake engine signal (RBXScriptSignal, `WorldTypes.EngineSignal`) for the fake that owns it.
+-- Each listener runs in its own thread, started through `start` (the server's `task.spawn`).
 local WorldTypes = require("../sim/WorldTypes")
+
 type SignalConnection = WorldTypes.EngineConnection
 
 type Signal = WorldTypes.EngineSignal

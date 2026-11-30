@@ -129,8 +129,8 @@ export type GlobalsParts = {
 }
 
 -- An engine signal (RBXScriptSignal): `Connect`, `Once`, `Wait`, and `Fire` for the fake that owns
--- it. Each listener runs in its own thread, started through `start` (the server's `task.spawn`).
--- Listeners belong to library code and take whatever the signal carries, hence `any`.
+-- it (`createSignal`). Listeners belong to library code and take whatever the signal carries,
+-- hence `any`.
 export type EngineConnection = { Connected: boolean, Disconnect: (self: any) -> () }
 
 export type EngineSignal = {
