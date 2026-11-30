@@ -133,4 +133,9 @@ export type Report = {
     counters: { [string]: number },
 }
 
+-- One change of one place of a file of `src/modules/transactions` that a spec must catch. `old`
+-- is plain text found exactly once in the file; `model` names the broken variant of spec/broken
+-- the mutant is the Luau form of.
+export type Mutant = { file: string, old: string, new: string, model: string? }
+
 return nil
