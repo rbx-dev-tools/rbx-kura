@@ -1,8 +1,10 @@
 -- The value a buffer in the compact form of CompactFormat holds (packValue). Raises on anything
 -- packValue cannot have written: an unknown version or tag, a buffer cut short or with bytes left
--- over, a string that is not valid UTF-8, a key given twice, a reference to a string not seen.
+-- over, a string that is not valid UTF-8, a number that is not finite (in 4 bytes or in 8), a key
+-- given twice, a reference to a string not seen.
 -- The core turns that error into a refused load (Corrupt), never into a reset.
 local CompactFormat = require("./CompactFormat")
+local isFiniteNumber = require("../../../libraries/isFiniteNumber")
 
 type Reader = { bytes: buffer, at: number, interned: { string } }
 
@@ -73,11 +75,11 @@ local function readValue(reader: Reader, depth: number): unknown
         return readVarint(reader)
     elseif tag == CompactFormat.NEGATIVE then
         return -readVarint(reader)
-    elseif tag == CompactFormat.FLOAT32 then
-        return buffer.readf32(reader.bytes, take(reader, 4))
-    elseif tag == CompactFormat.FLOAT64 then
-        local value = buffer.readf64(reader.bytes, take(reader, 8))
-        if value ~= value or value == math.huge or value == -math.huge then
+    elseif tag == CompactFormat.FLOAT32 or tag == CompactFormat.FLOAT64 then
+        local value = if tag == CompactFormat.FLOAT32
+            then buffer.readf32(reader.bytes, take(reader, 4))
+            else buffer.readf64(reader.bytes, take(reader, 8))
+        if not isFiniteNumber(value) then
             error("a compact number that is not finite", 0)
         end
         return value

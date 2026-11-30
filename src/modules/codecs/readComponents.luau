@@ -2,7 +2,7 @@
 -- `GetComponents` gives them. Raises when the value is not a CFrame or a component is not finite.
 local CodecFormat = require("./CodecFormat")
 local checkDatatype = require("./checkDatatype")
-local isFiniteNumber = require("./isFiniteNumber")
+local isFiniteNumber = require("../../libraries/isFiniteNumber")
 
 local function readComponents(value: unknown): { number }
     checkDatatype(value, "CFrame")

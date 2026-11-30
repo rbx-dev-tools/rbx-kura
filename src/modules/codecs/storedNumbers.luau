@@ -2,7 +2,7 @@
 -- one of `lengths`. Raises on anything else, so the load of a corrupt record is refused.
 local arrayLength = require("./arrayLength")
 local asTable = require("../../libraries/asTable")
-local isFiniteNumber = require("./isFiniteNumber")
+local isFiniteNumber = require("../../libraries/isFiniteNumber")
 
 local function storedNumbers(stored: unknown, lengths: { number }, what: string): { number }
     local items = asTable(stored)

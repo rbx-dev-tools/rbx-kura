@@ -5,6 +5,7 @@
 -- measureBytes), unless `options.refuseBuffers` is set. Returns false with the reason.
 local LibraryTypes = require("./LibraryTypes")
 local asTable = require("./asTable")
+local isFiniteNumber = require("./isFiniteNumber")
 
 local check: (value: unknown, open: { [unknown]: boolean }, refuseBuffers: boolean) -> string?
 
@@ -47,10 +48,7 @@ function check(value: unknown, open: { [unknown]: boolean }, refuseBuffers: bool
     if fields ~= nil then
         return checkTable(fields, open, refuseBuffers)
     elseif type(value) == "number" then
-        if value ~= value or value == math.huge or value == -math.huge then
-            return "a number that is not finite"
-        end
-        return nil
+        return if isFiniteNumber(value) then nil else "a number that is not finite"
     elseif type(value) == "string" then
         return if utf8.len(value) == nil then "a string that is not valid UTF-8" else nil
     elseif type(value) == "boolean" then

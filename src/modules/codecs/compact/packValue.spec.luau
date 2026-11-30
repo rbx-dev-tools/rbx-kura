@@ -1,5 +1,6 @@
 -- The compact form round-trips every storable value exactly, is denser than JSON on repeated keys
 -- and small numbers, and refuses what a data store refuses.
+local CompactFormat = require("./CompactFormat")
 local SpecTypes = require("../../../../bench/spec/SpecTypes")
 local bufferOf = require("../../../../bench/spec/bufferOf")
 local measureBytes = require("../../../libraries/measureBytes")
@@ -98,6 +99,16 @@ return function(spec: SpecTypes.Spec)
         expect.fails(function()
             unpackValue(bufferOf(1, 7, 200, 1))
         end, "a count larger than the bytes left")
+        -- 32-bit floats, little endian: NaN, infinity and minus infinity, then 1.5, which is kept.
+        for _, bits in { { 0, 0, 192, 127 }, { 0, 0, 128, 127 }, { 0, 0, 128, 255 } } do
+            expect.fails(function()
+                unpackValue(bufferOf(1, CompactFormat.FLOAT32, table.unpack(bits)))
+            end, `a 32-bit number that is not finite: {table.concat(bits, " ")}`)
+        end
+        expect.equal(unpackValue(bufferOf(1, CompactFormat.FLOAT32, 0, 0, 192, 63)), 1.5)
+        expect.fails(function()
+            unpackValue(bufferOf(1, CompactFormat.FLOAT64, 0, 0, 0, 0, 0, 0, 240, 127))
+        end, "a 64-bit infinity")
         local deep = buffer.create(300)
         buffer.writeu8(deep, 0, 1)
         for index = 1, 299 do

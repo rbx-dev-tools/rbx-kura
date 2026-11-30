@@ -2,7 +2,7 @@
 -- the value is not of that datatype or when one of the properties is not a finite number, so a
 -- codec never stores what it would not give back.
 local checkDatatype = require("./checkDatatype")
-local isFiniteNumber = require("./isFiniteNumber")
+local isFiniteNumber = require("../../libraries/isFiniteNumber")
 local readField = require("./readField")
 
 local function readNumbers(value: unknown, datatype: string, names: { string }): { number }

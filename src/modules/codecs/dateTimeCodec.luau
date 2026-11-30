@@ -5,7 +5,7 @@
 -- DateTime, and the stand-in a Lune tool or spec builds is a table. So any value whose
 -- `UnixTimestampMillis` is a whole finite number is accepted.
 local CodecTypes = require("./CodecTypes")
-local isFiniteNumber = require("./isFiniteNumber")
+local isFiniteNumber = require("../../libraries/isFiniteNumber")
 local readField = require("./readField")
 
 local function dateTimeCodec<V>(fromUnixTimestampMillis: (millis: number) -> V): CodecTypes.Codec<V>
