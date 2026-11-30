@@ -1,0 +1,51 @@
+-- A new session of this server for one record, in the state "Loading": it holds nothing yet.
+-- Each load makes a new session with a new id, "<jobId>#<n>" with n counting the loads of this
+-- server, so a release can name the session it ends and never the one that came after.
+local LibraryTypes = require("../../libraries/LibraryTypes")
+local SessionTypes = require("./SessionTypes")
+local buildSessionId = require("../naming/buildSessionId")
+local createGate = require("../../libraries/createGate")
+local nameRecord = require("../naming/nameRecord")
+local readStamp = require("../../libraries/readStamp")
+
+-- Instantiated through a typed variable: one solver does not infer T from a field's type.
+local createEndGate: (raise: (message: string) -> ()) -> LibraryTypes.Gate<string> = createGate
+
+local function createSession(context: SessionTypes.Context, id: SessionTypes.Id): SessionTypes.Session
+    local services = context.services
+    local name = nameRecord(context.naming, id, services.server.isStudio)
+    context.loads += 1
+    return {
+        id = id,
+        name = name,
+        path = name.store .. "/" .. name.key,
+        store = services.dataStores.get(name.store),
+        userId = if type(id) == "number" then id else nil,
+        sessionId = buildSessionId(services.server.jobId, context.loads),
+        epoch = 0,
+        state = "Loading",
+        data = {},
+        migrations = {},
+        revision = 0,
+        savedRevision = 0,
+        unresolved = {},
+        releaseRevisions = {},
+        lastOutcome = nil,
+        leaseStart = nil,
+        failures = 0,
+        due = { from = readStamp(services.clocks), after = 0 },
+        lane = nil,
+        releaseGate = nil,
+        releaseStart = nil,
+        releaseReason = "Saved",
+        finalCollected = false,
+        superseded = false,
+        exitsAnnounced = false,
+        cancelExitsTimer = nil,
+        ended = createEndGate(context.raise),
+        endOutcome = "NotOwned",
+        cleanups = {},
+    }
+end
+
+return createSession

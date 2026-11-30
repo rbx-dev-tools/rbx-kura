@@ -69,6 +69,9 @@ export type Services = {
     random: { next: () -> number },
     report: {
         warn: (message: string) -> (),
+        -- An error caught in a listener, a collector or a resumed thread: a defect of the game or
+        -- of the library, never an outcome of the protocol.
+        fail: (message: string) -> (),
         -- Counters for the alerts of X3.
         count: (name: string, amount: number) -> (),
     },

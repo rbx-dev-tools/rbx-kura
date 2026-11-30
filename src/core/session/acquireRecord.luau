@@ -1,0 +1,139 @@
+-- The load loop of a session (design 7.5): polls the record with fresh reads, and calls write 1
+-- only when a read shows something to write: a free record, a missing request, or a takeover that
+-- is due. Yields until the record is acquired or the load stops. Returns nil when acquired, with
+-- the session filled, or the reason it stopped: "Closing", "Cancelled", "Timeout", or a refusal
+-- of the record ("Corrupt", "NewerData", "MigrationFailed", "Erased").
+--
+-- Every decision that ends the load is taken on a fresh read (design 6.5): a write 1 that cancels
+-- without waiting may have looked at a cached value, so the loop reads again before it believes
+-- it. A call that fails is never read as "held": it is tried again, and no takeover follows from
+-- an error. The observation of a holder starts again whenever any of its three fields changed,
+-- and its clock is read after the read returned (P3).
+local SessionFormat = require("./SessionFormat")
+local SessionTypes = require("./SessionTypes")
+local acquireTransform = require("./acquireTransform")
+local callWithin = require("../../libraries/callWithin")
+local carryKeyInfo = require("../record/carryKeyInfo")
+local elapsedSince = require("../../libraries/elapsedSince")
+local nextBackoff = require("../../libraries/nextBackoff")
+local prepareLoad = require("../slices/prepareLoad")
+local readFresh = require("./readFresh")
+local readStamp = require("../../libraries/readStamp")
+local stampWritten = require("../record/stampWritten")
+local takeoverDue = require("./takeoverDue")
+local writeRecord = require("../record/writeRecord")
+
+local function sameHolder(a: SessionTypes.Holder, b: SessionTypes.Holder): boolean
+    return a.sessionId == b.sessionId and a.epoch == b.epoch and a.renewCount == b.renewCount
+end
+
+local function acquireRecord(
+    context: SessionTypes.Context,
+    session: SessionTypes.Session,
+    cancelled: (() -> boolean)?
+): string?
+    local services = context.services
+    local clocks, tasks = services.clocks, services.tasks
+    local started = readStamp(clocks)
+    local observation: SessionTypes.Observation? = nil
+    local failures, polls = 0, 0
+
+    local function retry()
+        failures += 1
+        tasks.wait(
+            nextBackoff(
+                SessionFormat.LOAD_RETRY_SECONDS,
+                SessionFormat.LOAD_RETRY_LAST_SECONDS,
+                failures,
+                SessionFormat.LOAD_RETRY_JITTER,
+                services.random.next()
+            )
+        )
+    end
+
+    while true do
+        if context.closing then
+            return "Closing"
+        elseif session.superseded or (cancelled ~= nil and cancelled()) then
+            return "Cancelled"
+        elseif elapsedSince(started, clocks) >= SessionFormat.LOAD_TIMEOUT_SECONDS then
+            return "Timeout"
+        end
+        local input: acquireTransform.Input = {
+            sessionId = session.sessionId,
+            observed = if observation then observation.holder else nil,
+            due = observation ~= nil and takeoverDue(observation, clocks),
+            written = stampWritten(services),
+            prepare = function(record)
+                return prepareLoad(context.slices, record, services.server.isStudio)
+            end,
+        }
+        local fresh = readFresh(context, session.name, SessionFormat.CALL_TIMEOUT_SECONDS)
+        if fresh == nil then
+            retry()
+            continue
+        elseif context.closing then
+            -- The shutdown began while the read was away: nothing more is sent.
+            return "Closing"
+        end
+        local record, seen = acquireTransform(input, fresh.value)
+        local committed = false
+        local sentAt = readStamp(clocks)
+        if record ~= nil then
+            local last: { seen: acquireTransform.Seen? } = {}
+            local function call(): boolean
+                local value = session.store:UpdateAsync(session.name.key, function(stored, info)
+                    local new, saw = acquireTransform(input, stored)
+                    last.seen = saw
+                    if new == nil then
+                        return nil, nil, nil
+                    end
+                    local userIds, metadata = carryKeyInfo(info, session.userId)
+                    return writeRecord(new), userIds, metadata
+                end)
+                return value ~= nil
+            end
+            local answer = callWithin(tasks.spawn, tasks.delay, context.raise, SessionFormat.CALL_TIMEOUT_SECONDS, call)
+            local saw = last.seen
+            if answer.status ~= "returned" or saw == nil then
+                -- It may have landed: the next turn carries the same session id and finds out.
+                retry()
+                continue
+            end
+            committed = answer.value
+            if not committed and saw.outcome ~= "Waiting" then
+                -- A cancel that ends the load or adopts the record: the fresh read of the next
+                -- turn decides, not a value that may come from the cache.
+                continue
+            end
+            seen = saw
+        end
+
+        local prepared = seen.prepared
+        if seen.outcome == "Refused" then
+            if seen.detail ~= nil then
+                services.report.warn(`the load of {session.name.key} is refused ({seen.reason}): {seen.detail}`)
+            end
+            return seen.reason or "Corrupt"
+        elseif seen.outcome == "Acquired" and prepared ~= nil then
+            session.epoch = seen.epoch
+            session.data = prepared.data
+            session.migrations = prepared.migrations
+            if committed then
+                -- Read before the call that took the record was sent.
+                session.leaseStart = sentAt
+                session.lastOutcome = "Saved"
+            end
+            session.due = { from = sentAt, after = if committed then SessionFormat.RENEW_PERIOD_SECONDS else 0 }
+            return nil
+        end
+        local holder = seen.holder
+        if holder ~= nil and (observation == nil or not sameHolder(observation.holder, holder)) then
+            observation = { holder = holder, since = readStamp(clocks) }
+        end
+        polls += 1
+        tasks.wait(SessionFormat.LOAD_POLL_SECONDS[polls] or SessionFormat.LOAD_POLL_LAST_SECONDS)
+    end
+end
+
+return acquireRecord
