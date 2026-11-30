@@ -94,7 +94,7 @@ elseif command == "replay" then
 elseif command == "sweep" then
     local seeds = tonumber(options.seeds or "20") or 20
     local first = tonumber(options.from or "1") or 1
-    local summaries: { sweepTrades.Summary } = {}
+    local summaries: { TradeTypes.Summary } = {}
     local bad = false
     for _, scenario in tradeScenarios do
         if options.scenario == nil or options.scenario == scenario.name then

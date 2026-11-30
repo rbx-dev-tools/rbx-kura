@@ -133,6 +133,30 @@ export type Report = {
     counters: { [string]: number },
 }
 
+-- What a sweep of one scenario with one library found over its seeds.
+export type Summary = {
+    scenario: string,
+    library: Library,
+    seeds: number,
+    -- Violations over all seeds, by requirement id, and the seeds in which each id was breached.
+    violations: { [string]: number },
+    failingSeeds: { [string]: { number } },
+    -- Seeds with at least one violation.
+    breachedSeeds: number,
+    -- One example of each breached rule, with the seed to replay.
+    examples: { [string]: string },
+    trades: number,
+    done: number,
+    failed: number,
+    unresolved: number,
+    -- Trades whose result never settled: the server that coordinated them stopped.
+    silent: number,
+    refused: { [string]: number },
+    counters: { [string]: number },
+    virtualSeconds: number,
+    steps: number,
+}
+
 -- One change of one place of a file of `src/modules/transactions` that a spec must catch. `old`
 -- is plain text found exactly once in the file; `model` names the broken variant of spec/broken
 -- the mutant is the Luau form of.

@@ -4,36 +4,13 @@ local TradeTypes = require("./TradeTypes")
 local checkTrades = require("./checkTrades")
 local runTradeScenario = require("./runTradeScenario")
 
-export type Summary = {
-    scenario: string,
-    library: TradeTypes.Library,
-    seeds: number,
-    -- Violations over all seeds, by requirement id, and the seeds in which each id was breached.
-    violations: { [string]: number },
-    failingSeeds: { [string]: { number } },
-    -- Seeds with at least one violation.
-    breachedSeeds: number,
-    -- One example of each breached rule, with the seed to replay.
-    examples: { [string]: string },
-    trades: number,
-    done: number,
-    failed: number,
-    unresolved: number,
-    -- Trades whose result never settled: the server that coordinated them stopped.
-    silent: number,
-    refused: { [string]: number },
-    counters: { [string]: number },
-    virtualSeconds: number,
-    steps: number,
-}
-
 local function sweepTrades(
     scenario: TradeTypes.Scenario,
     library: TradeTypes.Library,
     first: number,
     last: number
-): Summary
-    local summary: Summary = {
+): TradeTypes.Summary
+    local summary: TradeTypes.Summary = {
         scenario = scenario.name,
         library = library,
         seeds = last - first + 1,

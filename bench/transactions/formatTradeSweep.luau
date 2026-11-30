@@ -1,6 +1,6 @@
 -- The summary of a sweep of the transaction scenarios, as Markdown: one line per scenario and
 -- library, then the breached rules with a seed to replay each.
-local sweepTrades = require("./sweepTrades")
+local TradeTypes = require("./TradeTypes")
 
 local function sortedKeys<V>(map: { [string]: V }): { string }
     local keys: { string } = {}
@@ -11,7 +11,7 @@ local function sortedKeys<V>(map: { [string]: V }): { string }
     return keys
 end
 
-local function formatTradeSweep(summaries: { sweepTrades.Summary }, host: string): string
+local function formatTradeSweep(summaries: { TradeTypes.Summary }, host: string): string
     local lines: { string } = {
         `Host: {host}.`,
         "",
