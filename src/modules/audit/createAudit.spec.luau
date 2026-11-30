@@ -70,6 +70,27 @@ return function(spec: SpecTypes.Spec)
         bench.ports.advance(PERIOD)
         expect.equal(#bench.landed, 3)
         expect.equal({ bench.landed[1].sequence, bench.landed[2].sequence, bench.landed[3].sequence }, { 1, 2, 3 })
+        expect.equal(bench.audit.stats().sent, 7)
+    end)
+
+    spec.test("a batch given up on and answered late is counted once, as lost", function(expect)
+        local bench = createAuditBench()
+        bench.sink("slow", TIMEOUT + 10)
+        bench.apply(1234567890, 1)
+        bench.apply(1234567890, 1)
+        bench.ports.advance(PERIOD + TIMEOUT)
+        expect.equal(bench.audit.stats().lostBatches, 1)
+        bench.ports.advance(10)
+        expect.equal(#bench.landed, 1, "the collector did receive it")
+        local stats = bench.audit.stats()
+        expect.equal({ stats.sent, stats.lostBatches, stats.lostEvents }, { 0, 1, 2 })
+        -- The slot it held was freed once: two batches at a time still, not three.
+        bench.sink("hang")
+        for _ = 1, 3 do
+            bench.apply(1234567890, 1)
+            bench.audit.flush()
+        end
+        expect.equal(#bench.received, 1 + AuditFormat.AUDIT_SENDS_IN_FLIGHT)
     end)
 
     spec.test("a batch the sink raises on is lost, counted and never sent again", function(expect)
