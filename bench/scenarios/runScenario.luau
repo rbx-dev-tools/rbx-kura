@@ -67,7 +67,20 @@ local function runScenario(
         endedAt = scheduler.now()
         finished = true
     end)
-    scheduler.run(LIMIT_SECONDS)
+    -- The guard only reads the host's clock and heap and never touches the world, so it changes
+    -- nothing in a run that stays within its limits.
+    local limits = if options ~= nil and options.limits ~= nil then options.limits else SimFormat.RUN_LIMITS
+    local started = os.clock()
+    scheduler.run(LIMIT_SECONDS, function()
+        local elapsed = os.clock() - started
+        if elapsed > limits.seconds then
+            error(`scenario {scenario.name}, seed {seed}: abandoned after {math.floor(elapsed)} s of real time`, 0)
+        end
+        local heapMB = gcinfo() / 1024
+        if heapMB > limits.heapMB then
+            error(`scenario {scenario.name}, seed {seed}: abandoned at {math.floor(heapMB)} MB of heap`, 0)
+        end
+    end)
     if not finished then
         error(`scenario {scenario.name}, seed {seed}: the run did not come to rest in {LIMIT_SECONDS} virtual seconds`)
     end

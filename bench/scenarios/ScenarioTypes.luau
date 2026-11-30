@@ -53,10 +53,16 @@ export type Scenario = {
     run: (stage: Stage) -> (),
 }
 
+-- What a run may take of the host: real seconds, and megabytes of the Luau heap of the process.
+export type RunLimits = { seconds: number, heapMB: number }
+
 -- What a run may change in the world before the story starts.
 export type RunOptions = {
     -- Turns the read cache of the servers off: every read is a request. For comparisons.
     cacheOff: boolean?,
+    -- What the run may take of the host before it is abandoned with an error: seconds of real time
+    -- and megabytes of Luau heap. `SimFormat.RUN_LIMITS` when not given.
+    limits: RunLimits?,
 }
 
 export type RunResult = {
