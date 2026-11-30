@@ -145,7 +145,7 @@ export type AcquireInput = {
 export type AcquireSeen = {
     outcome: "Acquired" | "Waiting" | "Refused",
     -- Why, when refused.
-    reason: string?,
+    reason: PlayerDataTypes.Reason?,
     detail: string?,
     -- An earlier attempt had landed: the session starts with no lease (design 7.3).
     adopted: boolean,

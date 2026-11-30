@@ -61,10 +61,10 @@ return function(spec: SpecTypes.Spec)
         game.playerData.host.register({
             name = "spec-switches",
             zones = {},
-            exitBlocked = function(_: Session, _: string?): string?
+            exitBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
                 return if readOnly then "Closed" else nil
             end,
-            allow = function(_: Session, channel: string): string?
+            allow = function(_: Session, channel: string): PlayerDataTypes.Reason?
                 return if channel == "gifts" and not gifts then "Closed" else nil
             end,
         })

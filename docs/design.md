@@ -875,7 +875,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**.
 export type Id = number | string -- a user id, or the id of another kind of record
 export type Cleanup = () -> ()
 
-export type Result<R> = { ok: true, value: R } | { ok: false, reason: string, detail: unknown? }
+export type Result<R> = { ok: true, value: R } | { ok: false, reason: Reason, detail: unknown? } -- Reason: section 21
 export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
 
 export type Pending<R> = {
@@ -2235,19 +2235,38 @@ returning the old root means the same thing.
 
 ## 21. Results and errors
 
-- **One `Result`** in `PlayerDataTypes.luau`, imported by the modules; `ReceiptTypes` and
-  `InboxTypes` drop their copies.
-- **`Reason`** is a union of string literals in the same file: the core's reasons (`NotLoaded`,
-  `Refused`, `Frozen`, `Busy`, `Closed`, `Closing`, `Releasing`, `Invalid`, `TooLarge`,
-  `Duplicate`, `Limited`, `SeveralRecords`, `Yielded`, `Corrupt`, `NewerData`,
-  `MigrationFailed`) and the modules' (receipts, inbox, transactions). One union, so a game
+- **One `Result`** in `PlayerDataTypes.luau`, imported by every module (the copies of
+  `ReceiptTypes` and `InboxTypes` were already gone when version 7 was built). A spec
+  (`PlayerDataTypes.spec`) fails if another file of `src/` defines a result shape.
+- **`Reason`** is a union of string literals in the same file: the core's reasons on a call
+  (`NotLoaded`, `Releasing`, `Closing`, `Refused`, `Frozen`, `Busy`, `Closed`, `Limited`,
+  `Invalid`, `TooLarge`, `Duplicate`, `SeveralRecords`, `Raised`, `Yielded`,
+  `UnknownOperation`), on a load (`Cancelled`, `Timeout`, `Corrupt`, `NewerData`,
+  `MigrationFailed`, `Erased`, `Unresolved`) and the modules' (inbox: `SameRecord`, `NoTarget`,
+  `OutboxFull`, `SessionEnded`; drops: `AlreadyDropped`, `NotOnGround`; transactions add theirs).
+  `Moved.reason`, the plug-ins' `allow` and `exitBlocked`, and every internal refusal are typed
+  with it, so a reason cannot be added anywhere without being added here. One union, so a game
   matching on `result.reason` ends with `exhaustiveMatch(result.reason)` and both solvers report a
   missing branch. The old solver narrows the tag and not the table, so the match is on
-  `result.reason`, never on `result`.
+  `result.reason`, never on `result`. `bench/fixtures/matchEveryReason.luau` is that match;
+  `lune run analyze` writes it again once per branch with that branch removed and requires each
+  copy to be reported, under both solvers.
+- **The old solver widens literals in two places**, which the code works around: a local
+  narrowed by `~= nil` from an unannotated multiple return (`local reason, detail = f()`) becomes
+  `string`, so such locals are annotated with `Reason?`; and a generic instantiated with a literal
+  union (`safeCall` on a hook returning `Reason?`) widens it, so a hook that returns a reason is
+  called through `safeRun` with the result assigned to an annotated local.
 - **`safeCall(fn, ...)`** in `src/libraries/` replaces `attempt`: it calls `xpcall` with a handler
   that calls `debug.traceback(message, 2)` itself, so the traceback is the error's own stack, and
-  returns `(true, ...)` or `(false, { message, traceback })`. Every call to game code goes through
-  it (inside `callGame`, 20.3). The error goes to `detail` and to `report.fail`.
+  returns `{ ok = true, value }` or `{ ok = false, failure = { message, traceback } }`
+  (`LibraryTypes.Caught`: the libraries know nothing of `Reason`). **`safeRun(fn, ...)`** is the
+  same for a function that returns nothing, and answers the `Failure` or nil. Every listener,
+  cleanup, collector, binder, plug-in hook, codec, migration, `validate` at load, `run` and `edit`
+  the core calls goes through one of them. An `edit` or a `run` that raises is refused with
+  `Raised`, the `Failure` in `detail` and its traceback to `report.fail`; nothing raises through
+  the core. An operation's `totals` and `uniques` run inside the same call as its `run`.
+  `callGame` (20.3) will wrap them all for the yield check; until then `validate` and the totals
+  measured at an `update`, and `once`, are called directly.
 
 ## 22. The stored form
 

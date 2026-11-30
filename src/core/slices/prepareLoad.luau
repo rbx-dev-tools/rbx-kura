@@ -13,6 +13,7 @@ local SliceTypes = require("./SliceTypes")
 local deepCopy = require("../../libraries/deepCopy")
 local fillFromDefault = require("./fillFromDefault")
 local runMigrations = require("./runMigrations")
+local safeCall = require("../../libraries/safeCall")
 
 local function refuse(reason: SliceTypes.LoadRefusal, detail: string): SliceTypes.Prepared
     return { ok = false, reason = reason, detail = detail, data = {}, migrations = {} }
@@ -63,19 +64,19 @@ local function prepareLoad(
             local value = deepCopy(stored)
             local decode = entry.decode
             if decode ~= nil then
-                local decoded, result = pcall(decode, value)
-                if not decoded then
-                    return refuse("Corrupt", `slice "{key}" does not decode: {tostring(result)}`)
+                local decoded = safeCall(decode, value)
+                if not decoded.ok then
+                    return refuse("Corrupt", `slice "{key}" does not decode: {decoded.failure.traceback}`)
                 end
-                value = result
+                value = decoded.value
             end
             local migrated, names, problem = runMigrations(entry, value, listed)
             if problem ~= nil then
                 return refuse("MigrationFailed", problem)
             end
             value = fillFromDefault(migrated, entry.default)
-            local ran_ok, valid = pcall(entry.validate, value)
-            if not ran_ok or valid ~= true then
+            local checked = safeCall(entry.validate, value)
+            if not checked.ok or checked.value ~= true then
                 return refuse("Corrupt", `slice "{key}" does not pass its validator`)
             end
             data[key] = value

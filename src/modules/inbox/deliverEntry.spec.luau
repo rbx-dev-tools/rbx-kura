@@ -5,13 +5,13 @@ local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local WorldTypes = require("../../../bench/sim/WorldTypes")
 local applyInbox = require("./applyInbox")
-local attempt = require("../../libraries/attempt")
 local createCore = require("../../../bench/transfers/createCore")
 local createInbox = require("./createInbox")
 local declareCoins = require("../../../bench/transfers/declareCoins")
 local deliverEntry = require("./deliverEntry")
 local findStored = require("../../../bench/transfers/findStored")
 local runInWorld = require("../../../bench/spec/runInWorld")
+local safeRun = require("../../libraries/safeRun")
 local shaped = require("../../../bench/transfers/shaped")
 local transfer = require("./transfer")
 
@@ -46,11 +46,12 @@ local function onServer(
         local inbox, state = createInbox(playerData)
         declareCoins(core, inbox, false)
         -- The server stops whatever the body did: left running, it would save for ever.
-        problem = attempt(function()
+        local failure = safeRun(function()
             local session = core.load(1002)
             assert(session ~= nil, "no session")
             body(world, core, state, session)
         end)
+        problem = if failure ~= nil then failure.traceback else nil
         server.crash()
     end)
     if problem ~= nil then

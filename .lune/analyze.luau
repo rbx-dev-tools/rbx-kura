@@ -11,6 +11,7 @@ local asTable = require("../src/libraries/asTable")
 local decodeJson = require("../bench/cloud/decodeJson")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local removeBranches = require("../bench/analysis/removeBranches")
 local stdio = require("@lune/stdio")
 
 -- `src` joins the list the day it exists.
@@ -25,6 +26,10 @@ local LIMITS = {
     "--flag:LuauTypeInferIterationLimit=1000000",
     "--flag:LuauTypeInferRecursionLimit=1000000",
 }
+-- Fixtures whose every copy with one branch removed must fail (requirement A13), and the folder
+-- the copies are written to: at the same depth as `bench/fixtures`, so their requires resolve.
+local MATCH_FIXTURES = { "bench/fixtures/matchEveryReason.luau" }
+local BROKEN_FOLDER = ".scratch/analyze-broken"
 
 -- The folder `.luaurc` expects the Lune definitions in, with `~` replaced by the home folder.
 local function typeDefinitions(): string?
@@ -55,6 +60,44 @@ local function analyze(flag: string, sources: { string }): boolean
     return result.ok and not reported
 end
 
+-- Writes each fixture again with one branch removed, once per branch, and analyses the copies:
+-- every copy must be reported. True when each one was.
+local function analyzeBroken(flag: string): boolean
+    if fs.isDir(BROKEN_FOLDER) then
+        fs.removeDir(BROKEN_FOLDER)
+    end
+    fs.writeDir(BROKEN_FOLDER)
+    local written: { [string]: string } = {}
+    for _, fixture in MATCH_FIXTURES do
+        local base = string.match(fixture, "([^/]+)%.luau$") or "fixture"
+        for _, variant in removeBranches(fs.readFile(fixture)) do
+            local path = `{BROKEN_FOLDER}/{base}-{variant.case}.luau`
+            fs.writeFile(path, variant.source)
+            written[path] = `{fixture} without the case "{variant.case}"`
+        end
+    end
+    local arguments = { "analyze", "--platform=standard", flag }
+    table.move(LIMITS, 1, #LIMITS, #arguments + 1, arguments)
+    table.insert(arguments, BROKEN_FOLDER)
+    local result = process.exec("luau-lsp", arguments)
+    -- luau-lsp writes its diagnostics to stderr.
+    local output = result.stdout .. result.stderr
+    local clean = true
+    local count = 0
+    for path, label in written do
+        count += 1
+        local name = string.match(path, "[^/]+$") or path
+        if string.find(output, name .. "(", 1, true) == nil then
+            stdio.write(`not reported: {label}\n`)
+            clean = false
+        end
+    end
+    stdio.write(
+        `{count} copies of the match fixtures with a branch removed: {if clean then "each reported" else "FAILED"}\n`
+    )
+    return clean
+end
+
 local wanted = if process.args[1] == "--" then process.args[2] else process.args[1]
 if wanted ~= nil and wanted ~= "old" and wanted ~= "new" then
     stdio.ewrite(`unknown solver "{wanted}": expected old or new\n`)
@@ -79,6 +122,7 @@ for _, solver in SOLVERS do
     if wanted == nil or wanted == solver.name then
         stdio.write(`{solver.name} solver: luau-lsp analyze {table.concat(sources, " ")}\n`)
         local clean = analyze(solver.flag, sources)
+        clean = analyzeBroken(solver.flag) and clean
         stdio.write(`{solver.name} solver: {if clean then "no diagnostic" else "FAILED"}\n`)
         failed = failed or not clean
     end

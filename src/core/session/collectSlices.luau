@@ -5,15 +5,17 @@
 local SessionTypes = require("./SessionTypes")
 local checkSlice = require("../slices/checkSlice")
 local deepFreeze = require("../../libraries/deepFreeze")
+local safeCall = require("../../libraries/safeCall")
 
 local function collectSlices(context: SessionTypes.Context, session: SessionTypes.Session)
     for _, key in context.slices.order do
         local collectors = context.collectors[key]
         if collectors ~= nil then
             for _, collect in table.clone(collectors) do
-                local ok, collected = pcall(collect, session.id, session.data[key])
-                if not ok then
-                    context.raise(`beforeSave of slice "{key}": {tostring(collected)}`)
+                local caught = safeCall(collect, session.id, session.data[key])
+                local collected = if caught.ok then caught.value else nil
+                if not caught.ok then
+                    context.raise(`beforeSave of slice "{key}": {caught.failure.traceback}`)
                 elseif collected ~= nil then
                     local reason, detail = checkSlice(context.slices.slices[key], collected)
                     if reason ~= nil then

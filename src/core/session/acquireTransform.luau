@@ -14,6 +14,7 @@
 -- It changes `meta.owner`, `meta.release` and `meta.written` only, never `data`: the prepared
 -- data lives in memory and reaches the key with the first save, so a load can never put a
 -- template over existing data (E5). A refusal comes before the lock (S3).
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
 local createRecord = require("../record/createRecord")
@@ -23,7 +24,7 @@ type Input = SessionTypes.AcquireInput
 
 type Seen = SessionTypes.AcquireSeen
 
-local function refused(reason: string, detail: string?): Seen
+local function refused(reason: PlayerDataTypes.Reason, detail: string?): Seen
     return { outcome = "Refused", reason = reason, detail = detail, adopted = false, epoch = 0 }
 end
 
@@ -58,7 +59,7 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
         end
         return created, { outcome = "Acquired", adopted = false, epoch = 1, prepared = fresh, zones = created.zones }
     end
-    local record, problem = readRecord(value)
+    local record, problem: RecordTypes.Problem? = readRecord(value)
     if record == nil then
         return nil, refused(problem or "Corrupt", "the stored value is not a record of a known format")
     end

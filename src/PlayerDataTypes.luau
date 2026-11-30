@@ -9,11 +9,49 @@ export type Id = number | string
 export type Cleanup = LibraryTypes.Cleanup
 export type Signal<T...> = LibraryTypes.Signal<T...>
 
--- Reasons a refusal carries: "NotLoaded", "Releasing", "Closing", "Refused" (the edit or the
--- operation returned nil; `detail` is its result), "Frozen", "Invalid", "TooLarge",
--- "SeveralRecords", what a plug-in closes the exits with ("Closed"), and for a load "Cancelled",
--- "Timeout", "Corrupt", "NewerData", "MigrationFailed", "Erased", "Unresolved" (a plug-in).
-export type Result<R> = { ok: true, value: R } | { ok: false, reason: string, detail: unknown? }
+-- Every reason a call of the core or of a module can fail with (requirement A13): one closed
+-- union, so a game that matches on `result.reason` ends with `exhaustiveMatch(result.reason)` and
+-- both solvers report a missing case. A reason is added here, never as a plain string elsewhere.
+export type Reason =
+    -- The core, on a call about a record.
+    "NotLoaded" -- no session of this server holds the record
+    | "Releasing" -- the record is being released
+    | "Closing" -- the server is shutting down
+    | "Refused" -- the edit or the operation returned nil; `detail` is its result
+    | "Frozen" -- value may not leave: the lease is not confirmed (A9)
+    | "Busy" -- a transaction reserves the slice
+    | "Closed" -- a switch or a plug-in closes the exits or the channel
+    | "Limited" -- a rate limit (E6)
+    | "Invalid" -- the value is not one the slice or the store accepts
+    | "TooLarge" -- the value passes its size limit (E7)
+    | "Duplicate" -- the `once` id was applied already
+    | "SeveralRecords" -- the steps of `applyAll` name more than one record
+    | "Raised" -- game code raised; `detail` is the `Failure` with its traceback
+    | "Yielded" -- game code yielded where it must not (A12)
+    | "UnknownOperation" -- a name this build does not declare (a module's `host.apply`)
+    -- The core, on a load.
+    | "Cancelled"
+    | "Timeout"
+    | "Corrupt"
+    | "NewerData"
+    | "MigrationFailed"
+    | "Erased"
+    | "Unresolved" -- a plug-in could not settle what the record held
+    -- The modules: transfers (inbox) and drops.
+    | "SameRecord"
+    | "NoTarget"
+    | "OutboxFull"
+    | "SessionEnded"
+    | "AlreadyDropped"
+    | "NotOnGround"
+
+-- The answer of every call that can be refused, for the core and for every module (A6). The
+-- match is on `reason`, never on the table: the old solver narrows a tag and not a table.
+export type Result<R> = { ok: true, value: R } | { ok: false, reason: Reason, detail: unknown? }
+
+-- What `detail` holds when game code raised ("Raised"): the message and the stack of the place
+-- that raised.
+export type Failure = LibraryTypes.Failure
 
 export type PendingStatus = "pending" | "done" | "failed" | "unresolved"
 
@@ -175,7 +213,7 @@ export type Moved = {
     ok: boolean,
     -- When not ok: a reason of `Result`, "UnknownOperation" for a name this build does not
     -- declare, "Raised" when the operation threw.
-    reason: string?,
+    reason: Reason?,
     detail: unknown?,
     -- The second result of the operation.
     value: unknown,
@@ -214,9 +252,9 @@ export type Plugin = {
     -- yield. False fails the load: the record is released as it was.
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
     -- A reason to refuse value exits, for the whole record (`slice` nil) or for one slice.
-    exitBlocked: ((session: Session, slice: string?) -> string?)?,
+    exitBlocked: ((session: Session, slice: string?) -> Reason?)?,
     -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
-    allow: ((session: Session, channel: string) -> string?)?,
+    allow: ((session: Session, channel: string) -> Reason?)?,
     -- Before the releases of a shutdown. May yield, within a few seconds.
     beforeClose: (() -> ())?,
 }
@@ -252,7 +290,7 @@ export type Host = {
     -- Yields. The outcome of a save whose snapshot is taken after the call.
     save: (session: Session) -> SaveOutcome,
     -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.
-    allow: (session: Session, channel: string) -> string?,
+    allow: (session: Session, channel: string) -> Reason?,
     -- True once the shutdown began.
     closing: () -> boolean,
 }

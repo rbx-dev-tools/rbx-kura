@@ -4,8 +4,8 @@
 local InboxTypes = require("./InboxTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
-local attempt = require("../../libraries/attempt")
 local createGate = require("../../libraries/createGate")
+local safeRun = require("../../libraries/safeRun")
 
 type Result = PlayerDataTypes.Result<nil>
 
@@ -19,11 +19,11 @@ local function createPending(id: string, raise: (message: string) -> ()): InboxT
     local listeners: { (result: Result) -> () } = {}
 
     local function call(listener: (result: Result) -> (), result: Result)
-        local problem = attempt(function()
+        local failure = safeRun(function()
             listener(result)
         end)
-        if problem ~= nil then
-            raise(problem)
+        if failure ~= nil then
+            raise(failure.traceback)
         end
     end
 

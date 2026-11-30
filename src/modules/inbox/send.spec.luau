@@ -1,5 +1,6 @@
 -- `send` on the real core, through the transfer stage of the bench: what one write carries, and
 -- the refusals that change nothing.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
@@ -50,7 +51,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(reason(stage.gift(a, 1001, 1002, 500)), "Refused", "the debit said no")
             expect.equal(reason(a.inbox.send(1001, 1002, a.gift, { id = "g", amount = 0 / 0 })), "Invalid")
             local allow = a.core.host.allow
-            a.core.host.allow = function(_, channel: string): string?
+            a.core.host.allow = function(_, channel: string): PlayerDataTypes.Reason?
                 return if channel == "gifts" then "Closed" else nil
             end
             expect.equal(reason(stage.gift(a, 1001, 1002, 5)), "Closed", "the switch of the channel")

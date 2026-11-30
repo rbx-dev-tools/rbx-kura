@@ -13,6 +13,7 @@ local applyNamed = require("./applyNamed")
 local exitRefusal = require("../session/exitRefusal")
 local locateRecord = require("../naming/locateRecord")
 local recordName = require("../naming/recordName")
+local safeRun = require("../../libraries/safeRun")
 
 type Handle = PlayerDataTypes.Session
 
@@ -125,12 +126,20 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             -- The lane takes the snapshot when the call it starts or queues leaves: after this.
             return lane.ask("save").await().outcome
         end,
-        allow = function(handle: Handle, channel: string): string?
+        allow = function(handle: Handle, channel: string): PlayerDataTypes.Reason?
             for _, plugin in context.plugins do
                 local allow = plugin.allow
-                local reason = if allow ~= nil then allow(handle, channel) else nil
-                if reason ~= nil then
-                    return reason
+                if allow ~= nil then
+                    -- A hook that throws is reported and refuses nothing it did not decide (A14).
+                    local reason: PlayerDataTypes.Reason? = nil
+                    local failure = safeRun(function()
+                        reason = allow(handle, channel)
+                    end)
+                    if failure ~= nil then
+                        context.raise(`allow of the plug-in "{plugin.name}": {failure.traceback}`)
+                    elseif reason ~= nil then
+                        return reason
+                    end
                 end
             end
             return nil

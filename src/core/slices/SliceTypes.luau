@@ -40,6 +40,9 @@ export type Registry = {
 -- value that is not what the slice declares.
 export type LoadRefusal = "NewerData" | "MigrationFailed" | "Corrupt"
 
+-- Why a new value of a slice is not kept (`checkSlice`).
+export type CheckRefusal = "Invalid" | "TooLarge"
+
 -- What `prepareLoad` makes of a record: the data a session will hold, or a refusal.
 export type Prepared = {
     ok: boolean,

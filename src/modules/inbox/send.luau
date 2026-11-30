@@ -29,7 +29,7 @@ local sourceOf = require("./sourceOf")
 local function refused(
     state: InboxTypes.State,
     id: string,
-    reason: string,
+    reason: PlayerDataTypes.Reason,
     detail: unknown?
 ): PlayerDataTypes.Pending<nil>
     return refusedPending(id, state.raise, reason, detail)
@@ -58,7 +58,7 @@ local function send(
     elseif not host.exitsOpen(session) then
         return refused(state, label, "Frozen")
     end
-    local closed = host.allow(session, transfer.channel)
+    local closed: PlayerDataTypes.Reason? = host.allow(session, transfer.channel)
     if closed ~= nil then
         return refused(state, label, closed)
     end

@@ -5,9 +5,9 @@
 local InboxTypes = require("./InboxTypes")
 local RecordTypes = require("../../core/record/RecordTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
-local attempt = require("../../libraries/attempt")
 local carryKeyInfo = require("../../core/record/carryKeyInfo")
 local decideDeposit = require("./decideDeposit")
+local safeRun = require("../../libraries/safeRun")
 local writeRecord = require("../../core/record/writeRecord")
 
 type Seen = InboxTypes.DepositSeen
@@ -20,9 +20,10 @@ local function depositTransform(
 ): ServiceTypes.Transform
     return function(value: unknown, info: ServiceTypes.KeyInfo?): (unknown, { number }?, { [string]: unknown }?)
         local decision: InboxTypes.DepositDecision, record: RecordTypes.Record? = "Corrupt", nil
-        seen.problem = attempt(function()
+        local failure = safeRun(function()
             decision, record = decideDeposit(value, entry, limits, written)
         end)
+        seen.problem = if failure ~= nil then failure.traceback else nil
         seen.decision = decision
         if record == nil or seen.problem ~= nil then
             return nil, nil, nil

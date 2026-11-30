@@ -9,6 +9,7 @@
 -- it. A call that fails is never read as "held": it is tried again, and no takeover follows from
 -- an error. The observation of a holder starts again whenever any of its three fields changed,
 -- and its clock is read after the read returned (P3).
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local acquireTransform = require("./acquireTransform")
@@ -30,7 +31,7 @@ local function acquireRecord(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     cancelled: (() -> boolean)?
-): string?
+): PlayerDataTypes.Reason?
     local services = context.services
     local clocks, tasks = services.clocks, services.tasks
     local started = readStamp(clocks)
