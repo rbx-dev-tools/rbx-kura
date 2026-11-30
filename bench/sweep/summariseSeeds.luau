@@ -4,6 +4,8 @@
 local AdapterTypes = require("../adapters/AdapterTypes")
 local ScenarioTypes = require("../scenarios/ScenarioTypes")
 local SweepTypes = require("./SweepTypes")
+local asTable = require("../../src/libraries/asTable")
+local foldMetrics = require("./foldMetrics")
 local median = require("./median")
 local missingCapability = require("../scenarios/missingCapability")
 
@@ -54,6 +56,7 @@ local function summariseSeeds(
     if not summary.applicable then
         return summary
     end
+    local totals = asTable(summary) or {}
     local stale: { number } = {}
     local lost: { number } = {}
     for _, outcome in ordered do
@@ -80,25 +83,7 @@ local function summariseSeeds(
         if metrics.maxStaleSeconds > 0 then
             summary.staleSeeds += 1
         end
-        summary.maxStaleSeconds = math.max(summary.maxStaleSeconds, metrics.maxStaleSeconds)
-        summary.maxDataLostSeconds = math.max(summary.maxDataLostSeconds, metrics.dataLostSeconds)
-        summary.maxDataLostActions = math.max(summary.maxDataLostActions, metrics.dataLostActions)
-        summary.itemsLost += metrics.itemsLost
-        summary.coinsDuplicated += metrics.coinsDuplicated
-        summary.coinsDestroyed += metrics.coinsDestroyed
-        summary.coinsInTransit += metrics.coinsInTransit
-        summary.loads += metrics.loads
-        summary.loadFailures += metrics.loadFailures
-        summary.kicks += metrics.kicks
-        summary.maxLoadSeconds = math.max(summary.maxLoadSeconds, metrics.maxLoadSeconds)
-        summary.maxShutdownSeconds = math.max(summary.maxShutdownSeconds, metrics.maxShutdownSeconds)
-        summary.shutdownsKilled += metrics.shutdownsKilled
-        summary.erroredWrites += metrics.erroredWrites
-        summary.erroredWritesRecognised += metrics.erroredWritesRecognised
-        summary.recognisesOwnWrite = summary.recognisesOwnWrite or metrics.recognisesOwnWrite
-        summary.releases += metrics.releases
-        summary.releasesMisreported += metrics.releasesMisreported
-        summary.threadErrors += metrics.threadErrors
+        foldMetrics(totals, asTable(metrics) or {})
         summary.virtualSeconds += outcome.seconds
         summary.steps += outcome.steps
     end
