@@ -13,7 +13,8 @@
 -- the tier for development and CI, 5 seeds of the scenarios of `SweepFormat.QUICK_SCENARIOS`. The
 -- seeds are split over `--jobs` worker processes (one per core, at most 8, by default; 1 runs
 -- them in this process), started with `--lune` (else `$LUNE`, else the binary rokit installed,
--- else `lune` on the path); the report is the same byte for byte. Each run may take `--run-seconds` of real time and `--run-mb`
+-- else `lune` on the path), and capped to what the free memory holds at `--run-mb` each; the
+-- report is the same byte for byte. Each run may take `--run-seconds` of real time and `--run-mb`
 -- of heap before it is abandoned. The adapters are `profilestore` (the default),
 -- `profilestore-60`, `naive`, `naive-transact` and `naive-modules`. `--cache off` runs without
 -- the read cache of the servers, to tell what the cache changes; its files are named `-nocache`.
@@ -25,12 +26,14 @@ local ScenarioTypes = require("../bench/scenarios/ScenarioTypes")
 local SimFormat = require("../bench/sim/SimFormat")
 local SweepFormat = require("../bench/sweep/SweepFormat")
 local adapterFactories = require("../bench/adapters/adapterFactories")
+local capJobs = require("../bench/sweep/capJobs")
 local checkHistory = require("../bench/invariants/checkHistory")
 local defaultJobs = require("../bench/sweep/defaultJobs")
 local describeFailure = require("../bench/sweep/describeFailure")
 local fingerprintRun = require("../bench/sweep/fingerprintRun")
 local formatHistory = require("../bench/scenarios/formatHistory")
 local formatSweep = require("../bench/sweep/formatSweep")
+local freeMemoryMB = require("../bench/sweep/freeMemoryMB")
 local fs = require("@lune/fs")
 local luneProgram = require("../bench/sweep/luneProgram")
 local process = require("@lune/process")
@@ -137,7 +140,12 @@ elseif command == "replay" then
 elseif command == "sweep" then
     local quick = options.quick ~= nil
     local seeds = tonumber(options.seeds) or (if quick then SweepFormat.QUICK_SEEDS else SweepFormat.FULL_SEEDS)
-    local jobs = tonumber(options.jobs) or defaultJobs()
+    local asked = tonumber(options.jobs) or defaultJobs()
+    -- Every worker may reach its heap limit at once: no more of them than the free memory holds.
+    local jobs = if asked > 1 then capJobs(asked, limits.heapMB, freeMemoryMB()) else asked
+    if jobs < asked then
+        stdio.write(`{jobs} workers instead of {asked}: the free memory holds no more at {limits.heapMB} MB each\n`)
+    end
     local chosen = {}
     for _, scenario in scenarios do
         local inTier = not quick or table.find(SweepFormat.QUICK_SCENARIOS, scenario.name) ~= nil
