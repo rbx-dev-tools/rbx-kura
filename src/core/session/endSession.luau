@@ -25,6 +25,11 @@ local function endSession(
         context.held[session.id] = nil
     end
     announceExits(context, session)
+    local cancelSave = session.cancelSaveTimer
+    if cancelSave ~= nil then
+        session.cancelSaveTimer = nil
+        cancelSave()
+    end
     local cleanups = session.cleanups
     session.cleanups = {}
     for _, cleanup in cleanups do

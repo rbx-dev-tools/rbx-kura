@@ -20,6 +20,7 @@ local readFresh = require("./readFresh")
 local readStamp = require("../../libraries/readStamp")
 local resolveUnknown = require("./resolveUnknown")
 local saveTransform = require("./saveTransform")
+local scheduleSaves = require("./scheduleSaves")
 local stampWritten = require("../record/stampWritten")
 local startRelease = require("./startRelease")
 local writeRecord = require("../record/writeRecord")
@@ -167,6 +168,7 @@ local function saveSession(
         startRelease(context, session, "Requested")
     end
     announceExits(context, session)
+    scheduleSaves(context, session)
     return outcome
 end
 

@@ -75,6 +75,8 @@ export type Session = {
     -- What the session answered last to `exitsOpen`, as announced, and the timer of its change.
     exitsAnnounced: boolean,
     cancelExitsTimer: (() -> ())?,
+    -- The timer of the next periodic save or retry.
+    cancelSaveTimer: (() -> ())?,
     -- Opens when the session ends, with how: "lost", "Saved", "Requested", "NotOwned",
     -- "Unknown", or the reason a load stopped.
     ended: LibraryTypes.Gate<string>,
