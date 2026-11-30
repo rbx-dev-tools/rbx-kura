@@ -84,19 +84,38 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("two servers with their exits open at once fail, and a close call is undecided", function(expect)
-        local function closedLate(byMs: number)
+        -- When the taker B opened its exits in the good run.
+        local opened = 0
+        for _, event in
+            parseEvents(lines, function(json: string): unknown
+                return serde.decode("json", json)
+            end)
+        do
+            if is(event, "releaseRequest", "B", "signal.exitsChanged") and event.fields.value == "open" then
+                opened = event.at
+            end
+        end
+        -- The holder A closes its exits `overlapMs` after the taker opened its own, and the taker
+        -- keeps its own open at least as long. The overlap is set from the taker's opening, not
+        -- from the gap of the good run, which the timings of the simulated servers decide.
+        local function overlapping(overlapMs: number)
             return judged(function(event)
-                if is(event, "releaseRequest", "A", "signal.exitsChanged") and event.fields.value == "closed" then
-                    event.at += byMs
+                if event.name ~= "signal.exitsChanged" or event.fields.value ~= "closed" then
+                    return
+                end
+                if is(event, "releaseRequest", "A", "signal.exitsChanged") then
+                    event.at = opened + overlapMs
+                elseif is(event, "releaseRequest", "B", "signal.exitsChanged") then
+                    event.at = math.max(event.at, opened + overlapMs)
                 end
             end)
         end
-        local far = closedLate(60000).releaseRequest
+        expect.truthy(opened > 0, "the taker opened its exits in the good run")
+        local far = overlapping(60000).releaseRequest
         expect.equal(far.verdict, "fail")
         expect.truthy(string.find(far.failures[1], "two owners", 1, true), far.failures[1])
-        -- The gap of the good run is over a second: two seconds later is an overlap inside the
-        -- tolerance of two wall clocks.
-        local near = closedLate(2000).releaseRequest
+        -- Half a second is an overlap inside the tolerance of two wall clocks.
+        local near = overlapping(500).releaseRequest
         expect.equal(near.verdict, "inconclusive", table.concat(near.failures, "; "))
     end)
 
