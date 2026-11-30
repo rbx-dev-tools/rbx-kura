@@ -36,6 +36,7 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         encode = if codec then codec.encode else nil,
         decode = if codec then codec.decode else nil,
         maxBytes = definition.maxBytes or SliceFormat.SLICE_MAX_BYTES,
+        refuseBuffers = definition.refuseBuffers == true,
     }
     local reason, detail = checkSlice(entry, entry.default)
     if reason == nil and entry.studio ~= nil then

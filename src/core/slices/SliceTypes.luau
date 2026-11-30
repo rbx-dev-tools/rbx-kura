@@ -14,6 +14,7 @@ export type Definition = {
     migrations: { PlayerDataTypes.Migration }?,
     codec: { encode: (value: unknown) -> unknown, decode: (stored: unknown) -> unknown }?,
     maxBytes: number?,
+    refuseBuffers: boolean?,
 }
 
 -- A declared slice, every optional part resolved.
@@ -28,6 +29,8 @@ export type Entry = {
     encode: ((value: unknown) -> unknown)?,
     decode: ((stored: unknown) -> unknown)?,
     maxBytes: number,
+    -- Refuses a buffer in the stored form (isStorable).
+    refuseBuffers: boolean,
 }
 
 export type Registry = {

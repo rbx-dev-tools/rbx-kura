@@ -80,4 +80,20 @@ return function(spec: SpecTypes.Spec)
         local decode = entry.decode
         expect.equal(if decode then decode(encoded.position) else nil, { x = 3, y = -4 })
     end)
+
+    spec.test("a slice keeps buffers unless it refuses them, and a filled default shares none", function(expect)
+        local blob = buffer.create(4)
+        local entry = declareSlice(empty(), { key = "blob", default = { data = blob } })
+        expect.equal(entry.refuseBuffers, false)
+        expect.equal((checkSlice(entry, { data = buffer.create(8) })), nil)
+        expect.equal((checkSlice(entry, { data = "text" })), "Invalid", "the validator wants a buffer")
+        local filled = fillFromDefault({}, { data = blob }) :: { data: buffer } -- the default's shape
+        expect.truthy(filled.data ~= blob, "each profile gets its own buffer, not the default's")
+        expect.equal(buffer.len(filled.data), 4)
+        local strict = declareSlice(empty(), { key = "notes", default = { text = "" }, refuseBuffers = true })
+        expect.equal((checkSlice(strict, { text = "", blob = buffer.create(1) })), "Invalid")
+        expect.fails(function()
+            declareSlice(empty(), { key = "refused", default = { data = blob }, refuseBuffers = true })
+        end, "a default that holds a refused buffer")
+    end)
 end

@@ -47,4 +47,8 @@ return table.freeze({
     ERROR_VALUE_TOO_LARGE = "105: Serialized value exceeds the size limit of a key",
     ERROR_KEY_NAME = "102: Key name is empty or exceeds the 50 character limit",
     ERROR_CANNOT_STORE = "104: Cannot store this value in a data store",
+    -- How the service writes a buffer in the JSON it keeps: an object around its bytes in base64.
+    -- Pinned by the conformance case `storesBuffers`.
+    BUFFER_JSON_PREFIX = '{"m":null,"t":"buffer","base64":"',
+    BUFFER_JSON_SUFFIX = '"}',
 })

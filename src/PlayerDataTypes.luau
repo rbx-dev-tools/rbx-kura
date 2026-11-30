@@ -39,6 +39,9 @@ export type SliceDefinition<T> = {
     codec: Codec<T>?,
     -- The largest encoded size of the slice, in bytes (E7).
     maxBytes: number?,
+    -- Refuses a buffer in the stored value of the slice. Off by default: a data store keeps the
+    -- bytes of a buffer, but a tool that reads the stored JSON then sees base64.
+    refuseBuffers: boolean?,
 }
 
 -- The typed handle of a declared slice. `default` only carries the type: the registry of the

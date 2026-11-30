@@ -39,4 +39,8 @@ export type Clocks = {
     time: () -> number,
 }
 
+-- How strict `isStorable` is. `refuseBuffers` refuses a buffer anywhere in the value, for a slice
+-- whose stored form must stay readable as JSON by tools that do not decode buffers.
+export type StorableOptions = { refuseBuffers: boolean? }
+
 return nil

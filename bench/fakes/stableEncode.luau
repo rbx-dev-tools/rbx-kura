@@ -6,7 +6,12 @@
 -- pass the bench with data it would lose in production: a number that is not finite, a function or
 -- other non-data value, a table that is neither a pure array nor a pure string-keyed dictionary
 -- (mixed keys, an array with holes, non-string keys), and a table that contains itself.
+--
+-- A buffer is written as the service writes it: an object around its bytes in base64, so its
+-- length is its stored size and two buffers are equal when their bytes are.
+local DataStoreFormat = require("./DataStoreFormat")
 local asTable = require("./asTable")
+local encodeBase64 = require("./encodeBase64")
 
 local write: (value: unknown, out: { string }, open: { [unknown]: boolean }) -> ()
 
@@ -67,6 +72,11 @@ function write(value: unknown, out: { string }, open: { [unknown]: boolean })
         table.insert(out, string.format("%.17g", value))
     elseif typeof(value) == "string" then
         table.insert(out, string.format("%q", value))
+    elseif type(value) == "buffer" then
+        table.insert(
+            out,
+            DataStoreFormat.BUFFER_JSON_PREFIX .. encodeBase64(value) .. DataStoreFormat.BUFFER_JSON_SUFFIX
+        )
     elseif fields ~= nil then
         writeTable(fields, out, open)
     else

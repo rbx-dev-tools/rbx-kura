@@ -10,6 +10,7 @@ local refusesUnstorableValues = require("./cases/refusesUnstorableValues")
 local removeReturnsOldValue = require("./cases/removeReturnsOldValue")
 local serverQueueOverflows = require("./cases/serverQueueOverflows")
 local setThenGet = require("./cases/setThenGet")
+local storesBuffers = require("./cases/storesBuffers")
 local transformErrorDoesNotWrite = require("./cases/transformErrorDoesNotWrite")
 local updateClearsUserIdsAndMetadata = require("./cases/updateClearsUserIdsAndMetadata")
 local updateNilCancels = require("./cases/updateNilCancels")
@@ -26,6 +27,7 @@ local conformanceCases: { ConformanceTypes.Case } = {
     updateClearsUserIdsAndMetadata,
     transformErrorDoesNotWrite,
     refusesUnstorableValues,
+    storesBuffers,
     updatedTimeIsServiceClock,
     hourlyVersions,
     committedWriteThenError,

@@ -14,7 +14,7 @@ local function checkSlice(entry: SliceTypes.Entry, value: unknown): (string?, st
     if encode ~= nil then
         stored = encode(value)
     end
-    local storable, problem = isStorable(stored)
+    local storable, problem = isStorable(stored, { refuseBuffers = entry.refuseBuffers })
     if not storable then
         return "Invalid", `slice "{entry.key}" holds {problem or "a value a data store refuses"}`
     end
