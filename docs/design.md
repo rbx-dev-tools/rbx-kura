@@ -82,6 +82,7 @@ src/
     isStorable.luau                 what a data store accepts (no NaN, no mixed keys, no holes)
     measureBytes.luau               encoded size of a value
     elapsedSince.luau               the two-clock duration of section 7.3
+    exhaustiveMatch.luau            ends a match on a literal union: the analysis checks every case
 
   core/
     services/
@@ -176,7 +177,9 @@ src/
     createMemoryDataStore.luau      the port of bench/fakes, without latency
     failNext.luau                   failNext(op, key, "before" | "after")
 
-bench/adapters/createPlayerDataAdapter.luau     the third adapter (section 12)
+bench/adapters/createPlayerDataAdapter.luau     the third adapter (section 12), with createCoreSend
+                                                (transfers), readCoreStored, readCoreTransit
+                                                and readCoreWorld
 tools/                              Lune tools over Open Cloud: read, decode, freeze, order,
                                     restore, erase, sweep (X2, X4, X5)
 ```
@@ -1664,11 +1667,30 @@ load. `createPlayerDataAdapter` maps them as follows:
 | `tools` | `tools/erase`, the support order of a refund, the switches store, the tester override, `tools/sweepOutbox` and `tools/sweepTransactions` |
 | `world` | the store of the world records and `readRecord` on them |
 
-Mapped so far: `read`, `apply`, the reason of a refused load, `processReceipt` through
-`receipts.process`, and of the `boot` options the migrations and the validation of the build, so
-the capabilities are `{ schema = true }`. Still to map, with the modules: `send`, `transact`,
-`audit`, `tools`, `world`, `inTransit` and `pending` in `readStored`, and `build.dataVersion` into
-the naming context.
+Mapped so far:
+
+- `read`, `apply`, and the reason of a refused load;
+- of the `boot` options, the migrations and the validation of the build (capability `schema`);
+- `processReceipt` through `receipts.process`;
+- `send` through `inbox.send` (capability `transfers`): the gifts and the chest deposits of the
+  test game, each transfer of `gameTransfers` declared on the inbox with the operations that carry
+  its debit and its credit (`createCoreSend`);
+- `inTransit` in `readStored`, from the outbox, the inbox and the parked entries of the record
+  (`readCoreTransit`);
+- `world`, for reading only: the store of the world records of the core and `readCoreWorld` on
+  them. No server of the test game holds a chest, so a deposit stays in the inbox of its chest,
+  in transit, and the chest itself is never credited.
+
+Still unmapped:
+
+- `transact` (capability `transactions`, 11.4, not built): a trade of the test game is still four
+  changes made by hand, so T1 on a trade and I1 on its item stay the game's exposure;
+- the `audit` option of `boot` (capability `audit`, `createAudit` as its sink);
+- `tools` (erasure, refunds, switches, the tester override, the sweeps);
+- `limits` (capability `limits`): the size limit per record and the rate limit per player behind
+  `allow` (E6), not built;
+- `pending` in `readStored` (with the transactions), and `build.dataVersion` into the naming
+  context.
 
 ## 13. Failure analysis
 

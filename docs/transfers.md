@@ -195,9 +195,10 @@ dropper). The list was made by hand and was not kept as files, so it has not bee
 the core.
 
 **What these numbers do not say.** They are numbers of a simulation: the fake data stores, with
-their latency, their read cache and their injected faults. Nothing here has run in Roblox. And the
-main bench (`lune run bench`) does not use the transfers yet: its test game still makes gifts and
-chest deposits by hand, on two keys, until its adapter interface has a transfer.
+their latency, their read cache and their injected faults. Nothing here has run in Roblox. The main
+bench (`lune run bench -- sweep --adapter playerdata`) sends the gifts and the chest deposits of
+its test game through `inbox.send` too; its trades are still made by hand, as long as the core has
+no transaction.
 
 ## Left to do
 

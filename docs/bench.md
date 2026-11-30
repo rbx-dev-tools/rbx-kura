@@ -264,13 +264,17 @@ Adapters today:
   through the library's `read` and acts through `apply`: each operation of `gameOperations` is
   declared as an operation of the core, run on a copy the core adopts. A `beforeSave` collector
   that changes nothing notes the value each save takes, and `isActive` is the library's
-  `exitsOpen`. The slice carries the validation and the migrations of the build, so its one
-  capability is `schema`; the read without the cache is the fake's own (`server.getFresh`). Its
+  `exitsOpen`. The slice carries the validation and the migrations of the build (capability
+  `schema`); the read without the cache is the fake's own (`server.getFresh`). Its
   `processReceipt` is `receipts.process` of `src/modules/receipts`, registered on the instance as
   a game registers it: the purchase id goes in the zone of the record with the grant, in one
-  write. It has no transaction, no transfer, no audit and no tool yet, so the gifts and the chest
-  deposits of the test game are still two changes made by hand, and the scenarios that need a
-  module are not applicable to it.
+  write. Its `send` is `inbox.send` of `src/modules/inbox` (capability `transfers`): a gift or a
+  chest deposit is a debit and an outbox entry in one write, delivered once by sequence number.
+  The chests are world records of the core, which `world` reads; no server of the test game holds
+  one, so a deposit waits in the inbox of its chest and counts as in transit. `readStored` and
+  `world.read` report what waits in the outbox, the inbox and the parked entries of a record. It
+  has no transaction, no audit, no tool and no limit yet: a trade is still four changes made by
+  hand, and the scenarios that need one of those are not applicable to it.
 
 The receipt scenarios (`receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`) thus
 run the receipts module on the core. The module is also held to T5 and E2 by seeded stories in
@@ -826,8 +830,9 @@ for the full 30 s is not known (design, section 16).
   game's exposure during the library's failure windows, not a defect in the library's own writes.
   The same holds for what it does by hand on a library without a schema: a migration that fails
   half way is saved (S2) because the game migrated in place.
-- **Scenarios of the modules run on the naive adapter only, for now.** Transfers, refunds,
-  switches, the audit, the tester override and the sweep have no real library behind them yet:
+- **Most scenarios of the modules run on the naive adapter only, for now.** The transfer
+  scenarios run on the core too (`--adapter playerdata`, through `inbox.send`). Refunds, switches,
+  the audit, the tester override and the sweep have no real library behind them yet:
   `naive-modules` shows that their stories run and that their invariants bite, nothing more. Two
   bounds are the bench's own and wait for the library's parameters: 60 seconds for a switch to
   take effect, a day for the audit to show a bug.
