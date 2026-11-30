@@ -217,13 +217,13 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
                 release = function(): AdapterTypes.SaveResult
                     return playerData.releaseAsync(held.handle)
                 end,
-                teleport = function(send: () -> ()): string
+                teleport = function(sendPlayer: () -> ()): string
                     if held.ended then
                         return "NotLoaded"
                     end
                     local result = playerData.teleportAsync(userId, function()
                         local problem: unknown = nil
-                        local sent = xpcall(send, function(raised: unknown)
+                        local sent = xpcall(sendPlayer, function(raised: unknown)
                             problem = raised
                         end)
                         if not sent then
