@@ -33,7 +33,7 @@ This library starts from that list of failures rather than from an API:
 
 | Step | State |
 |---|---|
-| Requirements | written and reviewed; English version in progress (`docs/requirements.md`) |
+| Requirements | written ([docs/requirements.md](docs/requirements.md)) |
 | Fault-injection bench, run against ProfileStore as a baseline | in progress |
 | Core (ownership, writes, slices) | not started |
 | Modules (receipts, transfers, trades) | not started |
