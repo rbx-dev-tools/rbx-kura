@@ -25,6 +25,8 @@ lune run bench -- sweep --seeds 40              seeds 1 to 40 of every scenario
 lune run bench -- sweep --seeds 40 --scenario soup --adapter naive
 lune run conformance -- simulate                the conformance report, from the simulated engine
 lune run conformance                            the conformance suite on the real service (needs a key)
+lune run immutability                           the immutability study in Lune (docs/immutability.md)
+lune run immutability -- cloud                  the same study on real servers (needs a key)
 ```
 
 - `replay` prints every violation and the measures of the run, and writes the whole history to
@@ -489,6 +491,12 @@ gh workflow run conformance.yml --ref main
 gh run watch
 gh run download --name conformance-results
 ```
+
+A dispatch runs the data store suite unless asked otherwise: `-f suite=immutability` runs the
+immutability study on real servers instead (job `real-immutability`, artifact
+`immutability-results`, see section 5.5 of [`immutability.md`](immutability.md)), and
+`-f suite=all` runs both, one after the other. The study touches no data store; its key needs only
+the place write and Luau execution permissions.
 
 It reads three repository secrets, passed to the runner through the environment and to nothing
 else: `ROBLOX_CI_API_KEY`, `ROBLOX_CI_UNIVERSE_ID` and `ROBLOX_CI_PLACE_ID`. The key and the ids

@@ -3,7 +3,8 @@
 **Status:** a study for the owner's decision, not a design change. Nothing here is library code;
 the scripts that produced the numbers are under `bench/immutability/`, and the Luau facts it rests
 on are a conformance case (`bench/conformance/cases/luauTableSemantics.luau`). It refers to
-requirements version 6 and to section 9.1 of [`design.md`](design.md).
+requirements version 6 and to section 9.1 of [`design.md`](design.md). The measures on
+the real engine are pending (section 5.5).
 
 ## Contents
 
@@ -95,21 +96,31 @@ Studio. Identity of untouched tables is what makes observers, caches and React c
   value itself in A, B and C.
 - **Shape** (section 5.1): the tables a new value holds that the old one did not (counted exactly
   by identity, `collectTables`), and the items an identity observer sees changed (`countChanged`).
-- **Time** (section 5.2): `os.clock` around batches of runs from the same old value (2 000 runs
-  for coins and quests, 40 for the inventory, 8 for the repair of every tool), 15 rounds, the
-  median round, in microseconds per operation. Luau cannot force a collection (`collectgarbage`
-  only counts), so each round pays for the garbage it makes, which is fair: so would a server.
-  Allocations are given as tables, not bytes, for the same reason.
-- **Machine and runtime.** Lune 0.10.4 (Luau without native code generation), one run through the
-  owner's heavy-job queue, on a desktop CPU. Absolute numbers are this machine's; the ratios are
-  what to read. A Roblox server with `--!native` would be faster on all options; nothing here
-  suggests the ratios would invert, but that is not measured.
-- **To reproduce:** `lune run immutability` (about two minutes; `-- quick` for 3 rounds). The
-  report lands in `bench-out/immutability/results.md`.
+- **Time** (sections 5.2 and 5.5): `os.clock` around batches of runs from the same old value. The
+  batch is chosen once per measure so that a round lasts about 20 ms, then 2 untimed rounds and 21
+  timed ones; the report gives the median round in microseconds per operation, with half the
+  interquartile range. Luau cannot force a collection (`collectgarbage` only counts), so each round
+  pays for the garbage it makes, which is fair: so would a server. Allocations are given as tables,
+  not bytes, for the same reason. Every option is timed with the production freeze and without it
+  (`A-nofreeze`, `B-origin-nofreeze`, `B-nofreeze`, `C-nofreeze`). The tables of sections 5.1 to
+  5.3 were taken with the first version of the script (fixed batches of 2 000, 40 and 8 runs, 15
+  rounds, `B-noshare` timed, no unfrozen B or C); section 5.5 uses the method above, in Lune and
+  on the engine alike.
+- **One source for both runtimes.** The pass in Lune and the tasks on Roblox servers run the same
+  driver (`measure/runStudy.luau`) over the same modules: the plan of measures
+  (`measure/buildPlan.luau`), the timed round (`measure/timeRound.luau`), the operations and the
+  fixtures. Only the way the modules are loaded differs.
+- **Machine and runtime.** Sections 5.1 to 5.4: Lune 0.10.4 (Luau without native code
+  generation), one run through the owner's heavy-job queue, on a desktop CPU. Absolute numbers are
+  this machine's; the ratios are what to read. Section 5.5: Roblox servers, as they are and with
+  `--!native`, read against a Lune pass on the same CI runner.
+- **To reproduce:** `lune run immutability` (a minute or two; `-- quick` for 3 rounds). The
+  report lands in `bench-out/immutability/lune/results.md`. On the engine: section 5.5.
 
 ## 5. Results
 
-Full pass of `lune run immutability` at commit `bdad466`, 15 rounds, 102 seconds. The machine ran
+Sections 5.1 to 5.4 are Lune only: the full pass of `lune run immutability` at commit `bdad466`, 15
+rounds, 102 seconds. The machine ran
 two other CPU jobs at the same time, so a median can move by a third from one run to the next (an
 earlier 3-round pass gave 69 µs for A's wear and 92 µs for C's); read orders of magnitude and
 ratios, not the last digit. Inventory: 2 000 items, 12 349 tables, built in 4 ms; its first deep
@@ -182,6 +193,76 @@ B-origin also make and drop one deep copy of all 12 349 tables at every operatio
 - **Comparisons.** The full pass of the totals and uniques on the old and the new inventory costs
   178 µs, more than A's whole operation. A cache per item table costs 27 µs. An identity diff of
   the 2 000 slots costs 19 µs.
+
+### 5.5 On the real engine
+
+**Real engine results pending.** Everything above comes from Lune, on a desktop shared with other
+jobs (about 30 % noise), never from the Roblox engine. A game runs on Roblox servers, where native
+code generation can change the costs a lot. This section gives the same measures taken there; its
+tables are written by a script from the run's results, and nothing is concluded from them before
+they are in.
+
+**What runs.** `lune run immutability -- cloud`, the job `real-immutability` of
+`.github/workflows/conformance.yml`, builds a place that holds the study's modules twice: as they
+are, under `ServerStorage.immutability.plain`, and with `--!native` as their first line, under
+`ServerStorage.immutability.native`. The two copies differ by that line only
+(`bench/cloud/immutPlaceFiles.luau`); the files are every module the driver reaches through its
+requires (`bench/cloud/collectSources.luau`), nothing else. The place is saved as a version of the
+private test experience, not published, and two Luau execution tasks run one after the other, each
+on a server of its own (`bench/cloud/task/immutability.luau`). Each task hands both copies to the
+driver of the Lune pass, which:
+
+1. builds the slices in each copy (seed 1234), and records their size, so a copy that built
+   something else shows;
+2. times a numeric loop in each copy: native code runs such a loop several times faster, so when
+   the plain loop is not at least 1.3 times slower than the native one, the report says native
+   code generation did not take effect and that the native columns measure the interpreter;
+3. runs the Luau table case (`luauTableSemantics`: a frozen table with metamethods, `__newindex`
+   on a frozen proxy, `table.insert` and the raw functions, `__iter`, `__len`, the clone of a
+   frozen table, freezing a frozen table) through a helper that records each fact on its own,
+   with what was seen, instead of stopping at the first that does not hold;
+4. counts the shape of every operation (it must match Lune's exactly);
+5. times every measure: the 11 rows of section 5.2 under the 8 options, and the 4 comparisons
+   (the totals' full pass, the totals cached per item table, a wear alone, an identity diff). The
+   batch is chosen on the plain copy and used for both; the plain and native rounds alternate,
+   in the other order every other round, so both meet the same server state. No measure starts
+   later than 230 seconds into a task, and the report says when one was left out.
+
+**What a game gets by default.** A script on a Roblox server runs as interpreted bytecode unless it
+opts in with `--!native` at its top (or `@native` on a function). The plain columns are what a game
+gets by default, the native ones what it gets by opting in. The library's modules carry no
+directive today.
+
+**Allocations.** Luau on Roblox exposes the size of the heap (`gcinfo`, `collectgarbage("count")`)
+but no count of allocations, and no way to stop or force the collector (`collectgarbage` accepts
+only `"count"` there). The report gives the growth of the heap per operation, the largest round,
+which is a lower bound: the collector runs inside rounds. In Lune the deep copies read anywhere
+between 0 and 2 MB per operation from one round to the next, so read that table as an order of
+magnitude at most; the exact count of tables made and kept is the shape table.
+
+**Data stores.** The suite touches none, so a run leaves nothing to delete.
+
+**How to fill this section.** The coordinator dispatches the job, downloads its artifact and runs
+the report, which writes the tables between the two markers below (and
+`bench-out/immutability/report.md`):
+
+```sh
+gh workflow run conformance --ref study/immutability -f suite=immutability
+gh run list --workflow conformance --branch study/immutability --limit 1
+gh run download <run id> -n immutability-results -D bench-out/immutability/downloaded
+lune run immutability -- report bench-out/immutability/downloaded
+```
+
+The artifact holds the run on the engine (`cloud/results.json`) and a Lune pass taken by the same
+job on the CI runner (`lune/results.json`), which gives the Lune column. Offline, `lune run
+immutability -- simulate` runs what the tasks run, in Lune (its native column measures nothing,
+and its report says so), and `-- place` builds the place without saving it.
+
+<!-- engine-results:begin -->
+
+**Real engine results pending:** the job has not run yet.
+
+<!-- engine-results:end -->
 
 ## 6. Protection against forgetting and against mutation in place
 
@@ -370,6 +451,9 @@ All read in their source or their own documentation; none of their code is in th
 
 ## 11. Recommendation
 
+*It rests on the measures in Lune (sections 5.1 to 5.4). The same measures on Roblox servers,
+as they are and with `--!native`, are pending (section 5.5); the owner decides once they are in.*
+
 **Freeze every value in production too, and choose the writing mode per slice: a private deep
 copy (B-origin) by default, manual clones (A) for big slices. No draft.**
 
@@ -459,8 +543,8 @@ keeps its type in both modes.
   see it, since it looks at size, not frequency.
 - **If a game makes thousands of operations per second on a big slice,** the production freeze
   (about 55 to 100 µs each) is felt. It is still less than the totals' full pass.
-- **On a Roblox server with native code generation** the absolute numbers are lower for every
-  option; not measured here.
+- **On a Roblox server,** with or without native code generation, the numbers may differ from
+  Lune's: measured by section 5.5, whose results are pending.
 
 ### 11.5 What would change it
 
