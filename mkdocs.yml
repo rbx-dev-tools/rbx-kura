@@ -1,0 +1,134 @@
+# The documentation site published at https://rbx-dev-tools.github.io/rbx-playerdata/
+# by .github/workflows/docs.yml. `docs_dir` is `docs/` in place: the site and
+# the repository serve the same files.
+
+site_name: rbx-playerdata
+site_description: Player data for Roblox games that does not lose or duplicate what players own.
+site_url: https://rbx-dev-tools.github.io/rbx-playerdata/
+repo_url: https://github.com/rbx-dev-tools/rbx-playerdata
+repo_name: rbx-dev-tools/rbx-playerdata
+edit_uri: edit/main/docs/
+copyright: MPL-2.0
+
+docs_dir: docs
+site_dir: site
+
+# A missing nav file, a page left out of the nav, a broken link or a link to a
+# heading that does not exist fails the build.
+strict: true
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+  anchors: warn
+
+# The pages under Internals link to files of the repository outside `docs/`
+# (`../spec/README.md`, `../THIRD-PARTY.md`), which read well on GitHub. This
+# hook turns each such link into a link to the file on GitHub, and fails the
+# build if the file does not exist.
+hooks:
+  - docs-hooks/repo_links.py
+
+theme:
+  name: material
+  language: en
+  icon:
+    repo: fontawesome/brands/github
+  font:
+    text: Inter
+    code: JetBrains Mono
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.action.edit
+    - content.tooltips
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Follow the system
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Follow the system
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - tables
+  - toc:
+      permalink: true
+      permalink_title: Link to this section
+  - admonition
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+  - pymdownx.inlinehilite
+  # The state diagram of design.md is a mermaid block, which Material renders.
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - attr_list
+  - md_in_html
+
+plugins:
+  - search
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/rbx-dev-tools/rbx-playerdata
+      name: rbx-playerdata on GitHub
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Concepts:
+      - Sessions and the lease: concepts/sessions.md
+      - Freeze of value: concepts/freeze.md
+      - Named operations: concepts/operations.md
+      - Modules as plug-ins: concepts/modules.md
+  - Guarantees:
+      - What is promised: guarantees.md
+      - Compared with ProfileStore: comparison.md
+  - Reference:
+      - API (in progress): reference/api.md
+      - Receipts (in progress): modules/receipts.md
+      - Transfers and dropped items (in progress): modules/transfers.md
+      - Trades (in progress): modules/trades.md
+      - Audit and switches (in progress): modules/audit-and-switches.md
+  - Internals:
+      - Requirements: requirements.md
+      - Design of the core: design.md
+      - The bench: bench.md
+      - Baseline, ProfileStore: bench-baseline.md
+      - Transfers, proof: transfers.md

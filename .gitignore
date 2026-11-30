@@ -23,3 +23,6 @@ tla2tools.jar
 spec/**/states/
 spec/**/*_TTrace_*
 spec/**/*.out
+
+# mkdocs build output
+/site
