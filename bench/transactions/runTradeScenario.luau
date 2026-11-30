@@ -1,0 +1,58 @@
+-- Runs one transaction scenario for one seed and one library: a fresh world, the story as its
+-- director thread, then the rest that every run ends with. Everything random comes from the
+-- seed, so a seed that fails fails the same way when run again.
+local SimFormat = require("../sim/SimFormat")
+local TradeTypes = require("./TradeTypes")
+local attempt = require("../../src/libraries/attempt")
+local createTradeStage = require("./createTradeStage")
+local createWorld = require("../sim/createWorld")
+local restTrades = require("./restTrades")
+local watchOwners = require("./watchOwners")
+
+local function runTradeScenario(
+    scenario: TradeTypes.Scenario,
+    library: TradeTypes.Library,
+    seed: number
+): TradeTypes.RunResult
+    local world = createWorld(seed)
+    local stage = createTradeStage(world, library)
+    local ownerBreaches = watchOwners(world)
+    local late: { [string]: string } = {}
+    local rested = false
+    world.scheduler.spawn(SimFormat.DIRECTOR_OWNER, function()
+        -- A story that throws must still stop its servers, or the world never ends.
+        local thrown = attempt(function()
+            scenario.run(stage)
+            rested = restTrades(stage, late)
+        end)
+        for _, server in world.servers do
+            server.crash()
+        end
+        if thrown ~= nil then
+            table.insert(world.scheduler.failures, { at = world.scheduler.now(), owner = "director", message = thrown })
+        end
+    end)
+    world.scheduler.run()
+    local counters: { [string]: number } = {}
+    for _, node in stage.nodes do
+        for name, amount in node.base.standin.counters do
+            counters[name] = (counters[name] or 0) + amount
+        end
+    end
+    return {
+        scenario = scenario.name,
+        library = library,
+        seed = seed,
+        world = world,
+        trades = stage.trades,
+        late = late,
+        violations = stage.violations,
+        ownerBreaches = ownerBreaches,
+        rested = rested,
+        counters = counters,
+        seconds = world.scheduler.now(),
+        steps = world.scheduler.steps(),
+    }
+end
+
+return runTradeScenario
