@@ -69,6 +69,29 @@ return function(spec: SpecTypes.Spec)
         end)
     end)
 
+    spec.test("a read with UseCache = false goes past the cache, as a request", function(expect)
+        runInWorld(1, function(world)
+            world.cache.lifetime.min, world.cache.lifetime.max = 4, 4
+            world.faults.latency.min, world.faults.latency.max = 0.2, 0.2
+            local a, b = world.addServer("A"), world.addServer("B")
+            a.getDataStore(STORE):SetAsync("k", { n = 1 })
+            b.getDataStore(STORE):SetAsync("k", { n = 2 })
+
+            local sent, started = a.requests(), world.scheduler.now()
+            expect.equal((a.getDataStore(STORE):GetAsync("k")), { n = 1 }, "the cached read is stale")
+            expect.equal(a.requests(), sent, "and sends nothing")
+            expect.equal((a.getFresh(STORE, "k")), { n = 2 }, "the fresh read sees B's write")
+            expect.equal(a.requests(), sent + 1, "with one request")
+            expect.near(world.scheduler.now() - started, 0.2, 0.001, "and a round trip")
+            expect.equal((a.getDataStore(STORE):GetAsync("k")), { n = 2 }, "and it replaced the cached value")
+
+            world.faults.add({ kind = "error", op = "GetAsync", server = "A", count = 1 })
+            expect.fails(function()
+                a.getFresh(STORE, "k")
+            end, "a fresh read fails like any request")
+        end)
+    end)
+
     spec.test("a transform first given a stale cached value is run again before anything commits", function(expect)
         local seen: { unknown } = {}
         local ran = runInWorld(1, function(world)

@@ -25,8 +25,14 @@ export type SetOptions = {
 -- one that returns three, optional or not. The fake narrows what comes back.
 export type Transform = (value: unknown, info: KeyInfo?) -> ...unknown
 
+-- What `GetAsync` takes as its options: Roblox's DataStoreGetOptions. `UseCache = false` asks the
+-- service for the value it holds now instead of the one this server cached.
+export type GetOptions = {
+    UseCache: boolean,
+}
+
 export type DataStore = {
-    GetAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),
+    GetAsync: (self: DataStore, key: string, options: GetOptions?) -> (unknown, KeyInfo?),
     SetAsync: (self: DataStore, key: string, value: unknown, userIds: { number }?, options: SetOptions?) -> string,
     UpdateAsync: (self: DataStore, key: string, transform: Transform) -> (unknown, KeyInfo?),
     RemoveAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),

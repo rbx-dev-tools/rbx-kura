@@ -147,6 +147,12 @@ Second 0 of a run is a UTC hour boundary.
   the real service. Each cached value draws its lifetime from the seed between 0 and 4 seconds, so
   a sweep meets the stale read and the fresh one; a scenario changes the range through
   `world.cache.lifetime`, and a maximum of 0 turns the cache off.
+- **The read without cache.** `GetAsync(key, options)` with `options.UseCache = false` (Roblox's
+  `DataStoreGetOptions`) is not answered by the cache: it is a request, with its budget, its
+  latency and its faults, and what it brings back replaces the cached value (an assumption: the
+  real service was not measured on that last point). `server.getFresh(store, key)` is the short
+  form an adapter gives a library that takes its services as ports, and
+  `Instance.new("DataStoreGetOptions")` exists for a library that names the engine.
 - `UpdateAsync` runs the transform on the cached value when there is one, on a read of the service
   otherwise, then sends a write that only commits if the key was not written since that value was
   read; otherwise the transform is run again on the service's value. Returning nil cancels. A
@@ -314,6 +320,7 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | Case | On the real service |
 |---|---|
 | `setThenGet` | yes |
+| `uncachedReadSeesService` | yes (the fake's own spec adds what a case cannot hold the service to: the cached read is the stale one, the fresh one is a request) |
 | `updateTransformsValue` | yes |
 | `updateNilCancels` | yes |
 | `updateRerunsOnConflict` | yes |
@@ -404,7 +411,7 @@ not reach its end, or a store left behind. A measurement never fails a run.
 
 Why a plain Lune runner and not jest: the cases are plain functions with their own `expect`, and
 the Lune spec runner already drives them. Jest would add a package manager, the jest packages in
-the place, a second way to write an assertion and a report to translate back, to run fourteen
+the place, a second way to write an assertion and a report to translate back, to run fifteen
 functions. The runner needs two tools the repository already pins, Lune and Rojo, and four Open
 Cloud endpoints (save a place version, create and read a Luau execution task, write a data store
 entry, list and delete data stores).

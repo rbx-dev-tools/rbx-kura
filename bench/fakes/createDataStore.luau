@@ -8,14 +8,15 @@
 -- The cache, as measured on the real service: a value the server read or wrote is served again for
 -- a few seconds without a request, at no cost and in no time, to GetAsync and to the first run of
 -- an UpdateAsync transform alike. It can be stale: another server may have written the key since.
+-- GetAsync with `UseCache = false` goes past it.
 --
 -- UpdateAsync runs the transform on the cached value when there is one, on a read of the service
 -- otherwise, then sends a write that only commits if the key was not written since that value was
 -- read; otherwise the transform is run again on the service's value. A transform that returns nil
 -- cancels the write. The budgets are drawn once, when the first write is sent: a cancelled call
 -- costs nothing and a transform run again costs nothing more, as measured. That a commit after a
--- stale cached read is still conditional is an ASSUMPTION, the safe one for the service to make:
--- the `staleCacheCommit` measurement of the conformance run is there to settle it.
+-- stale cached read is still conditional was measured too (`staleCacheCommit`, question Q8 of
+-- docs/bench.md).
 local DataStoreFormat = require("./DataStoreFormat")
 local DataStoreTypes = require("./DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
@@ -30,6 +31,8 @@ export type Context = {
     cache: DataStoreTypes.CacheControl,
     experience: DataStoreTypes.ExperienceBudget,
     budget: DataStoreTypes.ServerBudget,
+    -- Counts the requests that left the server.
+    sent: { count: number },
     server: string,
 }
 
@@ -80,6 +83,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
 
     -- The request travels to the service. An injected error fails it there, before any write.
     local function travelOut(op: string, key: string, half: number)
+        context.sent.count += 1
         local delay = faults.match("delay", op, server, store, key)
         scheduler.sleep(half + (if delay and delay.seconds then delay.seconds else 0), SimFormat.SERVICE_OWNER)
         local fault = faults.match("error", op, server, store, key)
@@ -123,9 +127,16 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
 
     local self = {}
 
-    function self.GetAsync(_: DataStoreTypes.DataStore, key: string): (unknown, DataStoreTypes.KeyInfo?)
+    -- With `UseCache = false` the cache is not asked: the call is a request like any other, with
+    -- its budget, its latency and its faults. What it brings back replaces the cached value, as
+    -- any read does (an assumption: the real service was not measured on that point).
+    function self.GetAsync(
+        _: DataStoreTypes.DataStore,
+        key: string,
+        options: DataStoreTypes.GetOptions?
+    ): (unknown, DataStoreTypes.KeyInfo?)
         checkKey(key)
-        local entry = recall(key)
+        local entry = if options ~= nil and options.UseCache == false then nil else recall(key)
         if entry ~= nil then
             return deepCopy(entry.value), entry.info
         end

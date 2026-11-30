@@ -93,6 +93,8 @@ local function createGlobals(parts: Parts): ({ [string]: any }, { [string]: any 
             new = function(className: string): any
                 if className == "DataStoreOptions" then
                     return { SetExperimentalFeatures = function() end }
+                elseif className == "DataStoreGetOptions" then
+                    return { UseCache = true }
                 end
                 return error(`the bench has no fake for Instance.new("{className}")`, 2)
             end,
