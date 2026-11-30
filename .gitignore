@@ -1,0 +1,16 @@
+# Fetched by setup, generated definitions with no business in git
+globalTypes.d.luau
+
+# Derived files
+sourcemap.json
+
+# Wally and pesde install folders
+Packages/
+ServerPackages/
+DevPackages/
+roblox_packages/
+lune_packages/
+
+# Local scratch and bench output
+.scratch/
+bench-out/

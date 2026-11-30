@@ -1,0 +1,8 @@
+std = "roblox"
+
+exclude = [
+  "globalTypes.d.luau",
+]
+
+[lints]
+mixed_table = "allow"

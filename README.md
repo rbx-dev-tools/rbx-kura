@@ -1,0 +1,45 @@
+# rbx-playerdata
+
+Player data for Roblox games that does not lose or duplicate what players own.
+
+> **Experimental. Do not use in production.** Nothing here is published to Wally or
+> pesde yet, and the name is a working name. The library will not be called ready
+> until its fault-injection bench and a trial on real servers both pass.
+
+## Why another data library
+
+Every Roblox data library we studied can still duplicate or lose value in some
+situation, because of what DataStore does not offer: no transaction across two
+keys, no fencing token, clocks that differ between servers, and servers that
+freeze or lose one service but not the others. The common failure is a server
+that lost ownership of a player without knowing it and keeps serving that player
+from memory for a few seconds or a few minutes.
+
+This library starts from that list of failures rather than from an API:
+
+1. **Prove it first.** A deterministic simulation in Lune injects the failures
+   (write conflicts, throttling, a write that succeeds but returns an error,
+   frozen and resumed servers, clock skew, service outages) and checks invariants
+   on the whole history: one owner per record, nothing granted twice, value
+   conserved across transfers.
+2. **A small core.** Ownership, conditional writes and data transforms. Everything
+   else (receipts, gifts, trades, leaderboards, analytics) plugs in as a module a
+   game turns on only if it needs it.
+3. **Simple to use.** A feature declares its slice of the player's data in a few
+   lines; reads and updates are synchronous in memory; anything that moves value
+   out of a profile is a named operation the library can guard, audit and count.
+
+## Status
+
+| Step | State |
+|---|---|
+| Requirements | written and reviewed; English version in progress (`docs/requirements.md`) |
+| Fault-injection bench, run against ProfileStore as a baseline | in progress |
+| Core (ownership, writes, slices) | not started |
+| Modules (receipts, transfers, trades) | not started |
+| Trial on real servers | not started |
+
+## License
+
+[MPL-2.0](LICENSE). Code derived from other projects keeps its original license
+notice; see [`THIRD-PARTY.md`](THIRD-PARTY.md).
