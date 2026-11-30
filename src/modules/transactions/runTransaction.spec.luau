@@ -160,10 +160,15 @@ return function(spec: SpecTypes.Spec)
                     server = "A",
                     store = PLAYERS,
                     key = "u1002",
-                    seconds = 4,
+                    seconds = 0.7,
                     count = 1,
                 })
+                -- The release is the second write of A to the records; the fault is added as it
+                -- commits, so it is the answer of the release that is lost.
                 atWrite(stage, "A", PLAYERS, 1, function()
+                    stage.leave(a, SELLER)
+                end)
+                atWrite(stage, "A", PLAYERS, 2, function()
                     stage.world.faults.add({
                         kind = "committedError",
                         op = "UpdateAsync",
@@ -172,7 +177,6 @@ return function(spec: SpecTypes.Spec)
                         key = "u1001",
                         count = 1,
                     })
-                    stage.leave(a, SELLER)
                 end)
                 local trade = stage.trade(a, SELLER, BUYER, item, 30)
                 assert(trade ~= nil, "no trade")

@@ -191,7 +191,6 @@ local mutants: { Mutant } = {
         file = "prepareParticipant",
         old = 'if host.save(session) ~= "Saved" then',
         new = 'if host.save(session) == "NotOwned" then',
-        model = "CommitBeforeAllPrepared",
     },
     {
         file = "prepareParticipant",
@@ -200,12 +199,6 @@ local mutants: { Mutant } = {
     },
     { file = "prepareParticipant", old = "hold.sent = true", new = "hold.sent = false" },
     { file = "prepareParticipant", old = "if not isServing(state, session) then", new = "if false then" },
-    {
-        file = "resolveParticipant",
-        old = "    host.save(hold.session)\n    return hold.found",
-        new = '    host.save(hold.session)\n    return if decision == "committed" then "applied" else "aborted"',
-        model = "ReportFromMarker",
-    },
     {
         file = "resolveParticipant",
         old = "if hold.found ~= nil or not isServing(state, hold.session) then",
@@ -358,7 +351,8 @@ local mutants: { Mutant } = {
     {
         file = "runTransaction",
         old = "local found = hold.found",
-        new = "local found = resolveParticipant(state, hold, decision)",
+        new = 'local found: TransactionTypes.Outcome? = if decision == "committed" then "applied" else "aborted"',
+        model = "ReportFromMarker",
     },
 
     -- outcomeOf, sweepTransaction, groupSteps
@@ -369,7 +363,6 @@ local mutants: { Mutant } = {
         file = "sweepTransaction",
         old = "if pending == nil or pending.id ~= id then",
         new = "if true then",
-        model = "RemoveBeforeAcks",
     },
     { file = "sweepTransaction", old = 'elseif reason == "Erased" then', new = "else", model = "RemoveBeforeAcks" },
     {

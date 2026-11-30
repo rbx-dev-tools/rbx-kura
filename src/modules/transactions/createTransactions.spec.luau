@@ -1,6 +1,7 @@
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local StandinFormat = require("../../../bench/standin/StandinFormat")
 local TradeFormat = require("../../../bench/transactions/TradeFormat")
+local atWrite = require("../../../bench/transactions/atWrite")
 local balance = require("../../../bench/transactions/heldCoins")
 local holds = require("../../../bench/transactions/heldItem")
 local runOnTradeStage = require("../../../bench/transactions/runOnTradeStage")
@@ -162,4 +163,33 @@ return function(spec: SpecTypes.Spec)
             expect.equal(buyerZone.resolved[id], nil, "its prepare was never sent: nothing is written there")
         end
     )
+
+    spec.test("both records follow the decision in memory in one step, before any of them is saved", function(expect)
+        runOnTradeStage(30, function(stage)
+            local a = stage.node("A")
+            local item = start(stage, a)
+            -- The resolve write of the first participant, the seller, takes three seconds.
+            atWrite(stage, "A", DECISIONS, 1, function()
+                stage.world.faults.add({
+                    kind = "delay",
+                    op = "UpdateAsync",
+                    server = "A",
+                    store = PLAYERS,
+                    key = "u1001",
+                    seconds = 3,
+                    count = 1,
+                })
+            end)
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            stage.sleep(1.5)
+            expect.equal(trade.pending.status(), "pending")
+            expect.equal(holds(a, SELLER, item), false)
+            expect.equal(holds(a, BUYER, item), true, "the game never sees one side alone")
+            expect.equal(balance(a, BUYER), 70)
+            expect.equal(balance(a, SELLER), 30)
+            stage.sleep(4)
+            expect.equal(trade.pending.status(), "done")
+        end)
+    end)
 end
