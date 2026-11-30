@@ -102,7 +102,9 @@ export type Config = {
 export type PlayerDataSignals = {
     loaded: Signal<Id>,
     saved: Signal<Id, SaveOutcome, number>,
-    -- An `Unknown` save whose outcome a later write could read in the key (E1).
+    -- An `Unknown` save settled by what a later write read in the key (E1): `Saved` when that
+    -- very revision was there, `Failed` when it can no longer land, and `Unknown` for good when
+    -- a later revision replaced it before anyone could tell.
     saveResolved: Signal<Id, number, SaveOutcome>,
     -- The answer of `exitsOpen` changed (A9).
     exitsChanged: Signal<Id, boolean>,

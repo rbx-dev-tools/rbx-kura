@@ -51,6 +51,14 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.playerData.saveAsync(USER_ID), "Unknown")
         expect.equal(game.playerData.saveAsync(USER_ID), "Saved")
         expect.equal(resolved, { "1 Saved", "3 Failed" }, "a write that never landed is told apart")
+
+        -- Two unknown saves in a row, the second landed: the first can no longer be told.
+        world.failNext("UpdateAsync", KEY, "before")
+        world.failNext("UpdateAsync", KEY, "after")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Unknown")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Unknown")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Saved")
+        expect.equal(resolved, { "1 Saved", "3 Failed", "5 Unknown", "6 Saved" }, "saved is never claimed for it")
     end)
 
     spec.test("the lease runs out by the clock when no save lands", function(expect)
