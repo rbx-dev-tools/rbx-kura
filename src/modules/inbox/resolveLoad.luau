@@ -7,6 +7,7 @@
 --   (`giftThenCrash`).
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local applyInbox = require("./applyInbox")
 local asTable = require("../../libraries/asTable")
 local deliverOutbox = require("./deliverOutbox")
@@ -14,7 +15,11 @@ local raiseCounters = require("./raiseCounters")
 local readCounters = require("./readCounters")
 local sourceOf = require("./sourceOf")
 
-local function resolveLoad(state: InboxTypes.State, session: InboxTypes.Session, seen: { [string]: unknown }): boolean
+local function resolveLoad(
+    state: InboxTypes.State,
+    session: PlayerDataTypes.Session,
+    seen: { [string]: unknown }
+): boolean
     state.savedApplied[session.sessionId] = readCounters(seen[InboxFormat.ZONE_APPLIED])
     raiseCounters(state, session, InboxFormat.ZONE_SENT, seen[InboxFormat.ZONE_SENT])
     raiseCounters(state, session, InboxFormat.ZONE_APPLIED, seen[InboxFormat.ZONE_APPLIED])

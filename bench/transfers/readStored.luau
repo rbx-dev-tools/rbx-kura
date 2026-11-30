@@ -1,7 +1,7 @@
 -- Every record the player store holds, read from the service itself (no server, no cache), with
 -- the zones of the transfers narrowed. A stored value that is not a record is reported.
 local InboxFormat = require("../../src/modules/inbox/InboxFormat")
-local StandinFormat = require("../standin/StandinFormat")
+local TransferFormat = require("./TransferFormat")
 local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local readCounters = require("../../src/modules/inbox/readCounters")
@@ -10,8 +10,8 @@ local readRecord = require("../../src/core/record/readRecord")
 
 local function readStored(world: WorldTypes.World, violations: { TransferTypes.Violation }): { TransferTypes.Stored }
     local stored: { TransferTypes.Stored } = {}
-    for _, key in world.backend.keys(StandinFormat.PLAYER_STORE) do
-        local record = readRecord((world.backend.read(StandinFormat.PLAYER_STORE, key)))
+    for _, key in world.backend.keys(TransferFormat.PLAYER_STORE) do
+        local record = readRecord((world.backend.read(TransferFormat.PLAYER_STORE, key)))
         if record == nil then
             table.insert(violations, { id = "CHECK", rule = "a stored value is not a record", detail = key })
         else

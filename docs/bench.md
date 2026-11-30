@@ -262,19 +262,18 @@ Adapters today:
   declared as an operation of the core, run on a copy the core adopts. A `beforeSave` collector
   that changes nothing notes the value each save takes, and `isActive` is the library's
   `exitsOpen`. The slice carries the validation and the migrations of the build, so its one
-  capability is `schema`; the read without the cache is the fake's own (`server.getFresh`). It has
-  no transaction, no transfer, no audit and no tool yet, so the gifts and the chest deposits of
-  the test game are still two changes made by hand, and the scenarios that need a module are not
-  applicable to it.
+  capability is `schema`; the read without the cache is the fake's own (`server.getFresh`). Its
+  `processReceipt` is `receipts.process` of `src/modules/receipts`, registered on the instance as
+  a game registers it: the purchase id goes in the zone of the record with the grant, in one
+  write. It has no transaction, no transfer, no audit and no tool yet, so the gifts and the chest
+  deposits of the test game are still two changes made by hand, and the scenarios that need a
+  module are not applicable to it.
 
-**Pending the modules in that adapter**, the receipt scenarios (`receiptReplay`,
-`receiptGrantImpossible`, `shutdownDuringPurchase`) run on it with the pattern the design gives the
-receipts module (the grant in memory, `PurchaseGranted` once a save that holds it is `Saved`),
-written in the adapter: its `processReceipt` will be `receipts.process` of `src/modules/receipts`.
-Until then the module is held to the same two rules, T5 and E2, by seeded stories in its specs
-(`runReceiptStory`): two servers over one store, answers the platform misses, saves that fail or
-land and raise, changes of server with and without a last save, and shutdowns. They prove the
-module against a stand-in for the core, not the core.
+The receipt scenarios (`receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`) thus
+run the receipts module on the core. The module is also held to T5 and E2 by seeded stories in
+its specs (`runReceiptStory`), on the core over the memory world of `src/testing`: two servers,
+answers the platform misses, saves that fail or land and raise, changes of server with a
+release, with a takeover and without the old server noticing, and shutdowns.
 
 ## The test game
 
@@ -409,8 +408,8 @@ capabilities without which it is not run.
 | `soup` | P1, P2, T1, I1, E1, E5 |  | Twenty minutes of everything at once on three servers and ten players: joins, leaves noticed or not, crashes, freezes, short outages and lost messages. |
 
 The transfers module and the dropped items have scenarios of their own, with their own checks and
-their own command (`lune run transfers`): see [`transfers.md`](transfers.md). They run on a
-stand-in host (`bench/standin`) until the core can host a plug-in.
+their own command (`lune run transfers`): see [`transfers.md`](transfers.md). They run on the core
+of the library, each server made by `createPlayerData` over the same fake data stores.
 
 ## The data store conformance suite
 

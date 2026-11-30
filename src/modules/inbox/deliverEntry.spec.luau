@@ -1,18 +1,19 @@
 local InboxTypes = require("./InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local StandinTypes = require("../../../bench/standin/StandinTypes")
 local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
+local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local WorldTypes = require("../../../bench/sim/WorldTypes")
 local applyInbox = require("./applyInbox")
+local attempt = require("../../libraries/attempt")
+local createCore = require("../../../bench/transfers/createCore")
 local createInbox = require("./createInbox")
-local createStandin = require("../../../bench/standin/createStandin")
 local declareCoins = require("../../../bench/transfers/declareCoins")
 local deliverEntry = require("./deliverEntry")
 local findStored = require("../../../bench/transfers/findStored")
 local runInWorld = require("../../../bench/spec/runInWorld")
 local shaped = require("../../../bench/transfers/shaped")
 local transfer = require("./transfer")
-local tryCall = require("./tryCall")
 
 local TARGET = "player/u1002"
 local COINS: TransferGameTypes.Coins = { balance = 0, minted = 0, sent = {}, received = {} }
@@ -33,22 +34,22 @@ local function onServer(
     seed: number,
     body: (
         world: WorldTypes.World,
-        standin: StandinTypes.Standin,
+        core: TransferTypes.Core,
         state: InboxTypes.State,
-        session: InboxTypes.Session
+        session: PlayerDataTypes.Session
     ) -> ()
 )
     local problem: string? = nil
     runInWorld(seed, function(world: WorldTypes.World)
         local server = world.addServer("A")
-        local standin = createStandin(server, world)
-        local inbox, state = createInbox(standin.host)
-        declareCoins(standin, inbox, false)
+        local core, playerData = createCore(server, world)
+        local inbox, state = createInbox(playerData)
+        declareCoins(core, inbox, false)
         -- The server stops whatever the body did: left running, it would save for ever.
-        problem = tryCall(function()
-            local session = standin.load(1002)
+        problem = attempt(function()
+            local session = core.load(1002)
             assert(session ~= nil, "no session")
-            body(world, standin, state, session)
+            body(world, core, state, session)
         end)
         server.crash()
     end)
@@ -57,36 +58,36 @@ local function onServer(
     end
 end
 
-local function balance(standin: StandinTypes.Standin): number
-    return shaped(COINS, standin.read(1002, "coins")).balance
+local function balance(core: TransferTypes.Core): number
+    return shaped(COINS, core.read(1002, "coins")).balance
 end
 
 return function(spec: SpecTypes.Spec)
     spec.test("a held target one entry behind is credited in memory, and confirmed by its save", function(expect)
-        onServer(1, function(_, standin, state, session)
+        onServer(1, function(_, core, state, session)
             expect.equal(deliverEntry(state, entry("player/u1", 1)), "Later", "credited, not saved yet")
-            expect.equal(balance(standin), 5)
+            expect.equal(balance(core), 5)
             expect.equal(deliverEntry(state, entry("player/u1", 1)), "Later", "asked again, credited once")
-            expect.equal(balance(standin), 5)
-            expect.equal(standin.save(session), "Saved")
+            expect.equal(balance(core), 5)
+            expect.equal(core.save(session), "Saved")
             expect.equal(deliverEntry(state, entry("player/u1", 1)), "Delivered")
             expect.equal(deliverEntry(state, entry("player/u1", 2)), "Later", "the next of the pair")
-            expect.equal(balance(standin), 10)
+            expect.equal(balance(core), 10)
         end)
     end)
 
     spec.test("a held target further behind gets the entry in its key, not in its memory", function(expect)
-        onServer(2, function(world, standin, state, session)
+        onServer(2, function(world, core, state, session)
             -- Entry 1 of this pair is somewhere the target's memory has not seen: entry 2 given
             -- in memory would move `applied` past it.
             expect.equal(deliverEntry(state, entry("player/u1", 2)), "Delivered")
-            expect.equal(balance(standin), 0, "not credited ahead of entry 1")
+            expect.equal(balance(core), 0, "not credited ahead of entry 1")
             local stored = findStored(world, TARGET)
             expect.truthy(stored ~= nil and stored.inbox["player/u1#2"] ~= nil, "it waits in the key")
             expect.equal(deliverEntry(state, entry("player/u1", 1)), "Later")
-            expect.equal(standin.save(session), "Saved")
-            expect.equal(balance(standin), 10, "the save saw entry 2 in the inbox and credited it after entry 1")
-            expect.equal(standin.save(session), "Saved")
+            expect.equal(core.save(session), "Saved")
+            expect.equal(balance(core), 10, "the save saw entry 2 in the inbox and credited it after entry 1")
+            expect.equal(core.save(session), "Saved")
             local after = findStored(world, TARGET)
             assert(after ~= nil, "no after")
             expect.equal(after.applied, { ["player/u1"] = 2 })
@@ -95,7 +96,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("an inbox is credited by source, in sequence, each entry once", function(expect)
-        onServer(3, function(_, standin, state, session)
+        onServer(3, function(_, core, state, session)
             local inbox = {
                 ["player/u1#2"] = entry("player/u1", 2),
                 ["player/u2#1"] = entry("player/u2", 1),
@@ -105,23 +106,31 @@ return function(spec: SpecTypes.Spec)
                 note = "left by a tool",
             }
             applyInbox(state, session, inbox)
-            expect.equal(balance(standin), 20, "four credits, the fifth parked")
-            expect.equal(standin.host.zone(session, "applied"), { ["player/u1"] = 4, ["player/u2"] = 1 })
+            expect.equal(balance(core), 20, "four credits, the fifth parked")
+            expect.equal(core.host.zone(session, "applied"), { ["player/u1"] = 4, ["player/u2"] = 1 })
             applyInbox(state, session, inbox)
-            expect.equal(balance(standin), 20, "seen again before the write that removes them: nothing")
-            local received = shaped(COINS, standin.read(1002, "coins")).received
+            expect.equal(balance(core), 20, "seen again before the write that removes them: nothing")
+            local received = shaped(COINS, core.read(1002, "coins")).received
             expect.equal(received["player/u1#1"], 5)
             expect.equal(received["player/u1#3"], nil)
         end)
     end)
 
     spec.test("a credit refused for now stops its source there and blocks no other", function(expect)
-        onServer(4, function(_, standin, state, session)
-            local apply = standin.host.apply
+        onServer(4, function(_, core, state, session)
+            local apply = core.host.apply
             local busy = true
-            standin.host.apply = function(held, operation, args, counterpart): InboxTypes.Applied
+            core.host.apply = function(held, operation, args, counterpart): PlayerDataTypes.Moved
                 if busy and counterpart == "player/u1" then
-                    return { ok = false, reason = "Busy", deltas = {}, uniquesIn = {}, uniquesOut = {} }
+                    return {
+                        ok = false,
+                        reason = "Busy",
+                        value = nil,
+                        deltas = {},
+                        uniquesIn = {},
+                        uniquesOut = {},
+                        balances = {},
+                    }
                 end
                 return apply(held, operation, args, counterpart)
             end
@@ -131,12 +140,12 @@ return function(spec: SpecTypes.Spec)
                 ["player/u2#1"] = entry("player/u2", 1),
             }
             applyInbox(state, session, inbox)
-            expect.equal(balance(standin), 5, "only the other source")
-            expect.equal(standin.host.zone(session, "applied"), { ["player/u2"] = 1 }, "neither applied nor parked")
-            expect.equal(standin.host.zone(session, "parked"), nil)
+            expect.equal(balance(core), 5, "only the other source")
+            expect.equal(core.host.zone(session, "applied"), { ["player/u2"] = 1 }, "neither applied nor parked")
+            expect.equal(core.host.zone(session, "parked"), nil)
             busy = false
             applyInbox(state, session, inbox)
-            expect.equal(balance(standin), 15)
+            expect.equal(balance(core), 15)
         end)
     end)
 

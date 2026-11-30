@@ -11,11 +11,11 @@
 -- dropped before it. On the server's side, `stats` and the counters of the report.
 local AuditFormat = require("./AuditFormat")
 local AuditTypes = require("./AuditTypes")
-local PluginTypes = require("../PluginTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local buildEvent = require("./buildEvent")
 
 local function createAudit(
-    host: AuditTypes.Host,
+    playerData: PlayerDataTypes.PlayerData,
     ports: AuditTypes.Ports,
     sink: AuditTypes.Sink,
     config: AuditTypes.Config?
@@ -112,25 +112,8 @@ local function createAudit(
         end
     end
 
-    local disconnect = host.onApplied(function(applied: AuditTypes.Applied)
-        local ok, event = pcall(function(): AuditTypes.OperationEvent
-            return buildEvent(applied, {
-                record = host.recordOf(applied.id),
-                session = if host.sessionOf ~= nil then host.sessionOf(applied.id) else nil,
-                balances = if host.balancesOf ~= nil then host.balancesOf(applied.id, applied.slice) else nil,
-                build = ports.build,
-                server = ports.server,
-                at = ports.time(),
-            })
-        end)
-        if ok then
-            emit(event)
-        else
-            -- What the game gave to describe the record raised: the operation is not audited,
-            -- and it is counted. The game itself is never told.
-            emitted += 1
-            drop()
-        end
+    local disconnect = playerData.signals.applied.connect(function(applied: AuditTypes.Applied)
+        emit(buildEvent(applied, { build = ports.build, server = ports.server, at = ports.time() }))
     end)
 
     ports.spawn(function()
@@ -142,12 +125,9 @@ local function createAudit(
         end
     end)
 
-    host.plug({
+    playerData.host.register({
         name = AuditFormat.PLUGIN_NAME,
         zones = {},
-        merge = function(_zone: string, stored: unknown, _memory: unknown, _save: PluginTypes.SaveContext): unknown
-            return stored
-        end,
         -- The last batches leave before the releases, and get a moment to land. The events of
         -- operations applied after this point are not kept.
         beforeClose = function()

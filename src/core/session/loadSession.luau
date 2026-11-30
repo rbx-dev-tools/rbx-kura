@@ -4,7 +4,9 @@
 -- A load that finds this server still holding or releasing the same record (a quick return, a
 -- departure not handled yet) releases that session and waits for it, instead of asking the key
 -- who holds the record: the answer would be this server. A load that acquired the record after
--- its caller gave up, or after the shutdown began, releases it before it answers.
+-- its caller gave up, or after the shutdown began, releases it before it answers, and so does one
+-- a plug-in refused (design 11.1): between the acquisition and `loaded`, every plug-in resolves
+-- the load with the zones the record held.
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
@@ -16,6 +18,7 @@ local createSession = require("./createSession")
 local deepFreeze = require("../../libraries/deepFreeze")
 local endSession = require("./endSession")
 local releaseSession = require("./releaseSession")
+local resolvePlugins = require("./resolvePlugins")
 local saveSession = require("./saveSession")
 local scheduleSaves = require("./scheduleSaves")
 local startRelease = require("./startRelease")
@@ -75,15 +78,34 @@ local function loadSession(
     end
     local lane: Lane = createLane(services.tasks.spawn, context.raise, perform, merge)
     session.lane = lane
-
-    local late: string? = nil
-    if context.closing then
-        late = "Closing"
-    elseif session.superseded or (cancelled ~= nil and cancelled()) then
-        late = "Cancelled"
+    if context.freezeValues then
+        -- Each value is frozen, not the table that holds them: a change replaces a value.
+        for _, value in session.data do
+            deepFreeze(value)
+        end
     end
+    -- From here the plug-ins reach the session through its handle, and its lease is renewed:
+    -- resolving the load may take them a while.
+    context.acquired[session.sessionId] = session
+    scheduleSaves(context, session)
+
+    -- Why the record is of no use any more, asked before the plug-ins and again after them.
+    local function tooLate(): string?
+        if context.closing then
+            return "Closing"
+        elseif session.superseded or (cancelled ~= nil and cancelled()) then
+            return "Cancelled"
+        end
+        return nil
+    end
+    local late = tooLate()
+    if late == nil and not resolvePlugins(context, session, table.clone(session.zones)) then
+        late = "Unresolved"
+    end
+    late = late or tooLate()
     if late ~= nil then
-        -- Acquired too late to be of use: the record is given back before the load answers.
+        -- Acquired too late to be of use, or refused by a plug-in: the record is given back
+        -- before the load answers. A session that ended meanwhile has nothing to give back.
         local release = startRelease(context, session, "Saved")
         if release ~= nil then
             release.await()
@@ -91,14 +113,7 @@ local function loadSession(
         return nil, late
     end
 
-    if context.freezeValues then
-        -- Each value is frozen, not the table that holds them: a change replaces a value.
-        for _, value in session.data do
-            deepFreeze(value)
-        end
-    end
     context.held[id] = session
-    scheduleSaves(context, session)
     context.signals.loaded.fire(id)
     announceExits(context, session)
     for _, bind in table.clone(context.binders) do

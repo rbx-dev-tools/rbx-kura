@@ -50,4 +50,7 @@ return table.freeze({
     RELEASE_GIVE_UP_SECONDS = 25,
     -- Of the 30 s of BindToClose.
     CLOSE_BUDGET_SECONDS = 25,
+    -- Of that budget, how long the releases of a shutdown wait for the plug-ins to hand over
+    -- what they hold (design 7.7).
+    PLUGIN_CLOSE_SECONDS = 5,
 })

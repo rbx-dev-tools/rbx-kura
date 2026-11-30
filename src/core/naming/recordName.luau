@@ -1,0 +1,13 @@
+-- The name a record goes by between records, "<kind>/<key>": what a transfer writes as its source
+-- and its target, and what an audit event names (design 4.1). It holds no store name, so it reads
+-- the same in every environment; `locateRecord` is its inverse.
+local NamingFormat = require("./NamingFormat")
+local NamingTypes = require("./NamingTypes")
+local nameRecord = require("./nameRecord")
+
+local function recordName(context: NamingTypes.Context, id: number | string, isStudio: boolean): string
+    local kind = if type(id) == "number" then NamingFormat.PLAYER_KIND else NamingFormat.WORLD_KIND
+    return kind .. NamingFormat.RECORD_SEPARATOR .. nameRecord(context, id, isStudio).key
+end
+
+return recordName

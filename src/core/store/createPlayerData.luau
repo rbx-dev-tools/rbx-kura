@@ -16,10 +16,11 @@ local SliceTypes = require("../slices/SliceTypes")
 local addToList = require("../../libraries/addToList")
 local applyAll = require("./applyAll")
 local closeSessions = require("../session/closeSessions")
+local createHost = require("./createHost")
 local createSignals = require("./createSignals")
 local declareOperation = require("../operations/declareOperation")
 local declareSlice = require("../slices/declareSlice")
-local exitsOpen = require("../session/exitsOpen")
+local exitRefusal = require("../session/exitRefusal")
 local loadSession = require("../session/loadSession")
 local nameRecord = require("../naming/nameRecord")
 local observe = require("./observe")
@@ -51,6 +52,9 @@ local function createPlayerData(
         signals = createSignals(services.report.fail),
         sessions = {},
         held = {},
+        acquired = {},
+        plugins = {},
+        endListeners = {},
         loads = 0,
         closing = false,
         closeStart = nil,
@@ -166,8 +170,7 @@ local function createPlayerData(
         if session == nil then
             return { ok = false, reason = reason or "Cancelled" }
         end
-        local handle: PlayerDataTypes.Session = { id = id, sessionId = session.sessionId }
-        return { ok = true, value = handle }
+        return { ok = true, value = session.handle }
     end
 
     local function releaseAsync(handle: PlayerDataTypes.Session): PlayerDataTypes.SaveOutcome
@@ -193,7 +196,7 @@ local function createPlayerData(
         applyAll = applySteps,
         exitsOpen = function(id: Id): boolean
             local session = context.held[id]
-            return session ~= nil and exitsOpen(context, session)
+            return session ~= nil and exitRefusal(context, session, nil) == nil
         end,
         saveAsync = saveAsync,
         loadAsync = loadAsync,
@@ -207,6 +210,7 @@ local function createPlayerData(
         nameOf = function(id: Id)
             return nameRecord(context.naming, id, isStudio)
         end,
+        host = createHost(context),
     }
 end
 

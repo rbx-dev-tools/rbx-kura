@@ -1,5 +1,6 @@
--- The ports of the core (design 3) over one simulated server: its data stores, its clocks, its
--- threads. The read without cache goes to the backend behind the same latency and the same
+-- The ports of the core (design 3) over one simulated server of a transfer scenario: its data
+-- stores, its clocks, its threads, its BindToClose, and what it reports, kept for the checks.
+-- The read without cache goes to the backend behind the same latency and the same
 -- injected errors as a `GetAsync`; this branch of the bench has no such read behind its port yet.
 local DataStoreFormat = require("../fakes/DataStoreFormat")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
@@ -8,16 +9,16 @@ local WorldTypes = require("../sim/WorldTypes")
 local createPrng = require("../sim/createPrng")
 
 -- A stream of its own, away from those of the simulation.
-local STREAM_STANDIN = 31
+local STREAM_NODE = 31
 
-local function createStandinServices(
+local function createNodeServices(
     server: WorldTypes.Server,
     world: WorldTypes.World,
     counters: { [string]: number },
     warnings: { string }
 ): ServiceTypes.Services
     local scheduler = world.scheduler
-    local random = createPrng(world.seed, STREAM_STANDIN + #world.servers)
+    local random = createPrng(world.seed, STREAM_NODE + #world.servers)
 
     local function get(name: string): ServiceTypes.DataStore
         local store = server.getDataStore(name)
@@ -74,9 +75,12 @@ local function createStandinServices(
         server = {
             jobId = server.jobId,
             placeId = server.placeId,
-            build = "standin",
+            build = "bench",
             isStudio = false,
-            bindToClose = function(_: () -> ()) end,
+            bindToClose = function(callback: () -> ())
+                -- The globals of a simulated server are `any`: this is its `game:BindToClose`.
+                server.globals.game:BindToClose(callback)
+            end,
         },
         random = { next = random.next },
         report = {
@@ -96,4 +100,4 @@ local function createStandinServices(
     }
 end
 
-return createStandinServices
+return createNodeServices

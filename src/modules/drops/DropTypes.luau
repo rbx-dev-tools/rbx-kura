@@ -7,6 +7,7 @@
 -- `meta.ground` lists it with what gives it back, so any later load can return it to its owner
 -- without knowing the shape of the slice.
 local InboxTypes = require("../inbox/InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 
 export type KindDefinition = {
     -- Unique in the game, "Feature.noun".
@@ -29,8 +30,8 @@ export type Grounded = { kind: string, args: unknown }
 export type Dropped = {
     item: string,
     -- Who dropped it, and the session that held their record then.
-    id: InboxTypes.Id,
-    session: InboxTypes.Session,
+    id: PlayerDataTypes.Id,
+    session: PlayerDataTypes.Session,
     kind: Kind,
     args: unknown,
     -- Cancels the timer that gives it back.
@@ -38,7 +39,7 @@ export type Dropped = {
 }
 
 export type State = {
-    host: InboxTypes.Host,
+    host: PlayerDataTypes.Host,
     inbox: InboxTypes.Inbox,
     kinds: { [string]: Kind },
     -- By item id. Server memory only: what it holds is also in the dropper's record.
@@ -52,13 +53,13 @@ export type Drops = {
     kind: (definition: KindDefinition) -> Kind,
     -- Puts an item of a held record on the ground of this server. `args` is what the three
     -- operations and the transfer of the kind are given. Never yields.
-    drop: (id: InboxTypes.Id, kind: Kind, item: string, args: unknown) -> InboxTypes.Result<nil>,
+    drop: (id: PlayerDataTypes.Id, kind: Kind, item: string, args: unknown) -> PlayerDataTypes.Result<nil>,
     -- A transfer from the dropper to the picker. The debit is in memory at once.
-    pickUp: (pickerId: InboxTypes.Id, item: string) -> InboxTypes.Pending<nil>,
+    pickUp: (pickerId: PlayerDataTypes.Id, item: string) -> PlayerDataTypes.Pending<nil>,
     -- Gives an item back to whoever dropped it. Never yields.
-    takeBack: (item: string) -> InboxTypes.Result<nil>,
+    takeBack: (item: string) -> PlayerDataTypes.Result<nil>,
     -- What lies on the ground of this server: item id -> who dropped it.
-    onGround: () -> { [string]: InboxTypes.Id },
+    onGround: () -> { [string]: PlayerDataTypes.Id },
 }
 
 return nil

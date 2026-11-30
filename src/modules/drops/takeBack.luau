@@ -3,10 +3,10 @@
 -- that dropped it has ended, there is nothing to do here: the record still lists the item, and
 -- its next load gives it back.
 local DropTypes = require("./DropTypes")
-local InboxTypes = require("../inbox/InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local setGrounded = require("./setGrounded")
 
-local function takeBack(state: DropTypes.State, item: string): InboxTypes.Result<nil>
+local function takeBack(state: DropTypes.State, item: string): PlayerDataTypes.Result<nil>
     local dropped = state.ground[item]
     if dropped == nil then
         return { ok = false, reason = "NotOnGround" }

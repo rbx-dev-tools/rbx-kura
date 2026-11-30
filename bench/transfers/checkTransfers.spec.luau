@@ -1,6 +1,7 @@
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local NamingTypes = require("../../src/core/naming/NamingTypes")
 local SpecTypes = require("../spec/SpecTypes")
-local StandinFormat = require("../standin/StandinFormat")
+local TransferFormat = require("./TransferFormat")
 local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local asTable = require("../../src/libraries/asTable")
@@ -33,7 +34,7 @@ local function write(world: WorldTypes.World, key: string, data: unknown, zones:
         meta[name] = zone
     end
     local value = { format = 1, data = data, meta = meta }
-    world.backend.write(StandinFormat.PLAYER_STORE, key, value, nil, "spec", "SetAsync")
+    world.backend.write(TransferFormat.PLAYER_STORE, key, value, nil, "spec", "SetAsync")
 end
 
 local function coins(balance: number, minted: number, sent: { [string]: number }, received: { [string]: number })
@@ -190,19 +191,15 @@ return function(spec: SpecTypes.Spec)
         local after = runOnStage(7, function(stage)
             local world = stage.world
             local b = stage.node("B")
-            local place: InboxTypes.Place = { store = StandinFormat.PLAYER_STORE, key = "u1002" }
+            local place: NamingTypes.Name = { store = TransferFormat.PLAYER_STORE, key = "u1002" }
             local outbox = { [B .. "#1"] = gift(1, "g1", 5), [B .. "#2"] = gift(2, "g2", 5) }
             local data = { coins = coins(90, 100, { g1 = 5, g2 = 5 }, {}) }
             write(world, "u1001", data, { sent = { [B] = 2 }, outbox = outbox })
-            expect.equal(deposit(b.standin.services, place, gift(2, "g2", 5), LIMITS), "Delivered")
+            expect.equal(deposit(b.core.services, place, gift(2, "g2", 5), LIMITS), "Delivered")
             stage.join(b, 1002)
             stage.joined(b, 1002, 30)
             stage.sleep(11)
-            expect.equal(
-                deposit(b.standin.services, place, gift(1, "g1", 5), LIMITS),
-                "Delivered",
-                "refused as applied"
-            )
+            expect.equal(deposit(b.core.services, place, gift(1, "g1", 5), LIMITS), "Delivered", "refused as applied")
             stage.sleep(11)
             stage.leave(b, 1002)
             stage.sleep(5)

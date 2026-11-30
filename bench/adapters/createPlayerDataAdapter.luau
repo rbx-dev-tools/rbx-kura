@@ -9,8 +9,9 @@
 -- `isActive` is `exitsOpen`: the game asks it before value leaves, which is what the answer is
 -- for. The game also uses it to decide whether a player goes on playing, so a session whose value
 -- is frozen for a moment (a failed save) stops acting in this bench, where a real game would only
--- close its shop. Receipts follow the pattern the design gives the receipts module: the grant in
--- memory, then `PurchaseGranted` only once a save that holds it is `Saved`.
+-- close its shop. Receipts go through the receipts module of the library (`src/modules/receipts`):
+-- the purchase id in the zone of the record and the grant in the same write, and
+-- `PurchaseGranted` only once that write is `Saved`.
 --
 -- The slice carries the validation and the migrations of the build (`declareCoreSlice`), so the
 -- core refuses a record it cannot take inside the load (capability `schema`). Not mapped yet (the
@@ -23,10 +24,12 @@ local GameTypes = require("../game/GameTypes")
 local NamingFormat = require("../../src/core/naming/NamingFormat")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
 local createBenchServices = require("./createBenchServices")
 local createPlayerData = require("../../src/core/store/createPlayerData")
+local createReceipts = require("../../src/modules/receipts/createReceipts")
 local declareCoreOperations = require("./declareCoreOperations")
 local declareCoreSlice = require("./declareCoreSlice")
 local nameRecord = require("../../src/core/naming/nameRecord")
@@ -37,6 +40,7 @@ local tamperCoreRecord = require("./tamperCoreRecord")
 -- One loaded profile, as the adapter follows it.
 type Held = {
     handle: PlayerDataTypes.Session,
+    userId: number,
     -- The data as last read, which an ended session goes on answering with.
     data: GameTypes.GameData,
     hooks: AdapterTypes.SessionHooks,
@@ -44,7 +48,6 @@ type Held = {
     -- The value the last save took, and the values of the saves whose outcome is unknown.
     collected: GameTypes.GameData?,
     unresolved: { [number]: GameTypes.GameData },
-    lastSaved: GameTypes.GameData?,
 }
 
 local function createPlayerDataAdapter(): AdapterTypes.Adapter
@@ -65,6 +68,14 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
         local operations = declareCoreOperations(playerData, gameSlice)
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
+        -- The receipts module of the library (design 11.2). The grant of a purchase is the named
+        -- operation the game passes with the receipt being processed.
+        local receipts = createReceipts(playerData)
+        local grants: { [string]: () -> boolean } = {}
+        receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
+            local grant = grants[receipt.PurchaseId]
+            return grant ~= nil and grant()
+        end)
 
         local function heldOf(id: PlayerDataTypes.Id): Held?
             return if type(id) == "number" then current[id] else nil
@@ -84,9 +95,7 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
                 return
             end
             local snapshot = held.collected
-            if outcome == "Saved" then
-                held.lastSaved = snapshot
-            elseif outcome == "Unknown" and snapshot ~= nil then
+            if outcome == "Unknown" and snapshot ~= nil then
                 held.unresolved[revision] = snapshot
             end
             held.hooks.onSave(outcome, if outcome == "Saved" then snapshot else nil, tostring(revision))
@@ -132,12 +141,12 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
             end
             local held: Held = {
                 handle = result.value,
+                userId = userId,
                 data = loaded,
                 hooks = hooks,
                 ended = false,
                 collected = nil,
                 unresolved = {},
-                lastSaved = nil,
             }
             current[userId] = held
 
@@ -183,17 +192,18 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
             args: GameTypes.OperationArgs
         ): GameTypes.ReceiptAnswer
             local held = bySession[session]
-            if held == nil or not session.isActive() then
+            if held == nil or held.ended or current[held.userId] ~= held then
                 return "NotProcessedYet"
             end
-            if session.read().purchases[purchaseId] == nil then
-                session.apply(operation, args)
+            -- The module calls the grant at once, inside `process`, or not at all.
+            grants[purchaseId] = function(): boolean
+                return session.apply(operation, args)
             end
-            local saved = held.lastSaved
-            if saved ~= nil and saved.purchases[purchaseId] ~= nil then
-                return "PurchaseGranted"
-            end
-            return if session.save() == "Saved" then "PurchaseGranted" else "NotProcessedYet"
+            local receipt: ReceiptTypes.ReceiptInfo =
+                { PurchaseId = purchaseId, PlayerId = held.userId, ProductId = CoreAdapterFormat.PRODUCT }
+            local answer: GameTypes.ReceiptAnswer = receipts.process(receipt)
+            grants[purchaseId] = nil
+            return answer
         end
 
         return { load = load, processReceipt = processReceipt }

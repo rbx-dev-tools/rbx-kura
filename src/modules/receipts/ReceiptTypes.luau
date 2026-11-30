@@ -1,24 +1,7 @@
 -- Types of the receipts module (design 11.2, requirement T5).
-local PluginTypes = require("../PluginTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 
-export type Id = PluginTypes.Id
-export type Cleanup = () -> ()
-
--- The same shapes as `Result` and `Operation` of the core's public types.
-export type Result<R> = { ok: true, value: R } | { ok: false, reason: string, detail: unknown? }
-export type Operation<A, R> = { name: string, slice: string, sample: ((args: A) -> R)? }
-
--- What the module needs from the instance made by `createPlayerData`. Every member but `plug`
--- is a member of the core's `PlayerData`, with the same type. `plug` is missing from the core:
--- it registers a plug-in (design 11.1).
-export type Host = {
-    plug: (plugin: PluginTypes.Plugin) -> (),
-    apply: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Result<R>,
-    exitsOpen: (id: Id) -> boolean,
-    -- Yields. Its outcome is the one of a save whose snapshot was taken after the call.
-    saveAsync: (id: Id) -> PluginTypes.SaveOutcome,
-    observe: (bind: (id: Id) -> Cleanup?) -> Cleanup,
-}
+export type Id = PlayerDataTypes.Id
 
 -- The table the platform hands to ProcessReceipt, as much of it as the module reads.
 export type ReceiptInfo = {
@@ -37,22 +20,15 @@ export type Answer = "PurchaseGranted" | "NotProcessedYet"
 export type Grant = (receipt: ReceiptInfo) -> boolean
 
 export type Config = {
-    -- Whether the shop is open: the switch `shop` of the switches module (X1). Open when absent.
-    shopOpen: (() -> boolean)?,
-    -- `report.warn` and `report.count` of the core's services.
-    warn: ((message: string) -> ())?,
-    count: ((name: string, amount: number) -> ())?,
     -- Purchase ids remembered per record; ReceiptFormat.RECEIPTS_KEPT when absent.
     kept: number?,
 }
 
--- The receipts of one session of this server.
+-- What the module keeps for one session of this server, beside the zone `receipts` of that
+-- session, which holds the purchase ids as memory has them: granted, saved or not.
 export type SessionState = {
-    sessionId: string,
-    -- Purchase id -> order of arrival, as memory has them: granted, saved or not.
-    memory: { [string]: number },
-    -- The purchase ids known to be in the key: seen there by a transform, or carried by a save
-    -- this module asked for and that answered `Saved`.
+    -- The purchase ids known to be in the key: seen there by the load, or carried by a write of
+    -- this session that answered `Saved`.
     saved: { [string]: boolean },
     -- The order the next purchase takes.
     next: number,
@@ -60,19 +36,20 @@ export type SessionState = {
 
 -- What `processReceipt` works with: the state `createReceipts` holds.
 export type Context = {
-    host: Host,
-    states: { [Id]: SessionState },
+    host: PlayerDataTypes.Host,
+    -- By session id.
+    states: { [string]: SessionState },
     grants: { [number]: Grant },
-    shopOpen: () -> boolean,
-    isClosing: () -> boolean,
-    warn: (message: string) -> (),
-    count: (name: string, amount: number) -> (),
     kept: number,
 }
 
 export type Receipts = {
     -- Binds a product to the operation that grants it to the buyer.
-    handle: <A, R>(productId: number, operation: Operation<A, R>, argsOf: (receipt: ReceiptInfo) -> A) -> (),
+    handle: <A, R>(
+        productId: number,
+        operation: PlayerDataTypes.Operation<A, R>,
+        argsOf: (receipt: ReceiptInfo) -> A
+    ) -> (),
     -- Binds a product to a grant the game writes itself: for someone else, or outside the profile.
     handleWith: (productId: number, grant: Grant) -> (),
     -- What the game gives to ProcessReceipt. Yields.
