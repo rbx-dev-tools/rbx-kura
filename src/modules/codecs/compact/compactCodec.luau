@@ -2,10 +2,10 @@
 -- data store keeps a buffer as its bytes in base64, so the packed form only pays when it is under
 -- three quarters of the JSON one; measure it on the slice's own data first (docs/values.md).
 --
---   local bag = playerData.slice({ key = "bag", default = BAG, codec = compactCodec(plainCodec) })
+--   local bag = playerData.slice({ key = "bag", default = BAG, codec = compactCodec(plainCodec(BAG)) })
 --   local base = playerData.slice({ key = "base", default = BASE, codec = compactCodec(baseCodec) })
 --
--- `inner` runs first on encode and last on decode: `plainCodec` for a slice of plain values, a
+-- `inner` runs first on encode and last on decode: `plainCodec(default)` for a slice of plain values, a
 -- codec of Roblox datatypes for one that holds them. Decode also takes a stored value that is not
 -- a buffer as the plain form, so a slice can turn the compact codec on with no migration; turning
 -- it off again needs one, since a build without this codec cannot read a buffer it wrote.

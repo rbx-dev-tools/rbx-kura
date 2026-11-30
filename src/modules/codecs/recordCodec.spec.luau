@@ -15,6 +15,7 @@ local roblox = require("@lune/roblox") :: any
 -- No Roblox type exists here, so the datatype fields are `unknown`; a game names CFrame and
 -- Enum.Material.
 type Home = { spawn: unknown?, floor: unknown?, name: string, tags: { string }? }
+local DEFAULT_HOME: Home = { name = "" }
 
 -- A list of values of mixed types: a literal of them would be typed by its first item.
 local function list(...: unknown): { unknown }
@@ -23,7 +24,7 @@ end
 
 return function(spec: SpecTypes.Spec)
     local CFrame, Material = roblox.CFrame, roblox.Enum.Material
-    local homeCodec: CodecTypes.Codec<Home> = recordCodec({
+    local homeCodec = recordCodec(DEFAULT_HOME, {
         spawn = cframeCodec(CFrame.new),
         floor = enumCodec(Material:GetEnumItems()),
     })
@@ -72,5 +73,15 @@ return function(spec: SpecTypes.Spec)
                 homeCodec.encode(value :: any)
             end, `encode {tostring(value)}`)
         end
+    end)
+
+    spec.test("a record is typed by its shape, which must be a table", function(expect)
+        -- With no annotation the codec is a Codec<Home>: the assignment checks it under both solvers.
+        local typed: CodecTypes.Codec<Home> = homeCodec
+        expect.equal(typed.decode({ name = "Typed" }).name, "Typed")
+        local message = expect.fails(function()
+            recordCodec(5, {})
+        end)
+        expect.truthy(string.find(message, "shape", 1, true) ~= nil, message)
     end)
 end

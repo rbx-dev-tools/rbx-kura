@@ -2,15 +2,16 @@
 -- kept as it is (values are immutable in this library, so a field kept is not copied), and a field
 -- that is missing stays missing. An error of a field names it.
 --
+-- `shape` is the default of the record (the slice's default, or one item of a list), used for its
+-- type: the codec is a `Codec<T>` of that type, so a slice declared with it, and a list or a map of
+-- it, stay typed with no annotation, under both solvers:
+--
+--     local homeCodec = recordCodec(DEFAULT_HOME, { spawn = cframeCodec(CFrame.new) })
+--     playerData.slice({ key = "home", default = DEFAULT_HOME, codec = homeCodec })
+--
 -- Luau cannot compute the type of the record from the codecs of its fields without type functions,
--- which this library does not use, and the new solver does not infer a type parameter that only
--- appears in a result from the annotation of the variable. So the result is `Codec<any>` and the
--- game states the record type by annotation, which both solvers then hold it to:
---
---     local homeCodec: Codec<Home> = recordCodec({ spawn = cframeCodec(CFrame.new) })
---
--- Nothing checks that the codec of a field matches the type of that field in the record: the
--- round-trip spec of the game's codec does.
+-- which this library does not use, so nothing checks that the codec of a field matches the type of
+-- that field in the record: the round-trip spec of the game's codec does.
 local CodecTypes = require("./CodecTypes")
 local asTable = require("../../libraries/asTable")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
@@ -46,13 +47,19 @@ local function convert(
     return result
 end
 
-local function recordCodec(fields: { [string]: CodecTypes.AnyCodec }): CodecTypes.AnyCodec
+local function recordCodec<T>(shape: T, fields: { [string]: CodecTypes.AnyCodec }): CodecTypes.Codec<T>
+    if asTable(shape) == nil then
+        error(`a record codec takes the default of its record as its shape, got a {typeof(shape)}`, 2)
+    end
     return {
-        encode = function(value: any): unknown
+        encode = function(value: T): unknown
             return convert(value, fields, "encode", "a record")
         end,
-        decode = function(stored: unknown): any
-            return convert(stored, fields, "decode", "a stored record")
+        decode = function(stored: unknown): T
+            -- A record made field by field from the stored one: of the shape's type as far as the
+            -- codec of each field matches that field, which the game's round-trip spec checks.
+            local record: unknown = convert(stored, fields, "decode", "a stored record")
+            return record :: T
         end,
     }
 end

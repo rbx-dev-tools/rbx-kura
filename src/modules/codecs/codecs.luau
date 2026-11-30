@@ -3,13 +3,17 @@
 -- takes the constructor from the game, so the library names no Roblox type and runs in Lune too.
 --
 --     local codecs = require(path.to.codecs)
---     type Home = { spawn: CFrame, floor: Enum.Material, lamps: { Vector3 }, name: string }
---     local homeCodec: PlayerDataTypes.Codec<Home> = codecs.record({
+--     local DEFAULT_HOME = { spawn = CFrame.new(), floor = Enum.Material.Wood, lamps = {} :: { Vector3 } }
+--     local homeCodec = codecs.record(DEFAULT_HOME, {
 --         spawn = codecs.cframe(CFrame.new),
 --         floor = codecs.enum(Enum.Material:GetEnumItems()),
 --         lamps = codecs.array(codecs.vector3(Vector3.new)),
 --     })
 --     playerData.slice({ key = "home", default = DEFAULT_HOME, codec = homeCodec })
+--
+-- A record takes the default of what it encodes as its shape, so the codec, and the slice, keep
+-- the type of that default with no annotation. A slice of plain values packed into one buffer
+-- uses `codecs.compact(codecs.plain(DEFAULT))`.
 --
 -- Stored forms: Vector2 `{ x, y }`, Vector3 `{ x, y, z }`, CFrame `{ x, y, z }` or its twelve
 -- components, Color3 `{ r, g, b }`, UDim `{ scale, offset }`, UDim2 the four numbers, NumberRange

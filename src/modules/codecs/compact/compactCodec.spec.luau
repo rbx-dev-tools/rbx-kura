@@ -9,8 +9,8 @@ type Point = { x: number, y: number }
 
 return function(spec: SpecTypes.Spec)
     spec.test("a slice value goes through a buffer and back", function(expect)
-        local codec = compactCodec(plainCodec)
         local value = { coins = 12, items = { "sword", "shield" } }
+        local codec = compactCodec(plainCodec(value))
         local stored = codec.encode(value)
         expect.equal(type(stored), "buffer")
         expect.equal(isStorable(stored), true)

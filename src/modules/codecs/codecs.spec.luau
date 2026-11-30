@@ -10,6 +10,7 @@ local isStorable = require("../../libraries/isStorable")
 local roblox = require("@lune/roblox") :: any
 
 -- No Roblox type exists here, so the datatype fields are `unknown`; a game names them.
+type Room = { name: string, door: unknown }
 type Plot = {
     origin: unknown,
     size: unknown,
@@ -21,8 +22,25 @@ type Plot = {
     brick: unknown,
     panel: unknown,
     margin: unknown,
-    rooms: { { name: string, door: unknown } },
+    rooms: { Room },
     owner: number,
+}
+
+-- The defaults a game declares its slice with, which the records take as their shape.
+local DEFAULT_ROOM: Room = { name = "", door = false }
+local DEFAULT_PLOT: Plot = {
+    origin = false,
+    size = false,
+    lamps = {},
+    paints = {},
+    floor = false,
+    built = false,
+    glow = false,
+    brick = false,
+    panel = false,
+    margin = false,
+    rooms = {},
+    owner = 0,
 }
 
 local function fromUnixTimestampMillis(millis: number): { UnixTimestampMillis: number }
@@ -31,8 +49,10 @@ end
 
 return function(spec: SpecTypes.Spec)
     local r = roblox
-    local roomCodec = codecs.record({ door = codecs.cframe(r.CFrame.new) })
-    local plotCodec: CodecTypes.Codec<Plot> = codecs.record({
+    -- No annotation: each codec is typed by its shape, a list of rooms as a list of them.
+    local roomCodec = codecs.record(DEFAULT_ROOM, { door = codecs.cframe(r.CFrame.new) })
+    local roomsCodec: CodecTypes.Codec<{ Room }> = codecs.array(roomCodec)
+    local plotCodec = codecs.record(DEFAULT_PLOT, {
         origin = codecs.cframe(r.CFrame.new),
         size = codecs.vector2(r.Vector2.new),
         lamps = codecs.array(codecs.vector3(r.Vector3.new)),
@@ -43,7 +63,7 @@ return function(spec: SpecTypes.Spec)
         brick = codecs.brickColor(r.BrickColor.new),
         panel = codecs.udim2(r.UDim2.new),
         margin = codecs.udim(r.UDim.new),
-        rooms = codecs.array(roomCodec),
+        rooms = roomsCodec,
     })
 
     spec.test("a record of every datatype goes to a storable form and comes back equal", function(expect)
