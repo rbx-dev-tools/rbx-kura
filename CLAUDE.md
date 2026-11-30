@@ -18,6 +18,7 @@ A player-data library for Roblox, meant for all of the owner's games. Public rep
 ## Public repository rules
 
 - Nothing that identifies the owner: no personal name, no local absolute path, no real place, universe, group or user id, no real log file name. Tests use made-up ids of the right shape (`1234567890`).
+- **Commit messages are conventional commits**, checked by `committed` with `committed.toml` (the same file as the owner's other repositories): `type(scope): subject`, lower case, imperative, no final period, 80 characters at most; types feat, fix, perf, refactor, docs, test, chore, style, ci, build, revert; scope = the folder or component (`bench`, `fakes`, `core`, `spec`, `ci`). Merge commits too (`chore(merge): ...`). No WIP or fixup commits. Check a message with `committed --commit-file <file>` before committing.
 - Commits use the global git identity as is. No `Co-Authored-By`, no session link, no mention of an assistant in commits, tags or pull requests.
 - Never use the em dash character in any text of this repository.
 - English for everything committed (code, docs, commit messages).
