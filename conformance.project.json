@@ -15,6 +15,12 @@
         "spec": {
           "$path": "bench/spec"
         }
+      },
+      "src": {
+        "$className": "Folder",
+        "libraries": {
+          "$path": "src/libraries"
+        }
       }
     }
   }

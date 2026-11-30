@@ -14,6 +14,7 @@ local SimTypes = require("../sim/SimTypes")
 local createKeyInfo = require("./createKeyInfo")
 local deepCopy = require("./deepCopy")
 local encodeRobloxJson = require("./encodeRobloxJson")
+local traceProblem = require("../../src/libraries/traceProblem")
 
 type Record = {
     value: unknown,
@@ -77,7 +78,7 @@ local function createBackend(
     ): DataStoreTypes.KeyInfo
         -- The size Roblox counts: the value as HttpService:JSONEncode writes it (docs/values.md).
         -- A value the encoder refuses, such as a string that is not UTF-8, is not stored.
-        local encoded, json = pcall(encodeRobloxJson, value)
+        local encoded, json = xpcall(encodeRobloxJson, traceProblem, value)
         if not encoded then
             error(DataStoreFormat.ERROR_CANNOT_STORE, 0)
         end

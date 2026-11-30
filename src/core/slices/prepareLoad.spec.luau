@@ -88,6 +88,36 @@ return function(spec: SpecTypes.Spec)
         expect.equal(if kept then kept.balance else nil, "many")
     end)
 
+    spec.test("a decoder or a validator that raises refuses the load with its error and stack", function(expect)
+        -- Armed after the declaration, which checks the default.
+        local armed = false
+        local function raises(value: unknown): any
+            if armed then
+                error("broken by the game")
+            end
+            return if type(value) == "table" then value else true
+        end
+        local function same(value: unknown): unknown
+            return value
+        end
+        local stored = recordWith({ notes = { text = "a" } }, {})
+        local definitions: { SliceTypes.Definition } = {
+            { key = "notes", default = { text = "" }, codec = { encode = same, decode = raises } },
+            { key = "notes", default = { text = "" }, validate = raises },
+        }
+        for _, definition in definitions do
+            local slices: SliceTypes.Registry = { slices = {}, order = {} }
+            armed = false
+            declareSlice(slices, definition)
+            armed = true
+            local prepared = prepareLoad(slices, stored, false)
+            expect.equal(prepared.reason, "Corrupt")
+            local detail = prepared.detail or ""
+            expect.truthy(string.find(detail, "broken by the game", 1, true), detail)
+            expect.truthy(string.find(detail, "\n", 1, true), `a stack follows: {detail}`)
+        end
+    end)
+
     spec.test("a stored buffer that would reach a live value refuses the load, unless migrated", function(expect)
         local function anything(_: unknown): boolean
             return true
