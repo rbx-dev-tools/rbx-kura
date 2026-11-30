@@ -1504,14 +1504,14 @@ The core becomes the third adapter of
 |---|---|
 | `store`, `keyOf`, `userOf` | `buildName` and `parseName` with a test context |
 | `locksInKey` | true |
-| `hasTransactions` | true |
+| `capabilities` | `transactions`, `transfers`, `schema`, `audit`, `limits`, and those of the tools once they exist |
 | `readStored(value)` | `readRecord`: `data` from the slices, `holder` from the job id in `owner.sessionId`, `epoch`, `lastSession` (its revision as text) |
 | `boot(server)` | `createPlayerData(services, config)`, with ports built from the server: `getDataStore`, `spawn`, `sleep`, its clock, its job id, `BindToClose` from its globals |
 | `load(userId, hooks)` | `loadAsync(userId, hooks.cancelled)`; `hooks.onSave` from `signals.saved`; `hooks.onSessionLost` from `sessionLost` and from `released("Requested")` |
 | `session.isActive()` | `exitsOpen(userId)` |
 | `session.save()`, `session.release()` | `saveAsync`, `releaseAsync` |
 | `processReceipt` | `receipts.process` |
-| `transact(changes)` | `transactions.transact(steps)` |
+| `transact(steps)` | `transactions.transact(steps)` |
 
 The bench grew in four places for this (the first, second and fourth in the adapter interface), as
 [`bench.md`](bench.md) foresaw. All four are made:

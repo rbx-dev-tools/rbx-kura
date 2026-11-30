@@ -34,7 +34,7 @@ This library starts from that list of failures rather than from an API:
 | Step | State |
 |---|---|
 | Requirements | written and reviewed ([`docs/requirements.md`](docs/requirements.md)) |
-| Fault-injection bench, run against ProfileStore as a baseline | built and run in simulation: 22 scenarios, invariants on the recorded history, a data store conformance suite ([`docs/bench.md`](docs/bench.md)); baseline on ProfileStore as patched by Scribe in [`docs/bench-baseline.md`](docs/bench-baseline.md). The conformance suite runs on the real service through Open Cloud (`.github/workflows/conformance.yml`); the fake follows its first run, and one question it raised is pending |
+| Fault-injection bench, run against ProfileStore as a baseline | built and run in simulation: 50 scenarios (those of the modules wait for the modules), invariants on the recorded history, a data store conformance suite ([`docs/bench.md`](docs/bench.md)); baseline on ProfileStore as patched by Scribe in [`docs/bench-baseline.md`](docs/bench-baseline.md). The conformance suite runs on the real service through Open Cloud (`.github/workflows/conformance.yml`); the fake follows its first run, and one question it raised is pending |
 | Core (ownership, writes, slices) | not started |
 | Modules (receipts, transfers, trades) | not started |
 | Trial on real servers | not started |
