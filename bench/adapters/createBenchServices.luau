@@ -12,6 +12,7 @@
 --   from a small generator seeded by the job id, which the seed of the run decides.
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local WorldTypes = require("../sim/WorldTypes")
+local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 
 -- Between two tries of a fresh read that the cache answered.
 local FRESH_RETRY_SECONDS = 0.1
@@ -104,6 +105,7 @@ local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Serv
                 table.insert(server.log, `count: {name} {amount}`)
             end,
         },
+        json = { encode = encodeRobloxJson },
     }
 end
 

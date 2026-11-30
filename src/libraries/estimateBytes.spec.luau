@@ -1,6 +1,7 @@
--- The size a data store counts (measureBytes), buffers included, checked against the fake.
+-- The size estimated with no JSON encoder (estimateBytes), buffers included, checked against the
+-- bench's stable text of a value, which writes a buffer in base64 too.
 local SpecTypes = require("../../bench/spec/SpecTypes")
-local measureBytes = require("./measureBytes")
+local estimateBytes = require("./estimateBytes")
 local stableEncode = require("../../bench/fakes/stableEncode")
 
 local function bytes(...: number): buffer
@@ -13,16 +14,16 @@ local function bytes(...: number): buffer
 end
 
 return function(spec: SpecTypes.Spec)
-    spec.test("a buffer counts as the base64 object a data store writes", function(expect)
+    spec.test("a buffer counts as its base64 object", function(expect)
         -- {"m":null,"t":"buffer","base64":"..."}: 35 bytes around 4 per started group of 3.
-        expect.equal(measureBytes(buffer.create(0)), 35)
-        expect.equal(measureBytes(bytes(1)), 39)
-        expect.equal(measureBytes(bytes(1, 2, 3)), 39)
-        expect.equal(measureBytes(bytes(1, 2, 3, 4)), 43)
-        expect.equal(measureBytes(buffer.create(3000)), 35 + 4000)
+        expect.equal(estimateBytes(buffer.create(0)), 35)
+        expect.equal(estimateBytes(bytes(1)), 39)
+        expect.equal(estimateBytes(bytes(1, 2, 3)), 39)
+        expect.equal(estimateBytes(bytes(1, 2, 3, 4)), 43)
+        expect.equal(estimateBytes(buffer.create(3000)), 35 + 4000)
     end)
 
-    spec.test("the size counted is the size the bench's fake stores", function(expect)
+    spec.test("the size estimated is the length of the stable text", function(expect)
         local mixed: { unknown } = { bytes(9), bytes(8, 7), { deep = bytes(1, 2, 3) } }
         local values: { unknown } = {
             buffer.create(0),
@@ -33,7 +34,7 @@ return function(spec: SpecTypes.Spec)
             { level = 3.25, name = "plain text", ratio = -0.5 },
         }
         for index, value in values do
-            expect.equal(measureBytes(value), #stableEncode(value), `value {index}`)
+            expect.equal(estimateBytes(value), #stableEncode(value), `value {index}`)
         end
         expect.equal(
             stableEncode(bytes(0, 16, 131, 16, 81, 135, 32, 146, 139, 48, 211, 143)),

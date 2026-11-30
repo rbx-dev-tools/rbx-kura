@@ -46,7 +46,7 @@ local function createPlayerData(
             place = config.place,
             testRun = config.testRun,
         }, isStudio),
-        slices = { slices = {}, order = {} },
+        slices = { slices = {}, order = {}, encodeJson = if services.json then services.json.encode else nil },
         operations = {},
         signals = createSignals(services.report.fail),
         sessions = {},

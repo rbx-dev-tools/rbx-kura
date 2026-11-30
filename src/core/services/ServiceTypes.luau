@@ -55,6 +55,11 @@ export type PlayersPort = {
     kick: (userId: number, message: string) -> (),
 }
 
+-- HttpService, as much of it as the core uses.
+export type Json = {
+    encode: (value: unknown) -> string,
+}
+
 export type Services = {
     dataStores: DataStores,
     clocks: {
@@ -75,6 +80,10 @@ export type Services = {
         -- Counters for the alerts of X3.
         count: (name: string, amount: number) -> (),
     },
+    -- HttpService:JSONEncode: the size of a value is the length of this text (measureBytes), so
+    -- the size the library checks is the size Roblox computes. When absent (a memory world), the
+    -- size is estimated instead.
+    json: Json?,
     players: PlayersPort?,
     -- Reserved. Version 1 sends and receives no message (P5).
     messaging: unknown?,

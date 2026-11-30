@@ -81,6 +81,9 @@ local function createEngine(jobId: string, isStudio: boolean)
             GenerateGUID = function(_: unknown): string
                 return "0f8fad5b-d9cb-469f-a165-70867728950e"
             end,
+            JSONEncode = function(_: unknown, value: unknown): string
+                return `json of {tostring(value)}`
+            end,
         },
     }
     local game: any = {
@@ -162,6 +165,15 @@ return function(spec: SpecTypes.Spec)
         expect.equal(studio.server.jobId, "studio-0f8fad5b-d9cb-469f-a165-70867728950e", "made up in Studio")
         expect.equal(studio.server.isStudio, true)
         expect.equal(studio.server.build, "dev")
+    end)
+
+    spec.test("the json port is HttpService:JSONEncode", function(expect)
+        local services = createRobloxServices(createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false).engine)
+        local json = services.json
+        if json == nil then
+            error("the engine port has no json")
+        end
+        expect.equal(json.encode(true), "json of true")
     end)
 
     spec.test("a departure ends the visit of that Player object and no other", function(expect)

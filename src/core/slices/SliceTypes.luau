@@ -31,12 +31,16 @@ export type Entry = {
     maxBytes: number,
     -- Refuses a buffer in the stored form (isStorable).
     refuseBuffers: boolean,
+    -- The JSON encoder of the services, whose length is the size of a stored value (measureBytes).
+    encodeJson: ((value: unknown) -> string)?,
 }
 
 export type Registry = {
     slices: { [string]: Entry },
     -- The keys in the order the slices were declared: loads and saves walk them in that order.
     order: { string },
+    -- The JSON encoder of the services, handed to every slice declared here.
+    encodeJson: ((value: unknown) -> string)?,
 }
 
 -- What `prepareLoad` makes of a record: the data a session will hold, or a refusal.

@@ -1,7 +1,9 @@
--- The size of a storable value once encoded as JSON, in bytes: what counts against the 4 MB of a
--- key. It is computed here, with no service, so the same figure is found in Roblox and in Lune.
+-- The size of a storable value once encoded as JSON, in bytes, computed with no service: what
+-- measureBytes falls back to when it is given no JSON encoder (a memory world). In Roblox the
+-- size comes from HttpService:JSONEncode itself.
 -- A quote or a backslash counts one more byte for its escape, a control character five more. A
--- buffer counts as the object a data store writes for it, its bytes in base64 (LibraryFormat).
+-- buffer counts as its bytes in base64 (LibraryFormat). If Roblox compresses a buffer only when the
+-- frame is shorter (docs/values.md), the compressed form is at most one byte longer than this.
 -- Call it on a storable value.
 local LibraryFormat = require("./LibraryFormat")
 local asTable = require("./asTable")
@@ -14,14 +16,14 @@ local function stringBytes(text: string): number
     return #text + 2 + escaped + 5 * controls
 end
 
-local function measureBytes(value: unknown): number
+local function estimateBytes(value: unknown): number
     local fields = asTable(value)
     if fields ~= nil then
         local bytes, count = 2, 0
         local isArray = #fields > 0
         for key, item in fields do
             count += 1
-            bytes += measureBytes(item)
+            bytes += estimateBytes(item)
             if not isArray and type(key) == "string" then
                 bytes += stringBytes(key) + 1
             end
@@ -39,4 +41,4 @@ local function measureBytes(value: unknown): number
     return 4
 end
 
-return measureBytes
+return estimateBytes

@@ -18,7 +18,7 @@ local function checkSlice(entry: SliceTypes.Entry, value: unknown): (string?, st
     if not storable then
         return "Invalid", `slice "{entry.key}" holds {problem or "a value a data store refuses"}`
     end
-    local bytes = measureBytes(stored)
+    local bytes = measureBytes(stored, entry.encodeJson)
     if bytes > entry.maxBytes then
         return "TooLarge", `slice "{entry.key}" takes {bytes} bytes, over its {entry.maxBytes}`
     end

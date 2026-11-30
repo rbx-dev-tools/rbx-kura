@@ -6,6 +6,7 @@ local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SimFormat = require("../sim/SimFormat")
 local WorldTypes = require("../sim/WorldTypes")
 local createPrng = require("../sim/createPrng")
+local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 
 -- A stream of its own, away from those of the simulation.
 local STREAM_STANDIN = 31
@@ -93,6 +94,7 @@ local function createStandinServices(
                 counters[name] = (counters[name] or 0) + amount
             end,
         },
+        json = { encode = encodeRobloxJson },
     }
 end
 
