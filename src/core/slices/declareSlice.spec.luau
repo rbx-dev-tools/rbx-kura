@@ -118,4 +118,18 @@ return function(spec: SpecTypes.Spec)
             declare("strict", recordCodec(default, { data = bytesCodec }), true)
         end, "a slice that refuses buffers stored, with a codec that stores one")
     end)
+
+    spec.test("a value that contains itself is refused as Invalid, not by a stack overflow", function(expect)
+        local function anything(_: unknown): boolean
+            return true
+        end
+        local entry = declareSlice(empty(), { key = "loop", default = { next = {} }, validate = anything })
+        local cycle: { [string]: unknown } = {}
+        cycle.next = cycle
+        local reason, detail = checkSlice(entry, cycle)
+        expect.equal(reason, "Invalid")
+        expect.truthy(detail and string.find(detail, "contains itself", 1, true), detail)
+        local shared = { 1, 2 }
+        expect.equal((checkSlice(entry, { next = { a = shared, b = shared } })), nil, "a table seen twice is no cycle")
+    end)
 end

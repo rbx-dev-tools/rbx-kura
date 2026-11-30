@@ -12,6 +12,16 @@ return function(spec: SpecTypes.Spec)
         expect.equal(containsBuffer("a string"), false)
     end)
 
+    spec.test("a value that contains itself ends the walk", function(expect)
+        local cycle: { [string]: unknown } = {}
+        cycle.self = cycle
+        expect.equal(containsBuffer(cycle), false)
+        cycle.blob = bufferOf(1)
+        expect.equal(containsBuffer(cycle), true)
+        local shared = { bufferOf(2) }
+        expect.equal(containsBuffer({ a = shared, b = shared }), true, "a table seen twice")
+    end)
+
     spec.test("a frozen value still lets its buffer be changed in place", function(expect)
         -- Why the core keeps buffers out of live values: deepFreeze cannot reach into a buffer.
         local value = { blob = bufferOf(1, 2, 3) }
