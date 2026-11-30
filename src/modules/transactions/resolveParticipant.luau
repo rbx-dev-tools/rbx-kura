@@ -3,6 +3,7 @@
 -- recorded in the key for the transaction, or nil when no saved write said: the session is gone,
 -- the write failed or its outcome is unknown, the steps could not be applied yet.
 local TransactionTypes = require("./TransactionTypes")
+local isServing = require("./isServing")
 local resolveInMemory = require("./resolveInMemory")
 
 local function resolveParticipant(
@@ -11,7 +12,7 @@ local function resolveParticipant(
     decision: TransactionTypes.DecisionState
 ): TransactionTypes.Outcome?
     local host = state.host
-    if hold.found ~= nil or not host.isHeld(hold.session) then
+    if hold.found ~= nil or not isServing(state, hold.session) then
         return hold.found
     end
     if not resolveInMemory(state, hold, decision) then

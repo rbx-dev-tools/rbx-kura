@@ -177,7 +177,7 @@ local mutants: { Mutant } = {
     { file = "settleSave", old = "if run ~= nil and run.finished then", new = "if false then" },
     {
         file = "settleSave",
-        old = "elseif run ~= nil and hold.decided ~= nil and not hold.asked and host.isHeld(session) then",
+        old = "elseif run ~= nil and hold.decided ~= nil and not hold.asked and isServing(state, session) then",
         new = "elseif false then",
     },
     {
@@ -199,7 +199,7 @@ local mutants: { Mutant } = {
         new = "return true",
     },
     { file = "prepareParticipant", old = "hold.sent = true", new = "hold.sent = false" },
-    { file = "prepareParticipant", old = "if not host.isHeld(session) then", new = "if false then" },
+    { file = "prepareParticipant", old = "if not isServing(state, session) then", new = "if false then" },
     {
         file = "resolveParticipant",
         old = "    host.save(hold.session)\n    return hold.found",
@@ -208,7 +208,7 @@ local mutants: { Mutant } = {
     },
     {
         file = "resolveParticipant",
-        old = "if hold.found ~= nil or not host.isHeld(hold.session) then",
+        old = "if hold.found ~= nil or not isServing(state, hold.session) then",
         new = "if hold.found ~= nil then",
     },
 
@@ -219,7 +219,7 @@ local mutants: { Mutant } = {
         old = "elseif host.services.clocks.clock() - startedAt >= state.limits.abortSeconds then",
         new = "elseif false then",
     },
-    { file = "commitRefusal", old = "if not host.isHeld(hold.session) then", new = "if false then" },
+    { file = "commitRefusal", old = "if not isServing(state, hold.session) then", new = "if false then" },
     { file = "commitRefusal", old = "elseif not host.exitsOpen(hold.session) then", new = "elseif false then" },
     { file = "commitRefusal", old = "if closed ~= nil then", new = "if false then" },
     { file = "awaitDecision", old = "if not run.reported then", new = "if false then" },
@@ -244,7 +244,7 @@ local mutants: { Mutant } = {
         old = 'if not hold.sent and decision == "aborted" then',
         new = 'if decision == "aborted" then',
     },
-    { file = "runTransaction", old = "elseif host.isHeld(hold.session) then", new = "elseif false then" },
+    { file = "runTransaction", old = "elseif isServing(state, hold.session) then", new = "elseif false then" },
     { file = "runTransaction", old = "if applied == #run.holds then", new = "if applied > 0 then" },
     { file = "runTransaction", old = "elseif aborted == #run.holds then", new = "elseif aborted > 0 then" },
     {
@@ -352,6 +352,13 @@ local mutants: { Mutant } = {
         file = "createTransactions",
         old = "return mergeTransaction(stored, memory, state.limits.outcomesKept)",
         new = "return mergeTransaction(memory, memory, state.limits.outcomesKept)",
+    },
+
+    { file = "isServing", old = "state.host.sessionOf(session.record) == session", new = "state.host.isHeld(session)" },
+    {
+        file = "runTransaction",
+        old = "local found = hold.found",
+        new = "local found = resolveParticipant(state, hold, decision)",
     },
 
     -- outcomeOf, sweepTransaction, groupSteps

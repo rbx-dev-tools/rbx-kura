@@ -144,4 +144,49 @@ return function(spec: SpecTypes.Spec)
             expect.equal(answers, { "applied", "aborted", "none", "applied", "none" })
         end)
     end)
+
+    spec.test(
+        "nothing is asked of a record whose release is under way, and its key is not counted resolved",
+        function(expect)
+            runOnTradeStage(17, function(stage)
+                local a = stage.node("A")
+                local item = start(stage, a)
+                -- The prepare of the buyer takes its time. Once the seller is prepared its player
+                -- leaves, and the release lands while its call raises: from then on every save of
+                -- that session answers `Saved` without writing anything.
+                stage.world.faults.add({
+                    kind = "delay",
+                    op = "UpdateAsync",
+                    server = "A",
+                    store = PLAYERS,
+                    key = "u1002",
+                    seconds = 4,
+                    count = 1,
+                })
+                atWrite(stage, "A", PLAYERS, 1, function()
+                    stage.world.faults.add({
+                        kind = "committedError",
+                        op = "UpdateAsync",
+                        server = "A",
+                        store = PLAYERS,
+                        key = "u1001",
+                        count = 1,
+                    })
+                    stage.leave(a, SELLER)
+                end)
+                local trade = stage.trade(a, SELLER, BUYER, item, 30)
+                assert(trade ~= nil, "no trade")
+                stage.sleep(12)
+                local _, sellerHas, sellerZone = stored(stage.world, SELLER, item)
+                expect.equal(sellerHas, true)
+                expect.truthy(sellerZone.pending, "the key of the seller still holds the future state")
+                expect.equal(trade.pending.status(), "unresolved", "the seller could not say")
+                local decided = decision(stage.world, trade.pending.id)
+                assert(decided ~= nil, "the decision key was removed while a record was still prepared")
+                expect.equal(decided.state, "aborted")
+                expect.equal(decided.acknowledged, { ["player/u1002"] = true })
+                expect.equal(balance(a, BUYER), 100)
+            end)
+        end
+    )
 end

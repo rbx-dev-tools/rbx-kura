@@ -5,11 +5,12 @@
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local askWrite = require("./askWrite")
+local isServing = require("./isServing")
 local readZone = require("./readZone")
 
 local function prepareParticipant(state: TransactionTypes.State, hold: TransactionTypes.Hold): boolean
     local host, session = state.host, hold.session
-    if not host.isHeld(session) then
+    if not isServing(state, session) then
         return false
     end
     hold.sent = true

@@ -13,6 +13,7 @@ local TransactionTypes = require("./TransactionTypes")
 local awaitDecision = require("./awaitDecision")
 local commitRefusal = require("./commitRefusal")
 local finishDecision = require("./finishDecision")
+local isServing = require("./isServing")
 local prepareParticipant = require("./prepareParticipant")
 local resolveInMemory = require("./resolveInMemory")
 local resolveParticipant = require("./resolveParticipant")
@@ -50,14 +51,19 @@ local function runTransaction(state: TransactionTypes.State, run: TransactionTyp
             if state.holds[hold.session.sessionId] == hold then
                 state.holds[hold.session.sessionId] = nil
             end
-        elseif host.isHeld(hold.session) then
+        elseif isServing(state, hold.session) then
             resolveInMemory(state, hold, decision)
         end
     end
+    for _, hold in run.holds do
+        resolveParticipant(state, hold, decision)
+    end
+    -- Counted once every write was tried, with no wait before the report: a participant whose
+    -- own periodic save carried the resolution meanwhile is counted as well.
     local applied, aborted = 0, 0
     local cleaned: { string } = {}
     for _, hold in run.holds do
-        local found = resolveParticipant(state, hold, decision)
+        local found = hold.found
         if found ~= nil then
             table.insert(cleaned, hold.session.record)
         end

@@ -3,6 +3,7 @@
 -- coordinator that stopped after its prepares. A shutdown, the abort timeout, a session that
 -- ended, a lease that is no longer open, a switch that was turned off.
 local TransactionTypes = require("./TransactionTypes")
+local isServing = require("./isServing")
 
 local function commitRefusal(state: TransactionTypes.State, run: TransactionTypes.Run, startedAt: number): string?
     local host = state.host
@@ -13,7 +14,7 @@ local function commitRefusal(state: TransactionTypes.State, run: TransactionType
         return "Timeout"
     end
     for _, hold in run.holds do
-        if not host.isHeld(hold.session) then
+        if not isServing(state, hold.session) then
             return "NotLoaded"
         elseif not host.exitsOpen(hold.session) then
             return "Frozen"

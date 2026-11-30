@@ -9,6 +9,7 @@
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local finishDecision = require("./finishDecision")
+local isServing = require("./isServing")
 local mergeTransaction = require("./mergeTransaction")
 local readZone = require("./readZone")
 local resolveInMemory = require("./resolveInMemory")
@@ -68,7 +69,7 @@ local function settleSave(
                 finishDecision(state, id, { session.record }, false)
             end)
         end
-    elseif run ~= nil and hold.decided ~= nil and not hold.asked and host.isHeld(session) then
+    elseif run ~= nil and hold.decided ~= nil and not hold.asked and isServing(state, session) then
         -- The decision is known and could not be applied before: the lease is open again now.
         if resolveInMemory(state, hold, hold.decided) then
             host.services.tasks.spawn(function()
