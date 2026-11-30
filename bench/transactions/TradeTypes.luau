@@ -18,6 +18,14 @@ export type Pending = TransactionTypes.Pending<nil>
 
 -- One simulated server: the node of the transfer scenarios (host, inbox, test game), with a
 -- transaction on top.
+-- What a spec changes about one server: the parts of the host the stand-in does not have, and the
+-- limits of the module.
+export type NodeOptions = {
+    closing: (() -> boolean)?,
+    allow: ((session: TransactionTypes.Session, channel: string) -> string?)?,
+    maxParticipants: number?,
+}
+
 export type Node = {
     name: string,
     server: WorldTypes.Server,
@@ -28,6 +36,8 @@ export type Node = {
     transact: (steps: { TransactionTypes.Step }) -> Pending,
     -- The sweep of orphan transactions, through short sessions on this server. Yields.
     sweep: (ids: { string }) -> TransactionTypes.SweepReport,
+    -- The plug-in the module registered, for the hooks the stand-in never calls. Nil on a naive node.
+    plugin: TransactionTypes.Plugin?,
 }
 
 -- One trade a story started: an item against coins.
@@ -53,7 +63,7 @@ export type Stage = {
     trades: { Trade },
     -- What a story itself found wrong.
     violations: { Violation },
-    node: (name: string) -> Node,
+    node: (name: string, options: NodeOptions?) -> Node,
     sleep: (seconds: number) -> (),
     join: (node: Node, userId: number) -> (),
     joined: (node: Node, userId: number, timeout: number) -> boolean,

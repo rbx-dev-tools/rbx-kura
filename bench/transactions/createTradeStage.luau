@@ -23,8 +23,8 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
         nodes = nodes,
         trades = trades,
         violations = violations,
-        node = function(name: string): TradeTypes.Node
-            local node = createTradeNode(world, name, library)
+        node = function(name: string, options: TradeTypes.NodeOptions?): TradeTypes.Node
+            local node = createTradeNode(world, name, library, options)
             table.insert(nodes, node)
             return node
         end,

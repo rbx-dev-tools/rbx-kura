@@ -109,4 +109,39 @@ return function(spec: SpecTypes.Spec)
             expect.equal(answered, "aborted")
         end)
     end)
+
+    spec.test("the outcome of a trade is read from the keys by a server that holds neither record", function(expect)
+        runOnTradeStage(16, function(stage)
+            local a, c = stage.node("A"), stage.node("C")
+            local item = start(stage, a)
+            local done = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(done ~= nil, "no trade")
+            stage.sleep(3)
+            stage.world.faults.add({
+                kind = "error",
+                op = "UpdateAsync",
+                server = "A",
+                store = PLAYERS,
+                key = "u1001",
+                count = 1,
+            })
+            local aborted = stage.trade(a, BUYER, SELLER, item, 10)
+            assert(aborted ~= nil, "no trade")
+            stage.sleep(5)
+            expect.equal(aborted.pending.status(), "failed")
+            local transactions = c.transactions
+            assert(transactions ~= nil, "no module")
+            local answers: { string } = {}
+            c.server.spawn(function()
+                for _, id in { done.pending.id, aborted.pending.id, "never-started" } do
+                    table.insert(answers, transactions.outcome(id, { SELLER, BUYER }) or "none")
+                end
+                -- A record nobody ever wrote says nothing, and the next one is asked.
+                table.insert(answers, transactions.outcome(done.pending.id, { 1009, BUYER }) or "none")
+                table.insert(answers, transactions.outcome(done.pending.id, { 1009 }) or "none")
+            end)
+            stage.sleep(5)
+            expect.equal(answers, { "applied", "aborted", "none", "applied", "none" })
+        end)
+    end)
 end

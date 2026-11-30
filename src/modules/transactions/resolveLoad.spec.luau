@@ -132,4 +132,53 @@ return function(spec: SpecTypes.Spec)
             end)
         end
     )
+
+    spec.test("an acquisition that landed and raised has no lease yet: it saves once, then adopts", function(expect)
+        runOnTradeStage(14, function(stage)
+            local a, c = stage.node("A"), stage.node("C")
+            local item = start(stage, a)
+            atWrite(stage, "A", DECISIONS, 1, function()
+                a.server.crash()
+            end)
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            stage.sleep(2)
+            -- The write that takes the buyer over lands, and its call raises.
+            stage.world.faults.add({
+                kind = "committedError",
+                op = "UpdateAsync",
+                server = "C",
+                store = PLAYERS,
+                key = "u1002",
+                count = 1,
+            })
+            stage.join(c, BUYER)
+            assert(stage.joined(c, BUYER, 80), "not loaded")
+            expect.equal(c.base.standin.counters["transactions.loadResolved"], 1)
+            expect.equal(balance(c, BUYER), 70, "the debit waited for the lease, then was applied")
+            expect.equal(holds(c, BUYER, item), true)
+            local buyerCoins, buyerHas, buyerZone = stored(stage.world, BUYER, item)
+            expect.equal(buyerCoins, 70)
+            expect.equal(buyerHas, true)
+            expect.equal(buyerZone.pending, nil)
+        end)
+    end)
+
+    spec.test("a record resolved during its load is not reserved afterwards", function(expect)
+        runOnTradeStage(15, function(stage)
+            local a, c = stage.node("A"), stage.node("C")
+            local item = start(stage, a)
+            atWrite(stage, "A", PLAYERS, 2, function()
+                a.server.crash()
+            end)
+            stage.trade(a, SELLER, BUYER, item, 30)
+            stage.sleep(2)
+            stage.join(c, SELLER)
+            assert(stage.joined(c, SELLER, 80), "not loaded")
+            local transactions = c.transactions
+            assert(transactions ~= nil, "no module")
+            expect.equal(transactions.busy(SELLER, "bag"), false)
+            expect.equal(c.base.standin.apply(SELLER, "Bag.drop", { id = item }).ok, true)
+        end)
+    end)
 end

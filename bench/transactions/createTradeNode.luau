@@ -17,7 +17,12 @@ local function adopt(_: unknown, args: unknown): (unknown, unknown)
     return args, nil
 end
 
-local function createTradeNode(world: WorldTypes.World, name: string, library: TradeTypes.Library): TradeTypes.Node
+local function createTradeNode(
+    world: WorldTypes.World,
+    name: string,
+    library: TradeTypes.Library,
+    options: TradeTypes.NodeOptions?
+): TradeTypes.Node
     local base = createNode(world, name)
     local standin = base.standin
     local decisions = createDecisionStore(base.server, world)
@@ -25,9 +30,21 @@ local function createTradeNode(world: WorldTypes.World, name: string, library: T
     standin.operation({ name = "Bag.adopt", slice = "bag", run = adopt })
 
     local transactions: TransactionTypes.Transactions? = nil
+    local plugin: TransactionTypes.Plugin? = nil
     local transact: (steps: { TransactionTypes.Step }) -> TradeTypes.Pending
     if library == "ours" then
-        local made = createTransactions(createTradeHost(standin), { decisions = decisions })
+        local host = createTradeHost(standin)
+        local register = host.register
+        host.register = function(registered: TransactionTypes.Plugin)
+            plugin = registered
+            register(registered)
+        end
+        host.closing = options and options.closing
+        host.allow = options and options.allow
+        local made = createTransactions(host, {
+            decisions = decisions,
+            maxParticipants = options and options.maxParticipants,
+        })
         transactions = made
         transact = made.transact
     else
@@ -67,6 +84,7 @@ local function createTradeNode(world: WorldTypes.World, name: string, library: T
         base = base,
         library = library,
         transactions = transactions,
+        plugin = plugin,
         transact = transact,
         sweep = function(ids: { string }): TransactionTypes.SweepReport
             return sweepTransactions(ports, ids)
