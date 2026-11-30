@@ -6,19 +6,29 @@
 local ControlFormat = require("./ControlFormat")
 local ControlTypes = require("./ControlTypes")
 local asTable = require("../../libraries/asTable")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local takesScope = require("./takesScope")
 
 type Value = boolean | number | ControlTypes.Mode
 
 local function checked(name: string, option: ControlTypes.Option, value: unknown): Value
-    if option.kind == "boolean" and type(value) == "boolean" then
-        return value
-    elseif option.kind == "number" and type(value) == "number" and value > 0 and value < math.huge then
-        return value
-    elseif option.kind == "mode" and (value == "session" or value == "unlocked") then
-        return value
+    local kind: ControlTypes.Kind = option.kind
+    if kind == "boolean" then
+        if type(value) == "boolean" then
+            return value
+        end
+    elseif kind == "number" then
+        if type(value) == "number" and value > 0 and value < math.huge then
+            return value
+        end
+    elseif kind == "mode" then
+        if value == "session" or value == "unlocked" then
+            return value
+        end
+    else
+        return exhaustiveMatch(kind)
     end
-    error(`the option "{name}" takes a {option.kind}, not {tostring(value)}`, 0)
+    error(`the option "{name}" takes a {kind}, not {tostring(value)}`, 0)
 end
 
 local function resolveOptions(

@@ -79,6 +79,10 @@ export type LogStep =
 
 -- What a step adds to the fields of its session (X7).
 export type LogFields = {
+    -- What came of the step, as the step names it: a save outcome, the reason a load stopped, or the
+    -- step's own word ("Sent", "Frozen", "Credited"). Text for the reader of a log, which no code
+    -- matches on: these values belong to unions defined with the API (`SaveOutcome`, `Reason`),
+    -- which this file cannot import without a cycle.
     outcome: string?,
     operation: string?,
     -- The other record of a transfer.
