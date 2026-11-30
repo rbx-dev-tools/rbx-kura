@@ -32,6 +32,8 @@ lune run conformance -- simulate                the conformance report, from the
 lune run conformance                            the conformance suite on the real service (needs a key)
 lune run realcore -- simulate                   the core on real servers, from simulated servers
 lune run realcore                               the core on real Roblox servers (needs a key)
+lune run immutability                           the immutability study in Lune (docs/immutability.md)
+lune run immutability -- cloud                  the same study on real servers (needs a key)
 ```
 
 - `replay` prints every violation and the measures of the run, and writes the whole history to
@@ -645,6 +647,14 @@ gh run watch
 gh run download --name conformance-results
 ```
 
+A dispatch runs every suite unless asked otherwise (`-f suite=all`, the default), one job after
+the other: `-f suite=datastore` runs the data store suite alone, `-f suite=core` the core on real
+servers alone, and `-f suite=immutability` the immutability study on real servers alone (job
+`real-immutability`, artifact `immutability-results`, see section 5.5 of
+[`immutability.md`](immutability.md)). A push to main runs the data store suite and the core, never
+the study. The study touches no data store; its key needs only the place write and Luau execution
+permissions.
+
 It reads three repository secrets, passed to the runner through the environment and to nothing
 else: `ROBLOX_CI_API_KEY`, `ROBLOX_CI_UNIVERSE_ID` and `ROBLOX_CI_PLACE_ID`. The key and the ids
 are never printed: the runner replaces them in everything it prints or writes, and the artifact
@@ -766,7 +776,7 @@ and never beside it (both save a version of the same place):
 
 ```
 gh workflow run conformance.yml --ref main -f suite=core     the core only
-gh workflow run conformance.yml --ref main                   both suites
+gh workflow run conformance.yml --ref main                   every suite, the study included
 gh run watch
 gh run download --name core-results
 ```
