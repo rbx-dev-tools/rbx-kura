@@ -9,7 +9,9 @@
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local ServerStorage = game:GetService("ServerStorage")
+local TextService = game:GetService("TextService")
 
+local createRobloxTextFilter = require(ServerStorage.src.modules.playerText.createRobloxTextFilter)
 local runOnServer = require(ServerStorage.bench.conformance.real.runOnServer)
 
 local uncached = Instance.new("DataStoreGetOptions")
@@ -70,6 +72,7 @@ local engine = {
     encode = function(value)
         return HttpService:JSONEncode(value)
     end,
+    textFilter = createRobloxTextFilter(TextService, Enum.TextFilterContext),
     print = print,
 }
 

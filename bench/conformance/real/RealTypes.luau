@@ -5,6 +5,7 @@
 -- the `Engine` from the real services and hands it over, so every module of this folder is plain
 -- Luau, analysed like the rest of the bench, and runs in Lune on a simulated engine as well.
 local DataStoreTypes = require("../../fakes/DataStoreTypes")
+local PlayerTextTypes = require("../../../src/modules/playerText/PlayerTextTypes")
 
 -- One entry of `ListVersionsAsync`.
 export type ListedVersion = { version: string, createdMs: number, deleted: boolean }
@@ -35,6 +36,9 @@ export type Engine = {
     nowMs: () -> number,
     -- `HttpService:JSONEncode`.
     encode: (value: unknown) -> string,
+    -- `TextService:FilterStringAsync` through the port of the player text module
+    -- (`createRobloxTextFilter`). A Luau execution task has no player, so every author is absent.
+    textFilter: PlayerTextTypes.TextFilter,
     print: (line: string) -> (),
 }
 

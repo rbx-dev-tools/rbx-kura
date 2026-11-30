@@ -5,6 +5,7 @@
 local RealTypes = require("./RealTypes")
 local budgetRefill = require("./measurements/budgetRefill")
 local callCosts = require("./measurements/callCosts")
+local filterAbsentAuthor = require("./measurements/filterAbsentAuthor")
 local keyThroughput = require("./measurements/keyThroughput")
 local rerunCost = require("./measurements/rerunCost")
 local staleCacheCommit = require("./measurements/staleCacheCommit")
@@ -35,6 +36,7 @@ local measurementList: { beforeCases: { RealTypes.Measurement }, afterCases: { R
         budgetRefill,
         experienceBudget,
         messagingAfterFreeze,
+        filterAbsentAuthor,
     },
 }
 

@@ -8,6 +8,7 @@ local DataStoreTypes = require("../fakes/DataStoreTypes")
 local RealTypes = require("../conformance/real/RealTypes")
 local SimFormat = require("../sim/SimFormat")
 local WorldTypes = require("../sim/WorldTypes")
+local createFakeTextFilter = require("../fakes/createFakeTextFilter")
 
 local SERVER = "real"
 
@@ -76,6 +77,7 @@ local function createSimEngine(
             return math.floor((SimFormat.EPOCH_SECONDS + scheduler.now()) * 1000)
         end,
         encode = encode,
+        textFilter = createFakeTextFilter(),
         print = print,
     }
 end
