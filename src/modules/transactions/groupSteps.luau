@@ -18,7 +18,7 @@ local function groupSteps(recordOf: (id: TransactionTypes.Id) -> string, steps: 
             byRecord[record] = list
             table.insert(participants, record)
         end
-        table.insert(list, { operation = step.operation.name, args = step.args })
+        table.insert(list, { operation = step.operation, args = step.args })
     end
     table.sort(participants)
     return { participants = participants, steps = byRecord }

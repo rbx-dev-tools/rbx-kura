@@ -92,7 +92,7 @@ local function createTransactions(
             operation: TransactionTypes.OperationRef,
             args: unknown
         ): TransactionTypes.Step
-            return { id = id, operation = operation, args = args }
+            return { id = id, operation = operation.name, args = args }
         end,
         transact = function(steps: { TransactionTypes.Step }): TransactionTypes.Pending<nil>
             return startTransaction(state, steps)

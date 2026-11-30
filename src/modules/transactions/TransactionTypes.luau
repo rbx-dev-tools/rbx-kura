@@ -43,7 +43,8 @@ export type Session = { sessionId: string, record: string }
 export type OperationRef = { name: string }
 
 -- One operation of a transaction, as the game writes it: on which record, which one, with what.
-export type Step = { id: Id, operation: OperationRef, args: unknown }
+-- The shape of the `Step` of the core, so `playerData.step` makes one as well.
+export type Step = { id: Id, operation: string, args: unknown }
 
 -- The same once it is bound to a record: the stored shape, a name and what the operation is given.
 export type NamedStep = { operation: string, args: unknown }

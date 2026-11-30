@@ -83,10 +83,10 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
             end
             local id = world.nextId("trade")
             local pending = node.transact({
-                { id = seller, operation = { name = "Bag.give" }, args = { id = item } },
-                { id = buyer, operation = { name = "Bag.receive" }, args = { id = item } },
-                { id = buyer, operation = { name = "Coins.giveGift" }, args = { id = id, amount = price } },
-                { id = seller, operation = { name = "Coins.receiveGift" }, args = { id = id, amount = price } },
+                { id = seller, operation = "Bag.give", args = { id = item } },
+                { id = buyer, operation = "Bag.receive", args = { id = item } },
+                { id = buyer, operation = "Coins.giveGift", args = { id = id, amount = price } },
+                { id = seller, operation = "Coins.receiveGift", args = { id = id, amount = price } },
             })
             local trade: TradeTypes.Trade = {
                 id = id,
