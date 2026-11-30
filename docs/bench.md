@@ -42,20 +42,38 @@ lune run realcore                               the core on real Roblox servers 
   its variants, see below).
 - `bench-out/` is ignored by git.
 
-Type analysis, formatting and lints, as the specs do not run them:
+Type analysis, formatting, lints and commit messages, as the specs do not run them:
 
 ```
 lune setup                                      once: the Lune type definitions, in the home directory
 lune run analyze                                strict analysis under the old solver, then the new one
 lune run analyze -- new                         one solver only: old or new
-stylua --check bench .lune
-selene bench .lune
+stylua --check src bench .lune
+selene src bench .lune
+lune run commits                                the messages of the commits origin/main does not have
+lune run commits -- <base> <head>               the messages of the commits of <head> not in <base>
 ```
 
-`lune run analyze` (`.lune/analyze.luau`) runs `luau-lsp analyze --platform=standard` on `bench`
-and `.lune`, and on `src` once it exists, once per type solver (`LuauSolverV2` off, then on), with
-the type inference limits the games analyse with, and fails on any diagnostic. The `check` workflow
-(`.github/workflows/check.yml`) runs the specs and these commands on every push and pull request.
+`lune run analyze` (`.lune/analyze.luau`) runs `luau-lsp analyze --platform=standard` on `src`,
+`bench` and `.lune`, once per type solver (`LuauSolverV2` off, then on), with the type inference
+limits the games analyse with, and fails on any diagnostic: there is no baseline of known errors.
+`lune run commits` (`.lune/commits.luau`) hands each message to `committed --commit-file` with
+`committed.toml`, merge commits included.
+
+**The check workflow** (`.github/workflows/check.yml`) runs all of this on GitHub's runners on
+every push to any branch and on every pull request, with no secret, in four jobs at once:
+
+| Job | Runs | Fails on |
+|---|---|---|
+| `specs` | `lune run spec` | a failed spec |
+| `analysis` | `lune setup`, `lune run analyze -- old`, `-- new`, `stylua --check`, `selene` | any diagnostic; every step runs even when an earlier one failed |
+| `commits` | `lune run commits -- <base> <head>`: the commits of the pull request, or those the push added (from origin/main for the push that creates a branch) | a message `committed` refuses |
+| `bench` | the quick sweep on `playerdata`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a run that crashed or hung (exit 3) or a refused command (2) |
+
+A breach (exit 1) does not fail the `bench` job: every adapter breaches some guarantee by design
+(the baselines, and the core on the trades and dropped items the test game moves by hand), and the
+reports say which. The job runs only where `.lune/bench.luau` has the quick tier; elsewhere it
+says so and passes. A newer push to a branch cancels the run of the older one, except on main.
 
 `.luaurc` sets strict mode for the whole repository and maps `@lune` to the definitions
 `lune setup` installs in the home directory. The bench passes the strict analysis of luau-lsp

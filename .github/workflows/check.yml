@@ -1,0 +1,149 @@
+name: check
+
+# What every commit has to pass, on every branch and pull request: the specs, the strict type
+# analysis under both solvers, the formatting and the lints, the messages of its commits, and the
+# quick tier of the bench. It talks to nothing but GitHub and needs no secret; the suites on the
+# real Roblox service are the conformance workflow. Each step is a command a contributor runs as
+# is (docs/bench.md).
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a branch makes the run of the older one pointless, except on main, where every
+# commit keeps its result.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  specs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # the tools rokit.toml pins; this job runs lune
+      - uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
+        with:
+          version: v1.2.0
+          cache: true
+
+      - name: Specs
+        run: lune run spec
+
+  analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # this job runs lune, luau-lsp, stylua and selene
+      - uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
+        with:
+          version: v1.2.0
+          cache: true
+
+      # The definitions `.luaurc` maps `@lune` to live in the home folder, never in git.
+      - name: Install the Lune type definitions
+        id: setup
+        run: lune setup
+
+      # Every check below runs even when an earlier one failed, so one push shows all of them.
+      # The analysis has no baseline: any diagnostic, in src or in the bench, fails it.
+      - name: Strict analysis, old solver
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: lune run analyze -- old
+
+      - name: Strict analysis, new solver
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: lune run analyze -- new
+
+      - name: Formatting
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: stylua --check src bench .lune
+
+      - name: Lints
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: selene src bench .lune
+
+  commits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # the whole history, to list the commits of the push or of the pull request
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # this job runs lune and committed
+      - uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
+        with:
+          version: v1.2.0
+          cache: true
+
+      # The new commits only: those of the pull request, or those the push added. The push that
+      # creates a branch has no `before` (all zeros) and is checked from origin/main.
+      - name: Commit messages
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: lune run commits -- "$BASE" "$HEAD"
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # this job runs lune
+      - uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
+        with:
+          version: v1.2.0
+          cache: true
+
+      # 5 seeds of the scenarios of `SweepFormat.QUICK_SCENARIOS`, on 4 workers (the cores of the
+      # runner), on each adapter this branch has. A breach (exit 1) does not fail the job: the test
+      # game moves trades and dropped items by hand, so every adapter, the baselines and the core,
+      # breaches some guarantee by design, and the reports kept below say which (docs/bench.md).
+      # A run that crashed or hung (3) or a refused command (2) fails it. Before the quick tier is
+      # on the branch, an unknown `--quick` would start a full sweep: the step is skipped instead.
+      - name: Quick sweep
+        run: |
+          if ! grep -q -- "--quick" .lune/bench.luau; then
+            echo "::notice::no quick tier in .lune/bench.luau on this branch: sweep skipped"
+            exit 0
+          fi
+          failed=0
+          for adapter in playerdata profilestore naive-modules; do
+            if ! grep -Eq "^\s+(\[\"$adapter\"\]|$adapter) = function" bench/adapters/adapterFactories.luau; then
+              echo "::notice::no adapter $adapter on this branch: skipped"
+              continue
+            fi
+            code=0
+            lune run bench -- sweep --quick --jobs 4 --adapter "$adapter" || code=$?
+            if [ "$code" -gt 1 ]; then
+              echo "::error::quick sweep of $adapter exited with $code"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Keep the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quick-sweep
+          path: bench-out/sweep-*-quick.md
+          if-no-files-found: ignore
+          retention-days: 14
