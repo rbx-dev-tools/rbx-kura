@@ -575,6 +575,7 @@ little more than once a second, for about a minute and a half.
 | `versionPerWrite` | Q6 | `Version` after each of three writes, `ListVersionsAsync`, `UpdatedTime` against the server clock; one more write after the hour when it is at most 75 s away | about 5 |
 | `keyThroughput` | Q3 | Three writes of 1.6 MB to one key, 25 s each to return | 3 |
 | `budgetRefill` | Q5 | Reads the budgets, waits 6 idle seconds, reads again | none |
+| `filterAbsentAuthor` | - | `TextService:FilterStringAsync` with an author who is not in the server (a Luau execution task has no player), in the contexts `PublicChat` and `PrivateChat`, for a made-up id and for 0, on a plain text and one with digits; then `GetNonChatStringForBroadcastAsync` and `GetNonChatStringForUserAsync` for another absent viewer and for the author. Keeps each answer or error (requirement E11, the player text module) | none |
 
 How to read `staleCacheCommit`, round by round:
 
