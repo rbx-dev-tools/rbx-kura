@@ -30,7 +30,7 @@ return function(spec: SpecTypes.Spec)
                 passed += 1
             end
         end
-        expect.equal(passed, 10, "the cases that run on the real service")
+        expect.equal(passed, 11, "the cases that run on the real service")
     end)
 
     spec.test("the errors the store raised during a case come back with it", function(expect)

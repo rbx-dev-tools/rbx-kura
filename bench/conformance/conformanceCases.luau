@@ -6,6 +6,7 @@ local committedWriteThenError = require("./cases/committedWriteThenError")
 local errorBeforeWrite = require("./cases/errorBeforeWrite")
 local experienceBudgetThrottles = require("./cases/experienceBudgetThrottles")
 local hourlyVersions = require("./cases/hourlyVersions")
+local refusesInvalidUtf8 = require("./cases/refusesInvalidUtf8")
 local refusesUnstorableValues = require("./cases/refusesUnstorableValues")
 local removeReturnsOldValue = require("./cases/removeReturnsOldValue")
 local serverQueueOverflows = require("./cases/serverQueueOverflows")
@@ -27,6 +28,7 @@ local conformanceCases: { ConformanceTypes.Case } = {
     updateClearsUserIdsAndMetadata,
     transformErrorDoesNotWrite,
     refusesUnstorableValues,
+    refusesInvalidUtf8,
     storesBuffers,
     updatedTimeIsServiceClock,
     hourlyVersions,
