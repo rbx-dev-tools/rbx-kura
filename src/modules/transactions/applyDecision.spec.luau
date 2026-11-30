@@ -45,6 +45,9 @@ return function(spec: SpecTypes.Spec)
         expect.equal(bench.host.apply(payer, "Coins.earn", 1, nil).reason, "Busy", "the reservation is still on")
         expect.equal({ bench.balance(SELLER), bench.balance(BUYER) }, { 50, 0 })
         expect.equal(bench.state.active, 0)
+        -- A saved write tries the steps again, and they throw again.
+        bench.playerData.saveAsync(SELLER)
+        expect.equal(bench.transactions.busy(SELLER, "coins"), true)
 
         -- Once the build runs the steps again, the next saved write of each record applies them.
         throwing = false

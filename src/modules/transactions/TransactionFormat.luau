@@ -18,7 +18,7 @@ table.freeze(TRANSIENT_REASONS)
 
 -- `changeBlocked` is what keeps every change away from a reserved slice, so that the steps a
 -- prepare accepted are still accepted at the resolve.
-local REQUIRED_HOOKS: { string } = { "merge", "afterSave", "resolveOnLoad", "exitBlocked", "changeBlocked" }
+local REQUIRED_HOOKS: { string } = { "merge", "afterSave", "resolveOnLoad", "changeBlocked" }
 table.freeze(REQUIRED_HOOKS)
 
 return table.freeze({

@@ -77,11 +77,9 @@ local function createTransactions(
         resolveOnLoad = function(session: PlayerDataTypes.Session, seen: { [string]: unknown }): boolean
             return resolveLoad(state, session, seen)
         end,
-        exitBlocked = function(session: PlayerDataTypes.Session, slice: string?): string?
-            -- The record as a whole stays open: its other slices keep working.
-            return if slice ~= nil and reserved(session, slice) then "Busy" else nil
-        end,
         changeBlocked = function(session: PlayerDataTypes.Session, slice: string): string?
+            -- Value cannot leave a slice nothing may change, so the module needs no `exitBlocked`.
+            -- The record as a whole stays open: its other slices keep working.
             return if reserved(session, slice) then "Busy" else nil
         end,
         beforeClose = function()
