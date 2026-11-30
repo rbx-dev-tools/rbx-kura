@@ -27,7 +27,10 @@ local measureDataLost: InvariantTypes.Check = function(facts, report)
 
     for _, event in facts.events do
         local user, amount = event.user, event.amount
-        if user and amount and not event.ghost then
+        if user and facts.erasedAt[user] == event.seq then
+            -- Erased on purpose: what the player had is not lost data.
+            seen[user] = nil
+        elseif user and amount and not event.ghost then
             if event.kind == "loaded" then
                 compare(user, amount)
                 local state: Seen = seen[user] or { count = amount, at = event.t, reachedAt = {} }

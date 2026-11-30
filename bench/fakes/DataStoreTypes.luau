@@ -18,12 +18,21 @@ export type SetOptions = {
     GetMetadata: (self: SetOptions) -> { [string]: unknown },
 }
 
--- Returns the new value, or nil to cancel the write, then the user ids and the metadata the key
--- keeps: those it does not return are cleared. It must not yield.
-export type Transform = (value: unknown, info: KeyInfo?) -> (unknown, { number }?, { [string]: unknown }?)
+-- Returns the new value, or nil to cancel the write, then the user ids (`{ number }?`) and the
+-- metadata (`{ [string]: unknown }?`) the key keeps: those it does not return are cleared. It must
+-- not yield. The results are a variadic pack because a transform that returns the value alone is
+-- the common case, and the new type solver does not take a function that returns one value for
+-- one that returns three, optional or not. The fake narrows what comes back.
+export type Transform = (value: unknown, info: KeyInfo?) -> ...unknown
+
+-- What `GetAsync` takes as its options: Roblox's DataStoreGetOptions. `UseCache = false` asks the
+-- service for the value it holds now instead of the one this server cached.
+export type GetOptions = {
+    UseCache: boolean,
+}
 
 export type DataStore = {
-    GetAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),
+    GetAsync: (self: DataStore, key: string, options: GetOptions?) -> (unknown, KeyInfo?),
     SetAsync: (self: DataStore, key: string, value: unknown, userIds: { number }?, options: SetOptions?) -> string,
     UpdateAsync: (self: DataStore, key: string, transform: Transform) -> (unknown, KeyInfo?),
     RemoveAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),

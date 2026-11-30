@@ -47,6 +47,9 @@ local function createFakeHarness(world: WorldTypes.World, limits: DataStoreTypes
                 end,
             }
         end,
+        getOptions = function(useCache: boolean): DataStoreTypes.GetOptions
+            return { UseCache = useCache }
+        end,
         faults = { failNext = world.faults.failNext },
         limits = limits,
     }

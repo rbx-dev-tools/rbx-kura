@@ -6,9 +6,13 @@ export type ScenarioSummary = {
     seeds: number,
     -- False when the adapter lacks a capability the scenario needs.
     applicable: boolean,
+    -- The capability that is missing, when not applicable.
+    missing: string?,
     -- Violations over all seeds, by requirement id, and the seeds in which each id was breached.
     violations: { [string]: number },
     failingSeeds: { [string]: { number } },
+    -- Violations over all seeds, by rule ("id: rule").
+    rules: { [string]: number },
     -- One example of each breached rule, with the seed to replay.
     examples: { [string]: string },
     -- Over the seeds, of the longest stale window of each seed, in seconds.
@@ -23,6 +27,8 @@ export type ScenarioSummary = {
     itemsLost: number,
     coinsDuplicated: number,
     coinsDestroyed: number,
+    -- Coins of transfers still waiting in an outbox or an inbox at rest: neither lost nor doubled.
+    coinsInTransit: number,
     loads: number,
     loadFailures: number,
     kicks: number,

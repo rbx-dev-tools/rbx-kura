@@ -1,10 +1,14 @@
--- T1, T2, T4 and I1: value is conserved across transfers, judged on what the stores hold at rest.
+-- T1 to T4 and I1: value is conserved across transfers, judged on what the stores hold at rest.
 --
 -- Every transfer is kept by id on both sides, so each side can be found, or not, in the final
--- state. A credit that is durable without its debit is value created (a duplicate); a debit durable
--- without its credit is value destroyed. A gift that went through the library's transaction is
--- judged as T2 (all or nothing), a plain one as T1, a deposit into the world chest as T4. A unique
--- item must end in at most one container (I1); an item in none is counted as lost, not as a breach.
+-- state. A credit that is durable without its debit is value created (a duplicate), and so is a
+-- credit applied twice. A debit durable without its credit is value destroyed, unless the transfer
+-- still waits in an outbox or an inbox: it is then in transit, counted apart, neither lost nor
+-- doubled. A gift or a trade that went through the library's transaction is judged as T2 (all or
+-- nothing), one the library carried as a transfer as T3 (exactly once), one the game did by hand
+-- as T1, a deposit into a world chest as T4. Destroyed value is a breach only where the library
+-- promised the move whole (T2, T3, and a deposit it carried). A unique item must end in at most
+-- one container (I1); an item in none is counted as lost, not as a breach.
 local GameFormat = require("../game/GameFormat")
 local GameTypes = require("../game/GameTypes")
 local InvariantTypes = require("./InvariantTypes")
@@ -18,89 +22,100 @@ local function sum(amounts: { [string]: number }): number
     return total
 end
 
+type Move = {
+    -- The requirement the move is judged under, and whether the library promised it whole.
+    id: string,
+    promised: boolean,
+    key: string,
+    t: number,
+    user: number?,
+    what: string,
+    amount: number,
+    debit: boolean,
+    -- How many coins the target was credited for this move.
+    credited: number,
+}
+
 local checkConservation: InvariantTypes.Check = function(facts, report)
     local profiles, chest, metrics = facts.finalProfiles, facts.finalChest, report.metrics
     local transacted: { [string]: boolean } = {}
-    for _, event in facts.events do
-        if event.kind == "giftEnd" and event.id then
-            transacted[event.id] = true
-        end
-    end
-
-    local function judge(
-        id: string,
-        t: number,
-        user: number?,
-        what: string,
-        debit: boolean,
-        credit: boolean,
-        amount: number
-    )
-        if credit and not debit then
-            metrics.coinsDuplicated += amount
-            table.insert(report.violations, {
-                id = id,
-                rule = "credit durable without its debit (value duplicated)",
-                t = t,
-                user = user,
-                detail = what,
-            })
-        elseif debit and not credit then
-            -- Destroyed value is a loss, counted; it only breaks a guarantee when the transfer was
-            -- promised whole (a transaction).
-            metrics.coinsDestroyed += amount
-            local whole: string = "T2"
-            if id == whole then
-                table.insert(report.violations, {
-                    id = whole,
-                    rule = "debit durable without its credit (value destroyed)",
-                    t = t,
-                    user = user,
-                    detail = what,
-                })
-            end
-        end
-    end
-
+    local buggy: { [number]: boolean } = {}
     -- An item dropped and never picked up lies on the ground of a server: gone with it, by the
     -- rules of the game, and not a loss of saved data.
     local onGround: { [string]: boolean } = {}
     for _, event in facts.events do
-        if event.id and (event.kind == "drop" or event.kind == "pickUp") then
+        if (event.kind == "giftEnd" or event.kind == "tradeEnd") and event.id then
+            transacted[event.id] = true
+        elseif event.kind == "bug" and event.user then
+            buggy[event.user] = true
+        elseif event.id and (event.kind == "drop" or event.kind == "pickUp") then
             onGround[event.id] = event.kind == "drop"
+        end
+    end
+
+    local function violate(move: Move, rule: string)
+        table.insert(report.violations, { id = move.id, rule = rule, t = move.t, user = move.user, detail = move.what })
+    end
+
+    local function judge(move: Move)
+        if facts.abandoned[move.key] and (move.debit or move.credited > 0) then
+            violate(move, "a transaction reported abandoned left changes behind")
+        end
+        if move.credited > move.amount then
+            metrics.coinsDuplicated += move.credited - move.amount
+            violate(move, "a transfer was credited more than once (value duplicated)")
+        elseif move.credited > 0 and not move.debit then
+            metrics.coinsDuplicated += move.amount
+            violate(move, "credit durable without its debit (value duplicated)")
+        elseif move.debit and move.credited == 0 then
+            if facts.finalTransit[move.key] then
+                metrics.coinsInTransit += move.amount
+                return
+            end
+            -- Destroyed value is a loss, counted; it only breaks a guarantee when the library
+            -- promised the move whole.
+            metrics.coinsDestroyed += move.amount
+            if move.promised then
+                violate(move, "debit durable without its credit (value destroyed)")
+            end
         end
     end
 
     local empty: GameTypes.GameData? = nil
     for _, event in facts.events do
         local id, user = event.id, event.user
-        if id and user then
+        -- What an erased player gave, received or owned went with the record.
+        local erased = (user ~= nil and facts.erasedAt[user] ~= nil)
+            or (event.other ~= nil and facts.erasedAt[event.other] ~= nil)
+        if id and user and not erased then
             local own = profiles[user] or empty
-            if event.kind == "gift" and event.other then
+            local sent = event.result == "sent"
+            if (event.kind == "gift" or event.kind == "trade") and event.other then
                 local other = profiles[event.other] or empty
-                local debit = own ~= nil and own.sent[id] ~= nil
-                local credit = other ~= nil and other.received[id] ~= nil
-                local rule = if transacted[id] then "T2" else "T1"
-                judge(
-                    rule,
-                    event.t,
-                    user,
-                    `gift {id} of {event.amount} to {event.other}`,
-                    debit,
-                    credit,
-                    event.amount or 0
-                )
+                local rule = if transacted[id] then "T2" elseif sent then "T3" else "T1"
+                judge({
+                    id = rule,
+                    promised = rule ~= "T1",
+                    key = id,
+                    t = event.t,
+                    user = user,
+                    what = `{event.kind} {id} of {event.amount} to {event.other}`,
+                    amount = event.amount or 0,
+                    debit = own ~= nil and own.sent[id] ~= nil,
+                    credited = if other then other.received[id] or 0 else 0,
+                })
             elseif event.kind == "depositCoins" then
-                local debit = own ~= nil and own.deposits[id] ~= nil
-                judge(
-                    "T4",
-                    event.t,
-                    user,
-                    `deposit {id} of {event.amount}`,
-                    debit,
-                    chest.deposits[id] ~= nil,
-                    event.amount or 0
-                )
+                judge({
+                    id = "T4",
+                    promised = sent,
+                    key = id,
+                    t = event.t,
+                    user = user,
+                    what = `deposit {id} of {event.amount}`,
+                    amount = event.amount or 0,
+                    debit = own ~= nil and own.deposits[id] ~= nil,
+                    credited = if chest.deposits[id] ~= nil then event.amount or 0 else 0,
+                })
             elseif event.kind == "mint" then
                 local holders: { string } = {}
                 for _, holder in sortedKeys(profiles) do
@@ -119,22 +134,26 @@ local checkConservation: InvariantTypes.Check = function(facts, report)
                         user = user,
                         detail = `{id} is held by {table.concat(holders, " and ")}`,
                     })
-                elseif #holders == 0 and not onGround[id] then
+                elseif #holders == 0 and not onGround[id] and not facts.finalTransit[id] then
                     metrics.itemsLost += 1
                 end
             end
         end
     end
 
-    -- A profile must add up: this catches a library that merges or half-writes, and the bench itself.
+    -- A profile must add up: this catches a library that merges or half-writes, and the bench
+    -- itself. A profile the value-creating bug touched cannot, by the nature of the bug, and neither
+    -- can one whose data is corrupt.
     for _, user in sortedKeys(profiles) do
         local data = profiles[user]
         local expected = GameFormat.EARN_COINS * data.earned
-            + GameFormat.PRODUCT_COINS * sum(data.purchases)
+            + GameFormat.PRODUCT_COINS * (sum(data.purchases) - sum(data.refunds))
             + sum(data.received)
             - sum(data.sent)
             - sum(data.deposits)
-        if data.coins ~= expected then
+        local stored = facts.finalStored[user]
+        local corrupt = stored ~= nil and stored.corrupt == true
+        if data.coins ~= expected and not buggy[user] and not corrupt then
             table.insert(report.violations, {
                 id = "CHECK",
                 rule = "a stored profile does not add up",

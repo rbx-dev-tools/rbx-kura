@@ -5,7 +5,8 @@ local scenario: ScenarioTypes.Scenario = {
     name = "rapidRejoinSameServer",
     summary = "A player leaves and rejoins the same server within two seconds, five times over.",
     proves = { "P4" },
-    needsTransact = false,
+    needs = {},
+    lossless = true,
     run = function(stage)
         stage.server("A")
         joinMany(stage, "A", 1001, 3)

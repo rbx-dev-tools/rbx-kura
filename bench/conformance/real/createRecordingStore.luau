@@ -14,10 +14,14 @@ local function createRecordingStore(
 
     local self = {}
 
-    function self.GetAsync(_: DataStoreTypes.DataStore, key: string): (unknown, DataStoreTypes.KeyInfo?)
+    function self.GetAsync(
+        _: DataStoreTypes.DataStore,
+        key: string,
+        options: DataStoreTypes.GetOptions?
+    ): (unknown, DataStoreTypes.KeyInfo?)
         local value: unknown, info: DataStoreTypes.KeyInfo? = nil, nil
         local ok, problem = pcall(function()
-            value, info = inner:GetAsync(key)
+            value, info = inner:GetAsync(key, options)
         end)
         if not ok then
             raise("GetAsync", problem)

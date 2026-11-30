@@ -2,51 +2,105 @@
 local ScenarioTypes = require("./ScenarioTypes")
 local changeOfServer = require("./stories/changeOfServer")
 local clockSkew = require("./stories/clockSkew")
+local conservationAudit = require("./stories/conservationAudit")
+local corruptSlice = require("./stories/corruptSlice")
 local dataStoreOutage1Hour = require("./stories/dataStoreOutage1Hour")
 local dataStoreOutage5Min = require("./stories/dataStoreOutage5Min")
+local erasureWhileConnected = require("./stories/erasureWhileConnected")
+local failedRead = require("./stories/failedRead")
+local failedSaveThenTransfer = require("./stories/failedSaveThenTransfer")
+local failingMigration = require("./stories/failingMigration")
+local floodedInbox = require("./stories/floodedInbox")
 local frozenServer = require("./stories/frozenServer")
 local frozenServerBuffered = require("./stories/frozenServerBuffered")
+local gameUpdate = require("./stories/gameUpdate")
 local giftThenCrash = require("./stories/giftThenCrash")
+local isolatedTester = require("./stories/isolatedTester")
+local lateRedelivery = require("./stories/lateRedelivery")
 local lostReleaseMessage = require("./stories/lostReleaseMessage")
 local massDepartures = require("./stories/massDepartures")
+local nameVersionChanged = require("./stories/nameVersionChanged")
+local ordinaryActionSpam = require("./stories/ordinaryActionSpam")
+local orphanTransaction = require("./stories/orphanTransaction")
+local placesPublishedApart = require("./stories/placesPublishedApart")
 local rapidRejoinSameServer = require("./stories/rapidRejoinSameServer")
 local receiptGrantImpossible = require("./stories/receiptGrantImpossible")
 local receiptReplay = require("./stories/receiptReplay")
+local refund = require("./stories/refund")
+local refusedString = require("./stories/refusedString")
 local rejoinOldPlayerReferenced = require("./stories/rejoinOldPlayerReferenced")
 local releaseWrittenButErrored = require("./stories/releaseWrittenButErrored")
+local renewalFailing = require("./stories/renewalFailing")
 local repeatedSaveFailures = require("./stories/repeatedSaveFailures")
+local replayedDelivery = require("./stories/replayedDelivery")
+local rollbackAfterPartialMigration = require("./stories/rollbackAfterPartialMigration")
+local sameItemTwoTrades = require("./stories/sameItemTwoTrades")
+local scopedIdPlayer = require("./stories/scopedIdPlayer")
 local serverCrash = require("./stories/serverCrash")
 local serverLosesDataStore = require("./stories/serverLosesDataStore")
 local shutdownDuringPurchase = require("./stories/shutdownDuringPurchase")
 local shutdownFiftyPlayers = require("./stories/shutdownFiftyPlayers")
 local soup = require("./stories/soup")
 local stolenReleasedThenOldWrites = require("./stories/stolenReleasedThenOldWrites")
+local switchOffDuringTrade = require("./stories/switchOffDuringTrade")
+local tradeSpam = require("./stories/tradeSpam")
 local transactionInterleaved = require("./stories/transactionInterleaved")
+local unboundedList = require("./stories/unboundedList")
+local unknownSliceKept = require("./stories/unknownSliceKept")
 local unnoticedDeparture = require("./stories/unnoticedDeparture")
+local validateBrokenForAll = require("./stories/validateBrokenForAll")
+local valueCreatingBug = require("./stories/valueCreatingBug")
 
 local scenarios: { ScenarioTypes.Scenario } = {
     changeOfServer,
     rapidRejoinSameServer,
     rejoinOldPlayerReferenced,
     releaseWrittenButErrored,
+    gameUpdate,
     serverCrash,
     frozenServer,
     frozenServerBuffered,
     unnoticedDeparture,
     lostReleaseMessage,
     clockSkew,
+    renewalFailing,
     stolenReleasedThenOldWrites,
     massDepartures,
     repeatedSaveFailures,
+    failedSaveThenTransfer,
     serverLosesDataStore,
     dataStoreOutage5Min,
     dataStoreOutage1Hour,
+    failedRead,
     shutdownFiftyPlayers,
+    ordinaryActionSpam,
+    tradeSpam,
+    unboundedList,
+    refusedString,
     giftThenCrash,
+    replayedDelivery,
+    lateRedelivery,
+    floodedInbox,
     receiptReplay,
     receiptGrantImpossible,
     shutdownDuringPurchase,
+    refund,
     transactionInterleaved,
+    sameItemTwoTrades,
+    orphanTransaction,
+    switchOffDuringTrade,
+    conservationAudit,
+    valueCreatingBug,
+    corruptSlice,
+    validateBrokenForAll,
+    unknownSliceKept,
+    failingMigration,
+    rollbackAfterPartialMigration,
+    placesPublishedApart,
+    erasureWhileConnected,
+    scopedIdPlayer,
+    isolatedTester,
+    nameVersionChanged,
     soup,
 }
 

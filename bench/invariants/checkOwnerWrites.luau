@@ -5,8 +5,10 @@
 -- middle of loading a record nobody holds. Three more things are breaches of the same guarantee:
 -- the session counter of a key going down, a server taking the lock outside a load (a lock that is
 -- absent is not one's own), and, for a library with no lock in the key, a write by a server that
--- is not the last one to have loaded the profile.
+-- is not the last one to have loaded the profile. The tools of a library are not game servers:
+-- what they write is judged by `checkTools`.
 local InvariantTypes = require("./InvariantTypes")
+local SimFormat = require("../sim/SimFormat")
 
 local checkOwnerWrites: InvariantTypes.Check = function(facts, report)
     -- Loads in progress, by user then server, as the history goes.
@@ -43,7 +45,7 @@ local checkOwnerWrites: InvariantTypes.Check = function(facts, report)
         if commit ~= nil and commit.user ~= nil then
             local before = previous[commit.key]
             local isLoading = loading[commit.user] ~= nil and loading[commit.user][commit.server] == true
-            if before ~= nil then
+            if before ~= nil and commit.server ~= SimFormat.TOOLS_OWNER then
                 local rightful = facts.holderAt(commit.user, commit.seq - 1)
                 local changed = before.dataText ~= "" and before.dataText ~= commit.dataText
                 if changed and rightful ~= commit.server and not (rightful == nil and isLoading) then

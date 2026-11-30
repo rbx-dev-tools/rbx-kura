@@ -22,6 +22,8 @@ export type Parts = {
     ids: SimTypes.Prng,
 }
 
+local FRESH: DataStoreTypes.GetOptions = { UseCache = false }
+
 local function createServer(parts: Parts, name: string, options: WorldTypes.ServerOptions?): WorldTypes.Server
     local scheduler, history = parts.scheduler, parts.history
     local clock = createClock(scheduler, if options then options.clock else nil)
@@ -44,7 +46,12 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
     local budget = createServerBudget(scheduler, parts.limits, function(): number
         return playerCount
     end)
+    local sent = { count = 0 }
     local context: createDataStore.Context = {
+        sent = sent,
+        refused = function(op: string, store: string, key: string)
+            history.record({ kind = "storeRefused", server = name, store = store, key = key, id = op })
+        end,
         scheduler = scheduler,
         backend = parts.backend,
         faults = parts.faults,
@@ -125,6 +132,12 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
         end,
         budget = budget,
         getDataStore = getDataStore,
+        getFresh = function(storeName: string, key: string): (unknown, DataStoreTypes.KeyInfo?)
+            return getDataStore(storeName):GetAsync(key, FRESH)
+        end,
+        requests = function(): number
+            return sent.count
+        end,
         spawn = function(fn: (...any) -> (), ...: any): thread
             return scheduler.spawn(name, fn, ...)
         end,

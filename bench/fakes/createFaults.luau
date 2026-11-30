@@ -57,8 +57,10 @@ local function createFaults(
                         drop(rule)
                     end
                 end
-                if onHit then
-                    onHit(kind, op, server, store, key)
+                -- A local, so the check narrows it in both type solvers.
+                local report = onHit
+                if report ~= nil then
+                    report(kind, op, server, store, key)
                 end
                 return rule
             end

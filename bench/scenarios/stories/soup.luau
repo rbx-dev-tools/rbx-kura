@@ -5,7 +5,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "Twenty minutes of everything at once on three servers and ten players: joins, "
         .. "leaves noticed or not, crashes, freezes, short outages and lost messages.",
     proves = { "P1", "P2", "T1", "I1", "E1", "E5" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         local random, platform = stage.random, stage.platform
         local names = { "S1", "S2", "S3" }

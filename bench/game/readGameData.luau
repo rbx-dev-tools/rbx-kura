@@ -25,6 +25,17 @@ local function flags(value: unknown): { [string]: boolean }
     return result
 end
 
+local function texts(value: unknown): { [string]: string }
+    local result: { [string]: string } = {}
+    local fields: { [unknown]: unknown } = asTable(value) or {}
+    for key, item in fields do
+        if typeof(key) == "string" and typeof(item) == "string" then
+            result[key] = item
+        end
+    end
+    return result
+end
+
 local function count(value: unknown): number
     return if typeof(value) == "number" then value else 0
 end
@@ -43,6 +54,9 @@ local function readGameData(value: unknown): GameTypes.GameData?
         received = numbers(fields.received),
         deposits = numbers(fields.deposits),
         purchases = numbers(fields.purchases),
+        refunds = numbers(fields.refunds),
+        notes = texts(fields.notes),
+        migrations = flags(fields.migrations),
     }
 end
 
