@@ -1,0 +1,26 @@
+-- The adapters the bench can run, by the name given on the command line. Each entry builds a fresh
+-- adapter; building one reads the library's source, so do it outside any simulated thread.
+local AdapterTypes = require("./AdapterTypes")
+local createNaiveAdapter = require("./createNaiveAdapter")
+local createProfileStoreAdapter = require("./createProfileStoreAdapter")
+
+local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
+    -- ProfileStore 1.0.3 as patched by Scribe, with the library's own settings.
+    profilestore = function(): AdapterTypes.Adapter
+        return createProfileStoreAdapter()
+    end,
+    -- The same with an auto-save every 60 seconds, a common setting in games.
+    ["profilestore-60"] = function(): AdapterTypes.Adapter
+        return createProfileStoreAdapter({ autoSavePeriod = 60 })
+    end,
+    -- The deliberately broken module that proves the invariants bite.
+    naive = function(): AdapterTypes.Adapter
+        return createNaiveAdapter(false)
+    end,
+    -- The same, with its two-write "transaction" offered as a transaction across keys.
+    ["naive-transact"] = function(): AdapterTypes.Adapter
+        return createNaiveAdapter(true)
+    end,
+}
+
+return adapterFactories

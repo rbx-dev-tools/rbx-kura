@@ -1,0 +1,83 @@
+-- A value as text, with table keys sorted, so the same value always gives the same bytes. It is the
+-- bench's own stand-in for the JSON a data store keeps: its length is the stored size, and two
+-- values are equal when their texts are.
+--
+-- It throws on everything a real data store refuses or silently changes, so that a library cannot
+-- pass the bench with data it would lose in production: a number that is not finite, a function or
+-- other non-data value, a table that is neither a pure array nor a pure string-keyed dictionary
+-- (mixed keys, an array with holes, non-string keys), and a table that contains itself.
+local asTable = require("./asTable")
+
+local write: (value: unknown, out: { string }, open: { [unknown]: boolean }) -> ()
+
+local function writeTable(fields: { [unknown]: unknown }, out: { string }, open: { [unknown]: boolean })
+    if open[fields] then
+        error("cannot store a table that contains itself", 0)
+    end
+    open[fields] = true
+    local length = #fields
+    local count = 0
+    local names: { string } = {}
+    for key in fields do
+        count += 1
+        if typeof(key) == "string" then
+            table.insert(names, key)
+        elseif typeof(key) ~= "number" then
+            error("cannot store a table indexed by a " .. typeof(key), 0)
+        elseif key % 1 ~= 0 or key < 1 or key > length then
+            error("cannot store an array with holes or with keys that are not positions", 0)
+        end
+    end
+    if #names > 0 and #names ~= count then
+        error("cannot store a table that mixes array positions and string keys", 0)
+    end
+    if #names == 0 and count ~= length then
+        error("cannot store an array with holes", 0)
+    end
+    if #names > 0 then
+        table.sort(names)
+        table.insert(out, "{")
+        for index, name in names do
+            table.insert(out, if index > 1 then "," else "")
+            table.insert(out, string.format("%q:", name))
+            write(fields[name], out, open)
+        end
+        table.insert(out, "}")
+    else
+        table.insert(out, "[")
+        for index = 1, length do
+            table.insert(out, if index > 1 then "," else "")
+            write(fields[index], out, open)
+        end
+        table.insert(out, "]")
+    end
+    open[fields] = nil
+end
+
+function write(value: unknown, out: { string }, open: { [unknown]: boolean })
+    local fields = asTable(value)
+    if value == nil then
+        table.insert(out, "null")
+    elseif typeof(value) == "boolean" then
+        table.insert(out, if value then "true" else "false")
+    elseif typeof(value) == "number" then
+        if value ~= value or value == math.huge or value == -math.huge then
+            error("cannot store a number that is not finite", 0)
+        end
+        table.insert(out, string.format("%.17g", value))
+    elseif typeof(value) == "string" then
+        table.insert(out, string.format("%q", value))
+    elseif fields ~= nil then
+        writeTable(fields, out, open)
+    else
+        error("cannot store a " .. typeof(value), 0)
+    end
+end
+
+local function stableEncode(value: unknown): string
+    local out: { string } = {}
+    write(value, out, {})
+    return table.concat(out)
+end
+
+return stableEncode
