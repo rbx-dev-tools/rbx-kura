@@ -1,6 +1,7 @@
 -- The compact form round-trips every storable value exactly, is denser than JSON on repeated keys
 -- and small numbers, and refuses what a data store refuses.
 local SpecTypes = require("../../../../bench/spec/SpecTypes")
+local bufferOf = require("../../../../bench/spec/bufferOf")
 local measureBytes = require("../../../libraries/measureBytes")
 local packValue = require("./packValue")
 local stableEncode = require("../../../../bench/fakes/stableEncode")
@@ -82,28 +83,20 @@ return function(spec: SpecTypes.Spec)
         expect.fails(function()
             unpackValue(longer)
         end, "a byte left over")
-        local function bytes(...: number): buffer
-            local list = { ... }
-            local made = buffer.create(#list)
-            for index, byte in list do
-                buffer.writeu8(made, index - 1, byte)
-            end
-            return made
-        end
         expect.fails(function()
-            unpackValue(bytes(2, 10))
+            unpackValue(bufferOf(2, 10))
         end, "an unknown version")
         expect.fails(function()
-            unpackValue(bytes(1, 6, 3))
+            unpackValue(bufferOf(1, 6, 3))
         end, "a reference to a string not seen")
         expect.fails(function()
-            unpackValue(bytes(1, 6, 2, 255))
+            unpackValue(bufferOf(1, 6, 2, 255))
         end, "a string that is not UTF-8")
         expect.fails(function()
-            unpackValue(bytes(1, 8, 2, 2, 97, 10, 2, 97, 11))
+            unpackValue(bufferOf(1, 8, 2, 2, 97, 10, 2, 97, 11))
         end, "a key given twice")
         expect.fails(function()
-            unpackValue(bytes(1, 7, 200, 1))
+            unpackValue(bufferOf(1, 7, 200, 1))
         end, "a count larger than the bytes left")
         local deep = buffer.create(300)
         buffer.writeu8(deep, 0, 1)
