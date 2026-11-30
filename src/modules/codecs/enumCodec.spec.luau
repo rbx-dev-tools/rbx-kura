@@ -51,4 +51,20 @@ return function(spec: SpecTypes.Spec)
             enumCodec({ 1, 2 })
         end, "a list of numbers")
     end)
+
+    spec.test("a fallback item stands for a name the enum lost, and nothing else", function(expect)
+        local Material = roblox.Enum.Material
+        local lenient = enumCodec(Material:GetEnumItems(), Material.Plastic)
+        expect.truthy(lenient.decode("NoSuchMaterial") == Material.Plastic, "a removed item loads")
+        expect.equal(lenient.encode(lenient.decode("NoSuchMaterial")), "Plastic", "and saves as the fallback")
+        expect.truthy(lenient.decode("Wood") == Material.Wood, "a known name keeps its item")
+        for _, stored in list(256, { "Plastic" }, true) do
+            expect.fails(function()
+                lenient.decode(stored)
+            end, `still refused: {tostring(stored)}`)
+        end
+        expect.fails(function()
+            enumCodec(Material:GetEnumItems(), roblox.Enum.NormalId.Top)
+        end, "a fallback that is not an item of the enum")
+    end)
 end
