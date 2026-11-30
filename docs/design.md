@@ -143,8 +143,9 @@ src/
       PluginTypes.luau              the plug-in interface of section 11.1
 
   modules/
+    PluginTypes.luau                the plug-in interface, until the core ships its own (11.1)
     receipts/                       ReceiptTypes, ReceiptFormat, createReceipts, processReceipt,
-                                    mergeReceipts
+                                    mergeReceipts, readReceipts, trimReceipts
     inbox/                          InboxTypes, InboxFormat, createInbox, transfer, send,
                                     depositTransform, deliverOutbox, applyInbox, mergeInbox,
                                     sweepOutbox
@@ -152,7 +153,8 @@ src/
                                     transact, prepareParticipant, decideTransform,
                                     resolveTransaction, acknowledgeTransform, mergeTransaction,
                                     sweepTransactions
-    audit/                          AuditTypes, createAudit, createAnalyticsSink
+    audit/                          AuditTypes, AuditFormat, createAudit, buildEvent,
+                                    createAnalyticsSink, mapEconomyEvents
     switches/                       SwitchTypes, SwitchFormat, createSwitches, readSwitches
     leaderboards/                   createLeaderboards (derived data, after version 1 of the core)
 
@@ -1138,7 +1140,10 @@ its own API. The core calls a plug-in at five points and knows nothing else abou
 export type Plugin = {
     name: string,
     zones: { string }, -- the fields of `meta` it owns
-    -- Pure, never yields. Runs inside write 2: what the zone becomes in this write.
+    -- What memory holds for a zone, taken with the snapshot of a save. Never yields; a copy.
+    snapshot: ((session: Session, zone: string) -> unknown)?,
+    -- Pure, never yields. Runs inside write 2: what the zone becomes in this write, from the
+    -- stored zone and the snapshot of memory.
     merge: (zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown,
     -- After a write 2 whose outcome is known, with the zones as that transform saw them.
     afterSave: ((session: Session, outcome: SaveOutcome, seen: { [string]: unknown }) -> ())?,
@@ -1155,13 +1160,28 @@ export type Plugin = {
 A zone the server has no plug-in for is carried through every write unchanged, so a place of the
 universe that does not load a module never destroys that module's data.
 
+`SaveContext` is `{ session, revision, releases }`. Until the core ships this file and a way to
+register a plug-in, the modules are written against `src/modules/PluginTypes.luau`, which states
+the same interface, and take the services they need as plain functions (`report.warn`,
+`tasks.spawn`...), not as the tables of section 3: a member the core adds to one of those tables
+then changes nothing for a module.
+
 ### 11.2 Receipts (T5, T6)
 
 **Zone.** `meta.receipts`, owner zone: purchase id to order of arrival, trimmed to the
 `RECEIPTS_KEPT` most recent.
 
 **API.** `receipts.handle(productId, operation, argsOf)` binds a product to a grant operation.
-`receipts.process(receiptInfo)` is the function the game gives to `ProcessReceipt`.
+`receipts.process(receiptInfo)` is what the game gives to `ProcessReceipt`: it answers the name of
+the item of `Enum.ProductPurchaseDecision`, since the library names no Roblox global.
+`receipts.handleWith(productId, grant)` binds a product to a grant the game writes itself, which
+is where a purchase for someone else plugs in (below).
+
+**What the module knows to be saved.** The purchase ids a transform saw in the key (at the load,
+and at every `Saved`), and those carried by a save the module asked for itself and that answered
+`Saved` for the same session. It never infers a save from anything else. In the write, the zone
+is the union of the stored receipts and those of memory, trimmed to the most recent: a write can
+never remove a receipt the key holds.
 
 **Protocol.**
 
@@ -1411,7 +1431,13 @@ export type OperationEvent = {
 }
 ```
 
-`createAudit(playerData, sink)` hands events to a sink in batches, once a minute and at shutdown.
+`createAudit(playerData, sink)` hands events to a sink in batches, once a minute, when a batch is
+full and at shutdown. Adding an event never yields and never raises; the sink runs in threads of
+the module, two at a time, each with a timeout, and the buffer is bounded, so a sink that stops
+answering costs events and never memory or a frame. Holes are counted on both sides: the batches
+of a server are numbered and each says how many events were dropped before it, and the server
+counts its dropped events and lost batches. An event also carries the totals after the operation
+when the game can give them, which is what an economy event needs as its ending balance.
 A lost batch is tolerated: the audit detects, it guarantees nothing. `createAnalyticsSink` maps
 events to the economy events of `AnalyticsService` (source when the totals rise, sink when they
 fall), which is enough for a modest game. A large economy gives a sink that posts to its collector,
@@ -1422,15 +1448,20 @@ where the checks of I3 run. `meta.written` on every record is the part of I5 tha
 **Store.** One key, `switches`, in a global store named by the naming function for the
 environment: `{ [name]: boolean }`. Written by a tool, never by a game server.
 
-**Protocol.** Each server reads it every `SWITCH_POLL_SECONDS` with `GetAsync`. `switches.get(name)`
-is synchronous, from the last read. Base names: `shop`, `readOnly`. With transfers: `gifts`,
+**Protocol.** Each server reads it every `SWITCH_POLL_SECONDS`, with a fresh read (6.5): a cached
+value would add the cache window to the delay. A read that failed is tried again after
+`SWITCH_RETRY_SECONDS` (5). `switches.get(name)` is synchronous, from the last read. Base names: `shop`, `readOnly`. With transfers: `gifts`,
 `trades`, `deposits`. Pending migrations use `migration.<slice>/<name>`. Tester overrides (N4) live
 in the same value.
 
 **Failure behaviour.** Until the first successful read, and after `SWITCH_STALE_SECONDS` without
-one, every switch is closed. An absent key means the defaults of the game's configuration. The
+one, every switch is closed. That age is not a timer: it is computed at each call, from the
+instant the read was sent and with the larger of the two local durations (7.3), so a server that
+wakes from a freeze is closed before any of its threads acts. A stored value that is not a table
+counts as a failed read. An absent key means the defaults of the game's configuration. The
 delay before a switch takes effect is at most the poll period plus a round trip, and the bench
-measures it. `readOnly` closes every value exit through `exitBlocked`; saves continue.
+measures it. `readOnly` closes every value exit through `exitBlocked`, and so does a store that
+cannot be read, unless the game says otherwise; saves continue.
 
 ### 11.7 Naming (N1 to N5)
 
@@ -1623,10 +1654,10 @@ where a scenario would prove nothing more.
 | T2 | transactions module: `meta.resolved`, prepare refused once resolved, report from the participants; TLC `AllOrNothing`, `MarkerOutlivesPending`, `ReportMatchesKeys` | `transactionInterleaved`; to add: `sameItemTwoTrades` |
 | T3 | inbox module, steps 3 to 5, deposits strictly in sequence by owner and sweeper; quotas; TLC `AtMostOnce`, `Conservation` | to add: `replayedDelivery`, `floodedInbox`; `giftThenCrash` |
 | T4 | inbox to a world record; short sessions | `soup`, `serverCrash` (chest deposits, invariant T4) |
-| T5 | receipts module | `receiptReplay`, `receiptGrantImpossible`; to add: `shutdownDuringPurchase` |
+| T5 | receipts module | `receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`; spec: seeded stories of the module (`runReceiptStory`) |
 | T6 | support orders; `TX_ABORT_SECONDS`, `sweepTransactions` | to add: `refund`, `orphanTransaction` |
 | I1 | `uniques` of a slice; transfers and transactions as the only way out | invariant I1 in every scenario |
-| I2 | audit module | to add: `conservationAudit` |
+| I2 | audit module | spec: the sum of the batches is the ledger, and a lost batch is a known hole; to add: `conservationAudit` |
 | I3 | the sink's collector, outside the game servers | to add: `valueCreatingBug` |
 | I4 | `prepareLoad`, quarantine, `createBreaker` | to add: `corruptSlice`, `validateBrokenForAll` |
 | I5 | `stampWritten`, audit events | exercise, not a scenario |
@@ -1634,7 +1665,7 @@ where a scenario would prove nothing more.
 | S2 | `prepareLoad`, `runMigrations` on a copy | to add: `failingMigration` |
 | S3 | `meta.migrations` checked in write 1; pending migrations with `down` | to add: `rollbackAfterPartialMigration`, `placesPublishedApart` |
 | S4 | no dense encoding; codecs are pure Luau | spec: round trip of each codec |
-| X1 | switches module | to add: `switchOffDuringTrade` |
+| X1 | switches module | spec: closed until read and when stale, effect delay measured; to add: `switchOffDuringTrade` |
 | X2 | `tools/restore` | exercise; spec of the merge |
 | X3 | `report.count`, the heartbeat of the game | the real-server trial |
 | X4 | `meta.orders`, tools | exercise; spec of the order merge |
