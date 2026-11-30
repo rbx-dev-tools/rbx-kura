@@ -62,4 +62,8 @@ return table.freeze({
     ERROR_VALUE_TOO_LARGE = "105: Serialized value exceeds the size limit of a key",
     ERROR_KEY_NAME = "102: Key name is empty or exceeds the 50 character limit",
     ERROR_CANNOT_STORE = "104: Cannot store this value in a data store",
+    -- What `stableEncode` remembers of the texts it wrote, strings and numbers: at most this many,
+    -- and this many bytes of text; past either, it forgets them all and starts again.
+    ENCODE_MEMORY_ENTRIES = 50000,
+    ENCODE_MEMORY_BYTES = 32 * 1024 * 1024,
 })

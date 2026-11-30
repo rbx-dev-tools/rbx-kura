@@ -5,18 +5,18 @@ local SpecTypes = require("../spec/SpecTypes")
 local adapterFactories = require("../adapters/adapterFactories")
 local checkHistory = require("./checkHistory")
 local runScenario = require("../scenarios/runScenario")
-local scenarios = require("../scenarios/scenarios")
+local scenarioNamed = require("../scenarios/scenarioNamed")
 
 -- Violations by requirement id over the seeds `first` to `last` of one scenario.
 local function breaches(name: string, adapter: string, first: number, last: number): { [string]: number }
     local counts: { [string]: number } = {}
-    for _, scenario in scenarios do
-        if scenario.name == name then
-            for seed = first, last do
-                for _, violation in checkHistory(runScenario(scenario, adapterFactories[adapter](), seed)).violations do
-                    counts[violation.id] = (counts[violation.id] or 0) + 1
-                end
-            end
+    local scenario = scenarioNamed(name)
+    if scenario == nil then
+        error(`no scenario named {name}`)
+    end
+    for seed = first, last do
+        for _, violation in checkHistory(runScenario(scenario, adapterFactories[adapter](), seed)).violations do
+            counts[violation.id] = (counts[violation.id] or 0) + 1
         end
     end
     return counts

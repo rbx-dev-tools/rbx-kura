@@ -20,6 +20,14 @@ return table.freeze({
     DEFAULT_UPTIME_SECONDS = 1000,
     -- Guards a run against a thread that never lets time move.
     MAX_STEPS = 500_000_000,
+    -- How often a guarded run is checked against its limits of time and memory, in steps.
+    GUARD_STEPS = 4096,
+    -- What one run may take of the host before it is abandoned, when `--run-seconds` and `--run-mb`
+    -- are not given: real seconds, and megabytes of Luau heap (`gcinfo`, garbage not yet collected
+    -- included). The one default of every run, in a sweep worker or not. The slowest run of the
+    -- bench takes a few seconds and a few hundred megabytes; a run that never comes to rest grows
+    -- by gigabytes a minute.
+    RUN_LIMITS = table.freeze({ seconds = 300, heapMB = 1024 }),
     -- Independent random streams drawn from one seed.
     STREAM_SCHEDULER = 1,
     STREAM_LATENCY = 2,

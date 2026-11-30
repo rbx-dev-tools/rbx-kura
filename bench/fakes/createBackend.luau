@@ -73,9 +73,10 @@ local function createBackend(
         userIds: { number }?,
         writer: string,
         op: string,
-        metadata: { [string]: unknown }?
+        metadata: { [string]: unknown }?,
+        known: number?
     ): DataStoreTypes.KeyInfo
-        local bytes = #stableEncode(value)
+        local bytes = known or #stableEncode(value)
         if bytes > limits.valueBytes then
             error(DataStoreFormat.ERROR_VALUE_TOO_LARGE, 0)
         end

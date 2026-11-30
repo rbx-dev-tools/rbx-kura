@@ -21,6 +21,7 @@ local checkTemplateOverwrite = require("./checkTemplateOverwrite")
 local checkThreadErrors = require("./checkThreadErrors")
 local checkTools = require("./checkTools")
 local checkTransactions = require("./checkTransactions")
+local emptyMetrics = require("./emptyMetrics")
 local measureDataLost = require("./measureDataLost")
 local measureErroredWrites = require("./measureErroredWrites")
 local readFacts = require("./readFacts")
@@ -53,28 +54,7 @@ local CHECKS: { InvariantTypes.Check } = {
 local function checkHistory(result: ScenarioTypes.RunResult): InvariantTypes.Report
     local report: InvariantTypes.Report = {
         violations = {},
-        metrics = {
-            staleWindows = {},
-            maxStaleSeconds = 0,
-            dataLostSeconds = 0,
-            dataLostActions = 0,
-            itemsLost = 0,
-            coinsDuplicated = 0,
-            coinsDestroyed = 0,
-            coinsInTransit = 0,
-            loads = 0,
-            loadFailures = 0,
-            maxLoadSeconds = 0,
-            kicks = 0,
-            maxShutdownSeconds = 0,
-            shutdownsKilled = 0,
-            erroredWrites = 0,
-            erroredWritesRecognised = 0,
-            recognisesOwnWrite = false,
-            releasesMisreported = 0,
-            releases = 0,
-            threadErrors = 0,
-        },
+        metrics = emptyMetrics(),
     }
     local facts = readFacts(result)
     for _, check in CHECKS do

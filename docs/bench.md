@@ -22,9 +22,12 @@ lune run spec                                   every spec under bench/ and src/
 lune run spec -- fakes                          the specs whose path contains "fakes"
 lune run bench -- list                          the scenarios
 lune run bench -- replay frozenServer 4         one scenario, one seed
-lune run bench -- sweep --seeds 40              seeds 1 to 40 of every scenario
-lune run bench -- sweep --seeds 40 --scenario soup --adapter naive
-lune run bench -- sweep --seeds 40 --cache off  the same sweep with the read cache of the servers off
+lune run bench -- sweep --quick                 the quick tier: 5 seeds of the scenarios that matter most
+lune run bench -- sweep                         the full sweep: seeds 1 to 40 of every scenario
+lune run bench -- sweep --seeds 10 --scenario soup --adapter naive
+lune run bench -- sweep --cache off             the same sweep with the read cache of the servers off
+lune run bench -- sweep --jobs 1                the same sweep in this one process
+lune run bench -- fingerprint --adapter naive   a digest of the history and of the report of every run
 lune run conformance -- simulate                the conformance report, from the simulated engine
 lune run conformance                            the conformance suite on the real service (needs a key)
 lune run realcore -- simulate                   the core on real servers, from simulated servers
@@ -36,11 +39,31 @@ lune run realcore                               the core on real Roblox servers 
   sweep fails the same way when replayed.
 - `sweep` prints, per scenario, the violations by requirement id, the longest and median stale
   window, the data lost and the seeds to replay, and writes the same to
-  `bench-out/sweep-<adapter>.md`. It exits with 1 when a guarantee was breached.
+  `bench-out/sweep-<adapter>.md` (`-quick.md` for the quick tier). It exits with 1 when a
+  guarantee was breached, and with 3 when a run failed (see [Speed](#speed)).
+- A sweep splits its seeds over worker processes: `--jobs` of them, one per core and at most 8 by
+  default and no more than the free memory holds, started with `--lune <program>`, else the
+  program the `LUNE` environment variable names, else the Lune binary rokit installed (never its
+  shim), else `lune` on the path. Its report is the one a single process writes, byte for byte.
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
   60 seconds), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and
   its variants, see below).
 - `bench-out/` is ignored by git.
+- The specs of `bench/sweep` start worker processes too, found the same way: Lune must be
+  installed by rokit, on the path, or named by `LUNE`.
+
+**When each sweep is run.**
+
+| Tier | Command | When | Takes |
+|---|---|---|---|
+| Quick | `sweep --quick`, on `profilestore` and on `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
+| Full | `sweep`, on every adapter, and once with `--cache off` | Before a merge, and after any change to the model, the game or the checks | 1 to 1.5 min per adapter with 8 workers, 6 min for all of them |
+| Fingerprint | `fingerprint` before and after, on every adapter | After a change meant only to make the bench faster: every line must stay the same | 7.5 min for every adapter, 8 processes at once |
+
+The quick tier (`SweepFormat.QUICK_SCENARIOS`) keeps one or two scenarios per guarantee of the
+core, the cheap ones where there is a choice, and the soup; the long outages and departures, the
+large values and most scenarios of the modules wait for the full sweep. A heavy sweep runs as
+one job holding one CPU slot of the second PC: its workers are its own.
 
 Type analysis, formatting and lints, as the specs do not run them:
 
@@ -822,6 +845,83 @@ The same property of the gate touches a game in one place: `closeSessions` is th
 callback, and it returns on the thread of the last session to end. Whether the engine then waits
 for the full 30 s is not known (design, section 16).
 
+## Speed
+
+`bench/sweep`. A sweep's unit of work is one seed of one scenario. With `--jobs` above 1 the sweep
+starts that many workers (`lune run bench -- worker`), hands each one seed at a time and the next
+as soon as it answers, and reads back the outcome of each run: its violations, its measures, its
+length. `summariseSeeds` folds the outcomes in the order of the seeds, whoever ran them, which is
+what makes the report the same byte for byte. Numbers cross the pipe as `%.17g` text
+(`exactNumber`), which reads back exactly, and the reader refuses a field missing, mistyped or
+unknown. Every measure is in one list, `InvariantFormat.METRICS`, which the digest, the pipe and
+the summary all go through and a spec holds to the measures of a real report. A run depends on
+its seed only, so a worker that never ran the seeds before it finds the same history.
+
+Nothing is dropped, nor counted twice. Every run is guarded (`runScenario`, every 4096 steps):
+past its real seconds or its megabytes of heap it is abandoned, 300 seconds and 1024 MB unless
+`--run-seconds` and `--run-mb` say otherwise (`SimFormat.RUN_LIMITS`, the one default of every
+run). A seed that ends without an outcome is a `RunFailure` of a kind (`SweepTypes`): the run
+threw, passed its time or its heap, did not come to rest; its worker died, was killed, answered
+what cannot be read or for another seed, could not be started or spoken to; or no worker was left
+to run it. Each is listed at the end of the report with its kind, left out of the summaries, and
+the sweep exits with 3. A worker ends after a failure, and the next seed goes to a fresh one.
+
+When a run overstays its limit by 30 seconds, its guard could not act (a thread that never
+yields), and the sweep acts: it fails the seed, kills the worker and starts a fresh one at once.
+It never waits for the output of a killed worker to end. A launcher in front of Lune (a rokit
+shim) may keep that output open after the kill, the Lune behind it still running: the sweep goes
+on regardless, and the reader blocked on that output is left behind. To kill the run itself, the
+sweep starts the Lune binary rather than the shim: `--lune`, else `LUNE`, else the binary rokit
+installed for the version of `rokit.toml`, else `lune` on the path.
+
+**What the guards do not cover.**
+
+- The heap guard reads `gcinfo`, the Luau heap of the whole process: garbage not yet collected
+  counts, and so does what earlier runs of the same process left. In a worker, which runs one
+  seed after another, a run may be abandoned a little early; in one process (`--jobs 1`, the
+  specs) the limit holds for the process more than for the run. It is not the memory the system
+  sees either: the process takes more than its heap.
+- The guard runs between two steps of the scheduler. A thread that never yields never gives it
+  the hand: in a worker the sweep kills it after the grace, but with `--jobs 1` nothing does, and
+  the sweep hangs. Run a suspect scenario with workers, or under an outside time limit.
+- Every worker may reach its heap limit at once, so a sweep starts no more workers than the free
+  memory holds at `--run-mb` each (`capJobs`, read once at the start on Linux and Windows), and
+  says so when it starts fewer than asked.
+
+**What the time went to.** Measured before any change (3 seeds of every scenario): the simulation
+took three quarters of a run, `readFacts` a sixth, the checks themselves a twentieth (they already
+run once, on the finished history). Inside the simulation, `stableEncode`, the bench's stand-in for
+the JSON of a data store, took a third of a run on ProfileStore and two thirds on the naive
+module; the deep copies came next; the scheduler's heap and the history were small. A run on
+ProfileStore is then mostly its own frame loop: one thread per frame and per server.
+
+**What was changed, and what was not.** `stableEncode` is now a fast path that remembers the text
+of strings and numbers and hands any value it would refuse to `encodeStrictly`, the original
+encoder kept as the reference; a written value is encoded once instead of twice; a deep copy
+copies leaves without a call, in the same order. The model, the draws of the seed, the history
+and the checks are untouched. Sharing copies between the stores' record, cache and history was
+left out: it would save little and rests on nobody changing a shared table.
+
+**How the speed is kept honest.** `bench/sweep/fingerprintRun.spec.luau` holds the digests of the
+history and of the report of sixteen runs, taken before any change made for speed, across every
+adapter and with the cache off; `fakes/stableEncode.spec.luau` compares the two encoders on random
+values, refusals included, and on recorded histories; `sweepInParallel.spec.luau` compares a sweep
+in workers with one in a single process and makes each kind of worker failure happen. Before
+merging the change, the fingerprints of every run of 40 seeds of every scenario, on every adapter
+and with the cache off, were compared before and after: 9600 runs, not one digest changed, and
+the reports of ProfileStore and of the naive module were the same file, in one process and with
+8 workers.
+
+Timings of a full sweep (40 seeds of every scenario), on a 16-core machine, before the change,
+after it in one process, and after it with 8 workers:
+
+| Adapter | Before | After, one process | After, 8 workers |
+|---|---|---|---|
+| `profilestore` | 340 s | 289 s | 59 s |
+| `naive-modules` | 790 s | 444 s | 78 s |
+| `profilestore-60`, `naive`, `naive-transact`, `profilestore --cache off` | | | 66 s, 28 s, 66 s, 57 s |
+| Quick tier, `profilestore` | | 23 s | 5 s |
+
 ## Known limits
 
 - **The services are models.** Latency is a uniform draw; errors are injected, never emergent;
@@ -874,9 +974,11 @@ conformance.project.json            the place they build
 bench/adapters                      the adapter interface and the adapters
 bench/game                          the test game and the platform
 bench/invariants                    the checks
-bench/scenarios                     the scenario runner, the sweep, the stories
+bench/scenarios                     the scenario runner and the stories
+bench/sweep                         the sweep: its workers, its summary, its fingerprints
 bench/reference/profilestore        the baseline library (third-party)
 bench/spec                          the tiny spec runner's helpers
+bench/libraries                     small helpers of the bench that know nothing of it
 ```
 
 One function per file, named after it; types in `*Types.luau`, constants in `*Format.luau`; specs
