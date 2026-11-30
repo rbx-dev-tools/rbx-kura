@@ -11,8 +11,9 @@ local DataStoreTypes = require("./DataStoreTypes")
 -- the variable it was called on, read-only properties, which a parameter of type `Limits` does
 -- not accept; frozen through this, the tables keep the types they are declared with.
 local function freeze<T>(value: T): T
-    -- `any`: `table.freeze` wants a table, and `T` is whatever table type the caller declared.
-    table.freeze(value :: any)
+    -- `table.freeze` wants a table, and `T` is whatever table type the caller declared: Luau cannot
+    -- bound a generic to tables, so the value goes through `unknown` to the table it is.
+    table.freeze((value :: unknown) :: { [unknown]: unknown })
     return value
 end
 

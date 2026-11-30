@@ -65,7 +65,7 @@ return function(spec: SpecTypes.Spec)
             default = { x = 0, y = 0 },
             codec = {
                 encode = function(value: unknown): unknown
-                    local point: { x: number, y: number } = value :: any -- the slice's own value
+                    local point = value :: { x: number, y: number } -- the slice's own value: a codec is given it erased
                     return `{point.x};{point.y}`
                 end,
                 decode = function(stored: unknown): unknown

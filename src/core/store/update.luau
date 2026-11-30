@@ -19,7 +19,7 @@ local function update(
     context: SessionTypes.Context,
     id: SessionTypes.Id,
     key: string,
-    edit: (data: unknown) -> unknown
+    edit: StoreTypes.Edit
 ): StoreTypes.Outcome
     local session = context.held[id]
     if session == nil then
