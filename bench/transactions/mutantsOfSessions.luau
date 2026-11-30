@@ -2,7 +2,7 @@
 -- coordinator, the resolution in memory, what a saved write tells, the load. See `mutants.luau`.
 local TradeTypes = require("./TradeTypes")
 
-local STEPS = 'tried = host.steps(hold.session, prepared.steps, "decided", counterpart)'
+local STEPS = 'tried = host.steps(hold.session, prepared.steps, "decided", counterpart, state.plugin)'
 local BUSY = "elseif state.holds[session.sessionId] ~= nil or stored.pending ~= nil or stored.foreign ~= nil then"
 
 local mutants: { TradeTypes.Mutant } = {
@@ -20,7 +20,7 @@ local mutants: { TradeTypes.Mutant } = {
         new = 'askWrite(state, hold.session, nil, { id = prepared.id, outcome = "applied" })',
     },
     { file = "applyDecision", old = 'hold.phase = "applying"', new = 'hold.phase = "decided"' },
-    -- Steps that throw kill the coordinator, or leave the hold applying: the reservation is off.
+    -- Steps that throw kill the coordinator, or leave the hold applying.
     {
         file = "applyDecision",
         old = `local thrown = attempt(function()\n            {STEPS}\n        end)`,
@@ -28,14 +28,14 @@ local mutants: { TradeTypes.Mutant } = {
     },
     {
         file = "applyDecision",
-        old = '        hold.phase = "decided"\n        if tried == nil or not tried.ok then',
-        new = "        if tried == nil or not tried.ok then",
+        old = '            hold.phase = "decided"\n            local reason',
+        new = "            local reason",
     },
     -- A read-only switch stops the steps of a committed transaction.
     {
         file = "applyDecision",
         old = STEPS,
-        new = 'tried = host.steps(hold.session, prepared.steps, "trial", counterpart)',
+        new = 'tried = host.steps(hold.session, prepared.steps, "trial", counterpart, state.plugin)',
     },
     { file = "applyDecision", old = "if tried == nil or not tried.ok then", new = "if false then" },
     {
@@ -248,20 +248,10 @@ local mutants: { TradeTypes.Mutant } = {
 
     -- createTransactions
     { file = "createTransactions", old = "if not host.supports(hook) then", new = "if false then" },
-    {
-        file = "createTransactions",
-        old = 'if hold == nil or hold.phase == "applying" then',
-        new = "if hold == nil then",
-    },
-    {
-        file = "createTransactions",
-        old = "return slice == nil or table.find(hold.prepared.slices, slice) ~= nil",
-        new = "return true",
-    },
     -- Ordinary game code changes a reserved slice, and a committed step then refuses.
     {
         file = "createTransactions",
-        old = 'return if reserved(session, slice) then "Busy" else nil',
+        old = 'return if reserves(state.holds[session.sessionId], slice) then "Busy" else nil',
         new = "return nil",
     },
     {
