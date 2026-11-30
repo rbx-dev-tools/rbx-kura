@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "A server freezes, its players move on, then it resumes with all its threads. "
         .. "Messages sent to it while frozen are lost.",
     proves = { "P1", "P2", "P3" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         local a = stage.server("A")
         stage.server("B")

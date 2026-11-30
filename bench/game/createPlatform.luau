@@ -4,6 +4,7 @@
 local AdapterTypes = require("../adapters/AdapterTypes")
 local GameTypes = require("./GameTypes")
 local WorldTypes = require("../sim/WorldTypes")
+local createBuild = require("./createBuild")
 local createGame = require("./createGame")
 
 type Presence = { server: string, instance: string }
@@ -18,12 +19,12 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
     local answerLoss = 0
     local platform = {}
 
-    function platform.gameOf(name: string): GameTypes.Game
+    function platform.gameOf(name: string, build: GameTypes.Build?): GameTypes.Game
         local game = games[name]
         if game == nil then
             local server = world.findServer(name)
             assert(server, `no server named {name}`)
-            game = createGame(world, server, adapter, platform)
+            game = createGame(world, server, adapter, platform, build or createBuild())
             games[name] = game
         end
         return game

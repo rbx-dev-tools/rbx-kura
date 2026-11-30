@@ -11,6 +11,7 @@ local removeReturnsOldValue = require("./cases/removeReturnsOldValue")
 local serverQueueOverflows = require("./cases/serverQueueOverflows")
 local setThenGet = require("./cases/setThenGet")
 local transformErrorDoesNotWrite = require("./cases/transformErrorDoesNotWrite")
+local uncachedReadSeesService = require("./cases/uncachedReadSeesService")
 local updateClearsUserIdsAndMetadata = require("./cases/updateClearsUserIdsAndMetadata")
 local updateNilCancels = require("./cases/updateNilCancels")
 local updateRerunsOnConflict = require("./cases/updateRerunsOnConflict")
@@ -19,6 +20,7 @@ local updatedTimeIsServiceClock = require("./cases/updatedTimeIsServiceClock")
 
 local conformanceCases: { ConformanceTypes.Case } = {
     setThenGet,
+    uncachedReadSeesService,
     updateTransformsValue,
     updateNilCancels,
     updateRerunsOnConflict,

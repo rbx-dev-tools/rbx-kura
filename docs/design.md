@@ -1538,28 +1538,53 @@ The core becomes the third adapter of
 |---|---|
 | `store`, `keyOf`, `userOf` | `buildName` and `parseName` with a test context |
 | `locksInKey` | true |
-| `hasTransactions` | true |
+| `capabilities` | `transactions`, `transfers`, `schema`, `audit`, `limits`, and those of the tools once they exist |
 | `readStored(value)` | `readRecord`: `data` from the slices, `holder` from the job id in `owner.sessionId`, `epoch`, `lastSession` (its revision as text) |
 | `boot(server)` | `createPlayerData(services, config)`, with ports built from the server: `getDataStore`, `spawn`, `sleep`, its clock, its job id, `BindToClose` from its globals |
 | `load(userId, hooks)` | `loadAsync(userId, hooks.cancelled)`; `hooks.onSave` from `signals.saved`; `hooks.onSessionLost` from `sessionLost` and from `released("Requested")` |
 | `session.isActive()` | `exitsOpen(userId)` |
 | `session.save()`, `session.release()` | `saveAsync`, `releaseAsync` |
 | `processReceipt` | `receipts.process` |
-| `transact(changes)` | `transactions.transact(steps)` |
+| `transact(steps)` | `transactions.transact(steps)` |
 
-The bench has to grow in four places (the first, second and fourth in the adapter interface), as [`bench.md`](bench.md) foresaw ("the place where the
-interface grows named operations"). These are changes to the bench, to make with it:
+The bench grew in four places for this (the first, second and fourth in the adapter interface), as
+[`bench.md`](bench.md) foresaw. All four are made:
 
-1. **Named operations.** `session.data` is a table the test game mutates; this library has no such
-   table. The adapter interface needs `session.apply(action, args)` and `session.read()`, and the
-   test game needs to act through them. The other adapters implement them by mutating their table.
-2. **Transfers.** A gift and a deposit must go through `inbox.send` when the library has one, the
-   way `transact` is already optional.
-3. **The fresh read.** The fake now models the read cache and the refused commit that run 2
-   confirmed. What the core still needs from it is the read without cache behind the port
-   (`getFresh`), so that polls and confirmed cancels (6.5) are exercised against a stale cache.
-4. **Value in transit.** `readStored` must return the outbox and the inbox, so a debit whose credit
-   is still in an outbox counts as in transit and not as destroyed.
+1. **Named operations.** The test game no longer mutates a `session.data` table, which this
+   library does not have: it acts through `session.apply(operation, args)` and reads through
+   `session.read()`. The operations are those of `bench/game/gameOperations.luau`; the other
+   adapters apply them by mutating their table. Receipts and the steps of a transaction name an
+   operation too.
+2. **Transfers.** A gift and a deposit go through `Library.send` when the library has one (the
+   capability `transfers`), the way `transact` is optional; a trade goes through `transact`.
+3. **The fresh read.** The fake models the read cache and the refused commit that run 2 confirmed,
+   and gives the read without cache behind the port (`GetAsync` with `UseCache = false`, and
+   `server.getFresh`), so that polls and confirmed cancels (6.5) are exercised against a stale
+   cache.
+4. **Value in transit.** `readStored` returns `inTransit`, the ids waiting in the outbox, the
+   inbox and the orders of a record, so a debit whose credit is still there counts as in transit
+   and not as destroyed. It also returns `pending`, `migrations`, `unknown` and `corrupt`, which
+   the invariants of the modules read.
+
+The adapter also declares its `capabilities` (`transactions`, `transfers`, `schema`, `audit`,
+`limits`, and those of its `tools`: `erasure`, `refunds`, `switches`, `naming`, `sweep`), takes
+the build of the game in `boot(server, { build, audit })`, and returns the reason of a refused
+load. `createPlayerDataAdapter` maps them as follows:
+
+| Adapter member | From the core |
+|---|---|
+| `session.read()`, `session.apply(operation, args)` | `read`, and `apply` of the operation registered under that name |
+| `load` second result | the `reason` of a refused load (`NewerData`, `MigrationFailed`, `Corrupt`) |
+| `send(session, target, transfer, args)` | `inbox.send`, true once the `Pending` is past its refusals |
+| `boot` options | `build.migrations`, `build.brokenValidate` and `build.dataVersion` into the slice declaration and the naming context; `audit` as the sink of `createAudit` |
+| `tools` | `tools/erase`, the support order of a refund, the switches store, the tester override, `tools/sweepOutbox` and `tools/sweepTransactions` |
+| `world` | the store of the world records and `readRecord` on them |
+
+Mapped so far: `read`, `apply`, the reason of a refused load, and of the `boot` options the
+migrations and the validation of the build, so the capabilities are `{ schema = true }`. Still to
+map, with the modules: `processReceipt` through `receipts.process` (the adapter follows its pattern
+by hand until then), `send`, `transact`, `audit`, `tools`, `world`, `inTransit` and `pending` in
+`readStored`, and `build.dataVersion` into the naming context.
 
 ## 13. Failure analysis
 
@@ -1627,58 +1652,59 @@ The tables of 11.3 and 11.4 cover transfers and transactions step by step. For r
 
 ## 14. Requirement map
 
-"To add" names a scenario the bench does not have yet. "Spec" is a Lune spec next to the file,
-where a scenario would prove nothing more.
+Every scenario named here is in the bench ([`bench.md`](bench.md#the-scenarios)), with the
+invariant that judges it; those that need a module only run on a library that has it. "Spec" is a
+Lune spec next to the file, where a scenario would prove nothing more.
 
 | Id | Kept by | Proved by |
 |---|---|---|
-| A1 | `read`, `update`, `apply`, `applyAll` on memory; snapshot at send in `saveSession` | spec; to add: `ordinaryActionSpam` (zero requests) |
+| A1 | `read`, `update`, `apply`, `applyAll` on memory; snapshot at send in `saveSession` | spec; `ordinaryActionSpam` (zero requests) |
 | A2 | `slice`, `inferValidator`, `fillFromDefault`, `saveTransform` keeping unknown slices | spec |
 | A3 | `runOperation`, `classifyFlow`, `exitsOpen`; `update` refusing a lowered total in Studio and tests | spec; `frozenServer` (P2 count) |
-| A4 | `operation`, `runOperation`, audit events | spec; to add: `conservationAudit` |
+| A4 | `operation`, `runOperation`, audit events | spec; `conservationAudit` |
 | A5 | `signals`, `onChanged`, `observe` | spec |
 | A6 | `Result`, `Pending`; a transaction's `Pending` settled from `meta.resolved` of the participants | spec; TLC `ReportMatchesKeys` |
 | A7 | `Slice<T>`, `Operation<A, R>` | strict analysis of the examples and of the bench adapter |
 | A8 | `ServiceTypes`, `testing/` | the bench itself runs the core in Lune; spec for `failNext` |
 | P1 | `saveTransform` (epoch, absent lock), `acquireTransform`, no `SetAsync` | invariant P1 in every scenario; `stolenReleasedThenOldWrites` |
-| P2 | `exitsOpen`, `elapsedSince`, exits closed after `Failed` or `Unknown`, while `Releasing` and on an adopted acquisition; TLC `LeaseImpliesHolder`, `NoStaleExit` | `frozenServer`, `frozenServerBuffered`, `serverLosesDataStore`, `repeatedSaveFailures`; to add: `failedSaveThenTransfer` |
-| P3 | `takeoverDue`, the conditional takeover of `acquireTransform` | `clockSkew`, `serverLosesDataStore`, `lostReleaseMessage`; to add: `renewalFailing` |
-| P4 | release request reported by write 2, then exits closed and release in one write; `createSessions` by key, `loadSession`; TLC `EventuallyLoads` | `changeOfServer`, `rapidRejoinSameServer`, `rejoinOldPlayerReferenced`, `releaseWrittenButErrored`, `unnoticedDeparture`; to add: `gameUpdate` |
+| P2 | `exitsOpen`, `elapsedSince`, exits closed after `Failed` or `Unknown`, while `Releasing` and on an adopted acquisition; TLC `LeaseImpliesHolder`, `NoStaleExit` | `frozenServer`, `frozenServerBuffered`, `serverLosesDataStore`, `repeatedSaveFailures`; `failedSaveThenTransfer` |
+| P3 | `takeoverDue`, the conditional takeover of `acquireTransform` | `clockSkew`, `serverLosesDataStore`, `lostReleaseMessage`; `renewalFailing` |
+| P4 | release request reported by write 2, then exits closed and release in one write; `createSessions` by key, `loadSession`; TLC `EventuallyLoads` | `changeOfServer`, `rapidRejoinSameServer`, `rejoinOldPlayerReferenced`, `releaseWrittenButErrored`, `unnoticedDeparture`; `gameUpdate` |
 | P5 | `Held` and `Frozen` with no kick, `nextBackoff`, no dead-by-age rule | `dataStoreOutage5Min`, `dataStoreOutage1Hour`, `serverLosesDataStore` |
 | P6 | the session mode isolated in `core/session` behind `createSessions` | every scenario run again per mode (none to add in version 1) |
 | E1 | `classifyError`, `resolveUnknown`, `lastSession` | invariant E1; `releaseWrittenButErrored`, `repeatedSaveFailures` |
-| E2 | complete states, revision check (TLC `DataNeverRegresses`); `once`; per-pair `seq` sent strictly in order | `repeatedSaveFailures`, `receiptReplay`; to add: `lateRedelivery` |
+| E2 | complete states, revision check (TLC `DataNeverRegresses`); `once`; per-pair `seq` sent strictly in order | `repeatedSaveFailures`, `receiptReplay`; `lateRedelivery` |
 | E3 | `scheduleSaves` | `massDepartures`, `repeatedSaveFailures`, `serverCrash` |
-| E4 | `closeSessions`, `createLane` | `shutdownFiftyPlayers` |
-| E5 | write 1 never writes data; `prepareLoad` refuses | invariant E5; `dataStoreOutage5Min`; to add: `failedRead` |
-| E6 | `createTokenBucket` per player, order of the lanes | to add: `ordinaryActionSpam`, `tradeSpam` |
-| E7 | `checkSlice`, `isStorable`, `measureBytes` | to add: `unboundedList`, `refusedString` |
-| T1 | inbox module, steps 1 and 2 | `giftThenCrash`, `serverCrash` (after the bench grows transfers) |
-| T2 | transactions module: `meta.resolved`, prepare refused once resolved, report from the participants; TLC `AllOrNothing`, `MarkerOutlivesPending`, `ReportMatchesKeys` | `transactionInterleaved`; to add: `sameItemTwoTrades` |
-| T3 | inbox module, steps 3 to 5, deposits strictly in sequence by owner and sweeper; quotas; TLC `AtMostOnce`, `Conservation` | to add: `replayedDelivery`, `floodedInbox`; `giftThenCrash` |
+| E4 | `closeSessions`, `createLane` | `shutdownFiftyPlayers`, `shutdownDuringPurchase` |
+| E5 | write 1 never writes data; `prepareLoad` refuses | invariant E5; `dataStoreOutage5Min`; `failedRead` |
+| E6 | `createTokenBucket` per player, order of the lanes | `ordinaryActionSpam`, `tradeSpam` |
+| E7 | `checkSlice`, `isStorable`, `measureBytes` | `unboundedList`, `refusedString` |
+| T1 | inbox module, steps 1 and 2 | `giftThenCrash`, `serverCrash` (through `send`, now that the bench has transfers) |
+| T2 | transactions module: `meta.resolved`, prepare refused once resolved, report from the participants; TLC `AllOrNothing`, `MarkerOutlivesPending`, `ReportMatchesKeys` | `transactionInterleaved`; `sameItemTwoTrades` |
+| T3 | inbox module, steps 3 to 5, deposits strictly in sequence by owner and sweeper; quotas; TLC `AtMostOnce`, `Conservation` | `replayedDelivery`, `floodedInbox`; `giftThenCrash` |
 | T4 | inbox to a world record; short sessions | `soup`, `serverCrash` (chest deposits, invariant T4) |
 | T5 | receipts module | `receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`; spec: seeded stories of the module (`runReceiptStory`) |
-| T6 | support orders; `TX_ABORT_SECONDS`, `sweepTransactions` | to add: `refund`, `orphanTransaction` |
+| T6 | support orders; `TX_ABORT_SECONDS`, `sweepTransactions` | `refund`, `orphanTransaction` |
 | I1 | `uniques` of a slice; transfers and transactions as the only way out | invariant I1 in every scenario |
-| I2 | audit module | spec: the sum of the batches is the ledger, and a lost batch is a known hole; to add: `conservationAudit` |
-| I3 | the sink's collector, outside the game servers | to add: `valueCreatingBug` |
-| I4 | `prepareLoad`, quarantine, `createBreaker` | to add: `corruptSlice`, `validateBrokenForAll` |
+| I2 | audit module | spec: the sum of the batches is the ledger, and a lost batch is a known hole; `conservationAudit` |
+| I3 | the sink's collector, outside the game servers | `valueCreatingBug` |
+| I4 | `prepareLoad`, quarantine, `createBreaker` | `corruptSlice`, `validateBrokenForAll` |
 | I5 | `stampWritten`, audit events | exercise, not a scenario |
-| S1 | one record, `data` by slice key, unknown slices kept | spec; to add: `unknownSliceKept` |
-| S2 | `prepareLoad`, `runMigrations` on a copy | to add: `failingMigration` |
-| S3 | `meta.migrations` checked in write 1; pending migrations with `down` | to add: `rollbackAfterPartialMigration`, `placesPublishedApart` |
+| S1 | one record, `data` by slice key, unknown slices kept | spec; `unknownSliceKept` |
+| S2 | `prepareLoad`, `runMigrations` on a copy | `failingMigration` |
+| S3 | `meta.migrations` checked in write 1; pending migrations with `down` | `rollbackAfterPartialMigration`, `placesPublishedApart` |
 | S4 | no dense encoding; codecs are pure Luau | spec: round trip of each codec |
-| X1 | switches module | spec: closed until read and when stale, effect delay measured; to add: `switchOffDuringTrade` |
+| X1 | switches module | spec: closed until read and when stale, effect delay measured; `switchOffDuringTrade` |
 | X2 | `tools/restore` | exercise; spec of the merge |
 | X3 | `report.count`, the heartbeat of the game | the real-server trial |
 | X4 | `meta.orders`, tools | exercise; spec of the order merge |
-| X5 | `meta.erased`, `tools/erase` | to add: `erasureWhileConnected` |
+| X5 | `meta.erased`, `tools/erase` | `erasureWhileConnected` |
 | X6 | nothing in version 1 | decision reviewed at release |
 | N1 | `buildName`, `parseName` | spec: round trip, global and scoped ids |
-| N2 | nothing of value outside the record; no id shared between games | to add: `scopedIdPlayer` |
+| N2 | nothing of value outside the record; no id shared between games | `scopedIdPlayer` |
 | N3 | `resolveContext`, `buildName` | spec: table of contexts, Studio refused on production |
-| N4 | overrides in the switches store | to add: `isolatedTester` |
-| N5 | the manifest and `acknowledgedReset` | to add: `nameVersionChanged` |
+| N4 | overrides in the switches store | `isolatedTester` |
+| N5 | the manifest and `acknowledgedReset` | `nameVersionChanged` |
 
 ## 15. Deviations and additions
 

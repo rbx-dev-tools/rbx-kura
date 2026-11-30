@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "A player joins another server while the old one has not noticed the departure. "
         .. "Messaging works and clocks agree: the control for the next three.",
     proves = { "P2", "P4" },
-    needsTransact = false,
+    needs = {},
+    lossless = true,
     run = function(stage)
         stage.server("A")
         stage.server("B")

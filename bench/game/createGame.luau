@@ -1,7 +1,8 @@
 -- The test game of one server, on top of the adapter: it loads a profile when a player joins, lets
 -- the player act while the session lives, releases on leave, answers receipts, and shuts down.
 -- It is written as a careful game would be: state keyed by user id, one visit at a time per player,
--- the session checked before value leaves, the player sent away when the session is lost.
+-- the session checked before value leaves, the player sent away when the session is lost, and a
+-- record validated and migrated by hand when the library does not do it.
 local AdapterTypes = require("../adapters/AdapterTypes")
 local GameContextTypes = require("./GameContextTypes")
 local GameFormat = require("./GameFormat")
@@ -11,13 +12,15 @@ local SimTypes = require("../sim/SimTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local gameActions = require("./gameActions")
 local playTurn = require("./playTurn")
+local prepareByHand = require("./prepareByHand")
 local sortedKeys = require("./sortedKeys")
 
 local function createGame(
     world: WorldTypes.World,
     server: WorldTypes.Server,
     adapter: AdapterTypes.Adapter,
-    platform: GameTypes.Platform
+    platform: GameTypes.Platform,
+    build: GameTypes.Build
 ): GameTypes.Game
     local history = world.history
     local slots: { [number]: GameContextTypes.Slot } = {}
@@ -27,6 +30,7 @@ local function createGame(
         adapter = adapter,
         platform = platform,
         random = world.gameRandom,
+        build = build,
         library = nil,
         slots = slots,
         floor = {},
@@ -37,8 +41,29 @@ local function createGame(
             history.record(fields)
         end,
     }
+    history.record({
+        kind = "build",
+        server = server.name,
+        id = build.name,
+        amount = build.dataVersion,
+        result = if build.acknowledgedReset then "reset" else nil,
+        detail = table.concat(build.migrations, ","),
+    })
     server.spawn(function()
-        context.library = adapter.boot(server)
+        context.library = adapter.boot(server, {
+            build = build,
+            audit = if adapter.capabilities.audit
+                then function(event: AdapterTypes.AuditEvent)
+                    history.record({
+                        kind = "audit",
+                        server = server.name,
+                        user = event.userId,
+                        id = event.operation,
+                        amount = event.coins,
+                    })
+                end
+                else nil,
+        })
     end)
 
     local function close(slot: GameContextTypes.Slot)
@@ -67,6 +92,13 @@ local function createGame(
         close(slot)
     end
 
+    local function sendAway(slot: GameContextTypes.Slot)
+        if not slot.left then
+            server.playerLeft(slot.userId)
+            platform.kicked(slot.userId, server.name)
+        end
+    end
+
     local function join(userId: number, instance: string)
         context.record(userId, { kind = "join", id = instance })
         server.playerJoined(userId)
@@ -82,7 +114,7 @@ local function createGame(
         local slot: GameContextTypes.Slot = { userId = userId, instance = instance, left = false, done = false }
         slots[userId] = slot
         context.record(userId, { kind = "loadStart" })
-        local session = library.load(userId, {
+        local session, refusal = library.load(userId, {
             onSave = function(result, saved, revision)
                 context.record(userId, { kind = "save", result = result, value = saved, id = revision })
             end,
@@ -100,19 +132,29 @@ local function createGame(
             end,
         })
         if session == nil then
-            context.record(userId, { kind = "loadFailed", detail = if slot.left then "cancelled" else "failed" })
+            context.record(userId, {
+                kind = "loadFailed",
+                detail = if slot.left then "cancelled" else "failed",
+                result = refusal,
+            })
             close(slot)
-            if not slot.left then
-                server.playerLeft(userId)
-                platform.kicked(userId, server.name)
-            end
+            sendAway(slot)
             return
         end
         if slot.done then
             return
         end
+        if not adapter.capabilities.schema then
+            local reason = prepareByHand(build, session)
+            if reason ~= nil then
+                context.record(userId, { kind = "loadFailed", detail = "failed", result = reason })
+                release(slot, session)
+                sendAway(slot)
+                return
+            end
+        end
         slot.session = session
-        context.record(userId, { kind = "loaded", amount = session.data.earned })
+        context.record(userId, { kind = "loaded", amount = session.read().earned })
         if slot.left then
             release(slot, session)
             return
@@ -151,18 +193,13 @@ local function createGame(
             if session == nil or library == nil then
                 return "NotProcessedYet"
             end
-            return library.processReceipt(session, purchaseId, function(data)
-                data.purchases[purchaseId] = (data.purchases[purchaseId] or 0) + 1
-                data.coins += GameFormat.PRODUCT_COINS
-                data.rev += 1
-                context.record(userId, { kind = "grant", id = purchaseId })
-            end)
+            return library.processReceipt(session, purchaseId, "grantPurchase", { id = purchaseId })
         end,
-        act = function(userId: number, action: string)
+        act = function(userId: number, action: string, args: GameTypes.ActionArgs?)
             local slot = slots[userId]
             local session = if slot then slot.session else nil
             if slot ~= nil and session ~= nil then
-                gameActions[action](context, slot, session)
+                gameActions[action](context, slot, session, args)
             end
         end,
         shutdown = function()

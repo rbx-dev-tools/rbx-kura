@@ -27,7 +27,9 @@ local case: ConformanceTypes.Case = {
             end)
             if stored then
                 local back = store:GetAsync(key)
-                local same = pcall(expect.equal, back, value)
+                local same = pcall(function()
+                    expect.equal(back, value)
+                end)
                 expect.truthy(not same, `{name} came back exactly as given`)
             end
             local updated = pcall(function()
@@ -37,7 +39,9 @@ local case: ConformanceTypes.Case = {
             end)
             if updated then
                 local back = store:GetAsync(key)
-                local same = pcall(expect.equal, back, value)
+                local same = pcall(function()
+                    expect.equal(back, value)
+                end)
                 expect.truthy(not same, `{name} came back exactly as given from UpdateAsync`)
             end
         end

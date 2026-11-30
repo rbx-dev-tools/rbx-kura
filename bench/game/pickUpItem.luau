@@ -2,15 +2,14 @@
 local GameContextTypes = require("./GameContextTypes")
 
 local pickUpItem: GameContextTypes.Action = function(context, slot, session)
-    if #context.floor == 0 or not session.isActive() then
+    local id = context.floor[1]
+    if id == nil or not session.isActive() then
         return
     end
-    local id = table.remove(context.floor, 1)
-    if id == nil then
+    if not session.apply("addItem", { id = id }) then
         return
     end
-    session.data.items[id] = true
-    session.data.rev += 1
+    table.remove(context.floor, 1)
     context.record(slot.userId, { kind = "pickUp", id = id })
 end
 

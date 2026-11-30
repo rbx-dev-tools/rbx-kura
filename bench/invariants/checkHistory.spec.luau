@@ -51,10 +51,61 @@ return function(spec: SpecTypes.Spec)
         expect.truthy((breaches("transactionInterleaved", "naive-transact", 1, 20).T2 or 0) > 0, "T2")
     end)
 
+    spec.test("naive: a plain change of server loses progress (P4)", function(expect)
+        expect.truthy((breaches("gameUpdate", "naive", 1, 3).P4 or 0) > 0, "P4")
+    end)
+
+    spec.test("naive: a corrupt record is played on and replaced, an unknown slice dropped (I4, S1)", function(expect)
+        expect.truthy((breaches("corruptSlice", "naive", 1, 2).I4 or 0) > 0, "I4")
+        expect.truthy((breaches("unknownSliceKept", "naive", 1, 2).S1 or 0) > 0, "S1")
+    end)
+
+    spec.test("naive: a migration that fails half way is saved, a refused string too (S2, E7)", function(expect)
+        expect.truthy((breaches("failingMigration", "naive", 1, 2).S2 or 0) > 0, "S2")
+        expect.truthy((breaches("refusedString", "naive", 1, 1).E7 or 0) > 0, "E7")
+    end)
+
+    spec.test("naive with modules: a replayed delivery is credited twice or lost (T3)", function(expect)
+        expect.truthy((breaches("replayedDelivery", "naive-modules", 1, 3).T3 or 0) > 0, "T3")
+    end)
+
+    spec.test("naive with modules: tools that ignore the holder are caught (X5, T6, N4, N5, X1)", function(expect)
+        expect.truthy((breaches("erasureWhileConnected", "naive-modules", 1, 2).X5 or 0) > 0, "X5")
+        expect.truthy((breaches("refund", "naive-modules", 1, 2).T6 or 0) > 0, "T6")
+        expect.truthy((breaches("isolatedTester", "naive-modules", 1, 1).N4 or 0) > 0, "N4")
+        expect.truthy((breaches("nameVersionChanged", "naive-modules", 1, 1).N5 or 0) > 0, "N5")
+        expect.truthy((breaches("switchOffDuringTrade", "naive-modules", 1, 1).X1 or 0) > 0, "X1")
+    end)
+
+    spec.test("naive with modules: credits written past the audit show in the totals (I2)", function(expect)
+        expect.truthy((breaches("conservationAudit", "naive-modules", 1, 3).I2 or 0) > 0, "I2")
+    end)
+
     spec.test("ProfileStore: clean hand-offs breach nothing", function(expect)
-        for _, name in { "changeOfServer", "rapidRejoinSameServer", "rejoinOldPlayerReferenced", "unnoticedDeparture" } do
+        for _, name in
+            {
+                "changeOfServer",
+                "rapidRejoinSameServer",
+                "rejoinOldPlayerReferenced",
+                "unnoticedDeparture",
+                "gameUpdate",
+                "scopedIdPlayer",
+                "unknownSliceKept",
+            }
+        do
             expect.equal(breaches(name, "profilestore", 1, 3), {}, name)
         end
+    end)
+
+    spec.test("ProfileStore: ordinary actions are free, a refused record stays as it was", function(expect)
+        for _, name in { "ordinaryActionSpam", "failedRead", "corruptSlice", "validateBrokenForAll" } do
+            expect.equal(breaches(name, "profilestore", 1, 2), {}, name)
+        end
+    end)
+
+    spec.test("ProfileStore: value keeps leaving after a failed save, and a burst empties the budget", function(expect)
+        expect.truthy((breaches("failedSaveThenTransfer", "profilestore", 1, 2).P2 or 0) > 0, "P2")
+        expect.truthy((breaches("tradeSpam", "profilestore", 1, 1).E6 or 0) > 0, "E6")
     end)
 
     spec.test(

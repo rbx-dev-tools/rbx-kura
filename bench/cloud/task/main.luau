@@ -22,6 +22,11 @@ local engine = {
     getUncached = function(name, key)
         return DataStoreService:GetDataStore(name):GetAsync(key, uncached)
     end,
+    createGetOptions = function(useCache)
+        local options = Instance.new("DataStoreGetOptions")
+        options.UseCache = useCache
+        return options
+    end,
     createSetOptions = function(metadata)
         local options = Instance.new("DataStoreSetOptions")
         options:SetMetadata(metadata)

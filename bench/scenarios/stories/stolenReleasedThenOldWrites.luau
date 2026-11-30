@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "The record is taken from a holder that does not know it, the taker releases it, and "
         .. "only then does the old holder save: an absent lock is not its own.",
     proves = { "P1" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         stage.server("A")
         stage.server("B")

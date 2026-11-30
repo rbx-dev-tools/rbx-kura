@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "Twenty-six of thirty players leave within seconds and join another server; the four "
         .. "who stay must still be saved on time, and one of them is later taken by another server.",
     proves = { "E3", "P3" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         stage.server("A")
         stage.server("B")

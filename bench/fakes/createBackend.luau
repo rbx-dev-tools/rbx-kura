@@ -88,7 +88,7 @@ local function createBackend(
         end
         local record = records[key]
         if record == nil then
-            record = {
+            local created: Record = {
                 value = nil,
                 writes = 0,
                 createdMs = nowMs,
@@ -100,7 +100,8 @@ local function createBackend(
                 metadata = {},
                 backups = {},
             }
-            records[key] = record
+            records[key] = created
+            record = created
         end
         if record.versionHour ~= hour then
             if record.value ~= nil then

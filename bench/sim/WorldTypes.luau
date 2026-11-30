@@ -49,6 +49,11 @@ export type Server = {
     budget: DataStoreTypes.ServerBudget,
     -- The handle of this server on a data store, as game code gets it from DataStoreService.
     getDataStore: (name: string) -> DataStoreTypes.DataStore,
+    -- GetAsync with `UseCache = false`: what the service holds now, not what this server cached.
+    getFresh: (name: string, key: string) -> (unknown, DataStoreTypes.KeyInfo?),
+    -- How many data store requests have left this server so far (a read served from the cache
+    -- and a cancelled UpdateAsync send none).
+    requests: () -> number,
     -- Starts a thread of this server.
     spawn: (fn: (...any) -> (), ...any) -> thread,
     -- Suspends the running thread for seconds of this server's own clock.

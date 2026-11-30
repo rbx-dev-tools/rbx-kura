@@ -22,6 +22,8 @@ export type Context = {
     adapter: AdapterTypes.Adapter,
     platform: GameTypes.Platform,
     random: SimTypes.Prng,
+    -- The build this server runs.
+    build: GameTypes.Build,
     -- Nil until the library has started on this server.
     library: AdapterTypes.Library?,
     slots: { [number]: Slot },
@@ -32,7 +34,12 @@ export type Context = {
     record: (userId: number, fields: SimTypes.EventFields) -> (),
 }
 
--- One action of a player with a live session.
-export type Action = (context: Context, slot: Slot, session: AdapterTypes.Session) -> ()
+-- One action of a player with a live session. `args` is what a scenario asked for, if anything.
+export type Action = (
+    context: Context,
+    slot: Slot,
+    session: AdapterTypes.Session,
+    args: GameTypes.ActionArgs?
+) -> ()
 
 return nil
