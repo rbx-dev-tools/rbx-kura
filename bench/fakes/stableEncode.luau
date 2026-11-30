@@ -120,27 +120,29 @@ local function writeTable(fields: { [unknown]: unknown }, out: { string }, open:
     return true
 end
 
-function write(value: unknown, out: { string }, open: { [unknown]: boolean }): boolean
-    local text: string?
-    if value == nil then
-        text = "null"
-    elseif value == true then
-        text = "true"
-    elseif value == false then
-        text = "false"
-    elseif type(value) == "number" then
-        text = number(value)
-    elseif type(value) == "string" then
-        text = quote(value)
-    else
-        local fields = asTable(value)
-        return fields ~= nil and writeTable(fields, out, open)
-    end
+-- Appends a text to the output, or says that there is none: a scalar the fast path refuses.
+local function push(out: { string }, text: string?): boolean
     if text == nil then
         return false
     end
-    out[#out + 1] = text
+    table.insert(out, text)
     return true
+end
+
+function write(value: unknown, out: { string }, open: { [unknown]: boolean }): boolean
+    if value == nil then
+        return push(out, "null")
+    elseif value == true then
+        return push(out, "true")
+    elseif value == false then
+        return push(out, "false")
+    elseif type(value) == "number" then
+        return push(out, number(value))
+    elseif type(value) == "string" then
+        return push(out, quote(value))
+    end
+    local fields = asTable(value)
+    return fields ~= nil and writeTable(fields, out, open)
 end
 
 local function stableEncode(value: unknown): string
