@@ -91,7 +91,10 @@ local function loadSession(
     end
 
     if context.freezeValues then
-        deepFreeze(session.data)
+        -- Each value is frozen, not the table that holds them: a change replaces a value.
+        for _, value in session.data do
+            deepFreeze(value)
+        end
     end
     context.held[id] = session
     scheduleSaves(context, session)
