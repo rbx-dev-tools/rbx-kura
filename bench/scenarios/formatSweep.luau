@@ -1,0 +1,85 @@
+-- The summaries of a sweep as Markdown: one table of the scenarios, then for each scenario with
+-- breaches the seeds to replay and one example of each breached rule.
+local SweepTypes = require("./SweepTypes")
+local sortedKeys = require("../game/sortedKeys")
+
+local function seconds(value: number): string
+    return string.format("%.1f", value)
+end
+
+local function violationsOf(summary: SweepTypes.ScenarioSummary): string
+    local parts: { string } = {}
+    for _, id in sortedKeys(summary.violations) do
+        table.insert(parts, `{id} x{summary.violations[id]} ({#summary.failingSeeds[id]} seeds)`)
+    end
+    return if #parts == 0 then "none" else table.concat(parts, ", ")
+end
+
+local function formatSweep(summaries: { SweepTypes.ScenarioSummary }): string
+    local lines: { string } = {
+        "| Scenario | Seeds | Violations | Stale window max / median (s) | Seeds with a stale window "
+            .. "| Data lost max / median (s) | Items lost | Coins duplicated / destroyed | Failed loads | Slowest load (s) |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    }
+    for _, summary in summaries do
+        if summary.applicable then
+            table.insert(
+                lines,
+                `| {summary.scenario} | {summary.seeds} | {violationsOf(summary)} | {seconds(summary.maxStaleSeconds)} / {seconds(
+                    summary.medianStaleSeconds
+                )} | {summary.staleSeeds} | {seconds(summary.maxDataLostSeconds)} / {seconds(
+                    summary.medianDataLostSeconds
+                )} | {summary.itemsLost} | {summary.coinsDuplicated} / {summary.coinsDestroyed} | {summary.loadFailures} of {summary.loads + summary.loadFailures} | {seconds(
+                    summary.maxLoadSeconds
+                )} |`
+            )
+        else
+            table.insert(
+                lines,
+                `| {summary.scenario} | 0 | not applicable: the library has no transaction | | | | | | | |`
+            )
+        end
+    end
+
+    table.insert(lines, "")
+    table.insert(lines, "Other measures, over all seeds:")
+    table.insert(lines, "")
+    table.insert(
+        lines,
+        "| Scenario | Slowest shutdown (s) | Shutdowns killed at 30 s | Writes landed but errored "
+            .. "| Recognised later as its own | Releases landed but not reported saved | Kicks | Thread errors |"
+    )
+    table.insert(lines, "|---|---|---|---|---|---|---|---|")
+    for _, summary in summaries do
+        if summary.applicable then
+            local recognised = if summary.recognisesOwnWrite
+                then tostring(summary.erroredWritesRecognised)
+                else "n/a (no lastSession in the record)"
+            table.insert(
+                lines,
+                `| {summary.scenario} | {seconds(summary.maxShutdownSeconds)} | {summary.shutdownsKilled} | {summary.erroredWrites} | {recognised} | {summary.releasesMisreported} of {summary.releases} | {summary.kicks} | {summary.threadErrors} |`
+            )
+        end
+    end
+
+    for _, summary in summaries do
+        if next(summary.violations) ~= nil then
+            table.insert(lines, "")
+            table.insert(lines, `### {summary.scenario}`)
+            table.insert(lines, "")
+            for _, id in sortedKeys(summary.failingSeeds) do
+                local seeds: { string } = {}
+                for _, seed in summary.failingSeeds[id] do
+                    table.insert(seeds, tostring(seed))
+                end
+                table.insert(lines, `- {id}, seeds to replay: {table.concat(seeds, " ")}`)
+            end
+            for _, rule in sortedKeys(summary.examples) do
+                table.insert(lines, `- example, {rule}: {summary.examples[rule]}`)
+            end
+        end
+    end
+    return table.concat(lines, "\n") .. "\n"
+end
+
+return formatSweep
