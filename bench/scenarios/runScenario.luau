@@ -7,6 +7,7 @@
 local AdapterTypes = require("../adapters/AdapterTypes")
 local ScenarioTypes = require("./ScenarioTypes")
 local SimFormat = require("../sim/SimFormat")
+local abandonRun = require("./abandonRun")
 local createPlatform = require("../game/createPlatform")
 local createStage = require("./createStage")
 local createWorld = require("../sim/createWorld")
@@ -74,15 +75,15 @@ local function runScenario(
     scheduler.run(LIMIT_SECONDS, function()
         local elapsed = os.clock() - started
         if elapsed > limits.seconds then
-            error(`scenario {scenario.name}, seed {seed}: abandoned after {math.floor(elapsed)} s of real time`, 0)
+            abandonRun({ kind = "timeLimit", scenario = scenario.name, seed = seed, seconds = elapsed })
         end
         local heapMB = gcinfo() / 1024
         if heapMB > limits.heapMB then
-            error(`scenario {scenario.name}, seed {seed}: abandoned at {math.floor(heapMB)} MB of heap`, 0)
+            abandonRun({ kind = "heapLimit", scenario = scenario.name, seed = seed, megabytes = heapMB })
         end
     end)
     if not finished then
-        error(`scenario {scenario.name}, seed {seed}: the run did not come to rest in {LIMIT_SECONDS} virtual seconds`)
+        abandonRun({ kind = "notAtRest", scenario = scenario.name, seed = seed, virtualSeconds = LIMIT_SECONDS })
     end
 
     result.applicable = true

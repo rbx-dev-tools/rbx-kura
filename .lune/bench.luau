@@ -12,8 +12,8 @@
 -- scenario, or of the one given, prints the summary and writes it to `bench-out/`; `--quick` is
 -- the tier for development and CI, 5 seeds of the scenarios of `SweepFormat.QUICK_SCENARIOS`. The
 -- seeds are split over `--jobs` worker processes (one per core, at most 8, by default; 1 runs
--- them in this process), started with `--lune` (else `$LUNE`, else `lune` on the path); the
--- report is the same byte for byte. Each run may take `--run-seconds` of real time and `--run-mb`
+-- them in this process), started with `--lune` (else `$LUNE`, else the binary rokit installed,
+-- else `lune` on the path); the report is the same byte for byte. Each run may take `--run-seconds` of real time and `--run-mb`
 -- of heap before it is abandoned. The adapters are `profilestore` (the default),
 -- `profilestore-60`, `naive`, `naive-transact` and `naive-modules`. `--cache off` runs without
 -- the read cache of the servers, to tell what the cache changes; its files are named `-nocache`.
@@ -21,10 +21,13 @@
 -- `fingerprint` prints, for each run, the digests of its history and of its report
 -- (`bench/sweep/fingerprintRun`), to tell that a change kept every run as it was. `worker` is
 -- what a sweep starts: `bench/sweep/runWorker`.
+local ScenarioTypes = require("../bench/scenarios/ScenarioTypes")
+local SimFormat = require("../bench/sim/SimFormat")
 local SweepFormat = require("../bench/sweep/SweepFormat")
 local adapterFactories = require("../bench/adapters/adapterFactories")
 local checkHistory = require("../bench/invariants/checkHistory")
 local defaultJobs = require("../bench/sweep/defaultJobs")
+local describeFailure = require("../bench/sweep/describeFailure")
 local fingerprintRun = require("../bench/sweep/fingerprintRun")
 local formatHistory = require("../bench/scenarios/formatHistory")
 local formatSweep = require("../bench/sweep/formatSweep")
@@ -34,6 +37,7 @@ local process = require("@lune/process")
 local runScenario = require("../bench/scenarios/runScenario")
 local runSweep = require("../bench/sweep/runSweep")
 local runWorker = require("../bench/sweep/runWorker")
+local scenarioNamed = require("../bench/scenarios/scenarioNamed")
 local scenarios = require("../bench/scenarios/scenarios")
 local sortedKeys = require("../bench/game/sortedKeys")
 local stdio = require("@lune/stdio")
@@ -66,13 +70,8 @@ local function fail(message: string): never
     return process.exit(2)
 end
 
-local function scenarioNamed(name: string)
-    for _, scenario in scenarios do
-        if scenario.name == name then
-            return scenario
-        end
-    end
-    return fail(`no scenario named {name}; try: lune run bench -- list`)
+local function scenarioOrFail(name: string): ScenarioTypes.Scenario
+    return scenarioNamed(name) or fail(`no scenario named {name}; try: lune run bench -- list`)
 end
 
 local adapterName = options.adapter or "profilestore"
@@ -83,6 +82,12 @@ end
 local command = positional[1]
 local cacheOff = options.cache == "off"
 local suffix = if cacheOff then "-nocache" else ""
+-- What each run may take of the host, for every command: the one default unless given.
+local limits: ScenarioTypes.RunLimits = {
+    seconds = tonumber(options["run-seconds"]) or SimFormat.RUN_LIMITS.seconds,
+    heapMB = tonumber(options["run-mb"]) or SimFormat.RUN_LIMITS.heapMB,
+}
+local runOptions: ScenarioTypes.RunOptions = { cacheOff = cacheOff, limits = limits }
 
 if command == "list" then
     for _, scenario in scenarios do
@@ -93,7 +98,7 @@ elseif command == "replay" then
     if positional[2] == nil or seed == nil then
         fail("usage: lune run bench -- replay <scenario> <seed> [--adapter <name>]")
     else
-        local result = runScenario(scenarioNamed(positional[2]), factory(), seed, { cacheOff = cacheOff })
+        local result = runScenario(scenarioOrFail(positional[2]), factory(), seed, runOptions)
         if not result.applicable then
             stdio.write(`{result.scenario}: not applicable, {result.adapter.name} has no {result.missing or "?"}\n`)
             process.exit(0)
@@ -133,10 +138,6 @@ elseif command == "sweep" then
     local quick = options.quick ~= nil
     local seeds = tonumber(options.seeds) or (if quick then SweepFormat.QUICK_SEEDS else SweepFormat.FULL_SEEDS)
     local jobs = tonumber(options.jobs) or defaultJobs()
-    local limits = {
-        seconds = tonumber(options["run-seconds"]) or SweepFormat.RUN_SECONDS,
-        heapMB = tonumber(options["run-mb"]) or SweepFormat.RUN_MB,
-    }
     local chosen = {}
     for _, scenario in scenarios do
         local inTier = not quick or table.find(SweepFormat.QUICK_SCENARIOS, scenario.name) ~= nil
@@ -174,7 +175,7 @@ elseif command == "sweep" then
     if #failures > 0 then
         local lines = { `\n{#failures} runs failed and are in no summary above:\n` }
         for _, failure in failures do
-            table.insert(lines, `- {failure.scenario}, seed {failure.seed}: {failure.message}`)
+            table.insert(lines, `- {failure.scenario}, seed {failure.seed}, {failure.kind}: {describeFailure(failure)}`)
         end
         text ..= table.concat(lines, "\n") .. "\n"
     end
@@ -186,11 +187,7 @@ elseif command == "sweep" then
     process.exit(if #failures > 0 then 3 elseif breached then 1 else 0)
 elseif command == "worker" then
     -- Started by a sweep, never by hand: see bench/sweep/runWorker.
-    local limits = {
-        seconds = tonumber(options["run-seconds"]) or SweepFormat.RUN_SECONDS,
-        heapMB = tonumber(options["run-mb"]) or SweepFormat.RUN_MB,
-    }
-    runWorker(factory(), { cacheOff = cacheOff, limits = limits }, function(): string?
+    runWorker(factory(), runOptions, function(): string?
         return stdio.readLine()
     end, function(line: string)
         stdio.write(line .. "\n")
@@ -203,7 +200,7 @@ elseif command == "fingerprint" then
     for _, scenario in scenarios do
         if options.scenario == nil or options.scenario == scenario.name then
             for seed = 1, seeds do
-                local result = runScenario(scenario, adapter, seed, { cacheOff = cacheOff })
+                local result = runScenario(scenario, adapter, seed, runOptions)
                 if result.applicable then
                     stdio.write(`{scenario.name} {seed} {fingerprintRun(result, checkHistory(result))}\n`)
                 end

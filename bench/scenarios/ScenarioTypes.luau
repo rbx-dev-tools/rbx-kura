@@ -56,6 +56,13 @@ export type Scenario = {
 -- What a run may take of the host: real seconds, and megabytes of the Luau heap of the process.
 export type RunLimits = { seconds: number, heapMB: number }
 
+-- Why a run was abandoned before it came to rest: past its real seconds, past its megabytes of
+-- heap, or still not at rest at the end of the virtual time it is given. `abandonRun` raises it.
+export type RunAbandoned =
+    { kind: "timeLimit", scenario: string, seed: number, seconds: number }
+    | { kind: "heapLimit", scenario: string, seed: number, megabytes: number }
+    | { kind: "notAtRest", scenario: string, seed: number, virtualSeconds: number }
+
 -- What a run may change in the world before the story starts.
 export type RunOptions = {
     -- Turns the read cache of the servers off: every read is a request. For comparisons.

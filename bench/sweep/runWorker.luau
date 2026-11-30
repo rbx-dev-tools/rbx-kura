@@ -1,15 +1,19 @@
 -- The loop of a sweep worker (`lune run bench -- worker`). It reads "<scenario> <seed>" lines,
 -- runs each seed under the limits of its options, and answers each with one line: the outcome
--- (`SweepFormat.OUTCOME_PREFIX`) or the failure (`SweepFormat.FAILED_PREFIX`). It returns when its
--- input ends, and after a failure: a run that failed may have left the process in a poor state
--- (a world abandoned in the middle, a heap at its limit), so the sweep starts a fresh worker.
+-- (`SweepFormat.OUTCOME_PREFIX`) or the failure (`SweepFormat.FAILED_PREFIX`, a `RunFailure` with
+-- its numbers written exactly). It returns when its input ends, and after a failure: a run that
+-- failed may have left the process in a poor state (a world abandoned in the middle, a heap at
+-- its limit), so the sweep starts a fresh worker.
 local AdapterTypes = require("../adapters/AdapterTypes")
 local ScenarioTypes = require("../scenarios/ScenarioTypes")
 local SweepFormat = require("./SweepFormat")
+local SweepTypes = require("./SweepTypes")
 local encodeOutcome = require("./encodeOutcome")
+local failureOfRun = require("./failureOfRun")
 local runSeed = require("./runSeed")
-local scenarios = require("../scenarios/scenarios")
+local scenarioNamed = require("../scenarios/scenarioNamed")
 local serde = require("@lune/serde")
+local withExactNumbers = require("../libraries/withExactNumbers")
 
 local function runWorker(
     adapter: AdapterTypes.Adapter,
@@ -17,13 +21,8 @@ local function runWorker(
     read: () -> string?,
     write: (line: string) -> ()
 )
-    local byName: { [string]: ScenarioTypes.Scenario } = {}
-    for _, scenario in scenarios do
-        byName[scenario.name] = scenario
-    end
-    local function fail(scenario: string, seed: string, message: string)
-        local failure = { scenario = scenario, seed = seed, message = message }
-        write(SweepFormat.FAILED_PREFIX .. serde.encode("json", failure))
+    local function fail(failure: SweepTypes.RunFailure)
+        write(SweepFormat.FAILED_PREFIX .. serde.encode("json", withExactNumbers(failure)))
     end
 
     while true do
@@ -32,15 +31,16 @@ local function runWorker(
             return
         end
         local name, seedText = string.match(line, "^(%S+) (%d+)%s*$")
-        local scenario = if name then byName[name] else nil
+        local scenario = if name then scenarioNamed(name) else nil
         local seed = tonumber(seedText)
-        if name == nil or seedText == nil or scenario == nil or seed == nil then
-            fail(name or line, seedText or "?", `the worker cannot read "{line}"`)
+        if name == nil or scenario == nil or seed == nil then
+            local message = `the worker cannot read "{line}"`
+            fail({ kind = "runError", scenario = name or line, seed = seed or -1, message = message })
             return
         end
         local ok, outcome = pcall(runSeed, scenario, adapter, seed, options)
         if not ok then
-            fail(name, seedText, tostring(outcome))
+            fail(failureOfRun(name, seed, outcome))
             return
         end
         write(SweepFormat.OUTCOME_PREFIX .. encodeOutcome(outcome))

@@ -37,14 +37,14 @@ return table.freeze({
     }),
     -- Workers started when `--jobs` is not given: one per core, at most this many.
     MAX_JOBS = 8,
-    -- What one run may take in a worker, by default: real seconds and megabytes of Luau heap.
-    -- `--run-seconds` and `--run-mb` change them. The slowest run takes a few seconds and a few
-    -- hundred megabytes; a run that never comes to rest grows by gigabytes a minute.
-    RUN_SECONDS = 300,
-    RUN_MB = 1024,
     -- The sweep kills a worker whose run passed its time by this much more: the run's own guard
     -- did not stop it (a thread that never yields is out of its reach).
     KILL_GRACE_SECONDS = 30,
+    -- How often the sweep looks for a run that passed `killAfter`, in real seconds.
+    MONITOR_SECONDS = 0.25,
+    -- How long the sweep waits for a worker it is done with to exit and to close its error
+    -- output, in real seconds: a launcher in front of Lune may keep the output open after its end.
+    BURY_SECONDS = 5,
     -- The lines a worker answers with, on its standard output. Any other line is ignored.
     OUTCOME_PREFIX = "@outcome ",
     FAILED_PREFIX = "@failed ",

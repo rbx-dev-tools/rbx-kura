@@ -3,205 +3,249 @@
 -- soon as it answers, so a slow scenario does not hold the others back. The outcomes come back in
 -- the order they end; `summariseSeeds` puts them back in the order of the seeds.
 --
--- Nothing is dropped: a run the worker reports failed, a worker that dies or answers what cannot
--- be read, and a worker killed because its run overstayed its limit all become a `RunFailure` of
--- their seed, and the next seed goes to a fresh worker. A worker guards each of its runs itself
--- (time and heap, `runScenario`); the sweep kills it only when that guard could not act, a thread
--- that never yields, after `killAfter` seconds.
+-- Nothing is dropped, nor counted twice: every seed ends once, with an outcome or a `RunFailure`,
+-- and the next seed goes to a fresh worker after a failure. A worker guards each of its runs itself
+-- (time and heap, `runScenario`). When that guard could not act, a thread that never yields, the
+-- sweep fails the seed after `killAfter` seconds, kills the worker and starts a fresh one at once:
+-- it never waits for the output of a killed worker to end, which a launcher in front of Lune (a
+-- rokit shim) may keep open, and the reader still blocked on that output is left behind, ignored.
 local SweepFormat = require("./SweepFormat")
 local SweepTypes = require("./SweepTypes")
-local asTable = require("../fakes/asTable")
-local decodeOutcome = require("./decodeOutcome")
-local process = require("@lune/process")
-local serde = require("@lune/serde")
+local abandonWorker = require("./abandonWorker")
+local buryWorker = require("./buryWorker")
+local decodeAnswer = require("./decodeAnswer")
+local exhaustiveMatch = require("../../src/libraries/exhaustiveMatch")
+local readAnswer = require("./readAnswer")
+local startWorker = require("./startWorker")
 local task = require("@lune/task")
 
-export type Unit = { scenario: string, seed: number }
+type Unit = SweepTypes.Unit
+type Worker = SweepTypes.Worker
+type Slot = SweepTypes.Slot
+type RunFailure = SweepTypes.RunFailure
 
-export type Plan = {
-    -- The program and the arguments that start one worker.
-    program: string,
-    arguments: { string },
-    jobs: number,
-    -- Real seconds a run may take before the sweep kills its worker.
-    killAfter: number,
-    -- Told of every run that ended, in the order they end: for progress lines.
-    ended: (unit: Unit, outcome: SweepTypes.SeedOutcome?) -> (),
-}
-
-type Slot = {
-    child: process.ChildProcess?,
-    unit: Unit?,
-    since: number,
-    killed: string?,
-    -- The end of what the worker wrote on its error output, for the message of a failure.
-    errors: string,
-    buffer: string,
-}
-
--- The next line the worker wrote that starts with one of the answer prefixes, or nil once its
--- output has ended.
-local function readAnswer(slot: Slot, child: process.ChildProcess): string?
-    while true do
-        local cut = string.find(slot.buffer, "\n", 1, true)
-        if cut ~= nil then
-            local line = string.gsub(string.sub(slot.buffer, 1, cut - 1), "\r$", "")
-            slot.buffer = string.sub(slot.buffer, cut + 1)
-            if
-                string.sub(line, 1, #SweepFormat.OUTCOME_PREFIX) == SweepFormat.OUTCOME_PREFIX
-                or string.sub(line, 1, #SweepFormat.FAILED_PREFIX) == SweepFormat.FAILED_PREFIX
-            then
-                return line
-            end
-        else
-            local chunk = child.stdout:read(65536)
-            if chunk == nil or chunk == "" then
-                return nil
-            end
-            slot.buffer ..= chunk
-        end
+local function sweepInParallel(units: { Unit }, plan: SweepTypes.Plan): ({ SweepTypes.SeedOutcome }, { RunFailure })
+    -- Sets where a slot stands. A function, so the type of the state checks the table given.
+    local function moveTo(slot: Slot, state: SweepTypes.SlotState)
+        slot.state = state
     end
-end
 
-local function sweepInParallel(units: { Unit }, plan: Plan): ({ SweepTypes.SeedOutcome }, { SweepTypes.RunFailure })
     local outcomes: { SweepTypes.SeedOutcome } = {}
-    local failures: { SweepTypes.RunFailure } = {}
+    local failures: { RunFailure } = {}
+    local settled: { [Unit]: boolean } = {}
+    local endedProblem: string? = nil
     local nextUnit = 1
     local workers = math.max(1, math.min(plan.jobs, #units))
     local finished = 0
     local slots: { Slot } = {}
 
-    local function start(slot: Slot): process.ChildProcess
-        local child = process.create(plan.program, plan.arguments)
-        slot.child, slot.errors, slot.buffer = child, "", ""
-        -- Drained at all times: a worker blocked on a full error pipe would never answer.
-        task.spawn(function()
-            while true do
-                local chunk = child.stderr:read(65536)
-                if chunk == nil or chunk == "" then
-                    return
-                end
-                slot.errors = string.sub(slot.errors .. chunk, -2000)
-            end
-        end)
-        return child
-    end
-
-    local function fail(unit: Unit, message: string)
-        table.insert(failures, { scenario = unit.scenario, seed = unit.seed, message = message })
-        plan.ended(unit, nil)
-    end
-
-    -- Waits for the worker of the slot to end, and forgets it.
-    local function bury(slot: Slot, child: process.ChildProcess): string
-        local status = child:status()
-        slot.child = nil
-        local errors = if slot.errors ~= "" then `; it wrote: {slot.errors}` else ""
-        return `the worker ended with code {status.code}{errors}`
-    end
-
-    -- The worker of the slot, started if need be, or nil when it cannot start: the seed failed.
-    local function workerFor(slot: Slot, unit: Unit): process.ChildProcess?
-        if slot.child ~= nil then
-            return slot.child
+    -- Records how a seed ended, once whatever happens after, and tells the plan.
+    local function settle(unit: Unit, answer: SweepTypes.WorkerAnswer)
+        if settled[unit] then
+            return
         end
-        local ok, started = pcall(start, slot)
-        if ok then
-            return started
-        end
-        fail(unit, `cannot start a worker with "{plan.program}": {started}`)
-        return nil
-    end
-
-    local function decodeFailure(text: string): unknown
-        return serde.decode("json", text)
-    end
-
-    -- Hands one seed to the worker and records what comes back.
-    local function runUnit(slot: Slot, unit: Unit, child: process.ChildProcess)
-        slot.unit, slot.since, slot.killed = unit, os.clock(), nil
-        child.stdin:write(`{unit.scenario} {unit.seed}\n`)
-        local answer = readAnswer(slot, child)
-        if answer == nil then
-            local ended = bury(slot, child)
-            slot.unit = nil
-            fail(unit, slot.killed or ended)
-        elseif string.sub(answer, 1, #SweepFormat.OUTCOME_PREFIX) == SweepFormat.OUTCOME_PREFIX then
-            local ok, outcome = pcall(decodeOutcome, string.sub(answer, #SweepFormat.OUTCOME_PREFIX + 1))
-            if ok and outcome.scenario == unit.scenario and outcome.seed == unit.seed then
-                slot.unit = nil
-                table.insert(outcomes, outcome)
-                plan.ended(unit, outcome)
-            else
-                child:kill()
-                bury(slot, child)
-                slot.unit = nil
-                fail(unit, if ok then "the worker answered for another run" else `unreadable answer: {outcome}`)
-            end
+        settled[unit] = true
+        local outcome: SweepTypes.SeedOutcome? = nil
+        if answer.kind == "outcome" then
+            outcome = answer.outcome
+            table.insert(outcomes, answer.outcome)
+        elseif answer.kind == "failed" then
+            table.insert(failures, answer.failure)
         else
-            local ok, decoded = pcall(decodeFailure, string.sub(answer, #SweepFormat.FAILED_PREFIX + 1))
-            local fields = if ok then asTable(decoded) else nil
-            local message = if fields and type(fields.message) == "string" then fields.message else answer
-            local ended = bury(slot, child)
-            slot.unit = nil
-            fail(unit, `{message} ({ended})`)
+            exhaustiveMatch(answer.kind)
         end
+        xpcall(plan.ended, function(problem: unknown)
+            endedProblem = endedProblem or tostring(problem)
+        end, unit, outcome)
     end
 
-    -- Returns nothing, but says so: `pcall` then has a place for the error of a slot that broke.
-    local function work(slot: Slot): string?
-        while nextUnit <= #units do
+    local function fail(unit: Unit, failure: RunFailure)
+        settle(unit, { kind = "failed", failure = failure })
+    end
+
+    local listen: (slot: Slot, worker: Worker) -> ()
+
+    -- Gives the slot its next seed, starting a worker if it has none, or closes it when no seed is
+    -- left. A seed whose worker cannot be started or spoken to fails, and the next one is tried.
+    local function dispatch(slot: Slot)
+        while true do
+            local state = slot.state
+            if nextUnit > #units then
+                moveTo(slot, { kind = "done" })
+                finished += 1
+                if state.kind == "ready" then
+                    local closing = state.worker
+                    pcall(function()
+                        closing.child.stdin:close()
+                    end)
+                    if buryWorker(closing) == nil then
+                        abandonWorker(closing)
+                    end
+                end
+                return
+            end
             local unit = units[nextUnit]
             nextUnit += 1
-            local child = workerFor(slot, unit)
-            if child ~= nil then
-                runUnit(slot, unit, child)
+            local running: Worker
+            if state.kind == "ready" then
+                running = state.worker
+            else
+                local ok, started = pcall(startWorker, plan.program, plan.arguments)
+                if not ok then
+                    moveTo(slot, { kind = "idle" })
+                    fail(unit, {
+                        kind = "cannotStart",
+                        scenario = unit.scenario,
+                        seed = unit.seed,
+                        program = plan.program,
+                        problem = tostring(started),
+                    })
+                    continue
+                end
+                running = started
+                task.spawn(listen, slot, started)
             end
+            moveTo(slot, { kind = "running", worker = running, unit = unit, since = os.clock() })
+            local problem: string? = nil
+            xpcall(function()
+                running.child.stdin:write(`{unit.scenario} {unit.seed}\n`)
+            end, function(caught: unknown)
+                problem = tostring(caught)
+            end)
+            if problem == nil then
+                return
+            end
+            moveTo(slot, { kind = "idle" })
+            abandonWorker(running)
+            fail(unit, { kind = "lostWorker", scenario = unit.scenario, seed = unit.seed, problem = problem })
         end
-        local child = slot.child
-        if child ~= nil then
-            child.stdin:close()
-            bury(slot, child)
+    end
+
+    -- `dispatch`; a slot that breaks in the sweep's own hands is closed, and its seed failed.
+    local function advance(slot: Slot)
+        local problem: string? = nil
+        xpcall(dispatch, function(caught: unknown)
+            problem = tostring(caught)
+        end, slot)
+        if problem == nil then
+            return
         end
-        return nil
+        local state = slot.state
+        if state.kind == "running" then
+            abandonWorker(state.worker)
+            local unit = state.unit
+            fail(unit, { kind = "lostWorker", scenario = unit.scenario, seed = unit.seed, problem = problem })
+        elseif state.kind == "ready" then
+            abandonWorker(state.worker)
+        end
+        if state.kind ~= "done" then
+            moveTo(slot, { kind = "done" })
+            finished += 1
+        end
+    end
+
+    -- Ends the seed a worker held with a failure, kills the worker and moves the slot on.
+    local function drop(slot: Slot, worker: Worker, unit: Unit, failure: RunFailure)
+        moveTo(slot, { kind = "idle" })
+        abandonWorker(worker)
+        fail(unit, failure)
+        advance(slot)
+    end
+
+    -- Reads the answers of one worker for as long as it holds its slot. Once the slot has moved on
+    -- (its worker was killed, or closed), whatever the read returns is ignored.
+    function listen(slot: Slot, worker: Worker)
+        while true do
+            local read, line = pcall(readAnswer, worker)
+            local state = slot.state
+            if state.kind ~= "running" or state.worker ~= worker then
+                return
+            end
+            local unit, scenario, seed = state.unit, state.unit.scenario, state.unit.seed
+            if not read then
+                return drop(
+                    slot,
+                    worker,
+                    unit,
+                    { kind = "lostWorker", scenario = scenario, seed = seed, problem = tostring(line) }
+                )
+            elseif line == nil then
+                moveTo(slot, { kind = "idle" })
+                local code = buryWorker(worker)
+                fail(unit, { kind = "died", scenario = scenario, seed = seed, code = code, errors = worker.errors })
+                return advance(slot)
+            end
+            local decoded, answer = pcall(decodeAnswer, line)
+            if not decoded then
+                return drop(slot, worker, unit, {
+                    kind = "unreadable",
+                    scenario = scenario,
+                    seed = seed,
+                    line = string.sub(line, 1, 200),
+                    problem = tostring(answer),
+                })
+            end
+            local answeredScenario, answeredSeed = "", -1
+            if answer.kind == "outcome" then
+                answeredScenario, answeredSeed = answer.outcome.scenario, answer.outcome.seed
+            elseif answer.kind == "failed" then
+                answeredScenario, answeredSeed = answer.failure.scenario, answer.failure.seed
+            else
+                exhaustiveMatch(answer.kind)
+            end
+            if answeredScenario ~= scenario or answeredSeed ~= seed then
+                return drop(slot, worker, unit, {
+                    kind = "wrongRun",
+                    scenario = scenario,
+                    seed = seed,
+                    answeredScenario = answeredScenario,
+                    answeredSeed = answeredSeed,
+                })
+            end
+            if answer.kind == "failed" then
+                -- A worker ends after a failure: the next seed goes to a fresh one.
+                moveTo(slot, { kind = "idle" })
+                if buryWorker(worker) == nil then
+                    abandonWorker(worker)
+                end
+                settle(unit, answer)
+                return advance(slot)
+            end
+            moveTo(slot, { kind = "ready", worker = worker })
+            settle(unit, answer)
+            -- The worker keeps its slot with its next seed, or the slot closes and the next read
+            -- ends.
+            advance(slot)
+        end
     end
 
     for _ = 1, workers do
-        local slot: Slot = { since = 0, errors = "", buffer = "" }
+        local slot: Slot = { state = { kind = "idle" } }
         table.insert(slots, slot)
-        task.spawn(function()
-            -- Whatever breaks in the hands of one slot is the failure of the seed it held, never
-            -- a sweep that waits for ever.
-            local ok, problem = pcall(work, slot)
-            if not ok then
-                local child, unit = slot.child, slot.unit
-                if child ~= nil then
-                    child:kill()
-                    slot.child = nil
-                end
-                if unit ~= nil then
-                    slot.unit = nil
-                    fail(unit, `the sweep lost its worker: {problem}`)
-                end
-            end
-            finished += 1
-        end)
+        task.spawn(advance, slot)
     end
     while finished < workers do
-        task.wait(0.5)
+        task.wait(SweepFormat.MONITOR_SECONDS)
         for _, slot in slots do
-            local child, unit = slot.child, slot.unit
-            local elapsed = os.clock() - slot.since
-            if child ~= nil and unit ~= nil and slot.killed == nil and elapsed > plan.killAfter then
-                slot.killed = `killed by the sweep after {math.floor(elapsed)} s of real time: its run passed its `
-                    .. "limit and its own guard did not stop it"
-                child:kill()
+            local state = slot.state
+            if state.kind == "running" and os.clock() - state.since > plan.killAfter then
+                local unit = state.unit
+                local elapsed = os.clock() - state.since
+                moveTo(slot, { kind = "idle" })
+                abandonWorker(state.worker)
+                fail(unit, { kind = "killed", scenario = unit.scenario, seed = unit.seed, afterSeconds = elapsed })
+                task.spawn(advance, slot)
             end
         end
     end
-    -- Seeds no slot took, if every slot broke down: failed too, never silently left out.
-    for index = nextUnit, #units do
-        fail(units[index], "never run: every worker of the sweep broke down")
+    -- Seeds no slot took, when every slot broke down: failed too, never silently left out.
+    for _, unit in units do
+        if not settled[unit] then
+            fail(unit, { kind = "neverRun", scenario = unit.scenario, seed = unit.seed })
+        end
+    end
+    if endedProblem ~= nil then
+        error(`the progress callback of the sweep failed: {endedProblem}`, 0)
     end
     return outcomes, failures
 end

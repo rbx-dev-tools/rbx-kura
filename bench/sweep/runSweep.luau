@@ -2,7 +2,6 @@
 -- (`jobs` 1) or split over worker processes. Both give the same summaries, byte for byte once
 -- formatted: the workers run the same `runSeed`, and `summariseSeeds` folds the outcomes in the
 -- order of the seeds whoever ran them. Progress goes to `say`, one line per scenario done.
-local AdapterTypes = require("../adapters/AdapterTypes")
 local ScenarioTypes = require("../scenarios/ScenarioTypes")
 local SweepTypes = require("./SweepTypes")
 local missingCapability = require("../scenarios/missingCapability")
@@ -10,22 +9,7 @@ local summariseSeeds = require("./summariseSeeds")
 local sweepInParallel = require("./sweepInParallel")
 local sweepScenario = require("./sweepScenario")
 
-export type Request = {
-    adapterName: string,
-    adapter: AdapterTypes.Adapter,
-    scenarios: { ScenarioTypes.Scenario },
-    seeds: number,
-    cacheOff: boolean,
-    limits: ScenarioTypes.RunLimits,
-    jobs: number,
-    -- The program that runs a worker: Lune.
-    lune: string,
-    -- Real seconds after which the sweep kills a worker that is still in the same run.
-    killAfter: number,
-    say: (line: string) -> (),
-}
-
-local function runSweep(request: Request): ({ SweepTypes.ScenarioSummary }, { SweepTypes.RunFailure })
+local function runSweep(request: SweepTypes.Request): ({ SweepTypes.ScenarioSummary }, { SweepTypes.RunFailure })
     local summaries: { SweepTypes.ScenarioSummary } = {}
     local failures: { SweepTypes.RunFailure } = {}
     local options: ScenarioTypes.RunOptions = { cacheOff = request.cacheOff, limits = request.limits }
@@ -41,7 +25,7 @@ local function runSweep(request: Request): ({ SweepTypes.ScenarioSummary }, { Sw
         return summaries, failures
     end
 
-    local units: { sweepInParallel.Unit } = {}
+    local units: { SweepTypes.Unit } = {}
     local left: { [string]: number } = {}
     local hostSeconds: { [string]: number } = {}
     for _, scenario in request.scenarios do
@@ -64,7 +48,7 @@ local function runSweep(request: Request): ({ SweepTypes.ScenarioSummary }, { Sw
         arguments = arguments,
         jobs = request.jobs,
         killAfter = request.killAfter,
-        ended = function(unit: sweepInParallel.Unit, outcome: SweepTypes.SeedOutcome?)
+        ended = function(unit: SweepTypes.Unit, outcome: SweepTypes.SeedOutcome?)
             left[unit.scenario] -= 1
             hostSeconds[unit.scenario] += if outcome then outcome.hostSeconds else 0
             if left[unit.scenario] == 0 then
