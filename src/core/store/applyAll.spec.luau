@@ -40,8 +40,10 @@ return function(spec: SpecTypes.Spec)
             return data.items
         end
         local none: Bag = { items = {} }
-        local bag = game.playerData.slice({ key = "bag", default = none, uniques = held })
-        local bank = game.playerData.slice({ key = "bank", default = none, uniques = held })
+        local bag = game.playerData.slice({ key = "bag", default = none })
+        bag.uniques(held)
+        local bank = game.playerData.slice({ key = "bank", default = none })
+        bank.uniques(held)
         local function put(data: Bag, id: string): (Bag?, boolean)
             if data.items[id] then
                 return nil, false
@@ -58,9 +60,9 @@ return function(spec: SpecTypes.Spec)
             items[id] = nil
             return { items = items }, true
         end
-        local putInBag = game.playerData.operation({ name = "Bag.put", slice = bag, run = put })
-        local takeFromBag = game.playerData.operation({ name = "Bag.take", slice = bag, run = take })
-        local putInBank = game.playerData.operation({ name = "Bank.put", slice = bank, run = put })
+        local putInBag = bag.operation({ name = "Bag.put", run = put })
+        local takeFromBag = bag.operation({ name = "Bag.take", run = take })
+        local putInBank = bank.operation({ name = "Bank.put", run = put })
         local playerData = game.playerData
         playerData.loadAsync(USER_ID)
         playerData.apply(USER_ID, putInBag, "sword-1")
@@ -105,9 +107,8 @@ return function(spec: SpecTypes.Spec)
         local function priceOf(amount: number): number
             return checkAmount(amount) * 2
         end
-        local double = game.playerData.operation({
+        local double = game.coins.operation({
             name = "Coins.double",
-            slice = game.coins,
             run = function(data: { balance: number }, amount: number): ({ balance: number }?, number)
                 local price = priceOf(amount)
                 return { balance = data.balance + price }, price

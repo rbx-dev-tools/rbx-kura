@@ -66,12 +66,10 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         default = true,
         studio = true,
         validate = true,
-        totals = true,
-        uniques = true,
         migrations = true,
         codec = true,
     },
-    operation = { name = true, slice = true, run = true, category = true, once = true },
+    operation = { name = true, run = true, category = true, once = true },
 }
 for _, fields in FIELDS do
     table.freeze(fields)

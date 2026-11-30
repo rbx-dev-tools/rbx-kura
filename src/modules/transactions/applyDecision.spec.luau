@@ -76,9 +76,9 @@ return function(spec: SpecTypes.Spec)
         local bench = createTransactionBench()
         local trading = false
         local answers: { string } = {}
-        bench.playerData.changed(bench.coins, function(id: PlayerDataTypes.Id, _: Coins, _: Coins, operation: string?)
+        bench.coins.changed(function(id: PlayerDataTypes.Id, _: Coins, _: Coins, operation: string?)
             if trading and operation ~= nil then
-                local bonus = bench.playerData.update(id, bench.coins, function(data: Coins): Coins?
+                local bonus = bench.coins.update(id, function(data: Coins): Coins?
                     return { balance = data.balance + 1000 }
                 end)
                 table.insert(answers, if bonus.ok then "ok" else bonus.reason)
@@ -102,7 +102,7 @@ return function(spec: SpecTypes.Spec)
         -- whether the transaction was still pending, how many outcomes were recorded.
         local keys: { { coins: unknown, pending: boolean, outcomes: number } } = {}
         local resolving: TransactionTypes.Hold? = nil
-        bench.playerData.changed(bench.coins, function(id: PlayerDataTypes.Id, _: Coins, _: Coins, _: string?)
+        bench.coins.changed(function(id: PlayerDataTypes.Id, _: Coins, _: Coins, _: string?)
             if not trading or id ~= SELLER then
                 return
             end
@@ -137,7 +137,7 @@ return function(spec: SpecTypes.Spec)
         local trading = false
         local answers: { boolean } = {}
         local payer: PlayerDataTypes.Session? = nil
-        bench.playerData.changed(bench.coins, function(id: PlayerDataTypes.Id, _: Coins, _: Coins, _: string?)
+        bench.coins.changed(function(id: PlayerDataTypes.Id, _: Coins, _: Coins, _: string?)
             local hold = if payer ~= nil then bench.state.holds[payer.sessionId] else nil
             if trading and id == SELLER and hold ~= nil then
                 table.insert(answers, resolveInMemory(bench.state, hold, "committed"))
@@ -163,7 +163,7 @@ return function(spec: SpecTypes.Spec)
             end
             return { balance = data.balance + amount }, data.balance + amount
         end
-        local receive = bench.playerData.operation({ name = "Coins.receive", slice = bench.coins, run = fragile })
+        local receive = bench.coins.operation({ name = "Coins.receive", run = fragile })
         local payer = bench.load(SELLER)
         bench.load(BUYER)
         bench.host.apply(payer, "Coins.earn", 50, nil, "game")

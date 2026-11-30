@@ -16,25 +16,18 @@ local EMPTY: Coins = { balance = 0 }
 
 local function coinsGame(services: ServiceTypes.Services, debug: boolean)
     local playerData = createPlayerData(services, { game = "spec", dataVersion = 1, debug = debug })
-    local coins = playerData.slice({
-        key = "coins",
-        default = EMPTY,
-        totals = {
-            coins = function(data: Coins): number
-                return data.balance
-            end,
-        },
-    })
-    local earn = playerData.operation({
+    local coins = playerData.slice({ key = "coins", default = EMPTY })
+    coins.total("coins", function(data: Coins): number
+        return data.balance
+    end)
+    local earn = coins.operation({
         name = "Coins.earn",
-        slice = coins,
         run = function(data: Coins, amount: number): (Coins?, number)
             return { balance = data.balance + amount }, amount
         end,
     })
-    local spend = playerData.operation({
+    local spend = coins.operation({
         name = "Coins.spend",
-        slice = coins,
         run = function(data: Coins, amount: number): (Coins?, number)
             if data.balance < amount then
                 return nil, data.balance

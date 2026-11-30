@@ -22,7 +22,7 @@ return function(spec: SpecTypes.Spec)
 
         local earned = game.playerData.apply(USER, game.earn, 5)
         expect.equal(if earned.ok then "ok" else earned.reason, "Limited")
-        local updated = game.playerData.update(USER, game.coins, function(data: Coins): Coins?
+        local updated = game.coins.update(USER, function(data: Coins): Coins?
             return { balance = data.balance + 1 }
         end)
         expect.equal(if updated.ok then "ok" else updated.reason, "Limited")

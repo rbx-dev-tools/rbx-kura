@@ -46,13 +46,13 @@ local function stage(): Stage
     playerData.slice({ key = "unfed", default = empty })
     local collected = { coins = 0, notes = 0 }
     local held = 7
-    playerData.beforeSave(game.coins, function(_: PlayerDataTypes.Id, data: Coins): Coins?
+    game.coins.beforeSave(function(_: PlayerDataTypes.Id, data: Coins): Coins?
         collected.coins += 1
         local flushed = held
         held = 0
         return { balance = data.balance + flushed }
     end)
-    playerData.beforeSave(notes, function(_: PlayerDataTypes.Id, _: Notes): Notes?
+    notes.beforeSave(function(_: PlayerDataTypes.Id, _: Notes): Notes?
         collected.notes += 1
         return { text = `collected {collected.notes}` }
     end)
@@ -156,7 +156,7 @@ return function(spec: SpecTypes.Spec)
         local function broken(): Coins?
             error("boom", 0)
         end
-        made.game.playerData.beforeSave(made.game.coins, function(_: PlayerDataTypes.Id, _: Coins): Coins?
+        made.game.coins.beforeSave(function(_: PlayerDataTypes.Id, _: Coins): Coins?
             return broken()
         end)
         expect.equal(made.game.playerData.saveAsync(USER), "Saved")

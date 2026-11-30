@@ -56,7 +56,7 @@ local function startServer(services: ServiceTypes.Services, mode: ControlTypes.M
 end
 
 local function setVolume(server: Server, volume: number)
-    local result = server.playerData.update(USER, server.settings, function(data: Settings): Settings?
+    local result = server.settings.update(USER, function(data: Settings): Settings?
         return { music = data.music, volume = volume }
     end)
     assert(result.ok, "the update was refused")
@@ -73,7 +73,7 @@ local function storedVolume(world: TestingTypes.MemoryWorld, server: Server): nu
 end
 
 local function setJump(server: Server, jump: string)
-    local result = server.playerData.update(USER, server.keybinds, function(_: Keybinds): Keybinds?
+    local result = server.keybinds.update(USER, function(_: Keybinds): Keybinds?
         return { jump = jump }
     end)
     assert(result.ok, "the update was refused")

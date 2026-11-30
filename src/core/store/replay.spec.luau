@@ -29,9 +29,8 @@ return function(spec: SpecTypes.Spec)
         local playerData = started.playerData
         local slice = playerData.slice({ key = "wallet", default = EMPTY })
         local bonus = 1
-        local earn = playerData.operation({
+        local earn = slice.operation({
             name = "Wallet.earn",
-            slice = slice,
             run = function(data: Wallet, amount: number): (Wallet?, nil)
                 return { balance = data.balance + amount * bonus, note = data.note }, nil
             end,
@@ -55,9 +54,8 @@ return function(spec: SpecTypes.Spec)
         local started = startInstance("test", nil)
         local playerData = started.playerData
         local slice = playerData.slice({ key = "wallet", default = EMPTY })
-        local sign = playerData.operation({
+        local sign = slice.operation({
             name = "Wallet.sign",
-            slice = slice,
             run = function(data: Wallet, bytes: buffer): (Wallet?, nil)
                 return { balance = data.balance, note = buffer.tostring(bytes) }, nil
             end,
@@ -77,7 +75,7 @@ return function(spec: SpecTypes.Spec)
         -- The game counts kills itself, and copies its counter into the slice now and then.
         local kills = 3
         playerData.loadAsync(USER)
-        expect.truthy(playerData.update(USER, slice, function(data: Wallet): Wallet?
+        expect.truthy(slice.update(USER, function(data: Wallet): Wallet?
             return { balance = kills, note = data.note }
         end).ok)
         kills += 1
@@ -89,16 +87,15 @@ return function(spec: SpecTypes.Spec)
         local started = startInstance("test", nil)
         local playerData = started.playerData
         local slice = playerData.slice({ key = "wallet", default = EMPTY })
-        local earn = playerData.operation({
+        local earn = slice.operation({
             name = "Wallet.earn",
-            slice = slice,
             run = function(data: Wallet, amount: number): (Wallet?, nil)
                 data.balance += amount
                 return data, nil
             end,
         })
         local outside = "from outside"
-        playerData.beforeSave(slice, function(_: number | string, data: Wallet): Wallet?
+        slice.beforeSave(function(_: number | string, data: Wallet): Wallet?
             return { balance = data.balance, note = outside }
         end)
         playerData.loadAsync(USER)
@@ -117,9 +114,8 @@ return function(spec: SpecTypes.Spec)
         local started = startInstance("test", nil)
         local playerData = started.playerData
         local slice = playerData.slice({ key = "wallet", default = EMPTY })
-        local earn = playerData.operation({
+        local earn = slice.operation({
             name = "Wallet.earn",
-            slice = slice,
             run = function(data: Wallet, amount: number): (Wallet?, nil)
                 return { balance = data.balance + amount, note = data.note }, nil
             end,

@@ -56,7 +56,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local playerData, slice = instance(world, true, nil)
         expect.truthy(playerData.loadAsync(USER_ID).ok)
-        local result = playerData.update(USER_ID, slice, deeper)
+        local result = slice.update(USER_ID, deeper)
         expect.equal(result.ok, false)
         if not result.ok then
             expect.equal(result.reason, "Invalid")
@@ -69,7 +69,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local playerData, slice = instance(world, true, false)
         expect.truthy(playerData.loadAsync(USER_ID).ok)
-        expect.equal(playerData.update(USER_ID, slice, deeper).ok, false)
+        expect.equal(slice.update(USER_ID, deeper).ok, false)
         local warned = false
         for _, message in world.warnings do
             warned = warned
@@ -83,7 +83,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local playerData, slice = instance(world, false, nil)
         expect.truthy(playerData.loadAsync(USER_ID).ok)
-        expect.equal(playerData.update(USER_ID, slice, deeper).ok, true)
+        expect.equal(slice.update(USER_ID, deeper).ok, true)
         expect.equal(playerData.saveAsync(USER_ID), "Failed")
         local warned = false
         for _, message in world.warnings do
@@ -96,6 +96,6 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local playerData, slice = instance(world, false, true)
         expect.truthy(playerData.loadAsync(USER_ID).ok)
-        expect.equal(playerData.update(USER_ID, slice, deeper).ok, false)
+        expect.equal(slice.update(USER_ID, deeper).ok, false)
     end)
 end

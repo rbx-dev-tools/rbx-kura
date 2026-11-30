@@ -198,7 +198,7 @@ local function createStage(
     end
 
     local function add(id: Id, coins: number, visit: string?): boolean
-        local result = playerData.update(id, progress, function(data: CoreRunTypes.Progress): CoreRunTypes.Progress?
+        local result = progress.update(id, function(data: CoreRunTypes.Progress): CoreRunTypes.Progress?
             local visits = table.clone(data.visits)
             if visit ~= nil then
                 table.insert(visits, visit)

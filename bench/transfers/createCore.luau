@@ -65,12 +65,15 @@ local function createCore(
         counters = counters,
         warnings = warnings,
         slice = function(definition: TransferTypes.SliceDefinition)
-            slices[definition.key] = playerData.slice({
-                key = definition.key,
-                default = definition.default,
-                totals = definition.totals,
-                uniques = definition.uniques,
-            })
+            local handle = playerData.slice({ key = definition.key, default = definition.default })
+            local totals: { [string]: (data: unknown) -> number } = definition.totals or {}
+            for name, measure in totals do
+                handle.total(name, measure)
+            end
+            if definition.uniques ~= nil then
+                handle.uniques(definition.uniques)
+            end
+            slices[definition.key] = handle
         end,
         operation = function(
             definition: TransferTypes.OperationDefinition
@@ -79,7 +82,7 @@ local function createCore(
             if slice == nil then
                 error(`the operation "{definition.name}" names a slice that is not declared`, 0)
             end
-            return playerData.operation({ name = definition.name, slice = slice, run = definition.run })
+            return slice.operation({ name = definition.name, run = definition.run })
         end,
         load = function(id: Id): Session?
             local started = services.clocks.clock()
@@ -94,7 +97,7 @@ local function createCore(
             if handle == nil then
                 error(`the collector names the slice "{slice}", which is not declared`, 0)
             end
-            playerData.beforeSave(handle, collect)
+            handle.beforeSave(collect)
         end,
         loadQuiet = function(id: Id): (Session?, string?)
             local result = playerData.loadAsync(id, nil, "quiet")

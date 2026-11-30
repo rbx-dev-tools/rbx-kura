@@ -104,7 +104,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(s.playerData.loadAsync(AUTHOR).ok)
         local written = entryOf(s, "darn this sign")
         expect.equal(
-            s.playerData.update(AUTHOR, sign, function(): PlayerTextTypes.Entry?
+            sign.update(AUTHOR, function(): PlayerTextTypes.Entry?
                 return written
             end).ok,
             true

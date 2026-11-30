@@ -92,7 +92,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             freezeValues = freezeValues,
         })
         local gameSlice = declareCoreSlice(playerData, options.build)
-        local operations = declareCoreOperations(playerData, gameSlice)
+        local operations = declareCoreOperations(gameSlice)
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The hooks of the last load of each player, and the loads the game asked for that are
@@ -124,7 +124,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         end
 
         -- The core never changes a value it handed out, so the value itself is the snapshot.
-        playerData.beforeSave(gameSlice, function(id: PlayerDataTypes.Id, data: GameTypes.GameData): GameTypes.GameData?
+        gameSlice.beforeSave(function(id: PlayerDataTypes.Id, data: GameTypes.GameData): GameTypes.GameData?
             local held = heldOf(id)
             if held ~= nil then
                 held.collected = data
@@ -132,7 +132,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             end
             return nil
         end)
-        playerData.changed(gameSlice, function(id: PlayerDataTypes.Id)
+        gameSlice.changed(function(id: PlayerDataTypes.Id)
             local held = heldOf(id)
             if held ~= nil then
                 held.changes += 1

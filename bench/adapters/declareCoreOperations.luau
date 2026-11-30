@@ -9,15 +9,11 @@ local readGameData = require("../game/readGameData")
 
 type CoreOperations = CoreAdapterTypes.CoreOperations
 
-local function declareCoreOperations(
-    playerData: PlayerDataTypes.PlayerData,
-    slice: PlayerDataTypes.Slice<GameTypes.GameData>
-): CoreOperations
+local function declareCoreOperations(slice: PlayerDataTypes.Slice<GameTypes.GameData>): CoreOperations
     local declared: CoreOperations = {}
     for name, operation in gameOperations do
-        declared[name] = playerData.operation({
+        declared[name] = slice.operation({
             name = name,
-            slice = slice,
             run = function(data: GameTypes.GameData, args: GameTypes.OperationArgs): (GameTypes.GameData?, boolean)
                 -- The reader builds every table anew: a copy no other value shares.
                 local copy = readGameData(data)

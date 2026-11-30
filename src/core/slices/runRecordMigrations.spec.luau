@@ -7,6 +7,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
 local declareRecordMigration = require("./declareRecordMigration")
 local declareSlice = require("./declareSlice")
+local declareTotal = require("./declareTotal")
 local prepareLoad = require("./prepareLoad")
 
 type Slices = { [string]: unknown }
@@ -84,7 +85,7 @@ local function splitting(drop: boolean, raise: boolean, loses: boolean): SliceTy
         return if list then #list else 0
     end
     for _, key in { "weapons", "armor" } do
-        declareSlice(slices, { key = key, default = {}, totals = { items = countItems } })
+        declareTotal(declareSlice(slices, { key = key, default = {} }), "items", countItems, false)
     end
     local definition: PlayerDataTypes.RecordMigration = {
         name = "split-inventory",
@@ -245,15 +246,9 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a declaration that cannot work raises", function(expect)
         local slices: SliceTypes.Registry = { slices = {}, order = {} }
-        declareSlice(slices, {
-            key = "a",
-            default = 0,
-            totals = {
-                a = function(value: unknown): number
-                    return if type(value) == "number" then value else 0
-                end,
-            },
-        })
+        declareTotal(declareSlice(slices, { key = "a", default = 0 }), "a", function(value: unknown): number
+            return if type(value) == "number" then value else 0
+        end, false)
         declareSlice(slices, {
             key = "b",
             default = 0,

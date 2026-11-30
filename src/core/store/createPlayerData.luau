@@ -3,25 +3,23 @@
 -- has state at require time. The core names no Roblox global: everything comes in as a port.
 --
 -- The registries keep declarations with their types erased, so one table holds the slices of
--- every feature. The functions below give each call its types back from the handle it is given:
--- `Slice<T>` and `Operation<A, R>`. Every cast in this file is that one step, in one direction or
--- the other, and each value that comes back was checked at run time against the declaration its
--- handle came from.
+-- every feature. A slice comes back as its typed handle (`createSliceHandle`), which carries the
+-- calls that take a function of its data; the calls below give each value its type back from the
+-- handle they are given. Every cast in this file is that one step, and each value that comes back
+-- was checked at run time against the declaration its handle came from.
 local ControlTypes = require("../control/ControlTypes")
-local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
-local StoreTypes = require("./StoreTypes")
-local addToList = require("../../libraries/addToList")
 local applyAll = require("./applyAll")
+local asTable = require("../../libraries/asTable")
 local callerSite = require("../../libraries/callerSite")
 local checkNames = require("../control/checkNames")
 local closeSessions = require("../session/closeSessions")
 local createHost = require("./createHost")
 local createSignals = require("./createSignals")
-local declareOperation = require("../operations/declareOperation")
+local createSliceHandle = require("./createSliceHandle")
 local declareRecordMigration = require("../slices/declareRecordMigration")
 local declareSlice = require("../slices/declareSlice")
 local exitRefusal = require("../session/exitRefusal")
@@ -34,12 +32,13 @@ local resolveContext = require("../naming/resolveContext")
 local resolveOptions = require("../control/resolveOptions")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
-local update = require("./update")
 
 type Id = PlayerDataTypes.Id
 type Slice<T> = PlayerDataTypes.Slice<T>
 type Operation<A, R> = PlayerDataTypes.Operation<A, R>
 type Result<R> = PlayerDataTypes.Result<R>
+
+local WEAK_KEYS = table.freeze({ __mode = "k" })
 
 local function createPlayerData(
     services: ServiceTypes.Services,
@@ -91,13 +90,11 @@ local function createPlayerData(
         origins = {},
         raise = services.report.fail,
     }
+    -- Weak keys: the thread of a grant stopped where it yielded is forgotten with it.
+    setmetatable(context.origins, WEAK_KEYS)
     services.server.bindToClose(function()
         closeSessions(context)
     end)
-
-    -- The declarations of the slices as the game gave them: an operation's settings are resolved
-    -- over its slice's (design 18.1).
-    local sliceDefinitions: { [string]: unknown } = {}
 
     local function keyOf(handle: { key: string }): string
         if context.slices.slices[handle.key] == nil then
@@ -108,10 +105,12 @@ local function createPlayerData(
 
     local function slice<T>(definition: PlayerDataTypes.SliceDefinition<T>): Slice<T>
         local label = `the slice "{tostring(definition.key)}"`
-        checkNames("slice", definition, label)
-        if context.mode == "unlocked" and (definition.totals ~= nil or definition.uniques ~= nil) then
-            error(`{label} declares value (totals or uniques): an unlocked instance holds none (C3)`, 0)
+        local fields = asTable(definition)
+        if fields ~= nil and (fields.totals ~= nil or fields.uniques ~= nil) then
+            -- Luau lets the extra field through a table literal: the value exits would be lost.
+            error(`{label} declares totals or uniques in its definition: declare them on its handle (A16)`, 0)
         end
+        checkNames("slice", definition, label)
         for _, plugin in context.plugins do
             if table.find(plugin.zones, definition.key) ~= nil then
                 error(
@@ -132,35 +131,18 @@ local function createPlayerData(
         erased.validateEveryWrite = own.validateEveryWrite
         erased.site = callerSite()
         local entry = declareSlice(context.slices, erased)
-        sliceDefinitions[entry.key] = definition
-        local handle: Slice<T> = { key = entry.key, default = definition.default }
-        return handle
-    end
-
-    local function operation<T, A, R>(definition: PlayerDataTypes.OperationDefinition<T, A, R>): Operation<A, R>
-        checkNames("operation", definition, `the operation "{tostring(definition.name)}"`)
-        local sliceKey = keyOf(definition.slice)
-        local own = resolveOptions(
-            config,
-            sliceDefinitions[sliceKey],
-            definition,
-            environment,
-            warnedOptions,
-            services.report.warn
-        )
-        local erased: OperationTypes.Definition = {
-            name = definition.name,
-            slice = sliceKey,
-            writes = own.writes,
-            -- T, A and R are erased for the registry.
-            run = (definition.run :: unknown) :: OperationTypes.Run,
-            category = definition.category,
-            once = (definition.once :: unknown) :: OperationTypes.Once?,
-            site = callerSite(),
-        }
-        local entry = declareOperation(context.operations, context.slices, erased)
-        local handle: Operation<A, R> = { name = entry.name, slice = entry.slice }
-        return handle
+        -- The writing mode of an operation is resolved over its slice's (design 18.1).
+        local function writesOf(operationDefinition: unknown): ControlTypes.Writes
+            return resolveOptions(
+                config,
+                definition,
+                operationDefinition,
+                environment,
+                warnedOptions,
+                services.report.warn
+            ).writes
+        end
+        return createSliceHandle(context, entry, definition.default, writesOf)
     end
 
     local function recordMigration(definition: PlayerDataTypes.RecordMigration)
@@ -174,16 +156,6 @@ local function createPlayerData(
         end
         -- The value of this slice passed the declaration the handle came from: it is a T.
         return (session.data[keyOf(handle)] :: unknown) :: T?
-    end
-
-    local function updateSlice<T>(id: Id, handle: Slice<T>, edit: (data: T) -> T?): Result<T>
-        -- `edit` is given the value of its own slice, which is a T.
-        local outcome = update(context, id, keyOf(handle), (edit :: unknown) :: StoreTypes.Edit)
-        if outcome.ok then
-            -- What `edit` returned, checked against the slice.
-            return { ok = true, value = (outcome.value :: unknown) :: T }
-        end
-        return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
     end
 
     local function apply<A, R>(id: Id, handle: Operation<A, R>, args: A): Result<R>
@@ -205,21 +177,6 @@ local function createPlayerData(
             return { ok = true, value = results }
         end
         return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
-    end
-
-    local function changed<T>(
-        handle: Slice<T>,
-        listener: (id: Id, new: T, old: T, operation: string?) -> ()
-    ): PlayerDataTypes.Cleanup
-        -- The listener is given values of its own slice, which are T.
-        local erased: SessionTypes.Listener = (listener :: unknown) :: SessionTypes.Listener
-        return addToList(context.listeners, keyOf(handle), erased)
-    end
-
-    local function beforeSave<T>(handle: Slice<T>, collect: (id: Id, data: T) -> T?): PlayerDataTypes.Cleanup
-        -- The collector is given the value of its own slice, which is a T.
-        local erased: SessionTypes.Collector = (collect :: unknown) :: SessionTypes.Collector
-        return addToList(context.collectors, keyOf(handle), erased)
     end
 
     local function saveAsync(id: Id): PlayerDataTypes.SaveOutcome
@@ -258,10 +215,8 @@ local function createPlayerData(
 
     return {
         slice = slice,
-        operation = operation,
         recordMigration = recordMigration,
         read = read,
-        update = updateSlice,
         apply = apply,
         step = step,
         applyAll = applySteps,
@@ -282,8 +237,6 @@ local function createPlayerData(
         observe = function(bind: (id: Id) -> PlayerDataTypes.Cleanup?): PlayerDataTypes.Cleanup
             return observe(context, bind)
         end,
-        changed = changed,
-        beforeSave = beforeSave,
         allow = function(hook: PlayerDataTypes.AllowHook): PlayerDataTypes.Cleanup
             table.insert(context.allowHooks, hook)
             return function()

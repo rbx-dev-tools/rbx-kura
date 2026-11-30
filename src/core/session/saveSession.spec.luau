@@ -62,7 +62,7 @@ return function(spec: SpecTypes.Spec)
             table.insert(outcomes, outcome)
         end)
         expect.truthy(playerData.loadAsync(USER_ID).ok)
-        playerData.update(USER_ID, position, function(_: Point): Point?
+        position.update(USER_ID, function(_: Point): Point?
             return { x = 3, y = -4 }
         end)
         expect.equal(playerData.saveAsync(USER_ID), "Saved")
@@ -82,7 +82,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(checks, checked, "no slice was checked again")
 
         -- A change is encoded once, by the next write, and then reused in turn.
-        playerData.update(USER_ID, position, function(point: Point): Point?
+        position.update(USER_ID, function(point: Point): Point?
             return { x = point.x + 1, y = point.y }
         end)
         world.advance(22)
@@ -113,7 +113,7 @@ return function(spec: SpecTypes.Spec)
             },
         })
         expect.truthy(playerData.loadAsync(USER_ID).ok)
-        playerData.update(USER_ID, level, function(_): { reached: number }?
+        level.update(USER_ID, function(_): { reached: number }?
             return { reached = 2 }
         end)
         local before = encodes

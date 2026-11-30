@@ -45,17 +45,23 @@ local function yieldingSlice(armed: { on: boolean, part: string }): PlayerDataTy
                 return stored :: Wallet -- the stored form of this codec is the value itself
             end,
         },
-        totals = {
-            coins = function(data: Wallet): number
-                pause("totals")
-                return data.balance
-            end,
-        },
-        uniques = function(_: Wallet): { [string]: boolean }
-            pause("uniques")
-            return {}
-        end,
     }
+end
+
+-- The total and the unique list of that slice, declared on its handle, which yield the same way.
+local function declareValue(slice: PlayerDataTypes.Slice<Wallet>, armed: { on: boolean, part: string })
+    slice.total("coins", function(data)
+        if armed.on and armed.part == "totals" then
+            coroutine.yield()
+        end
+        return data.balance
+    end)
+    slice.uniques(function(_)
+        if armed.on and armed.part == "uniques" then
+            coroutine.yield()
+        end
+        return {}
+    end)
 end
 
 return function(spec: SpecTypes.Spec)
@@ -65,9 +71,9 @@ return function(spec: SpecTypes.Spec)
             local started = startInstance("live", nil)
             local playerData = started.playerData
             local slice = playerData.slice(yieldingSlice(armed))
-            local earn = playerData.operation({
+            declareValue(slice, armed)
+            local earn = slice.operation({
                 name = "Wallet.earn",
-                slice = slice,
                 run = function(data: Wallet, amount: number): (Wallet?, nil)
                     if armed.on and part == "run" then
                         coroutine.yield()
@@ -84,7 +90,7 @@ return function(spec: SpecTypes.Spec)
             playerData.loadAsync(USER)
             armed.on = true
             local reason = if part == "edit"
-                then reasonOf(playerData.update(USER, slice, function(data: Wallet): Wallet?
+                then reasonOf(slice.update(USER, function(data: Wallet): Wallet?
                     coroutine.yield()
                     return { balance = data.balance + 1 }
                 end))
@@ -93,7 +99,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(playerData.read(USER, slice), EMPTY, `{part}: the slice is unchanged`)
             expect.truthy(anyHasText(started.world.failures, "yielded"), `{part}: reported`)
             if part ~= "run" and part ~= "edit" and part ~= "once" then
-                local updated = playerData.update(USER, slice, function(data: Wallet): Wallet?
+                local updated = slice.update(USER, function(data: Wallet): Wallet?
                     return { balance = data.balance + 1 }
                 end)
                 expect.equal(reasonOf(updated), "Yielded", `{part}: an update too`)
@@ -107,7 +113,7 @@ return function(spec: SpecTypes.Spec)
             local first = createPlayerData(world.server("job-a"), { game = "spec", dataVersion = 1 })
             local plain = first.slice({ key = "wallet", default = EMPTY })
             local loaded = first.loadAsync(USER)
-            first.update(USER, plain, function(_: Wallet): Wallet?
+            plain.update(USER, function(_: Wallet): Wallet?
                 return { balance = 7 }
             end)
             if loaded.ok then
@@ -138,7 +144,7 @@ return function(spec: SpecTypes.Spec)
         local started = startInstance("live", nil)
         local playerData = started.playerData
         local slice = playerData.slice({ key = "wallet", default = EMPTY })
-        playerData.beforeSave(slice, function(_: number | string, _: Wallet): Wallet?
+        slice.beforeSave(function(_: number | string, _: Wallet): Wallet?
             coroutine.yield()
             return { balance = 99 }
         end)
@@ -152,14 +158,13 @@ return function(spec: SpecTypes.Spec)
         local started = startInstance("live", nil)
         local playerData = started.playerData
         local slice = playerData.slice({ key = "wallet", default = EMPTY })
-        local earn = playerData.operation({
+        local earn = slice.operation({
             name = "Wallet.earn",
-            slice = slice,
             run = function(data: Wallet, amount: number): (Wallet?, nil)
                 return { balance = data.balance + amount }, nil
             end,
         })
-        playerData.changed(slice, function()
+        slice.changed(function()
             coroutine.yield()
         end)
         playerData.signals.applied.connect(function(_: PlayerDataTypes.Applied)

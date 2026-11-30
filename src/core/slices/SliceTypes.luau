@@ -13,8 +13,6 @@ export type Definition = {
     default: unknown,
     studio: unknown?,
     validate: ((value: unknown) -> boolean)?,
-    totals: { [string]: (data: unknown) -> number }?,
-    uniques: ((data: unknown) -> { [string]: boolean })?,
     migrations: { PlayerDataTypes.Migration }?,
     codec: { encode: (value: unknown) -> unknown, decode: (stored: unknown) -> unknown }?,
     maxBytes: number?,
@@ -35,6 +33,7 @@ export type Entry = {
     default: unknown,
     studio: unknown?,
     validate: (value: unknown) -> boolean,
+    -- Declared on the handle after the slice, before the first load (`declareTotal`, `declareUniques`).
     totals: { [string]: (data: unknown) -> number },
     uniques: ((data: unknown) -> { [string]: boolean })?,
     migrations: { PlayerDataTypes.Migration },
