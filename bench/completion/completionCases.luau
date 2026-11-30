@@ -1,0 +1,206 @@
+-- What a developer must see at each mark of the completion fixtures (requirement A16), under both
+-- type solvers unless a case says otherwise for one of them. A case for one solver alone records a
+-- gap of that solver that the library cannot close; the docs say what the developer writes there
+-- (design 9.4). When Luau closes one, its case fails, and the docs can drop the workaround.
+local CompletionTypes = require("./CompletionTypes")
+
+local COINS = { "balance", "history" }
+local COINS_TYPE = "{ balance: number, history: {number} }"
+local INVENTORY = "{ items: { [string]: { kind: string, level: number } } }"
+
+local cases: { CompletionTypes.Fixture } = {
+    {
+        path = "bench/completion/fixtures/shopFeature.luau",
+        cases = {
+            {
+                marker = "playerData",
+                what = "the calls of the instance",
+                expect = {
+                    items = {
+                        "apply",
+                        "applyAll",
+                        "exitsOpen",
+                        "loadAsync",
+                        "nameOf",
+                        "observe",
+                        "read",
+                        "releaseAsync",
+                        "saveAsync",
+                        "signals",
+                        "slice",
+                        "step",
+                    },
+                    exact = true,
+                },
+            },
+            {
+                marker = "slice.options",
+                what = "the options of `slice({ ... })` not written yet",
+                expect = { items = { "studio", "validate", "migrations", "codec", "maxBytes" } },
+                -- The old solver's autocomplete gives no expected type to a table inside a generic
+                -- call: no option is offered. A misspelt option is refused at declaration.
+                old = {},
+            },
+            {
+                marker = "total.data",
+                what = "`data` in a total, not annotated",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "slice.handle",
+                what = "the calls of a slice handle",
+                expect = {
+                    items = { "beforeSave", "changed", "default", "key", "operation", "total", "uniques", "update" },
+                    exact = true,
+                },
+            },
+            {
+                marker = "uniques.data",
+                what = "`data` in the uniques of a slice typed by its default alone",
+                expect = { items = { "items" }, exact = true, hover = INVENTORY },
+            },
+            {
+                marker = "operation.options",
+                what = "the options of `operation({ ... })` not written yet",
+                expect = { items = { "category", "once" } },
+                -- As for `slice.options`.
+                old = {},
+            },
+            {
+                marker = "earn.data",
+                what = "`data` in `run`, not annotated",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "spend.bare",
+                what = "a `run` that refuses in one branch, its results not annotated",
+                expect = { noError = true },
+                -- LuauSolverV2 types the results of a function from its first `return` when the
+                -- expected results hold a generic (R): `nil` there, then a table, is an error. The
+                -- developer writes the results, `): (Coins?, number)`.
+                new = { error = "Expected this to be 'nil'" },
+            },
+            {
+                marker = "history",
+                what = "`data.history`, a list of numbers",
+                expect = { hover = "{number}" },
+            },
+            {
+                marker = "typo.data",
+                what = "`data.balanse` in `run` is a type error",
+                expect = { error = "balanse" },
+            },
+            {
+                marker = "spend.data",
+                what = "`data` in `run` with its results annotated",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "addItem.data",
+                what = "`data` in `run` of a slice typed by its default alone",
+                expect = { items = { "items" }, exact = true, hover = INVENTORY },
+            },
+            {
+                marker = "read",
+                what = "the value of `read` after a nil check",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "typo.read",
+                what = "a misspelt field of what `read` gave is a type error",
+                expect = { error = "balanse" },
+            },
+            {
+                marker = "home.read",
+                what = "the value of a slice stored through a record codec",
+                expect = {
+                    items = { "lamps", "spawn" },
+                    exact = true,
+                    hover = "spawn: { x: number, y: number, z: number }",
+                },
+            },
+            {
+                marker = "result",
+                what = "`result.` after `apply`: only `ok` until it is checked",
+                expect = { items = { "ok" }, exact = true, hover = "{ ok: true, value: number }" },
+            },
+            {
+                marker = "result.ok",
+                what = "`result.` once `result.ok` is checked",
+                expect = { items = { "ok", "value" }, exact = true, hover = "{ ok: true, value: number }" },
+            },
+            {
+                marker = "result.refused",
+                what = "`result.` in the `else` of that check",
+                expect = { items = { "detail", "ok", "reason" }, exact = true },
+            },
+            {
+                marker = "result.value",
+                what = "`result.value.` of an operation that gives a record",
+                expect = { items = { "kind", "level" }, exact = true, hover = "{ kind: string, level: number }" },
+            },
+            {
+                marker = "wrong.args",
+                what = "arguments of the wrong type to `apply` are a type error",
+                expect = { error = "Expected this to be 'number', but got 'string'" },
+            },
+            {
+                marker = "update.data",
+                what = "`data` in `update`, not annotated",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "update.value",
+                what = "the value of a successful `update`",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "changed.new",
+                what = "the new value in a `changed` listener, not annotated",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "beforeSave.data",
+                what = "`data` in a `beforeSave` collector, not annotated",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+        },
+    },
+    {
+        path = "bench/completion/fixtures/solverFacts.luau",
+        cases = {
+            {
+                marker = "sibling.bare",
+                what = "fact: `data` in a field of the table that also holds the slice, not annotated",
+                expect = { noError = true },
+                -- LuauSolverV2 infers `data` from the body alone and cannot solve the generic.
+                new = { error = "No valid instantiation could be inferred for generic type parameter T" },
+            },
+            {
+                marker = "sibling.field",
+                with = "sibling.bare",
+                what = "fact: completion on that `data` while it is typed",
+                -- LuauSolverV2 offers nothing. The old solver offers the fields but loses their types
+                -- where the body uses them (`balance: any`, section 0): reported, not checked.
+                expect = { items = {}, exact = true },
+                old = {},
+            },
+            {
+                marker = "sibling.argument",
+                what = "fact: `data` in a function given beside the slice, as a separate argument",
+                expect = { items = { "balance", "history" }, exact = true },
+                -- LuauSolverV2 does not type it while the developer types.
+                new = { hover = "{ read balance: unknown }" },
+            },
+            {
+                marker = "optional.sample",
+                what = "fact: wrong arguments to an operation whose `sample` is optional",
+                expect = { error = "Expected this to be 'number', but got 'string'" },
+                -- The old solver binds no generic through an optional function type.
+                old = { noError = true },
+            },
+        },
+    },
+}
+
+return cases
