@@ -694,7 +694,9 @@ held to:
 
 - **no two owners** (`checkOwners`): the spans in which two servers had their exits open on the
   same record never overlap. They are read on two wall clocks, so an overlap under 2 s is
-  inconclusive, and a longer one fails;
+  inconclusive, and a longer one fails. An overlap can never be longer than the span of the
+  later server, so every taker that loads then releases keeps the record 3 s first
+  (`TAKER_HOLD_SECONDS`): released at once, it would hide a holder that never closed its exits;
 - **the invariants of the record** (`checkRecords`), on the snapshots of its key put in the order
   of the stamps of the service: the epoch never goes down, an epoch has one owner, the renewal
   count never goes down within an epoch, no write by a non-owner (once an owner has written, the

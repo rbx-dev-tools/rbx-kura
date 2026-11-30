@@ -14,6 +14,7 @@ local function erroredTaker(stage: CoreRunTypes.Stage)
     end
     local held = stage.load(SCENARIO, player)
     if held ~= nil then
+        stage.wait(CoreRunFormat.TAKER_HOLD_SECONDS)
         stage.release(SCENARIO, held)
     end
 end
