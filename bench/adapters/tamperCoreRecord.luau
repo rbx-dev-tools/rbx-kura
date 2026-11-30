@@ -2,7 +2,7 @@
 -- is given the game's slice. A field it adds that the test game does not declare becomes a slice of
 -- its own beside the game's, which is how another place of the universe would have written it.
 local CoreAdapterFormat = require("./CoreAdapterFormat")
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 local createTemplate = require("../game/createTemplate")
 
 local function tamperCoreRecord(value: unknown, change: (data: { [unknown]: unknown }) -> ()): unknown

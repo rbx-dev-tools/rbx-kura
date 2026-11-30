@@ -7,7 +7,7 @@
 -- Needs `luau-lsp` on the path and the Lune type definitions that `.luaurc` maps `@lune` to: run
 -- `lune setup` once. The limits are the ones the games run their own analysis with. Any diagnostic
 -- fails the run: exits with 1 when a solver reported one.
-local asTable = require("../bench/fakes/asTable")
+local asTable = require("../src/libraries/asTable")
 local decodeJson = require("../bench/cloud/decodeJson")
 local fs = require("@lune/fs")
 local process = require("@lune/process")

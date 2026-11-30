@@ -1,7 +1,7 @@
 -- What the checker needs to know of the raw player data of a stored record, beyond its values:
 -- whether a build could read it, the slices in it that the test game does not declare, and the
 -- migrations a game that migrates by hand ran on it. An adapter calls it from `readStored`.
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 local createTemplate = require("./createTemplate")
 local validateGameData = require("./validateGameData")
 

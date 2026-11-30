@@ -3,7 +3,7 @@
 -- get that far) is not an error. Returns the stores deleted and those that could not be.
 local CloudFormat = require("./CloudFormat")
 local CloudTypes = require("./CloudTypes")
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 local decodeJson = require("./decodeJson")
 local entries = require("./entries")
 local send = require("./send")

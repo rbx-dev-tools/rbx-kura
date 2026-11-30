@@ -3,7 +3,7 @@
 -- tester list. They exist to prove that the invariants of the tools bite.
 local AdapterTypes = require("./AdapterTypes")
 local WorldTypes = require("../sim/WorldTypes")
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 local createTemplate = require("../game/createTemplate")
 local gameOperations = require("../game/gameOperations")
 local readGameData = require("../game/readGameData")

@@ -15,7 +15,7 @@
 -- the key held afterwards.
 local RealFormat = require("../RealFormat")
 local RealTypes = require("../RealTypes")
-local asTable = require("../../../fakes/asTable")
+local asTable = require("../../../../src/libraries/asTable")
 local awaitOutside = require("../awaitOutside")
 local numberField = require("../../../fakes/numberField")
 

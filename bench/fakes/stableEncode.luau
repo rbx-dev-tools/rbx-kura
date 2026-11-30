@@ -8,7 +8,7 @@
 -- (mixed keys, an array with holes, non-string keys), a table that contains itself, and a string
 -- that is not valid UTF-8 (the real service answers "Data stores can only accept valid UTF-8
 -- characters").
-local asTable = require("./asTable")
+local asTable = require("../../src/libraries/asTable")
 
 local write: (value: unknown, out: { string }, open: { [unknown]: boolean }) -> ()
 

@@ -1,7 +1,7 @@
 -- Reads one page of a task's logs: the lines it printed, in order, and the token of the next page
 -- when there is one. Open Cloud gives the lines as structured messages or as plain strings,
 -- depending on the view asked for; both are read.
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 local decodeJson = require("./decodeJson")
 local entries = require("./entries")
 

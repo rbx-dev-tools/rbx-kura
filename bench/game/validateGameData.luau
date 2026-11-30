@@ -1,6 +1,6 @@
 -- Whether a value is the data of the test game: every count a number, every list a table. This is
 -- the validation a build runs on a record it loads (requirement I4).
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 
 local COUNTS = { "rev", "earned", "coins" }
 local LISTS = { "items", "sent", "received", "deposits", "purchases", "refunds", "notes", "migrations" }

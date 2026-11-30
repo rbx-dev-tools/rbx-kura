@@ -1,6 +1,6 @@
 -- Narrows the stored value of a world chest the game wrote by hand, or nil when it is not one.
 local GameTypes = require("../game/GameTypes")
-local asTable = require("../fakes/asTable")
+local asTable = require("../../src/libraries/asTable")
 local readGameData = require("../game/readGameData")
 
 local function readChest(value: unknown): GameTypes.ChestData?

@@ -12,7 +12,7 @@ local DataStoreTypes = require("./DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
 local SimTypes = require("../sim/SimTypes")
 local createKeyInfo = require("./createKeyInfo")
-local deepCopy = require("./deepCopy")
+local deepCopy = require("../../src/libraries/deepCopy")
 local stableEncode = require("./stableEncode")
 
 type Record = {
