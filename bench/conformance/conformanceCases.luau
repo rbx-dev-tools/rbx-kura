@@ -6,6 +6,7 @@ local committedWriteThenError = require("./cases/committedWriteThenError")
 local errorBeforeWrite = require("./cases/errorBeforeWrite")
 local experienceBudgetThrottles = require("./cases/experienceBudgetThrottles")
 local hourlyVersions = require("./cases/hourlyVersions")
+local luauTableSemantics = require("./cases/luauTableSemantics")
 local refusesUnstorableValues = require("./cases/refusesUnstorableValues")
 local removeReturnsOldValue = require("./cases/removeReturnsOldValue")
 local serverQueueOverflows = require("./cases/serverQueueOverflows")
@@ -32,6 +33,7 @@ local conformanceCases: { ConformanceTypes.Case } = {
     errorBeforeWrite,
     experienceBudgetThrottles,
     serverQueueOverflows,
+    luauTableSemantics,
 }
 
 return conformanceCases
