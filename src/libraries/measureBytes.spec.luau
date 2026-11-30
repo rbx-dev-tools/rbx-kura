@@ -29,6 +29,6 @@ return function(spec: SpecTypes.Spec)
     spec.test("without an encoder, the size is estimated", function(expect)
         local value = { blob = buffer.create(300), coins = 12 }
         expect.equal(measureBytes(value), estimateBytes(value))
-        expect.equal(measureBytes(buffer.create(300)), 35 + 400, "a buffer as base64, uncompressed")
+        expect.equal(measureBytes(buffer.create(300)), 35 + 400 + 1, "a buffer as base64, and the longer key")
     end)
 end
