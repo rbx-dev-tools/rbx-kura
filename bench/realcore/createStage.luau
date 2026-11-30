@@ -20,6 +20,8 @@ type Heard = { name: string, id: Id, value: string }
 
 -- Between two looks at the signals heard so far.
 local SIGNAL_POLL_SECONDS = 0.1
+-- The most saves `settle` makes.
+local SETTLE_TRIES = 3
 
 local function round(seconds: number): number
     return math.floor(seconds * 1000 + 0.5) / 1000
@@ -167,6 +169,18 @@ local function createStage(
         return outcome
     end
 
+    local function settle(scenario: string, id: Id): string
+        local outcome = save(scenario, id)
+        for _ = 2, SETTLE_TRIES do
+            if outcome == "Saved" or outcome == "NotOwned" then
+                break
+            end
+            tasks.wait(1)
+            outcome = save(scenario, id)
+        end
+        return outcome
+    end
+
     local function release(scenario: string, session: PlayerDataTypes.Session): string
         local before = clocks.clock()
         local outcome = playerData.releaseAsync(session)
@@ -234,6 +248,7 @@ local function createStage(
         end,
         load = load,
         save = save,
+        settle = settle,
         release = release,
         add = add,
         read = read,

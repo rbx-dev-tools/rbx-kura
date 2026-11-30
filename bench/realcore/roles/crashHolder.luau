@@ -20,7 +20,7 @@ local function crashHolder(stage: CoreRunTypes.Stage)
         return
     end
     stage.add(player, CoreRunFormat.CRASH_COINS, stage.role)
-    stage.save(SCENARIO, player)
+    stage.settle(SCENARIO, player)
     stage.snapshot(SCENARIO, "held", player)
 
     stage.wire.cut(name.store, name.key, true)

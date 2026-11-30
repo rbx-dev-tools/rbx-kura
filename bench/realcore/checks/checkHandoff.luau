@@ -15,7 +15,8 @@ local function checkHandoff(events: { CoreRunTypes.Event }, findings: CoreRunTyp
     local complete = checkScripts(events, SCENARIO, { "A", "B" }, findings)
     local expected: { [string]: number } = { player = CoreRunFormat.HANDOFF_COINS, world = CoreRunFormat.WORLD_COINS }
 
-    local saved = pickEvents(events, SCENARIO, "A", "save", "player")[1]
+    local saves = pickEvents(events, SCENARIO, "A", "save", "player")
+    local saved = saves[#saves]
     if saved ~= nil and saved.fields.outcome ~= "Saved" then
         findings.fail(`the save of the first server answered {textOf(saved.fields, "outcome")}`)
     end

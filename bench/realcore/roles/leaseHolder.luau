@@ -63,7 +63,7 @@ local function leaseHolder(stage: CoreRunTypes.Stage)
     stage.wire.cut(name.store, name.key, true)
     stage.save(SCENARIO, player)
     stage.wire.cut(name.store, name.key, false)
-    stage.save(SCENARIO, player)
+    stage.settle(SCENARIO, player)
     stage.snapshot(SCENARIO, "held", player)
     stage.release(SCENARIO, held)
 end

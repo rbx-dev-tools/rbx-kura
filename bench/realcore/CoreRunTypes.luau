@@ -85,6 +85,10 @@ export type Stage = {
     -- Each of these makes the call and sends an event with what it answered and how long it took.
     load: (scenario: string, id: Id) -> PlayerDataTypes.Session?,
     save: (scenario: string, id: Id) -> string,
+    -- Saves until the core answers `Saved`, three times at most, a second apart. A save can answer
+    -- `Failed` with nothing wrong: its transform was given a value this server had cached, cancelled
+    -- on it, and the read without the cache disagreed (design 6.5). The core tries again too.
+    settle: (scenario: string, id: Id) -> string,
     release: (scenario: string, session: PlayerDataTypes.Session) -> string,
     -- Adds coins and a visit to the record in memory. False when the core refused.
     add: (id: Id, coins: number, visit: string?) -> boolean,

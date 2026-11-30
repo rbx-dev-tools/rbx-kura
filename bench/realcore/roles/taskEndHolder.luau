@@ -12,7 +12,7 @@ local function taskEndHolder(stage: CoreRunTypes.Stage)
         return
     end
     stage.add(player, 1, stage.role)
-    stage.save(SCENARIO, player)
+    stage.settle(SCENARIO, player)
     stage.snapshot(SCENARIO, "held", player)
     stage.sync.mark("end.held")
 end

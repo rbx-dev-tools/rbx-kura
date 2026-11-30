@@ -20,7 +20,7 @@ local function erroredHolder(stage: CoreRunTypes.Stage)
     stage.snapshot(SCENARIO, "errored", player)
 
     stage.add(player, CoreRunFormat.ERRORED_SECOND_COINS, nil)
-    stage.save(SCENARIO, player)
+    stage.settle(SCENARIO, player)
     stage.snapshot(SCENARIO, "resolved", player)
 
     stage.wire.plan(name.store, name.key, { LAND_THEN_RAISE })

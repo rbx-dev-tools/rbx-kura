@@ -14,7 +14,7 @@ local function requestHolder(stage: CoreRunTypes.Stage)
         return
     end
     stage.add(player, CoreRunFormat.REQUEST_COINS, stage.role)
-    stage.save(SCENARIO, player)
+    stage.settle(SCENARIO, player)
     stage.snapshot(SCENARIO, "held", player)
     stage.sync.mark("request.held")
     stage.add(player, CoreRunFormat.REQUEST_LATE_COINS, nil)

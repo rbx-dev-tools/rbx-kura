@@ -43,7 +43,7 @@ local function checkLeaseUnconfirmed(events: { CoreRunTypes.Event }, findings: C
     end
 
     local saves = pickEvents(events, SCENARIO, "A", "save", nil)
-    local failed, landed = saves[1], saves[2]
+    local failed, landed = saves[1], if #saves > 1 then saves[#saves] else nil
     if failed ~= nil then
         if failed.fields.outcome == "Saved" then
             findings.doubt("the save of the cut-off server answered Saved: the cut was not injected")

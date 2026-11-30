@@ -11,7 +11,7 @@ local function handoffHolder(stage: CoreRunTypes.Stage)
     local chest = stage.load(SCENARIO, world)
     if held ~= nil then
         stage.add(player, CoreRunFormat.HANDOFF_COINS, stage.role)
-        stage.save(SCENARIO, player)
+        stage.settle(SCENARIO, player)
         stage.release(SCENARIO, held)
     end
     if chest ~= nil then

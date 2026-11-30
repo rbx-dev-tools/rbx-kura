@@ -39,11 +39,11 @@ local function crashTaker(stage: CoreRunTypes.Stage)
         -- Nobody asked for the record: this server is the only taker of the run.
     end
 
-    stage.save(SCENARIO, player)
+    stage.settle(SCENARIO, player)
     stage.emit(SCENARIO, "final", { alone = first == nil })
     stage.sync.mark("crash.final", stage.role)
     local tried = stage.sync.await("crash.staleTried", CoreRunFormat.STEP_WAIT_SECONDS)
-    local outcome = stage.playerData.saveAsync(player)
+    local outcome = stage.settle(SCENARIO, player)
     local data = stage.read(player)
     stage.emit(SCENARIO, "finalSave", {
         outcome = outcome,

@@ -18,7 +18,10 @@ local function checkErroredSave(events: { CoreRunTypes.Event }, findings: CoreRu
     local both = first + CoreRunFormat.ERRORED_SECOND_COINS
 
     local saves = pickEvents(events, SCENARIO, "A", "save", nil)
-    local errored, second = saves[1], saves[2]
+    local errored, second = saves[1], if #saves > 1 then saves[#saves] else nil
+    if #saves > 2 then
+        findings.note(`the save after the error took {#saves - 1} tries: a cancel on a cached value is tried again`)
+    end
     if errored == nil then
         if complete then
             findings.fail("the first server never saved")
