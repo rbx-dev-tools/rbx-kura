@@ -1,0 +1,77 @@
+name: conformance
+
+# The data store conformance suite on the real Roblox service (docs/bench.md): a place holding the
+# cases is saved to a private test experience and run there by an Open Cloud Luau execution task.
+# It talks to Roblox, so it only runs on demand and when the suite or its runner changes on main.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "bench/conformance/**"
+      - "bench/cloud/**"
+      - ".lune/conformance.luau"
+      - "conformance.project.json"
+      - "rokit.toml"
+      - ".github/workflows/conformance.yml"
+
+permissions:
+  contents: read
+
+# One run at a time: every run saves a version of the same test place.
+concurrency:
+  group: conformance
+  cancel-in-progress: false
+
+jobs:
+  real-datastore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # the tools rokit.toml pins: lune and rojo are the two this job runs
+      - uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
+        with:
+          version: v1.2.0
+          cache: true
+
+      # the runner's own specs first: nothing is sent to Roblox when they fail
+      - name: Specs of the suite and of the runner
+        run: |
+          lune run spec -- bench/conformance
+          lune run spec -- bench/cloud
+
+      # The key and the ids only exist in the environment of these two steps. The runner never
+      # prints them and replaces them in everything it prints or writes.
+      - name: Run the suite on the real service
+        timeout-minutes: 9
+        env:
+          ROBLOX_CI_API_KEY: ${{ secrets.ROBLOX_CI_API_KEY }}
+          ROBLOX_CI_UNIVERSE_ID: ${{ secrets.ROBLOX_CI_UNIVERSE_ID }}
+          ROBLOX_CI_PLACE_ID: ${{ secrets.ROBLOX_CI_PLACE_ID }}
+        run: lune run conformance
+
+      # The runner deletes its stores itself, whatever happened. This is for the run that was
+      # killed before it could: the run id is the same, so the same stores are found.
+      - name: Delete the stores of the run
+        if: always()
+        timeout-minutes: 2
+        env:
+          ROBLOX_CI_API_KEY: ${{ secrets.ROBLOX_CI_API_KEY }}
+          ROBLOX_CI_UNIVERSE_ID: ${{ secrets.ROBLOX_CI_UNIVERSE_ID }}
+          ROBLOX_CI_PLACE_ID: ${{ secrets.ROBLOX_CI_PLACE_ID }}
+        run: lune run conformance -- cleanup
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-results
+          path: |
+            bench-out/conformance/results.json
+            bench-out/conformance/results.md
+          if-no-files-found: warn
+          retention-days: 30
