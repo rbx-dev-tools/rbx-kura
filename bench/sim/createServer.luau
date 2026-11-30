@@ -1,0 +1,170 @@
+-- One simulated game server: its clocks, its request budget, its handles on the services, the
+-- globals library code runs with, and what can happen to it (crash, freeze, shutdown).
+local DataStoreTypes = require("../fakes/DataStoreTypes")
+local SimFormat = require("./SimFormat")
+local SimTypes = require("./SimTypes")
+local WorldTypes = require("./WorldTypes")
+local createClock = require("./createClock")
+local createDataStore = require("../fakes/createDataStore")
+local createGlobals = require("../fakes/createGlobals")
+local createServerBudget = require("../fakes/createServerBudget")
+local luau = require("@lune/luau")
+
+export type Parts = {
+    scheduler: SimTypes.Scheduler,
+    history: SimTypes.History,
+    backend: DataStoreTypes.Backend,
+    faults: DataStoreTypes.Faults,
+    experience: DataStoreTypes.ExperienceBudget,
+    messaging: WorldTypes.MessagingBus,
+    limits: DataStoreTypes.Limits,
+    ids: SimTypes.Prng,
+}
+
+local function createServer(parts: Parts, name: string, options: WorldTypes.ServerOptions?): WorldTypes.Server
+    local scheduler, history = parts.scheduler, parts.history
+    local clock = createClock(scheduler, if options then options.clock else nil)
+    local status: WorldTypes.ServerStatus = "running"
+    local players: { [number]: boolean } = {}
+    local playerCount = 0
+    local closers: { () -> () } = {}
+    local log: { string } = {}
+    local stores: { [string]: DataStoreTypes.DataStore } = {}
+
+    local jobId = string.format(
+        "%08x-%04x-%04x-%04x-%012x",
+        parts.ids.integer(0, 0xFFFFFFFF),
+        parts.ids.integer(0, 0xFFFF),
+        parts.ids.integer(0, 0xFFFF),
+        parts.ids.integer(0, 0xFFFF),
+        parts.ids.integer(0, 0xFFFFFFFFFFFF)
+    )
+
+    local context: createDataStore.Context = {
+        scheduler = scheduler,
+        backend = parts.backend,
+        faults = parts.faults,
+        experience = parts.experience,
+        budget = createServerBudget(scheduler, parts.limits, function(): number
+            return playerCount
+        end),
+        server = name,
+    }
+
+    local function getDataStore(storeName: string): DataStoreTypes.DataStore
+        local store = stores[storeName]
+        if store == nil then
+            store = createDataStore(context, storeName)
+            stores[storeName] = store
+        end
+        return store
+    end
+
+    local globals = createGlobals({
+        scheduler = scheduler,
+        server = name,
+        jobId = jobId,
+        placeId = 1234567890,
+        clock = clock,
+        ids = parts.ids,
+        log = log,
+        dataStoreService = {
+            GetDataStore = function(_: any, storeName: string): DataStoreTypes.DataStore
+                return getDataStore(storeName)
+            end,
+        },
+        messagingService = parts.messaging.connect(name),
+        bindToClose = function(callback: () -> ())
+            table.insert(closers, callback)
+        end,
+    })
+
+    local function shutdown(): (number, boolean)
+        local started = scheduler.now()
+        history.record({ kind = "shutdownStart", server = name })
+        local pending = #closers
+        for _, callback in closers do
+            scheduler.spawn(name, function()
+                callback()
+                pending -= 1
+            end)
+        end
+        while pending > 0 and scheduler.now() - started < SimFormat.BIND_TO_CLOSE_SECONDS do
+            scheduler.sleep(SimFormat.FRAME_SECONDS)
+        end
+        local finished = pending == 0
+        scheduler.kill(name)
+        status = "closed"
+        local seconds = scheduler.now() - started
+        history.record({
+            kind = "shutdownEnd",
+            server = name,
+            amount = seconds,
+            result = if finished then "finished" else "killed",
+        })
+        return seconds, finished
+    end
+
+    return {
+        name = name,
+        jobId = jobId,
+        placeId = 1234567890,
+        clock = clock,
+        log = log,
+        globals = globals,
+        status = function(): WorldTypes.ServerStatus
+            return status
+        end,
+        loadModule = function(bytecode: string, moduleName: string): any
+            local environment = table.clone(globals)
+            environment.script = { Name = moduleName }
+            return luau.load(bytecode, { debugName = moduleName, environment = environment, injectGlobals = false })()
+        end,
+        getDataStore = getDataStore,
+        spawn = function(fn: (...any) -> (), ...: any): thread
+            return scheduler.spawn(name, fn, ...)
+        end,
+        sleep = function(seconds: number): number
+            return scheduler.sleep(clock.trueSeconds(seconds))
+        end,
+        playerCount = function(): number
+            return playerCount
+        end,
+        playerJoined = function(userId: number)
+            if not players[userId] then
+                players[userId] = true
+                playerCount += 1
+            end
+        end,
+        playerLeft = function(userId: number)
+            if players[userId] then
+                players[userId] = nil
+                playerCount -= 1
+            end
+        end,
+        crash = function()
+            if status == "running" or status == "frozen" then
+                scheduler.kill(name)
+                status = "crashed"
+                history.record({ kind = "crash", server = name })
+            end
+        end,
+        freeze = function()
+            if status == "running" then
+                scheduler.freeze(name)
+                status = "frozen"
+                history.record({ kind = "freeze", server = name })
+            end
+        end,
+        thaw = function()
+            if status == "frozen" then
+                scheduler.thaw(name)
+                status = "running"
+                history.record({ kind = "thaw", server = name })
+            end
+        end,
+        shutdown = shutdown,
+    }
+end
+
+return createServer

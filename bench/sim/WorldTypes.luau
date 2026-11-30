@@ -1,0 +1,93 @@
+-- Types of the simulated experience: its servers, its services and the world that holds them.
+local DataStoreTypes = require("../fakes/DataStoreTypes")
+local SimTypes = require("./SimTypes")
+
+export type Message = { Data: unknown, Sent: number }
+
+export type Connection = {
+    Connected: boolean,
+    Disconnect: (self: Connection) -> (),
+}
+
+-- Roblox's MessagingService, as one server sees it.
+export type MessagingService = {
+    PublishAsync: (self: MessagingService, topic: string, message: unknown) -> (),
+    SubscribeAsync: (self: MessagingService, topic: string, callback: (message: Message) -> ()) -> Connection,
+}
+
+export type MessagingBus = {
+    -- Probability that one delivery of a message is lost. Delivery is at most once.
+    setLossChance: (chance: number) -> (),
+    -- A server cut off from the service: it cannot publish and receives nothing.
+    setBlocked: (server: string, blocked: boolean) -> (),
+    -- Whether a message sent to a frozen server is lost (true) or delivered when it resumes.
+    setDropWhileFrozen: (drop: boolean) -> (),
+    connect: (server: string) -> MessagingService,
+}
+
+export type ServerStatus = "running" | "frozen" | "crashed" | "closed"
+
+export type ServerOptions = {
+    clock: SimTypes.ClockOptions?,
+}
+
+export type Server = {
+    name: string,
+    jobId: string,
+    placeId: number,
+    clock: SimTypes.Clock,
+    -- Everything library code printed or warned, in order.
+    log: { string },
+    -- The globals library code runs with. Their values are whatever a Roblox script may read, and
+    -- the libraries are untyped third-party code, so `any` is the type of this boundary.
+    globals: { [string]: any },
+    status: () -> ServerStatus,
+    -- Runs the source of a module with this server's globals and returns what it returns. Call it
+    -- from a thread of this server.
+    loadModule: (bytecode: string, name: string) -> any,
+    -- The handle of this server on a data store, as game code gets it from DataStoreService.
+    getDataStore: (name: string) -> DataStoreTypes.DataStore,
+    -- Starts a thread of this server.
+    spawn: (fn: (...any) -> (), ...any) -> thread,
+    -- Suspends the running thread for seconds of this server's own clock.
+    sleep: (seconds: number) -> number,
+    -- How many players this server believes it has; the request budgets follow it.
+    playerCount: () -> number,
+    playerJoined: (userId: number) -> (),
+    playerLeft: (userId: number) -> (),
+    -- The server stops for good, where it stands.
+    crash: () -> (),
+    -- Every thread of the server stops, then resumes in any order.
+    freeze: () -> (),
+    thaw: () -> (),
+    -- Runs the BindToClose callbacks, and kills the server when they are done or after 30 seconds.
+    -- Yields until then. Returns the seconds it took and whether the callbacks finished in time.
+    shutdown: () -> (number, boolean),
+}
+
+export type WorldOptions = {
+    limits: DataStoreTypes.Limits?,
+}
+
+export type World = {
+    seed: number,
+    scheduler: SimTypes.Scheduler,
+    history: SimTypes.History,
+    backend: DataStoreTypes.Backend,
+    faults: DataStoreTypes.Faults,
+    messaging: MessagingBus,
+    -- The random source of the scenario script, and the one of the simulated players.
+    scenarioRandom: SimTypes.Prng,
+    gameRandom: SimTypes.Prng,
+    servers: { Server },
+    addServer: (name: string, options: ServerOptions?) -> Server,
+    findServer: (name: string) -> Server?,
+    -- Suspends the scenario for true seconds.
+    sleep: (seconds: number) -> (),
+    -- A unique id, never reused in the run.
+    nextId: (prefix: string) -> string,
+    -- Players connected to the experience, for its budget.
+    playerCount: () -> number,
+}
+
+return nil
