@@ -1,0 +1,44 @@
+-- The conformance harness over a real Roblox server. Every caller is the one server running the
+-- suite; the keys are the case's own names, since the store belongs to this run alone; there are
+-- no faults to inject and no limits small enough to reach.
+local ConformanceTypes = require("../ConformanceTypes")
+local DataStoreTypes = require("../../fakes/DataStoreTypes")
+local RealTypes = require("./RealTypes")
+local createRecordingStore = require("./createRecordingStore")
+
+local function createRealHarness(
+    engine: RealTypes.Engine,
+    store: string,
+    note: (op: string, message: string) -> ()
+): ConformanceTypes.Harness
+    local handle = createRecordingStore(engine.getDataStore(store), note)
+
+    return {
+        store = function(_caller: string): DataStoreTypes.DataStore
+            return handle
+        end,
+        key = function(name: string): string
+            return name
+        end,
+        spawn = engine.spawn,
+        wait = engine.wait,
+        serviceMs = engine.nowMs,
+        versions = function(key: string): { DataStoreTypes.VersionInfo }
+            local versions: { DataStoreTypes.VersionInfo } = {}
+            for _, listed in engine.listVersions(store, key) do
+                if not listed.deleted then
+                    table.insert(versions, {
+                        version = listed.version,
+                        createdMs = listed.createdMs,
+                        value = engine.getVersion(store, key, listed.version),
+                    })
+                end
+            end
+            return versions
+        end,
+        faults = nil,
+        limits = nil,
+    }
+end
+
+return createRealHarness
