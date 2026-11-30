@@ -17,7 +17,7 @@ A simulated bench only tests its simulations. What it cannot tell is listed unde
 Install the toolchain with `rokit install` (Lune 0.10.4), then, from the repository root:
 
 ```
-lune run spec                                   every spec under bench/
+lune run spec                                   every spec under bench/ and src/
 lune run spec -- fakes                          the specs whose path contains "fakes"
 lune run bench -- list                          the scenarios
 lune run bench -- replay frozenServer 4         one scenario, one seed
@@ -220,6 +220,14 @@ Adapters today:
 
 That third adapter is the place where the interface grows named operations.
 
+**Pending that adapter**, the receipt scenarios (`receiptReplay`, `receiptGrantImpossible`,
+`shutdownDuringPurchase`) run against the two adapters above only: `processReceipt` of the third
+one will be `receipts.process` of `src/modules/receipts`. Until then the module is held to the
+same two rules, T5 and E2, by seeded stories in its specs (`runReceiptStory`): two servers over
+one store, answers the platform misses, saves that fail or land and raise, changes of server
+with and without a last save, and shutdowns. They prove the module against a stand-in for the
+core, not the core.
+
 ## The test game
 
 `bench/game`. On each server, a player with a live session acts every one to three seconds:
@@ -289,6 +297,7 @@ servers never come back, running servers shut down, and the final state is judge
 | `giftThenCrash` | T1 | A gives to B, B leaves and is saved, the server crashes before A is saved |
 | `receiptReplay` | E2, T5 | Purchases with lost answers, writes that raise after landing, replays on another server |
 | `receiptGrantImpossible` | T5 | A purchase on a server whose saves cannot land, which then crashes |
+| `shutdownDuringPurchase` | E2, E4, T5 | Six purchases with calls taking up to 3 s, a shutdown within two seconds, receipts replayed on another server |
 | `transactionInterleaved` | T2 | A gift through the library's transaction, with a crash, a concurrent writer or a contender injected at the step the seed picks. Not applicable to a library without transactions |
 | `soup` | several | Twenty minutes of everything on three servers and ten players |
 

@@ -17,6 +17,7 @@ local releaseWrittenButErrored = require("./stories/releaseWrittenButErrored")
 local repeatedSaveFailures = require("./stories/repeatedSaveFailures")
 local serverCrash = require("./stories/serverCrash")
 local serverLosesDataStore = require("./stories/serverLosesDataStore")
+local shutdownDuringPurchase = require("./stories/shutdownDuringPurchase")
 local shutdownFiftyPlayers = require("./stories/shutdownFiftyPlayers")
 local soup = require("./stories/soup")
 local stolenReleasedThenOldWrites = require("./stories/stolenReleasedThenOldWrites")
@@ -44,6 +45,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     giftThenCrash,
     receiptReplay,
     receiptGrantImpossible,
+    shutdownDuringPurchase,
     transactionInterleaved,
     soup,
 }

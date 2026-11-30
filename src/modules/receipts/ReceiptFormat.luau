@@ -1,0 +1,17 @@
+-- Constants of the receipts module (design 11.2).
+return table.freeze({
+    PLUGIN_NAME = "receipts",
+    -- The field of `meta` the module owns: purchase id -> order of arrival.
+    ZONE = "receipts",
+    -- Purchase ids remembered per record. The platform replays a receipt for a few days at most,
+    -- and a player does not make this many purchases in that time.
+    RECEIPTS_KEPT = 500,
+    -- Counters (X3).
+    COUNT_GRANTED = "receipts.granted",
+    COUNT_REPLAYED = "receipts.replayed",
+    COUNT_CLOSED = "receipts.refused.closed",
+    COUNT_FROZEN = "receipts.refused.frozen",
+    COUNT_NO_HANDLER = "receipts.refused.unknownProduct",
+    COUNT_GRANT_REFUSED = "receipts.refused.grant",
+    COUNT_NOT_SAVED = "receipts.refused.notSaved",
+})
