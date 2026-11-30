@@ -19,6 +19,11 @@ table.freeze(BARRIER)
 -- The roles played in the main thread of their task, with no thread apart (`runRole`). C ends on
 -- `releaseAsync`, a wait of the core: its task completes only if the core wakes that thread
 -- through the engine (requirement E12). On run gh-46504263721-1 it ran until its deadline.
+-- The first record each role holds in the `renewals` measurement; it holds the next ones after
+-- it. Made-up user ids, as above.
+local RENEWAL_FIRST_ID: { [string]: number } = { A = 1234567900, B = 1234567910, C = 1234567920 }
+table.freeze(RENEWAL_FIRST_ID)
+
 local DIRECT_ROLES: { [string]: boolean } = { C = true }
 table.freeze(DIRECT_ROLES)
 
@@ -34,10 +39,26 @@ return table.freeze({
     ROLES = table.freeze({ "A", "B", "C" }),
     BARRIER = BARRIER,
     DIRECT_ROLES = DIRECT_ROLES,
-    SCENARIOS = table.freeze({ "handoff", "releaseRequest", "erroredSave", "leaseUnconfirmed", "crashTakeover" }),
+    SCENARIOS = table.freeze({
+        "handoff",
+        "releaseRequest",
+        "erroredSave",
+        "leaseUnconfirmed",
+        "crashTakeover",
+        "renewals",
+    }),
     -- Events that belong to no scenario: the start, the end, what the library reported.
     RUN = "run",
     TASK_END = "taskEnd",
+    -- The measure of requirement E10: what the renewals of held records take of the budgets.
+    RENEWALS = "renewals",
+    RENEWAL_FIRST_ID = RENEWAL_FIRST_ID,
+    -- Records each role holds, for how long, and how often it reads its budgets meanwhile. Five
+    -- records renew about 33 times a minute, against the 60 a minute of a server with no player;
+    -- the three roles together, about 100 against the 300 of the experience.
+    RENEWAL_RECORDS = 5,
+    RENEWAL_HOLD_SECONDS = 40,
+    RENEWAL_SAMPLE_SECONDS = 5,
     PLAYERS = PLAYERS,
     -- The second record of the hand-over: a record of the world, named by a string.
     WORLD_ID = "chest",

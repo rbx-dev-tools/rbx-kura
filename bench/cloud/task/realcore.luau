@@ -7,6 +7,7 @@
 --
 -- It is not analysed: the bench is checked against the standard Luau platform, which knows none of
 -- the globals below. Keep it to one line per engine member, with no logic of its own.
+local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -22,6 +23,9 @@ local engine = {
         return HttpService:JSONEncode(value)
     end,
     print = print,
+    budget = function(requestType)
+        return DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType[requestType])
+    end,
 }
 
 -- selene: allow(undefined_variable)

@@ -1,5 +1,7 @@
 -- What each role plays, in order. A and B play every scenario against each other; C only joins
--- as the second taker of `crashTakeover`. `needs` is the time a script may take, in seconds: a
+-- as the second taker of `crashTakeover`. All three then hold records of their own for the
+-- `renewals` measurement, at the same time, which is the last thing C does: its task ends on a
+-- release, in its main thread (`runRole`). `needs` is the time a script may take, in seconds: a
 -- role skips a script when its task has less left.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
@@ -10,6 +12,7 @@ local erroredTaker = require("./erroredTaker")
 local handoffHolder = require("./handoffHolder")
 local handoffTaker = require("./handoffTaker")
 local leaseHolder = require("./leaseHolder")
+local renewalsHolder = require("./renewalsHolder")
 local requestHolder = require("./requestHolder")
 local requestTaker = require("./requestTaker")
 local taskEndHolder = require("./taskEndHolder")
@@ -22,6 +25,7 @@ local roleScripts: { [string]: { CoreRunTypes.RoleScript } } = {
         { scenario = "erroredSave", needs = 25, run = erroredHolder },
         { scenario = "leaseUnconfirmed", needs = 30, run = leaseHolder },
         { scenario = "crashTakeover", needs = 100, run = crashHolder },
+        { scenario = CoreRunFormat.RENEWALS, needs = 60, run = renewalsHolder },
         { scenario = CoreRunFormat.TASK_END, needs = 10, run = taskEndHolder },
     },
     B = {
@@ -29,10 +33,12 @@ local roleScripts: { [string]: { CoreRunTypes.RoleScript } } = {
         { scenario = "releaseRequest", needs = 45, run = requestTaker },
         { scenario = "erroredSave", needs = 25, run = erroredTaker },
         { scenario = "crashTakeover", needs = 100, run = crashTaker },
+        { scenario = CoreRunFormat.RENEWALS, needs = 60, run = renewalsHolder },
         { scenario = CoreRunFormat.TASK_END, needs = 50, run = taskEndWatcher },
     },
     C = {
         { scenario = "crashTakeover", needs = 100, run = crashTaker },
+        { scenario = CoreRunFormat.RENEWALS, needs = 60, run = renewalsHolder },
     },
 }
 

@@ -220,6 +220,39 @@ return function(spec: SpecTypes.Spec)
         expect.equal(adopted.leaseUnconfirmed.verdict, "fail")
     end)
 
+    spec.test("a renewal that does not land, a record not held and an empty budget fail the renewals", function(expect)
+        local good = judged(function() end).renewals
+        expect.equal(good.measures.recordsHeld, 15, "five records on each of the three servers")
+        expect.truthy(good.measures.renewalsPerRecordPerMinuteC > 5, "about six renewals a minute and a record")
+
+        local changed = false
+        local throttled = judged(function(event)
+            local renewal = is(event, "renewals", "C", "signal.saved") and event.fields.value == "Saved"
+            if renewal and event.fields.revision == 3 and not changed then
+                changed = true
+                event.fields.value = "Failed"
+            end
+        end)
+        expect.truthy(changed, "a renewal of C was found")
+        expect.equal(throttled.renewals.verdict, "fail")
+        expect.truthy(string.find(throttled.renewals.failures[1], "a renewal of C answered Failed", 1, true) ~= nil)
+        expect.equal(throttled.crashTakeover.verdict, "pass", "the other scenarios are not touched")
+
+        local short = judged(function(event)
+            if is(event, "renewals", "A", "budget") and event.fields.label == "start" then
+                event.fields.held = 4
+            end
+        end)
+        expect.equal(short.renewals.verdict, "fail")
+
+        local empty = judged(function(event)
+            if is(event, "renewals", "B", "budget") and event.fields.label == "sample" then
+                event.fields.UpdateAsync = 0
+            end
+        end)
+        expect.equal(empty.renewals.verdict, "fail")
+    end)
+
     spec.test("a part that threw fails its scenario, and a part cut short leaves it undecided", function(expect)
         local threw = judged(function(event)
             if is(event, "handoff", "B", "end") then
