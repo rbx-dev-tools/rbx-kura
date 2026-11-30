@@ -15,6 +15,9 @@ local function input(revision: number): SessionTypes.SaveInput
         revision = revision,
         slices = { settings = { volume = revision } },
         migrations = { "settings/louder" },
+        isUnknownMigration = function(listed: string): boolean
+            return listed == "settings/quieter"
+        end,
         release = false,
         releaseRevisions = {},
         savedRevision = 0,
@@ -25,14 +28,14 @@ local function input(revision: number): SessionTypes.SaveInput
     }
 end
 
-local function stored(last: RecordTypes.LastSession?, erased: number?): { [string]: unknown }
+local function stored(last: RecordTypes.LastSession?, erased: number?, migrations: { string }?): { [string]: unknown }
     return writeRecord({
         format = 1,
         data = { settings = { volume = 0 }, keybinds = { jump = "Space" } },
         meta = {
             owner = { sessionId = nil, epoch = 0, renewCount = 0 },
             lastSession = last,
-            migrations = {},
+            migrations = migrations or {},
             written = WRITTEN,
             erased = erased,
         },
@@ -68,5 +71,13 @@ return function(spec: SpecTypes.Spec)
         local strange, other = saveUnlocked(input(1), { hello = "world" })
         expect.equal(strange, nil)
         expect.equal(other.outcome, "NotOwned")
+    end)
+
+    spec.test("a record a newer build migrated is never written over with an older shape", function(expect)
+        local newer, seen = saveUnlocked(input(2), stored(nil, nil, { "settings/quieter" }))
+        expect.equal(newer, nil)
+        expect.equal(seen.outcome, "NotOwned", "the session ends instead")
+        local known = saveUnlocked(input(2), stored(nil, nil, { "settings/louder", "keybinds/other" }))
+        expect.truthy(known ~= nil, "known migrations, and those of slices this build does not declare, pass")
     end)
 end

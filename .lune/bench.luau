@@ -89,10 +89,10 @@ elseif command == "replay" then
         for _, violation in report.violations do
             local within = isStated(adapter, violation.id)
             stated += if within then 1 else 0
-            stdio.write(if within then "" else "  (outside the mode)")
+            local outside = if within then "" else " (outside the mode)"
             stdio.write(
                 `  {violation.id} at {string.format("%.2f", violation.t)} on {violation.server or "-"}, `
-                    .. `player {violation.user or "-"}: {violation.rule}; {violation.detail}\n`
+                    .. `player {violation.user or "-"}: {violation.rule}; {violation.detail}{outside}\n`
             )
         end
         local metrics = report.metrics

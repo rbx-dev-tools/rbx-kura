@@ -13,8 +13,11 @@ local function askAllow(context: SessionTypes.Context, request: PlayerDataTypes.
         end)
         if failure ~= nil then
             context.raise(`an allow hook raised and refused nothing: {failure.traceback}`)
-        elseif reason ~= nil then
+        elseif type(reason) == "string" then
             return reason
+        elseif reason ~= nil and reason ~= false then
+            -- Not a reason: a hook that answers `true` or a table refuses nothing, and says so.
+            context.raise(`a hook answered {tostring(reason)}, which is not a reason: ignored`)
         end
     end
     return nil

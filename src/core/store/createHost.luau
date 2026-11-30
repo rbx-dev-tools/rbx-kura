@@ -151,8 +151,11 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
                     end)
                     if failure ~= nil then
                         context.raise(`allow of the plug-in "{plugin.name}": {failure.traceback}`)
-                    elseif reason ~= nil then
+                    elseif type(reason) == "string" then
                         return reason
+                    elseif reason ~= nil and reason ~= false then
+                        -- Not a reason: a hook that answers `true` or a table refuses nothing, and says so.
+                        context.raise(`a hook answered {tostring(reason)}, which is not a reason: ignored`)
                     end
                 end
             end

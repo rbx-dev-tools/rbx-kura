@@ -96,4 +96,22 @@ return function(spec: SpecTypes.Spec)
         expect.equal(events[2].counterpart, "player/u2345678901")
         expect.equal(events[2].balances, { coins = 32 })
     end)
+
+    spec.test("a hook that answers something other than a reason refuses nothing", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "a")
+        game.playerData.loadAsync(USER)
+        local answers: { unknown } = { false, true }
+        for _, answer in answers do
+            local hook = function(_: PlayerDataTypes.Request): unknown
+                return answer
+            end
+            -- The defect under test: an answer outside `Reason?`, which a typed hook cannot give.
+            local stop = game.playerData.allow((hook :: unknown) :: PlayerDataTypes.AllowHook)
+            expect.truthy(game.playerData.apply(USER, game.earn, 1).ok, tostring(answer))
+            stop()
+        end
+        expect.equal(game.balance(USER), 2)
+        expect.equal(#world.failures, 1, "true is reported, false is a plain yes")
+    end)
 end

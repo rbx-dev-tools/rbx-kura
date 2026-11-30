@@ -178,6 +178,9 @@ export type SaveInput = {
     slices: { [string]: unknown },
     -- Migrations the load ran, to list in the record.
     migrations: { string },
+    -- Whether a migration a stored record lists is unknown to this build: a newer build wrote it.
+    -- The unlocked mode, which has no owner to keep an older build out, writes nothing then (S3).
+    isUnknownMigration: (listed: string) -> boolean,
     -- Whether this save releases the record: saving and releasing are one write (P4).
     release: boolean,
     -- The revisions of the releases this session sent, this one included.

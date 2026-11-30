@@ -18,6 +18,7 @@ local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
 local endSession = require("./endSession")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local isUnknownMigration = require("../slices/isUnknownMigration")
 local logStep = require("../report/logStep")
 local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
@@ -134,6 +135,9 @@ local function saveSession(
             revision = revision,
             slices = slices,
             migrations = session.migrations,
+            isUnknownMigration = function(listed: string): boolean
+                return isUnknownMigration(context.slices, listed)
+            end,
             release = release,
             releaseRevisions = session.releaseRevisions,
             savedRevision = session.savedRevision,

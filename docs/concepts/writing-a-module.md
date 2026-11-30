@@ -49,7 +49,7 @@ Modules apply operations too (the credit of a gift, the grant of a purchase): th
 
 ## Level 2: a plugin, in `plugins/`
 
-When the rule deserves a name and a spec of its own, it becomes a plugin: a folder of `plugins/` built on the two hooks and nothing else, publishable as its own package. `plugins/rateLimit` is the first one: a token bucket per player on the operations a game names, refused with `"Limited"` (requirement E6).
+When the rule deserves a name and a spec of its own, it becomes a plugin: a folder of `plugins/` built on the two hooks and nothing else, publishable as its own package. `plugins/rateLimit` is the first one: a token bucket per player on the operations a game names, refused with `"Limited"` (requirement E6). A credit a module applies for another record (a gift arriving) carries its counterpart and spends no token.
 
 ```luau
 local createRateLimit = require(path.to.plugins.rateLimit.createRateLimit)

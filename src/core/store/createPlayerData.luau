@@ -249,6 +249,7 @@ local function createPlayerData(
         end,
         setDebug = function(on: boolean)
             context.debug = on
+            context.settings.debug = on
         end,
         signals = context.signals,
         nameOf = function(id: Id)

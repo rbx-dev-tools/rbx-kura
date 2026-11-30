@@ -33,7 +33,9 @@ local function createRateLimit(
 
     local stopAllow = playerData.allow(function(request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
         local operation = request.operation
-        if operation == nil or not counted[operation] then
+        -- A module's credit (a gift arriving) names its counterpart: it is the sender's gesture, and
+        -- must neither spend the receiver's tokens nor wait behind them.
+        if operation == nil or not counted[operation] or request.counterpart ~= nil then
             return nil
         end
         local bucket = current(request.id)

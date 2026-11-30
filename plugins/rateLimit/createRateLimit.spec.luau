@@ -24,6 +24,11 @@ return function(spec: SpecTypes.Spec)
         expect.equal(limit.remaining(ALICE), 0)
 
         expect.truthy(game.playerData.apply(BOB, game.earn, 1).ok, "each player has a bucket")
+        local session = game.playerData.host.sessionOf("player/u1234567890")
+        if session ~= nil then
+            local credit = game.playerData.host.apply(session, "Coins.earn", 1, "player/u2345678901")
+            expect.truthy(credit.ok, "a credit from another record spends no token")
+        end
         expect.truthy(game.playerData.apply(ALICE, game.spend, 1).ok, "an operation not named passes")
         expect.truthy(
             game.playerData.update(ALICE, game.coins, function(data: Coins): Coins?

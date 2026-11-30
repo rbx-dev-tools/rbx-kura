@@ -15,6 +15,9 @@ local function input(revision: number, release: boolean): SessionTypes.SaveInput
         revision = revision,
         slices = { coins = { balance = revision } },
         migrations = {},
+        isUnknownMigration = function(_: string): boolean
+            return false
+        end,
         release = release,
         releaseRevisions = if release then { [revision] = true } else {},
         savedRevision = 0,

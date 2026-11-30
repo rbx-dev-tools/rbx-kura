@@ -3,6 +3,7 @@
 -- one before. A pure function of the stored value and of the snapshot, like `saveTransform`.
 --
 --   not a record, erased                         nothing     NotOwned
+--   lists a migration this build does not know   nothing     NotOwned (a newer build wrote it)
 --   this session's revision is there already    nothing     Saved (a late copy of an older save, E2)
 --   anything else, absent included               the record  Saved
 --
@@ -42,6 +43,13 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
         record = read
     end
     local meta = record.meta
+    for _, listed in meta.migrations do
+        if input.isUnknownMigration(listed) then
+            -- A newer build migrated the record since this session read it: its data is never
+            -- written over with an older shape (S3). The session ends, as a lost one.
+            return nil, saw("NotOwned", nil, record.zones)
+        end
+    end
     local last = meta.lastSession
     local stored: number? = if last ~= nil and last.session == input.sessionId then last.revision else nil
     if stored ~= nil and stored >= input.revision then

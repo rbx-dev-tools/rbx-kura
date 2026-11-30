@@ -2,11 +2,12 @@
 local DropFormat = require("../modules/drops/DropFormat")
 local InboxFormat = require("../modules/inbox/InboxFormat")
 local ReceiptFormat = require("../modules/receipts/ReceiptFormat")
+local TestingTypes = require("./TestingTypes")
 
 -- The zones of the record each official module owns (A15): a slice may not take one of these
 -- names, whether the game turns the module on or not. The transactions module adds its own when it
 -- lands.
-local MODULE_ZONES: { { module: string, zone: string } } = {
+local MODULE_ZONES: { { module: TestingTypes.ModuleName, zone: string } } = {
     { module = "receipts", zone = ReceiptFormat.ZONE },
     { module = "inbox", zone = InboxFormat.ZONE_SENT },
     { module = "inbox", zone = InboxFormat.ZONE_APPLIED },

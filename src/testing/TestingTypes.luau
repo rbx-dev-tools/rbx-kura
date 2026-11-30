@@ -7,6 +7,9 @@ local ServiceTypes = require("../core/services/ServiceTypes")
 
 export type FailWhen = "before" | "after"
 
+-- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`).
+export type ModuleName = "receipts" | "inbox" | "drops"
+
 -- What a seeded story does to the next write of a key: nothing special, or one of the faults above.
 export type StoryFault = FailWhen | "none"
 

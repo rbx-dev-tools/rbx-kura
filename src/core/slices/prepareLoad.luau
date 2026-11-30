@@ -12,20 +12,12 @@ local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local deepCopy = require("../../libraries/deepCopy")
 local fillFromDefault = require("./fillFromDefault")
+local isUnknownMigration = require("./isUnknownMigration")
 local runMigrations = require("./runMigrations")
 local safeCall = require("../../libraries/safeCall")
 
 local function refuse(reason: SliceTypes.LoadRefusal, detail: string): SliceTypes.Prepared
     return { ok = false, reason = reason, detail = detail, data = {}, migrations = {} }
-end
-
-local function knows(entry: SliceTypes.Entry, migrationName: string): boolean
-    for _, migration in entry.migrations do
-        if migration.name == migrationName then
-            return true
-        end
-    end
-    return false
 end
 
 local function prepareLoad(
@@ -36,12 +28,8 @@ local function prepareLoad(
     local listed: { [string]: boolean } = {}
     for _, name in record.meta.migrations do
         listed[name] = true
-        local at = string.find(name, SliceFormat.MIGRATION_SEPARATOR, 1, true)
-        if at ~= nil then
-            local entry = registry.slices[string.sub(name, 1, at - 1)]
-            if entry ~= nil and not knows(entry, string.sub(name, at + 1)) then
-                return refuse("NewerData", `the record lists the migration "{name}", which this build does not know`)
-            end
+        if isUnknownMigration(registry, name) then
+            return refuse("NewerData", `the record lists the migration "{name}", which this build does not know`)
         end
     end
 
