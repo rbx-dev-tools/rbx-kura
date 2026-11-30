@@ -27,7 +27,8 @@ for `requirements.md`, which stays the source of truth.
 14. [Requirement map](#14-requirement-map)
 15. [Deviations and additions](#15-deviations-and-additions)
 16. [To settle on the bench and on the real service](#16-to-settle-on-the-bench-and-on-the-real-service)
-17. [Credits](#17-credits)
+17. [Model checking](#17-model-checking)
+18. [Credits](#18-credits)
 
 ## 1. Principles
 
@@ -263,6 +264,7 @@ export type Meta = {
     parked: { [string]: Delivery }?, -- owner zone: received, could not be applied
     inbox: { [string]: Delivery }?, -- third-party zone
     tx: PreparedTransaction?, -- transaction zone: at most one
+    resolved: { [string]: ResolvedTransaction }?, -- owner zone: transaction id -> its outcome here
     orders: { [string]: SupportOrder }?, -- third-party zone
 
     -- Zones written by a build this server does not know are carried through unchanged.
@@ -292,6 +294,10 @@ export type PreparedTransaction = {
     at: number,
 }
 
+-- What this record did with a transaction, kept so a late prepare is refused and so the
+-- coordinator reports what the key holds. `order` counts up; the oldest are dropped.
+export type ResolvedTransaction = { outcome: "applied" | "aborted", order: number }
+
 export type SupportOrder = { kind: "apply" | "freeze" | "thaw", operation: string?, args: unknown? }
 
 return nil
@@ -314,7 +320,7 @@ metadata it was given (`carryKeyInfo`), because a transform that returns the val
 
 | Zone | Written by | Rule |
 |---|---|---|
-| `data`, `meta.owner`, `lastSession`, `migrations`, `receipts`, `sent`, `applied`, `outbox`, `parked` | the owner only | through write 2, cancelled when the epoch changed |
+| `data`, `meta.owner`, `lastSession`, `migrations`, `receipts`, `sent`, `applied`, `outbox`, `parked`, `resolved` | the owner only | through write 2, cancelled when the epoch changed |
 | `meta.owner` at acquisition | a taker | through write 1 only |
 | `meta.release` | any server | sets a request; never touches another field |
 | `meta.inbox` | any server, tools | adds an entry; never removes one |
@@ -419,6 +425,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | | `OUTBOX_MAX_ENTRIES` | 20 | A sender with this many undelivered transfers is refused at once. |
 | | `DELIVERY_RETRY_SECONDS` | 2 to 60, doubling | |
 | `TransactionFormat` | `TX_MAX_PARTICIPANTS` | 4 | |
+| | `TX_OUTCOMES_KEPT` | 20 | Outcomes of resolved transactions a record remembers (11.4). Far more than can be in doubt at once, since a record has one transaction at a time. |
 | | `TX_ABORT_SECONDS` | 15 | An undecided transaction this old is aborted by its coordinator (T6). |
 | | `TX_SWEEP_SECONDS` | 86400 | Age at which the sweeper looks at a marker. |
 | `SwitchFormat` | `SWITCH_POLL_SECONDS` | 30 | The delay before a switch takes effect is at most this plus a round trip (X1). |
@@ -456,7 +463,7 @@ long enough (7.5), computed before the call.
 | `meta.erased` set | nil | `Refused: Erased` |
 | lists a migration this build does not know | nil | `Refused: NewerData` (S3: before the lock) |
 | `prepareLoad` fails on its data (section 10) | nil | `Refused: Corrupt` or `MigrationFailed` (E5, I4, S2) |
-| owner is this session | nil | `Acquired` (an earlier attempt landed and raised) |
+| owner is this session | nil | `Acquired`, **adopted**: an earlier attempt landed and raised. The session starts with no lease (7.3) |
 | no owner | owner `{ mine, epoch + 1, 0 }`, `release` cleared | `Acquired` |
 | another owner, equal to the one observed, and `due` | the same | `Acquired` (takeover) |
 | another owner, no request that targets it | the record with `release = { target, targetEpoch, by = mine }` | `Waiting`, holder observed |
@@ -488,9 +495,27 @@ The new record:
   Unknown slices stay.
 - `meta.owner.renewCount + 1`; `meta.lastSession = { mine, revision }`; `meta.written` stamped.
 - each plug-in zone: `plugin.merge(stored zone, memory zone)` (11.1).
-- if the snapshot releases, **or the stored `meta.release` targets this session and epoch**:
-  `owner.sessionId` removed, `release` removed. A holder thus saves and releases in one write (P4).
-  A request that targets another session is removed and ignored.
+- if the snapshot releases: `owner.sessionId` removed, `release` removed. Saving and releasing
+  are one write (P4).
+- if the stored `meta.release` targets this session and epoch and the snapshot does not release:
+  the write is an ordinary save, the request stays in the key, and the transform **reports** it.
+  The holder then closes its exits and sends the save that releases (7.2). A request that targets
+  another session is removed and ignored.
+
+**Why the transform does not release by itself.** An earlier draft removed the owner inside any
+write 2 that read a request. The holder only learns of it from the reply: between the landing and
+the reply the record has no owner, another server can acquire it at once, and the former holder
+still passes `exitsOpen`, with a recent lease and a last outcome `Saved`. TLC shows it in ten
+states (`broken/Session_ReleaseInRenewal`). Two fixes pass the model:
+
+- *the one taken*: report, close exits, then release. One more call, only on a handover from a
+  holder that had not noticed the departure. The data is read-only before the releasing snapshot
+  is taken, so no edit is lost in the round trip either;
+- *the alternative* (`Session_altfix.cfg`): keep the release inside the renewal and refuse value
+  exits while any write 2 of the session is in flight or its reply unhandled. It saves the call,
+  but closes exits during every save of every session, for as long as the service takes to
+  answer: a shop that flickers every ten seconds, and a slow data store that freezes value for
+  everybody. The rare extra call is the cheaper price.
 
 The condition "owner is mine" is `sessionId == mine and epoch == mine`. An absent lock fails it:
 after a takeover and a release by the taker, the former holder finds no lock and writes nothing
@@ -618,7 +643,8 @@ resume.
 | `Held` | write 2 says `Saved` | | `Held`, lease restarted | `saved(Saved)` |
 | `Held` | write 2 says `Failed` or `Unknown` | retried per `SAVE_RETRY_SECONDS` | `Held`, `Frozen` until a `Saved` | `saved`, `exitsChanged(false)` |
 | `Held` | write 2 says `NotOwned` | none, ever again | ended | `sessionLost` |
-| `Held` | write 2 saw a request and released | | ended | `released("Requested")` |
+| `Held` | write 2 reports a request for this session | exits close at once, then write 2 with release | `Releasing` | `exitsChanged(false)`; `released("Requested")` when it is `Saved` |
+| `Held`, adopted (6.1) | `Acquired` on a retry | write 2 at once | `Held`, no lease until that write is `Saved` | `loaded` |
 | `Held` | `release`, shutdown | write 2 with release | `Releasing` | |
 | `Releasing` | `Saved` | | ended | `released("Saved")` |
 | `Releasing` | `Failed` or `Unknown` | write 2 with release again, until `RELEASE_GIVE_UP_SECONDS` | `Releasing`, then ended | `released("Unknown")` if it gave up |
@@ -639,16 +665,30 @@ local function exitsOpen(session: Session, clocks: Clocks): boolean
 end
 ```
 
-- `leaseStart` is read **before** the call is sent, and kept only if that call answers `Saved` (or
-  `Acquired`). The write reached the service after that instant, so the lease the server grants
-  itself always ends before the one a taker has to wait for.
+- `leaseStart` is read **before** the call is sent, and kept only if that call answers `Saved`,
+  or `Acquired` by a write this very call committed. The write reached the service after that
+  instant, so the lease the server grants itself always ends before the one a taker has to wait
+  for.
+- **An adopted acquisition has no lease.** When write 1 answers `Acquired` because an earlier
+  attempt had landed and raised (6.1), the record was taken before the time read for the retry. A
+  taker that observed the new holder right after the first attempt counts from there, and could
+  take over while a lease counted from the retry is still open
+  (`broken/Session_AdoptWithLease`, sixteen states). So the adopted session is `Held` with exits
+  closed, sends a write 2 at once, and its lease starts with that write's `Saved`. Starting the
+  lease at the time read before the first attempt made with this session id is probably
+  equivalent, and is not model-checked; the checked rule is the one to implement.
 - The check is made **at the call**, on the clock, by the code that is about to let value out. A
   check scheduled once a second, as in KeepBlox, leaves a second in which a woken server acts on
   stale data; with ProfileStore that window lasted up to 2.5 s in `frozenServer` and leaked value
   in 24 seeds of 40.
 - `lastOutcome` must be `Saved`. After a `Failed` or an `Unknown`, value stays frozen until a save
   lands, however fresh the lease: a save that fails may be the first sign that the record was
-  taken (scenario `repeatedSaveFailures`, and "failed save followed by a transfer").
+  taken (scenario `repeatedSaveFailures`, and "failed save followed by a transfer"). In the
+  model the lease alone carries the ownership invariants, and they hold without this guard. It
+  stays, because it covers value the model does not track: what the game hands over in memory
+  and what a shop answers, at the one moment the server has a reason to doubt.
+- `state == "Held"` excludes `Releasing`: no value leaves once a release was sent or a request
+  was reported (`broken/Session_ExitWhileReleasing`).
 - `elapsedSince` returns the **larger** of two local durations: the difference of `os.clock` and
   the difference of `os.time`. If one of them stopped while the server was frozen, the other still
   shows the gap. A wall clock that jumps forward only freezes value early, which is safe. The taker
@@ -683,9 +723,9 @@ The load loop, `loadSession`:
    `observedAt`: the clock read **after** the call or the fresh read returned. If the holder differs from the one
    remembered, in any of the three fields, start the observation again.
 3. Poll with a fresh read per `LOAD_POLL_SECONDS` (6.5), and call write 1 again only when the
-   read shows a free record, a missing request or a takeover that is due. A holder that is alive sees the request at its next
-   renewal, at most `RENEW_PERIOD_SECONDS` later, and releases in that write; the next poll then
-   finds no owner and acquires.
+   read shows a free record, a missing request or a takeover that is due. A holder that is alive reads the request at its next renewal, at most `RENEW_PERIOD_SECONDS`
+   later, closes its exits and sends its release; the next poll after that finds no owner and
+   acquires.
 4. When `takeoverDue` says the holder stayed the same for `LEASE_SECONDS + TAKEOVER_MARGIN_SECONDS`
    since `observedAt`, the next call of write 1 carries `due = true`, and the transform takes the
    record **only if the stored owner is still exactly the one observed**.
@@ -1164,7 +1204,11 @@ of applied ids, so what a record remembers is one number per partner.
    `outbox["<target>#<seq>"]` is added. A refusal settles the `Pending` at once.
 2. **Debit durable (T1).** A save is asked for at once. Nothing leaves the source until that save
    is `Saved`: the debit and the outgoing entry are then in the key, in one write.
-3. **Deposit.** One entry at a time per target, in order of `seq`.
+3. **Deposit, strictly in sequence.** An entry is sent to its target only when **every entry
+   of the same pair with a lower `seq` was confirmed delivered**. The owner and the sweeper
+   follow the same rule. `applied` is one number per pair: an entry deposited ahead of an earlier
+   one is credited, the number moves past the earlier one, and that one is then refused as
+   already applied, its value lost (`broken/Transfer_DepositOutOfOrder`, six states).
    - Target held by this server: the credit is applied to its memory directly (step 4), and the
      source's entry waits for the target's next `Saved`.
    - Otherwise `depositTransform` on the target's key: cancel with `AlreadyApplied` when
@@ -1190,8 +1234,10 @@ the entry. A mismatch is an error in Studio and tests and an audit event in prod
 
 **Sweeper.** `deliverOutbox` runs while the source is held (retries), and in `resolveOnLoad` when a
 record is loaded with an outbox, before anything else. `tools/sweepOutbox` does the same from
-outside for a list of keys: it reads a record nobody holds and deposits its entries; it cannot
-acknowledge, and does not need to, because a later deposit by the owner answers `AlreadyApplied`.
+outside for a list of keys: it reads a record nobody holds and deposits its entries, the lowest
+`seq` of a pair first and the next only once that deposit is confirmed, stopping on the first
+that is not. It cannot acknowledge, and does not need to, because a later deposit by the owner
+answers `AlreadyApplied`.
 
 **Failure behaviour.**
 
@@ -1253,20 +1299,53 @@ export type Decision = {
 1. **Prepare.** For each participant, write 2 now, with `meta.tx = { id, participants, future }`.
    The current value of the reserved slices stays in `data`, untouched, beside the future one (the
    heart of DataForge's design: an abort has nothing to undo). All must be `Saved`.
+   `mergeTransaction` **refuses a prepare for an id the key holds in `meta.resolved`**: a copy of
+   a prepare that lands after the record applied the transaction, under a commit marker that is
+   still there, would store a future state built on the new value, and the next reader would apply
+   it a second time (`broken/Transfer_PrepareIgnoresOutcome`). The revision check of write 2
+   refuses the same copy as long as a prepare is an owner's write; the recorded outcome does not
+   depend on that.
 2. **Decide.** One `UpdateAsync` on the decision key, `decideTransform`: if the key is absent,
    write `committed` (or `aborted` if a prepare was not `Saved`, the switch went off, or
    `TX_ABORT_SECONDS` passed); if it is present, keep it. The stored state is the decision,
    whoever wrote it. An unknown outcome is retried; the transform is the same compare-and-set, so
-   retrying is harmless.
-3. **Apply.** `committed`: the future values replace the reserved slices in memory (`changed`
-   fires). `aborted`: they are dropped. The reservation ends, and the `Pending` settles.
-4. **Clean.** Each participant's next write 2, asked for at once, carries no `meta.tx` (and the new
-   data, if committed). `mergeTransaction` removes a stored `tx` **only when the session holds the
-   decision for that id**; a save that knows no decision carries the `tx` through.
-5. **Acknowledge and remove.** When the coordinator has `Saved` the clean write of every
-   participant, it removes the decision key. A participant cleaned by another server acknowledges
-   with `acknowledgeTransform` (`acknowledged[key] = true`), and whoever completes the set removes
-   the key.
+   retrying is harmless. `exitsOpen` is checked again for every participant just before the
+   commit is asked for, which narrows the window of a coordinator that froze after its prepares.
+3. **Resolve.** The decision read in step 2 is used for one thing only: as the argument of the
+   coordinator's own write 2 on each participant, asked for at once. In that write
+   `mergeTransaction` looks at the stored record:
+   - `tx` with this id is there: `committed` puts `future` into `data`, `aborted` drops it; `tx`
+     is removed and `resolved[id]` records `applied` or `aborted`, all in this write;
+   - `tx` is gone and `resolved[id]` is there: another server resolved it; nothing changes;
+   - neither (the prepare never landed): `resolved[id] = aborted` is recorded.
+   A save that holds no decision for a stored `tx` carries it through untouched.
+4. **Apply in memory and report.** When a participant's resolve is `Saved`, memory follows what
+   that write found: the future values replace the reserved slices (`changed` fires) or are
+   dropped, and the reservation ends. **The `Pending` settles from the participants, never from
+   the decision key**: `done` when every resolve was `Saved` and found or recorded `applied`,
+   `failed` when every one found or recorded `aborted`, and `unresolved` otherwise (a participant
+   whose session was lost, a write whose outcome is unknown). An `unresolved` transaction settles
+   later from `meta.resolved[id]` of the participants, read fresh: an outcome recorded in a key
+   never changes.
+5. **Acknowledge and remove.** When the coordinator has `Saved` the resolve of every participant,
+   it removes the decision key. A participant resolved by another server acknowledges with
+   `acknowledgeTransform` (`acknowledged[key] = true`), and whoever completes the set removes the
+   key. This holds for abort markers as for commit markers.
+
+**Why the report does not come from the decision key.** An earlier draft settled the `Pending`
+when the decision was read. Once a marker can be removed, an absent key is ambiguous, and a
+decision that lands late on an absent key creates a marker again. TLC found both directions: a
+late abort recreated after both participants applied and acknowledged, so the coordinator's retry
+read `abort` for a trade that happened; and a coordinator slow between its prepares and its
+decision, whose commit lands on a key removed after both participants were lifted and dropped, so
+it read `commit` for a trade that did not (`broken/Transfer_ReportFromMarker`, 22 states). In
+every such trace the keys agree with each other; only the report was wrong. With the report taken
+from the participants, the model also shows that removing an abort marker on acknowledgements is
+safe.
+
+`meta.resolved` keeps the last `TX_OUTCOMES_KEPT` outcomes of a record. Dropping an old one is
+safe for prepares, which the revision check refuses anyway, and can only turn a very late report
+into `unresolved`.
 
 **Meeting a prepared record.** `resolveOnLoad` of a server that acquires a record with `meta.tx`:
 
@@ -1274,16 +1353,19 @@ export type Decision = {
    decision key, before the lock on the record is used for anything. This is the rule Silo
    (ratplier) shows the need for: lifting the lock of an undecided transaction without writing the
    abort lets it commit on the other side alone.
-2. Apply what the decision key says: adopt `future`, or drop it.
-3. Clean and acknowledge as above. If the decision store cannot be reached, the load fails and the
+2. Resolve as in step 3 above, with what the decision key says: the next write 2 adopts `future`
+   or drops it, removes `tx` and records `resolved[id]`.
+3. Acknowledge as above. If the decision store cannot be reached, the load fails and the
    session is released with `tx` untouched.
 
 **The one invariant of the marker.** A decision record is removed only after every participant was
 seen clean, by its owner's `Saved` write or by the sweeper inside a session. So a `committed`
 marker always outlives every prepared participant, and an absent marker can only mean undecided or
-finished. A commit that lands late, after an abort was written, finds the key present and keeps the
-abort. A commit that lands late after everything was cleaned and removed creates a marker no
-participant refers to; the sweeper finds every participant clean and removes it.
+finished. A decision that lands late, after another was written, finds the key present and keeps
+what is there. A decision that lands late after everything was resolved and the key removed
+creates a marker again. It changes nothing: every participant holds its outcome in
+`meta.resolved`, so no prepare for that id is accepted any more, nobody reports from the marker,
+and the sweeper finds every participant resolved and removes it.
 
 **Sweeper (T6).** `tools/sweepTransactions` lists the decision keys older than `TX_SWEEP_SECONDS`.
 For each participant it takes a short session through the normal load, which resolves and cleans
@@ -1296,19 +1378,21 @@ concurrent writer and a contender.
 | Failure | What is left | Outcome |
 |---|---|---|
 | crash before any prepare | nothing | no transaction |
-| a prepare is `Failed`, `Unknown` or `NotOwned` | some records prepared, perhaps one the coordinator is unsure of | the coordinator decides `aborted`; a prepare that had landed is dropped by the clean write, and one that lands late is cancelled by the revision check |
+| a prepare is `Failed`, `Unknown` or `NotOwned` | some records prepared, perhaps one the coordinator is unsure of | the coordinator decides `aborted`; a prepare that had landed is dropped by the resolve write, and one that lands late is cancelled by the revision check |
 | crash after prepares, before the decision | records with `tx`, no marker | the first server to load one writes `aborted`, then drops |
-| coordinator slow, a taker aborts first | marker `aborted` | the coordinator's commit keeps the marker, reads `aborted`, drops |
+| coordinator slow, a taker aborts first | marker `aborted` | the coordinator's commit keeps the marker, reads `aborted`, and its resolve drops |
+| coordinator frozen after its prepares, both records taken and lifted, marker removed, then its commit lands | a `committed` marker nobody refers to; both keys hold `resolved[id] = aborted` | the coordinator's resolve is `NotOwned` or finds `aborted`: it reports `failed` or `unresolved`, never `done` |
+| a prepare lands late, after the record applied the transaction | `resolved[id]` in the key | the prepare is refused; nothing is applied twice |
 | decision landed, call raised | marker present | the retry reads it |
 | crash after `committed` | marker and prepared records | each next owner adopts `future`; no state in between is ever served, because a load does not finish before the resolution |
-| a participant's session is taken during the transaction | its prepare or clean write is `NotOwned` | before the decision: abort. After it: the taker resolves that record from the marker |
+| a participant's session is taken during the transaction | its prepare or resolve write is `NotOwned` | before the decision: abort. After it: the taker resolves that record from the marker |
 | shutdown during a transaction | `beforeClose` waits for the decision within the budget; else records are released with `tx` | the next owner resolves; a release never drops a `tx`. A trade cut by a shutdown cannot end applied on one side |
-| double fault: prepare reported failed but landed, then the clean write fails | `tx` stored, marker `aborted` | `data` was never changed by the prepare, so there is nothing to put back; the `tx` is dropped by the next write that knows the decision. A journal cleared without restoring the data cannot happen, since no data was changed |
+| double fault: prepare reported failed but landed, then the resolve write fails | `tx` stored, marker `aborted` | `data` was never changed by the prepare, so there is nothing to put back; the `tx` is dropped by the next write that knows the decision. A journal cleared without restoring the data cannot happen, since no data was changed |
 | the same sword in two trades | the second `transact` finds a `tx`, or a reserved slice | `Busy` |
 | switch `trades` turned off mid-way | checked at step 0 and again before step 2 | abort |
 
-Cost for two players: two prepares, one decision, two clean writes, one removal. The prepares and
-the clean writes are full saves, so they also renew the lease.
+Cost for two players: two prepares, one decision, two resolve writes, one removal. The prepares and
+the resolve writes are full saves, so they also renew the lease.
 
 ### 11.5 Audit events (A4, I2, I5)
 
@@ -1455,7 +1539,7 @@ its threads in any order.
 |---|---|---|---|
 | write 1, record free | crash before it lands | nothing | |
 | | crash after it lands | a lock with no server behind it | `renewCount` never moves; the next load takes it after 35 s, less the age credit |
-| | landed, call raised | a lock this load does not know it has | the retry carries the same session id and finds itself owner |
+| | landed, call raised | a lock this load does not know it has | the retry carries the same session id and finds itself owner. It adopts the record with no lease, and earns one with its first `Saved` write, so a taker that started counting at the first attempt cannot overlap it |
 | | outage | nothing; retries until `LOAD_TIMEOUT_SECONDS` | the player is sent away; nothing was written (E5) |
 | write 1, request | landed or not, crash of the taker | a request in the key | the holder releases at its next renewal; the record is then free for whoever comes. A request that outlives its target is ignored and removed |
 | waiting | taker freezes | nothing new | on resume it has waited longer, not less; the takeover is still conditional on the unchanged owner |
@@ -1478,7 +1562,7 @@ its threads in any order.
 | | no answer for 20 s | a call that may still land | counted `Unknown`; if it lands late, it is this session's older complete state, and a later save's revision check or the changed key stops it from overwriting newer data |
 | | outage, minutes or an hour | sessions `Held` and `Frozen`, nobody kicked | 7.8 |
 | | the experience budget is empty | `Failed` | retried with back-off; releases and receipts go first in the lane's order (E6) |
-| write 2 sees a request | | a released record, saved to the instant of the snapshot | edits made during that one round trip are lost; the player it concerns is already elsewhere |
+| write 2 reads a request | | an ordinary save, the request still in the key | the holder closes exits when the reply is handled, then releases. Until then it is the owner in the key, so its open exits are rightful. A crash in between leaves a lock that is taken after the wait |
 | write 2 sees another owner | | nothing written | confirmed on a fresh read, then `sessionLost`. The former holder never writes again |
 | a transform is given a cached value | | a commit is refused and the transform runs again; a cancel that ends something is checked on a fresh read (6.5) | no decision that ends or takes a session rests on a cached value |
 | stolen, released by the taker, then the old holder saves | | owner absent | an absent lock is not its own: `NotOwned` (`stolenReleasedThenOldWrites`) |
@@ -1519,25 +1603,25 @@ where a scenario would prove nothing more.
 | A3 | `runOperation`, `classifyFlow`, `exitsOpen`; `update` refusing a lowered total in Studio and tests | spec; `frozenServer` (P2 count) |
 | A4 | `operation`, `runOperation`, audit events | spec; to add: `conservationAudit` |
 | A5 | `signals`, `onChanged`, `observe` | spec |
-| A6 | `Result`, `Pending` | spec |
+| A6 | `Result`, `Pending`; a transaction's `Pending` settled from `meta.resolved` of the participants | spec; TLC `ReportMatchesKeys` |
 | A7 | `Slice<T>`, `Operation<A, R>` | strict analysis of the examples and of the bench adapter |
 | A8 | `ServiceTypes`, `testing/` | the bench itself runs the core in Lune; spec for `failNext` |
 | P1 | `saveTransform` (epoch, absent lock), `acquireTransform`, no `SetAsync` | invariant P1 in every scenario; `stolenReleasedThenOldWrites` |
-| P2 | `exitsOpen`, `elapsedSince`, exits closed after `Failed` or `Unknown` | `frozenServer`, `frozenServerBuffered`, `serverLosesDataStore`, `repeatedSaveFailures`; to add: `failedSaveThenTransfer` |
+| P2 | `exitsOpen`, `elapsedSince`, exits closed after `Failed` or `Unknown`, while `Releasing` and on an adopted acquisition; TLC `LeaseImpliesHolder`, `NoStaleExit` | `frozenServer`, `frozenServerBuffered`, `serverLosesDataStore`, `repeatedSaveFailures`; to add: `failedSaveThenTransfer` |
 | P3 | `takeoverDue`, the conditional takeover of `acquireTransform` | `clockSkew`, `serverLosesDataStore`, `lostReleaseMessage`; to add: `renewalFailing` |
-| P4 | release request, release in write 2, `createSessions` by key, `loadSession` | `changeOfServer`, `rapidRejoinSameServer`, `rejoinOldPlayerReferenced`, `releaseWrittenButErrored`, `unnoticedDeparture`; to add: `gameUpdate` |
+| P4 | release request reported by write 2, then exits closed and release in one write; `createSessions` by key, `loadSession`; TLC `EventuallyLoads` | `changeOfServer`, `rapidRejoinSameServer`, `rejoinOldPlayerReferenced`, `releaseWrittenButErrored`, `unnoticedDeparture`; to add: `gameUpdate` |
 | P5 | `Held` and `Frozen` with no kick, `nextBackoff`, no dead-by-age rule | `dataStoreOutage5Min`, `dataStoreOutage1Hour`, `serverLosesDataStore` |
 | P6 | the session mode isolated in `core/session` behind `createSessions` | every scenario run again per mode (none to add in version 1) |
 | E1 | `classifyError`, `resolveUnknown`, `lastSession` | invariant E1; `releaseWrittenButErrored`, `repeatedSaveFailures` |
-| E2 | complete states, revision check; `once`; per-pair `seq` | `repeatedSaveFailures`, `receiptReplay`; to add: `lateRedelivery` |
+| E2 | complete states, revision check (TLC `DataNeverRegresses`); `once`; per-pair `seq` sent strictly in order | `repeatedSaveFailures`, `receiptReplay`; to add: `lateRedelivery` |
 | E3 | `scheduleSaves` | `massDepartures`, `repeatedSaveFailures`, `serverCrash` |
 | E4 | `closeSessions`, `createLane` | `shutdownFiftyPlayers` |
 | E5 | write 1 never writes data; `prepareLoad` refuses | invariant E5; `dataStoreOutage5Min`; to add: `failedRead` |
 | E6 | `createTokenBucket` per player, order of the lanes | to add: `ordinaryActionSpam`, `tradeSpam` |
 | E7 | `checkSlice`, `isStorable`, `measureBytes` | to add: `unboundedList`, `refusedString` |
 | T1 | inbox module, steps 1 and 2 | `giftThenCrash`, `serverCrash` (after the bench grows transfers) |
-| T2 | transactions module | `transactionInterleaved`; to add: `sameItemTwoTrades` |
-| T3 | inbox module, steps 3 to 5; quotas; sweeper | to add: `replayedDelivery`, `floodedInbox`; `giftThenCrash` |
+| T2 | transactions module: `meta.resolved`, prepare refused once resolved, report from the participants; TLC `AllOrNothing`, `MarkerOutlivesPending`, `ReportMatchesKeys` | `transactionInterleaved`; to add: `sameItemTwoTrades` |
+| T3 | inbox module, steps 3 to 5, deposits strictly in sequence by owner and sweeper; quotas; TLC `AtMostOnce`, `Conservation` | to add: `replayedDelivery`, `floodedInbox`; `giftThenCrash` |
 | T4 | inbox to a world record; short sessions | `soup`, `serverCrash` (chest deposits, invariant T4) |
 | T5 | receipts module | `receiptReplay`, `receiptGrantImpossible`; to add: `shutdownDuringPurchase` |
 | T6 | support orders; `TX_ABORT_SECONDS`, `sweepTransactions` | to add: `refund`, `orphanTransaction` |
@@ -1625,6 +1709,20 @@ Each is a proposal to carry into `requirements.md`.
     session is ended, a lost write kept visible, the parameter `CACHE_WINDOW_SECONDS`, and
     `FRESH_READ_BEFORE_WRITE` as an option that is off.
 
+**Changes that model checking forced** (section 17). The first two change what P4 and P2 say in
+the requirements; the others make T2 and T3 exact.
+
+25. **A release request is reported by the transform, not obeyed by it (P4).** The holder closes
+    its exits, then saves and releases in one write. P4's "the holder saves and releases in one
+    write" stays true; the write that reads the request is no longer that write.
+26. **No lease on an adopted acquisition (P2)**, until the first `Saved`.
+27. **`meta.resolved`**, a bounded record per key of the outcome of its transactions, and a
+    prepare refused for an id that is in it (T2).
+28. **A transaction's result is reported from the participants, never from the decision key**
+    (T2, A6), with `unresolved` when they cannot say yet.
+29. **Deposits strictly in sequence**, each only after every earlier one of the pair is confirmed,
+    for the owner and the sweeper alike (T3).
+
 ## 16. To settle on the bench and on the real service
 
 - Every value of section 5, by sweeps: the stale-serving window must be zero in every scenario,
@@ -1642,10 +1740,61 @@ Each is a proposal to carry into `requirements.md`.
 - Still to measure on the real service: whether `UpdatedTime` of successive writes of one key
   never goes back (before the age credit is turned on); the exact length of the cache window, and
   whether this server's own writes refresh it; which local clocks advance across a real freeze.
-- The TLA+ specification of the handover and of the transaction (in `spec/`) should model the
-  three writes of section 6 and the marker invariant of 11.4.
+- Each broken variant of [`spec/README.md`](../spec/README.md) should exist as a mutation that a
+  bench scenario catches. That is the link between the model and the code.
 
-## 17. Credits
+## 17. Model checking
+
+The session handover and the transfers are specified in TLA+ and checked with TLC. The
+specifications, the traces of every hole and how to run them are in
+[`spec/README.md`](../spec/README.md). A model proves the protocol as written there, on small
+sizes; it proves nothing about the Luau code.
+
+| Model | Size | Result | Distinct states |
+|---|---|---|---|
+| `Session.cfg` | 2 servers, 1 owned write per session, epoch up to 2 | pass | 552,070 |
+| `Session_late.cfg` | 2 servers, late writes, 2 owned writes per session | pass | 37,638,888 |
+| `Session_large.cfg` | 3 servers, 1 owned write per session | pass | 73,412,216 |
+| `Session_live.cfg` | 2 servers, at most 2 faults, fairness, `EventuallyLoads` | pass | 383,959 |
+| `Session_altfix.cfg` | as `Session.cfg`, with the alternative fix of 6.2 | pass | 475,306 |
+| `Transfer.cfg` | 1 gift, 1 transaction, 2 copies of a message in flight | pass | 12,060,334 |
+| `Transfer_gifts.cfg` | 3 gifts, 2 copies in flight | pass | 1,948 |
+| `Transfer_large.cfg` | 2 transactions, 1 copy in flight | pass | 29,768,450 |
+
+**What it changed in this design.** Five holes, each kept as a variant in `spec/broken/` that TLC
+must fail:
+
+| Hole | Variant | Fix, and where |
+|---|---|---|
+| a renewal that releases by itself leaves the former holder's exits open | `Session_ReleaseInRenewal` | the transform reports the request; exits close, then the release (6.2, 7.2) |
+| a lease on an adopted acquisition outlives the taker's wait | `Session_AdoptWithLease` | no lease until the first `Saved` (6.1, 7.3) |
+| the coordinator reports from the decision key | `Transfer_ReportFromMarker` | report from the participants (11.4, steps 3 and 4) |
+| a late prepare after the outcome applies twice | `Transfer_PrepareIgnoresOutcome` | `meta.resolved`, prepare refused (11.4, step 1) |
+| a deposit ahead of an earlier one loses it | `Transfer_DepositOutOfOrder` | deposits strictly in sequence (11.3, step 3) |
+
+**What it confirmed.** Three rules the design already had are each needed, in the sense that the
+model fails without them:
+
+- the **revision check** of write 2: without it a late copy of an old save puts older data back,
+  and a late renewal puts `renewCount` back to a value a taker already observed
+  (`Session_NoRevisionGuard`);
+- the **epoch check**, and not the owner alone (`Session_NoEpochCheck`), with the absent lock that
+  is nobody's (`Session_AbsentLockIsOurs`);
+- a **local clock that keeps counting through a freeze** (`Session_FrozenClockStops`), which is
+  why `elapsedSince` takes the larger of two local durations for the holder and the smaller for
+  the taker.
+
+It also confirmed the two readings of the clock (the lease from before the send, the taker's wait
+from the reply), the margin condition `(lease + margin) / (lease - margin) >= fastest / slowest
+clock`, which the 35 s against 25 s of section 5 meet up to a ratio of 1.4, the abort written
+before a lock is lifted, and the marker that outlives every prepared participant.
+
+**What it does not cover.** The data and its migrations, the load timeout, giving up a release,
+shutdown, quotas, parked entries, the sweepers, budgets, and the age credit of 7.5, which
+therefore stays off until it is modelled or measured. The `lastOutcome` guard of `exitsOpen` is
+kept although the session model does not need it (7.3).
+
+## 18. Credits
 
 Ideas only; no code of these projects is in this repository unless `THIRD-PARTY.md` says so. The
 credits table of [`requirements.md`](requirements.md#credits) has the links and licenses.
