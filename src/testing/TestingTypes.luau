@@ -50,6 +50,7 @@ export type ManualPorts = {
         spawn: (fn: () -> ()) -> (),
         delay: (seconds: number, fn: () -> ()) -> () -> (),
         wait: (seconds: number) -> number,
+        resume: (waiter: thread, arrived: boolean) -> (),
     },
     report: {
         warn: (message: string) -> (),

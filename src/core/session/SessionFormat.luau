@@ -53,4 +53,7 @@ return table.freeze({
     -- Of that budget, how long the releases of a shutdown wait for the plug-ins to hand over
     -- what they hold (design 7.7).
     PLUGIN_CLOSE_SECONDS = 5,
+    -- Between two looks of the shutdown at the sessions it waits for (E12): the most the close of
+    -- a server is late on its last release.
+    CLOSE_POLL_SECONDS = 0.1,
 })

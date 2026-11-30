@@ -96,8 +96,16 @@ local function createEngine(jobId: string, isStudio: boolean)
         end,
     }
     local task: any = {
-        spawn = function(fn: (...unknown) -> (), ...: unknown)
-            fn(...)
+        -- A function, or a parked thread to resume with what follows: the two forms of `task.spawn`.
+        spawn = function(target: any, ...: unknown)
+            if type(target) == "thread" then
+                table.insert(calls, "task.spawn thread")
+                coroutine.resume(target, ...)
+            else
+                -- Not a thread, so the function form: the engine is `any` here.
+                local run: (...unknown) -> () = target
+                run(...)
+            end
         end,
         delay = function(_: number, fn: () -> ())
             fn()
@@ -163,6 +171,20 @@ return function(spec: SpecTypes.Spec)
         expect.equal(studio.server.jobId, "studio-0f8fad5b-d9cb-469f-a165-70867728950e", "made up in Studio")
         expect.equal(studio.server.isStudio, true)
         expect.equal(studio.server.build, "dev")
+    end)
+
+    spec.test("the tasks port wakes a parked thread with task.spawn, the engine's own resume", function(expect)
+        local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
+        local services = createRobloxServices(fake.engine)
+        local arrived: unknown = nil
+        local waiter = coroutine.create(function()
+            arrived = coroutine.yield()
+        end)
+        coroutine.resume(waiter)
+        services.tasks.resume(waiter, true)
+        expect.equal(arrived, true)
+        expect.equal(coroutine.status(waiter), "dead")
+        expect.truthy(table.find(fake.calls, "task.spawn thread") ~= nil, "through task.spawn")
     end)
 
     spec.test("a departure ends the visit of that Player object and no other", function(expect)

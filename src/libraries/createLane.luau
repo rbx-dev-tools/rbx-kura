@@ -11,12 +11,12 @@ type Queued<K, R> = { kind: K, gate: LibraryTypes.Gate<R> }
 
 local function createLane<K, R>(
     spawn: (fn: () -> ()) -> (),
-    raise: (message: string) -> (),
+    resume: LibraryTypes.Resume,
     perform: (kind: K) -> R,
     merge: (queued: K, asked: K) -> K
 ): LibraryTypes.Lane<K, R>
     -- Instantiated through a typed variable: one solver does not infer T from a field's type.
-    local createResultGate: (raise: (message: string) -> ()) -> LibraryTypes.Gate<R> = createGate
+    local createResultGate: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<R> = createGate
     local running = false
     local queued: Queued<K, R>? = nil
 
@@ -40,7 +40,7 @@ local function createLane<K, R>(
             waiting.kind = merge(waiting.kind, kind)
             return waiting.gate
         end
-        local entry: Queued<K, R> = { kind = kind, gate = createResultGate(raise) }
+        local entry: Queued<K, R> = { kind = kind, gate = createResultGate(resume) }
         if running then
             queued = entry
             return entry.gate

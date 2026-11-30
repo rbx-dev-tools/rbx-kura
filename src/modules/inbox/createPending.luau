@@ -1,6 +1,6 @@
 -- The observable state of a transfer (requirement A6): pending, then settled once as done, failed
--- or unresolved, with its result. A thread that awaits it is resumed when it settles; an error in
--- a listener or in a resumed thread goes to `raise`.
+-- or unresolved, with its result. A thread that awaits it is woken through `resume`, the thread
+-- form of the injected `task.spawn` (requirement E12); an error in a listener goes to `raise`.
 local InboxTypes = require("./InboxTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
@@ -10,10 +10,14 @@ local createGate = require("../../libraries/createGate")
 type Result = PlayerDataTypes.Result<nil>
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
-local createFlag: (raise: (message: string) -> ()) -> LibraryTypes.Gate<boolean> = createGate
+local createFlag: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<boolean> = createGate
 
-local function createPending(id: string, raise: (message: string) -> ()): InboxTypes.PendingControl<nil>
-    local arrived = createFlag(raise)
+local function createPending(
+    id: string,
+    resume: LibraryTypes.Resume,
+    raise: (message: string) -> ()
+): InboxTypes.PendingControl<nil>
+    local arrived = createFlag(resume)
     local status: PlayerDataTypes.PendingStatus = "pending"
     local held: Result? = nil
     local listeners: { (result: Result) -> () } = {}

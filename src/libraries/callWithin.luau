@@ -8,16 +8,16 @@ export type Answer<R> = { status: "returned", value: R } | { status: "raised", m
 
 -- Instantiated through a typed variable: one solver does not infer T from the annotation of the
 -- result alone.
-local createFlag: (raise: (message: string) -> ()) -> LibraryTypes.Gate<boolean> = createGate
+local createFlag: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<boolean> = createGate
 
 local function callWithin<R>(
     spawn: (fn: () -> ()) -> (),
     delay: LibraryTypes.Delay,
-    raise: (message: string) -> (),
+    resume: LibraryTypes.Resume,
     seconds: number,
     call: () -> R
 ): Answer<R>
-    local answered = createFlag(raise)
+    local answered = createFlag(resume)
     local answer: Answer<R> = { status = "timeout" }
     spawn(function()
         local ok, result = pcall(call)

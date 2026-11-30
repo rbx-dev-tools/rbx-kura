@@ -3,10 +3,15 @@
 -- session, all at once, each through its lane, then waits for every session to end, including the
 -- releases that were already in flight when the shutdown began and the loads still running.
 --
--- It waits on the sessions themselves and sets no timer of its own: every release and every load
--- cuts its calls and its waits to what `CLOSE_BUDGET_SECONDS` leaves, so each session ends in
--- time by itself and this function never returns while one of them is still on its way.
+-- It waits on the sessions themselves and sets no deadline of its own: every release and every
+-- load cuts its calls and its waits to what `CLOSE_BUDGET_SECONDS` leaves, so each session ends
+-- in time by itself and this function never returns while one of them is still on its way.
+--
+-- It waits with `tasks.wait`, looking at the sessions every `CLOSE_POLL_SECONDS`, and parks on
+-- no gate (requirement E12): the thread `BindToClose` called is only ever resumed by the engine,
+-- from its own wait, so the engine sees the callback return and closes the server at once.
 local LibraryTypes = require("../../libraries/LibraryTypes")
+local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local closePlugins = require("./closePlugins")
 local readStamp = require("../../libraries/readStamp")
@@ -33,8 +38,16 @@ local function closeSessions(context: SessionTypes.Context)
             end
         end
     end
-    for _, ended in ends do
-        ended.await()
+    local function settled(): boolean
+        for _, ended in ends do
+            if not ended.isOpen() then
+                return false
+            end
+        end
+        return true
+    end
+    while not settled() do
+        context.services.tasks.wait(SessionFormat.CLOSE_POLL_SECONDS)
     end
 end
 

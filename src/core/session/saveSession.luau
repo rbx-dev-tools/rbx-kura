@@ -62,7 +62,7 @@ local function send(
         end)
         return value ~= nil
     end
-    local answer = callWithin(services.tasks.spawn, services.tasks.delay, context.raise, seconds, call)
+    local answer = callWithin(services.tasks.spawn, services.tasks.delay, services.tasks.resume, seconds, call)
     if answer.status == "raised" then
         return { seen = nil, committed = false, outcome = classifyError(answer.message) }
     elseif answer.status == "timeout" then

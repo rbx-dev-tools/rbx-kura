@@ -76,7 +76,7 @@ local function loadSession(
         end
         return { outcome = saveSession(context, session, false, SessionFormat.CALL_TIMEOUT_SECONDS) }
     end
-    local lane: Lane = createLane(services.tasks.spawn, context.raise, perform, merge)
+    local lane: Lane = createLane(services.tasks.spawn, services.tasks.resume, perform, merge)
     session.lane = lane
     if context.freezeValues then
         -- Each value is frozen, not the table that holds them: a change replaces a value.

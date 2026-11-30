@@ -8,6 +8,7 @@ local asTable = require("../../src/libraries/asTable")
 local checkTransfers = require("./checkTransfers")
 local createPending = require("../../src/modules/inbox/createPending")
 local deposit = require("../../src/modules/inbox/deposit")
+local resumeNow = require("../spec/resumeNow")
 local runInWorld = require("../spec/runInWorld")
 local runOnStage = require("./runOnStage")
 
@@ -176,7 +177,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a transfer reported done that its target does not have is caught", function(expect)
-        local control = createPending(`{A}>{B}#1`, function() end)
+        local control = createPending(`{A}>{B}#1`, resumeNow, function() end)
         control.settle("done", { ok = true, value = nil })
         expect.equal(
             breaches(false, function(world)

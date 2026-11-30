@@ -7,6 +7,7 @@
 -- A thread started by `spawn` runs at once, up to its first wait, as `task.spawn` does. A thread
 -- that raises is recorded in `errors` and stops nothing else.
 local TestingTypes = require("../testing/TestingTypes")
+local resumeThread = require("../libraries/resumeThread")
 
 type Timer = { at: number, order: number, run: (() -> ())?, thread: thread?, started: number }
 
@@ -100,6 +101,11 @@ local function createManualPorts(): ManualPorts
             wait = function(seconds: number): number
                 schedule(seconds, nil, coroutine.running())
                 return coroutine.yield()
+            end,
+            resume = function(waiter: thread, arrived: boolean)
+                resumeThread(waiter, arrived, function(message: string)
+                    table.insert(errors, message)
+                end)
             end,
         },
         report = {

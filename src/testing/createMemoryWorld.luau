@@ -9,6 +9,7 @@
 local ServiceTypes = require("../core/services/ServiceTypes")
 local TestingTypes = require("./TestingTypes")
 local deepCopy = require("../libraries/deepCopy")
+local resumeThread = require("../libraries/resumeThread")
 
 type Entry = { value: unknown, version: number, created: number, updated: number, userIds: { number } }
 type Timer = { at: number, order: number, owner: string, run: () -> () }
@@ -156,6 +157,11 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
                     end)
                     coroutine.yield()
                     return now - from
+                end,
+                resume = function(waiter: thread, arrived: boolean)
+                    resumeThread(waiter, arrived, function(message: string)
+                        table.insert(failures, message)
+                    end)
                 end,
             },
             server = {

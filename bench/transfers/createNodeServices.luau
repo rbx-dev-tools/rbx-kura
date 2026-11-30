@@ -7,6 +7,7 @@ local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SimFormat = require("../sim/SimFormat")
 local WorldTypes = require("../sim/WorldTypes")
 local createPrng = require("../sim/createPrng")
+local resumeThread = require("../../src/libraries/resumeThread")
 
 -- A stream of its own, away from those of the simulation.
 local STREAM_NODE = 31
@@ -62,6 +63,14 @@ local function createNodeServices(
         end
     end
 
+    -- A defect of the game or of the library, not an outcome: it becomes a thread that threw, which
+    -- the checker reports.
+    local function fail(message: string)
+        server.spawn(function()
+            error(message, 0)
+        end)
+    end
+
     return {
         dataStores = { get = get, getFresh = getFresh },
         clocks = { clock = server.clock.clock, time = server.clock.time },
@@ -71,6 +80,9 @@ local function createNodeServices(
             end,
             delay = delay,
             wait = server.sleep,
+            resume = function(waiter: thread, arrived: boolean)
+                resumeThread(waiter, arrived, fail)
+            end,
         },
         server = {
             jobId = server.jobId,
@@ -84,12 +96,7 @@ local function createNodeServices(
         },
         random = { next = random.next },
         report = {
-            -- A defect of the game or of the library: it fails the run, as a thread that threw.
-            fail = function(message: string)
-                server.spawn(function()
-                    error(message, 0)
-                end)
-            end,
+            fail = fail,
             warn = function(message: string)
                 table.insert(warnings, message)
             end,
