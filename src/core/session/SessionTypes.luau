@@ -1,0 +1,122 @@
+-- Types of the session protocol (design 7): this server's hold on one record, from an acquisition
+-- to a release or a loss, and what the pieces of one instance share.
+local LibraryTypes = require("../../libraries/LibraryTypes")
+local NamingTypes = require("../naming/NamingTypes")
+local OperationTypes = require("../operations/OperationTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
+local ServiceTypes = require("../services/ServiceTypes")
+local SliceTypes = require("../slices/SliceTypes")
+
+export type Id = PlayerDataTypes.Id
+export type SaveOutcome = PlayerDataTypes.SaveOutcome
+
+-- "Held" has two faces, open and frozen, and the difference is not a state: it is what
+-- `exitsOpen` computes from the clocks at every call.
+export type State = "Loading" | "Held" | "Releasing" | "Ended"
+
+-- A holder as a taker observed it. Liveness is the counter, never a date.
+export type Holder = { sessionId: string, epoch: number, renewCount: number }
+
+-- What a taker has watched: a holder, and the local instant its observation returned.
+export type Observation = { holder: Holder, since: LibraryTypes.Stamp }
+
+-- What a save answers through its lane. A table, because one solver widens a bare outcome to a
+-- string when it infers the type a lane carries.
+export type Answer = { outcome: SaveOutcome }
+
+-- What a lane carries: a save, or the save that releases.
+export type SaveKind = "save" | "release"
+
+-- When the next periodic save or retry is due: `after` seconds from `from`.
+export type Due = { from: LibraryTypes.Stamp, after: number }
+
+export type Session = {
+    id: Id,
+    name: NamingTypes.Name,
+    -- Where the session is kept in `Context.sessions`: "<store>/<key>".
+    path: string,
+    store: ServiceTypes.DataStore,
+    -- Set for a player record: the first write gives the key its user id.
+    userId: number?,
+    -- "<jobId>#<n>": made before the first call of the load and never reused.
+    sessionId: string,
+    epoch: number,
+    state: State,
+    -- Every declared slice by its key, as the game reads it.
+    data: { [string]: unknown },
+    -- Migrations the load ran, which the saves list in the record.
+    migrations: { string },
+
+    -- The last revision sent, and the last one seen saved.
+    revision: number,
+    savedRevision: number,
+    -- Revisions whose outcome is still unknown (E1).
+    unresolved: { number },
+    -- Revisions of the saves that release, so one that landed and raised is recognised.
+    releaseRevisions: { [number]: boolean },
+    -- The outcome of the last save that told something about the lease.
+    lastOutcome: SaveOutcome?,
+    -- Read before the call was sent, kept only when that call was saved (P2).
+    leaseStart: LibraryTypes.Stamp?,
+    -- Saves that failed in a row.
+    failures: number,
+    due: Due,
+
+    lane: LibraryTypes.Lane<SaveKind, Answer>?,
+    -- Set once a release was asked for: the answer of the call that serves it.
+    releaseGate: LibraryTypes.Gate<Answer>?,
+    releaseStart: LibraryTypes.Stamp?,
+    -- What `released` will say when the release is saved: "Saved" or "Requested".
+    releaseReason: string,
+    -- The data was collected for the snapshot that releases: later tries send the same.
+    finalCollected: boolean,
+    -- A newer load of the same record, or its caller, gave this load up.
+    superseded: boolean,
+    -- What the session answered last to `exitsOpen`, as announced, and the timer of its change.
+    exitsAnnounced: boolean,
+    cancelExitsTimer: (() -> ())?,
+    -- The timer of the next periodic save or retry.
+    cancelSaveTimer: (() -> ())?,
+    -- Opens when the session ends, with how: "lost", "Saved", "Requested", "NotOwned",
+    -- "Unknown", or the reason a load stopped.
+    ended: LibraryTypes.Gate<string>,
+    -- What the save after the end answers.
+    endOutcome: SaveOutcome,
+    -- What `observe` binders returned for this session.
+    cleanups: { () -> () },
+}
+
+export type Collector = (id: Id, data: unknown) -> unknown
+export type Listener = (id: Id, new: unknown, old: unknown, operation: string?) -> ()
+export type Binder = (id: Id) -> (() -> ())?
+
+-- What the pieces of one instance share. Two instances share nothing.
+export type Context = {
+    services: ServiceTypes.Services,
+    naming: NamingTypes.Context,
+    slices: SliceTypes.Registry,
+    operations: OperationTypes.Registry,
+    signals: PlayerDataTypes.PlayerDataSignals,
+    -- Every session of this server that has not ended, by its path. Nothing is keyed by a Player.
+    sessions: { [string]: Session },
+    -- The sessions a game can read, by id: from `loaded` to the end.
+    held: { [Id]: Session },
+    -- Counts the loads of this server, for the session ids.
+    loads: number,
+    -- Set by the shutdown and never cleared: loads and value exits are refused (E4).
+    closing: boolean,
+    closeStart: LibraryTypes.Stamp?,
+    freshReadBeforeWrite: boolean,
+    freezeValues: boolean,
+    strictUpdates: boolean,
+    collectors: { [string]: { Collector } },
+    listeners: { [string]: { Listener } },
+    binders: { Binder },
+    -- Where an error of a listener or of a resumed thread goes.
+    raise: (message: string) -> (),
+}
+
+-- What a call that reads a key answers.
+export type Read = { value: unknown, info: ServiceTypes.KeyInfo? }
+
+return nil

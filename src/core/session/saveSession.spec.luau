@@ -1,0 +1,173 @@
+-- The outcomes of a save and what they do to the lease (design 7.3, 8), on the simulated
+-- services: a save that fails, one that lands and raises, a release that lands and raises, a
+-- session that was taken, and the shutdown.
+local SpecTypes = require("../../../bench/spec/SpecTypes")
+local asTable = require("../../libraries/asTable")
+local createCoinsGame = require("../../testing/createCoinsGame")
+local createMemoryWorld = require("../../testing/createMemoryWorld")
+
+local USER_ID = 1234567890
+local STORE, KEY = "spec.player.test.v1", "u1234567890"
+
+return function(spec: SpecTypes.Spec)
+    spec.test("a failed save freezes value until a save lands, and the player keeps playing", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.loadAsync(USER_ID)
+        game.playerData.apply(USER_ID, game.earn, 30)
+        local exits: { boolean } = {}
+        game.playerData.signals.exitsChanged.connect(function(_, open: boolean)
+            table.insert(exits, open)
+        end)
+
+        world.failNext("UpdateAsync", KEY, "before")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Unknown", "an internal error may follow a commit")
+        expect.equal(game.playerData.exitsOpen(USER_ID), false)
+        local spent = game.playerData.apply(USER_ID, game.spend, 5)
+        expect.equal(if spent.ok then "ok" else spent.reason, "Frozen", "value does not leave")
+        local earned = game.playerData.apply(USER_ID, game.earn, 5)
+        expect.truthy(earned.ok, "value still comes in")
+
+        world.advance(2)
+        expect.equal(game.playerData.exitsOpen(USER_ID), true, "the retry landed one second later")
+        expect.equal(exits, { false, true })
+        expect.truthy(game.playerData.apply(USER_ID, game.spend, 5).ok)
+    end)
+
+    spec.test("a save that landed and raised is resolved as saved by the next one", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.loadAsync(USER_ID)
+        local resolved: { string } = {}
+        game.playerData.signals.saveResolved.connect(function(_, revision: number, outcome: string)
+            table.insert(resolved, `{revision} {outcome}`)
+        end)
+        world.failNext("UpdateAsync", KEY, "after")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Unknown")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Saved")
+        expect.equal(resolved, { "1 Saved" }, "the key held its own revision (E1)")
+
+        world.failNext("UpdateAsync", KEY, "before")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Unknown")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Saved")
+        expect.equal(resolved, { "1 Saved", "3 Failed" }, "a write that never landed is told apart")
+
+        -- Two unknown saves in a row, the second landed: the first can no longer be told.
+        world.failNext("UpdateAsync", KEY, "before")
+        world.failNext("UpdateAsync", KEY, "after")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Unknown")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Unknown")
+        expect.equal(game.playerData.saveAsync(USER_ID), "Saved")
+        expect.equal(resolved, { "1 Saved", "3 Failed", "5 Unknown", "6 Saved" }, "saved is never claimed for it")
+    end)
+
+    spec.test("the lease runs out by the clock when no save lands", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.loadAsync(USER_ID)
+        game.playerData.apply(USER_ID, game.earn, 30)
+        -- No thread of this server runs: only the clock moves.
+        world.freeze("job-a")
+        world.advance(24)
+        expect.equal(game.playerData.exitsOpen(USER_ID), true)
+        world.advance(2)
+        expect.equal(game.playerData.exitsOpen(USER_ID), false, "5 s before the 30 s of the lease")
+    end)
+
+    spec.test("an outage freezes value and kicks nobody; the first save after it reopens", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.loadAsync(USER_ID)
+        local lost = 0
+        game.playerData.signals.sessionLost.connect(function()
+            lost += 1
+        end)
+        world.setOutage(true)
+        world.advance(300)
+        expect.equal(game.playerData.exitsOpen(USER_ID), false)
+        expect.truthy(game.playerData.apply(USER_ID, game.earn, 9).ok, "the player keeps playing")
+        expect.equal(lost, 0)
+        world.setOutage(false)
+        world.advance(11)
+        expect.equal(game.playerData.exitsOpen(USER_ID), true)
+        local record = asTable(world.stored(STORE, KEY))
+        expect.equal(if record then record.data else nil, { coins = { balance = 9 } })
+    end)
+
+    spec.test("a release that landed and raised is recognised by its retry", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local loaded = game.playerData.loadAsync(USER_ID)
+        game.playerData.apply(USER_ID, game.earn, 4)
+        local released: { string } = {}
+        game.playerData.signals.released.connect(function(_, how: string)
+            table.insert(released, how)
+        end)
+        world.failNext("UpdateAsync", KEY, "after")
+        local outcome: { value: string? } = {}
+        world.server("job-helper").tasks.spawn(function()
+            if loaded.ok then
+                outcome.value = game.playerData.releaseAsync(loaded.value)
+            end
+        end)
+        expect.equal(outcome.value, nil, "the first try raised")
+        expect.equal(game.playerData.exitsOpen(USER_ID), false, "exits are closed while releasing")
+        world.advance(2)
+        expect.equal(outcome.value, "Saved")
+        expect.equal(released, { "Saved" })
+    end)
+
+    spec.test("a session whose record was taken writes nothing and is told so", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.loadAsync(USER_ID)
+        game.playerData.apply(USER_ID, game.earn, 4)
+        game.playerData.saveAsync(USER_ID)
+        -- Another server took the record and released it: the lock is absent, not ours (P1).
+        local record = asTable(world.stored(STORE, KEY))
+        local meta = if record then asTable(record.meta) else nil
+        if record ~= nil and meta ~= nil then
+            meta.owner = { epoch = 2, renewCount = 1 }
+            world.put(STORE, KEY, record)
+        end
+        local before = world.stored(STORE, KEY)
+        game.playerData.apply(USER_ID, game.earn, 100)
+        expect.equal(game.playerData.saveAsync(USER_ID), "NotOwned")
+        expect.equal(world.stored(STORE, KEY), before, "nothing was written")
+        expect.equal(game.balance(USER_ID), nil, "the session ended")
+    end)
+
+    spec.test("with a fresh read before each write, a lost session is seen without a write", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a", true)
+        game.playerData.loadAsync(USER_ID)
+        expect.equal(game.playerData.saveAsync(USER_ID), "Saved", "the option changes no outcome")
+        local record = asTable(world.stored(STORE, KEY))
+        local meta = if record then asTable(record.meta) else nil
+        if record ~= nil and meta ~= nil then
+            meta.owner = { sessionId = "job-b#1", epoch = 2, renewCount = 0 }
+            world.put(STORE, KEY, record)
+        end
+        -- A write would raise and leave the outcome unknown: the fresh read decides before it.
+        world.failNext("UpdateAsync", KEY, "before")
+        expect.equal(game.playerData.saveAsync(USER_ID), "NotOwned")
+    end)
+
+    spec.test("the shutdown releases every session and refuses new loads", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.loadAsync(USER_ID)
+        game.playerData.loadAsync(2345678901)
+        game.playerData.apply(USER_ID, game.earn, 8)
+        world.close("job-a")
+        expect.equal(game.balance(USER_ID), nil)
+        expect.equal(game.balance(2345678901), nil)
+        local record = asTable(world.stored(STORE, KEY))
+        local meta = if record then asTable(record.meta) else nil
+        local owner = if meta then asTable(meta.owner) else nil
+        expect.equal(if owner then owner.sessionId else "missing", nil, "the lock is gone")
+        expect.equal(if record then record.data else nil, { coins = { balance = 8 } }, "with the data, in one write")
+        local late = game.playerData.loadAsync(USER_ID)
+        expect.equal(if late.ok then "ok" else late.reason, "Closing")
+    end)
+end

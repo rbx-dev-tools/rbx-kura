@@ -1,0 +1,68 @@
+-- Whether a data store accepts a value and gives it back unchanged (requirement E7). Refused: a
+-- number that is not finite, a function or any other non-data value, a string that is not valid
+-- UTF-8, a table that mixes positions and string keys, an array with holes, a key that is neither,
+-- and a table that contains itself. Returns false with the reason.
+local asTable = require("./asTable")
+
+local check: (value: unknown, open: { [unknown]: boolean }) -> string?
+
+local function checkTable(fields: { [unknown]: unknown }, open: { [unknown]: boolean }): string?
+    if open[fields] then
+        return "a table that contains itself"
+    end
+    open[fields] = true
+    local length = #fields
+    local count, names = 0, 0
+    for key, item in fields do
+        count += 1
+        if type(key) == "string" then
+            names += 1
+            if utf8.len(key) == nil then
+                return "a key that is not valid UTF-8"
+            end
+        elseif type(key) ~= "number" then
+            return `a table indexed by a {type(key)}`
+        elseif key % 1 ~= 0 or key < 1 or key > length then
+            return "an array with holes"
+        end
+        local problem = check(item, open)
+        if problem ~= nil then
+            return problem
+        end
+    end
+    if names > 0 and names ~= count then
+        return "a table that mixes positions and string keys"
+    end
+    if names == 0 and count ~= length then
+        return "an array with holes"
+    end
+    open[fields] = nil
+    return nil
+end
+
+function check(value: unknown, open: { [unknown]: boolean }): string?
+    local fields = asTable(value)
+    if fields ~= nil then
+        return checkTable(fields, open)
+    elseif type(value) == "number" then
+        if value ~= value or value == math.huge or value == -math.huge then
+            return "a number that is not finite"
+        end
+        return nil
+    elseif type(value) == "string" then
+        return if utf8.len(value) == nil then "a string that is not valid UTF-8" else nil
+    elseif type(value) == "boolean" then
+        return nil
+    end
+    return `a {type(value)}`
+end
+
+local function isStorable(value: unknown): (boolean, string?)
+    if value == nil then
+        return false, "nil"
+    end
+    local problem = check(value, {})
+    return problem == nil, problem
+end
+
+return isStorable

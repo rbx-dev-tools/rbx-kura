@@ -2,9 +2,14 @@
 -- adapter; building one reads the library's source, so do it outside any simulated thread.
 local AdapterTypes = require("./AdapterTypes")
 local createNaiveAdapter = require("./createNaiveAdapter")
+local createPlayerDataAdapter = require("./createPlayerDataAdapter")
 local createProfileStoreAdapter = require("./createProfileStoreAdapter")
 
 local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
+    -- The core of this repository, session mode.
+    playerdata = function(): AdapterTypes.Adapter
+        return createPlayerDataAdapter()
+    end,
     -- ProfileStore 1.0.3 as patched by Scribe, with the library's own settings.
     profilestore = function(): AdapterTypes.Adapter
         return createProfileStoreAdapter()

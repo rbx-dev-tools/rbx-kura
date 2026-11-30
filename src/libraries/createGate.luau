@@ -1,0 +1,81 @@
+-- A value that arrives once, and the threads waiting for it. A waiter is a parked coroutine,
+-- resumed directly by `open`: it runs at once, before `open` returns, so what it records comes
+-- before anything the opener does next. An error in a resumed waiter goes to `raise`.
+local LibraryTypes = require("./LibraryTypes")
+
+type Waiter = { thread: thread, waiting: boolean }
+
+local function createGate<T>(raise: (message: string) -> ()): LibraryTypes.Gate<T>
+    local opened = false
+    local held: T? = nil
+    local waiters: { Waiter } = {}
+
+    local function wake(waiter: Waiter, arrived: boolean)
+        if not waiter.waiting then
+            return
+        end
+        waiter.waiting = false
+        local ok, problem = coroutine.resume(waiter.thread, arrived)
+        if not ok then
+            raise(debug.traceback(waiter.thread, tostring(problem)))
+        end
+    end
+
+    local function park(): Waiter
+        local waiter: Waiter = { thread = coroutine.running(), waiting = true }
+        table.insert(waiters, waiter)
+        return waiter
+    end
+
+    local function open(value: T)
+        if opened then
+            return
+        end
+        opened = true
+        held = value
+        local resumed = waiters
+        waiters = {}
+        for _, waiter in resumed do
+            wake(waiter, true)
+        end
+    end
+
+    local function await(): T
+        if not opened then
+            park()
+            coroutine.yield()
+        end
+        -- The cast states what `opened` proves: the gate holds a value of T, which may itself be nil.
+        return held :: T
+    end
+
+    local function awaitFor(delay: LibraryTypes.Delay, seconds: number): T?
+        if opened then
+            return held
+        end
+        local waiter = park()
+        local cancel = delay(seconds, function()
+            wake(waiter, false)
+        end)
+        local arrived: unknown = coroutine.yield()
+        cancel()
+        if arrived == true then
+            return held
+        end
+        return nil
+    end
+
+    return {
+        isOpen = function(): boolean
+            return opened
+        end,
+        peek = function(): T?
+            return held
+        end,
+        open = open,
+        await = await,
+        awaitFor = awaitFor,
+    }
+end
+
+return createGate

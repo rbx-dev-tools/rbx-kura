@@ -1,0 +1,36 @@
+-- rbx-playerdata: the public table, re-exports only. A game builds one instance with
+-- `createPlayerData(services, config)` and declares its slices and operations on it.
+local NamingTypes = require("@self/core/naming/NamingTypes")
+local PlayerDataTypes = require("@self/PlayerDataTypes")
+local ServiceTypes = require("@self/core/services/ServiceTypes")
+local bindPlayers = require("@self/core/store/bindPlayers")
+local buildName = require("@self/core/naming/buildName")
+local createPlayerData = require("@self/core/store/createPlayerData")
+local createRobloxServices = require("@self/core/services/createRobloxServices")
+local parseName = require("@self/core/naming/parseName")
+
+export type PlayerData = PlayerDataTypes.PlayerData
+export type Config = PlayerDataTypes.Config
+export type Id = PlayerDataTypes.Id
+export type Cleanup = PlayerDataTypes.Cleanup
+export type Result<R> = PlayerDataTypes.Result<R>
+export type SaveOutcome = PlayerDataTypes.SaveOutcome
+export type Slice<T> = PlayerDataTypes.Slice<T>
+export type SliceDefinition<T> = PlayerDataTypes.SliceDefinition<T>
+export type Operation<A, R> = PlayerDataTypes.Operation<A, R>
+export type OperationDefinition<T, A, R> = PlayerDataTypes.OperationDefinition<T, A, R>
+export type Migration = PlayerDataTypes.Migration
+export type Codec<T> = PlayerDataTypes.Codec<T>
+export type Step = PlayerDataTypes.Step
+export type Session = PlayerDataTypes.Session
+export type Applied = PlayerDataTypes.Applied
+export type Services = ServiceTypes.Services
+export type Name = NamingTypes.Name
+
+return {
+    createPlayerData = createPlayerData,
+    createRobloxServices = createRobloxServices,
+    bindPlayers = bindPlayers,
+    buildName = buildName,
+    parseName = parseName,
+}
