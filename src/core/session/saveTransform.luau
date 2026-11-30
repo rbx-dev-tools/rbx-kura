@@ -3,7 +3,7 @@
 -- and what it saw.
 --
 --   absent, not a record, erased                          nothing     NotOwned
---   no owner, lastSession is a release this session sent  nothing     Saved (the release landed)
+--   not mine, lastSession is a release this session sent  nothing     Saved (the release landed)
 --   no owner, another session, another epoch              nothing     NotOwned
 --   mine, lastSession.revision >= this revision           nothing     Saved (it landed already)
 --   mine, lastSession.revision under a confirmed one      nothing     NotOwned, a write is lost
@@ -71,12 +71,15 @@ local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?
     local meta = record.meta
     local owner, last = meta.owner, meta.lastSession
     local stored: number? = if last ~= nil and last.session == input.sessionId then last.revision else nil
-    if owner.sessionId == nil and stored ~= nil and input.releaseRevisions[stored] then
+    local mine = owner.sessionId == input.sessionId and owner.epoch == input.epoch
+    -- Write 1 of a later owner leaves `lastSession` as it is: until that owner saves, the key
+    -- still shows that the last write of an owner was this release.
+    if not mine and stored ~= nil and input.releaseRevisions[stored] then
         local landed = saw("Saved", false, stored)
         landed.releaseLanded = true
         return nil, landed
     end
-    if owner.sessionId ~= input.sessionId or owner.epoch ~= input.epoch then
+    if not mine then
         return nil, saw("NotOwned", false, stored)
     end
     if stored ~= nil and stored >= input.revision then

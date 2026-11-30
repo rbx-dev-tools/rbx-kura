@@ -81,6 +81,9 @@ return function(spec: SpecTypes.Spec)
         expect.equal(record, nil)
         expect.equal(seen.outcome, "Saved")
         expect.equal(seen.releaseLanded, true)
+        -- Taken by another server that has not saved yet: the key still shows the release.
+        local _, taken = saveTransform(retry, stored("job-b#2", 4, { session = MINE, revision = 5 }))
+        expect.equal(taken.releaseLanded, true)
         -- Released by this session, then taken and released by another: nothing is claimed.
         local _, other = saveTransform(retry, stored(nil, 4, { session = "job-b#2", revision = 5 }))
         expect.equal(other.outcome, "NotOwned")
