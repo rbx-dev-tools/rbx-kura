@@ -60,7 +60,8 @@ return function(spec: SpecTypes.Spec)
         end)
         control.settle("unresolved", { ok = false, reason = "SessionEnded" })
         expect.truthy(called, "the second listener")
-        expect.equal(raised, { "boom" })
+        expect.equal(#raised, 1)
+        expect.equal(string.find(raised[1], "boom\n", 1, true), 1, "the error, then its stack")
         expect.equal(control.pending.status(), "unresolved")
     end)
 
@@ -70,13 +71,15 @@ return function(spec: SpecTypes.Spec)
         expect.equal(pending.result(), { ok = false, reason = "Frozen", detail = "why" })
     end)
 
-    spec.test("attempt gives the error text, or nothing", function(expect)
-        expect.equal(
-            attempt(function()
-                error("no", 0)
-            end),
-            "no"
-        )
+    spec.test("attempt gives the error text with the stack it was raised on, or nothing", function(expect)
+        local function thrower()
+            error("no", 0)
+        end
+        local problem = attempt(function()
+            thrower()
+        end) or ""
+        expect.equal(string.find(problem, "no\n", 1, true), 1, "the text of the error comes first")
+        expect.truthy(string.find(problem, "function thrower", 1, true), "the function that raised is in the stack")
         expect.equal(attempt(function() end), nil)
     end)
 end

@@ -208,10 +208,9 @@ return function(spec: SpecTypes.Spec)
                 end
             end)
         end)
-        expect.equal(
-            problem,
-            'transactions: this core does not call "changeBlocked" of a plug-in, which the module cannot do without'
-        )
+        local refusal =
+            'transactions: this core does not call "changeBlocked" of a plug-in, which the module cannot do without\n'
+        expect.equal(string.find(problem or "", refusal, 1, true), 1)
     end)
 
     spec.test("a record whose key holds a pending state takes no other transaction", function(expect)

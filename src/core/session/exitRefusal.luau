@@ -4,7 +4,7 @@
 -- one slice; nil asks for the record as a whole.
 --
 -- Computed at the call, like the lease. A plug-in that throws here closes the exits: the doubt
--- goes to the safe side, and the error to the report.
+-- goes to the safe side, and the error to the report with its stack.
 local SessionTypes = require("./SessionTypes")
 local leaseRefusal = require("./leaseRefusal")
 
@@ -16,9 +16,15 @@ local function exitRefusal(context: SessionTypes.Context, session: SessionTypes.
     for _, plugin in context.plugins do
         local blocked = plugin.exitBlocked
         if blocked ~= nil then
-            local ok, reason = pcall(blocked, session.handle, slice)
-            if not ok then
-                context.raise(`exitBlocked of the plug-in "{plugin.name}": {tostring(reason)}`)
+            local reason: string? = nil
+            local problem: string? = nil
+            xpcall(function()
+                reason = blocked(session.handle, slice)
+            end, function(raised: unknown)
+                problem = debug.traceback(tostring(raised), 2)
+            end)
+            if problem ~= nil then
+                context.raise(`exitBlocked of the plug-in "{plugin.name}": {problem}`)
                 return "Frozen"
             elseif type(reason) == "string" then
                 return reason
