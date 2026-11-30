@@ -38,8 +38,9 @@ lune run realcore                               the core on real Roblox servers 
   window, the data lost and the seeds to replay, and writes the same to
   `bench-out/sweep-<adapter>.md`. It exits with 1 when a guarantee was breached.
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
-  60 seconds), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and
-  its variants, see below).
+  60 seconds), `playerdata` and `playerdata-unlocked` (the core of this repository in each of its
+  two modes), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and its
+  variants, see below).
 - `bench-out/` is ignored by git.
 
 Type analysis, formatting and lints, as the specs do not run them:
@@ -275,6 +276,14 @@ Adapters today:
   `world.read` report what waits in the outbox, the inbox and the parked entries of a record. It
   has no transaction, no audit, no tool and no limit yet: a trade is still four changes made by
   hand, and the scenarios that need one of those are not applicable to it.
+- `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
+  `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
+  refuses. The game plays on whatever `exitsOpen` says, since the data holds no value the mode
+  protects. The adapter declares in `states` what the mode keeps (E1, E2, E5, S1 to S6): the
+  sweep counts a breach of any other requirement apart, in the column of violations as
+  "outside the mode", and fails only on a breach of a stated one (`isStated`). Ownership and value
+  (P1, P2, T1, I1) are broken by design there, and coins are destroyed when two servers hold one
+  record and the last complete state wins: that is the mode, and the reason it is for settings.
 
 The receipt scenarios (`receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`) thus
 run the receipts module on the core. The module is also held to T5 and E2 by seeded stories in

@@ -15,6 +15,7 @@ local checkHistory = require("../bench/invariants/checkHistory")
 local formatHistory = require("../bench/scenarios/formatHistory")
 local formatSweep = require("../bench/scenarios/formatSweep")
 local fs = require("@lune/fs")
+local isStated = require("../bench/scenarios/isStated")
 local process = require("@lune/process")
 local runScenario = require("../bench/scenarios/runScenario")
 local scenarios = require("../bench/scenarios/scenarios")
@@ -72,7 +73,8 @@ elseif command == "replay" then
     if positional[2] == nil or seed == nil then
         fail("usage: lune run bench -- replay <scenario> <seed> [--adapter <name>]")
     else
-        local result = runScenario(scenarioNamed(positional[2]), factory(), seed, { cacheOff = cacheOff })
+        local adapter = factory()
+        local result = runScenario(scenarioNamed(positional[2]), adapter, seed, { cacheOff = cacheOff })
         if not result.applicable then
             stdio.write(`{result.scenario}: not applicable, {result.adapter.name} has no {result.missing or "?"}\n`)
             process.exit(0)
@@ -83,7 +85,11 @@ elseif command == "replay" then
         fs.writeFile(path, formatHistory(result))
         stdio.write(`{result.scenario}, {result.adapter.name}, seed {seed}: `)
         stdio.write(`{string.format("%.0f", result.seconds)} virtual seconds, {result.steps} steps\n`)
+        local stated = 0
         for _, violation in report.violations do
+            local within = isStated(adapter, violation.id)
+            stated += if within then 1 else 0
+            stdio.write(if within then "" else "  (outside the mode)")
             stdio.write(
                 `  {violation.id} at {string.format("%.2f", violation.t)} on {violation.server or "-"}, `
                     .. `player {violation.user or "-"}: {violation.rule}; {violation.detail}\n`
@@ -106,7 +112,7 @@ elseif command == "replay" then
             )} s\n`
         )
         stdio.write(`  history written to {path}\n`)
-        process.exit(if #report.violations > 0 then 1 else 0)
+        process.exit(if stated > 0 then 1 else 0)
     end
 elseif command == "sweep" then
     local seeds = tonumber(options.seeds or "20") or 20

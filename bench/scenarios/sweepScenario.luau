@@ -4,6 +4,7 @@ local AdapterTypes = require("../adapters/AdapterTypes")
 local ScenarioTypes = require("./ScenarioTypes")
 local SweepTypes = require("./SweepTypes")
 local checkHistory = require("../invariants/checkHistory")
+local isStated = require("./isStated")
 local median = require("./median")
 local missingCapability = require("./missingCapability")
 local runScenario = require("./runScenario")
@@ -22,6 +23,7 @@ local function sweepScenario(
         applicable = missingCapability(scenario, adapter) == nil,
         missing = missingCapability(scenario, adapter),
         violations = {},
+        outside = {},
         rules = {},
         failingSeeds = {},
         examples = {},
@@ -61,6 +63,10 @@ local function sweepScenario(
         local metrics = report.metrics
         local breached: { [string]: boolean } = {}
         for _, violation in report.violations do
+            if not isStated(adapter, violation.id) then
+                summary.outside[violation.id] = (summary.outside[violation.id] or 0) + 1
+                continue
+            end
             summary.violations[violation.id] = (summary.violations[violation.id] or 0) + 1
             if not breached[violation.id] then
                 breached[violation.id] = true

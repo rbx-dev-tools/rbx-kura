@@ -11,6 +11,9 @@ export type ScenarioSummary = {
     -- Violations over all seeds, by requirement id, and the seeds in which each id was breached.
     violations: { [string]: number },
     failingSeeds: { [string]: { number } },
+    -- Breaches of requirements the mode of the library does not state (C3), by id: counted, never
+    -- a failure of the sweep.
+    outside: { [string]: number },
     -- Violations over all seeds, by rule ("id: rule").
     rules: { [string]: number },
     -- One example of each breached rule, with the seed to replay.

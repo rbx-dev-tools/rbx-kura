@@ -8,7 +8,11 @@ local createProfileStoreAdapter = require("./createProfileStoreAdapter")
 local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
     -- The core of this repository, session mode.
     playerdata = function(): AdapterTypes.Adapter
-        return createPlayerDataAdapter()
+        return createPlayerDataAdapter("session")
+    end,
+    -- The same core in the `unlocked` mode, judged on what that mode states (C3).
+    ["playerdata-unlocked"] = function(): AdapterTypes.Adapter
+        return createPlayerDataAdapter("unlocked")
     end,
     -- ProfileStore 1.0.3 as patched by Scribe, with the library's own settings.
     profilestore = function(): AdapterTypes.Adapter

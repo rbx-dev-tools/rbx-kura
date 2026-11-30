@@ -22,6 +22,7 @@
 -- still four changes by hand; the audit, the tools, the limits, and the data version of the build
 -- in the naming context.
 local AdapterTypes = require("./AdapterTypes")
+local ControlTypes = require("../../src/core/control/ControlTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local GameTypes = require("../game/GameTypes")
 local NamingFormat = require("../../src/core/naming/NamingFormat")
@@ -55,7 +56,8 @@ type Held = {
     unresolved: { [number]: GameTypes.GameData },
 }
 
-local function createPlayerDataAdapter(): AdapterTypes.Adapter
+local function createPlayerDataAdapter(mode: ControlTypes.Mode): AdapterTypes.Adapter
+    local unlocked = mode == "unlocked"
     local naming: NamingTypes.Context = {
         game = CoreAdapterFormat.GAME,
         environment = "test",
@@ -68,6 +70,7 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
             game = CoreAdapterFormat.GAME,
             dataVersion = CoreAdapterFormat.DATA_VERSION,
             environment = "test",
+            mode = mode,
         })
         local gameSlice = declareCoreSlice(playerData, options.build)
         local operations = declareCoreOperations(playerData, gameSlice)
@@ -75,17 +78,23 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The receipts module of the library (design 11.2). The grant of a purchase is the named
         -- operation the game passes with the receipt being processed.
-        local receipts = createReceipts(playerData)
+        -- An unlocked instance holds no value, and refuses the modules that move it (C3): no
+        -- receipts and no transfers there.
+        local receipts = if unlocked then nil else createReceipts(playerData)
         local grants: { [string]: () -> boolean } = {}
-        receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
-            local grant = grants[receipt.PurchaseId]
-            return grant ~= nil and grant()
-        end)
+        if receipts ~= nil then
+            receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
+                local grant = grants[receipt.PurchaseId]
+                return grant ~= nil and grant()
+            end)
+        end
         -- The transfers module of the library (design 11.3): gifts and chest deposits.
-        local send = createCoreSend(playerData, operations, function(session: AdapterTypes.Session): number?
-            local held = bySession[session]
-            return if held ~= nil and current[held.userId] == held then held.userId else nil
-        end)
+        local send = if unlocked
+            then nil
+            else createCoreSend(playerData, operations, function(session: AdapterTypes.Session): number?
+                local held = bySession[session]
+                return if held ~= nil and current[held.userId] == held then held.userId else nil
+            end)
 
         local function heldOf(id: PlayerDataTypes.Id): Held?
             return if type(id) == "number" then current[id] else nil
@@ -179,7 +188,9 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
                     return applied.ok
                 end,
                 isActive = function(): boolean
-                    return not held.ended and playerData.exitsOpen(userId)
+                    -- Unlocked data has no value to freeze: the player plays on, and the exits the
+                    -- core keeps closed only matter to value, which the mode does not promise.
+                    return not held.ended and (unlocked or playerData.exitsOpen(userId))
                 end,
                 save = function(): AdapterTypes.SaveResult
                     if held.ended then
@@ -202,7 +213,7 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
             args: GameTypes.OperationArgs
         ): GameTypes.ReceiptAnswer
             local held = bySession[session]
-            if held == nil or held.ended or current[held.userId] ~= held then
+            if receipts == nil or held == nil or held.ended or current[held.userId] ~= held then
                 return "NotProcessedYet"
             end
             -- The module calls the grant at once, inside `process`, or not at all.
@@ -220,8 +231,10 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
     end
 
     return {
-        name = "rbx-playerdata core (session mode)",
-        capabilities = { schema = true, transfers = true },
+        name = `rbx-playerdata core ({mode} mode)`,
+        capabilities = if unlocked then { schema = true } else { schema = true, transfers = true },
+        -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
+        states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
         store = store,
         keyOf = function(userId: number): string
             return nameRecord(naming, userId, false).key
@@ -230,7 +243,7 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
             local _, _, subject = parseName({ store = store, key = key })
             return if subject ~= nil and subject.kind == "player" then subject.userId else nil
         end,
-        locksInKey = true,
+        locksInKey = not unlocked,
         readStored = readCoreStored,
         tamper = tamperCoreRecord,
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
