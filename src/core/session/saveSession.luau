@@ -103,8 +103,15 @@ local function saveSession(
     local services = context.services
     local clocks = services.clocks
     if not session.finalCollected then
-        collectSlices(context, session)
-        session.finalCollected = release
+        local skipped = collectSlices(context, session, nil)
+        if release then
+            session.finalCollected = true
+            session.uncollected = skipped
+        end
+    elseif #session.uncollected > 0 then
+        -- A slice a plug-in reserved when the release was collected: this try calls its
+        -- collectors if it is free now. Nothing calls them after the release.
+        session.uncollected = collectSlices(context, session, session.uncollected)
     end
     session.revision += 1
     local revision = session.revision

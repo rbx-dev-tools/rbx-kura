@@ -136,6 +136,8 @@ export type TransactionBench = {
     keys: { [string]: unknown },
     calls: { update: number, remove: number, read: number },
     balance: (id: PlayerDataTypes.Id) -> number?,
+    -- The slice of the coins, for a spec that adds a collector, a listener or an operation.
+    coins: PlayerDataTypes.Slice<{ balance: number }>,
     -- Loads a record and returns its session; raises when the load is refused.
     load: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Session,
     -- A step that spends coins of a record, and one that earns.

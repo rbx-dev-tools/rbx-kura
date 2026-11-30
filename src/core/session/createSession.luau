@@ -44,6 +44,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         releaseStart = nil,
         releaseReason = "Saved",
         finalCollected = false,
+        uncollected = {},
         superseded = false,
         exitsAnnounced = false,
         cancelExitsTimer = nil,

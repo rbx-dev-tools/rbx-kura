@@ -92,9 +92,13 @@ export type Memory = {
 --   "prepared"  a save may have carried its prepare; no decision is known here
 --   "decided"   the decision is known and is not in memory yet: the steps were refused for a
 --               reason that passes, and are tried again after every saved write
---   "applying"  the module is applying the steps: the reservation lets its own steps through
---   "asked"     the resolution is in memory, and the next write is asked to record it
+--   "applying"  the module is applying the steps: the core lets them through the reservation,
+--               which stands for everything else, a listener of the steps included
+--   "asked"     the resolution is in memory, and the next write is asked to record it: the
+--               reservation is over, since nothing is left to apply
 --   "resolved"  a saved write of the session found or recorded the outcome: the hold is over
+-- A participant whose release began before the decision is asked nothing more: it goes to
+-- "decided" with the decision, stays there, and its next owner resolves the record.
 export type Phase = "reserved" | "prepared" | "decided" | "applying" | "asked" | "resolved"
 
 -- One participant of a transaction this server is working on: the reservation of its slices.
@@ -102,7 +106,7 @@ export type Hold = {
     session: PlayerDataTypes.Session,
     prepared: Prepared,
     phase: Phase,
-    -- The decision, from "decided" on.
+    -- The decision, from "decided" on. An abort ends the reservation whatever the phase.
     decision: DecisionState?,
     -- What a saved write of the session found or recorded for the transaction: set with "resolved".
     found: Outcome?,
@@ -132,6 +136,8 @@ export type Limits = {
 
 export type State = {
     host: PlayerDataTypes.Host,
+    -- The plug-in the module registered: what the core runs its decided steps for.
+    plugin: PlayerDataTypes.Plugin,
     decisions: DecisionStore,
     raise: (message: string) -> (),
     limits: Limits,

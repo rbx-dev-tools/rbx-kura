@@ -75,8 +75,12 @@ export type Session = {
     releaseStart: LibraryTypes.Stamp?,
     -- What `released` will say when the release is saved: asked by the game, or by another server.
     releaseReason: ReleaseReason,
-    -- The data was collected for the snapshot that releases: later tries send the same.
+    -- The data was collected for the snapshot that releases: later tries send the same, and call
+    -- no collector a second time.
     finalCollected: boolean,
+    -- The slices that collection had to skip, because a plug-in reserved them: a later try of
+    -- the release collects those, and only those, once they are free.
+    uncollected: { string },
     -- A newer load of the same record, or its caller, gave this load up.
     superseded: boolean,
     -- What the session answered last to `exitsOpen`, as announced, and the timer of its change.

@@ -59,6 +59,7 @@ return function(spec: SpecTypes.Spec)
             { operation = "Coins.earn", args = "not a number" },
         }, "decided", nil)
         expect.equal(raised.reason, "Raised")
+        expect.truthy(string.find(tostring(raised.detail), "runOperation", 1, true), "with the stack of the error")
         expect.equal(game.balance(USER), 0, "all or nothing")
         if game.playerData.loadAsync(USER).ok then
             game.playerData.releaseAsync(session)
@@ -79,6 +80,14 @@ return function(spec: SpecTypes.Spec)
                     return if readOnly then "Closed" else nil
                 end,
             })
+            local owner: PlayerDataTypes.Plugin = {
+                name = "spec-owner",
+                zones = {},
+                changeBlocked = function(_: Session, slice: string): string?
+                    return if readOnly and slice == "coins" then "Busy" else nil
+                end,
+            }
+            game.playerData.host.register(owner)
             local counterparts: { string? } = {}
             game.playerData.signals.applied.connect(function(event: PlayerDataTypes.Applied)
                 table.insert(counterparts, event.counterpart)
@@ -89,8 +98,8 @@ return function(spec: SpecTypes.Spec)
             game.playerData.apply(USER, game.earn, 10)
             readOnly = true
             local spend: { PlayerDataTypes.NamedStep } = { { operation = "Coins.spend", args = 4 } }
-            expect.equal(host.steps(session, spend, "trial", nil).reason, "Closed", "a trial asks the plug-ins")
-            expect.equal(host.steps(session, spend, "decided", "player/u2345678901").ok, true)
+            expect.equal(host.steps(session, spend, "trial", nil).reason, "Busy", "a trial asks the plug-ins")
+            expect.equal(host.steps(session, spend, "decided", "player/u2345678901", owner).ok, true)
             expect.equal(game.balance(USER), 6)
             expect.equal(counterparts, { "player/u2345678901" })
 
@@ -98,8 +107,75 @@ return function(spec: SpecTypes.Spec)
             readOnly = false
             world.failNext("UpdateAsync", KEY, "before")
             game.playerData.saveAsync(USER)
-            expect.equal(host.steps(session, spend, "decided", nil).reason, "Frozen")
+            readOnly = true
+            expect.equal(host.steps(session, spend, "decided", nil, owner).reason, "Frozen")
             expect.equal(game.balance(USER), 6)
         end
     )
+
+    spec.test("decided steps are run for the plug-in that reserves their slices, and for nobody else", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "a")
+        local host = game.playerData.host
+        local closed = true
+        local switches: PlayerDataTypes.Plugin = {
+            name = "spec-switches",
+            zones = {},
+            exitBlocked = function(_: Session, _: string?): string?
+                return if closed then "Closed" else nil
+            end,
+        }
+        local mine, theirs = false, false
+        local owner: PlayerDataTypes.Plugin = {
+            name = "spec-owner",
+            zones = {},
+            changeBlocked = function(_: Session, slice: string): string?
+                return if mine and slice == "coins" then "Busy" else nil
+            end,
+        }
+        local other: PlayerDataTypes.Plugin = {
+            name = "spec-other",
+            zones = {},
+            changeBlocked = function(_: Session, _: string): string?
+                return if theirs then "Held" else nil
+            end,
+        }
+        host.register(switches)
+        host.register(owner)
+        host.register(other)
+        game.playerData.loadAsync(USER)
+        local session = sessionOf(game.playerData)
+        game.playerData.apply(USER, game.earn, 10)
+        local spend: { PlayerDataTypes.NamedStep } = { { operation = "Coins.spend", args = 4 } }
+        local function decided(by: PlayerDataTypes.Plugin?): PlayerDataTypes.Tried
+            return host.steps(session, spend, "decided", nil, by)
+        end
+
+        -- Game code that asks for decided steps moves nothing past the closed switch.
+        local refused: PlayerDataTypes.Tried =
+            { ok = false, reason = "NotReserved", detail = "coins", slices = { "coins" } }
+        expect.equal(decided(nil), refused, "nobody is named")
+        expect.equal(decided(owner), refused, "the plug-in reserves nothing now")
+        mine = true
+        expect.equal(decided(nil), refused, "a reservation of somebody else is not one of the caller")
+        expect.equal(decided(switches), refused, "a registered plug-in that does not reserve the slice")
+        local stranger: PlayerDataTypes.Plugin = {
+            name = "spec-owner",
+            zones = {},
+            changeBlocked = function(_: Session, _: string): string?
+                return "Busy"
+            end,
+        }
+        expect.equal(decided(stranger), refused, "a plug-in is the table it registered, not its name")
+        expect.equal(game.balance(USER), 10)
+
+        -- The reservation of another plug-in still stands against them.
+        theirs = true
+        expect.equal(decided(owner).reason, "Held")
+        theirs = false
+        expect.equal(decided(owner).ok, true, "the plug-in's own reservation lets its steps through")
+        expect.equal(game.balance(USER), 6)
+        local earned = game.playerData.apply(USER, game.earn, 1)
+        expect.equal(if earned.ok then "ok" else earned.reason, "Busy", "and nothing else")
+    end)
 end

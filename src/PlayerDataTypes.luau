@@ -206,14 +206,19 @@ export type NamedStep = { operation: string, args: unknown }
 
 -- What `host.steps` does with accepted steps. "trial": nothing is kept, nobody is told.
 -- "decided": kept, and no plug-in is asked whether value may leave, an exit a prepare decided
--- earlier and a write made durable. The lease of the core is asked either way.
+-- earlier and a write made durable. Decided steps are run for one registered plug-in and only on
+-- slices that plug-in reserves itself (its `changeBlocked` answers a reason for each): anything
+-- else is refused with "NotReserved", so nothing moves value past a closed switch by asking for
+-- it. The lease of the core is asked either way.
 export type StepsMode = "trial" | "decided"
 
 -- What a run of named steps on one session answered.
 export type Tried = {
     ok: boolean,
     -- When not ok: a reason of `Result`, what a plug-in reserves a slice with ("Busy"),
-    -- "UnknownOperation" for a name this build does not declare, "Raised" when one threw.
+    -- "PluginFailed" when the `changeBlocked` of a plug-in threw, "NotReserved" for decided steps
+    -- on a slice their plug-in does not reserve, "UnknownOperation" for a name this build does
+    -- not declare, "Raised" when one threw (the detail is then the error with its stack).
     reason: string?,
     detail: unknown?,
     -- The keys of the slices the steps touch, sorted. Empty when a name is not declared.
@@ -254,7 +259,9 @@ export type Plugin = {
     -- A reason to refuse value exits, for the whole record (`slice` nil) or for one slice.
     exitBlocked: ((session: Session, slice: string?) -> string?)?,
     -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
-    -- Asked by every update, every operation and every `beforeSave` collector.
+    -- Asked by every update, every operation and every `beforeSave` collector. A release waits
+    -- a few seconds for a reserved slice that has collectors, so a reservation must end by
+    -- itself. One that throws refuses the change with "PluginFailed".
     changeBlocked: ((session: Session, slice: string) -> string?)?,
     -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
     allow: ((session: Session, channel: string) -> string?)?,
@@ -294,8 +301,15 @@ export type Host = {
     -- `counterpart` is the other record of the transfer, for the listeners of `applied`.
     apply: (session: Session, operation: string, args: unknown, counterpart: string?) -> Moved,
     -- Runs named operations on the memory of a session, all or nothing. Never yields, never
-    -- raises. The answer says whether the steps were accepted and which slices they touch.
-    steps: (session: Session, steps: { NamedStep }, mode: StepsMode, counterpart: string?) -> Tried,
+    -- raises. The answer says whether the steps were accepted and which slices they touch. `by`
+    -- is the plug-in the steps are run for, the very table it registered: "decided" needs it.
+    steps: (
+        session: Session,
+        steps: { NamedStep },
+        mode: StepsMode,
+        counterpart: string?,
+        by: Plugin?
+    ) -> Tried,
     -- Yields. The outcome of a save whose snapshot is taken after the call.
     save: (session: Session) -> SaveOutcome,
     -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.

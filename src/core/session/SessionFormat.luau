@@ -53,4 +53,11 @@ return table.freeze({
     -- Of that budget, how long the releases of a shutdown wait for the plug-ins to hand over
     -- what they hold (design 7.7).
     PLUGIN_CLOSE_SECONDS = 5,
+    -- How long a release waits for a plug-in to free a slice that has collectors, as a
+    -- transaction does once it is decided, and how often it looks. The same few seconds a
+    -- shutdown gives the plug-ins.
+    RESERVED_RELEASE_SECONDS = 5,
+    RESERVED_RELEASE_POLL_SECONDS = 0.1,
+    -- What a change is refused with when the `changeBlocked` of a plug-in threw.
+    PLUGIN_FAILED = "PluginFailed",
 })

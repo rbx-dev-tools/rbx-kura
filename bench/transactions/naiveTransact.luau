@@ -17,6 +17,22 @@ type Leg = { session: PlayerDataTypes.Session, future: { PlayerDataTypes.NamedSt
 
 local started = 0
 
+-- Runs steps on the memory of a session one after the other, as game code does: the core keeps
+-- "decided" steps for the plug-in that reserved their slices, and the naive transaction reserves
+-- nothing. False at the first step that is refused.
+local function run(
+    host: PlayerDataTypes.Host,
+    session: PlayerDataTypes.Session,
+    steps: { PlayerDataTypes.NamedStep }
+): boolean
+    for _, step in steps do
+        if not host.apply(session, step.operation, step.args, nil).ok then
+            return false
+        end
+    end
+    return true
+end
+
 local function naiveTransact(core: TransferTypes.Core, steps: { PlayerDataTypes.Step }): TradeTypes.Pending
     local host = core.host
     started += 1
@@ -48,18 +64,18 @@ local function naiveTransact(core: TransferTypes.Core, steps: { PlayerDataTypes.
         for _, slice in tried.slices do
             table.insert(before, { operation = ADOPT[slice], args = core.read(ids[record], slice) })
         end
-        host.steps(session, grouped.steps[record], "decided", nil)
+        run(host, session, grouped.steps[record])
         for _, slice in tried.slices do
             table.insert(future, { operation = ADOPT[slice], args = core.read(ids[record], slice) })
         end
-        host.steps(session, before, "decided", nil)
+        run(host, session, before)
         table.insert(legs, { session = session, future = future })
     end
 
     host.services.tasks.spawn(function()
         for _, leg in legs do
             local saved = false
-            if host.steps(leg.session, leg.future, "decided", nil).ok then
+            if run(host, leg.session, leg.future) then
                 for _ = 1, TradeFormat.NAIVE_SAVE_TRIES do
                     saved = host.save(leg.session) == "Saved"
                     if saved or not host.isHeld(leg.session) then

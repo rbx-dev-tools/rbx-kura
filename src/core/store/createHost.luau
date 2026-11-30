@@ -125,13 +125,17 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             handle: Handle,
             steps: { PlayerDataTypes.NamedStep },
             mode: PlayerDataTypes.StepsMode,
-            counterpart: string?
+            counterpart: string?,
+            by: PlayerDataTypes.Plugin?
         ): PlayerDataTypes.Tried
             local session = sessionBy(handle)
             if session == nil then
                 return { ok = false, reason = "NotLoaded", slices = {} }
             end
-            return trySteps(context, session, steps, mode, counterpart)
+            -- The plug-in is known by the table it registered, which only its module holds: any
+            -- other value names nobody, and decided steps are then refused.
+            local owner = if by ~= nil and table.find(context.plugins, by) ~= nil then by else nil
+            return trySteps(context, session, steps, mode, counterpart, owner)
         end,
         save = function(handle: Handle): PlayerDataTypes.SaveOutcome
             local session = sessionBy(handle)

@@ -39,7 +39,12 @@ return function(spec: SpecTypes.Spec)
                 expect.equal(trade.pending.await(), { ok = false, reason = "Unresolved" })
                 expect.equal(holds(a, BUYER, item), true, "both sides follow in memory at once")
                 expect.equal(holds(a, SELLER, item), false)
-                expect.equal(transactions.busy(SELLER, "bag"), true, "reserved until a saved write resolved it")
+                expect.equal(transactions.busy(SELLER, "bag"), false, "the steps are in memory: nothing is reserved")
+                local state = a.state
+                local host = a.base.core.host
+                local session = host.sessionOf(host.recordOf(SELLER))
+                local held = if state ~= nil and session ~= nil then state.holds[session.sessionId] else nil
+                expect.equal(if held ~= nil then held.phase else nil, "asked", "and the hold stays until a saved write")
                 expect.truthy(decision(stage.world, trade.pending.id), "the key stays until the seller is resolved")
                 -- The next saves of the seller carry the resolution.
                 stage.sleep(25)

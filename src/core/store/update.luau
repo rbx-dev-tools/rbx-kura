@@ -31,7 +31,7 @@ local function update(
     elseif session.state ~= "Held" then
         return refuse("Releasing")
     end
-    local reserved = changeRefusal(context, session, key)
+    local reserved = changeRefusal(context, session, key, nil)
     if reserved ~= nil then
         return refuse(reserved)
     end

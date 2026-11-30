@@ -1,18 +1,26 @@
 -- Puts the decision of a transaction into the memory of one participant (design 11.4, steps 3
 -- and 4). Never yields. Committed: the steps of the future state are applied, all or nothing,
 -- and the next write is asked to record `applied`; aborted: the next write is asked to record
--- `aborted` and the data is left alone, since the prepare never changed it. The steps and the ask
--- are made with no wait between them, so one write carries both.
+-- `aborted` and the data is left alone, since the prepare never changed it.
+--
+-- One write must carry the steps and their resolution together: a key that held the steps in its
+-- data and the transaction still pending would have them applied a second time by its next
+-- owner. So the resolution is asked BEFORE the steps run, and taken back if they are refused. A
+-- snapshot can be taken while the steps run, by a listener they tell that starts a save: the core
+-- keeps every slice before it tells anyone, so that snapshot holds all the steps, and the ask.
 --
 -- The steps of a committed transaction are applied as decided (`host.steps`, "decided"): no
 -- plug-in is asked whether value may leave, a read-only switch included, because that exit was
--- decided at the prepare. The reservation kept every other change away from their slices since.
+-- decided at the prepare. The reservation kept every other change away from their slices since,
+-- and still does while they run: the core lets the steps of this plug-in through its own
+-- reservation, and nothing else, so a listener told of a step cannot change a reserved slice.
 --
 -- Returns false when the steps were refused: the lease is not open (no lease yet, a shutdown) or,
 -- which is a defect, this build cannot run them any more (an operation it does not declare, one
 -- that throws). The transaction then stays stored and its slices reserved; nothing is applied in
--- part and nothing is dropped. `first` says the steps were not tried before: a refusal is counted
--- once. Whatever the host does, the hold leaves "applying": a reservation never ends there.
+-- part and nothing is dropped. `first` says the steps were not tried before: a refusal that does
+-- not pass by itself is counted once and reported with what the host said, the stack of the error
+-- included. Whatever the host does, the hold leaves "applying".
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
@@ -38,16 +46,23 @@ local function applyDecision(
             local one, other = prepared.participants[1], prepared.participants[2]
             counterpart = if one == hold.session.record then other else one
         end
+        local before = host.zone(hold.session, TransactionFormat.ZONE)
+        askWrite(state, hold.session, nil, { id = prepared.id, outcome = "applied" })
         local tried: PlayerDataTypes.Tried? = nil
         hold.phase = "applying"
         local thrown = attempt(function()
-            tried = host.steps(hold.session, prepared.steps, "decided", counterpart)
+            tried = host.steps(hold.session, prepared.steps, "decided", counterpart, state.plugin)
         end)
-        hold.phase = "decided"
         if tried == nil or not tried.ok then
+            -- Nothing was kept and nobody was told: the ask is taken back with no write between.
+            host.setZone(hold.session, TransactionFormat.ZONE, before)
+            hold.phase = "decided"
             local reason = if tried ~= nil then tried.reason or "Refused" else "Raised"
             if first and not TransactionFormat.TRANSIENT_REASONS[reason] then
-                local detail = if thrown ~= nil then `{reason}: {thrown}` else reason
+                -- What the host answered with: the error of a step with its stack, the slice
+                -- that is not reserved. `thrown` is a host that raised instead of answering.
+                local said: unknown = if tried ~= nil then tried.detail else thrown
+                local detail = if said ~= nil then `{reason}: {tostring(said)}` else reason
                 host.services.report.count("transactions.stuck", 1)
                 host.services.report.warn(
                     `transactions: the committed transaction {prepared.id} cannot be applied to {hold.session.record} ({detail})`
@@ -55,8 +70,10 @@ local function applyDecision(
             end
             return false
         end
-        askWrite(state, hold.session, nil, { id = prepared.id, outcome = "applied" })
-        hold.phase = "asked"
+        if hold.phase == "applying" then
+            -- Unless a save started inside the steps already resolved the hold.
+            hold.phase = "asked"
+        end
         return true
     end
     return exhaustiveMatch(decision)

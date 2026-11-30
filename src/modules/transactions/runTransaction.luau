@@ -53,6 +53,11 @@ local function runTransaction(state: TransactionTypes.State, run: TransactionTyp
             end
         elseif isServing(state, hold.session) then
             resolveInMemory(state, hold, decision)
+        elseif hold.phase == "prepared" then
+            -- Its release began before the decision: nothing more is asked of this session, and
+            -- the next owner of the record resolves it. The decision is known all the same, and
+            -- an abort frees the slices (`reserves`), so the release collects them.
+            hold.phase, hold.decision = "decided", decision
         end
     end
     for _, hold in run.holds do

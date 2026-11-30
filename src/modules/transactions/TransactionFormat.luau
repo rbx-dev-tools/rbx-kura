@@ -6,7 +6,8 @@ table.freeze(DECISION_RETRY_SECONDS)
 
 -- Refusals of the steps of a committed transaction that pass by themselves: the lease reopens
 -- with the next saved write, the session ends. Any other refusal is a defect (this build cannot
--- run a step it stored): the transaction stays stored and reserved, and is counted.
+-- run a step it stored, a plug-in whose `changeBlocked` throws answers "PluginFailed"): the
+-- transaction stays stored and reserved, and is counted and reported.
 local TRANSIENT_REASONS: { [string]: boolean } = {
     Frozen = true,
     Closing = true,

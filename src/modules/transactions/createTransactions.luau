@@ -22,6 +22,7 @@ local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local mergeTransaction = require("./mergeTransaction")
 local outcomeOf = require("./outcomeOf")
+local reserves = require("./reserves")
 local resolveLoad = require("./resolveLoad")
 local settleSave = require("./settleSave")
 local startTransaction = require("./startTransaction")
@@ -35,32 +36,10 @@ local function createTransactions(
             error(`transactions: this core does not call "{hook}" of a plug-in, which the module cannot do without`, 0)
         end
     end
-    local state: TransactionTypes.State = {
-        host = host,
-        decisions = config.decisions,
-        raise = host.services.report.fail,
-        limits = {
-            channel = config.channel or TransactionFormat.CHANNEL,
-            abortSeconds = config.abortSeconds or TransactionFormat.ABORT_SECONDS,
-            outcomesKept = config.outcomesKept or TransactionFormat.OUTCOMES_KEPT,
-            maxParticipants = config.maxParticipants or TransactionFormat.MAX_PARTICIPANTS,
-        },
-        holds = {},
-        started = 0,
-        active = 0,
-    }
-
-    -- The slices a transaction touches are reserved until a saved write resolved it: nothing
-    -- changes them meanwhile. The steps of the transaction itself are not stopped.
-    local function reserved(session: PlayerDataTypes.Session, slice: string?): boolean
-        local hold = state.holds[session.sessionId]
-        if hold == nil or hold.phase == "applying" then
-            return false
-        end
-        return slice == nil or table.find(hold.prepared.slices, slice) ~= nil
-    end
-
-    host.register({
+    -- The plug-in and the state name each other: the hooks read the state, and the state keeps
+    -- the plug-in, which is how the core knows whose decided steps it is asked to run.
+    local state: TransactionTypes.State
+    local plugin: PlayerDataTypes.Plugin = {
         name = TransactionFormat.PLUGIN_NAME,
         zones = { TransactionFormat.ZONE },
         merge = function(_: string, stored: unknown, memory: unknown, _: PlayerDataTypes.SaveContext): unknown
@@ -78,9 +57,11 @@ local function createTransactions(
             return resolveLoad(state, session, seen)
         end,
         changeBlocked = function(session: PlayerDataTypes.Session, slice: string): string?
-            -- Value cannot leave a slice nothing may change, so the module needs no `exitBlocked`.
-            -- The record as a whole stays open: its other slices keep working.
-            return if reserved(session, slice) then "Busy" else nil
+            -- The slices a transaction touches are reserved until its steps are in memory or it
+            -- is aborted (`reserves`): nothing else changes them meanwhile. Value cannot leave a
+            -- slice nothing may change, so the module needs no `exitBlocked`. The record as a
+            -- whole stays open: its other slices keep working.
+            return if reserves(state.holds[session.sessionId], slice) then "Busy" else nil
         end,
         beforeClose = function()
             -- The transactions in flight get a moment to decide. One that does not is left as its
@@ -91,7 +72,24 @@ local function createTransactions(
                 waited += services.tasks.wait(TransactionFormat.CLOSE_POLL_SECONDS)
             end
         end,
-    })
+    }
+    state = {
+        host = host,
+        plugin = plugin,
+        decisions = config.decisions,
+        raise = host.services.report.fail,
+        limits = {
+            channel = config.channel or TransactionFormat.CHANNEL,
+            abortSeconds = config.abortSeconds or TransactionFormat.ABORT_SECONDS,
+            outcomesKept = config.outcomesKept or TransactionFormat.OUTCOMES_KEPT,
+            maxParticipants = config.maxParticipants or TransactionFormat.MAX_PARTICIPANTS,
+        },
+        holds = {},
+        started = 0,
+        active = 0,
+    }
+
+    host.register(plugin)
     host.ended(function(session: PlayerDataTypes.Session)
         -- The reservation ends with the session. The key keeps what it holds.
         state.holds[session.sessionId] = nil
@@ -113,7 +111,7 @@ local function createTransactions(
         end,
         busy = function(id: PlayerDataTypes.Id, slice: string?): boolean
             local session = host.sessionOf(host.recordOf(id))
-            return session ~= nil and reserved(session, slice)
+            return session ~= nil and reserves(state.holds[session.sessionId], slice)
         end,
     }
     -- The state is returned for specs.

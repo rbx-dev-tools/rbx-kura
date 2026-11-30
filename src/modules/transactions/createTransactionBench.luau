@@ -50,6 +50,7 @@ local function createTransactionBench(change: ((host: PlayerDataTypes.Host) -> (
         keys = keys,
         calls = calls,
         balance = game.balance,
+        coins = game.coins,
         load = function(id: PlayerDataTypes.Id): PlayerDataTypes.Session
             local loaded = playerData.loadAsync(id)
             if not loaded.ok then

@@ -37,12 +37,16 @@ local function applyNamed(
     local outcome: StoreTypes.Outcome? = nil
     local results: { unknown } = {}
     local events: { PlayerDataTypes.Applied } = {}
-    local ran, problem = pcall(function()
-        outcome, results, events = applySteps(context, session, { step }, counterpart, "keep")
+    -- The stack is taken where the error is raised: it is gone once the call has returned.
+    local problem: string? = nil
+    xpcall(function()
+        outcome, results, events = applySteps(context, session, { step }, counterpart, "keep", nil)
+    end, function(raised: unknown)
+        problem = debug.traceback(tostring(raised), 2)
     end)
     local event = events[1]
-    if not ran or outcome == nil then
-        return refused("Raised", tostring(problem))
+    if outcome == nil then
+        return refused("Raised", problem)
     elseif not outcome.ok or event == nil then
         return refused(outcome.reason or "Refused", outcome.detail)
     end

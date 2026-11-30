@@ -13,8 +13,14 @@
 -- refused with the reason of the plug-in ("Busy" for a pending transaction).
 --
 -- `mode` says what becomes of steps that were accepted (`StoreTypes.StepsMode`): kept, or tried
--- and dropped, or kept without asking the plug-ins whether value may leave, for the steps of a
--- transaction that committed. The lease of the core is asked in every mode.
+-- and dropped, or kept as decided, for the steps of a transaction that committed. Decided steps
+-- are those of one plug-in, `owner`, on slices it reserves itself: every slice they touch must be
+-- reserved by it, or they are refused ("NotReserved"). Its own reservation does not stop them,
+-- and no plug-in is asked whether value may leave; the reservation of any other plug-in still
+-- refuses them. The lease of the core is asked in every mode.
+--
+-- Every slice is kept before any listener is told: a listener that changes a slice a later step
+-- also changed is not written over, and finds the record as all the steps left it.
 --
 -- `counterpart` is the other record of a transfer, when a module applies the steps: it goes to
 -- the listeners of `applied` with the session, the record and the totals after each step.
@@ -24,10 +30,12 @@ local StoreTypes = require("./StoreTypes")
 local changeRefusal = require("../session/changeRefusal")
 local checkSlice = require("../slices/checkSlice")
 local classifyFlow = require("../operations/classifyFlow")
-local commitSlice = require("./commitSlice")
 local exitRefusal = require("../session/exitRefusal")
+local keepSlice = require("./keepSlice")
 local leaseRefusal = require("../session/leaseRefusal")
+local reservationOf = require("../session/reservationOf")
 local runOperation = require("../operations/runOperation")
+local tellChanged = require("./tellChanged")
 
 local function refuse(reason: string, detail: unknown?): StoreTypes.Outcome
     return { ok = false, reason = reason, detail = detail, value = nil }
@@ -38,7 +46,8 @@ local function applySteps(
     session: SessionTypes.Session,
     steps: { PlayerDataTypes.Step },
     counterpart: string?,
-    mode: StoreTypes.StepsMode
+    mode: StoreTypes.StepsMode,
+    owner: PlayerDataTypes.Plugin?
 ): (StoreTypes.Outcome, { unknown }, { PlayerDataTypes.Applied })
     local results: { unknown } = {}
     local applied: { PlayerDataTypes.Applied } = {}
@@ -107,8 +116,15 @@ local function applySteps(
             table.insert(gone, unique)
         end
     end
+    -- Only decided steps are made for a plug-in, and only on what that plug-in reserves.
+    local reserver: PlayerDataTypes.Plugin? = if mode == "decided" then owner else nil
     for _, change in changes do
-        local reserved = changeRefusal(context, session, change.slice)
+        if
+            mode == "decided" and (reserver == nil or reservationOf(context, session, reserver, change.slice) == nil)
+        then
+            return refuse("NotReserved", change.slice), results, applied
+        end
+        local reserved = changeRefusal(context, session, change.slice, reserver)
         if reserved ~= nil then
             return refuse(reserved), results, applied
         end
@@ -129,7 +145,10 @@ local function applySteps(
         return { ok = true, value = results }, results, applied
     end
     for _, change in changes do
-        commitSlice(context, session, change.slice, change.new, change.old, change.operation)
+        keepSlice(context, session, change.slice, change.new)
+    end
+    for _, change in changes do
+        tellChanged(context, session, change.slice, change.new, change.old, change.operation)
     end
     for _, event in events do
         context.signals.applied.fire(event)
