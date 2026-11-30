@@ -37,6 +37,7 @@ local function createRealHarness(
             return versions
         end,
         setOptions = engine.createSetOptions,
+        getOptions = engine.createGetOptions,
         faults = nil,
         limits = nil,
     }

@@ -13,13 +13,15 @@ local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
+local StoreTypes = require("./StoreTypes")
 local addToList = require("../../libraries/addToList")
 local applyAll = require("./applyAll")
 local closeSessions = require("../session/closeSessions")
+local createHost = require("./createHost")
 local createSignals = require("./createSignals")
 local declareOperation = require("../operations/declareOperation")
 local declareSlice = require("../slices/declareSlice")
-local exitsOpen = require("../session/exitsOpen")
+local exitRefusal = require("../session/exitRefusal")
 local loadSession = require("../session/loadSession")
 local nameRecord = require("../naming/nameRecord")
 local observe = require("./observe")
@@ -51,6 +53,9 @@ local function createPlayerData(
         signals = createSignals(services.report.fail),
         sessions = {},
         held = {},
+        acquired = {},
+        plugins = {},
+        endListeners = {},
         loads = 0,
         closing = false,
         closeStart = nil,
@@ -77,7 +82,7 @@ local function createPlayerData(
 
     local function slice<T>(definition: PlayerDataTypes.SliceDefinition<T>): Slice<T>
         -- T is erased for the registry.
-        local erased: SliceTypes.Definition = definition :: any
+        local erased: SliceTypes.Definition = (definition :: unknown) :: SliceTypes.Definition
         local entry = declareSlice(context.slices, erased)
         local handle: Slice<T> = { key = entry.key, default = definition.default }
         return handle
@@ -88,9 +93,9 @@ local function createPlayerData(
             name = definition.name,
             slice = keyOf(definition.slice),
             -- T, A and R are erased for the registry.
-            run = definition.run :: any,
+            run = (definition.run :: unknown) :: OperationTypes.Run,
             category = definition.category,
-            once = definition.once :: any,
+            once = (definition.once :: unknown) :: OperationTypes.Once?,
         }
         local entry = declareOperation(context.operations, context.slices, erased)
         local handle: Operation<A, R> = { name = entry.name, slice = entry.slice }
@@ -103,15 +108,15 @@ local function createPlayerData(
             return nil
         end
         -- The value of this slice passed the declaration the handle came from: it is a T.
-        return session.data[keyOf(handle)] :: any
+        return (session.data[keyOf(handle)] :: unknown) :: T?
     end
 
     local function updateSlice<T>(id: Id, handle: Slice<T>, edit: (data: T) -> T?): Result<T>
         -- `edit` is given the value of its own slice, which is a T.
-        local outcome = update(context, id, keyOf(handle), edit :: any)
+        local outcome = update(context, id, keyOf(handle), (edit :: unknown) :: StoreTypes.Edit)
         if outcome.ok then
             -- What `edit` returned, checked against the slice.
-            return { ok = true, value = outcome.value :: any }
+            return { ok = true, value = (outcome.value :: unknown) :: T }
         end
         return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
     end
@@ -120,7 +125,7 @@ local function createPlayerData(
         local outcome, results = applyAll(context, { { id = id, operation = handle.name, args = args } })
         if outcome.ok then
             -- The second result of the `run` this handle was declared with: an R.
-            return { ok = true, value = results[1] :: any }
+            return { ok = true, value = (results[1] :: unknown) :: R }
         end
         return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
     end
@@ -142,13 +147,13 @@ local function createPlayerData(
         listener: (id: Id, new: T, old: T, operation: string?) -> ()
     ): PlayerDataTypes.Cleanup
         -- The listener is given values of its own slice, which are T.
-        local erased: SessionTypes.Listener = listener :: any
+        local erased: SessionTypes.Listener = (listener :: unknown) :: SessionTypes.Listener
         return addToList(context.listeners, keyOf(handle), erased)
     end
 
     local function beforeSave<T>(handle: Slice<T>, collect: (id: Id, data: T) -> T?): PlayerDataTypes.Cleanup
         -- The collector is given the value of its own slice, which is a T.
-        local erased: SessionTypes.Collector = collect :: any
+        local erased: SessionTypes.Collector = (collect :: unknown) :: SessionTypes.Collector
         return addToList(context.collectors, keyOf(handle), erased)
     end
 
@@ -166,8 +171,7 @@ local function createPlayerData(
         if session == nil then
             return { ok = false, reason = reason or "Cancelled" }
         end
-        local handle: PlayerDataTypes.Session = { id = id, sessionId = session.sessionId }
-        return { ok = true, value = handle }
+        return { ok = true, value = session.handle }
     end
 
     local function releaseAsync(handle: PlayerDataTypes.Session): PlayerDataTypes.SaveOutcome
@@ -193,7 +197,7 @@ local function createPlayerData(
         applyAll = applySteps,
         exitsOpen = function(id: Id): boolean
             local session = context.held[id]
-            return session ~= nil and exitsOpen(context, session)
+            return session ~= nil and exitRefusal(context, session, nil) == nil
         end,
         saveAsync = saveAsync,
         loadAsync = loadAsync,
@@ -207,6 +211,7 @@ local function createPlayerData(
         nameOf = function(id: Id)
             return nameRecord(context.naming, id, isStudio)
         end,
+        host = createHost(context),
     }
 end
 

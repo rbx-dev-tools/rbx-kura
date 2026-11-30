@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "A player buys on a server whose saves cannot land, and the server then crashes: the "
         .. "answer must have been NotProcessedYet, never PurchaseGranted.",
     proves = { "T5" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         local a = stage.server("A")
         stage.server("B")

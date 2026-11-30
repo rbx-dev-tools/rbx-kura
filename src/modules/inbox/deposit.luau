@@ -9,11 +9,12 @@
 -- answers "already there".
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
+local NamingTypes = require("../../core/naming/NamingTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
+local attempt = require("../../libraries/attempt")
 local decideDeposit = require("./decideDeposit")
 local depositTransform = require("./depositTransform")
 local stampWritten = require("../../core/record/stampWritten")
-local tryCall = require("./tryCall")
 
 local function settled(decision: InboxTypes.DepositDecision): InboxTypes.DepositOutcome
     if decision == "AlreadyApplied" or decision == "AlreadyThere" then
@@ -28,17 +29,17 @@ end
 
 local function deposit(
     services: ServiceTypes.Services,
-    place: InboxTypes.Place,
+    place: NamingTypes.Name,
     entry: InboxTypes.Delivery,
     limits: InboxTypes.Limits
 ): InboxTypes.DepositOutcome
     local written = stampWritten(services)
     local store = services.dataStores.get(place.store)
     for _ = 1, InboxFormat.DEPOSIT_CONFIRM_TRIES do
-        local seen: depositTransform.Seen = {}
+        local seen: InboxTypes.DepositSeen = {}
         local transform = depositTransform(entry, limits, written, seen)
         local returned: unknown = nil
-        local raised = tryCall(function()
+        local raised = attempt(function()
             returned = store:UpdateAsync(place.key, transform)
         end)
         if raised ~= nil then
@@ -57,7 +58,7 @@ local function deposit(
         end
 
         local confirmed: InboxTypes.DepositDecision = "Corrupt"
-        local unread = tryCall(function()
+        local unread = attempt(function()
             local fresh = services.dataStores.getFresh(place.store, place.key)
             confirmed = decideDeposit(fresh, entry, limits, written)
         end)

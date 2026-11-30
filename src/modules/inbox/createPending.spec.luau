@@ -1,8 +1,8 @@
-local InboxTypes = require("./InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local attempt = require("../../libraries/attempt")
 local createPending = require("./createPending")
 local refusedPending = require("./refusedPending")
-local tryCall = require("./tryCall")
 
 return function(spec: SpecTypes.Spec)
     spec.test("a pending settles once and tells everybody who asked", function(expect)
@@ -15,7 +15,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(pending.status(), "pending")
         expect.equal(pending.result(), nil)
 
-        local heard: { InboxTypes.Result<nil> } = {}
+        local heard: { PlayerDataTypes.Result<nil> } = {}
         pending.settled(function(result)
             table.insert(heard, result)
         end)
@@ -23,7 +23,7 @@ return function(spec: SpecTypes.Spec)
             table.insert(heard, result)
         end)
         forget()
-        local awaited: InboxTypes.Result<nil>? = nil
+        local awaited: PlayerDataTypes.Result<nil>? = nil
         local waiter = coroutine.create(function()
             awaited = pending.await()
         end)
@@ -37,7 +37,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(heard[1].ok, "done")
         expect.truthy(awaited ~= nil, "the waiter was resumed")
 
-        local after: InboxTypes.Result<nil>? = nil
+        local after: PlayerDataTypes.Result<nil>? = nil
         pending.settled(function(result)
             after = result
         end)
@@ -70,13 +70,13 @@ return function(spec: SpecTypes.Spec)
         expect.equal(pending.result(), { ok = false, reason = "Frozen", detail = "why" })
     end)
 
-    spec.test("tryCall gives the error text, or nothing", function(expect)
+    spec.test("attempt gives the error text, or nothing", function(expect)
         expect.equal(
-            tryCall(function()
+            attempt(function()
                 error("no", 0)
             end),
             "no"
         )
-        expect.equal(tryCall(function() end), nil)
+        expect.equal(attempt(function() end), nil)
     end)
 end

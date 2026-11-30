@@ -5,17 +5,12 @@
 local InboxTypes = require("./InboxTypes")
 local RecordTypes = require("../../core/record/RecordTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
+local attempt = require("../../libraries/attempt")
 local carryKeyInfo = require("../../core/record/carryKeyInfo")
 local decideDeposit = require("./decideDeposit")
-local tryCall = require("./tryCall")
 local writeRecord = require("../../core/record/writeRecord")
 
-export type Seen = {
-    -- What the last run decided. Nil when the transform never ran.
-    decision: InboxTypes.DepositDecision?,
-    -- The error of a run that threw.
-    problem: string?,
-}
+type Seen = InboxTypes.DepositSeen
 
 local function depositTransform(
     entry: InboxTypes.Delivery,
@@ -25,7 +20,7 @@ local function depositTransform(
 ): ServiceTypes.Transform
     return function(value: unknown, info: ServiceTypes.KeyInfo?): (unknown, { number }?, { [string]: unknown }?)
         local decision: InboxTypes.DepositDecision, record: RecordTypes.Record? = "Corrupt", nil
-        seen.problem = tryCall(function()
+        seen.problem = attempt(function()
             decision, record = decideDeposit(value, entry, limits, written)
         end)
         seen.decision = decision

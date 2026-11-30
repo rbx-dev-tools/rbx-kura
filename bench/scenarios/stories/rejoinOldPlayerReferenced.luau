@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "A player rejoins the same server before it handled the departure of the previous "
         .. "Player object, which is still referenced: two visits of one user overlap.",
     proves = { "P4" },
-    needsTransact = false,
+    needs = {},
+    lossless = true,
     run = function(stage)
         stage.server("A")
         joinMany(stage, "A", 1001, 3)

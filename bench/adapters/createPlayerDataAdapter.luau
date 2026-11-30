@@ -1,101 +1,103 @@
 -- The core of this repository (`src/`), session mode, behind the adapter interface. It adds no
 -- behaviour: every member is one call of the public API (design 12).
 --
--- The test game changes `session.data` in place, and the library keeps immutable values that
--- change through `update` and operations. Until the interface grows named operations, the two
--- meet through the hook the library has for state a game keeps elsewhere: `beforeSave` hands the
--- live table to each save as a copy. So the saves, the lease and the handover are the library's,
--- and the game's actions are not operations yet: nothing here measures totals.
+-- The game reads through `read` and acts through the named operations of `gameOperations`, each
+-- declared as an operation of the core on the game's one slice (`declareCoreOperations`), so the
+-- saves, the lease, the handover and every change of the data are the library's. A `beforeSave`
+-- collector that changes nothing notes the value each save takes, which is what `onSave` reports.
 --
 -- `isActive` is `exitsOpen`: the game asks it before value leaves, which is what the answer is
 -- for. The game also uses it to decide whether a player goes on playing, so a session whose value
 -- is frozen for a moment (a failed save) stops acting in this bench, where a real game would only
--- close its shop. Receipts follow the pattern the design gives the receipts module: the grant in
--- memory, then `PurchaseGranted` only once a save that holds it is `Saved`.
+-- close its shop. Receipts go through the receipts module of the library (`src/modules/receipts`):
+-- the purchase id in the zone of the record and the grant in the same write, and
+-- `PurchaseGranted` only once that write is `Saved`.
+--
+-- The slice carries the validation and the migrations of the build (`declareCoreSlice`), so the
+-- core refuses a record it cannot take inside the load (capability `schema`). Gifts and chest
+-- deposits go through `inbox.send` of the transfers module (`createCoreSend`, capability
+-- `transfers`): the debit and its outbox entry in one write, the credit delivered once. The chests
+-- are world records of the core, read by `readCoreWorld`; no server holds one, so a deposit waits
+-- in the inbox of its chest, in transit. Not mapped yet (design 12): transactions, so a trade is
+-- still four changes by hand; the audit, the tools, the limits, and the data version of the build
+-- in the naming context.
 local AdapterTypes = require("./AdapterTypes")
+local CoreAdapterFormat = require("./CoreAdapterFormat")
 local GameTypes = require("../game/GameTypes")
 local NamingFormat = require("../../src/core/naming/NamingFormat")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
 local createBenchServices = require("./createBenchServices")
+local createCoreSend = require("./createCoreSend")
 local createPlayerData = require("../../src/core/store/createPlayerData")
-local createTemplate = require("../game/createTemplate")
+local createReceipts = require("../../src/modules/receipts/createReceipts")
+local declareCoreOperations = require("./declareCoreOperations")
+local declareCoreSlice = require("./declareCoreSlice")
 local nameRecord = require("../../src/core/naming/nameRecord")
 local parseName = require("../../src/core/naming/parseName")
-local parseSessionId = require("../../src/core/naming/parseSessionId")
-local readGameData = require("../game/readGameData")
-local readRecord = require("../../src/core/record/readRecord")
-
-local GAME = "bench"
-local DATA_VERSION = 1
-local SLICE_KEY = "game"
+local readCoreStored = require("./readCoreStored")
+local readCoreWorld = require("./readCoreWorld")
+local tamperCoreRecord = require("./tamperCoreRecord")
 
 -- One loaded profile, as the adapter follows it.
 type Held = {
     handle: PlayerDataTypes.Session,
+    userId: number,
+    -- The data as last read, which an ended session goes on answering with.
     data: GameTypes.GameData,
     hooks: AdapterTypes.SessionHooks,
     ended: boolean,
-    -- The copy the last snapshot took, and the copies of the saves whose outcome is unknown.
+    -- The value the last save took, and the values of the saves whose outcome is unknown.
     collected: GameTypes.GameData?,
     unresolved: { [number]: GameTypes.GameData },
-    lastSaved: GameTypes.GameData?,
 }
 
 local function createPlayerDataAdapter(): AdapterTypes.Adapter
-    local naming: NamingTypes.Context = { game = GAME, environment = "test", dataVersion = DATA_VERSION }
+    local naming: NamingTypes.Context = {
+        game = CoreAdapterFormat.GAME,
+        environment = "test",
+        dataVersion = CoreAdapterFormat.DATA_VERSION,
+    }
     local store = buildName(naming, NamingFormat.PLAYER_KIND, nil, false).store
 
-    local function readStored(value: unknown): AdapterTypes.StoredProfile
-        local record = readRecord(value)
-        if record == nil then
-            return {}
-        end
-        local owner, last = record.meta.owner, record.meta.lastSession
-        local holder: string? = nil
-        if owner.sessionId ~= nil then
-            holder = parseSessionId(owner.sessionId)
-        end
-        local stored = record.data[SLICE_KEY]
-        return {
-            data = if stored ~= nil then readGameData(stored) else nil,
-            holder = holder,
-            epoch = owner.epoch,
-            lastSession = if last then { session = last.session, revision = tostring(last.revision) } else nil,
-        }
-    end
-
-    local function boot(server: WorldTypes.Server): AdapterTypes.Library
+    local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
         local playerData = createPlayerData(createBenchServices(server), {
-            game = GAME,
-            dataVersion = DATA_VERSION,
+            game = CoreAdapterFormat.GAME,
+            dataVersion = CoreAdapterFormat.DATA_VERSION,
             environment = "test",
         })
-        local gameSlice = playerData.slice({
-            key = SLICE_KEY,
-            default = createTemplate(),
-            validate = function(value: unknown): boolean
-                return readGameData(value) ~= nil
-            end,
-        })
+        local gameSlice = declareCoreSlice(playerData, options.build)
+        local operations = declareCoreOperations(playerData, gameSlice)
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
+        -- The receipts module of the library (design 11.2). The grant of a purchase is the named
+        -- operation the game passes with the receipt being processed.
+        local receipts = createReceipts(playerData)
+        local grants: { [string]: () -> boolean } = {}
+        receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
+            local grant = grants[receipt.PurchaseId]
+            return grant ~= nil and grant()
+        end)
+        -- The transfers module of the library (design 11.3): gifts and chest deposits.
+        local send = createCoreSend(playerData, operations, function(session: AdapterTypes.Session): number?
+            local held = bySession[session]
+            return if held ~= nil and current[held.userId] == held then held.userId else nil
+        end)
 
         local function heldOf(id: PlayerDataTypes.Id): Held?
             return if type(id) == "number" then current[id] else nil
         end
 
-        playerData.beforeSave(gameSlice, function(id: PlayerDataTypes.Id, _: GameTypes.GameData): GameTypes.GameData?
+        -- The core never changes a value it handed out, so the value itself is the snapshot.
+        playerData.beforeSave(gameSlice, function(id: PlayerDataTypes.Id, data: GameTypes.GameData): GameTypes.GameData?
             local held = heldOf(id)
-            if held == nil then
-                return nil
+            if held ~= nil then
+                held.collected = data
             end
-            -- The reader builds every table anew: a copy the game cannot reach.
-            local copy = readGameData(held.data)
-            held.collected = copy
-            return copy
+            return nil
         end)
         playerData.signals.saved.connect(function(id, outcome, revision)
             local held = heldOf(id)
@@ -103,9 +105,7 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
                 return
             end
             local snapshot = held.collected
-            if outcome == "Saved" then
-                held.lastSaved = snapshot
-            elseif outcome == "Unknown" and snapshot ~= nil then
+            if outcome == "Unknown" and snapshot ~= nil then
                 held.unresolved[revision] = snapshot
             end
             held.hooks.onSave(outcome, if outcome == "Saved" then snapshot else nil, tostring(revision))
@@ -140,28 +140,44 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
             ended(id, how == "Requested")
         end)
 
-        local function load(userId: number, hooks: AdapterTypes.SessionHooks): AdapterTypes.Session?
+        local function load(userId: number, hooks: AdapterTypes.SessionHooks): (AdapterTypes.Session?, string?)
             local result = playerData.loadAsync(userId, hooks.cancelled)
             if not result.ok then
-                return nil
+                return nil, result.reason
             end
             local loaded = playerData.read(userId, gameSlice)
             if loaded == nil then
-                return nil
+                return nil, nil
             end
-            local data = readGameData(loaded) or createTemplate()
             local held: Held = {
                 handle = result.value,
-                data = data,
+                userId = userId,
+                data = loaded,
                 hooks = hooks,
                 ended = false,
                 collected = nil,
                 unresolved = {},
-                lastSaved = nil,
             }
             current[userId] = held
+
+            local function read(): GameTypes.GameData
+                if not held.ended then
+                    held.data = playerData.read(userId, gameSlice) or held.data
+                end
+                return held.data
+            end
+
             local session: AdapterTypes.Session = {
-                data = data,
+                read = read,
+                apply = function(name: string, args: GameTypes.OperationArgs): boolean
+                    local operation = operations[name]
+                    if held.ended or operation == nil then
+                        return false
+                    end
+                    local applied = playerData.apply(userId, operation, args)
+                    read()
+                    return applied.ok
+                end,
                 isActive = function(): boolean
                     return not held.ended and playerData.exitsOpen(userId)
                 end,
@@ -176,34 +192,36 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
                 end,
             }
             bySession[session] = held
-            return session
+            return session, nil
         end
 
         local function processReceipt(
             session: AdapterTypes.Session,
             purchaseId: string,
-            grant: (data: GameTypes.GameData) -> ()
+            operation: string,
+            args: GameTypes.OperationArgs
         ): GameTypes.ReceiptAnswer
             local held = bySession[session]
-            if held == nil or not session.isActive() then
+            if held == nil or held.ended or current[held.userId] ~= held then
                 return "NotProcessedYet"
             end
-            if session.data.purchases[purchaseId] == nil then
-                grant(session.data)
+            -- The module calls the grant at once, inside `process`, or not at all.
+            grants[purchaseId] = function(): boolean
+                return session.apply(operation, args)
             end
-            local saved = held.lastSaved
-            if saved ~= nil and saved.purchases[purchaseId] ~= nil then
-                return "PurchaseGranted"
-            end
-            return if session.save() == "Saved" then "PurchaseGranted" else "NotProcessedYet"
+            local receipt: ReceiptTypes.ReceiptInfo =
+                { PurchaseId = purchaseId, PlayerId = held.userId, ProductId = CoreAdapterFormat.PRODUCT }
+            local answer: GameTypes.ReceiptAnswer = receipts.process(receipt)
+            grants[purchaseId] = nil
+            return answer
         end
 
-        return { load = load, processReceipt = processReceipt }
+        return { load = load, processReceipt = processReceipt, send = send }
     end
 
     return {
         name = "rbx-playerdata core (session mode)",
-        hasTransactions = false,
+        capabilities = { schema = true, transfers = true },
         store = store,
         keyOf = function(userId: number): string
             return nameRecord(naming, userId, false).key
@@ -213,7 +231,10 @@ local function createPlayerDataAdapter(): AdapterTypes.Adapter
             return if subject ~= nil and subject.kind == "player" then subject.userId else nil
         end,
         locksInKey = true,
-        readStored = readStored,
+        readStored = readCoreStored,
+        tamper = tamperCoreRecord,
+        world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
+        tools = {},
         boot = boot,
     }
 end

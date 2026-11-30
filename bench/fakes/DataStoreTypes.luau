@@ -1,6 +1,7 @@
 -- The data store port: the calls of Roblox's GlobalDataStore that the bench and the libraries use,
 -- with the same names, arguments and results. The fake implements it; a thin wrapper over a real
 -- GlobalDataStore satisfies it too, which is what lets the conformance suite run on both.
+local SimTypes = require("../sim/SimTypes")
 
 export type KeyInfo = {
     -- The version the key holds.
@@ -18,12 +19,21 @@ export type SetOptions = {
     GetMetadata: (self: SetOptions) -> { [string]: unknown },
 }
 
--- Returns the new value, or nil to cancel the write, then the user ids and the metadata the key
--- keeps: those it does not return are cleared. It must not yield.
-export type Transform = (value: unknown, info: KeyInfo?) -> (unknown, { number }?, { [string]: unknown }?)
+-- Returns the new value, or nil to cancel the write, then the user ids (`{ number }?`) and the
+-- metadata (`{ [string]: unknown }?`) the key keeps: those it does not return are cleared. It must
+-- not yield. The results are a variadic pack because a transform that returns the value alone is
+-- the common case, and the new type solver does not take a function that returns one value for
+-- one that returns three, optional or not. The fake narrows what comes back.
+export type Transform = (value: unknown, info: KeyInfo?) -> ...unknown
+
+-- What `GetAsync` takes as its options: Roblox's DataStoreGetOptions. `UseCache = false` asks the
+-- service for the value it holds now instead of the one this server cached.
+export type GetOptions = {
+    UseCache: boolean,
+}
 
 export type DataStore = {
-    GetAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),
+    GetAsync: (self: DataStore, key: string, options: GetOptions?) -> (unknown, KeyInfo?),
     SetAsync: (self: DataStore, key: string, value: unknown, userIds: { number }?, options: SetOptions?) -> string,
     UpdateAsync: (self: DataStore, key: string, transform: Transform) -> (unknown, KeyInfo?),
     RemoveAsync: (self: DataStore, key: string) -> (unknown, KeyInfo?),
@@ -150,6 +160,20 @@ export type Faults = {
     -- without writing, "after" lets the write land and then fails the call. This is the form a
     -- game test can use without knowing the rules above.
     failNext: (op: string, key: string, when: FailWhen) -> (),
+}
+
+export type DataStoreContext = {
+    scheduler: SimTypes.Scheduler,
+    backend: Backend,
+    faults: Faults,
+    cache: CacheControl,
+    experience: ExperienceBudget,
+    budget: ServerBudget,
+    -- Counts the requests that left the server.
+    sent: { count: number },
+    -- Called when the data store refuses a value: one it cannot keep, or one too large.
+    refused: (op: string, store: string, key: string) -> (),
+    server: string,
 }
 
 return nil

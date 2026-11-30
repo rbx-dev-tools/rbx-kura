@@ -30,9 +30,20 @@ export type ProfileCommit = {
 
 export type Interval = { from: number, to: number }
 
+-- The build a server runs, as its game recorded it.
+export type ServerBuild = {
+    name: string,
+    dataVersion: number,
+    acknowledgedReset: boolean,
+    migrations: { [string]: boolean },
+    seq: number,
+}
+
 export type Facts = {
     adapter: AdapterTypes.Adapter,
     events: { SimTypes.Event },
+    -- Whether the scenario promises that no progress is lost.
+    lossless: boolean,
     failures: { SimTypes.Failure },
     -- When the run came to rest.
     restAt: number,
@@ -45,6 +56,18 @@ export type Facts = {
     -- What the data stores hold at rest.
     finalProfiles: { [number]: GameTypes.GameData },
     finalChest: GameTypes.ChestData,
+    -- What each profile key holds at rest, as the adapter reads it.
+    finalStored: { [number]: AdapterTypes.StoredProfile },
+    -- Ids of the transfers and orders that wait, at rest, in a record: value in transit.
+    finalTransit: { [string]: boolean },
+    -- Ids of the gifts and trades whose transaction ended abandoned: nothing left a profile.
+    abandoned: { [string]: boolean },
+    -- Every commit to a profile key, by the sequence number of its event.
+    commitAt: { [number]: ProfileCommit },
+    builds: { [string]: ServerBuild },
+    -- The players whose record a tool erased, with the sequence number of the erasure. What they
+    -- owned is gone on purpose: it is neither lost data nor a broken transfer.
+    erasedAt: { [number]: number },
     -- The server holding the profile of `user` at time `t` (after the events of sequence `seq` at
     -- most): the lock in the key when the library keeps one there, else the last server that
     -- loaded the profile.
@@ -61,6 +84,8 @@ export type Metrics = {
     itemsLost: number,
     coinsDuplicated: number,
     coinsDestroyed: number,
+    -- Coins debited whose credit still waits in an outbox or an inbox at rest.
+    coinsInTransit: number,
     loads: number,
     loadFailures: number,
     maxLoadSeconds: number,

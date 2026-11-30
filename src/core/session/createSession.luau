@@ -7,25 +7,30 @@ local buildSessionId = require("../naming/buildSessionId")
 local createGate = require("../../libraries/createGate")
 local nameRecord = require("../naming/nameRecord")
 local readStamp = require("../../libraries/readStamp")
+local recordName = require("../naming/recordName")
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
 local createEndGate: (raise: (message: string) -> ()) -> LibraryTypes.Gate<string> = createGate
 
 local function createSession(context: SessionTypes.Context, id: SessionTypes.Id): SessionTypes.Session
     local services = context.services
-    local name = nameRecord(context.naming, id, services.server.isStudio)
+    local isStudio = services.server.isStudio
+    local name = nameRecord(context.naming, id, isStudio)
     context.loads += 1
+    local sessionId = buildSessionId(services.server.jobId, context.loads)
     return {
         id = id,
         name = name,
         path = name.store .. "/" .. name.key,
         store = services.dataStores.get(name.store),
         userId = if type(id) == "number" then id else nil,
-        sessionId = buildSessionId(services.server.jobId, context.loads),
+        sessionId = sessionId,
+        handle = { id = id, sessionId = sessionId, record = recordName(context.naming, id, isStudio) },
         epoch = 0,
         state = "Loading",
         data = {},
         migrations = {},
+        zones = {},
         revision = 0,
         savedRevision = 0,
         unresolved = {},

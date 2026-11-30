@@ -2,6 +2,10 @@
 -- same scenarios run against any of them. An adapter translates one library's API into this shape
 -- and adds no behaviour of its own, except where the library documents a pattern for the game to
 -- follow (receipts): the adapter then follows that documented pattern.
+--
+-- What a library may not have is optional: a transaction across keys, transfers, tools, a schema
+-- of its own. The adapter says which it has in `capabilities`; the test game does the rest by
+-- hand, as a game on that library would, and a scenario that needs one is not run without it.
 local GameTypes = require("../game/GameTypes")
 local WorldTypes = require("../sim/WorldTypes")
 
@@ -19,10 +23,13 @@ export type SessionHooks = {
 }
 
 export type Session = {
-    -- The live data: read and changed in memory, synchronously.
-    data: GameTypes.GameData,
-    -- Whether the library still considers the session its own. A careful game checks it before
-    -- letting value leave the profile.
+    -- The data as it is now, in memory. The game only reads what it is given.
+    read: () -> GameTypes.GameData,
+    -- Runs a named operation of `gameOperations` on the data, synchronously. False when the
+    -- operation or the library refused it: nothing changed then.
+    apply: (operation: string, args: GameTypes.OperationArgs) -> boolean,
+    -- Whether the library still lets value leave this session. A careful game checks it before
+    -- value leaves the profile.
     isActive: () -> boolean,
     -- Saves now. Yields until the library knows the result.
     save: () -> SaveResult,
@@ -30,27 +37,57 @@ export type Session = {
     release: () -> SaveResult,
 }
 
--- One change of a transaction: a session and what to do to its data.
-export type Change = {
+-- One step of a transaction: a named operation on the data of one session.
+export type Step = {
     session: Session,
-    apply: (data: GameTypes.GameData) -> (),
+    operation: string,
+    args: GameTypes.OperationArgs,
+}
+
+-- Where a transfer goes: the profile of a player, or a world record (a chest) by its key.
+export type Target = {
+    userId: number?,
+    world: string?,
+}
+
+-- Sends a transfer of `gameTransfers` from a session to another record (capability `transfers`).
+export type Send = (session: Session, target: Target, transfer: string, args: GameTypes.OperationArgs) -> boolean
+
+-- One operation the library applied, as its audit module reports it (requirements A4, I2).
+export type AuditEvent = {
+    userId: number,
+    operation: string,
+    -- What the operation did to the coins of the record.
+    coins: number,
+}
+
+export type BootOptions = {
+    build: GameTypes.Build,
+    -- Where the library sends its audit events, when it has an audit module.
+    audit: ((event: AuditEvent) -> ())?,
 }
 
 export type Library = {
-    -- Loads the player's profile and takes the session. Yields. Nil when the load failed or was
-    -- cancelled: the game then sends the player away.
-    load: (userId: number, hooks: SessionHooks) -> Session?,
-    -- Grants a receipt and answers the platform, as the library says a game should.
-    -- `grant` applies the purchase to the data; the adapter decides when, and never twice.
+    -- Loads the player's profile and takes the session. Yields. Nil when the load failed, was
+    -- refused or was cancelled, with the library's reason when it gives one (`NewerData`,
+    -- `MigrationFailed`, `Corrupt`): the game then sends the player away.
+    load: (userId: number, hooks: SessionHooks) -> (Session?, string?),
+    -- Grants a receipt and answers the platform, as the library says a game should. The grant is
+    -- the named operation; the adapter decides when it is applied, and never twice.
     processReceipt: (
         session: Session,
         purchaseId: string,
-        grant: (data: GameTypes.GameData) -> ()
+        operation: string,
+        args: GameTypes.OperationArgs
     ) -> GameTypes.ReceiptAnswer,
-    -- Optional capability: applies changes to several profiles as one, all or nothing, durably.
-    -- Returns false when it was abandoned. A library without it leaves the game to change each
-    -- profile in memory.
-    transact: ((changes: { Change }) -> boolean)?,
+    -- Optional capability `transactions`: applies steps on several profiles as one, all or
+    -- nothing, durably. Returns false when it was refused or abandoned. A library without it
+    -- leaves the game to change each profile in memory.
+    transact: ((steps: { Step }) -> boolean)?,
+    -- Optional capability `transfers`: sends a transfer of `gameTransfers` from a session to
+    -- another record. True when it was accepted: the debit is then in the source, and the
+    -- delivery is the library's business. False when it was refused: nothing changed.
+    send: Send?,
 }
 
 -- What the library last wrote, when it records it in the key (requirement E1).
@@ -64,12 +101,49 @@ export type StoredProfile = {
     -- The session counter of the key, which must never go down.
     epoch: number?,
     lastSession: LastSession?,
+    -- Value in transit: the ids of the transfers and of the orders that wait in this record (its
+    -- outbox, its inbox, its support orders). A debit whose credit waits there is not lost.
+    inTransit: { [string]: boolean }?,
+    -- The id of a transaction this record is prepared for and that is not resolved yet.
+    pending: string?,
+    -- The migrations that ran on the record, by name.
+    migrations: { string }?,
+    -- The slices the record holds that the test game does not declare, by name.
+    unknown: { string }?,
+    -- True when the record holds player data the test game cannot read as its own.
+    corrupt: boolean?,
+}
+
+-- What the checker reads of a stored world record, for a library that writes those itself.
+export type StoredWorld = {
+    chest: GameTypes.ChestData?,
+    inTransit: { [string]: boolean }?,
+}
+
+-- The tools of a library: what support, a webhook or an operator runs from outside the game
+-- servers. Each is called in a thread of `server`, a machine that is not a game server, yields
+-- until it is done and returns whether it did what was asked. All are optional.
+export type Tools = {
+    -- Capability `erasure`: erases the player's record for good (requirement X5).
+    erase: ((server: WorldTypes.Server, userId: number) -> boolean)?,
+    -- Capability `refunds`: withdraws what a purchase granted, once (requirement T6).
+    refund: ((server: WorldTypes.Server, userId: number, purchaseId: string) -> boolean)?,
+    -- Capability `switches`: turns a channel (`gifts`, `trades`, `deposits`) on or off for the
+    -- whole experience (requirement X1).
+    setSwitch: ((server: WorldTypes.Server, channel: string, on: boolean) -> boolean)?,
+    -- Capability `naming`: gives the player a fresh, separate profile, or takes it away (N4).
+    isolate: ((server: WorldTypes.Server, userId: number, on: boolean) -> boolean)?,
+    -- Capability `sweep`: finishes what records nobody holds left hanging, undelivered transfers
+    -- and undecided transactions (requirements T3, T6).
+    sweep: ((server: WorldTypes.Server) -> boolean)?,
 }
 
 export type Adapter = {
     name: string,
-    -- Whether the library offers a transaction across keys (`Library.transact`).
-    hasTransactions: boolean,
+    -- What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`,
+    -- `schema` (it validates and migrates a record itself, inside the load), `audit`, `limits` (a
+    -- size limit per record and a rate limit per player), and the capabilities of the tools.
+    capabilities: { [string]: boolean },
     -- The data store the library keeps profiles in.
     store: string,
     keyOf: (userId: number) -> string,
@@ -78,8 +152,20 @@ export type Adapter = {
     -- the checker takes the last server that loaded the profile as its owner.
     locksInKey: boolean,
     readStored: (value: unknown) -> StoredProfile,
+    -- The stored value with its player data changed by `change`: what a tool, or a build the
+    -- scenario does not run, would leave in the key. Only scenarios use it.
+    tamper: (value: unknown, change: (data: { [unknown]: unknown }) -> ()) -> unknown,
+    -- Set when the library writes world records itself: their store and how to read them. Without
+    -- it the game writes the chests by hand.
+    world: { store: string, read: (value: unknown) -> StoredWorld }?,
+    tools: Tools,
     -- Starts the library on one server. It runs in a thread of that server.
-    boot: (server: WorldTypes.Server) -> Library,
+    boot: (server: WorldTypes.Server, options: BootOptions) -> Library,
+}
+
+export type ProfileStoreOptions = {
+    -- `AUTO_SAVE_PERIOD`, 300 seconds in the library.
+    autoSavePeriod: number?,
 }
 
 return nil

@@ -1,6 +1,6 @@
 -- SetAsync then GetAsync: the value comes back equal, by copy, with its key info.
 local ConformanceTypes = require("../ConformanceTypes")
-local asTable = require("../../fakes/asTable")
+local asTable = require("../../../src/libraries/asTable")
 
 local case: ConformanceTypes.Case = {
     name = "SetAsync then GetAsync returns the value, by copy, with its key info",

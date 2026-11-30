@@ -44,4 +44,8 @@ export type Record = {
     zones: { [string]: unknown },
 }
 
+-- Why a stored value is not a record this build can hold: not a record of this library, or one
+-- written by a newer format.
+export type Problem = "Corrupt" | "NewerData"
+
 return nil

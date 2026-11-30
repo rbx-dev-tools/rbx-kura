@@ -14,6 +14,7 @@
 -- debit itself answered.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local asTable = require("../../libraries/asTable")
 local createPending = require("./createPending")
 local deepCopy = require("../../libraries/deepCopy")
@@ -25,17 +26,22 @@ local refusedPending = require("./refusedPending")
 local requestSave = require("./requestSave")
 local sourceOf = require("./sourceOf")
 
-local function refused(state: InboxTypes.State, id: string, reason: string, detail: unknown?): InboxTypes.Pending<nil>
+local function refused(
+    state: InboxTypes.State,
+    id: string,
+    reason: string,
+    detail: unknown?
+): PlayerDataTypes.Pending<nil>
     return refusedPending(id, state.raise, reason, detail)
 end
 
 local function send(
     state: InboxTypes.State,
-    fromId: InboxTypes.Id,
-    toId: InboxTypes.Id,
+    fromId: PlayerDataTypes.Id,
+    toId: PlayerDataTypes.Id,
     transfer: InboxTypes.Transfer,
     args: unknown
-): InboxTypes.Pending<nil>
+): PlayerDataTypes.Pending<nil>
     local host = state.host
     if state.transfers[transfer.name] ~= transfer then
         error(`the transfer "{transfer.name}" was not declared by this inbox`, 0)
@@ -52,8 +58,7 @@ local function send(
     elseif not host.exitsOpen(session) then
         return refused(state, label, "Frozen")
     end
-    local allow = host.allow
-    local closed = if allow ~= nil then allow(session, transfer.channel) else nil
+    local closed = host.allow(session, transfer.channel)
     if closed ~= nil then
         return refused(state, label, closed)
     end

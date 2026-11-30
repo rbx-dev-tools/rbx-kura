@@ -12,9 +12,15 @@
         "fakes": {
           "$path": "bench/fakes"
         },
+        "realcore": {
+          "$path": "bench/realcore"
+        },
         "spec": {
           "$path": "bench/spec"
         }
+      },
+      "src": {
+        "$path": "src"
       }
     }
   }

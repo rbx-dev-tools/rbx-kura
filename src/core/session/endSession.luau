@@ -2,6 +2,10 @@
 -- `how` is "lost" when another server holds the record, or what the release ended with: "Saved",
 -- "Requested", "NotOwned", "Unknown". The session leaves the tables of the instance before
 -- anything is announced, so a listener that looks finds no session.
+--
+-- `between` runs once the session is out of the tables and before anyone is told: a save that
+-- ends its session tells the plug-ins of the save there, so they hear of the write first and of
+-- the end second, and find the session no longer held in both.
 local SessionTypes = require("./SessionTypes")
 local announceExits = require("./announceExits")
 local attempt = require("../../libraries/attempt")
@@ -10,12 +14,14 @@ local function endSession(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     how: string,
-    outcome: SessionTypes.SaveOutcome
+    outcome: SessionTypes.SaveOutcome,
+    between: (() -> ())?
 )
     if session.state == "Ended" then
         return
     end
     local wasLoaded = context.held[session.id] == session
+    local wasAcquired = context.acquired[session.sessionId] == session
     session.state = "Ended"
     session.endOutcome = outcome
     if context.sessions[session.path] == session then
@@ -24,11 +30,17 @@ local function endSession(
     if wasLoaded then
         context.held[session.id] = nil
     end
+    if wasAcquired then
+        context.acquired[session.sessionId] = nil
+    end
     announceExits(context, session)
     local cancelSave = session.cancelSaveTimer
     if cancelSave ~= nil then
         session.cancelSaveTimer = nil
         cancelSave()
+    end
+    if between ~= nil then
+        between()
     end
     local cleanups = session.cleanups
     session.cleanups = {}
@@ -36,6 +48,16 @@ local function endSession(
         local problem = attempt(cleanup)
         if problem ~= nil then
             context.raise(problem)
+        end
+    end
+    if wasAcquired then
+        for _, listener in table.clone(context.endListeners) do
+            local problem = attempt(function()
+                listener(session.handle)
+            end)
+            if problem ~= nil then
+                context.raise(problem)
+            end
         end
     end
     if wasLoaded then

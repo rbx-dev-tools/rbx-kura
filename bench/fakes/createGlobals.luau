@@ -5,24 +5,13 @@
 --
 -- Every value here is read by untyped third-party code, so the tables are `any` at this boundary.
 local SimFormat = require("../sim/SimFormat")
-local SimTypes = require("../sim/SimTypes")
+local WorldTypes = require("../sim/WorldTypes")
 local createHttpService = require("./createHttpService")
 local createRunService = require("./createRunService")
 local createSignal = require("./createSignal")
 local createTaskLibrary = require("./createTaskLibrary")
 
-export type Parts = {
-    scheduler: SimTypes.Scheduler,
-    server: string,
-    jobId: string,
-    placeId: number,
-    clock: SimTypes.Clock,
-    ids: SimTypes.Prng,
-    log: { string },
-    dataStoreService: { [string]: any },
-    messagingService: { [string]: any },
-    bindToClose: (callback: () -> ()) -> (),
-}
+type Parts = WorldTypes.GlobalsParts
 
 local function line(...: any): string
     local words: { string } = {}
@@ -52,13 +41,17 @@ local function createGlobals(parts: Parts): ({ [string]: any }, { [string]: any 
         Players = players,
     }
 
-    local osLibrary: { [string]: any } = table.clone(os)
-    function osLibrary.clock(): number
-        return clock.clock()
-    end
-    function osLibrary.time(when: any): number
-        return if when == nil then clock.time() else os.time(when)
-    end
+    -- The functions of `os`, with the two clocks replaced by the server's own.
+    local osLibrary: { [string]: any } = {
+        date = os.date,
+        difftime = os.difftime,
+        clock = function(): number
+            return clock.clock()
+        end,
+        time = function(when: any): number
+            return if when == nil then clock.time() else os.time(when)
+        end,
+    }
 
     local game: { [string]: any } = {
         PlaceId = parts.placeId,
@@ -88,6 +81,8 @@ local function createGlobals(parts: Parts): ({ [string]: any }, { [string]: any 
             new = function(className: string): any
                 if className == "DataStoreOptions" then
                     return { SetExperimentalFeatures = function() end }
+                elseif className == "DataStoreGetOptions" then
+                    return { UseCache = true }
                 end
                 return error(`the bench has no fake for Instance.new("{className}")`, 2)
             end,

@@ -1,12 +1,10 @@
--- An engine signal (RBXScriptSignal): `Connect`, `Once`, `Wait`, and `Fire` for the fake that owns
--- it. Each listener runs in its own thread, started through `start` (the server's `task.spawn`).
--- Listeners belong to library code and take whatever the signal carries, hence `any`.
-export type Signal = {
-    Connect: (self: Signal, listener: (...any) -> ()) -> { Connected: boolean, Disconnect: (self: any) -> () },
-    Once: (self: Signal, listener: (...any) -> ()) -> { Connected: boolean, Disconnect: (self: any) -> () },
-    Wait: (self: Signal) -> ...any,
-    Fire: (self: Signal, ...any) -> (),
-}
+-- A fake engine signal (RBXScriptSignal, `WorldTypes.EngineSignal`) for the fake that owns it.
+-- Each listener runs in its own thread, started through `start` (the server's `task.spawn`).
+local WorldTypes = require("../sim/WorldTypes")
+
+type SignalConnection = WorldTypes.EngineConnection
+
+type Signal = WorldTypes.EngineSignal
 
 local function createSignal(start: (target: (...any) -> (), ...any) -> ()): Signal
     local listeners: { (...any) -> () } = {}
@@ -26,11 +24,14 @@ local function createSignal(start: (target: (...any) -> (), ...any) -> ()): Sign
     end
 
     function signal.Once(self: Signal, listener: (...any) -> ())
-        local connection
-        connection = self:Connect(function(...: any)
-            connection:Disconnect()
+        local held: SignalConnection? = nil
+        local connection = self:Connect(function(...: any)
+            if held ~= nil then
+                held:Disconnect()
+            end
             listener(...)
         end)
+        held = connection
         return connection
     end
 

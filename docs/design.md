@@ -5,8 +5,10 @@ implement from. The requirement ids used here (A1, P3, T2...) are the ones of th
 fault-injection bench that proves each of them is described in [`bench.md`](bench.md), and the
 numbers to beat are in [`bench-baseline.md`](bench-baseline.md).
 
-Version 1 of the core, session mode, is built in `src/` from sections 3 to 10; the modules of
-section 11 are not. Where this design departs from the requirements or adds to them, the change
+Version 1 of the core, session mode, is built in `src/` from sections 3 to 10, with the plug-in
+interface of 11.1. Receipts, the inbox with the dropped items, the audit and the switches (11.2,
+11.3, 11.5, 11.6) are built on it in `src/modules`; transactions (11.4), leaderboards and the
+tools are not. Where this design departs from the requirements or adds to them, the change
 is listed in [Deviations and additions](#15-deviations-and-additions), and it is a proposal for
 `requirements.md`, which stays the source of truth. What the implementation changed or left out
 is at the end of that list.
@@ -69,6 +71,7 @@ Dependencies go one way: `libraries` knows nothing; `core` requires `libraries`;
 src/
   init.luau                         the public table, re-exports only
   PlayerDataTypes.luau              public types (Slice, Operation, Result, Pending, SaveOutcome...)
+                                    and the plug-in interface (Plugin, Host, SaveContext, Moved)
 
   libraries/                        knows no player data
     createSignal.luau               connect(listener) -> cleanup, fire
@@ -79,6 +82,7 @@ src/
     isStorable.luau                 what a data store accepts (no NaN, no mixed keys, no holes)
     measureBytes.luau               encoded size of a value
     elapsedSince.luau               the two-clock duration of section 7.3
+    exhaustiveMatch.luau            ends a match on a literal union: the analysis checks every case
 
   core/
     services/
@@ -91,6 +95,8 @@ src/
       parseName.luau                the inverse
       resolveContext.luau           context of this server: environment, Studio, overrides
       buildSessionId.luau           "<jobId>#<n>", and parseSessionId.luau
+      recordName.luau               the name of a record between records, "<kind>/<key>"
+      locateRecord.luau             the inverse: where a named record is stored
     record/
       RecordTypes.luau              the stored shape of section 4
       RecordFormat.luau             format number, zone names, who may write each zone
@@ -130,6 +136,11 @@ src/
       resolveUnknown.luau           Unknown to Saved or Failed, from lastSession
       closeSessions.luau            BindToClose (E4)
       createBreaker.luau            stops loads above a failure rate (I4)
+      mergeZones.luau               the zones of the plug-ins, inside write 2 (11.1)
+      tellSaved.luau                afterSave of every plug-in
+      resolvePlugins.luau           resolveOnLoad of every plug-in
+      closePlugins.luau             beforeClose of every plug-in, bounded
+      exitRefusal.luau              why value may not leave: closing, lease, a plug-in
     store/
       StoreTypes.luau
       createPlayerData.luau         builds the instance: registry, sessions, plug-ins
@@ -142,10 +153,11 @@ src/
       onChanged.luau
       onBeforeSave.luau
       bindPlayers.luau              PlayerAdded and PlayerRemoving to load and release
-      PluginTypes.luau              the plug-in interface of section 11.1
+      applySteps.luau               the steps on one session, all or nothing, with what they moved
+      applyNamed.luau               one operation by name, for a module: never raises
+      createHost.luau               what a module is built on (11.1)
 
   modules/
-    PluginTypes.luau                the plug-in interface, until the core ships its own (11.1)
     receipts/                       ReceiptTypes, ReceiptFormat, createReceipts, processReceipt,
                                     mergeReceipts, readReceipts, trimReceipts
     inbox/                          InboxTypes, InboxFormat, createInbox, transfer, send,
@@ -165,7 +177,9 @@ src/
     createMemoryDataStore.luau      the port of bench/fakes, without latency
     failNext.luau                   failNext(op, key, "before" | "after")
 
-bench/adapters/createPlayerDataAdapter.luau     the third adapter (section 12)
+bench/adapters/createPlayerDataAdapter.luau     the third adapter (section 12), with createCoreSend
+                                                (transfers), readCoreStored, readCoreTransit
+                                                and readCoreWorld
 tools/                              Lune tools over Open Cloud: read, decode, freeze, order,
                                     restore, erase, sweep (X2, X4, X5)
 ```
@@ -899,6 +913,7 @@ export type PlayerData = {
     changed: <T>(slice: Slice<T>, listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
     beforeSave: <T>(slice: Slice<T>, collect: (id: Id, data: T) -> T?) -> Cleanup,
     signals: PlayerDataSignals,
+    host: Host, -- what a module is built on (11.1)
 }
 
 export type PlayerDataSignals = {
@@ -1135,39 +1150,104 @@ declare are not touched.
 
 ### 11.1 The plug-in interface
 
-A module is a function `create<Module>(playerData, config)` that registers a plug-in and returns
-its own API. The core calls a plug-in at five points and knows nothing else about it.
+A module is a function `create<Module>(playerData, config)` that registers a plug-in on the host
+of the instance and returns its own API. The core calls a plug-in at six points and knows nothing
+else about it. The types are in `PlayerDataTypes.luau`, with the public types they are made of.
 
 ```luau
--- core/store/PluginTypes.luau
 export type Plugin = {
     name: string,
     zones: { string }, -- the fields of `meta` it owns
-    -- What memory holds for a zone, taken with the snapshot of a save. Never yields; a copy.
-    snapshot: ((session: Session, zone: string) -> unknown)?,
-    -- Pure, never yields. Runs inside write 2: what the zone becomes in this write, from the
-    -- stored zone and the snapshot of memory.
-    merge: (zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown,
-    -- After a write 2 whose outcome is known, with the zones as that transform saw them.
-    afterSave: ((session: Session, outcome: SaveOutcome, seen: { [string]: unknown }) -> ())?,
+    -- Pure, never yields. Runs inside write 2, as many times as the service runs the transform:
+    -- what the zone becomes in this write, from the stored zone and the snapshot of memory.
+    merge: ((zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown)?,
+    -- After a write 2 whose call ended, with the zones as its last transform saw them and the
+    -- snapshot it carried.
+    afterSave: ((session: Session, outcome: SaveOutcome, seen: { [string]: unknown }, save: SaveContext) -> ())?,
     -- During a load, after write 1 and before `loaded`. May yield. False fails the load, and
-    -- the session is released without any change to the zones.
+    -- the record is given back.
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
     -- A reason to refuse value exits, for the whole record or for one slice.
     exitBlocked: ((session: Session, slice: string?) -> string?)?,
-    -- Before the releases of a shutdown. May yield, within the close budget.
+    -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
+    allow: ((session: Session, channel: string) -> string?)?,
+    -- Before the releases of a shutdown. May yield, a few seconds at most.
     beforeClose: (() -> ())?,
 }
+
+-- The write 2 a zone is merged into. `memory` holds the zones of the session as they were when
+-- the snapshot was taken: a merge reads these, never the live memory.
+export type SaveContext = { session: Session, revision: number, releases: boolean, memory: { [string]: unknown } }
 ```
 
-A zone the server has no plug-in for is carried through every write unchanged, so a place of the
-universe that does not load a module never destroys that module's data.
+**Zones in memory.** A session keeps, beside its slices, the zones of `meta` by name. They start
+as the record held them at the acquisition, and a module reads and replaces them through the
+host (`zone`, `setZone`). A zone is a value that is replaced as a whole and never changed in
+place, exactly like a slice, so the snapshot of a save is a shallow copy of the table that holds
+them and costs nothing. The snapshot is taken with the one of the slices, when the call leaves:
+a change of a slice and the change of a zone made with no wait between them go out in the same
+write. This is what makes "the purchase id and the grant", "the debit and its outbox entry" and
+"the credit, its mark and the removal from the inbox" one write each.
 
-`SaveContext` is `{ session, revision, releases }`. Until the core ships this file and a way to
-register a plug-in, the modules are written against `src/modules/PluginTypes.luau`, which states
-the same interface, and take the services they need as plain functions (`report.warn`,
-`tasks.spawn`...), not as the tables of section 3: a member the core adds to one of those tables
-then changes nothing for a module.
+**Inside write 2.** `saveTransform` builds the zones of the new record with `mergeZones`: every
+zone a plug-in owns is `merge(zone, stored, snapshot)`, every other zone is the stored one. So a
+zone the server has no plug-in for is carried through every write unchanged, and a place of the
+universe that does not load a module never destroys that module's data. An owner zone is merged
+as "what memory holds" (with whatever the module wants to keep from the key, such as the larger
+of two sequence numbers); a third-party zone is merged as "what the key holds, less what this
+write carries the effect of". The save never takes a third-party zone from memory. The three
+writes of section 6 are unchanged: the merge is one more pure step of the same transform, and
+is evaluated again at every run.
+
+**After a save.** `afterSave` is called for every write 2 that ended, whatever its outcome, with
+the zones its last transform saw in the key (none when no transform spoke) and with the
+`SaveContext` of that write. When the write ends the session (`NotOwned`, or a release that is
+`Saved`), the session leaves the tables of the instance first, the plug-ins are told of the
+save, and only then is the end announced: a module finds the session no longer held in both
+calls, and hears of the write before the end.
+
+**The host.** What a module reaches the core through, `playerData.host`:
+
+| Member | What it is |
+|---|---|
+| `register(plugin)` | Before any record is loaded. A name and a zone belong to one plug-in; a field of the core is no zone; a plug-in that owns a zone has a `merge`. |
+| `recordOf(id)`, `locate(record)` | The name of a record between records, `"<kind>/<key>"`, and where it is stored. |
+| `sessionOf(record)` | The handle of the session this server holds on a record, from `loaded` until a release is asked for. |
+| `isHeld(session)` | Whether that very session still holds its record: from `resolveOnLoad` to its end. |
+| `zone`, `setZone` | The zones of a session in memory. |
+| `apply(session, operation, args, counterpart)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
+| `exitsOpen(session)` | The lease check of 7.3, with the plug-ins' `exitBlocked`. |
+| `ended(listener)` | A session that was acquired ended, however it ended. |
+| `save(session)` | `saveAsync` by handle: the outcome of a save whose snapshot is taken after the call. |
+| `allow(session, channel)` | The first reason a plug-in gives to refuse a channel (`shop`, `gifts`...), or nil. |
+| `closing()` | True once the shutdown began. |
+| `services`, `strict` | The ports of section 3, and whether a defect is a failure (Studio and tests) or a count. |
+
+A handle is the `Session` that `loadAsync` returns: `{ id, sessionId, record }`, one table per
+session. Every call takes a handle and never an id, so a late call about an older session finds
+nothing, whatever holds the record now.
+
+**`saveAsync` and the snapshot.** The lane of 6.4 serves a request by the call it starts or by
+the queued one it joins, and a call takes its snapshot when it leaves. So the save that answers a
+request always took its snapshot after the request: a module that changes memory and then asks
+for a save is answered about a write that carries its change, never about the one that was
+already in flight.
+
+**What listeners are told.** An `applied` event carries the record, the session id, the
+counterpart given to `host.apply` and the totals of the slice after the operation, so the audit
+builds its event from the event alone.
+
+**Exits.** `exitRefusal` is the one question "may value leave": `Closing`, then the lease
+(`Frozen`), then the first reason a plug-in gives. `apply` and `applyAll` refuse with that
+reason. What a plug-in closes is announced through `exitsChanged` with the next save or lease
+timer, at most one period late; the answer itself is always computed at the call.
+
+**Shutdown.** `closeSessions` marks the server closing, then runs every `beforeClose` at the same
+time and waits for them at most `PLUGIN_CLOSE_SECONDS` (5) before the releases.
+
+The modules still take the services they need for their own timers as plain functions
+(`report.warn`, `tasks.spawn`...) where they did (switches, audit), so they run on a manual clock
+in their specs; receipts, inbox and drops read `host.services`.
 
 ### 11.2 Receipts (T5, T6)
 
@@ -1180,21 +1260,24 @@ the item of `Enum.ProductPurchaseDecision`, since the library names no Roblox gl
 `receipts.handleWith(productId, grant)` binds a product to a grant the game writes itself, which
 is where a purchase for someone else plugs in (below).
 
-**What the module knows to be saved.** The purchase ids a transform saw in the key (at the load,
-and at every `Saved`), and those carried by a save the module asked for itself and that answered
-`Saved` for the same session. It never infers a save from anything else. In the write, the zone
-is the union of the stored receipts and those of memory, trimmed to the most recent: a write can
-never remove a receipt the key holds.
+**What the module knows to be saved.** The purchase ids the load saw in the key, and those of
+every write of the session that answered `Saved`: what its transform saw in the key together
+with what its snapshot carried (`afterSave`). It never infers a save from anything else. The
+purchase ids of memory are the zone of the session (11.1), so they go out with the snapshot of
+every save. In the write, the zone is the union of the stored receipts and those of the
+snapshot, trimmed to the most recent: a write can never remove a receipt the key holds.
 
 **Protocol.**
 
-1. No held session for the buyer, or `exitsOpen` false, or the switch `shop` off, or the server
-   closing: answer `NotProcessedYet`.
+1. The server closing, no held session for the buyer, `exitsOpen` false, or the channel `shop`
+   refused by `allow` (the switch `shop` off): answer `NotProcessedYet`.
 2. The purchase id is in the receipts **as last saved**: answer `PurchaseGranted`.
 3. The purchase id is in memory but not saved yet: go to 5.
-4. Apply the grant operation in memory, with the purchase id as its `once` id. The receipt and the
-   grant are one change of memory, so they are in the same snapshot and the same write.
-5. `saveAsync`. `Saved`: answer `PurchaseGranted`. Anything else: answer `NotProcessedYet`.
+4. Apply the grant in memory and add the purchase id to the zone, with no wait between the two.
+   The receipt and the grant are one change of memory, so they are in the same snapshot and the
+   same write.
+5. `host.save`. `Saved` by a write that carried the purchase id: answer `PurchaseGranted`.
+   Anything else: answer `NotProcessedYet`.
 
 **Failure behaviour.** A grant that cannot land is never acknowledged. If the save was `Unknown`
 and had landed, the platform asks again and step 2 answers. If the session is lost, the grant goes
@@ -1434,13 +1517,15 @@ export type OperationEvent = {
 }
 ```
 
-`createAudit(playerData, sink)` hands events to a sink in batches, once a minute, when a batch is
+`createAudit(playerData, ports, sink)` listens to the `applied` signal of the core and hands
+events to a sink in batches, once a minute, when a batch is
 full and at shutdown. Adding an event never yields and never raises; the sink runs in threads of
 the module, two at a time, each with a timeout, and the buffer is bounded, so a sink that stops
 answering costs events and never memory or a frame. Holes are counted on both sides: the batches
 of a server are numbered and each says how many events were dropped before it, and the server
-counts its dropped events and lost batches. An event also carries the totals after the operation
-when the game can give them, which is what an economy event needs as its ending balance.
+counts its dropped events and lost batches. The record, the session, the counterpart of a
+transfer and the totals after the operation come with the `applied` event of the core (11.1);
+the totals after are what an economy event needs as its ending balance.
 A lost batch is tolerated: the audit detects, it guarantees nothing. `createAnalyticsSink` maps
 events to the economy events of `AnalyticsService` (source when the totals rise, sink when they
 fall), which is enough for a modest game. A large economy gives a sink that posts to its collector,
@@ -1464,7 +1549,9 @@ wakes from a freeze is closed before any of its threads acts. A stored value tha
 counts as a failed read. An absent key means the defaults of the game's configuration. The
 delay before a switch takes effect is at most the poll period plus a round trip, and the bench
 measures it. `readOnly` closes every value exit through `exitBlocked`, and so does a store that
-cannot be read, unless the game says otherwise; saves continue.
+cannot be read, unless the game says otherwise; saves continue. Every other switch is the channel
+of its name for the modules, through `allow` (11.1): receipts ask for `shop`, a transfer for
+`gifts` or the channel it declares, and a switch that is off, absent or unreadable refuses it.
 
 ### 11.7 Naming (N1 to N5)
 
@@ -1538,28 +1625,72 @@ The core becomes the third adapter of
 |---|---|
 | `store`, `keyOf`, `userOf` | `buildName` and `parseName` with a test context |
 | `locksInKey` | true |
-| `hasTransactions` | true |
+| `capabilities` | `transactions`, `transfers`, `schema`, `audit`, `limits`, and those of the tools once they exist |
 | `readStored(value)` | `readRecord`: `data` from the slices, `holder` from the job id in `owner.sessionId`, `epoch`, `lastSession` (its revision as text) |
 | `boot(server)` | `createPlayerData(services, config)`, with ports built from the server: `getDataStore`, `spawn`, `sleep`, its clock, its job id, `BindToClose` from its globals |
 | `load(userId, hooks)` | `loadAsync(userId, hooks.cancelled)`; `hooks.onSave` from `signals.saved`; `hooks.onSessionLost` from `sessionLost` and from `released("Requested")` |
 | `session.isActive()` | `exitsOpen(userId)` |
 | `session.save()`, `session.release()` | `saveAsync`, `releaseAsync` |
 | `processReceipt` | `receipts.process` |
-| `transact(changes)` | `transactions.transact(steps)` |
+| `transact(steps)` | `transactions.transact(steps)` |
 
-The bench has to grow in four places (the first, second and fourth in the adapter interface), as [`bench.md`](bench.md) foresaw ("the place where the
-interface grows named operations"). These are changes to the bench, to make with it:
+The bench grew in four places for this (the first, second and fourth in the adapter interface), as
+[`bench.md`](bench.md) foresaw. All four are made:
 
-1. **Named operations.** `session.data` is a table the test game mutates; this library has no such
-   table. The adapter interface needs `session.apply(action, args)` and `session.read()`, and the
-   test game needs to act through them. The other adapters implement them by mutating their table.
-2. **Transfers.** A gift and a deposit must go through `inbox.send` when the library has one, the
-   way `transact` is already optional.
-3. **The fresh read.** The fake now models the read cache and the refused commit that run 2
-   confirmed. What the core still needs from it is the read without cache behind the port
-   (`getFresh`), so that polls and confirmed cancels (6.5) are exercised against a stale cache.
-4. **Value in transit.** `readStored` must return the outbox and the inbox, so a debit whose credit
-   is still in an outbox counts as in transit and not as destroyed.
+1. **Named operations.** The test game no longer mutates a `session.data` table, which this
+   library does not have: it acts through `session.apply(operation, args)` and reads through
+   `session.read()`. The operations are those of `bench/game/gameOperations.luau`; the other
+   adapters apply them by mutating their table. Receipts and the steps of a transaction name an
+   operation too.
+2. **Transfers.** A gift and a deposit go through `Library.send` when the library has one (the
+   capability `transfers`), the way `transact` is optional; a trade goes through `transact`.
+3. **The fresh read.** The fake models the read cache and the refused commit that run 2 confirmed,
+   and gives the read without cache behind the port (`GetAsync` with `UseCache = false`, and
+   `server.getFresh`), so that polls and confirmed cancels (6.5) are exercised against a stale
+   cache.
+4. **Value in transit.** `readStored` returns `inTransit`, the ids waiting in the outbox, the
+   inbox and the orders of a record, so a debit whose credit is still there counts as in transit
+   and not as destroyed. It also returns `pending`, `migrations`, `unknown` and `corrupt`, which
+   the invariants of the modules read.
+
+The adapter also declares its `capabilities` (`transactions`, `transfers`, `schema`, `audit`,
+`limits`, and those of its `tools`: `erasure`, `refunds`, `switches`, `naming`, `sweep`), takes
+the build of the game in `boot(server, { build, audit })`, and returns the reason of a refused
+load. `createPlayerDataAdapter` maps them as follows:
+
+| Adapter member | From the core |
+|---|---|
+| `session.read()`, `session.apply(operation, args)` | `read`, and `apply` of the operation registered under that name |
+| `load` second result | the `reason` of a refused load (`NewerData`, `MigrationFailed`, `Corrupt`) |
+| `send(session, target, transfer, args)` | `inbox.send`, true once the `Pending` is past its refusals |
+| `boot` options | `build.migrations`, `build.brokenValidate` and `build.dataVersion` into the slice declaration and the naming context; `audit` as the sink of `createAudit` |
+| `tools` | `tools/erase`, the support order of a refund, the switches store, the tester override, `tools/sweepOutbox` and `tools/sweepTransactions` |
+| `world` | the store of the world records and `readRecord` on them |
+
+Mapped so far:
+
+- `read`, `apply`, and the reason of a refused load;
+- of the `boot` options, the migrations and the validation of the build (capability `schema`);
+- `processReceipt` through `receipts.process`;
+- `send` through `inbox.send` (capability `transfers`): the gifts and the chest deposits of the
+  test game, each transfer of `gameTransfers` declared on the inbox with the operations that carry
+  its debit and its credit (`createCoreSend`);
+- `inTransit` in `readStored`, from the outbox, the inbox and the parked entries of the record
+  (`readCoreTransit`);
+- `world`, for reading only: the store of the world records of the core and `readCoreWorld` on
+  them. No server of the test game holds a chest, so a deposit stays in the inbox of its chest,
+  in transit, and the chest itself is never credited.
+
+Still unmapped:
+
+- `transact` (capability `transactions`, 11.4, not built): a trade of the test game is still four
+  changes made by hand, so T1 on a trade and I1 on its item stay the game's exposure;
+- the `audit` option of `boot` (capability `audit`, `createAudit` as its sink);
+- `tools` (erasure, refunds, switches, the tester override, the sweeps);
+- `limits` (capability `limits`): the size limit per record and the rate limit per player behind
+  `allow` (E6), not built;
+- `pending` in `readStored` (with the transactions), and `build.dataVersion` into the naming
+  context.
 
 ## 13. Failure analysis
 
@@ -1627,58 +1758,59 @@ The tables of 11.3 and 11.4 cover transfers and transactions step by step. For r
 
 ## 14. Requirement map
 
-"To add" names a scenario the bench does not have yet. "Spec" is a Lune spec next to the file,
-where a scenario would prove nothing more.
+Every scenario named here is in the bench ([`bench.md`](bench.md#the-scenarios)), with the
+invariant that judges it; those that need a module only run on a library that has it. "Spec" is a
+Lune spec next to the file, where a scenario would prove nothing more.
 
 | Id | Kept by | Proved by |
 |---|---|---|
-| A1 | `read`, `update`, `apply`, `applyAll` on memory; snapshot at send in `saveSession` | spec; to add: `ordinaryActionSpam` (zero requests) |
+| A1 | `read`, `update`, `apply`, `applyAll` on memory; snapshot at send in `saveSession` | spec; `ordinaryActionSpam` (zero requests) |
 | A2 | `slice`, `inferValidator`, `fillFromDefault`, `saveTransform` keeping unknown slices | spec |
 | A3 | `runOperation`, `classifyFlow`, `exitsOpen`; `update` refusing a lowered total in Studio and tests | spec; `frozenServer` (P2 count) |
-| A4 | `operation`, `runOperation`, audit events | spec; to add: `conservationAudit` |
+| A4 | `operation`, `runOperation`, audit events | spec; `conservationAudit` |
 | A5 | `signals`, `onChanged`, `observe` | spec |
 | A6 | `Result`, `Pending`; a transaction's `Pending` settled from `meta.resolved` of the participants | spec; TLC `ReportMatchesKeys` |
 | A7 | `Slice<T>`, `Operation<A, R>` | strict analysis of the examples and of the bench adapter |
 | A8 | `ServiceTypes`, `testing/` | the bench itself runs the core in Lune; spec for `failNext` |
 | P1 | `saveTransform` (epoch, absent lock), `acquireTransform`, no `SetAsync` | invariant P1 in every scenario; `stolenReleasedThenOldWrites` |
-| P2 | `exitsOpen`, `elapsedSince`, exits closed after `Failed` or `Unknown`, while `Releasing` and on an adopted acquisition; TLC `LeaseImpliesHolder`, `NoStaleExit` | `frozenServer`, `frozenServerBuffered`, `serverLosesDataStore`, `repeatedSaveFailures`; to add: `failedSaveThenTransfer` |
-| P3 | `takeoverDue`, the conditional takeover of `acquireTransform` | `clockSkew`, `serverLosesDataStore`, `lostReleaseMessage`; to add: `renewalFailing` |
-| P4 | release request reported by write 2, then exits closed and release in one write; `createSessions` by key, `loadSession`; TLC `EventuallyLoads` | `changeOfServer`, `rapidRejoinSameServer`, `rejoinOldPlayerReferenced`, `releaseWrittenButErrored`, `unnoticedDeparture`; to add: `gameUpdate` |
+| P2 | `exitsOpen`, `elapsedSince`, exits closed after `Failed` or `Unknown`, while `Releasing` and on an adopted acquisition; TLC `LeaseImpliesHolder`, `NoStaleExit` | `frozenServer`, `frozenServerBuffered`, `serverLosesDataStore`, `repeatedSaveFailures`; `failedSaveThenTransfer` |
+| P3 | `takeoverDue`, the conditional takeover of `acquireTransform` | `clockSkew`, `serverLosesDataStore`, `lostReleaseMessage`; `renewalFailing` |
+| P4 | release request reported by write 2, then exits closed and release in one write; `createSessions` by key, `loadSession`; TLC `EventuallyLoads` | `changeOfServer`, `rapidRejoinSameServer`, `rejoinOldPlayerReferenced`, `releaseWrittenButErrored`, `unnoticedDeparture`; `gameUpdate` |
 | P5 | `Held` and `Frozen` with no kick, `nextBackoff`, no dead-by-age rule | `dataStoreOutage5Min`, `dataStoreOutage1Hour`, `serverLosesDataStore` |
 | P6 | the session mode isolated in `core/session` behind `createSessions` | every scenario run again per mode (none to add in version 1) |
 | E1 | `classifyError`, `resolveUnknown`, `lastSession` | invariant E1; `releaseWrittenButErrored`, `repeatedSaveFailures` |
-| E2 | complete states, revision check (TLC `DataNeverRegresses`); `once`; per-pair `seq` sent strictly in order | `repeatedSaveFailures`, `receiptReplay`; to add: `lateRedelivery` |
+| E2 | complete states, revision check (TLC `DataNeverRegresses`); `once`; per-pair `seq` sent strictly in order | `repeatedSaveFailures`, `receiptReplay`; `lateRedelivery` |
 | E3 | `scheduleSaves` | `massDepartures`, `repeatedSaveFailures`, `serverCrash` |
-| E4 | `closeSessions`, `createLane` | `shutdownFiftyPlayers` |
-| E5 | write 1 never writes data; `prepareLoad` refuses | invariant E5; `dataStoreOutage5Min`; to add: `failedRead` |
-| E6 | `createTokenBucket` per player, order of the lanes | to add: `ordinaryActionSpam`, `tradeSpam` |
-| E7 | `checkSlice`, `isStorable`, `measureBytes` | to add: `unboundedList`, `refusedString` |
-| T1 | inbox module, steps 1 and 2 | `giftThenCrash`, `serverCrash` (after the bench grows transfers) |
-| T2 | transactions module: `meta.resolved`, prepare refused once resolved, report from the participants; TLC `AllOrNothing`, `MarkerOutlivesPending`, `ReportMatchesKeys` | `transactionInterleaved`; to add: `sameItemTwoTrades` |
-| T3 | inbox module, steps 3 to 5, deposits strictly in sequence by owner and sweeper; quotas; TLC `AtMostOnce`, `Conservation` | to add: `replayedDelivery`, `floodedInbox`; `giftThenCrash` |
+| E4 | `closeSessions`, `createLane` | `shutdownFiftyPlayers`, `shutdownDuringPurchase` |
+| E5 | write 1 never writes data; `prepareLoad` refuses | invariant E5; `dataStoreOutage5Min`; `failedRead` |
+| E6 | `createTokenBucket` per player, order of the lanes | `ordinaryActionSpam`, `tradeSpam` |
+| E7 | `checkSlice`, `isStorable`, `measureBytes` | `unboundedList`, `refusedString` |
+| T1 | inbox module, steps 1 and 2 | `giftThenCrash`, `serverCrash` (through `send`, now that the bench has transfers) |
+| T2 | transactions module: `meta.resolved`, prepare refused once resolved, report from the participants; TLC `AllOrNothing`, `MarkerOutlivesPending`, `ReportMatchesKeys` | `transactionInterleaved`; `sameItemTwoTrades` |
+| T3 | inbox module, steps 3 to 5, deposits strictly in sequence by owner and sweeper; quotas; TLC `AtMostOnce`, `Conservation` | `replayedDelivery`, `floodedInbox`; `giftThenCrash` |
 | T4 | inbox to a world record; short sessions | `soup`, `serverCrash` (chest deposits, invariant T4) |
 | T5 | receipts module | `receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`; spec: seeded stories of the module (`runReceiptStory`) |
-| T6 | support orders; `TX_ABORT_SECONDS`, `sweepTransactions` | to add: `refund`, `orphanTransaction` |
+| T6 | support orders; `TX_ABORT_SECONDS`, `sweepTransactions` | `refund`, `orphanTransaction` |
 | I1 | `uniques` of a slice; transfers and transactions as the only way out | invariant I1 in every scenario |
-| I2 | audit module | spec: the sum of the batches is the ledger, and a lost batch is a known hole; to add: `conservationAudit` |
-| I3 | the sink's collector, outside the game servers | to add: `valueCreatingBug` |
-| I4 | `prepareLoad`, quarantine, `createBreaker` | to add: `corruptSlice`, `validateBrokenForAll` |
+| I2 | audit module | spec: the sum of the batches is the ledger, and a lost batch is a known hole; `conservationAudit` |
+| I3 | the sink's collector, outside the game servers | `valueCreatingBug` |
+| I4 | `prepareLoad`, quarantine, `createBreaker` | `corruptSlice`, `validateBrokenForAll` |
 | I5 | `stampWritten`, audit events | exercise, not a scenario |
-| S1 | one record, `data` by slice key, unknown slices kept | spec; to add: `unknownSliceKept` |
-| S2 | `prepareLoad`, `runMigrations` on a copy | to add: `failingMigration` |
-| S3 | `meta.migrations` checked in write 1; pending migrations with `down` | to add: `rollbackAfterPartialMigration`, `placesPublishedApart` |
+| S1 | one record, `data` by slice key, unknown slices kept | spec; `unknownSliceKept` |
+| S2 | `prepareLoad`, `runMigrations` on a copy | `failingMigration` |
+| S3 | `meta.migrations` checked in write 1; pending migrations with `down` | `rollbackAfterPartialMigration`, `placesPublishedApart` |
 | S4 | no dense encoding; codecs are pure Luau | spec: round trip of each codec |
-| X1 | switches module | spec: closed until read and when stale, effect delay measured; to add: `switchOffDuringTrade` |
+| X1 | switches module | spec: closed until read and when stale, effect delay measured; `switchOffDuringTrade` |
 | X2 | `tools/restore` | exercise; spec of the merge |
 | X3 | `report.count`, the heartbeat of the game | the real-server trial |
 | X4 | `meta.orders`, tools | exercise; spec of the order merge |
-| X5 | `meta.erased`, `tools/erase` | to add: `erasureWhileConnected` |
+| X5 | `meta.erased`, `tools/erase` | `erasureWhileConnected` |
 | X6 | nothing in version 1 | decision reviewed at release |
 | N1 | `buildName`, `parseName` | spec: round trip, global and scoped ids |
-| N2 | nothing of value outside the record; no id shared between games | to add: `scopedIdPlayer` |
+| N2 | nothing of value outside the record; no id shared between games | `scopedIdPlayer` |
 | N3 | `resolveContext`, `buildName` | spec: table of contexts, Studio refused on production |
-| N4 | overrides in the switches store | to add: `isolatedTester` |
-| N5 | the manifest and `acknowledgedReset` | to add: `nameVersionChanged` |
+| N4 | overrides in the switches store | `isolatedTester` |
+| N5 | the manifest and `acknowledgedReset` | `nameVersionChanged` |
 
 ## 15. Deviations and additions
 
@@ -1799,6 +1931,35 @@ the requirements; the others make T2 and T3 exact.
     and the quarantine copy (I4), `createTokenBucket` (E6), the Studio warning above a few writes
     per second (A5), the age credit of 7.5 (off by design).
 
+**Changes made while giving the core its plug-in interface** (11.1), with the modules moved onto
+it. None changes a guarantee of the requirements.
+
+42. **The plug-in types live in `PlayerDataTypes.luau`**, not in a `core/store/PluginTypes.luau`:
+    the instance carries its host (`playerData.host`), so the two files would require each
+    other. `src/modules/PluginTypes.luau` and the `Host` of `InboxTypes` are gone.
+43. **No `snapshot` hook.** The first draft of the interface asked each plug-in for a copy of its
+    zone at every save. The zones of a session now live in the core's memory (`zone`, `setZone`)
+    and are replaced as a whole, so the core takes the snapshot itself, for nothing, with the
+    one of the slices. Receipts keep their purchase ids there, as the inbox keeps its entries.
+44. **`merge` and `afterSave` are given the snapshot of the save** (`SaveContext.memory`), and
+    `afterSave` runs once the session is out of the tables when the save ended it.
+45. **A session holds its record during `resolveOnLoad`**: it is `Held`, its lease is renewed and
+    the handle works, while the game still reads nothing (`loaded` comes after). A plug-in that
+    refuses the load gets the record given back by the ordinary release, which writes the
+    coherent state memory holds; the load answers `Unresolved`.
+46. **`allow(session, channel)`**, a seventh hook: the switches module answers it with the switch
+    of the channel's name, and receipts (`shop`) and transfers (`gifts`, or what the transfer
+    declares) ask it. The per-player rate limit of E6 will answer through the same hook.
+47. **`host.apply` by name never raises** (`UnknownOperation`, `Raised`), and tells the listeners
+    of `applied` the counterpart. `apply` of the public API still raises on a name that is not
+    declared: there it is a defect of the game.
+48. **A record has a name between records, `"<kind>/<key>"`** (`recordName`, `locateRecord`):
+    what a transfer writes as its source and its target and what an audit event names. It holds
+    no store name, so it reads the same in every environment.
+49. **Not built yet on that interface**: the rate limit of E6 behind `allow`, the announcement
+    of an exit a plug-in closes at the instant it closes (it comes with the next save), the
+    two-step activation of migrations (10) that needs the switches, and the transactions (11.4).
+
 ## 16. To settle on the bench and on the real service
 
 - Every value of section 5, by sweeps: the stale-serving window must be zero in every scenario,
@@ -1813,7 +1974,21 @@ the requirements; the others make T2 and T3 exact.
   `ListVersionsAsync` keeps one per hour; a transform that returns the value alone clears user ids
   and metadata; an empty server starts with 120 requests of each type. Not confirmed: the limit
   of 4 MB a minute per key. Not measured: the experience budget, messaging after a freeze.
-- Still to measure on the real service: whether `UpdatedTime` of successive writes of one key
+- Measured by the first run of the core on real servers (`docs/bench.md`, "First results of the
+  core suite"), with the production timings of section 5 and the ports of
+  `createRobloxServices`: a takeover of a cut holder at 35.6 s for a bound of 35 s, its exits
+  closed by themselves 8.4 s after the cut and its stale save refused; a release on request
+  landing 0.25 s after the exits closed, the taker loaded in 11.4 s (bound 24 s); a handoff gap of
+  1.2 to 1.6 s; the exits of an adopted record closed for 4.75 s until its confirming save; no
+  two owners and no write by a non-owner. Settled there too: three tasks run on three servers
+  with real job ids, store names with dots are accepted, and the end of a Luau execution task
+  shuts its server down, which runs `BindToClose` (a held record was released 0.4 s later).
+- Still to measure on the real service: whether `BindToClose` waits its full 30 s when
+  `closeSessions` waited on a session. A gate wakes its waiters with `coroutine.resume` from the
+  thread that opens it, so the callback returns on the thread of the last session to end, and
+  the engine may not see it return (a Luau execution task whose script ended that way ran until
+  its timeout). Nothing is lost either way: every release is over before `CLOSE_BUDGET_SECONDS`;
+  only the end of the shutdown may come later than it needs to. Whether `UpdatedTime` of successive writes of one key
   never goes back (before the age credit is turned on); the exact length of the cache window, and
   whether this server's own writes refresh it; which local clocks advance across a real freeze.
 - Each broken variant of [`spec/README.md`](../spec/README.md) should exist as a mutation that a

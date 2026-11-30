@@ -10,19 +10,65 @@ export type GameData = {
     coins: number,
     -- Unique items held, by item id.
     items: { [string]: boolean },
-    -- Coins given to another player, by gift id; coins received, by gift id.
+    -- Coins given to another player, by gift id; coins received, by gift id. A credit applied
+    -- twice shows as twice the amount.
     sent: { [string]: number },
     received: { [string]: number },
     -- Coins put into the world chest, by deposit id.
     deposits: { [string]: number },
-    -- Times each receipt was granted, by purchase id.
+    -- Times each receipt was granted, and times it was refunded, by purchase id.
     purchases: { [string]: number },
+    refunds: { [string]: number },
+    -- Free text the player wrote, by note id: content that comes from the player (requirement E7).
+    notes: { [string]: string },
+    -- The migrations a game that migrates by hand ran on this profile, by name. A library that
+    -- keeps that list itself leaves this one empty.
+    migrations: { [string]: boolean },
 }
 
 -- The world chest: a key no player owns, written by whichever server a player deposits from.
 export type ChestData = {
     deposits: { [string]: number },
     items: { [string]: boolean },
+}
+
+-- What a named operation is given. Every operation reads the fields it needs.
+export type OperationArgs = {
+    id: string?,
+    amount: number?,
+    text: string?,
+}
+
+-- A named operation (requirement A4): changes `data` in place and returns true, or refuses,
+-- changes nothing and returns false. It never yields. A library with immutable data runs it on a
+-- copy and adopts the copy.
+export type Operation = (data: GameData, args: OperationArgs) -> boolean
+
+-- A transfer (requirement T1): the operation that debits the source and the one that credits the
+-- target, by name.
+export type Transfer = { debit: string, credit: string }
+
+-- What a scenario may add to an action it asks for.
+export type ActionArgs = {
+    -- The other player of a gift or a trade.
+    other: number?,
+    amount: number?,
+    text: string?,
+}
+
+-- The build of the game one server runs: what a deployment changes.
+export type Build = {
+    name: string,
+    -- The data version of the store names (requirement N5), and whether the game states that a
+    -- new one is a reset.
+    dataVersion: number,
+    acknowledgedReset: boolean,
+    -- The migrations of `gameMigrations` this build knows, in the order they run.
+    migrations: { string },
+    -- A bug of the build: its validation refuses every record.
+    brokenValidate: boolean,
+    -- A bug of the build: every earn gives this many coins that nothing accounts for.
+    leak: number,
 }
 
 export type ReceiptAnswer = "PurchaseGranted" | "NotProcessedYet"
@@ -40,14 +86,15 @@ export type Game = {
     -- The platform's ProcessReceipt callback.
     processReceipt: (userId: number, purchaseId: string) -> ReceiptAnswer,
     -- One action of the player, picked by the seeded source. Scenarios may also call it directly.
-    act: (userId: number, action: string) -> (),
+    act: (userId: number, action: string, args: ActionArgs?) -> (),
     -- PlayerRemoving for everyone, then BindToClose. Yields until the server is gone.
     shutdown: () -> (),
 }
 
 -- The Roblox platform around the servers: where each player really is, and the receipts it owes.
 export type Platform = {
-    gameOf: (server: string) -> Game,
+    -- The game of a server, started with `build` the first time it is asked for.
+    gameOf: (server: string, build: Build?) -> Game,
     -- Where the real player is, or nil.
     whereIs: (userId: number) -> string?,
     -- The player connects to a server. Returns at once; the load runs on the server.
@@ -65,6 +112,21 @@ export type Platform = {
     replayReceipts: (userId: number) -> (),
     -- Probability that the platform misses a PurchaseGranted answer and asks again later.
     setAnswerLoss: (chance: number) -> (),
+}
+
+export type BuildChanges = {
+    name: string?,
+    dataVersion: number?,
+    acknowledgedReset: boolean?,
+    migrations: { string }?,
+    brokenValidate: boolean?,
+    leak: number?,
+}
+
+export type Inspection = {
+    corrupt: boolean,
+    unknown: { string },
+    migrations: { string },
 }
 
 return nil

@@ -6,6 +6,7 @@
 -- this call committed (P2). A cancel that would end the session is first confirmed on a fresh
 -- read, because the transform may have been given a cached value (design 6.5): when the fresh
 -- read disagrees, nothing was written and the save counts as failed, to be tried again.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local announceExits = require("./announceExits")
@@ -15,6 +16,8 @@ local classifyError = require("./classifyError")
 local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
 local endSession = require("./endSession")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
 local readFresh = require("./readFresh")
 local readStamp = require("../../libraries/readStamp")
@@ -23,15 +26,16 @@ local saveTransform = require("./saveTransform")
 local scheduleSaves = require("./scheduleSaves")
 local stampWritten = require("../record/stampWritten")
 local startRelease = require("./startRelease")
+local tellSaved = require("./tellSaved")
 local writeRecord = require("../record/writeRecord")
 
-type Sent = { seen: saveTransform.Seen?, committed: boolean, outcome: SessionTypes.SaveOutcome }
+type Sent = { seen: SessionTypes.SaveSeen?, committed: boolean, outcome: SessionTypes.SaveOutcome }
 
 -- Sends the write and says what became of it. `Failed` cannot have landed; `Unknown` may have.
 local function send(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
-    input: saveTransform.Input,
+    input: SessionTypes.SaveInput,
     seconds: number
 ): Sent
     local services = context.services
@@ -45,7 +49,7 @@ local function send(
             end
         end
     end
-    local last: { seen: saveTransform.Seen? } = {}
+    local last: { seen: SessionTypes.SaveSeen? } = {}
     local function call(): boolean
         local value = session.store:UpdateAsync(session.name.key, function(stored, info)
             local record, seen = saveTransform(input, stored)
@@ -63,6 +67,8 @@ local function send(
         return { seen = nil, committed = false, outcome = classifyError(answer.message) }
     elseif answer.status == "timeout" then
         return { seen = nil, committed = false, outcome = "Unknown" }
+    elseif answer.status ~= "returned" then
+        return exhaustiveMatch(answer.status)
     end
     local seen = last.seen
     if seen == nil then
@@ -105,11 +111,23 @@ local function saveSession(
     if release then
         session.releaseRevisions[revision] = true
     end
+    -- The zones go out as memory has them now: each is replaced as a whole, never changed in
+    -- place, so a copy of the table that holds them is their snapshot.
+    local save: PlayerDataTypes.SaveContext = {
+        session = session.handle,
+        revision = revision,
+        releases = release,
+        memory = table.clone(session.zones),
+    }
+    local plugins = table.clone(context.plugins)
     local sentAt = readStamp(clocks)
     local sent: Sent = { seen = nil, committed = false, outcome = "Failed" }
     local encoded, slices = pcall(encodeSlices, context.slices, session.data)
     if encoded then
         sent = send(context, session, {
+            mergeZones = function(stored: { [string]: unknown }): { [string]: unknown }
+                return mergeZones(plugins, save, stored)
+            end,
             sessionId = session.sessionId,
             epoch = session.epoch,
             revision = revision,
@@ -159,13 +177,21 @@ local function saveSession(
     end
     context.signals.saved.fire(session.id, outcome, revision)
 
+    -- The plug-ins hear of every write that ended, with the zones its last transform saw. When
+    -- the write ends the session, they hear of it once the session is out of the tables.
+    local function tell()
+        tellSaved(context, session, outcome, if seen ~= nil then seen.zones else {}, save)
+    end
     if outcome == "NotOwned" then
-        endSession(context, session, if session.state == "Releasing" then "NotOwned" else "lost", "NotOwned")
+        endSession(context, session, if session.state == "Releasing" then "NotOwned" else "lost", "NotOwned", tell)
     elseif outcome == "Saved" and release then
-        endSession(context, session, session.releaseReason, "Saved")
-    elseif outcome == "Saved" and seen ~= nil and seen.requested then
-        -- Another server asked for the record: exits close now, then the save that releases.
-        startRelease(context, session, "Requested")
+        endSession(context, session, session.releaseReason, "Saved", tell)
+    else
+        tell()
+        if outcome == "Saved" and seen ~= nil and seen.requested then
+            -- Another server asked for the record: exits close now, then the save that releases.
+            startRelease(context, session, "Requested")
+        end
     end
     announceExits(context, session)
     scheduleSaves(context, session)

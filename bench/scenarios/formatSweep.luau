@@ -36,7 +36,7 @@ local function formatSweep(summaries: { SweepTypes.ScenarioSummary }): string
         else
             table.insert(
                 lines,
-                `| {summary.scenario} | 0 | not applicable: the library has no transaction | | | | | | | |`
+                `| {summary.scenario} | 0 | not applicable: the library has no {summary.missing or "such capability"} | | | | | | | |`
             )
         end
     end
@@ -47,9 +47,10 @@ local function formatSweep(summaries: { SweepTypes.ScenarioSummary }): string
     table.insert(
         lines,
         "| Scenario | Slowest shutdown (s) | Shutdowns killed at 30 s | Writes landed but errored "
-            .. "| Recognised later as its own | Releases landed but not reported saved | Kicks | Thread errors |"
+            .. "| Recognised later as its own | Releases landed but not reported saved | Kicks | Thread errors "
+            .. "| Coins in transit |"
     )
-    table.insert(lines, "|---|---|---|---|---|---|---|---|")
+    table.insert(lines, "|---|---|---|---|---|---|---|---|---|")
     for _, summary in summaries do
         if summary.applicable then
             local recognised = if summary.recognisesOwnWrite
@@ -57,7 +58,7 @@ local function formatSweep(summaries: { SweepTypes.ScenarioSummary }): string
                 else "n/a (no lastSession in the record)"
             table.insert(
                 lines,
-                `| {summary.scenario} | {seconds(summary.maxShutdownSeconds)} | {summary.shutdownsKilled} | {summary.erroredWrites} | {recognised} | {summary.releasesMisreported} of {summary.releases} | {summary.kicks} | {summary.threadErrors} |`
+                `| {summary.scenario} | {seconds(summary.maxShutdownSeconds)} | {summary.shutdownsKilled} | {summary.erroredWrites} | {recognised} | {summary.releasesMisreported} of {summary.releases} | {summary.kicks} | {summary.threadErrors} | {summary.coinsInTransit} |`
             )
         end
     end
@@ -75,7 +76,7 @@ local function formatSweep(summaries: { SweepTypes.ScenarioSummary }): string
                 table.insert(lines, `- {id}, seeds to replay: {table.concat(seeds, " ")}`)
             end
             for _, rule in sortedKeys(summary.examples) do
-                table.insert(lines, `- example, {rule}: {summary.examples[rule]}`)
+                table.insert(lines, `- {rule}: x{summary.rules[rule]}, for example {summary.examples[rule]}`)
             end
         end
     end

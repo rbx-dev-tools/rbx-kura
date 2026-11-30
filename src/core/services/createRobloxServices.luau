@@ -6,23 +6,14 @@
 -- The engine comes in as an argument, and is `any` here, for one reason: this repository is
 -- analysed on the standard platform, which knows no Roblox global and no Roblox type, and the
 -- library must load in Lune. Every value read from the engine below is therefore unchecked by the
--- analysis; the spec next to this file runs it on a fake engine. It has not run in Roblox yet.
+-- analysis; the spec next to this file runs it on a fake engine. On Roblox it carries the core
+-- suite on real servers (docs/bench.md, "The core on real servers"): three real servers with
+-- real job ids, every call of the core going through these ports.
 local ServiceTypes = require("./ServiceTypes")
 
-export type Engine = {
-    -- The DataModel, the `task` library and `Instance`, as a script of the game sees them.
-    game: any,
-    task: any,
-    Instance: any,
-    warn: ((message: string) -> ())?,
-}
+type Engine = ServiceTypes.RobloxEngine
 
-export type Options = {
-    -- What the game calls the build it runs: the place version when absent.
-    build: string?,
-    -- Where the counters of requirement X3 go. Nowhere when absent.
-    count: ((name: string, amount: number) -> ())?,
-}
+type Options = ServiceTypes.RobloxOptions
 
 local function createRobloxServices(engine: Engine, options: Options?): ServiceTypes.Services
     local game, task = engine.game, engine.task

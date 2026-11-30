@@ -1,60 +1,48 @@
--- The audit module on manual time, for its specs: a core that tells of applied operations, and
--- a sink whose answers the spec decides.
+-- The audit module on manual time, for its specs: an instance of the core whose `applied` signal
+-- the spec fires, and a sink whose answers the spec decides. The instance loads no record: the
+-- audit only listens, so what it is told is what the core tells of an applied operation.
 local AuditTypes = require("./AuditTypes")
-local PluginTypes = require("../PluginTypes")
+local TestingTypes = require("../../testing/TestingTypes")
 local createAudit = require("./createAudit")
 local createManualPorts = require("../createManualPorts")
+local createMemoryWorld = require("../../testing/createMemoryWorld")
+local createPlayerData = require("../../core/store/createPlayerData")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local watchPlugins = require("../../testing/watchPlugins")
 
--- How the sink answers: at once, after `seconds`, by raising, or never.
-export type Mode = "ok" | "slow" | "raise" | "hang"
+type Mode = TestingTypes.AuditBenchMode
 
-export type Bench = {
-    ports: createManualPorts.ManualPorts,
-    audit: AuditTypes.Audit,
-    plugin: PluginTypes.Plugin,
-    -- The batches the sink received, landed or not, and those it answered for.
-    received: { AuditTypes.Batch },
-    landed: { AuditTypes.Batch },
-    sink: (mode: Mode, seconds: number?) -> (),
-    -- Applies an operation, as the core's `applied` signal tells it.
-    apply: (id: PluginTypes.Id, coins: number) -> (),
-    listening: () -> boolean,
-    breakRecords: (broken: boolean) -> (),
-}
+type Bench = TestingTypes.AuditBench
 
 local function createAuditBench(config: AuditTypes.Config?): Bench
     local ports = createManualPorts()
     local received: { AuditTypes.Batch } = {}
     local landed: { AuditTypes.Batch } = {}
     local mode: Mode, latency = "ok", 0
-    local plugins: { PluginTypes.Plugin } = {}
-    local listeners: { (applied: AuditTypes.Applied) -> () } = {}
-    local balances: { [PluginTypes.Id]: number } = {}
-    local broken = false
+    local balances: { [number]: number } = {}
+    local listeners = 0
 
-    local audit = createAudit({
-        plug = function(plugin: PluginTypes.Plugin)
-            table.insert(plugins, plugin)
-        end,
-        onApplied = function(listener: (applied: AuditTypes.Applied) -> ()): AuditTypes.Cleanup
-            table.insert(listeners, listener)
-            return function()
-                table.remove(listeners, table.find(listeners, listener))
-            end
-        end,
-        recordOf = function(id: PluginTypes.Id): string
-            if broken then
-                error("no record for this id")
-            end
-            return `mygame.player.test.v1/u{id}`
-        end,
-        sessionOf = function(_id: PluginTypes.Id): string?
-            return "job#1"
-        end,
-        balancesOf = function(id: PluginTypes.Id, _slice: string): { [string]: number }?
-            return { coins = balances[id] or 0 }
-        end,
-    }, {
+    local made = createPlayerData(createMemoryWorld().server("job"), {
+        game = "mygame",
+        dataVersion = 1,
+        environment = "test",
+    })
+    local playerData, plugins = watchPlugins(made)
+    -- The same signal, counting who listens to it.
+    local applied = table.clone(made.signals.applied)
+    applied.connect = function(listener: (event: AuditTypes.Applied) -> ()): AuditTypes.Cleanup
+        local disconnect = made.signals.applied.connect(listener)
+        listeners += 1
+        return function()
+            listeners -= 1
+            disconnect()
+        end
+    end
+    local signals = table.clone(made.signals)
+    signals.applied = applied
+    playerData.signals = signals
+
+    local audit = createAudit(playerData, {
         time = ports.clocks.time,
         spawn = ports.tasks.spawn,
         delay = ports.tasks.delay,
@@ -66,15 +54,20 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
     }, {
         send = function(batch: AuditTypes.Batch)
             table.insert(received, batch)
-            local how, seconds = mode, latency
+            local how: Mode, seconds = mode, latency
             if how == "raise" then
                 error("the collector answered 503")
             elseif how == "hang" then
                 coroutine.yield()
+                table.insert(landed, batch)
             elseif how == "slow" then
                 ports.tasks.wait(seconds)
+                table.insert(landed, batch)
+            elseif how == "ok" then
+                table.insert(landed, batch)
+            else
+                exhaustiveMatch(how)
             end
-            table.insert(landed, batch)
         end,
     }, config)
 
@@ -87,25 +80,23 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
         sink = function(how: Mode, seconds: number?)
             mode, latency = how, seconds or 0
         end,
-        apply = function(id: PluginTypes.Id, coins: number)
+        apply = function(id: number, coins: number)
             balances[id] = (balances[id] or 0) + coins
-            for _, listener in table.clone(listeners) do
-                listener({
-                    id = id,
-                    operation = if coins > 0 then "Coins.earn" else "Coins.spend",
-                    category = "Gameplay",
-                    slice = "coins",
-                    deltas = { coins = coins },
-                    uniquesIn = {},
-                    uniquesOut = {},
-                })
-            end
+            made.signals.applied.fire({
+                id = id,
+                operation = if coins > 0 then "Coins.earn" else "Coins.spend",
+                category = "Gameplay",
+                slice = "coins",
+                deltas = { coins = coins },
+                uniquesIn = {},
+                uniquesOut = {},
+                record = made.host.recordOf(id),
+                session = "job#1",
+                balances = { coins = balances[id] },
+            })
         end,
         listening = function(): boolean
-            return #listeners > 0
-        end,
-        breakRecords = function(value: boolean)
-            broken = value
+            return listeners > 0
         end,
     }
 end

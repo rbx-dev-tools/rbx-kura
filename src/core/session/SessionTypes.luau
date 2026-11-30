@@ -4,6 +4,7 @@ local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
 local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local RecordTypes = require("../record/RecordTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SliceTypes = require("../slices/SliceTypes")
 
@@ -40,12 +41,18 @@ export type Session = {
     userId: number?,
     -- "<jobId>#<n>": made before the first call of the load and never reused.
     sessionId: string,
+    -- What the game and the plug-ins name this session by. One table for the whole session.
+    handle: PlayerDataTypes.Session,
     epoch: number,
     state: State,
     -- Every declared slice by its key, as the game reads it.
     data: { [string]: unknown },
     -- Migrations the load ran, which the saves list in the record.
     migrations: { string },
+    -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the
+    -- load, then as the plug-ins replace them. A zone is replaced as a whole, never changed in
+    -- place, so a shallow copy of this table is the snapshot of a save.
+    zones: { [string]: unknown },
 
     -- The last revision sent, and the last one seen saved.
     revision: number,
@@ -66,8 +73,8 @@ export type Session = {
     -- Set once a release was asked for: the answer of the call that serves it.
     releaseGate: LibraryTypes.Gate<Answer>?,
     releaseStart: LibraryTypes.Stamp?,
-    -- What `released` will say when the release is saved: "Saved" or "Requested".
-    releaseReason: string,
+    -- What `released` will say when the release is saved: asked by the game, or by another server.
+    releaseReason: ReleaseReason,
     -- The data was collected for the snapshot that releases: later tries send the same.
     finalCollected: boolean,
     -- A newer load of the same record, or its caller, gave this load up.
@@ -101,6 +108,12 @@ export type Context = {
     sessions: { [string]: Session },
     -- The sessions a game can read, by id: from `loaded` to the end.
     held: { [Id]: Session },
+    -- The sessions that hold their record, by session id: from the acquisition to the end. This
+    -- is what a plug-in reaches through a handle.
+    acquired: { [string]: Session },
+    -- The plug-ins, in the order they registered, and who listens to the end of a session.
+    plugins: { PlayerDataTypes.Plugin },
+    endListeners: { (session: PlayerDataTypes.Session) -> () },
     -- Counts the loads of this server, for the session ids.
     loads: number,
     -- Set by the shutdown and never cleared: loads and value exits are refused (E4).
@@ -118,5 +131,71 @@ export type Context = {
 
 -- What a call that reads a key answers.
 export type Read = { value: unknown, info: ServiceTypes.KeyInfo? }
+
+export type AcquireInput = {
+    -- Made before the first call and kept for every retry.
+    sessionId: string,
+    -- The holder watched so far, and whether it stayed still long enough (design 7.5).
+    observed: Holder?,
+    due: boolean,
+    written: RecordTypes.Written,
+    prepare: (record: RecordTypes.Record) -> SliceTypes.Prepared,
+}
+
+export type AcquireSeen = {
+    outcome: "Acquired" | "Waiting" | "Refused",
+    -- Why, when refused.
+    reason: string?,
+    detail: string?,
+    -- An earlier attempt had landed: the session starts with no lease (design 7.3).
+    adopted: boolean,
+    -- The holder to watch, when waiting.
+    holder: Holder?,
+    epoch: number,
+    prepared: SliceTypes.Prepared?,
+    -- The zones of the record this session now holds: what the memory of its plug-ins starts as.
+    zones: { [string]: unknown }?,
+}
+
+export type SaveInput = {
+    sessionId: string,
+    epoch: number,
+    -- One more than the last revision sent.
+    revision: number,
+    -- The declared slices, encoded, by key.
+    slices: { [string]: unknown },
+    -- Migrations the load ran, to list in the record.
+    migrations: { string },
+    -- Whether this save releases the record: saving and releasing are one write (P4).
+    release: boolean,
+    -- The revisions of the releases this session sent, this one included.
+    releaseRevisions: { [number]: boolean },
+    -- The last revision this session saw saved.
+    savedRevision: number,
+    written: RecordTypes.Written,
+    -- What the zones become in this write, from the zones the key holds: the zones of the
+    -- plug-ins merged with the snapshot of memory, every other zone as it was (design 11.1).
+    -- Pure: the service may run it several times.
+    mergeZones: (stored: { [string]: unknown }) -> { [string]: unknown },
+}
+
+export type SaveSeen = {
+    outcome: "Saved" | "NotOwned",
+    -- The key names this session as its owner.
+    owned: boolean,
+    -- The revision of this session the key holds, when its last write is of this session.
+    stored: number?,
+    -- A release this session sent is in the key.
+    releaseLanded: boolean,
+    -- A release request that targets this session is in the key.
+    requested: boolean,
+    -- A write this session saw saved is gone from the key.
+    lost: boolean,
+    -- The zones the key held, by name. None when the value was not a record.
+    zones: { [string]: unknown },
+}
+
+-- Why a session releases its record: the game asked (`Saved`), or another server did.
+export type ReleaseReason = "Saved" | "Requested"
 
 return nil

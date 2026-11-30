@@ -28,6 +28,8 @@ return table.freeze({
     PLAYER_KIND = "player",
     WORLD_KIND = "world",
     QUARANTINE_KIND = "quarantine",
+    -- Between the kind and the key in the name of a record, "player/u1234567890".
+    RECORD_SEPARATOR = "/",
     -- The manifest lives in one fixed store per game, whatever the environment and the version.
     MANIFEST_KIND = "manifest",
     MANIFEST_KEY = "manifest",

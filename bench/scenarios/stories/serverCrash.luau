@@ -5,7 +5,8 @@ local scenario: ScenarioTypes.Scenario = {
     name = "serverCrash",
     summary = "A server crashes mid-play; its players come back on another server.",
     proves = { "E3", "P4" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         local a = stage.server("A")
         stage.server("B")

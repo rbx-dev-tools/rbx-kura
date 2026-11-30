@@ -3,22 +3,23 @@
 -- a listener or in a resumed thread goes to `raise`.
 local InboxTypes = require("./InboxTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
+local attempt = require("../../libraries/attempt")
 local createGate = require("../../libraries/createGate")
-local tryCall = require("./tryCall")
 
-type Result = InboxTypes.Result<nil>
+type Result = PlayerDataTypes.Result<nil>
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
 local createFlag: (raise: (message: string) -> ()) -> LibraryTypes.Gate<boolean> = createGate
 
 local function createPending(id: string, raise: (message: string) -> ()): InboxTypes.PendingControl<nil>
     local arrived = createFlag(raise)
-    local status: InboxTypes.PendingStatus = "pending"
+    local status: PlayerDataTypes.PendingStatus = "pending"
     local held: Result? = nil
     local listeners: { (result: Result) -> () } = {}
 
     local function call(listener: (result: Result) -> (), result: Result)
-        local problem = tryCall(function()
+        local problem = attempt(function()
             listener(result)
         end)
         if problem ~= nil then
@@ -26,7 +27,7 @@ local function createPending(id: string, raise: (message: string) -> ()): InboxT
         end
     end
 
-    local function settle(settledAs: InboxTypes.PendingStatus, result: Result)
+    local function settle(settledAs: PlayerDataTypes.PendingStatus, result: Result)
         if status ~= "pending" or settledAs == "pending" then
             return
         end
@@ -64,9 +65,9 @@ local function createPending(id: string, raise: (message: string) -> ()): InboxT
         return result
     end
 
-    local pending: InboxTypes.Pending<nil> = {
+    local pending: PlayerDataTypes.Pending<nil> = {
         id = id,
-        status = function(): InboxTypes.PendingStatus
+        status = function(): PlayerDataTypes.PendingStatus
             return status
         end,
         result = function(): Result?

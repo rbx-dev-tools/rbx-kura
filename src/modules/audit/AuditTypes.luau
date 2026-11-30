@@ -1,21 +1,12 @@
 -- Types of the audit module (design 11.5, requirements A4, I2, I5).
-local PluginTypes = require("../PluginTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 
-export type Id = PluginTypes.Id
+export type Id = PlayerDataTypes.Id
 export type Cleanup = () -> ()
 
--- What an applied operation moved: the same shape as `Applied` of the core's public types.
-export type Applied = {
-    id: Id,
-    operation: string,
-    category: string?,
-    slice: string,
-    -- Total name -> difference.
-    deltas: { [string]: number },
-    uniquesIn: { string },
-    uniquesOut: { string },
-    once: string?,
-}
+-- What an applied operation moved, as the core tells its listeners: with the record, the session,
+-- the other record of a transfer and the totals after.
+export type Applied = PlayerDataTypes.Applied
 
 -- One operation, as the audit keeps it. Source, destination and amounts read from three fields:
 -- for each total of `deltas`, a positive difference went from `counterpart` to `record` and a
@@ -24,11 +15,12 @@ export type Applied = {
 export type OperationEvent = {
     operation: string,
     category: string?,
-    -- The id the operation was applied to, and the record it names: "<store>/<key>".
+    -- The id the operation was applied to, and the record it names: "<kind>/<key>".
     id: Id,
     record: string,
     deltas: { [string]: number },
-    -- The totals of the slice after the operation, when the game can give them.
+    -- The totals of the slice after the operation. Absent from an event a module could not give
+    -- them for.
     balances: { [string]: number }?,
     uniquesIn: { string },
     uniquesOut: { string },
@@ -43,10 +35,6 @@ export type OperationEvent = {
 
 -- What the module adds to an applied operation to make its event.
 export type EventContext = {
-    record: string,
-    session: string?,
-    balances: { [string]: number }?,
-    counterpart: string?,
     build: string,
     server: string,
     at: number,
@@ -67,24 +55,6 @@ export type Batch = {
 -- for in time, is counted as lost and never sent again.
 export type Sink = {
     send: (batch: Batch) -> (),
-}
-
--- What the module needs from the instance made by `createPlayerData`, as flat functions: a game
--- builds it in a few lines.
---
---   plug        registers a plug-in (missing from the core, design 11.1)
---   onApplied   `playerData.signals.applied.connect`
---   recordOf    from `playerData.nameOf(id)`: "<store>/<key>"
---   sessionOf   the session id that holds the record, when the core can say
---   balancesOf  the totals of a slice of a record, now. Called inside the `applied` signal, so
---               "now" is right after the operation. Without it the analytics sink has no ending
---               balance and logs nothing.
-export type Host = {
-    plug: (plugin: PluginTypes.Plugin) -> (),
-    onApplied: (listener: (applied: Applied) -> ()) -> Cleanup,
-    recordOf: (id: Id) -> string,
-    sessionOf: ((id: Id) -> string?)?,
-    balancesOf: ((id: Id, slice: string) -> { [string]: number }?)?,
 }
 
 -- The services the module runs on, as plain functions and values: each is a member of the

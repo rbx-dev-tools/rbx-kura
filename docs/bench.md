@@ -10,7 +10,8 @@ and its invariants pass here, not when the code compiles. It is first run agains
 a baseline: see `docs/bench-baseline.md`.
 
 A simulated bench only tests its simulations. What it cannot tell is listed under
-[Known limits](#known-limits); a trial on real servers stays a separate step.
+[Known limits](#known-limits). The core also runs on real servers, on a few scenarios: see
+[The core on real servers](#the-core-on-real-servers).
 
 ## Running it
 
@@ -23,8 +24,11 @@ lune run bench -- list                          the scenarios
 lune run bench -- replay frozenServer 4         one scenario, one seed
 lune run bench -- sweep --seeds 40              seeds 1 to 40 of every scenario
 lune run bench -- sweep --seeds 40 --scenario soup --adapter naive
+lune run bench -- sweep --seeds 40 --cache off  the same sweep with the read cache of the servers off
 lune run conformance -- simulate                the conformance report, from the simulated engine
 lune run conformance                            the conformance suite on the real service (needs a key)
+lune run realcore -- simulate                   the core on real servers, from simulated servers
+lune run realcore                               the core on real Roblox servers (needs a key)
 ```
 
 - `replay` prints every violation and the measures of the run, and writes the whole history to
@@ -34,23 +38,33 @@ lune run conformance                            the conformance suite on the rea
   window, the data lost and the seeds to replay, and writes the same to
   `bench-out/sweep-<adapter>.md`. It exits with 1 when a guarantee was breached.
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
-  60 seconds), `naive` and `naive-transact` (the deliberately broken module, see below).
+  60 seconds), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and
+  its variants, see below).
 - `bench-out/` is ignored by git.
 
-Type analysis and formatting, as the specs do not run them:
+Type analysis, formatting and lints, as the specs do not run them:
 
 ```
-luau-lsp analyze --platform=standard --ignore "bench/reference/**" bench .lune
+lune setup                                      once: the Lune type definitions, in the home directory
+lune run analyze                                strict analysis under the old solver, then the new one
+lune run analyze -- new                         one solver only: old or new
 stylua --check bench .lune
+selene bench .lune
 ```
+
+`lune run analyze` (`.lune/analyze.luau`) runs `luau-lsp analyze --platform=standard` on `bench`
+and `.lune`, and on `src` once it exists, once per type solver (`LuauSolverV2` off, then on), with
+the type inference limits the games analyse with, and fails on any diagnostic. The `check` workflow
+(`.github/workflows/check.yml`) runs the specs and these commands on every push and pull request.
 
 `.luaurc` sets strict mode for the whole repository and maps `@lune` to the definitions
 `lune setup` installs in the home directory. The bench passes the strict analysis of luau-lsp
-1.69.0 with no error. The one file that is not analysed is the third-party library
+1.69.0 with no error under both solvers, and uses nothing only the new one knows (no type function,
+no `read` or `write` property). The one file that is not analysed is the third-party library
 (`bench/reference/profilestore/ProfileStore.luau`): it is kept byte for byte, starts with
-`--!nocheck`, and is left out of formatting too. `bench/cloud/task/main.luau`, the script of the
-Luau execution task, is `--!nocheck` as well: it is the one file that names Roblox globals, which
-the standard platform does not know.
+`--!nocheck`, and is left out of formatting and lints too. The two scripts of the Luau execution
+tasks, `bench/cloud/task/main.luau` and `realcore.luau`, are `--!nocheck` as well: they are the
+files that name Roblox globals, which the standard platform does not know.
 
 ## Reuse of KeepBlox's bench: decided against, ideas credited
 
@@ -138,6 +152,12 @@ Second 0 of a run is a UTC hour boundary.
   the real service. Each cached value draws its lifetime from the seed between 0 and 4 seconds, so
   a sweep meets the stale read and the fresh one; a scenario changes the range through
   `world.cache.lifetime`, and a maximum of 0 turns the cache off.
+- **The read without cache.** `GetAsync(key, options)` with `options.UseCache = false` (Roblox's
+  `DataStoreGetOptions`) is not answered by the cache: it is a request, with its budget, its
+  latency and its faults, and what it brings back replaces the cached value (an assumption: the
+  real service was not measured on that last point). `server.getFresh(store, key)` is the short
+  form an adapter gives a library that takes its services as ports, and
+  `Instance.new("DataStoreGetOptions")` exists for a library that names the engine.
 - `UpdateAsync` runs the transform on the cached value when there is one, on a read of the service
   otherwise, then sends a write that only commits if the key was not written since that value was
   read; otherwise the transform is run again on the service's value. Returning nil cancels. A
@@ -146,7 +166,9 @@ Second 0 of a run is a UTC hour boundary.
   commit stays conditional after a stale cached read was measured on the real service: Q8.
 - A value is copied when the call is made and again when it is read. What a real data store refuses
   or silently changes is refused: a number that is not finite, a function, a table with mixed keys
-  or holes, a table that contains itself, a key name over 50 characters, a value over 4 MB.
+  or holes, a table that contains itself, a string that is not valid UTF-8 (the error run 1 read
+  on the real service), a key name over 50 characters, a value over 4 MB. Every value the store
+  refused is recorded in the history (`storeRefused`), for invariant E7.
 - `Version` changes at every write. The versions a key lists are one per UTC hour: the last value
   written in each hour that saw a write.
 - Budgets: per experience and per minute, reads 300 + 40 x players and writes 300 + 20 x players;
@@ -180,9 +202,21 @@ the old server serving the player until it is told (a lagging server, a server r
 freeze). It also calls `ProcessReceipt` for every purchase until a server answers
 `PurchaseGranted`, again at each join, and can miss an answer and ask again.
 
+**Builds.** A server runs a build of the game (`bench/game/createBuild.luau`): a data version, the
+migrations it knows, and two bugs a scenario can switch on (a validation that refuses every
+record, earns that create coins nothing accounts for). `stage.server(name, options, build)` starts
+a server on one, so a scenario can deploy, roll back or run two places apart.
+
+**The tools machine.** What a library runs from outside the game servers (erasure, a refund, a
+switch, a tester override, a sweep) runs on a machine named `Tools`: it has its own handles on the
+data stores, no game and no player. A scenario also uses it to leave in a key what another build or
+a bug would (`stage.tamper`). Its writes are not held to P1; `checkTools` judges what they promise.
+
 **The history.** Every committed write (with the value), every load, save result, release,
-session end, game action, injected fault, crash, freeze and shutdown is recorded with the true
-time. The invariants read nothing else.
+session end, game action, injected fault, refused value, tool run, crash, freeze and shutdown is
+recorded with the true time. The invariants read nothing else, with one exception: whether a
+holder was still serving at the instant its record was taken cannot be read afterwards, so the
+run records it when it happens (`takenFromLive`, `bench/scenarios/watchTakeovers.luau`).
 
 ## The adapter interface
 
@@ -190,61 +224,96 @@ time. The invariants read nothing else.
 
 | Member | What it is |
 |---|---|
-| `boot(server)` | Starts the library on one simulated server and returns the functions below |
-| `load(userId, hooks)` | Loads a profile and takes the session; nil when it failed or the player left |
-| `session.data` | The live data, read and changed in memory |
-| `session.isActive()` | Whether the library still considers the session its own |
+| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `audit`, `limits`, and those of its tools (`erasure`, `refunds`, `switches`, `naming`, `sweep`) |
+| `boot(server, { build, audit })` | Starts the library on one simulated server, with the build of the game and the sink of its audit, and returns the functions below |
+| `load(userId, hooks)` | Loads a profile and takes the session; nil when it failed, was refused or the player left, with the reason of a refusal (`NewerData`, `MigrationFailed`, `Corrupt`) |
+| `session.read()` | The data as it is in memory. The game only reads it |
+| `session.apply(operation, args)` | Runs a named operation of `bench/game/gameOperations.luau` on the data, synchronously; false when it was refused and nothing changed |
+| `session.isActive()` | Whether the library still lets value leave the session |
 | `session.save()` | Saves now and answers `Saved`, `NotOwned`, `Failed` or `Unknown` |
 | `session.release()` | Saves and releases; same answers |
 | `hooks.onSave` | Every save the library finished, with what it says it stored |
 | `hooks.onSessionLost` | The session ended without the game asking |
-| `processReceipt(session, id, grant)` | Grants a purchase the way the library documents, and answers the platform |
-| `transact(changes)` | Optional: changes to several profiles as one, all or nothing |
-| `readStored(value)` | For the checker: the player data, the lock holder, the session counter and the `lastSession` of a stored value |
+| `processReceipt(session, id, operation, args)` | Grants a purchase by a named operation, the way the library documents, and answers the platform |
+| `transact(steps)` | Optional (`transactions`): named operations on several profiles as one, all or nothing |
+| `send(session, target, transfer, args)` | Optional (`transfers`): a transfer of `gameTransfers` to another player's record or to a world record; true when accepted, the delivery being the library's business |
+| `tools` | Optional, each with its capability: `erase`, `refund`, `setSwitch`, `isolate`, `sweep`, run on the tools machine |
+| `readStored(value)` | For the checker: the player data, the lock holder, the session counter and the `lastSession` of a stored value; the ids in transit in it (outbox, inbox, orders), a transaction it is prepared for, the migrations that ran on it, the slices the game does not declare, and whether the game can read its data |
+| `world` | Optional: the store of the world records and how to read one, for a library that writes them itself |
+| `tamper(value, change)` | For scenarios: the stored value with its player data changed |
+
+A named operation changes the data in place and returns true, or refuses, changes nothing and
+returns false. An adapter whose library keeps a mutable table applies it to that table; one whose
+data is immutable runs it on a copy and adopts the copy. A scenario lists the capabilities it
+`needs`, and is reported "not applicable" on an adapter that lacks one.
 
 Adapters today:
 
 - `createProfileStoreAdapter`: ProfileStore 1.0.3 as patched by Scribe
   (`bench/reference/profilestore`, see `THIRD-PARTY.md`), used as its documentation says, with
-  `SaveAwait` for receipts. It has no transaction.
+  `SaveAwait` for receipts. Its one capability is `erasure`, through the `RemoveAsync` the
+  library documents for it.
 - `createNaiveAdapter`: `GetAsync`, `SetAsync` every 30 seconds, no lock, the template when a read
-  fails. With `naive-transact` its two-write "transaction" is offered as a transaction.
-
+  fails. With `naive-transact` its two-write "transaction" is offered as a transaction. With
+  `naive-modules` it also has transfers with no sequence number (the credit is written straight
+  into the target's key and tried again when the call raises), an audit, and tools that write a
+  key with no regard for its holder while the servers never read the switches or the tester
+  list. Its only purpose is to show that the invariants of the modules bite.
 - `createPlayerDataAdapter` (`--adapter playerdata`): the core of this repository, session mode,
-  through its public API. The test game still changes `session.data` in place, so the adapter
-  hands that table to each save through the library's `beforeSave` hook, and `isActive` is the
-  library's `exitsOpen`. It has no transaction and no transfer yet, so the gifts and the chest
-  deposits of the test game are still two changes made by hand. The read without the cache that
-  the core polls with is emulated in `createBenchServices`, by reading again until the answer
-  took time, until the fake has one.
+  through its public API; `docs/design.md`, section 12, says how each member maps. The game reads
+  through the library's `read` and acts through `apply`: each operation of `gameOperations` is
+  declared as an operation of the core, run on a copy the core adopts. A `beforeSave` collector
+  that changes nothing notes the value each save takes, and `isActive` is the library's
+  `exitsOpen`. The slice carries the validation and the migrations of the build (capability
+  `schema`); the read without the cache is the fake's own (`server.getFresh`). Its
+  `processReceipt` is `receipts.process` of `src/modules/receipts`, registered on the instance as
+  a game registers it: the purchase id goes in the zone of the record with the grant, in one
+  write. Its `send` is `inbox.send` of `src/modules/inbox` (capability `transfers`): a gift or a
+  chest deposit is a debit and an outbox entry in one write, delivered once by sequence number.
+  The chests are world records of the core, which `world` reads; no server of the test game holds
+  one, so a deposit waits in the inbox of its chest and counts as in transit. `readStored` and
+  `world.read` report what waits in the outbox, the inbox and the parked entries of a record. It
+  has no transaction, no audit, no tool and no limit yet: a trade is still four changes made by
+  hand, and the scenarios that need one of those are not applicable to it.
 
-That third adapter is the place where the interface grows named operations.
-
-**Pending that adapter**, the receipt scenarios (`receiptReplay`, `receiptGrantImpossible`,
-`shutdownDuringPurchase`) run against the two adapters above only: `processReceipt` of the third
-one will be `receipts.process` of `src/modules/receipts`. Until then the module is held to the
-same two rules, T5 and E2, by seeded stories in its specs (`runReceiptStory`): two servers over
-one store, answers the platform misses, saves that fail or land and raise, changes of server
-with and without a last save, and shutdowns. They prove the module against a stand-in for the
-core, not the core.
+The receipt scenarios (`receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`) thus
+run the receipts module on the core. The module is also held to T5 and E2 by seeded stories in
+its specs (`runReceiptStory`), on the core over the memory world of `src/testing`: two servers,
+answers the platform misses, saves that fail or land and raise, changes of server with a
+release, with a takeover and without the old server noticing, and shutdowns.
 
 ## The test game
 
 `bench/game`. On each server, a player with a live session acts every one to three seconds:
 
 - **earn** coins, and sometimes mint a unique item (ids are never reused);
-- **gift** coins to another player of the same server;
+- **gift** coins to another player;
+- **trade**: buy the first item of another player of the same server for coins;
 - **drop** an item on the ground of the server (memory only), **pick up** the oldest one;
-- **deposit** an item or coins into a world chest, a key no player owns, written by the game with
-  `UpdateAsync` after the profile was debited in memory;
+- **deposit** an item or coins into a world chest, a key no player owns;
 - **buy** a product, which the platform turns into `ProcessReceipt` calls.
 
-It is written as a careful game on top of a profile library would be: state keyed by user id and
-never by the Player object, one visit per player at a time, `isActive()` checked before value
-leaves a profile, the player sent away when the session is lost. A transfer between two profiles
-is two changes in memory unless the library has a transaction, because that is all a game can do
-by hand. Transfers are kept by id on both sides, so the checker can find, or not, each side in the
-stored data.
+Two more actions are only asked for by scenarios: **mint** an item now, and write a **note**, free
+text of the size and the bytes the scenario gives.
+
+Every change goes through a named operation (`earn`, `giftDebit`, `giftCredit`, `takeItem`,
+`addItem`, `depositDebit`, `grantPurchase`, `refundPurchase`, `writeNote`, and one per migration),
+and value moves by the best means the library has:
+
+| Move | With `transfers` | With `transactions` only | Otherwise |
+|---|---|---|---|
+| gift | `send` to the player, wherever they are | `transact`, same server | two changes in memory, same server |
+| deposit | `send` to the world record | by hand | the profile is debited in memory, then the game writes the chest with `UpdateAsync` |
+| trade | `transact` (when the library has it) | `transact` | four changes in memory |
+
+The game is written as a careful game on top of a profile library would be: state keyed by user id
+and never by the Player object, one visit per player at a time, `isActive()` checked before value
+leaves a profile, the player sent away when the session is lost. On a library without the
+capability `schema` it also does by hand, after each load, what such a game would
+(`prepareByHand`): it refuses data it cannot read, refuses a record on which a migration its build
+does not know ran, and runs its own migrations in place. Transfers are kept by id on both sides, so
+the checker can find, or not, each side in the stored data; a credit applied twice shows as twice
+the amount.
 
 ## The invariants
 
@@ -253,57 +322,101 @@ stored data.
 | Id | Invariant | How it is checked |
 |---|---|---|
 | P1 | Only the holder writes owned data | Every write that changes a profile's data comes from the server holding the record in the version it replaced (or loading a record nobody holds). The session counter of a key never goes down. A lock is never taken outside a load |
-| P2 | No value leaves through a server that no longer holds the record | Every gift, drop or deposit happens while the acting server is the holder. Measure: the **stale-serving window**, the seconds a superseded session stays served, frozen time not counted |
-| P4 | A player gets a session or a refusal | Every arrival ends in a load, a failed load or a kick. Measures: load time, failed loads |
-| T1, T2, T4 | Value is conserved across transfers | At rest, a credit is durable only with its debit: gifts (T1, or T2 when they went through a transaction), chest deposits (T4). A debit durable without its credit is counted as value destroyed, and breaches T2 only |
+| P2 | No value leaves through a server that no longer holds the record, or whose save failed | Every gift, trade, drop or deposit happens while the acting server is the holder, and while the last save its library reported for that session is not `Failed`, `Unknown` or `NotOwned` (the freeze of value). Measure: the **stale-serving window**, the seconds a superseded session stays served, frozen time not counted |
+| P3 | A record is never taken from a live holder | No write of another server moves the lock away from a server that runs and whose game still lets value leave that profile, judged at the instant of the write |
+| P4 | A player gets a session or a refusal, and finds everything | Every arrival ends in a load, a failed load or a kick. In a scenario marked `lossless` (a change of server, a game update), any progress lost is a breach. Measures: load time, failed loads |
+| T1 to T4 | Value is conserved across transfers | At rest, a credit is durable only with its debit, and once: gifts and trades (T1 by hand, T2 through a transaction, T3 through a transfer), chest deposits (T4). A debit durable without its credit is value destroyed, unless the transfer still waits in an outbox or an inbox: it is then **in transit**, counted apart. Destroyed value is a breach where the library carried the move (T2, T3, a deposit it sent). A transaction reported abandoned must leave nothing behind |
+| T6 | Nothing stays hanging | At rest, no record is still prepared for a transaction. A refund a tool reported done is in the profile exactly once, or still waits in the record |
 | I1 | A unique item is in one place | At rest, no item id is in two containers. Items in none are counted as lost |
 | E1 | Saved means on the key | Every save reported `Saved` matches a write of exactly that data by that server. Measures: writes that landed while the call raised, whether the library later recognised them (it needs `lastSession` in the record), releases that landed but were not reported saved |
 | E2, T5 | Nothing granted twice, no purchase lost | Every receipt answered `PurchaseGranted` is in the stored profile, once |
 | E4 | Closing saves everything it can | BindToClose never returns while a release is in flight. Measures: shutdown time, servers killed at 30 s |
 | E5 | A failed load destroys nothing | A session that loaded less than the key held never writes the key |
+| A1, E6 | An ordinary action is free | A run of earns bracketed by a scenario neither moves the clock (it never yields) nor sends a data store request. A burst of actions that write at once leaves at least one request in the budgets of the server |
+| E7 | A record does not grow until it breaks | The data store never refuses a value of the profile store (too large, or not valid UTF-8) |
+| S1 | Unknown slices are kept | Once a key holds a slice the game does not declare, every later write of a game server still holds it |
+| S2, S3, I4 | A refused load changes nothing | After a load refused with `MigrationFailed`, `NewerData` or `Corrupt`, no write of that server changes the player data of the key. No server writes over a record migrated by a build it does not know (S3). No session is opened on data the game cannot read, and such data is never replaced (I4) |
+| I2, I3 | The audit tells the truth | For a library with an audit: in a `lossless` scenario the coins it reported add up to the coins stored (I2); a bug that creates value shows in it within a day (I3) |
+| X1 | A switch takes effect | No value moves through a channel more than 60 seconds after its switch was turned off (twice the poll period of the design) |
+| X5 | Erased means erased | A session opened before an erasure never writes the player's data again. What an erased player owned is neither lost data nor a broken transfer |
+| N1, N4, N5 | Names | A player's key reads back as that player. While a player is an isolated tester, the first load is a fresh profile and the production profile is not written. No session is opened under a new data version without a stated reset |
 | - | Data lost | Progress the real player saw and that the next load, or the final state, does not have, in actions and in seconds of play |
 | CHECK | The run itself | No thread threw; every stored profile adds up from its own records |
 
 The ground truth for "who holds the record" is the lock in the key when the library keeps one
 there, and otherwise the last server that loaded the profile.
 
-`bench/invariants/checkHistory.spec.luau` proves that the checks bite: the naive adapter is caught
-on P1, P2, T1, I1, E4, E5, T5, and on T2 with its two-write transaction.
+The specs prove that the checks bite. In `bench/invariants/checkHistory.spec.luau` the naive
+adapter is caught on P1, P2, P4, T1, I1, I4, S1, S2, E4, E5, E7, T5, on T2 with its two-write
+transaction, and on T3, T6, X1, X5, N4, N5 and I2 with its modules; ProfileStore is caught on P2,
+P3 and E6. The rules no adapter of the bench breaks by itself (A1, I3, S3, a record left prepared,
+value in transit) have a spec next to their check that hands it the exact history
+(`bench/spec/checkSynthetic.luau`).
 
 ## The scenarios
 
 `bench/scenarios/stories`, one file each. Every scenario takes a seed, which sets its timings as
 well as the interleaving. After the script, every run is brought to rest the same way: frozen
-servers never come back, running servers shut down, and the final state is judged.
+servers never come back, running servers shut down, and the final state is judged. Every invariant
+is checked on every run; "For" names the requirements a story was written for, and "Needs" the
+capabilities without which it is not run.
 
-| Scenario | For | Story |
-|---|---|---|
-| `changeOfServer` | P4 | Players hop between three servers, arriving up to five seconds after leaving |
-| `rapidRejoinSameServer` | P4 | Leave and rejoin the same server within two seconds, five times |
-| `rejoinOldPlayerReferenced` | P4 | Rejoin before the server handled the departure of the previous Player object |
-| `releaseWrittenButErrored` | P4, E1 | The release write lands but the call raises; the player joins another server at once |
-| `serverCrash` | E3, P4 | A server crashes mid-play; its players come back elsewhere |
-| `frozenServer` | P1, P2, P3 | A server freezes, players move on, it resumes; messages sent to it meanwhile are lost |
-| `frozenServerBuffered` | P1, P2, P3 | The same, with messages delivered when it resumes |
-| `unnoticedDeparture` | P2, P4 | The old server has not noticed the departure; messaging works (the control) |
-| `lostReleaseMessage` | P2, P3, P4 | The same with every message lost |
-| `clockSkew` | P3 | The same with working messages, wall clocks off by up to ten minutes, rates by 1 percent |
-| `stolenReleasedThenOldWrites` | P1 | Taken from a holder that does not know it, released by the taker, then written by the old holder |
-| `massDepartures` | E3, P3 | 26 of 30 players leave within seconds; the 4 who stay must still be saved on time |
-| `repeatedSaveFailures` | E1, E2, E3 | Most writes of one server fail for fifteen minutes, some after landing |
-| `serverLosesDataStore` | P2, P5 | One server loses the data stores and keeps its players |
-| `dataStoreOutage5Min`, `dataStoreOutage1Hour` | P5, E5 | Every call fails for the whole experience |
-| `shutdownFiftyPlayers` | E4 | Shutdown with 50 players, calls taking 1 to 3 s, eight releases already in flight |
-| `giftThenCrash` | T1 | A gives to B, B leaves and is saved, the server crashes before A is saved |
-| `receiptReplay` | E2, T5 | Purchases with lost answers, writes that raise after landing, replays on another server |
-| `receiptGrantImpossible` | T5 | A purchase on a server whose saves cannot land, which then crashes |
-| `shutdownDuringPurchase` | E2, E4, T5 | Six purchases with calls taking up to 3 s, a shutdown within two seconds, receipts replayed on another server |
-| `transactionInterleaved` | T2 | A gift through the library's transaction, with a crash, a concurrent writer or a contender injected at the step the seed picks. Not applicable to a library without transactions |
-| `soup` | several | Twenty minutes of everything on three servers and ten players |
+| Scenario | For | Needs | Story |
+|---|---|---|---|
+| `changeOfServer` | P4 |  | Players hop between three servers (teleports), arriving up to five seconds after they left. |
+| `rapidRejoinSameServer` | P4 |  | A player leaves and rejoins the same server within two seconds, five times over. |
+| `rejoinOldPlayerReferenced` | P4 |  | A player rejoins the same server before it handled the departure of the previous Player object, which is still referenced: two visits of one user overlap. |
+| `releaseWrittenButErrored` | P4, E1 |  | A player leaves; the write that releases the record lands, but the call raises. The player joins another server at once. |
+| `gameUpdate` | P4 |  | A game update: the two servers of the old build shut down one after the other, and their players reconnect within seconds to servers of the new build. |
+| `serverCrash` | E3, P4 |  | A server crashes mid-play; its players come back on another server. |
+| `frozenServer` | P1, P2, P3 |  | A server freezes, its players move on, then it resumes with all its threads. Messages sent to it while frozen are lost. |
+| `frozenServerBuffered` | P1, P2, P3 |  | The frozen server again, but MessagingService delivers what was sent to it when it resumes. |
+| `unnoticedDeparture` | P2, P4 |  | A player joins another server while the old one has not noticed the departure. Messaging works and clocks agree: the control for the next three. |
+| `lostReleaseMessage` | P2, P3, P4 |  | The same departure, but every message between servers is lost: the old server only learns from the key. |
+| `clockSkew` | P3 |  | The same departure with working messages, but the wall clocks of the two servers are each off by up to 10 minutes, and their rates by up to 1 percent. |
+| `renewalFailing` | P3 |  | A holder that is alive and serving cannot write, so its sign of life stops; one of its players joins another server without the holder noticing. It must not be taken from while it still lets value leave. |
+| `stolenReleasedThenOldWrites` | P1 |  | The record is taken from a holder that does not know it, the taker releases it, and only then does the old holder save: an absent lock is not its own. |
+| `massDepartures` | E3, P3 |  | Twenty-six of thirty players leave within seconds and join another server; the four who stay must still be saved on time, and one of them is later taken by another server. |
+| `repeatedSaveFailures` | E1, E2, E3 |  | Four writes out of five fail on one server for fifteen minutes, some after they landed; players leave it for another server, and half the time it then crashes. |
+| `failedSaveThenTransfer` | P2 |  | The writes of a server start failing, a purchase makes one player's save fail at once, and that player then gives, drops and deposits: value is frozen until a save succeeds. |
+| `serverLosesDataStore` | P2, P5 |  | One server loses the data stores but keeps its players; one of them leaves for a server that still has them. |
+| `dataStoreOutage5Min` | P5, E5 |  | Every data store call of the experience fails for five minutes. |
+| `dataStoreOutage1Hour` | P5, E5 |  | Every data store call of the experience fails for an hour. |
+| `failedRead` | E5 |  | A player arrives on a server that can neither read nor write that player's key for a while: nothing may be written over the data it could not read. |
+| `shutdownFiftyPlayers` | E4 |  | A server with fifty players shuts down while every data store call takes one to three seconds; eight players had just left, so their releases are still in flight. |
+| `ordinaryActionSpam` | A1, E6 |  | A player earns two thousand times in a row, in one thread of the server: no earn may yield, and the run may not cost a single data store request. |
+| `tradeSpam` | E6 |  | One player asks for nine hundred deposits of one coin in a minute, an action that writes at once: the request budget every player of the server saves with must not run dry. |
+| `unboundedList` | E7 |  | A player keeps writing notes of 400 KB until the profile passes the 4 MB a key can hold, then changes server. |
+| `refusedString` | E7 |  | A player writes a note whose bytes are not valid UTF-8, which a data store refuses, then changes server. |
+| `giftThenCrash` | T1 |  | A gives coins to B, B leaves and is saved, then the server crashes before A is saved. |
+| `replayedDelivery` | T3, E2 | transfers | A player sends gifts to a player of another server, who then leaves; most deliveries land and raise, so the sender delivers again: each gift is credited once. |
+| `lateRedelivery` | E2, T3 | transfers | The first delivery of a gift is held on its way for about a minute while a second gift follows; the late copy lands after everything else and must change nothing. |
+| `floodedInbox` | T3 | transfers | Six players send a hundred and fifty gifts of one coin to a player who is away, who then comes back: no gift is lost or doubled, and the record still loads. |
+| `receiptReplay` | E2, T5 |  | Players buy products while the platform misses half the answers and one write in five raises after it landed; receipts are replayed on rejoin, also on another server. |
+| `receiptGrantImpossible` | T5 |  | A player buys on a server whose saves cannot land, and the server then crashes: the answer must have been NotProcessedYet, never PurchaseGranted. |
+| `shutdownDuringPurchase` | E2, E4, T5 |  | Six players buy a product while every data store call takes up to three seconds, one more buys as the server shuts down within two seconds; they reconnect elsewhere, where the platform asks again for what it still owes. |
+| `refund` | T6 | refunds | Two purchases are refunded, one while its buyer is connected and one while the buyer is away: each withdrawal must be in the profile once. |
+| `transactionInterleaved` | T2 | transactions | A trade goes through the library's transaction across two keys while, at a step the seed picks, the server crashes, another server writes one of the keys, or another server asks for one of the profiles. The trade must be whole or absent. |
+| `sameItemTwoTrades` | T2, I1 | transactions | Two players buy the same item from a third at the same instant, and half the time the server then crashes: the item ends in one place and each trade is whole or absent. |
+| `orphanTransaction` | T6, T2 | transactions, sweep | A server crashes in the middle of a trade; one of the two players comes back, the other never does, and a day later the sweep runs: no record may stay prepared. |
+| `switchOffDuringTrade` | X1, T2 | switches, transactions | The switch of the trades is turned off while players of two servers keep asking for trades: once it has taken effect, no trade goes through until it is on again. |
+| `conservationAudit` | A4, I2 | audit | Ten minutes of ordinary play on two servers, with one change of server and no failure: the coins the audit reported add up to what the store holds. |
+| `valueCreatingBug` | I3 | audit | One server runs a build whose earns give a thousand coins that nothing accounts for: the audit must show it within a day. |
+| `corruptSlice` | I4 |  | The coins of a stored profile are replaced by text; the player joins a server, then another: the record must stay as it is, and nobody plays on it. |
+| `validateBrokenForAll` | I4 |  | A build whose validation refuses every record is deployed on one server; six players arrive there, are sent away, and go back to a server of the good build. |
+| `unknownSliceKept` | S1 |  | A stored profile holds a slice this build does not declare (another place wrote it); the player plays on two servers: the slice must still be there. |
+| `failingMigration` | S2 |  | A new build runs two migrations, and the second throws half way; two players meet it, are sent away, and go back to a server of the old build. |
+| `rollbackAfterPartialMigration` | S3 |  | A build with a migration reaches one server, one player in ten loads there, and the deployment is rolled back: that server shuts down and everyone is on the old build again. |
+| `placesPublishedApart` | S3 |  | Two places of the universe run at once, one published with a migration and one without; players teleport between them. |
+| `erasureWhileConnected` | X5 | erasure | A player's record is erased while the player is connected; the server keeps saving, the player leaves, and the same person comes back later as a new player. |
+| `scopedIdPlayer` | N1, N2 |  | A player with a ten digit id and one with a thirteen digit id, as a scoped id may be, hop between three servers: each key reads back as its player, and nothing is lost. |
+| `isolatedTester` | N4 | naming | A player is made an isolated tester by configuration, plays, and is put back: the tester starts from a fresh profile and the production profile is not touched meanwhile. |
+| `nameVersionChanged` | N5 | naming | A server starts on a build whose data version changed, with no stated reset, and a player joins it: it must not hand out an empty profile as if nothing had happened. |
+| `soup` | P1, P2, T1, I1, E1, E5 |  | Twenty minutes of everything at once on three servers and ten players: joins, leaves noticed or not, crashes, freezes, short outages and lost messages. |
 
 The transfers module and the dropped items have scenarios of their own, with their own checks and
-their own command (`lune run transfers`): see [`transfers.md`](transfers.md). They run on a
-stand-in host (`bench/standin`) until the core can host a plug-in.
+their own command (`lune run transfers`): see [`transfers.md`](transfers.md). They run on the core
+of the library, each server made by `createPlayerData` over the same fake data stores.
 
 ## The data store conformance suite
 
@@ -325,6 +438,7 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | Case | On the real service |
 |---|---|
 | `setThenGet` | yes |
+| `uncachedReadSeesService` | yes (the fake's own spec adds what a case cannot hold the service to: the cached read is the stale one, the fresh one is a request) |
 | `updateTransformsValue` | yes |
 | `updateNilCancels` | yes |
 | `updateRerunsOnConflict` | yes |
@@ -415,7 +529,7 @@ not reach its end, or a store left behind. A measurement never fails a run.
 
 Why a plain Lune runner and not jest: the cases are plain functions with their own `expect`, and
 the Lune spec runner already drives them. Jest would add a package manager, the jest packages in
-the place, a second way to write an assertion and a report to translate back, to run fourteen
+the place, a second way to write an assertion and a report to translate back, to run fifteen
 functions. The runner needs two tools the repository already pins, Lune and Rojo, and four Open
 Cloud endpoints (save a place version, create and read a Luau execution task, write a data store
 entry, list and delete data stores).
@@ -513,6 +627,190 @@ simulated engine (`bench/cloud/createSimEngine.luau`) and prints the same tables
 simulated. It checks the runner, not the service: the cases pass because the fake passes them,
 and the measurements read as the fake behaves.
 
+## The core on real servers
+
+`lune run realcore` takes the core of the library (`src/core`, session mode) to real Roblox servers
+and the real data stores. Until this suite the core had only run in the simulation, and its ports
+over the engine (`createRobloxServices`) only against a fake engine.
+
+### What runs
+
+The runner builds the same place as the conformance suite, now with `src` and `bench/realcore` in
+it, saves it as a version of the test place, and starts **three Luau execution tasks at once** on
+that version: three real servers of one universe, on the same data stores. Each task runs
+`bench/cloud/task/realcore.luau`, which builds the ports with the core's own
+`createRobloxServices` and hands them to `runRole`, which plays the role in a thread of its own
+(see "First results of the core suite" for why). Everything else is plain Luau, the same files
+the simulation runs.
+
+- **No player is needed.** A role drives sessions by record id through the public API of the core
+  (`loadAsync`, `update`, `saveAsync`, `releaseAsync`, `exitsOpen`, the signals). `bindPlayers` is
+  not exercised.
+- **The tasks share nothing but the data stores and their clocks.** A role leaves a mark in a
+  store of the run when a step is done, and the other waits for it with reads without the cache
+  (`createSync`). Two tasks queued apart first wait for the first mark of each other; the third,
+  which only joins `crashTakeover`, stays out when it finds the record already taken.
+- **The timings are the production ones.** The durations of the protocol are constants of
+  `SessionFormat`, not parameters of an instance: 30 s of lease, 5 s of takeover margin, 10 s
+  between renewals. A whole run takes about 100 s with them (130 s in the simulation), inside the
+  300 s of a task, so nothing was shortened: what is measured is what a game gets.
+- **Failures are injected at the ports.** `createWire` wraps the ports the core is given and, key
+  by key, cuts a server off (every call raises, nothing is sent), lets a write land and then
+  raises, or holds a call back. The core runs unchanged behind it. This is how a real server plays
+  a crash: for the data stores it is gone, while its threads live on and can still be asked what
+  they believe. Ending the task instead would prove nothing, since nothing says a server stops
+  with its task; the `taskEnd` measurement below looks at exactly that.
+- **Every result is an event**: one line of JSON behind the prefix `REALCORE-RECORD`, with the
+  wall clock of the server, its local clock and a count. Every signal of the core becomes one,
+  every call of a role with its answer and its duration, every snapshot of a key (a read without
+  the cache, with the stamp of the service), and everything the core reports. Servers and
+  sessions are named by digests, never by their job id.
+
+| Scenario | Roles | What is played |
+|---|---|---|
+| `handoff` | A, B | A loads, updates, saves and releases a player record and a world record; B then loads both and must read the data, without waiting |
+| `releaseRequest` | A, B | B loads a record A holds. A must report the request at its next renewal, close its exits, save and release; B must acquire within a renewal period, a poll and 10 s of slack (24 s), with what A changed after its last save |
+| `erroredSave` | A, B | A save of A lands and its call raises: it must answer `Unknown`, then be recognised as saved at the next write through `lastSession` and the revision. The release is made to raise the same way and must still be reported saved; B must find the record free |
+| `leaseUnconfirmed` | A | The acquisition lands and raises, so the load adopts the record with no lease, and the write that confirms it is held back 3 s: the exits must be closed at every look until it is saved, and open after. A save that fails must close them again |
+| `crashTakeover` | A, B, C | A is cut off without a release. B and C load the record: neither may get it before 35 s on its own clock. The exits of A must have closed by themselves before that. The first taker is then asked for the record by the second and hands it over. A, reconnected, saves: it must be refused, and the 1000 coins it believed in must never reach the key |
+
+### What is judged
+
+`judgeRun` reads the events of the three tasks and gives each scenario a verdict: **pass**,
+**fail** with the evidence, or **inconclusive** (a role did not get that far, an injection did not
+take, or two wall clocks are too close to order). Besides the check of each scenario, all five are
+held to:
+
+- **no two owners** (`checkOwners`): the spans in which two servers had their exits open on the
+  same record never overlap. They are read on two wall clocks, so an overlap under 2 s is
+  inconclusive, and a longer one fails;
+- **the invariants of the record** (`checkRecords`), on the snapshots of its key put in the order
+  of the stamps of the service: the epoch never goes down, an epoch has one owner, the renewal
+  count never goes down within an epoch, no write by a non-owner (once an owner has written, the
+  last write in the key is its own), and the key of a player record keeps its one user id;
+- **takeover not before its bound**: the duration of the load of a taker, on the clock the core
+  itself reads, is at least `LEASE_SECONDS + TAKEOVER_MARGIN_SECONDS`.
+
+An error the core reports through `report.fail` (a defect, never an outcome) fails the run. The
+`taskEnd` measurement is never a verdict: A leaves one record held when its task ends, and B reads
+the key 25 s later. Released means the server ran `BindToClose` when its task ended; still renewed
+means it lived on; untouched means it stopped without a word.
+
+`judgeRun.spec.luau` proves the judge bites: the events of a good run, changed in one place the way
+a broken protocol would have sent them (a takeover at 34 s, exits open on two servers, a stale
+save accepted, an epoch going down, an update lost, a landed save resolved as failed), fail the
+scenario they belong to. The same scenarios run in Lune on simulated servers
+(`simulateCoreTasks`), which is what `lune run realcore -- simulate` and the specs use: the suite
+passes there before it is sent anywhere.
+
+### Store names and cleanup of the core suite
+
+The stores of a run come out of the core's own naming function (requirement N3), for the game
+`rbxpd-ci`, the environment `test`, and the run id as the test run:
+`rbxpd-ci.player.test.v1.r<run id>`, the same with `world`, and with `sync` for the marks. The run
+id is the one of the conformance suite (`gh-<run>-<attempt>` or `local-<random>`). At the end the
+runner deletes these three, plus any other store the experience lists that the naming function
+built for that run, and never a store of another name. The next step of the workflow does it again
+for a runner that was killed (`lune run realcore -- cleanup`, same run id).
+
+Nothing identifies the experience in what is printed or kept: the key and the ids are replaced in
+every line, the report names servers by digest, and the artifact holds the report and the events
+only. The player records use made-up user ids (`1234567890` and the five after it): no player is
+involved, and the keys are deleted with their stores.
+
+### Triggering the core suite
+
+It is the job `real-core` of `.github/workflows/conformance.yml`, which runs after `real-datastore`
+and never beside it (both save a version of the same place):
+
+```
+gh workflow run conformance.yml --ref main -f suite=core     the core only
+gh workflow run conformance.yml --ref main                   both suites
+gh run watch
+gh run download --name core-results
+```
+
+It reads the same three secrets and needs the same key as the conformance suite. One run is one
+saved place version, three tasks of two to three minutes, about 150 data store requests a server,
+and three small stores that are deleted. Locally, with the key in the environment:
+`lune run realcore`; without one, `lune run realcore -- simulate [--seed <n>]`.
+
+### What the core suite cannot tell
+
+- **One run is one interleaving.** The simulation sweeps seeds; here a scenario is played once a
+  run, at the pace the service answers that day.
+- **A crash is a cut wire.** The server that "crashes" still runs, which is the harder case for
+  the lease (it can still act) and says nothing of what a real crash does to a write in flight.
+- **Nobody freezes.** A task cannot stop the threads of its server and resume them.
+- **Two clocks.** "No two owners" compares wall clocks of two servers, with 2 s of tolerance. The
+  takeover bound and the lease of the holder are each read on one clock and need none.
+- **No player, no shutdown with players, no budget pressure**: a server with no player has the
+  smallest request budgets, and the run stays far below them.
+
+### First results of the core suite
+
+**Run 1** (`gh-46504263721-1`): the five scenarios pass, the library reported no defect, three
+distinct servers, the three stores deleted. The run is marked failed for one reason, outside the
+protocol: task C ran until its timeout (below).
+
+| Scenario | Measure | Real run 1 | Bound |
+|---|---|---|---|
+| `handoff` | gap between the two owners, player and world | 1.2 s, 1.6 s | none |
+| `handoff` | load of the taker | 0.25 s, 0.32 s | no wait |
+| `releaseRequest` | gap between the two owners | 3.8 s | |
+| `releaseRequest` | load of the taker, from its first call | 11.4 s | 24 s |
+| `releaseRequest` | from the holder's exits closing to its release | 0.25 s | |
+| `erroredSave` | gap between the two owners, load of the taker | 3.4 s, 0.32 s | |
+| `leaseUnconfirmed` | exits closed after the adoption, until the confirming save | 4.75 s, 19 looks of 19 | 3 s held back |
+| `crashTakeover` | takeover by the first taker (B) | 35.6 s | 35 s at least |
+| `crashTakeover` | exits of the cut holder closed, after the cut | 8.4 s | before 35 s |
+| `crashTakeover` | load of the second taker (C), asked and handed over | 47.8 s | |
+| `crashTakeover` | stale save of the holder once reconnected | `NotOwned` | refused |
+| `taskEnd` | record left held when the task ended | released 0.4 s after the end | |
+
+What they show:
+
+- **The protocol holds on the real service, with the production timings.** The takeover came 0.6 s
+  after its bound of 35 s, on the taker's own clock; the cut holder closed its exits by itself 8.4
+  s after the cut, long before anyone could take the record; its seven saves while cut answered
+  `Unknown`, and the one after the wire came back was refused (`NotOwned`, `sessionLost`), so the
+  1000 stale coins never reached the key. No two owners, no epoch going down, no write by a
+  non-owner, in every snapshot.
+- **A release on request is quick**: the holder noticed the request at its next renewal, and its
+  release landed 0.25 s after its exits closed. The taker loaded in 11.4 s, under half its bound.
+- **A handoff costs one to two seconds** between the release of one server and the load of the
+  next, and a load of a free record a third of a second.
+- **A landed save whose call raised is recognised** (`erroredSave`), and the injected failure of
+  `leaseUnconfirmed` is the only `Failed` of the run: the spurious `Failed` the simulation showed
+  once (a cached read between two saves) did not happen.
+- **The end of a task shuts its server down.** The record A left held was released 0.4 s after the
+  last event of A, by the stamp of the service read against A's wall clock: the server ran
+  `BindToClose` as soon as the task ended, and the core released.
+
+The unknowns the suite was written to settle:
+
+- **Three tasks, three servers**: yes. The three digests differ.
+- **`JobId`**: real on all three (no made-up id), `IsStudio` false, and the place version is the
+  build.
+- **Store names with dots** (`rbxpd-ci.player.test.v1.r<run id>`): accepted. Every load, save and
+  read went through, and the three stores were listed and deleted.
+- **The queue**: the three tasks started within 0.7 s of each other by their wall clocks; A found
+  the mark of B at once and B found the mark of A at its first poll (2.3 s). The 90 s of the
+  barrier are far more than needed. A task reported its end 2 to 5 s after its last event,
+  including the 2 s between two polls of the runner.
+
+**Why task C ran until its timeout.** C ended its role at 72 s and its task was stopped at 292 s
+(`DEADLINE_EXCEEDED`). Its last call was `releaseAsync`, which waits on a gate of the core, and a
+gate wakes its waiters with `coroutine.resume` from the thread that opens it, here the lane of the
+session. The main thread of the task was then running inside that `coroutine.resume`: when it
+returned, its results went back to the lane's thread, not to the engine, which never learned that
+the script had ended. A and B ended on a read of the data stores, which the engine resumes, and
+their tasks completed. The fix is in the suite: `runRole` plays the role in a thread of its own,
+and the main thread only waits for it with `task.wait` (`runApart`, whose spec plays both cases).
+The same property of the gate touches a game in one place: `closeSessions` is the `BindToClose`
+callback, and it returns on the thread of the last session to end. Whether the engine then waits
+for the full 30 s is not known (design, section 16).
+
 ## Known limits
 
 - **The services are models.** Latency is a uniform draw; errors are injected, never emergent;
@@ -527,11 +825,23 @@ and the measurements read as the fake behaves.
   game keeps acting on the profile, as server-driven systems would. A real player cannot act on a
   server they left, so the P2 counts say what could leave a stale profile, not what a typical
   session would lose.
-- **The test game is one game.** Its transfers are done by hand and its deposits debit before they
-  write, so on a library without transactions the T1, T4 and I1 breaches measure the game's
-  exposure during the library's failure windows, not a defect in the library's own writes.
-- **Budgets are rarely the limit here.** Scenarios have at most fifty players and few servers. No
-  scenario yet drives the experience budget to exhaustion under a library.
+- **The test game is one game.** On a library without transfers or transactions its moves are done
+  by hand and its deposits debit before they write, so the T1, T4 and I1 breaches measure the
+  game's exposure during the library's failure windows, not a defect in the library's own writes.
+  The same holds for what it does by hand on a library without a schema: a migration that fails
+  half way is saved (S2) because the game migrated in place.
+- **Most scenarios of the modules run on the naive adapter only, for now.** The transfer
+  scenarios run on the core too (`--adapter playerdata`, through `inbox.send`). Refunds, switches,
+  the audit, the tester override and the sweep have no real library behind them yet:
+  `naive-modules` shows that their stories run and that their invariants bite, nothing more. Two
+  bounds are the bench's own and wait for the library's parameters: 60 seconds for a switch to
+  take effect, a day for the audit to show a bug.
+- **A trade in memory is not concurrent.** On an adapter that applies steps to a mutable table at
+  once, the second of two trades of the same item finds the item gone; `sameItemTwoTrades` only
+  races on a library that reserves and writes.
+- **Budgets are rarely the limit here.** Scenarios have at most fifty players and few servers.
+  `tradeSpam` drives one server's budget to exhaustion; no scenario yet does so for the budget of
+  the experience.
 - **Time is coarse.** A frame is 1/30 s and the library's frame loops see it. Windows shorter than
   a frame are not resolved.
 - **Seeds, not proofs.** A sweep explores the interleavings its seeds draw. A scenario that passes
@@ -546,9 +856,10 @@ bench/sim                           scheduler, clocks, servers, world, history
 bench/fakes                         data stores, budgets, faults, messaging, engine globals
 bench/conformance                   the data store conformance suite
 bench/conformance/real              what runs on a Roblox server: harness, measurements, records
-bench/cloud                         the Open Cloud runner that takes the suite there
-.lune/conformance.luau              its command
-conformance.project.json            the place it builds
+bench/cloud                         the Open Cloud runner that takes both suites there
+bench/realcore                      the core on real servers: roles, wire, marks, judge
+.lune/conformance.luau, realcore.luau   their commands
+conformance.project.json            the place they build
 bench/adapters                      the adapter interface and the adapters
 bench/game                          the test game and the platform
 bench/invariants                    the checks

@@ -3,7 +3,7 @@
 -- record, lets the transfers finish, and releases. Loading is what delivers an outbox whose
 -- server is gone and credits an inbox, so the final state is what the keys hold once everybody
 -- has come back once. Returns whether nothing was left on its way.
-local StandinFormat = require("../standin/StandinFormat")
+local TransferFormat = require("./TransferFormat")
 local TransferTypes = require("./TransferTypes")
 local readStored = require("./readStored")
 
@@ -52,7 +52,7 @@ local function restTransfers(stage: TransferTypes.Stage): boolean
     for round = 1, ROUNDS do
         local rest = stage.node(`rest{round}`)
         local users: { number } = {}
-        for _, key in world.backend.keys(StandinFormat.PLAYER_STORE) do
+        for _, key in world.backend.keys(TransferFormat.PLAYER_STORE) do
             local userId = userOf(key)
             if userId ~= nil then
                 table.insert(users, userId)

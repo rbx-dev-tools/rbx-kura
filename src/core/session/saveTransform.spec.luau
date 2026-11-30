@@ -1,5 +1,6 @@
 -- Write 2, row by row (design 6.2).
 local RecordTypes = require("../record/RecordTypes")
+local SessionTypes = require("./SessionTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local saveTransform = require("./saveTransform")
 local writeRecord = require("../record/writeRecord")
@@ -7,7 +8,7 @@ local writeRecord = require("../record/writeRecord")
 local MINE = "job-a#1"
 local WRITTEN: RecordTypes.Written = { build = "1", server = "job-a", place = 1234567890, at = 1800000000 }
 
-local function input(revision: number, release: boolean): saveTransform.Input
+local function input(revision: number, release: boolean): SessionTypes.SaveInput
     return {
         sessionId = MINE,
         epoch = 3,
@@ -18,6 +19,9 @@ local function input(revision: number, release: boolean): saveTransform.Input
         releaseRevisions = if release then { [revision] = true } else {},
         savedRevision = 0,
         written = WRITTEN,
+        mergeZones = function(zones: { [string]: unknown }): { [string]: unknown }
+            return zones
+        end,
     }
 end
 

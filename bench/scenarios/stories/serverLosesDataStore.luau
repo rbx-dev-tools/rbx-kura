@@ -6,7 +6,8 @@ local scenario: ScenarioTypes.Scenario = {
     summary = "One server loses the data stores but keeps its players; one of them leaves for a "
         .. "server that still has them.",
     proves = { "P2", "P5" },
-    needsTransact = false,
+    needs = {},
+    lossless = false,
     run = function(stage)
         stage.server("A")
         stage.server("B")

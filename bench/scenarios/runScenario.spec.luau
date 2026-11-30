@@ -1,6 +1,7 @@
 local SpecTypes = require("../spec/SpecTypes")
 local adapterFactories = require("../adapters/adapterFactories")
 local formatHistory = require("./formatHistory")
+local missingCapability = require("./missingCapability")
 local runScenario = require("./runScenario")
 local scenarios = require("./scenarios")
 
@@ -31,11 +32,17 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(historyOf("soup", "naive", 3) == historyOf("soup", "naive", 3), "two runs of seed 3 differ")
     end)
 
-    spec.test("a scenario that needs a transaction is not run on a library without one", function(expect)
+    spec.test("a scenario is not run on a library that lacks a capability it needs", function(expect)
+        local profilestore, modules = adapterFactories.profilestore(), adapterFactories["naive-modules"]()
         for _, scenario in scenarios do
-            if scenario.needsTransact then
-                expect.equal(runScenario(scenario, adapterFactories.profilestore(), 1).applicable, false)
-                expect.equal(runScenario(scenario, adapterFactories["naive-transact"](), 1).applicable, true)
+            local missing = missingCapability(scenario, profilestore)
+            if missing ~= nil then
+                local result = runScenario(scenario, profilestore, 1)
+                expect.equal(result.applicable, false, scenario.name)
+                expect.equal(result.missing, missing, scenario.name)
+            end
+            if missingCapability(scenario, modules) == nil then
+                expect.equal(runScenario(scenario, modules, 1).applicable, true, scenario.name)
             end
         end
     end)

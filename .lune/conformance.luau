@@ -122,7 +122,11 @@ secrets = { credentials.key, credentials.universeId, credentials.placeId }
 local transport = liveTransport()
 
 local function cleanUp(): CloudTypes.Cleanup
-    local ok, cleanup = pcall(deleteStores, transport, credentials, runId, net.urlEncode)
+    local ok, cleanup = pcall(function(): CloudTypes.Cleanup
+        return deleteStores(transport, credentials, runId, function(text: string): string
+            return net.urlEncode(text)
+        end)
+    end)
     if not ok then
         say("deleting the stores raised an error")
         return {

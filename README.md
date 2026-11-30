@@ -34,9 +34,9 @@ This library starts from that list of failures rather than from an API:
 | Step | State |
 |---|---|
 | Requirements | written and reviewed ([`docs/requirements.md`](docs/requirements.md)) |
-| Fault-injection bench, run against ProfileStore as a baseline | built and run in simulation: 23 scenarios, invariants on the recorded history, a data store conformance suite ([`docs/bench.md`](docs/bench.md)); baseline on ProfileStore as patched by Scribe in [`docs/bench-baseline.md`](docs/bench-baseline.md). The conformance suite runs on the real service through Open Cloud (`.github/workflows/conformance.yml`) |
+| Fault-injection bench, run against ProfileStore as a baseline | built and run in simulation: 50 scenarios, invariants on the recorded history, a data store conformance suite ([`docs/bench.md`](docs/bench.md)); baseline on ProfileStore as patched by Scribe in [`docs/bench-baseline.md`](docs/bench-baseline.md). The conformance suite runs on the real service through Open Cloud (`.github/workflows/conformance.yml`); the fake follows its first run, and one question it raised is pending |
 | Core (ownership, writes, slices) | version 1, session mode, built in `src/` from [`docs/design.md`](docs/design.md): the record, the three conditional writes, the lease, the handover between servers, slices, named operations, signals. It runs in Lune on injected services (`src/testing`), has its specs next to its files, and is the third adapter of the bench (`--adapter playerdata`). The port over the real engine is written and only run on a fake engine: nothing here has run in Roblox yet |
-| Modules | receipts, switches and audit events written against the plug-in interface of the design, with their specs (`src/modules`); still to be wired into the core and run on the bench. Transfers and trades: in progress |
+| Modules | receipts, switches, audit events, transfers (the inbox) and dropped items, built on the plug-in interface of the core (`playerData.host`) with their specs (`src/modules`). Receipts and transfers run on the core in the bench ([`docs/transfers.md`](docs/transfers.md)). Trades (transactions across keys): not started |
 | Trial on real servers | not started |
 
 ## License

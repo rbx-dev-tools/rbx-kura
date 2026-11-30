@@ -1,8 +1,8 @@
 -- The messages of the test game: a transfer whose debit moves no value. What must hold for it is
 -- delivery exactly once and, for one pair, in the order written.
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
-local StandinTypes = require("../standin/StandinTypes")
 local TransferGameTypes = require("./TransferGameTypes")
+local TransferTypes = require("./TransferTypes")
 local shaped = require("./shaped")
 
 type Mail = TransferGameTypes.Mail
@@ -27,10 +27,10 @@ local function receive(data: unknown, args: unknown): (unknown, unknown)
     return new, nil
 end
 
-local function declareMail(standin: StandinTypes.Standin, inbox: InboxTypes.Inbox): InboxTypes.Transfer
-    standin.slice({ key = "mail", default = DEFAULT })
-    local writeLetter = standin.operation({ name = "Mail.write", slice = "mail", run = write })
-    local receiveLetter = standin.operation({ name = "Mail.receive", slice = "mail", run = receive })
+local function declareMail(core: TransferTypes.Core, inbox: InboxTypes.Inbox): InboxTypes.Transfer
+    core.slice({ key = "mail", default = DEFAULT })
+    local writeLetter = core.operation({ name = "Mail.write", slice = "mail", run = write })
+    local receiveLetter = core.operation({ name = "Mail.receive", slice = "mail", run = receive })
     return inbox.transfer({ name = "Mail.letter", debit = writeLetter, credit = receiveLetter, channel = "mail" })
 end
 

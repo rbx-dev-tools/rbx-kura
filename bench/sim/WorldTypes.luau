@@ -49,6 +49,11 @@ export type Server = {
     budget: DataStoreTypes.ServerBudget,
     -- The handle of this server on a data store, as game code gets it from DataStoreService.
     getDataStore: (name: string) -> DataStoreTypes.DataStore,
+    -- GetAsync with `UseCache = false`: what the service holds now, not what this server cached.
+    getFresh: (name: string, key: string) -> (unknown, DataStoreTypes.KeyInfo?),
+    -- How many data store requests have left this server so far (a read served from the cache
+    -- and a cancelled UpdateAsync send none).
+    requests: () -> number,
     -- Starts a thread of this server.
     spawn: (fn: (...any) -> (), ...any) -> thread,
     -- Suspends the running thread for seconds of this server's own clock.
@@ -96,6 +101,43 @@ export type World = {
     watchCommits: (observer: (commit: DataStoreTypes.Commit) -> ()) -> () -> (),
     -- Players connected to the experience, for its budget.
     playerCount: () -> number,
+}
+
+export type ServerParts = {
+    scheduler: SimTypes.Scheduler,
+    history: SimTypes.History,
+    backend: DataStoreTypes.Backend,
+    faults: DataStoreTypes.Faults,
+    cache: DataStoreTypes.CacheControl,
+    experience: DataStoreTypes.ExperienceBudget,
+    messaging: MessagingBus,
+    limits: DataStoreTypes.Limits,
+    ids: SimTypes.Prng,
+}
+
+export type GlobalsParts = {
+    scheduler: SimTypes.Scheduler,
+    server: string,
+    jobId: string,
+    placeId: number,
+    clock: SimTypes.Clock,
+    ids: SimTypes.Prng,
+    log: { string },
+    dataStoreService: { [string]: any },
+    messagingService: MessagingService,
+    bindToClose: (callback: () -> ()) -> (),
+}
+
+-- An engine signal (RBXScriptSignal): `Connect`, `Once`, `Wait`, and `Fire` for the fake that owns
+-- it (`createSignal`). Listeners belong to library code and take whatever the signal carries,
+-- hence `any`.
+export type EngineConnection = { Connected: boolean, Disconnect: (self: any) -> () }
+
+export type EngineSignal = {
+    Connect: (self: EngineSignal, listener: (...any) -> ()) -> EngineConnection,
+    Once: (self: EngineSignal, listener: (...any) -> ()) -> EngineConnection,
+    Wait: (self: EngineSignal) -> ...any,
+    Fire: (self: EngineSignal, ...any) -> (),
 }
 
 return nil

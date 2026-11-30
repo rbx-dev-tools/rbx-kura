@@ -2,6 +2,7 @@
 -- operation and when it reads a result.
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
+local ServiceTypes = require("./core/services/ServiceTypes")
 
 -- A user id, or the id of another kind of record (a world key).
 export type Id = number | string
@@ -10,9 +11,23 @@ export type Signal<T...> = LibraryTypes.Signal<T...>
 
 -- Reasons a refusal carries: "NotLoaded", "Releasing", "Closing", "Refused" (the edit or the
 -- operation returned nil; `detail` is its result), "Frozen", "Invalid", "TooLarge",
--- "SeveralRecords", and for a load "Cancelled", "Timeout", "Corrupt", "NewerData",
--- "MigrationFailed", "Erased".
+-- "SeveralRecords", what a plug-in closes the exits with ("Closed"), and for a load "Cancelled",
+-- "Timeout", "Corrupt", "NewerData", "MigrationFailed", "Erased", "Unresolved" (a plug-in).
 export type Result<R> = { ok: true, value: R } | { ok: false, reason: string, detail: unknown? }
+
+export type PendingStatus = "pending" | "done" | "failed" | "unresolved"
+
+-- The observable state of something that crosses a key (requirement A6): a transfer, a
+-- transaction. The modules make them; the core has nothing that crosses a key.
+export type Pending<R> = {
+    id: string,
+    status: () -> PendingStatus,
+    result: () -> Result<R>?,
+    -- Yields until it settles.
+    await: () -> Result<R>,
+    -- Calls `listener` once it settles, at once when it already has.
+    settled: (listener: (result: Result<R>) -> ()) -> Cleanup,
+}
 
 -- What a save did (requirement E1). `Failed` cannot have landed; `Unknown` may have.
 export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
@@ -67,8 +82,9 @@ export type Operation<A, R> = { name: string, slice: string, sample: ((args: A) 
 export type Step = { id: Id, operation: string, args: unknown }
 
 -- One hold of this server on one record. A release takes the session, not the id, so the handler
--- of an old visit can never release the session of a new one.
-export type Session = { id: Id, sessionId: string }
+-- of an old visit can never release the session of a new one. One table per session: two handles
+-- of the same session are the same table. `record` names the record, "<kind>/<key>".
+export type Session = { id: Id, sessionId: string, record: string }
 
 -- What an applied operation moved, measured from the declared totals and uniques (A4).
 export type Applied = {
@@ -81,6 +97,13 @@ export type Applied = {
     uniquesIn: { string },
     uniquesOut: { string },
     once: string?,
+    -- The record and the session the operation was applied in.
+    record: string,
+    session: string,
+    -- The other record of a transfer or of a transaction, when a module applied the operation.
+    counterpart: string?,
+    -- The declared totals of the slice after the operation.
+    balances: { [string]: number },
 }
 
 export type Config = {
@@ -143,6 +166,95 @@ export type PlayerData = {
     signals: PlayerDataSignals,
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,
+    -- What a module is built on (design 11.1). A game that loads no module never reads it.
+    host: Host,
+}
+
+-- What one operation did to the memory of a session, for the module that applied it by name.
+export type Moved = {
+    ok: boolean,
+    -- When not ok: a reason of `Result`, "UnknownOperation" for a name this build does not
+    -- declare, "Raised" when the operation threw.
+    reason: string?,
+    detail: unknown?,
+    -- The second result of the operation.
+    value: unknown,
+    deltas: { [string]: number },
+    uniquesIn: { string },
+    uniquesOut: { string },
+    -- The declared totals of the slice after the operation.
+    balances: { [string]: number },
+}
+
+-- The write 2 the zones of a plug-in are merged into.
+export type SaveContext = {
+    session: Session,
+    revision: number,
+    -- Whether this save releases the record.
+    releases: boolean,
+    -- The zones of the session as they were when the snapshot was taken, by name. A merge reads
+    -- these and never the live memory, which may have moved since.
+    memory: { [string]: unknown },
+}
+
+-- A module, as the core sees it (design 11.1): the zones of `meta` it owns, and what it does at
+-- each point the core calls it. The core knows nothing else about a module.
+export type Plugin = {
+    name: string,
+    zones: { string },
+    -- Pure, never yields. Runs inside write 2, and again whenever the service runs the transform
+    -- again: what the zone becomes in this write, from the stored zone and the snapshot of memory.
+    -- Nil removes the zone from the record. Required of a plug-in that owns a zone.
+    merge: ((zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown)?,
+    -- After a write 2 whose call ended, with the zones as its last transform saw them (none when
+    -- no transform spoke) and the snapshot it carried. The session is already out of the tables
+    -- when the save ended it.
+    afterSave: ((session: Session, outcome: SaveOutcome, seen: { [string]: unknown }, save: SaveContext) -> ())?,
+    -- During a load, after write 1 and before `loaded`, with the zones the record held. May
+    -- yield. False fails the load: the record is released as it was.
+    resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
+    -- A reason to refuse value exits, for the whole record (`slice` nil) or for one slice.
+    exitBlocked: ((session: Session, slice: string?) -> string?)?,
+    -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
+    allow: ((session: Session, channel: string) -> string?)?,
+    -- Before the releases of a shutdown. May yield, within a few seconds.
+    beforeClose: (() -> ())?,
+}
+
+-- Everything a module asks of the core. Sessions are named by their handle, never by an id, so a
+-- late call about an older session finds nothing.
+export type Host = {
+    services: ServiceTypes.Services,
+    -- Where the game is developed (Studio, tests): a defect a module finds is a failure
+    -- (`report.fail`), not only a count and a warning.
+    strict: boolean,
+    -- Before any record is loaded: a session loaded earlier never met the plug-in.
+    register: (plugin: Plugin) -> (),
+    -- The record of an id, "<kind>/<key>", and where a record is stored. Nil for a name this
+    -- game cannot place.
+    recordOf: (id: Id) -> string,
+    locate: (record: string) -> NamingTypes.Name?,
+    -- The session this server holds on a record, from `loaded` until a release is asked for.
+    sessionOf: (record: string) -> Session?,
+    -- Whether that very session still holds its record: from `resolveOnLoad` until its end.
+    isHeld: (session: Session) -> boolean,
+    exitsOpen: (session: Session) -> boolean,
+    -- Calls `listener` when a session a plug-in may have met ends, however it ends.
+    ended: (listener: (session: Session) -> ()) -> Cleanup,
+    -- The zones of a session in memory. A zone starts as the record held it at the load, is a
+    -- value that is never changed in place, and is replaced as a whole, so the snapshot of a
+    -- save is free. They work while `isHeld` is true.
+    zone: (session: Session, name: string) -> unknown,
+    setZone: (session: Session, name: string, value: unknown) -> (),
+    -- Runs a named operation on the memory of a session, as `apply` does, and says what moved.
+    -- `counterpart` is the other record of the transfer, for the listeners of `applied`.
+    apply: (session: Session, operation: string, args: unknown, counterpart: string?) -> Moved,
+    -- Yields. The outcome of a save whose snapshot is taken after the call.
+    save: (session: Session) -> SaveOutcome,
+    -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.
+    allow: (session: Session, channel: string) -> string?,
+    -- True once the shutdown began.
+    closing: () -> boolean,
 }
 
 return nil

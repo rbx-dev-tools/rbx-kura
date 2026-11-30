@@ -1,0 +1,238 @@
+-- Proves that the judge bites: the events of a good run on simulated servers, changed in one
+-- place the way a broken protocol would have sent them, must fail the scenario they belong to, or
+-- leave it undecided when the evidence is only a matter of clocks.
+local CoreRunTypes = require("./CoreRunTypes")
+local SpecTypes = require("../spec/SpecTypes")
+local judgeRun = require("./judgeRun")
+local parseEvents = require("./parseEvents")
+local serde = require("@lune/serde")
+local simulateCoreTasks = require("../cloud/simulateCoreTasks")
+
+type Event = CoreRunTypes.Event
+
+local function encode(value: unknown): string
+    return serde.encode("json", value)
+end
+
+local lines: { string } = {}
+local printedByRole = simulateCoreTasks(1, "local-0a1b2c3d", { "A", "B", "C" }, encode)
+for _, printed in printedByRole do
+    table.move(printed, 1, #printed, #lines + 1, lines)
+end
+
+-- Which of B and C took the record of the cut-off holder, and which was then served by it: the
+-- seed decides.
+local FIRST, SECOND = "B", "C"
+for _, line in lines do
+    if string.find(line, '"name":"first"', 1, true) ~= nil and string.find(line, '"role":"C"', 1, true) ~= nil then
+        FIRST, SECOND = "C", "B"
+    end
+end
+
+-- A fresh copy of the events of the good run, changed by `change`, and what the judge says.
+local function judged(change: (event: Event) -> ()): { [string]: CoreRunTypes.ScenarioReport }
+    local events = parseEvents(lines, function(json: string): unknown
+        return serde.decode("json", json)
+    end)
+    for _, event in events do
+        change(event)
+    end
+    local reports: { [string]: CoreRunTypes.ScenarioReport } = {}
+    for _, report in judgeRun(events).reports do
+        reports[report.scenario] = report
+    end
+    return reports
+end
+
+local function is(event: Event, scenario: string, role: string, name: string): boolean
+    return event.scenario == scenario and event.role == role and event.name == name
+end
+
+return function(spec: SpecTypes.Spec)
+    spec.test("the good run passes, so every failure below comes from the change", function(expect)
+        for scenario, report in judged(function() end) do
+            expect.equal(report.verdict, "pass", scenario)
+        end
+    end)
+
+    spec.test("a takeover before the lease and its margin fails", function(expect)
+        local reports = judged(function(event)
+            if is(event, "crashTakeover", FIRST, "load") then
+                event.fields.seconds = 34.2
+            end
+        end)
+        expect.equal(reports.crashTakeover.verdict, "fail")
+        expect.truthy(string.find(reports.crashTakeover.failures[1], "before the bound of 35 s", 1, true) ~= nil)
+        expect.equal(reports.handoff.verdict, "pass", "the other scenarios are not touched")
+    end)
+
+    spec.test("the bound is for the takeover: a second taker served on request may be quicker", function(expect)
+        local reports = judged(function(event)
+            if is(event, "crashTakeover", SECOND, "load") then
+                event.fields.seconds = 12
+            end
+        end)
+        expect.equal(reports.crashTakeover.verdict, "pass", table.concat(reports.crashTakeover.failures, "; "))
+        local late = judged(function(event)
+            if is(event, "crashTakeover", SECOND, "met") then
+                event.name = "late"
+            elseif event.scenario == "crashTakeover" and event.role == SECOND and event.name ~= "begin" then
+                event.name = if event.name == "end" then "end" else "dropped"
+            end
+        end)
+        expect.truthy(#late.crashTakeover.notes >= 1, "a taker that came too late is said so")
+    end)
+
+    spec.test("two servers with their exits open at once fail, and a close call is undecided", function(expect)
+        -- When the taker B opened its exits in the good run.
+        local opened = 0
+        for _, event in
+            parseEvents(lines, function(json: string): unknown
+                return serde.decode("json", json)
+            end)
+        do
+            if is(event, "releaseRequest", "B", "signal.exitsChanged") and event.fields.value == "open" then
+                opened = event.at
+            end
+        end
+        -- The holder A closes its exits `overlapMs` after the taker opened its own, and the taker
+        -- keeps its own open at least as long. The overlap is set from the taker's opening, not
+        -- from the gap of the good run, which the timings of the simulated servers decide.
+        local function overlapping(overlapMs: number)
+            return judged(function(event)
+                if event.name ~= "signal.exitsChanged" or event.fields.value ~= "closed" then
+                    return
+                end
+                if is(event, "releaseRequest", "A", "signal.exitsChanged") then
+                    event.at = opened + overlapMs
+                elseif is(event, "releaseRequest", "B", "signal.exitsChanged") then
+                    event.at = math.max(event.at, opened + overlapMs)
+                end
+            end)
+        end
+        expect.truthy(opened > 0, "the taker opened its exits in the good run")
+        local far = overlapping(60000).releaseRequest
+        expect.equal(far.verdict, "fail")
+        expect.truthy(string.find(far.failures[1], "two owners", 1, true), far.failures[1])
+        -- Half a second is an overlap inside the tolerance of two wall clocks.
+        local near = overlapping(500).releaseRequest
+        expect.equal(near.verdict, "inconclusive", table.concat(near.failures, "; "))
+    end)
+
+    spec.test("exits that never close on the cut-off holder fail", function(expect)
+        local reports = judged(function(event)
+            if is(event, "crashTakeover", "A", "signal.exitsChanged") and event.fields.value == "closed" then
+                event.name = "dropped"
+            end
+        end)
+        expect.equal(reports.crashTakeover.verdict, "fail")
+    end)
+
+    spec.test("a stale save that is accepted, or stale data in the key, fails", function(expect)
+        local accepted = judged(function(event)
+            if is(event, "crashTakeover", "A", "save") and event.fields.outcome == "NotOwned" then
+                event.fields.outcome = "Saved"
+            end
+        end)
+        expect.equal(accepted.crashTakeover.verdict, "fail")
+        local written = judged(function(event)
+            if is(event, "crashTakeover", "A", "snapshot") and event.fields.label == "afterStale" then
+                event.fields.coins = 1020
+            end
+        end)
+        expect.equal(written.crashTakeover.verdict, "fail")
+        expect.truthy(string.find(written.crashTakeover.failures[1], "stale data", 1, true) ~= nil)
+    end)
+
+    spec.test("an epoch that goes down, two owners in one epoch and a write by a non-owner fail", function(expect)
+        local down = judged(function(event)
+            if is(event, "crashTakeover", SECOND, "snapshot") and event.fields.label == "end" then
+                event.fields.epoch = 1
+            end
+        end)
+        expect.equal(down.crashTakeover.verdict, "fail")
+        local shared = judged(function(event)
+            if is(event, "crashTakeover", "B", "snapshot") or is(event, "crashTakeover", "C", "snapshot") then
+                event.fields.epoch = 2
+            end
+        end)
+        expect.equal(shared.crashTakeover.verdict, "fail")
+        local foreign = judged(function(event)
+            if is(event, "erroredSave", "A", "snapshot") and event.fields.label == "resolved" then
+                event.fields.lastSession = "0badc0de#9"
+            end
+        end)
+        expect.equal(foreign.erroredSave.verdict, "fail")
+        expect.truthy(string.find(foreign.erroredSave.failures[1], "non-owner", 1, true) ~= nil)
+    end)
+
+    spec.test("an update the holder made and the taker does not see fails", function(expect)
+        local reports = judged(function(event)
+            if is(event, "releaseRequest", "B", "load") then
+                event.fields.coins = 11
+            end
+        end)
+        expect.equal(reports.releaseRequest.verdict, "fail")
+    end)
+
+    spec.test("a release that was not asked for, and a hand-over past its bound, fail", function(expect)
+        local unasked = judged(function(event)
+            if is(event, "releaseRequest", "A", "signal.released") then
+                event.fields.value = "Saved"
+            end
+        end)
+        expect.equal(unasked.releaseRequest.verdict, "fail")
+        local slow = judged(function(event)
+            if is(event, "releaseRequest", "B", "load") then
+                event.fields.seconds = 31
+            end
+        end)
+        expect.equal(slow.releaseRequest.verdict, "fail")
+    end)
+
+    spec.test("a landed save that is not recognised fails; one that did not raise is undecided", function(expect)
+        local unresolved = judged(function(event)
+            if is(event, "erroredSave", "A", "signal.saveResolved") then
+                event.fields.value = "Failed"
+            end
+        end)
+        expect.equal(unresolved.erroredSave.verdict, "fail")
+        local quiet = judged(function(event)
+            if is(event, "erroredSave", "A", "save") and event.fields.outcome == "Unknown" then
+                event.fields.outcome = "Saved"
+            end
+        end)
+        expect.equal(quiet.erroredSave.verdict, "inconclusive")
+    end)
+
+    spec.test("exits found open before the lease is confirmed fail", function(expect)
+        local looked = judged(function(event)
+            if is(event, "leaseUnconfirmed", "A", "confirmed") then
+                event.fields.looksOpen = 1
+            end
+        end)
+        expect.equal(looked.leaseUnconfirmed.verdict, "fail")
+        local adopted = judged(function(event)
+            if is(event, "leaseUnconfirmed", "A", "adopted") then
+                event.fields.exitsOpen = true
+            end
+        end)
+        expect.equal(adopted.leaseUnconfirmed.verdict, "fail")
+    end)
+
+    spec.test("a part that threw fails its scenario, and a part cut short leaves it undecided", function(expect)
+        local threw = judged(function(event)
+            if is(event, "handoff", "B", "end") then
+                event.fields.ok = false
+                event.fields.problem = "attempt to index nil"
+            end
+        end)
+        expect.equal(threw.handoff.verdict, "fail")
+        local cut = judged(function(event)
+            if event.scenario == "erroredSave" and event.role == "B" then
+                event.scenario = "elsewhere"
+            end
+        end)
+        expect.equal(cut.erroredSave.verdict, "inconclusive")
+    end)
+end

@@ -8,7 +8,7 @@
 local SimFormat = require("../sim/SimFormat")
 local SimTypes = require("../sim/SimTypes")
 local WorldTypes = require("../sim/WorldTypes")
-local deepCopy = require("./deepCopy")
+local deepCopy = require("../../src/libraries/deepCopy")
 
 type Subscriber = {
     server: string,

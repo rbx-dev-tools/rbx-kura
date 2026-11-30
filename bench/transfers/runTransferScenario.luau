@@ -3,10 +3,10 @@
 -- fails the same way when run again.
 local SimFormat = require("../sim/SimFormat")
 local TransferTypes = require("./TransferTypes")
+local attempt = require("../../src/libraries/attempt")
 local createTransferStage = require("./createTransferStage")
 local createWorld = require("../sim/createWorld")
 local restTransfers = require("./restTransfers")
-local tryCall = require("../../src/modules/inbox/tryCall")
 local watchQuotas = require("./watchQuotas")
 
 local function runTransferScenario(scenario: TransferTypes.Scenario, seed: number): TransferTypes.RunResult
@@ -16,7 +16,7 @@ local function runTransferScenario(scenario: TransferTypes.Scenario, seed: numbe
     local rested = false
     world.scheduler.spawn(SimFormat.DIRECTOR_OWNER, function()
         -- A story that throws must still stop its servers, or the world never ends.
-        local thrown = tryCall(function()
+        local thrown = attempt(function()
             scenario.run(stage)
             rested = restTransfers(stage)
         end)
@@ -30,7 +30,7 @@ local function runTransferScenario(scenario: TransferTypes.Scenario, seed: numbe
     world.scheduler.run()
     local counters: { [string]: number } = {}
     for _, node in stage.nodes do
-        for name, amount in node.standin.counters do
+        for name, amount in node.core.counters do
             counters[name] = (counters[name] or 0) + amount
         end
     end
