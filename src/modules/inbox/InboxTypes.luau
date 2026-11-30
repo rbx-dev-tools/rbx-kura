@@ -187,6 +187,8 @@ export type Source = {
     wake: LibraryTypes.Gate<boolean>?,
     -- Something moved while the loop was not waiting: it looks again before it sleeps.
     stirred: boolean,
+    -- A save was asked for the entries a saved write has not carried yet.
+    saving: boolean,
 }
 
 export type State = {

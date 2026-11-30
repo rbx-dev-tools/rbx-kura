@@ -22,6 +22,7 @@ local entryKey = require("./entryKey")
 local isStorable = require("../../libraries/isStorable")
 local readCounters = require("./readCounters")
 local refusedPending = require("./refusedPending")
+local requestSave = require("./requestSave")
 local sourceOf = require("./sourceOf")
 
 local function refused(state: InboxTypes.State, id: string, reason: string, detail: unknown?): InboxTypes.Pending<nil>
@@ -106,9 +107,7 @@ local function send(
     local control = createPending(`{from}>{key}`, state.raise)
     local source = sourceOf(state, session)
     source.pendings[key] = control
-    host.services.tasks.spawn(function()
-        host.save(session)
-    end)
+    requestSave(state, source)
     deliverOutbox(state, source)
     return control.pending
 end

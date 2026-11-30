@@ -14,6 +14,7 @@ local function sourceOf(state: InboxTypes.State, session: InboxTypes.Session): I
             blocked = {},
             running = false,
             stirred = false,
+            saving = false,
         }
         state.sources[session.sessionId] = created
         return created

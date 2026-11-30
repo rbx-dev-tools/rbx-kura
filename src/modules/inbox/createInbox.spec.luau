@@ -140,6 +140,30 @@ return function(spec: SpecTypes.Spec)
         end)
     end)
 
+    spec.test("a burst of transfers costs one save of the source, or two, never one each", function(expect)
+        runOnStage(12, function(stage)
+            local a, b = stage.node("A"), stage.node("B")
+            start(stage, a, b)
+            local writes = 0
+            stage.world.watchCommits(function(commit)
+                if commit.key == "u1001" then
+                    writes += 1
+                end
+            end)
+            local gifts: { TransferTypes.Pending } = {}
+            for _ = 1, 6 do
+                local gift = stage.gift(a, 1001, 1002, 1)
+                assert(gift ~= nil, "no gift")
+                table.insert(gifts, gift)
+            end
+            stage.sleep(4)
+            for _, gift in gifts do
+                expect.equal(gift.status(), "done")
+            end
+            expect.truthy(writes <= 2, `{writes} writes of the source for six gifts`)
+        end)
+    end)
+
     spec.test("a transfer is refused before anything changes", function(expect)
         runOnStage(6, function(stage)
             local a, b = stage.node("A"), stage.node("B")
