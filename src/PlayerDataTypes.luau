@@ -120,6 +120,24 @@ export type Operation<A, R> = { name: string, slice: string, sample: ((args: A) 
 -- One operation to apply with others, all or nothing (`applyAll`).
 export type Step = { id: Id, operation: string, args: unknown }
 
+-- What a game's `allow` hook is asked about (requirement A14): an operation or a plain update of
+-- one record, before it runs.
+export type Request = {
+    id: Id,
+    record: string,
+    slice: string,
+    -- The name of the operation; nil for a plain update.
+    operation: string?,
+    -- The arguments of the operation; nil for a plain update.
+    args: unknown,
+    -- The other record, when a module applies the operation for a transfer.
+    counterpart: string?,
+}
+
+-- Accepts a request (nil) or refuses it with a reason: a rate limit ("Limited"), an anti-cheat
+-- rule, a closed feature ("Closed"). Never yields. One that raises is reported and refuses nothing.
+export type AllowHook = (request: Request) -> Reason?
+
 -- One hold of this server on one record. A release takes the session, not the id, so the handler
 -- of an old visit can never release the session of a new one. One table per session: two handles
 -- of the same session are the same table. `record` names the record, "<kind>/<key>".
@@ -211,6 +229,9 @@ export type PlayerData = {
     changed: <T>(slice: Slice<T>, listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
     -- `collect` is called when a save takes its snapshot; what it returns replaces the slice.
     beforeSave: <T>(slice: Slice<T>, collect: (id: Id, data: T) -> T?) -> Cleanup,
+    -- Asks `hook` before every operation and every plain update; the first reason refuses it and
+    -- nothing changes. What it returns removes the hook. `signals.applied` is the hook after.
+    allow: (hook: AllowHook) -> Cleanup,
     signals: PlayerDataSignals,
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,

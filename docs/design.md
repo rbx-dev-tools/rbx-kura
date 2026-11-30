@@ -1268,6 +1268,17 @@ The modules still take the services they need for their own timers as plain func
 (`report.warn`, `tasks.spawn`...) where they did (switches, audit), so they run on a manual clock
 in their specs; receipts, inbox and drops read `host.services`.
 
+**The public hooks (A14).** A game reaches two of these points without a module.
+`playerData.allow(hook)` adds a hook that `askAllow` runs before every operation (in
+`applySteps`, so `apply`, `applyAll` and a module's `host.apply` alike, with its counterpart) and
+every plain `update`: a `Request` (`id`, `record`, `slice`, `operation`, `args`, `counterpart`)
+in, a `Reason` or nil out. The first reason refuses the call before anything runs; a hook that
+raises goes through `safeRun`, is reported and refuses nothing. No request is built while no
+hook listens. `signals.applied` is the hook after: the `Applied` event of an operation. A plugin
+is a folder of `plugins/` built on these two and nothing else (`plugins/rateLimit`, E6);
+`docs/concepts/writing-a-module.md` says when a rule is a hook, a plugin or a module. The yield
+check of these hooks comes with `callGame` (20.3).
+
 ### 11.2 Receipts (T5, T6)
 
 **Zone.** `meta.receipts`, owner zone: purchase id to order of arrival, trimmed to the

@@ -77,6 +77,7 @@ local function createPlayerData(
         collectors = {},
         listeners = {},
         binders = {},
+        allowHooks = {},
         raise = services.report.fail,
     }
     services.server.bindToClose(function()
@@ -230,6 +231,15 @@ local function createPlayerData(
         end,
         changed = changed,
         beforeSave = beforeSave,
+        allow = function(hook: PlayerDataTypes.AllowHook): PlayerDataTypes.Cleanup
+            table.insert(context.allowHooks, hook)
+            return function()
+                local index = table.find(context.allowHooks, hook)
+                if index ~= nil then
+                    table.remove(context.allowHooks, index)
+                end
+            end
+        end,
         signals = context.signals,
         nameOf = function(id: Id)
             return nameRecord(context.naming, id, isStudio)

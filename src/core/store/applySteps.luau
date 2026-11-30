@@ -14,6 +14,7 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
+local askAllow = require("./askAllow")
 local checkSlice = require("../slices/checkSlice")
 local classifyFlow = require("../operations/classifyFlow")
 local commitSlice = require("./commitSlice")
@@ -49,6 +50,19 @@ local function applySteps(
         local operation = context.operations[step.operation]
         if operation == nil then
             error(`the operation "{step.operation}" is not declared on this instance`, 0)
+        end
+        if #context.allowHooks > 0 then
+            local refused: PlayerDataTypes.Reason? = askAllow(context, {
+                id = session.id,
+                record = session.handle.record,
+                slice = operation.slice,
+                operation = operation.name,
+                args = step.args,
+                counterpart = counterpart,
+            })
+            if refused ~= nil then
+                return refuse(refused), results, applied
+            end
         end
         local entry = context.slices.slices[operation.slice]
         local old = working[operation.slice]

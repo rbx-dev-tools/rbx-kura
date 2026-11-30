@@ -8,6 +8,7 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
+local askAllow = require("./askAllow")
 local checkSlice = require("../slices/checkSlice")
 local commitSlice = require("./commitSlice")
 local measureTotals = require("../slices/measureTotals")
@@ -28,6 +29,19 @@ local function update(
         return refuse("NotLoaded")
     elseif session.state ~= "Held" then
         return refuse("Releasing")
+    end
+    if #context.allowHooks > 0 then
+        local refused: PlayerDataTypes.Reason? = askAllow(context, {
+            id = id,
+            record = session.handle.record,
+            slice = key,
+            operation = nil,
+            args = nil,
+            counterpart = nil,
+        })
+        if refused ~= nil then
+            return refuse(refused)
+        end
     end
     local entry = context.slices.slices[key]
     local old = session.data[key]

@@ -131,6 +131,8 @@ export type Context = {
     collectors: { [string]: { Collector } },
     listeners: { [string]: { Listener } },
     binders: { Binder },
+    -- The game's `allow` hooks, in the order they were added (A14).
+    allowHooks: { PlayerDataTypes.AllowHook },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
 }
