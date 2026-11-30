@@ -181,4 +181,33 @@ return function(spec: SpecTypes.Spec)
             expect.equal(c.base.standin.apply(SELLER, "Bag.drop", { id = item }).ok, true)
         end)
     end)
+
+    spec.test("a load does not finish on a resolve write that was not saved", function(expect)
+        runOnTradeStage(20, function(stage)
+            local a, c = stage.node("A"), stage.node("C")
+            local item = start(stage, a)
+            atWrite(stage, "A", PLAYERS, 2, function()
+                a.server.crash()
+            end)
+            stage.trade(a, SELLER, BUYER, item, 30)
+            stage.sleep(2)
+            -- The write that takes the record over lands; the next one, the resolve, fails.
+            atWrite(stage, "C", PLAYERS, 1, function()
+                stage.world.faults.add({
+                    kind = "error",
+                    op = "UpdateAsync",
+                    server = "C",
+                    store = PLAYERS,
+                    key = "u1001",
+                    count = 1,
+                })
+            end)
+            stage.join(c, SELLER)
+            expect.equal(stage.joined(c, SELLER, 50), false, "the load is refused")
+            expect.equal(c.base.standin.counters["transactions.loadUnresolved"], 1)
+            stage.join(c, SELLER)
+            assert(stage.joined(c, SELLER, 50), "not loaded")
+            expect.equal(holds(c, SELLER, item), true)
+        end)
+    end)
 end

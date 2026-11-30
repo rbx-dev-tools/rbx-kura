@@ -24,6 +24,7 @@ export type NodeOptions = {
     closing: (() -> boolean)?,
     allow: ((session: TransactionTypes.Session, channel: string) -> string?)?,
     maxParticipants: number?,
+    abortSeconds: number?,
 }
 
 export type Node = {

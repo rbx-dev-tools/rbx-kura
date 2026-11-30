@@ -189,4 +189,66 @@ return function(spec: SpecTypes.Spec)
             end)
         end
     )
+
+    spec.test("a resolution asked while a save is on its way goes out with the next one", function(expect)
+        runOnTradeStage(18, function(stage)
+            local a = stage.node("A")
+            local item = start(stage, a)
+            local session = a.base.sessions[SELLER]
+            -- Once both prepares are in, a save of the seller leaves at once and takes two
+            -- seconds: its snapshot is older than the decision, and it is saved after it.
+            atWrite(stage, "A", PLAYERS, 2, function()
+                stage.world.faults.add({
+                    kind = "delay",
+                    op = "UpdateAsync",
+                    server = "A",
+                    store = PLAYERS,
+                    key = "u1001",
+                    seconds = 2,
+                    count = 1,
+                })
+                a.server.spawn(function()
+                    a.base.standin.save(session)
+                end)
+            end)
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            stage.sleep(6)
+            expect.equal(trade.pending.status(), "done")
+            local transactions = a.transactions
+            assert(transactions ~= nil, "no module")
+            expect.equal(transactions.busy(SELLER, "bag"), false)
+            local _, sellerHas, sellerZone = stored(stage.world, SELLER, item)
+            expect.equal(sellerHas, false)
+            expect.equal(sellerZone.pending, nil)
+        end)
+    end)
+
+    spec.test("a coordinator that cannot decide stops asking once it holds none of the records", function(expect)
+        runOnTradeStage(19, function(stage)
+            local a = stage.node("A")
+            local item = start(stage, a)
+            stage.world.faults.add({ kind = "error", op = "UpdateAsync", server = "A", store = DECISIONS })
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            stage.sleep(8)
+            expect.equal(trade.pending.status(), "unresolved")
+            stage.leave(a, SELLER)
+            stage.leave(a, BUYER)
+            stage.sleep(25)
+            -- A shutdown has nothing to wait for any more.
+            local plugin = a.plugin
+            assert(plugin ~= nil, "no plug-in")
+            local taken: number? = nil
+            local before = stage.world.scheduler.now()
+            a.server.spawn(function()
+                plugin.beforeClose()
+                taken = stage.world.scheduler.now() - before
+            end)
+            stage.sleep(6)
+            expect.equal(taken, 0)
+            local _, _, sellerZone = stored(stage.world, SELLER, item)
+            expect.truthy(sellerZone.pending, "released with its pending state: the next owner decides")
+        end)
+    end)
 end

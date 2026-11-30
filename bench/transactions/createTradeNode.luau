@@ -44,6 +44,7 @@ local function createTradeNode(
         local made = createTransactions(host, {
             decisions = decisions,
             maxParticipants = options and options.maxParticipants,
+            abortSeconds = options and options.abortSeconds,
         })
         transactions = made
         transact = made.transact

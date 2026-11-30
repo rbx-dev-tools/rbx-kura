@@ -164,4 +164,63 @@ return function(spec: SpecTypes.Spec)
             expect.equal(standin.counters["transactions.conflict"], nil)
         end)
     end)
+
+    spec.test("a record whose saves fail is frozen: a trade is refused at once", function(expect)
+        runOnTradeStage(26, function(stage)
+            local a = stage.node("A")
+            local item = start(stage, a)
+            stage.world.faults.add({ kind = "error", op = "UpdateAsync", server = "A", store = PLAYERS, key = "u1002" })
+            stage.sleep(12)
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            expect.equal(trade.pending.result(), { ok = false, reason = "Frozen", detail = "player/u1002" })
+        end)
+    end)
+
+    spec.test("a lease that closed while the prepares ran aborts the trade", function(expect)
+        runOnTradeStage(27, function(stage)
+            local a = stage.node("A", { abortSeconds = 300 })
+            local item = start(stage, a)
+            -- The prepare of the buyer is saved, but took longer than the lease lasts.
+            stage.world.faults.add({
+                kind = "delay",
+                op = "UpdateAsync",
+                server = "A",
+                store = PLAYERS,
+                key = "u1002",
+                seconds = 28,
+                count = 1,
+            })
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            stage.sleep(33)
+            expect.equal(trade.pending.result(), { ok = false, reason = "Aborted", detail = "Frozen" })
+            expect.equal(holds(a, SELLER, item), true)
+        end)
+    end)
+
+    spec.test("a call to the decision store that raises is made again", function(expect)
+        runOnTradeStage(28, function(stage)
+            local a = stage.node("A")
+            local item = start(stage, a)
+            stage.world.faults.add({ kind = "error", op = "UpdateAsync", server = "A", store = DECISIONS, count = 2 })
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            stage.sleep(6)
+            expect.equal(trade.pending.status(), "done")
+            expect.equal(a.base.standin.counters["transactions.decisionUnreachable"], nil)
+        end)
+    end)
+
+    spec.test("the zone is merged from what the key holds, not from what memory believes", function(expect)
+        runOnTradeStage(29, function(stage)
+            local a = stage.node("A")
+            local plugin = a.plugin
+            assert(plugin ~= nil, "no plug-in")
+            local prepare = { id = "t1", participants = {}, steps = {}, slices = {}, by = "job", at = 1 }
+            local inKey = { resolved = { t1 = { outcome = "applied", n = 1 } }, count = 1 }
+            local memory = { resolved = {}, count = 0, prepare = prepare }
+            expect.equal(plugin.merge("tx", inKey, memory, { memory = {} }), inKey, "the prepare is refused")
+        end)
+    end)
 end
