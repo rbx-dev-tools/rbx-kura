@@ -79,9 +79,12 @@ src/
     isStorable.luau                 what a data store accepts (no NaN, no mixed keys, no holes;
                                     buffers unless refused)
     measureBytes.luau               size of a value: the length of the services' JSONEncode
-    estimateBytes.luau              the same with no encoder, a buffer as its base64 object
+    estimateBytes.luau              the same with no encoder, never below the encoder's length
+    containsBuffer.luau             whether a value holds a buffer (none in a live value)
+    isFiniteNumber.luau             not NaN and not infinite
+    exhaustiveMatch.luau            the last branch of a match over a union, typed never
     deepCopy.luau                   a copy that shares no table and no buffer
-    LibraryFormat.luau              how JSONEncode writes a buffer in base64
+    LibraryFormat.luau              how JSONEncode writes a buffer in base64 or compressed
     elapsedSince.luau               the two-clock duration of section 7.3
 
   core/
@@ -162,7 +165,7 @@ src/
     audit/                          AuditTypes, AuditFormat, createAudit, buildEvent,
                                     createAnalyticsSink, mapEconomyEvents
     switches/                       SwitchTypes, SwitchFormat, createSwitches, readSwitches
-    codecs/                         CodecTypes, codecs, one builder per Roblox datatype, recordCodec,
+    codecs/                         CodecTypes, codecs, one builder per Roblox datatype, bytesCodec, recordCodec,
                                     arrayCodec, mapCodec; compact/: compactCodec, plainCodec,
                                     packValue, unpackValue (docs/values.md)
     leaderboards/                   createLeaderboards (derived data, after version 1 of the core)
@@ -952,7 +955,10 @@ default every value handed out is deep-frozen, in Studio and in production alike
 the cost is measured in [`values.md`](values.md)), so a mutation in place raises. This is
 what makes the snapshot of a save free, `changed` able to give the old value, and the totals
 comparable (immutable data and pure commits are from DataForge by PepeElToro41 and from
-Kampfkarren's descriptions of uright; the shape of a slice declaration is uright's too).
+Kampfkarren's descriptions of uright; the shape of a slice declaration is uright's too). A buffer
+cannot be frozen, so a live value never holds one: `checkSlice` refuses it at the edit, a load
+refuses it as `Corrupt`, and binary data lives in a string that a codec stores as a buffer
+(`codecs.bytes`, [`values.md`](values.md) section 1).
 
 Reasons a `Result` can carry: `NotLoaded`, `Refused` (the operation returned nil; `detail` is its
 result), `Frozen`, `Busy` (the slice is reserved by a transaction), `Closed` (a switch),
@@ -1136,9 +1142,9 @@ declare are not touched.
   refuses everyone is a bug in the build, not in the data.
 - **Size (E7).** `checkSlice` measures a slice when `update` or an operation changes it and refuses
   with `TooLarge` over its `maxBytes`. It also refuses a value the data store would refuse or
-  change (NaN, mixed keys, holes, invalid UTF-8), so the refusal comes at the edit and not at the
-  save. Player text must go through the game's filter before `update`; the library checks shape,
-  not content.
+  change (NaN, mixed keys, holes, invalid UTF-8), and a buffer in the live value, so the refusal
+  comes at the edit and not at the save. Player text must go through the game's filter before
+  `update`; the library checks shape, not content.
 - **Codecs (S4).** A codec is two pure Luau functions with no Roblox API, so the same file is its
   Lune decoder. A spec round-trips every codec. `modules/codecs` builds the codecs of Roblox
   datatypes from the constructors the game hands in, composes them (record, array, map), and
