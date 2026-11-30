@@ -4,8 +4,12 @@
 --
 -- It is the length of standard JSON, as the bench's emulation of JSONEncode writes it: a quote or a
 -- backslash counts one more byte for its escape, a backspace, form feed, newline, carriage return
--- or tab one more (`\n`), any other control character below 32 five more (`\u0001`). A number
--- counts 17 significant digits, at least what an encoder writes. A buffer counts as its bytes in
+-- or tab one more (`\n`), any other control character below 32 five more (`\u0001`, a NUL byte
+-- `\u0000`), a slash and any non-ASCII character as they are. Run gh-46517916898-1 measured the
+-- same lengths from HttpService:JSONEncode for a quote, a backslash, a slash, a newline, a tab,
+-- the byte 01, a NUL byte, an e acute and an emoji (docs/requirements.md, section 0). A number
+-- counts 17 significant digits, or more where the bench's encoder writes more (numberBytes, and
+-- LibraryFormat), never less than that encoder. A buffer counts as its bytes in
 -- base64 (LibraryFormat), plus one byte when JSONEncode could compress it: the `zbase64` key is
 -- one byte longer, and a frame written only when it is 2 bytes shorter takes no more base64. So a
 -- value never measures more in Roblox than estimated here, as far as the run of docs/values.md
@@ -21,6 +25,22 @@ local function stringBytes(text: string): number
     local _, short = string.gsub(text, "[\b\f\n\r\t]", "")
     local _, deletes = string.gsub(text, "\127", "")
     return #text + 2 + escaped + short + 5 * (controls - short - deletes)
+end
+
+local function numberBytes(number: number): number
+    if number == 0 and 1 / number < 0 then
+        return #LibraryFormat.NEGATIVE_ZERO_JSON
+    end
+    local bytes = #string.format("%.17g", number)
+    local size = math.abs(number)
+    if number % 1 == 0 and size < LibraryFormat.INTEGER_DIGITS_BELOW then
+        -- An integer may be written with all its digits: 1e17 as 100000000000000000.
+        return math.max(bytes, #string.format("%.0f", number))
+    elseif size >= LibraryFormat.FIXED_SMALL_FROM and size < LibraryFormat.FIXED_SMALL_BELOW then
+        -- Written 0.0000152587890625 where %g writes 1.52587890625e-05: one byte more.
+        return bytes + 1
+    end
+    return bytes
 end
 
 local function estimateBytes(value: unknown): number
@@ -39,7 +59,7 @@ local function estimateBytes(value: unknown): number
     elseif type(value) == "string" then
         return stringBytes(value)
     elseif type(value) == "number" then
-        return #string.format("%.17g", value)
+        return numberBytes(value)
     elseif type(value) == "boolean" then
         return if value then 4 else 5
     elseif type(value) == "buffer" then
