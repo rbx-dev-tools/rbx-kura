@@ -65,6 +65,29 @@ return function(spec: SpecTypes.Spec)
         expect.equal((world.backend.read(STORE, "k")), { saved = true })
     end)
 
+    spec.test("a value is serialised at the call: later changes to the table do not reach the key", function(expect)
+        local world = runInWorld(1, function(world)
+            world.faults.latency.min, world.faults.latency.max = 1, 1
+            local a = world.addServer("A")
+            local set, update = { coins = 1 }, { coins = 1 }
+            a.spawn(function()
+                a.getDataStore(STORE):SetAsync("set", set)
+            end)
+            a.spawn(function()
+                a.getDataStore(STORE):UpdateAsync("update", function()
+                    return update
+                end)
+            end)
+            world.sleep(0.3)
+            -- The set is on its way (it lands at 0.5 s); the transform ran at 0.5 s, its write lands at 0.75 s.
+            set.coins = 2
+            world.sleep(0.3)
+            update.coins = 2
+        end)
+        expect.equal((world.backend.read(STORE, "set")), { coins = 1 })
+        expect.equal((world.backend.read(STORE, "update")), { coins = 1 })
+    end)
+
     spec.test("an outage fails every call of the server it hits, and only that one", function(expect)
         runInWorld(1, function(world)
             local a, b = world.addServer("A"), world.addServer("B")
