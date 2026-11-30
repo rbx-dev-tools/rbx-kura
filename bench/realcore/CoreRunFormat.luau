@@ -39,6 +39,8 @@ return table.freeze({
     -- A role stops starting scenarios when less than their need is left of this. Open Cloud stops
     -- a task at 300 seconds.
     TASK_BUDGET_SECONDS = 270,
+    -- How often the main thread of a task looks whether its role is done (`runApart`).
+    END_POLL_SECONDS = 0.25,
     -- How long a role waits for the other one to be up.
     START_WAIT_SECONDS = 90,
     -- Between two looks at a mark, and the tries of a mark that could not be written.
