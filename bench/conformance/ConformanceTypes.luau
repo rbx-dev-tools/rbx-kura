@@ -16,6 +16,18 @@ export type FaultControl = {
     failNext: (op: string, key: string, when: DataStoreTypes.FailWhen) -> (),
 }
 
+-- HttpService and EncodingService, for the cases that look at how a value is encoded.
+export type Encoding = {
+    -- `HttpService:JSONEncode` and `JSONDecode`.
+    encodeJson: (value: unknown) -> string,
+    decodeJson: (text: string) -> unknown,
+    -- `EncodingService:CompressBuffer(bytes, Enum.CompressionAlgorithm.Zstd, level)`. Raises on a
+    -- level it refuses.
+    compressZstd: (bytes: buffer, level: number) -> buffer,
+    -- The levels worth comparing with: every level on the real engine, the one emulated on a fake.
+    levels: { number },
+}
+
 export type Harness = {
     -- A handle on the test store for an independent caller. On the fake, each caller name is its
     -- own server; on the real service, every caller is the one server running the suite.
@@ -33,6 +45,10 @@ export type Harness = {
     versions: (key: string) -> { DataStoreTypes.VersionInfo },
     -- The options of a `SetAsync` that attaches metadata to the key (Roblox: a DataStoreSetOptions).
     setOptions: (metadata: { [string]: unknown }) -> DataStoreTypes.SetOptions,
+    encoding: Encoding,
+    -- Reports one measure of the case, whatever its outcome: on the real service, a line of the
+    -- report; on a fake, nothing.
+    note: (text: string) -> (),
     -- Only on a fake.
     faults: FaultControl?,
     -- Only when the harness runs with limits small enough to reach: what they are.

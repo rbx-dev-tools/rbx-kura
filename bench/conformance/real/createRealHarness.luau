@@ -9,7 +9,8 @@ local createRecordingStore = require("./createRecordingStore")
 local function createRealHarness(
     engine: RealTypes.Engine,
     store: string,
-    note: (op: string, message: string) -> ()
+    note: (op: string, message: string) -> (),
+    say: (text: string) -> ()
 ): ConformanceTypes.Harness
     local handle = createRecordingStore(engine.getDataStore(store), note)
 
@@ -37,6 +38,13 @@ local function createRealHarness(
             return versions
         end,
         setOptions = engine.createSetOptions,
+        encoding = {
+            encodeJson = engine.encode,
+            decodeJson = engine.decode,
+            compressZstd = engine.compressZstd,
+            levels = engine.zstdLevels,
+        },
+        note = say,
         faults = nil,
         limits = nil,
     }

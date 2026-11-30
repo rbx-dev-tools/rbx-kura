@@ -33,6 +33,12 @@ export type Engine = {
     nowMs: () -> number,
     -- `HttpService:JSONEncode`.
     encode: (value: unknown) -> string,
+    -- `HttpService:JSONDecode`.
+    decode: (text: string) -> unknown,
+    -- `EncodingService:CompressBuffer(bytes, Enum.CompressionAlgorithm.Zstd, level)`.
+    compressZstd: (bytes: buffer, level: number) -> buffer,
+    -- The zstd levels to compare Roblox's frames with.
+    zstdLevels: { number },
     print: (line: string) -> (),
 }
 
@@ -70,9 +76,12 @@ export type MeasureRecord = {
     seconds: number,
 }
 
+-- A measure a case reported while it ran (`Harness.note`), one per line.
+export type NoteRecord = { kind: "note", case: string, text: string }
+
 export type DoneRecord = { kind: "done", seconds: number }
 
-export type Record = CaseRecord | MeasureRecord | DoneRecord
+export type Record = CaseRecord | MeasureRecord | NoteRecord | DoneRecord
 
 -- Whether a writer outside the server (the runner, through Open Cloud) was seen at work.
 export type Outside = { tried: boolean, seen: boolean }

@@ -1,10 +1,15 @@
 -- The conformance harness over the fake data stores of one simulated world. Each caller name is its
 -- own simulated server; faults are injected through the world; `limits` is only announced when the
 -- world was built with limits small enough for a case to reach.
+-- JSON and zstd are the fakes' emulation of HttpService and EncodingService; notes go nowhere.
 local ConformanceTypes = require("./ConformanceTypes")
+local DataStoreFormat = require("../fakes/DataStoreFormat")
 local DataStoreTypes = require("../fakes/DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
 local WorldTypes = require("../sim/WorldTypes")
+local compressZstd = require("../fakes/compressZstd")
+local decodeRobloxJson = require("../fakes/decodeRobloxJson")
+local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 
 local STORE = "Conformance"
 
@@ -47,6 +52,13 @@ local function createFakeHarness(world: WorldTypes.World, limits: DataStoreTypes
                 end,
             }
         end,
+        encoding = {
+            encodeJson = encodeRobloxJson,
+            decodeJson = decodeRobloxJson,
+            compressZstd = compressZstd,
+            levels = { DataStoreFormat.ZSTD_LEVEL },
+        },
+        note = function(_text: string) end,
         faults = { failNext = world.faults.failNext },
         limits = limits,
     }

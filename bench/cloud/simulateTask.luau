@@ -12,11 +12,7 @@ local storeName = require("../conformance/real/storeName")
 
 local WRITER = "outside"
 
-local function simulateTask(
-    options: RealTypes.Options,
-    encode: (value: unknown) -> string,
-    withOutside: boolean
-): ({ string }, CloudTypes.OutsideStats)
+local function simulateTask(options: RealTypes.Options, withOutside: boolean): ({ string }, CloudTypes.OutsideStats)
     local lines: { string } = {}
     local stats: CloudTypes.OutsideStats = { sent = 0, failed = 0 }
 
@@ -39,7 +35,7 @@ local function simulateTask(
         end)
 
         runOnServer(
-            createSimEngine(world, encode, function(line: string)
+            createSimEngine(world, function(line: string)
                 table.insert(lines, line)
             end),
             options

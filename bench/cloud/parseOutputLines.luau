@@ -64,8 +64,16 @@ local function readMeasure(fields: { [unknown]: unknown }): RealTypes.MeasureRec
     }
 end
 
+local function readNote(fields: { [unknown]: unknown }): RealTypes.NoteRecord?
+    local case, said = text(fields, "case"), text(fields, "text")
+    if case == nil or said == nil then
+        return nil
+    end
+    return { kind = "note", case = case, text = said }
+end
+
 local function parseOutputLines(lines: { string }): CloudTypes.Output
-    local output: CloudTypes.Output = { cases = {}, measures = {}, done = false, unreadable = 0 }
+    local output: CloudTypes.Output = { cases = {}, measures = {}, notes = {}, done = false, unreadable = 0 }
     local prefix = RealFormat.RECORD_PREFIX
     local seen: { [string]: boolean } = {}
 
@@ -85,10 +93,13 @@ local function parseOutputLines(lines: { string }): CloudTypes.Output
         local kind = if fields then text(fields, "kind") else nil
         local case = if fields and kind == "case" then readCase(fields) else nil
         local measure = if fields and kind == "measure" then readMeasure(fields) else nil
+        local note = if fields and kind == "note" then readNote(fields) else nil
         if case ~= nil then
             table.insert(output.cases, case)
         elseif measure ~= nil then
             table.insert(output.measures, measure)
+        elseif note ~= nil then
+            table.insert(output.notes, note)
         elseif kind == "done" then
             output.done = true
         else

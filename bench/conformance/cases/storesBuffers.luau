@@ -1,31 +1,27 @@
 -- A buffer is kept: it reads back with the same bytes, alone or inside a table, through SetAsync
--- and UpdateAsync, and each read is its own copy. Its stored size is the object a data store
--- writes for it, its bytes in base64 (DataStoreFormat.BUFFER_JSON_PREFIX): a buffer whose encoded
--- form is exactly the value limit is accepted, and one base64 quantum more is refused. The bytes
--- of the large ones are pseudo-random, so a service that compresses them cannot make them smaller.
+-- and UpdateAsync, and each read is its own copy.
+--
+-- How it is encoded is measured, and every measure is noted (docs/values.md says how to read the
+-- notes): what HttpService:JSONEncode writes for buffers of several sizes and contents (base64 or a
+-- zstd frame in `zbase64`), which zstd level of EncodingService gives the same frame, where the
+-- form changes with the size, and which writes the service refuses around the point where the
+-- JSON of the value passes the limit. Checked here is only what holds whatever those answers are:
+-- the form is one of the two, it decodes to the same bytes, a value whose JSON fits is accepted,
+-- and an incompressible buffer is refused before four times the limit.
 local ConformanceTypes = require("../ConformanceTypes")
 local DataStoreFormat = require("../../fakes/DataStoreFormat")
 local asTable = require("../../fakes/asTable")
-
-local OVERHEAD = #DataStoreFormat.BUFFER_JSON_PREFIX + #DataStoreFormat.BUFFER_JSON_SUFFIX
-
--- `length` bytes from a fixed linear congruential generator: the same on every runtime.
-local function noise(length: number): buffer
-    local bytes = buffer.create(length)
-    local state = 12345
-    for index = 0, length - 1 do
-        state = (state * 1103515245 + 12345) % 2147483648
-        buffer.writeu8(bytes, index, state // 65536 % 256)
-    end
-    return bytes
-end
+local describeForms = require("../buffers/describeForms")
+local makeContent = require("../buffers/makeContent")
+local probeLimit = require("../buffers/probeLimit")
+local sweepThreshold = require("../buffers/sweepThreshold")
 
 local function bytesOf(value: unknown): string?
     return if type(value) == "buffer" then buffer.tostring(value) else nil
 end
 
 local case: ConformanceTypes.Case = {
-    name = "a buffer is kept byte for byte and counts as its base64 form",
+    name = "a buffer is kept byte for byte, and counts as JSONEncode writes it",
     needs = {},
     slow = false,
     run = function(harness, expect)
@@ -46,9 +42,10 @@ local case: ConformanceTypes.Case = {
         end
         expect.equal(bytesOf((store:GetAsync(key))), expected, "each read is its own copy")
 
+        local blob = makeContent("packed", 5000)
         local nestedKey = harness.key("buffersNested")
         store:UpdateAsync(nestedKey, function()
-            return { blob = noise(10), name = "blob" }, nil, nil
+            return { blob = blob, name = "blob" }, nil, nil
         end)
         local seen: string? = nil
         store:UpdateAsync(nestedKey, function(old: unknown)
@@ -56,21 +53,22 @@ local case: ConformanceTypes.Case = {
             seen = if fields then bytesOf(fields.blob) else nil
             return old, nil, nil
         end)
-        expect.equal(seen, buffer.tostring(noise(10)), "a buffer in a table, seen by a transform")
+        expect.equal(seen, buffer.tostring(blob), "a buffer in a table, seen by a transform")
         local nested = asTable((store:GetAsync(nestedKey)))
-        expect.equal(if nested then bytesOf(nested.blob) else nil, buffer.tostring(noise(10)), "read back")
+        expect.equal(if nested then bytesOf(nested.blob) else nil, buffer.tostring(blob), "read back")
+
+        local levels = describeForms(harness, expect)
+        sweepThreshold(harness, levels[1] or DataStoreFormat.ZSTD_LEVEL)
 
         local limit = if harness.limits then harness.limits.valueBytes else DataStoreFormat.LIMITS.valueBytes
-        local fitting = 3 * ((limit - OVERHEAD) // 4)
-        expect.equal(OVERHEAD + 4 * math.ceil(fitting / 3) <= limit, true, "the largest buffer fits")
-        local accepted = pcall(function()
-            store:SetAsync(harness.key("buffersAtLimit"), noise(fitting))
-        end)
-        expect.truthy(accepted, `a buffer of {fitting} bytes, {OVERHEAD + 4 * fitting // 3} once encoded`)
-        local refused = not pcall(function()
-            store:SetAsync(harness.key("buffersOverLimit"), noise(fitting + 3))
-        end)
-        expect.truthy(refused, `a buffer of {fitting + 3} bytes, over the limit of {limit} once encoded`)
+        local attempts = probeLimit(harness, limit)
+        local first = attempts[1]
+        expect.truthy(first and first.json <= limit and first.accepted, "a buffer whose JSON fits is accepted")
+        local refused = false
+        for _, attempt in attempts do
+            refused = refused or (attempt.kind == "random" and not attempt.accepted)
+        end
+        expect.truthy(refused, "an incompressible buffer is refused before four times the limit")
     end,
 }
 

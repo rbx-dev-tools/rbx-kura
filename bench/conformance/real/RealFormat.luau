@@ -13,6 +13,8 @@ return table.freeze({
     RECORD_PREFIX = "CONFORMANCE-RECORD ",
     -- An error text longer than this is cut in a record: a log line has a size limit.
     MESSAGE_LENGTH = 400,
+    -- A note of a case longer than this is cut: it is one log line too.
+    NOTE_LENGTH = 2000,
     -- A case that has not returned by then is reported failed and left behind.
     CASE_TIMEOUT_SECONDS = 120,
     -- No measurement starts later than this into the task, which Open Cloud stops at 300 seconds.
