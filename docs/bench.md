@@ -333,7 +333,7 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | `transformErrorDoesNotWrite` | yes |
 | `refusesUnstorableValues` | yes (the real service refuses some values and changes others; the case accepts both) |
 | `storesBuffers` | yes: a buffer kept byte for byte, how JSONEncode writes buffers (level 1, the rule of the form) and the limit refusing from a JSON of 4 MiB, as run gh-46513061746-1 measured and the fakes follow; every measure in the notes of the report ([values.md](values.md)) |
-| `refusesInvalidUtf8` | yes: `utf8.len` refuses the same invalid sequences as in Lune; what `JSONEncode`, `SetAsync` and `UpdateAsync` do with each is noted ([values.md](values.md)) |
+| `refusesInvalidUtf8` | yes: as run gh-46517916898-1 measured, `utf8.len` refuses the same invalid sequences as in Lune and accepts a NUL byte, `JSONEncode` raises on them, `SetAsync` and `UpdateAsync` refuse them with error 104 and store nothing, valid strings read back the same, and `JSONEncode` writes the escapes the estimate counts ([values.md](values.md)) |
 | `updatedTimeIsServiceClock` | yes, within the tolerance of the server's own clock |
 | `updateClearsUserIdsAndMetadata` | yes |
 | `hourlyVersions` | could, but not by this route: it waits for the next UTC hour and a task lasts 300 seconds. The `versionPerWrite` measurement covers what fits |

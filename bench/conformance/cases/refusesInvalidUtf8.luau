@@ -4,10 +4,12 @@
 -- save that fails on such a string, while the other side of a trade saves, duplicates the value;
 -- the library refuses the string at the edit instead (isStorable, through checkSlice).
 --
--- Checked: utf8.len refuses every invalid sequence and accepts a NUL byte, as in Lune, so the check
--- of isStorable is the same on the engine. What the encoder and the store do is only noted, and
--- so are the JSONEncode texts of strings with characters to escape, which the size estimated with
--- no encoder assumes are standard JSON (estimateBytes).
+-- Checked, as run gh-46517916898-1 measured on the real service: utf8.len refuses every invalid
+-- sequence and accepts a NUL byte, as in Lune, so the check of isStorable is the same on the
+-- engine; JSONEncode raises on an invalid string, and SetAsync and UpdateAsync raise error 104 and
+-- store nothing; a valid string, NUL byte included, reads back the same; and JSONEncode writes the
+-- escapes of StringFormat.ESCAPES, which the size estimated with no encoder counts (estimateBytes).
+-- Every text is still noted.
 local ConformanceTypes = require("../ConformanceTypes")
 local StringFormat = require("../strings/StringFormat")
 local hexOf = require("../buffers/hexOf")
@@ -29,7 +31,7 @@ local function describe(back: unknown, given: string): string
 end
 
 local case: ConformanceTypes.Case = {
-    name = "a string that is not UTF-8 is refused by utf8.len, and noted through JSONEncode and the store",
+    name = "a string that is not UTF-8 is refused by utf8.len, JSONEncode and the store, with error 104",
     needs = {},
     slow = false,
     run = function(harness, expect)
@@ -55,6 +57,21 @@ local case: ConformanceTypes.Case = {
             local updateNote = if updated
                 then describe(store:GetAsync(key), text)
                 else `raised {firstLine(updateProblem)}`
+            if invalid then
+                expect.equal(encoded, false, `JSONEncode raises on the {name}`)
+                local function refused(call: string, ok: boolean, problem: unknown)
+                    expect.equal(ok, false, `{call} refuses the {name}`)
+                    local code = string.sub(tostring(problem), 1, #StringFormat.REFUSED_CODE)
+                    expect.equal(code, StringFormat.REFUSED_CODE, `{call} refuses the {name} with 104`)
+                end
+                refused("SetAsync", set, setProblem)
+                refused("UpdateAsync", updated, updateProblem)
+                expect.equal(store:GetAsync(key), nil, `nothing is stored for the {name}`)
+            else
+                expect.equal(encoded, true, `JSONEncode writes the {name}`)
+                expect.equal(setNote, "read back the same", `SetAsync keeps the {name}`)
+                expect.equal(updateNote, "read back the same", `UpdateAsync keeps the {name}`)
+            end
             harness.note(
                 `utf8 {name} ({hexOf(text, HEX_BYTES)}): utf8.len {length or "nil"}; JSONEncode `
                     .. (if encoded then `{hexOf(json, HEX_BYTES)}` else `raised {firstLine(json)}`)
@@ -67,12 +84,21 @@ local case: ConformanceTypes.Case = {
         for _, sample in StringFormat.VALID do
             try(sample.name, `a{sample.bytes}z`, false)
         end
-        for _, sample in StringFormat.ESCAPES do
-            local encoded, json = pcall(harness.encoding.encodeJson, sample.bytes)
+        local function escape(name: string, bytes: string, expected: string?)
+            local encoded, json = pcall(harness.encoding.encodeJson, bytes)
+            if expected ~= nil then
+                expect.equal(if encoded then json else nil, expected, `JSONEncode writes the {name}`)
+            end
             harness.note(
-                `escape {sample.name}: JSONEncode `
+                `escape {name}: JSONEncode `
                     .. (if encoded then `{#json} bytes, {hexOf(json, HEX_BYTES)}` else `raised {firstLine(json)}`)
             )
+        end
+        for _, sample in StringFormat.ESCAPES do
+            escape(sample.name, sample.bytes, sample.json)
+        end
+        for _, sample in StringFormat.NOTED_ESCAPES do
+            escape(sample.name, sample.bytes, nil)
         end
     end,
 }

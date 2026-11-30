@@ -22,15 +22,23 @@ return table.freeze({
         { name = "emoji", bytes = "\u{1F600}" },
     }),
     -- Strings whose JSONEncode text tells how it escapes, for the size estimated with no encoder
-    -- (estimateBytes counts them as standard JSON).
+    -- (estimateBytes counts them as standard JSON), with the text run gh-46517916898-1 measured:
+    -- the case checks it.
     ESCAPES = table.freeze({
-        { name = "quote", bytes = '"' },
-        { name = "backslash", bytes = "\\" },
-        { name = "slash", bytes = "/" },
-        { name = "newline", bytes = "\n" },
-        { name = "tab", bytes = "\t" },
-        { name = "control 01", bytes = "\1" },
-        { name = "delete", bytes = "\127" },
-        { name = "e acute", bytes = "\u{E9}" },
+        { name = "quote", bytes = '"', json = '"\\""' },
+        { name = "backslash", bytes = "\\", json = '"\\\\"' },
+        { name = "slash", bytes = "/", json = '"/"' },
+        { name = "newline", bytes = "\n", json = '"\\n"' },
+        { name = "tab", bytes = "\t", json = '"\\t"' },
+        { name = "control 01", bytes = "\1", json = '"\\u0001"' },
+        { name = "e acute", bytes = "\u{E9}", json = '"\u{E9}"' },
     }),
+    -- Strings whose JSONEncode text has not been reported yet: only noted.
+    NOTED_ESCAPES = table.freeze({
+        { name = "delete", bytes = "\127" },
+    }),
+    -- The start of the error SetAsync and UpdateAsync raise for a string that is not UTF-8, in run
+    -- gh-46517916898-1: "104: Cannot store string in data store. Data stores can only accept valid
+    -- UTF-8 characters." The fake raises its own text with the same code.
+    REFUSED_CODE = "104:",
 })
