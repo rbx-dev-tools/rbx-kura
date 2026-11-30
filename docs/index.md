@@ -35,7 +35,7 @@ This library starts from that list of failures rather than from an API. [Guarant
 | Requirements | written and reviewed ([Requirements](requirements.md)) |
 | Fault-injection bench | 23 scenarios with invariants on the recorded history, run against ProfileStore as a baseline ([The bench](bench.md)) |
 | Core, session mode | version 1 written: the record, the three conditional writes, the lease, the handover, slices, named operations, signals. Runs in Lune and on the bench; not yet in Roblox |
-| Modules | receipts, switches, audit, transfers and dropped items, and trades written with their specs and scenarios; wiring to the core in progress |
+| Modules | receipts, switches, audit, transfers and dropped items, and trades, written with their specs and run on the core in their scenarios |
 | Trial on real servers | not started |
 
 ---

@@ -1,7 +1,7 @@
 # Trades
 
 !!! warning "In progress"
-    The transactions module is written and proved on the bench (`src/modules/transactions`, see [the proof](../transactions.md)). It is not wired to the core yet: it waits for the plug-in interface, and asks it for three things that page lists.
+    The transactions module is written and proved on the bench, on the core of the library (`src/modules/transactions`, see [the proof](../transactions.md)). It takes its decision store from the game for now: the data store port of the core has no removal yet.
 
 For what must change in several records or not at all: a trade between two players, or between a player and a world record. The promise is T2: **a trade is all or nothing.**
 
@@ -30,7 +30,7 @@ end)
 
 The protocol is two phases with a decision written in one key, which any server can finish:
 
-1. Every step runs on memory first, as a trial that changes nothing. Any refusal ends the trade with nothing written. The slices touched are **reserved**: value does not leave them (`Busy`) until the trade is resolved, a second later.
+1. Every step runs on memory first, as a trial that changes nothing. Any refusal ends the trade with nothing written. The slices touched are **reserved**: nothing changes them, an update and an operation on them answer `Busy`, until the trade is resolved, a second later. The other slices of the record keep working.
 2. Each participant's record is written with its future state, the steps, beside the current one. An abort then has nothing to undo.
 3. One conditional write decides, `committed` or `aborted`, in a decision key. Whoever finds an undecided trade on a record it loads writes the abort first.
 4. Each record applies its steps or drops them, in one write, and remembers the outcome, so a late copy of a prepare can never apply twice.
@@ -44,4 +44,5 @@ A trade whose server died is finished by the next load of each record, and its d
 - Every participant must be a record **held by the server that runs the trade**, with its value free to leave: a trade between two players on one server, or with a world record that server holds. Value that must cross servers goes through the [inbox](transfers.md).
 - One trade at a time per profile.
 - Up to four participants.
-- A change that moves no value is not stopped on a reserved slice. If it makes a step of a committed trade refuse (an item marked as dropped in the meantime), that record keeps the trade stored and reserved, counts it, and applies it once the step is accepted again.
+- While a trade is pending, every change of a slice it reserves is refused with `Busy`, a credit included: game code that earns coins into a reserved slice must take that answer and try again a second later. A gift that arrives meanwhile waits in the inbox and is credited afterwards.
+- A `beforeSave` collector of a reserved slice is not called until the trade is resolved.

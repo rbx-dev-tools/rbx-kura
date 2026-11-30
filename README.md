@@ -1,4 +1,4 @@
-# rbx-playerdata
+Receipts and transfers run on the core in the bench ([`docs/transfers.md`](docs/transfers.md)). Trades (transactions across keys, `src/modules/transactions`) are built on the same interface and run on the core in their own scenarios ([`docs/transactions.md`](docs/transactions.md)) |# rbx-playerdata
 
 Player data for Roblox games that does not lose or duplicate what players own.
 

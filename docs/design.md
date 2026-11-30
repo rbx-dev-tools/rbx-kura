@@ -712,8 +712,9 @@ end
   shows the gap. A wall clock that jumps forward only freezes value early, which is safe. The taker
   uses the **smaller** of the two for its wait (7.5). Both are durations on one machine; no date
   crosses to another server.
-- A module can close exits for its own reason through `exitBlocked` (a pending transaction, a
-  switch, a support freeze).
+- A module can close exits for its own reason through `exitBlocked` (a switch, a support
+  freeze), and keep every change away from one slice through `changeBlocked` (a pending
+  transaction, 11.4).
 
 The idea of a holder that stops by itself before its lock expires, timed with `os.clock`, is from
 Suphi's DataStore Module (5uphi). The storage fence and the lease together are what Kleppmann's
@@ -1151,8 +1152,8 @@ declare are not touched.
 ### 11.1 The plug-in interface
 
 A module is a function `create<Module>(playerData, config)` that registers a plug-in on the host
-of the instance and returns its own API. The core calls a plug-in at six points and knows nothing
-else about it. The types are in `PlayerDataTypes.luau`, with the public types they are made of.
+of the instance and returns its own API. The core calls a plug-in at seven points and knows
+nothing else about it. The types are in `PlayerDataTypes.luau`, with the public types they are made of.
 
 ```luau
 export type Plugin = {
@@ -1169,6 +1170,9 @@ export type Plugin = {
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
     -- A reason to refuse value exits, for the whole record or for one slice.
     exitBlocked: ((session: Session, slice: string?) -> string?)?,
+    -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
+    -- Asked by every update, every operation and every `beforeSave` collector.
+    changeBlocked: ((session: Session, slice: string) -> string?)?,
     -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
     allow: ((session: Session, channel: string) -> string?)?,
     -- Before the releases of a shutdown. May yield, a few seconds at most.
@@ -1176,8 +1180,15 @@ export type Plugin = {
 }
 
 -- The write 2 a zone is merged into. `memory` holds the zones of the session as they were when
--- the snapshot was taken: a merge reads these, never the live memory.
-export type SaveContext = { session: Session, revision: number, releases: boolean, memory: { [string]: unknown } }
+-- the snapshot was taken: a merge reads these, never the live memory. `written` is for
+-- `afterSave`: whether the call that answered wrote the record.
+export type SaveContext = {
+    session: Session,
+    revision: number,
+    releases: boolean,
+    memory: { [string]: unknown },
+    written: boolean,
+}
 ```
 
 **Zones in memory.** A session keeps, beside its slices, the zones of `meta` by name. They start
@@ -1206,6 +1217,19 @@ the zones its last transform saw in the key (none when no transform spoke) and w
 save, and only then is the end announced: a module finds the session no longer held in both
 calls, and hears of the write before the end.
 
+A save answers `Saved` in two rows of write 2 where the call wrote nothing: the key already held
+this revision, or a release of this session (6.2). The zones seen are then all the key holds, and
+the snapshot of this call was merged into nothing. `SaveContext.written` tells the two apart, so
+a module never takes what its snapshot asked for as stored on the word of such a save.
+
+**Reserved slices.** A plug-in that answers a reason to `changeBlocked` for a slice keeps every
+change away from it: `update` refuses without calling its edit, an operation is refused whatever
+it moves, through `apply`, `applyAll`, `host.apply` and `host.steps` alike, and the `beforeSave`
+collectors of the slice are not called for that save, so what they hold stays with them for the
+next one (a reservation that lasts until the save that releases costs that slice what its
+collectors still held). `exitBlocked` only closes value exits; a reservation is for a module that
+stored a future state built on the slice as it is, and must find it unchanged (11.4).
+
 **The host.** What a module reaches the core through, `playerData.host`:
 
 | Member | What it is |
@@ -1216,6 +1240,8 @@ calls, and hears of the write before the end.
 | `isHeld(session)` | Whether that very session still holds its record: from `resolveOnLoad` to its end. |
 | `zone`, `setZone` | The zones of a session in memory. |
 | `apply(session, operation, args, counterpart)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
+| `steps(session, steps, mode, counterpart)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose exit a prepare decided and a write made durable; the lease of the core is asked in both modes. Never raises, as `apply`. |
+| `supports(hook)` | Whether this core calls the member of `Plugin` of that name. A module that cannot keep its guarantees without a hook asks before it registers. |
 | `exitsOpen(session)` | The lease check of 7.3, with the plug-ins' `exitBlocked`. |
 | `ended(listener)` | A session that was acquired ended, however it ended. |
 | `save(session)` | `saveAsync` by handle: the outcome of a save whose snapshot is taken after the call. |
