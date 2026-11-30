@@ -119,11 +119,17 @@ Measured in Lune 0.10.4 by the coordinator: `utf8.len` returns nil for a lone co
 truncated sequence, overlong forms, encoded surrogates (`ED A0 80`, `ED BF BF`), code points above
 U+10FFFF, 5-byte forms and the byte `FF`, and accepts a NUL byte inside a string; Lune's JSON
 encoder refuses exactly the same set. So the check is as strict as a validator by table 3-7 of the
-Unicode standard (kikito's `utf8_validator`), and much faster. The conformance case
-`refusesInvalidUtf8` checks the same set against `utf8.len` on the real engine, and notes what
-`JSONEncode`, `SetAsync` and `UpdateAsync` do with each string there (raise, refuse, or store it
-altered), with the `JSONEncode` text of characters to escape. On the fake, each is refused with
-`104: Cannot store this value in a data store`. The real figures come with the next run.
+Unicode standard (kikito's `utf8_validator`), and much faster.
+
+Measured on the real service by run gh-46517916898-1 (requirements, section 0): the engine's
+`utf8.len` refuses the same set; `JSONEncode` raises `Can't convert to JSON` on each; `SetAsync`
+and `UpdateAsync` raise `104: Cannot store string in data store. Data stores can only accept valid
+UTF-8 characters.` and store nothing, so no string is ever kept altered. A NUL byte is valid
+(written `\u0000`, read back the same), and an e acute and an emoji are written raw. The escapes
+are standard JSON: a quote, a backslash, a newline and a tab take two bytes, the byte `01` six
+(`\u0001`), and a slash is not escaped; `estimateBytes` counts exactly these. The conformance case
+`refusesInvalidUtf8` now checks all of it at every run, on the fake (which refuses with its own
+text under the same code 104) and on the real service.
 
 ### The conformance case, and how to read its notes
 

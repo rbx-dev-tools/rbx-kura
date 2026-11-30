@@ -84,8 +84,10 @@ src/
     isFiniteNumber.luau             not NaN and not infinite
     exhaustiveMatch.luau            the last branch of a match over a union, typed never
     deepCopy.luau                   a copy that shares no table and no buffer
-    LibraryFormat.luau              how JSONEncode writes a buffer in base64 or compressed
+    LibraryFormat.luau              how JSONEncode writes a buffer in base64 or compressed, and
+                                    the numbers %.17g writes shorter than the encoder
     elapsedSince.luau               the two-clock duration of section 7.3
+    traceProblem.luau               the handler of xpcall: the error and the stack where it was raised
 
   core/
     services/
