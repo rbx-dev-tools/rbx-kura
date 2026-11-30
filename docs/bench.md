@@ -213,6 +213,14 @@ Adapters today:
 Our own library will be a third adapter, and the place where the interface grows named
 operations.
 
+**Pending that adapter**, the receipt scenarios (`receiptReplay`, `receiptGrantImpossible`,
+`shutdownDuringPurchase`) run against the two adapters above only: `processReceipt` of the third
+one will be `receipts.process` of `src/modules/receipts`. Until then the module is held to the
+same two rules, T5 and E2, by seeded stories in its specs (`runReceiptStory`): two servers over
+one store, answers the platform misses, saves that fail or land and raise, changes of server
+with and without a last save, and shutdowns. They prove the module against a stand-in for the
+core, not the core.
+
 ## The test game
 
 `bench/game`. On each server, a player with a live session acts every one to three seconds:

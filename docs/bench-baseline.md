@@ -198,6 +198,15 @@ nothing that is not (takeover of a live holder that cannot write, the long outag
 - The first version of the fake let a caller's later changes reach a value already sent, which
   showed as false E1 breaches. The fake now copies at the call, with a spec, and E1 is clean.
 
+## Added since: `shutdownDuringPurchase`
+
+The scenario was added after the tables above, so it is not in them. Run alone on the current
+fake (seeds 1 to 40, both configurations): no violation, no data lost, 480 loads and none failed,
+no shutdown killed at 30 s, the slowest shutdown 4.1 s (300 s) and 3.7 s (60 s). T5 and E2 hold:
+every purchase cut by the shutdown was answered `NotProcessedYet` or was in the key, and its replay
+on the next server granted it once. As everywhere, no release was reported saved (253 of 253 and
+229 of 229).
+
 ## The naive adapter, for contrast
 
 The same sweep on the deliberately broken module (`--adapter naive`: `GetAsync`, `SetAsync` every
