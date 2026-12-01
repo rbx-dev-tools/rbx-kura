@@ -49,7 +49,9 @@ return function(spec: SpecTypes.Spec)
         expect.equal(refused.reason, "Refused")
         expect.equal(refused.detail, 25)
         expect.equal(host.apply(session, "Coins.unknown", 1, nil).reason, "UnknownOperation")
-        expect.equal(host.apply(session, "Coins.earn", "not a number", nil).reason, "Raised")
+        local raised = host.apply(session, "Coins.earn", "not a number", nil)
+        expect.equal(raised.reason, "Raised")
+        expect.truthy(string.find(tostring(raised.detail), "runOperation", 1, true), "with the stack of the error")
         expect.equal(game.balance(USER), 25)
         expect.equal(#events, 2, "a refused operation tells nobody")
     end)
@@ -85,6 +87,29 @@ return function(spec: SpecTypes.Spec)
         expect.equal(host.allow(session, "gifts"), "Closed")
         expect.equal(host.allow(session, "shop"), nil)
     end)
+
+    spec.test(
+        "a plug-in that throws when asked closes the exits, and its error is reported with its stack",
+        function(expect)
+            local world = createMemoryWorld()
+            local game = createCoinsGame(world, "a")
+            local function broken(): string?
+                error("boom", 0)
+            end
+            game.playerData.host.register({
+                name = "spec-broken",
+                zones = {},
+                exitBlocked = function(_: Session, _: string?): string?
+                    return broken()
+                end,
+            })
+            game.playerData.loadAsync(USER)
+            expect.equal(game.playerData.exitsOpen(USER), false, "the doubt goes to the safe side")
+            local failure = world.failures[1] or ""
+            expect.equal(string.find(failure, 'exitBlocked of the plug-in "spec-broken": boom\n', 1, true), 1)
+            expect.truthy(string.find(failure, "function broken", 1, true), "the function that raised is in the stack")
+        end
+    )
 
     spec.test("the handle of a session that ended reaches nothing, whoever holds the record now", function(expect)
         local world = createMemoryWorld()

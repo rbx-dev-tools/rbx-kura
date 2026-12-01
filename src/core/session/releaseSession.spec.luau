@@ -42,6 +42,8 @@ local function stage(): Stage
     })
     local empty: Notes = { text = "" }
     local notes = playerData.slice({ key = "notes", default = empty })
+    -- A slice no collector feeds.
+    playerData.slice({ key = "unfed", default = empty })
     local collected = { coins = 0, notes = 0 }
     local held = 7
     playerData.beforeSave(game.coins, function(_: PlayerDataTypes.Id, data: Coins): Coins?
