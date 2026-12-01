@@ -49,13 +49,19 @@ local function createBudget(services: ServiceTypes.Services, reserve: number): B
 
     -- How long until enough writes left the window for one more to fit under `limit`.
     local function untilUnder(limit: number): number
+        -- Pruned first, then listed: the clock moved since the caller's reading, and a second that
+        -- left the window in between must not be listed after `used` dropped it (E3: the thread
+        -- of a periodic save that raised here would leave the session without renewals).
+        local left = used()
         local now = clocks.clock()
+        if left + 1 <= limit then
+            return 0
+        end
         local seconds: { number } = {}
         for second in sent do
             table.insert(seconds, second)
         end
         table.sort(seconds)
-        local left = used()
         for _, second in seconds do
             left -= sent[second]
             if left + 1 <= limit then
