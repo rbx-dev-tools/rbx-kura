@@ -60,26 +60,6 @@ return function(spec: SpecTypes.Spec)
         end, "uniques declared after the first load")
     end)
 
-    spec.test("a total declared after a record migration that measures none is refused", function(expect)
-        local game = createCoinsGame(createMemoryWorld(), "job-a")
-        local none: Bag = { items = {} }
-        local bag = game.playerData.slice({ key = "bag", default = none })
-        game.playerData.recordMigration({
-            name = "renameBag",
-            reads = { "oldBag" },
-            writes = { "bag" },
-            up = function(slices: { [string]: unknown }): { [string]: unknown }
-                return { bag = slices.oldBag }
-            end,
-        })
-        local message = expect.fails(function()
-            bag.total("items", function(_)
-                return 0
-            end)
-        end, "the migration would move value uncounted")
-        expect.truthy(string.find(message, 'after the record migration "renameBag"', 1, true), message)
-    end)
-
     spec.test("a definition that still holds totals or uniques is refused", function(expect)
         local game = createCoinsGame(createMemoryWorld(), "job-a")
         local none: Bag = { items = {} }

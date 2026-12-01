@@ -123,9 +123,9 @@ The last column starts with the advice of `adviceFor` above:
 |---|---|---|
 | `Cancelled` | The load was given up: its caller cancelled it (the player left), or a newer load of the record replaced it. | Ignore. |
 | `Timeout` | The record was not obtained within 90 seconds: the data stores fail, or Studio has no access to them. | Tell the player to rejoin; `bindPlayers` does, with `loadFailed`. |
-| `Corrupt` | The record, or a slice of it, cannot be read: a stored form a data store refuses, one that does not decode, or one its validator refuses. The warning names the slice. | Operator: nothing was reset. |
-| `NewerData` | The record lists a migration this build does not know: a newer build wrote it. | Tell the player to rejoin, to land on an up-to-date server. |
-| `MigrationFailed` | A migration raised, produced a value its validator refuses, or changed a total it did not declare. | Operator: correct the migration; nothing was written. |
+| `Corrupt` | The record, or a slice of it, cannot be read: a record of an older format, a stored form a data store refuses, one that does not decode, or one its validator refuses. The warning names the slice. | Operator: nothing was reset. |
+| `NewerData` | The record holds a slice at a codec version or a migration version above the lists this build declares: a newer build wrote it. | Tell the player to rejoin, to land on an up-to-date server. |
+| `MigrationFailed` | A migration step raised, or produced a value its validator (or the slice's) refuses. The warning names the slice and the step. | Operator: correct the migration; nothing was written. |
 | `Erased` | The record was erased. | Tell the player. |
 | `Unresolved` | A module could not settle what the record held (a trade whose decision cannot be read). A trade whose outcome is not known yet answers it too. | Retry later. For a trade, ask `transactions.outcome`; never undo it yourself. |
 | `OtherMode` | An `unlocked` instance met a record of the session mode. | Fix: give each instance its own `game` prefix. |

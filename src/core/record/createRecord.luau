@@ -9,7 +9,6 @@ local function createRecord(sessionId: string, written: RecordTypes.Written): Re
         data = {},
         meta = {
             owner = { sessionId = sessionId, epoch = 1, renewCount = 0 },
-            migrations = {},
             written = written,
         },
         zones = {},

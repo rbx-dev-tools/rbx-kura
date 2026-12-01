@@ -24,7 +24,6 @@ local createBudget = require("../budget/createBudget")
 local createHost = require("./createHost")
 local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
-local declareRecordMigration = require("../slices/declareRecordMigration")
 local declareSlice = require("../slices/declareSlice")
 local forcedSaveRefused = require("../session/forcedSaveRefused")
 local loadSession = require("../session/loadSession")
@@ -168,10 +167,6 @@ local function createPlayerData(
         return createSliceHandle(context, entry, definition.default, writesOf)
     end
 
-    local function recordMigration(definition: PlayerDataTypes.RecordMigration)
-        declareRecordMigration(context.slices, definition)
-    end
-
     local function read<T>(id: Id, handle: Slice<T>): T?
         local session = context.held[id]
         if session == nil then
@@ -242,7 +237,6 @@ local function createPlayerData(
 
     return {
         slice = slice,
-        recordMigration = recordMigration,
         read = read,
         apply = apply,
         step = step,

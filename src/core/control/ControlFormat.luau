@@ -49,6 +49,8 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
     -- Refuses a buffer in the stored value of a slice (docs/values.md): for a slice whose stored
     -- JSON must stay readable by tools that do not decode buffers.
     refuseBuffers = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "asSet" },
+    -- How new codec entries and migration steps reach the stored data (S3, design 30.5).
+    rollout = { scopes = { "instance" }, kind = "rollout", default = "atOnce", development = "asSet" },
     -- The share of the request budgets left to the game's own requests (E3, design 23.4): the
     -- library keeps its writes within the rest, and stretches its renewals when that is short.
     budgetReserve = {
@@ -150,6 +152,11 @@ local ROWS: { ControlTypes.Row } = {
         options = { "validateEveryWrite" },
     },
     { row = "Debug events of the log (X7)", kind = "options", options = { "debug" } },
+    {
+        row = "How new codec entries and migration steps reach the stored data, `rollout` (S3, version 9)",
+        kind = "options",
+        options = { "rollout" },
+    },
 }
 table.freeze(ROWS)
 

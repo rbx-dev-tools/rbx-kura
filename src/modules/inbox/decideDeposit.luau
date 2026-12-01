@@ -35,7 +35,7 @@ local function decideDeposit(
         local created: RecordTypes.Record = {
             format = RecordFormat.FORMAT,
             data = {},
-            meta = { owner = { epoch = 0, renewCount = 0 }, migrations = {}, written = written },
+            meta = { owner = { epoch = 0, renewCount = 0 }, written = written },
             zones = { [InboxFormat.ZONE_INBOX] = { [key] = entry } },
         }
         return "Added", created
@@ -80,7 +80,8 @@ local function decideDeposit(
             owner = meta.owner,
             lastSession = meta.lastSession,
             release = meta.release,
-            migrations = meta.migrations,
+            versions = meta.versions,
+            codecs = meta.codecs,
             written = written,
             erased = nil,
         },
