@@ -12,6 +12,10 @@ local function verdict(config: string, answer: string): number
     fs.writeDir(DIR)
     local java = `{DIR}/java`
     fs.writeFile(java, `#!/bin/sh\nprintf '%s\\n' "{answer}"\n`)
+    if process.os ~= "windows" then
+        -- A file Lune writes is not executable, and `tlc.sh` runs JAVA as a command.
+        process.exec("chmod", { "+x", java })
+    end
     local result = process.exec("sh", { "spec/tlc.sh", config }, {
         env = {
             TLA2TOOLS = "tla2tools.jar",
