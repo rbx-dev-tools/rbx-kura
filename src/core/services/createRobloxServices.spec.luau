@@ -37,6 +37,7 @@ local function createEngine(jobId: string, isStudio: boolean)
     local kicked: { string } = {}
     local closers: { () -> () } = {}
     local added, removing = createEvent(), createEvent()
+    local teleportFailed, restartScheduled = createEvent(), createEvent()
     local present: { any } = {}
     local store = {
         UpdateAsync = function(_: unknown, key: string, transform: (unknown, unknown) -> unknown): (unknown, unknown)
@@ -78,6 +79,7 @@ local function createEngine(jobId: string, isStudio: boolean)
                 return nil
             end,
         },
+        TeleportService = { TeleportInitFailed = teleportFailed.event },
         RunService = {
             IsStudio = function(_: unknown): boolean
                 return isStudio
@@ -96,6 +98,7 @@ local function createEngine(jobId: string, isStudio: boolean)
         JobId = jobId,
         PlaceId = 1234567890,
         PlaceVersion = 318,
+        ServerRestartScheduled = restartScheduled.event,
         GetService = function(_: unknown, name: string)
             return services[name]
         end,
@@ -163,6 +166,8 @@ local function createEngine(jobId: string, isStudio: boolean)
         player = player,
         added = added.fire,
         removing = removing.fire,
+        teleportFailed = teleportFailed.fire,
+        restartScheduled = restartScheduled.fire,
     }
 end
 
@@ -293,5 +298,33 @@ return function(spec: SpecTypes.Spec)
 
         players.kick(1234567890, "moved")
         expect.equal(fake.kicked, { "1234567890 moved" })
+    end)
+
+    spec.test("a teleport that did not start and an announced restart reach their listeners", function(expect)
+        local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
+        local services = createRobloxServices(fake.engine)
+        local players, restartScheduled = services.players, services.server.restartScheduled
+        local listen = if players ~= nil then players.teleportFailed else nil
+        if listen == nil or restartScheduled == nil then
+            error("the engine port lacks an event")
+        end
+        local failed: { number } = {}
+        local stop = listen(function(userId: number)
+            table.insert(failed, userId)
+        end)
+        -- TeleportInitFailed(player, teleportResult, errorMessage, placeId, teleportOptions).
+        fake.teleportFailed(fake.player(1234567890), "Flooded", "too many requests", 1234567890, nil)
+        expect.equal(failed, { 1234567890 }, "the user id of the player who stays")
+        stop()
+        fake.teleportFailed(fake.player(1234567890), "Flooded", "too many requests", 1234567890, nil)
+        expect.equal(#failed, 1, "nothing after the listener stopped")
+
+        local announced: { number } = {}
+        restartScheduled(function(restartAt: number)
+            table.insert(announced, restartAt)
+        end)
+        -- ServerRestartScheduled(restartTime: DateTime, source, attributes).
+        fake.restartScheduled({ UnixTimestamp = 1800000600 }, "DeveloperUpdate", {})
+        expect.equal(announced, { 1800000600 }, "the earliest time of the restart, in Unix seconds")
     end)
 end

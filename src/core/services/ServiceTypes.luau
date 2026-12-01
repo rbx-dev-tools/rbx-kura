@@ -52,6 +52,10 @@ export type Server = {
     -- are forced on there, as in Studio (requirement C4). Absent on a real server.
     testWorld: boolean?,
     bindToClose: (callback: () -> ()) -> (),
+    -- `game.ServerRestartScheduled` (requirement E8): calls `announced` each time a restart of this
+    -- server is announced, with the earliest time it may happen, in seconds since the Unix epoch
+    -- (the `UnixTimestamp` of the event's DateTime). Absent where no restart is ever announced.
+    restartScheduled: ((announced: (restartAt: number) -> ()) -> ())?,
 }
 
 -- Only bindPlayers uses it. Nothing in the core is keyed by a Player.
@@ -60,6 +64,10 @@ export type PlayersPort = {
     -- that visit ends. Returns the function that stops observing.
     observe: (joined: (userId: number, left: (onLeft: () -> ()) -> ()) -> ()) -> () -> (),
     kick: (userId: number, message: string) -> (),
+    -- `TeleportService.TeleportInitFailed` (requirement E9): calls `failed` with the user id of a
+    -- player whose teleport did not start, so they never left. Returns the function that stops
+    -- listening. Absent on a server that teleports nobody.
+    teleportFailed: ((failed: (userId: number) -> ()) -> () -> ())?,
 }
 
 -- How much a log event matters (requirement X7). `debug` is off unless the game switches it on.

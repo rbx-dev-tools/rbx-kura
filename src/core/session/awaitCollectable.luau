@@ -7,9 +7,14 @@
 -- The session is releasing meanwhile: value cannot move and nothing changes its data, so the
 -- wait lets nothing out. Whatever is still reserved at the end is skipped by the collection, and
 -- collected by a later try of the release if there is one (`saveSession`).
+--
+-- A teleport waits the same way before its one write (`teleportSession`), and has no later try:
+-- the answer says whether every such slice is free now, and a teleport is cancelled when it is
+-- not. The wait ends as soon as the session leaves the state it was found in.
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local changeRefusal = require("./changeRefusal")
+local stateOf = require("./stateOf")
 
 -- Whether the collection of a save would have to skip a slice now.
 local function wouldSkip(context: SessionTypes.Context, session: SessionTypes.Session): boolean
@@ -22,15 +27,16 @@ local function wouldSkip(context: SessionTypes.Context, session: SessionTypes.Se
     return false
 end
 
-local function awaitCollectable(context: SessionTypes.Context, session: SessionTypes.Session, left: () -> number)
+local function awaitCollectable(
+    context: SessionTypes.Context,
+    session: SessionTypes.Session,
+    left: () -> number
+): boolean
     local services = context.services
+    local entered = session.state
     local waited = 0
-    while
-        session.state ~= "Ended"
-        and waited < SessionFormat.RESERVED_RELEASE_SECONDS
-        and left() > 0
-        and wouldSkip(context, session)
-    do
+    local free = not wouldSkip(context, session)
+    while not free and stateOf(session) == entered and waited < SessionFormat.RESERVED_RELEASE_SECONDS and left() > 0 do
         if waited == 0 then
             services.report.count("release.heldForReserved", 1)
         end
@@ -38,7 +44,9 @@ local function awaitCollectable(context: SessionTypes.Context, session: SessionT
         -- reached whatever the scheduler says.
         local slept = services.tasks.wait(SessionFormat.RESERVED_RELEASE_POLL_SECONDS)
         waited += math.max(slept, SessionFormat.RESERVED_RELEASE_POLL_SECONDS)
+        free = not wouldSkip(context, session)
     end
+    return free
 end
 
 return awaitCollectable

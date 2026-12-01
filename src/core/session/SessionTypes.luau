@@ -18,16 +18,7 @@ export type SaveOutcome = PlayerDataTypes.SaveOutcome
 -- its own, both read-only with value unable to move, as "Releasing" is: "Teleporting" while its one
 -- write that saves and releases is asked for or in flight, and "Resolving" once that write
 -- answered `Unknown`, until a later write tells whether the release landed.
-export type State =
-    "Loading"
-    | "Held"
-    | "Teleporting"
-    | "Resolving"
-    | "Releasing"
-    | "Ended"
-    | "Held"
-    | "Releasing"
-    | "Ended"
+export type State = "Loading" | "Held" | "Teleporting" | "Resolving" | "Releasing" | "Ended"
 
 -- A holder as a taker observed it. Liveness is the counter, never a date.
 export type Holder = { sessionId: string, epoch: number, renewCount: number }
@@ -189,6 +180,8 @@ export type Context = {
     closeStart: LibraryTypes.Stamp?,
     -- Whether the average size of the records held was reported (E7): once per instance.
     averageWarned: boolean,
+    -- Cancels the early close an announced restart armed (E8), while it waits for its time.
+    cancelRestart: (() -> ())?,
     -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).
     mode: ControlTypes.Mode,
     environment: ControlTypes.Environment,

@@ -6,6 +6,7 @@
 -- A player who left meanwhile (`cancelled`) has nothing to load. A load that fails for any other
 -- reason leaves a player in this server with no session: it is announced as `sessionLost`, which
 -- is what that player is to the game, and counted.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
 local loadSession = require("./loadSession")
 
@@ -13,11 +14,11 @@ local function reloadSession(
     context: SessionTypes.Context,
     id: SessionTypes.Id,
     cancelled: (() -> boolean)?
-): (boolean, string?)
+): (boolean, PlayerDataTypes.Reason?)
     if cancelled ~= nil and cancelled() then
         return false, "Cancelled"
     end
-    local session, reason = loadSession(context, id, cancelled, "ask")
+    local session, reason: PlayerDataTypes.Reason? = loadSession(context, id, cancelled, "ask")
     if session ~= nil then
         return true, nil
     end

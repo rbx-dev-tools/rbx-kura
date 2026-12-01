@@ -270,7 +270,8 @@ export type PlayerData = {
     -- not happen the reason is a `TeleportRefusal`, and the player keeps a session here: the same
     -- one, or the record loaded again (`loaded` fires, `sessionOf` gives the new session).
     -- `cancelled` says that the player left meanwhile: nothing is loaded again for a player who
-    -- is gone. On `TeleportInitFailed` for a player this call sent, call `loadAsync` again.
+    -- is gone. On `TeleportInitFailed` for a player this call sent, `bindPlayers` loads the record
+    -- again; a game that binds its players itself calls `loadAsync` there.
     teleportAsync: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> Result<nil>,
     -- The session this server holds for an id, nil when it holds none.
     sessionOf: (id: Id) -> Session?,

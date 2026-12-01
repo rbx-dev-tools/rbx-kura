@@ -12,6 +12,7 @@ local checkPlayersServed = require("./checkPlayersServed")
 local checkReceipts = require("./checkReceipts")
 local checkRefusedLoads = require("./checkRefusedLoads")
 local checkRenewalBudget = require("./checkRenewalBudget")
+local checkRestart = require("./checkRestart")
 local checkSavedOnKey = require("./checkSavedOnKey")
 local checkSchema = require("./checkSchema")
 local checkShutdown = require("./checkShutdown")
@@ -51,6 +52,7 @@ local CHECKS: { InvariantTypes.Check } = {
     checkRenewalBudget,
     checkBudgetReserve,
     checkTeleports,
+    checkRestart,
     measureDataLost,
     checkLossless,
     measureErroredWrites,

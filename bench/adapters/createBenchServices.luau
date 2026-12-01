@@ -81,6 +81,7 @@ local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Serv
                 -- The globals of a simulated server are `any`: this is its `game:BindToClose`.
                 server.globals.game:BindToClose(callback)
             end,
+            restartScheduled = server.restartScheduled,
         },
         random = {
             next = function(): number

@@ -20,6 +20,8 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
     local players: { [number]: boolean } = {}
     local playerCount = 0
     local closers: { () -> () } = {}
+    local restartListeners: { (restartAt: number) -> () } = {}
+    local restartAnnounced = false
     local log: { string } = {}
     local stores: { [string]: DataStoreTypes.DataStore } = {}
 
@@ -173,6 +175,20 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
             end
         end,
         shutdown = shutdown,
+        announceRestart = function(seconds: number)
+            restartAnnounced = true
+            history.record({ kind = "restartAnnounced", server = name, amount = seconds })
+            local restartAt = SimFormat.EPOCH_SECONDS + scheduler.now() + seconds
+            for _, announced in restartListeners do
+                scheduler.spawn(name, announced, restartAt)
+            end
+        end,
+        restartScheduled = function(announced: (restartAt: number) -> ())
+            table.insert(restartListeners, announced)
+        end,
+        restartAnnounced = function(): boolean
+            return restartAnnounced
+        end,
     }
 end
 

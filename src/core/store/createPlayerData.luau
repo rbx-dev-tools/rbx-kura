@@ -33,6 +33,7 @@ local observe = require("./observe")
 local readEnvironment = require("../control/readEnvironment")
 local resolveContext = require("../naming/resolveContext")
 local resolveOptions = require("../control/resolveOptions")
+local restartSessions = require("../session/restartSessions")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
 
@@ -77,6 +78,7 @@ local function createPlayerData(
         closing = false,
         closeStart = nil,
         averageWarned = false,
+        cancelRestart = nil,
         mode = settings.mode,
         environment = environment,
         settings = settings,
@@ -103,6 +105,12 @@ local function createPlayerData(
     services.server.bindToClose(function()
         closeSessions(context)
     end)
+    local restartScheduled = services.server.restartScheduled
+    if restartScheduled ~= nil then
+        restartScheduled(function(restartAt: number)
+            restartSessions(context, restartAt)
+        end)
+    end
 
     local function keyOf(handle: { key: string }): string
         if context.slices.slices[handle.key] == nil then

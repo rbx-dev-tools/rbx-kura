@@ -99,6 +99,10 @@ local function createGame(
         end
     end
 
+    -- The Player objects that left before their visit had a slot: their arrival still waits for
+    -- an earlier visit of the same player to be over.
+    local leftEarly: { [string]: boolean } = {}
+
     local function join(userId: number, instance: string)
         context.record(userId, { kind = "join", id = instance })
         server.playerJoined(userId)
@@ -106,6 +110,11 @@ local function createGame(
         -- whatever Player object it belonged to.
         while context.library == nil or slots[userId] ~= nil do
             server.sleep(SimFormat.FRAME_SECONDS)
+        end
+        if leftEarly[instance] then
+            -- That Player object is gone already: nothing is loaded for it.
+            leftEarly[instance] = nil
+            return
         end
         local library = context.library
         if library == nil then
@@ -185,8 +194,11 @@ local function createGame(
 
     local function leave(userId: number, instance: string)
         local slot = slots[userId]
-        -- A Player object of an earlier visit: that visit is already over.
-        if slot == nil or slot.instance ~= instance or slot.left then
+        if slot == nil or slot.instance ~= instance then
+            -- A visit that has no slot yet: its arrival is told when its turn comes.
+            leftEarly[instance] = true
+            return
+        elseif slot.left then
             return
         end
         slot.left = true

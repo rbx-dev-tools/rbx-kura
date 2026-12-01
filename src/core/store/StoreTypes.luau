@@ -53,4 +53,12 @@ export type Edited = {
     lowered: string?,
 }
 
+-- What `bindPlayers` tells a player it sends away.
+export type PlayerMessages = {
+    -- Shown to a player whose data could not be loaded.
+    loadFailed: string,
+    -- Shown to a player whose session was taken by another server.
+    sessionLost: string,
+}
+
 return nil

@@ -8,7 +8,7 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 |---|---|
 | `createPlayerData(services, config)` | Builds an instance: the registry of slices and operations, the sessions of this server, the plug-ins. A game makes one. |
 | `createRobloxServices(engine, options?)` | The services over the real engine. The game passes `{ game, task, Instance, warn }`; the library names no Roblox global, so the same code runs in Lune. |
-| `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. |
+| `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. It also loads the record again on `TeleportInitFailed`, and releases a record the library loaded again for a player who left meanwhile. |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
 | `perItem(items, count)` | The measure of a total summed over the items of a list, for `slice.total`: each frozen item keeps what it adds, so an operation counts only the items it made. |
 | `exhaustiveMatch(reason)` | Ends a match on `result.reason`: a reason the match does not handle is an error of the analysis, under both solvers. |
@@ -66,7 +66,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `canMoveValue(id)` | no | Whether value can move out of the record now: a state of this server's ownership (lease confirmed, last save `Saved`, not closing, no plug-in blocking), not a permission. Gameplay gains never need it. |
 | `saveAsync(id)` | yes | Saves now, and answers the outcome. |
 | `loadAsync(id, cancelled?, mode?)` | yes | Loads a record and answers its session. `mode` is `"ask"` (the default: a holder is asked for the record) or `"quiet"`, the load of a tool: nothing is asked of a holder, the record is taken only when nobody holds it or its holder stayed still for a whole lease, and a holder that lives answers `Held`. |
-| `teleportAsync(id, send, cancelled?)` | yes | Saves and releases the record in one write, then calls `send`, the game's call to `TeleportService`, only when that write is `Saved`. When the teleport does not happen the reason says why (`SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`) and the player keeps a session here, the same one or the record loaded again. |
+| `teleportAsync(id, send, cancelled?)` | yes | Saves and releases the record in one write, then calls `send`, the game's call to `TeleportService`, only when that write is `Saved`. When the teleport does not happen the reason says why (`Releasing`, `Busy`, `SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`) and the player keeps a session here, the same one or the record loaded again. |
 | `sessionOf(id)` | no | The session this server holds for an id, or `nil`. |
 | `releaseAsync(session)` | yes | Saves and releases a session. |
 | `observe(bind)` | no | Calls `bind` for every held session, now and later; what it returns runs when the session ends. |
@@ -95,11 +95,11 @@ Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, 
 | Reason | When |
 |---|---|
 | `NotLoaded` | No session of this server holds the record. |
-| `Releasing` | The session is being released, or a teleport of it is under way. |
-| `Closing` | The server is shutting down. |
+| `Releasing` | The session is being released, or a teleport of it is under way. From a teleport: a release was asked for meanwhile (the player left), and the player was not sent. |
+| `Closing` | The server is shutting down, or released its records ahead of an announced restart. |
 | `Refused` | The edit or the operation returned `nil`; `detail` is its result. |
 | `NotConfirmed` | Value would move, and this server's ownership is not confirmed ([When value can move](../concepts/moving-value.md)). |
-| `Busy` | A transaction reserves the slice: nothing changes it until the transaction is decided. Try again. |
+| `Busy` | A transaction reserves the slice: nothing changes it until the transaction is decided. Try again. From a teleport: a reserved slice still had something to collect after a few seconds, so nothing was written and the session goes on. |
 | `Closed` | A switch or a plug-in blocks moves of value or the channel. |
 | `Limited` | A rate limit (the `rateLimit` plug-in, or an `allow` hook of the game). |
 | `Invalid` | The new value does not pass the validator of the slice, or is not one a data store accepts. |
