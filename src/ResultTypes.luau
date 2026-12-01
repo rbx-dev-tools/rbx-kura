@@ -19,7 +19,7 @@ export type Reason =
     | "Limited" -- a rate limit (E6)
     | "Invalid" -- the value is not one the slice or the store accepts
     | "TooLarge" -- the value passes its size limit (E7)
-    | "Duplicate" -- the `once` id was applied already
+    | "Duplicate" -- the `once` id was applied already, or the record holds the marker (A26)
     | "SeveralRecords" -- the steps of `applyAll` name more than one record
     | "Raised" -- game code raised; `detail` is the `Failure` with its traceback
     | "Yielded" -- game code yielded where it must not (A12)

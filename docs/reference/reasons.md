@@ -116,7 +116,7 @@ The last column starts with the advice of `adviceFor` above:
 | `Limited` | A rate limit: the `rateLimit` plug-in, or an `allow` hook of yours. From `viewAsync`: the read budget the loads need, the views' reads a minute, or a throttle code a few seconds ago; nothing was sent. | Tell the player to slow down. |
 | `Invalid` | The new value does not pass the validator of the slice, or a data store would not take it. A transfer or a drop with arguments that cannot be stored, a trade with no participant or more than four, and a player text that is not UTF-8 answer it too. | Fix the operation; for a player's text, tell the player. |
 | `TooLarge` | The slice would pass its `maxBytes`, or a player's text its `maxLength`. | Fix: raise the limit or keep less. For a text, tell the player to shorten it. |
-| `Duplicate` | No call of version 0.1.0 answers it: it is kept for an id applied twice. An `allow` hook of yours may use it. | Ignore: it is done already. |
+| `Duplicate` | An operation that declares a `marker` was applied to a record that holds that marker already (`detail` is its name), or a step of `applyAll` repeats one (A26). An `allow` hook of yours may use it too. | Ignore: it is done already. Tell the player it was claimed. |
 | `SeveralRecords` | The steps of `applyAll` name more than one player. | Fix: move value between players with [transfers](../modules/transfers.md) or [trades](../modules/trades.md). |
 | `Raised` | Game code raised. `detail` holds `kind`, `message` and `traceback`. | Fix the function the traceback names. |
 | `Yielded` | Game code yielded where it must not. `detail` names the function by its stack. | Fix: wait before the call, not inside it. |

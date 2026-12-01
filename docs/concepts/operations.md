@@ -38,6 +38,34 @@ local result = playerData.apply(userId, claimDaily) -- `apply(userId, claimDaily
 It is an operation in every other way: the same `once`, `category` and `writes`, the same `step(userId, claimDaily)` in `applyAll`, and the same events. An `operation` whose `run` ignores its arguments still works, but the old type solver then does not know its arguments are nil and asks for one at the call.
 
 
+## Once per record
+
+A starter pack, a code, the gains of the first visit: a record gets them once, ever. Give the operation a `marker`, the name the record keeps once it applied. An application whose marker the record holds is refused with `Duplicate`, and its `detail` is the name: on this server, on another, at the next visit.
+
+```luau
+local redeemCode = CoinsSlice.operation({
+    name = "Coins.redeemCode",
+    marker = function(code: string)
+        return `Code.{code}` -- one marker per code
+    end,
+    run = function(data, code: string)
+        local gift = CODES[code] -- the game's table of codes, read-only
+        if gift == nil then
+            return nil, 0
+        end
+        return { balance = data.balance + gift }, gift
+    end,
+})
+
+local result = playerData.apply(userId, redeemCode, "SUMMER")
+if not result.ok and result.reason == "Duplicate" then
+    -- already redeemed: result.detail is "Code.SUMMER"
+end
+```
+
+The marker is set in the same change as the grant, and saved by the same write: a crash loses both or neither. A marker is never removed, so keep it for what happens once in the life of a record; what comes back (a daily reward) keeps its own stamp in the slice. Declare every operation with a marker before the first load.
+
+
 ## Why name them
 
 An `update` is enough for most changes. An operation is what you use when the change matters to the economy, because a name and a pure function let the library do things a free-form edit does not allow:

@@ -23,6 +23,7 @@ local declareOperation = require("../operations/declareOperation")
 local declareTotal = require("../slices/declareTotal")
 local declareUniques = require("../slices/declareUniques")
 local observeSlice = require("./observeSlice")
+local turnOnMarkers = require("../operations/turnOnMarkers")
 local update = require("./update")
 
 type Id = PlayerDataTypes.Id
@@ -39,9 +40,19 @@ local function createSliceHandle<T>(
 
     -- Declares an operation with its types erased for the registry (A4, A25), and answers its name.
     -- `run` and `once` are the game's own functions, checked at run time against the slice.
-    local function declare(definition: unknown, name: string, run: unknown, category: string?, once: unknown): string
+    local function declare(
+        definition: unknown,
+        name: string,
+        run: unknown,
+        category: string?,
+        once: unknown,
+        marker: unknown
+    ): string
         -- Luau lets a misspelt field through a table literal: an unknown name is refused (C2).
         checkNames("operation", definition, `the operation "{tostring(name)}"`)
+        if marker ~= nil then
+            turnOnMarkers(context, tostring(name))
+        end
         local erased: OperationTypes.Definition = {
             name = name,
             slice = key,
@@ -50,6 +61,7 @@ local function createSliceHandle<T>(
             run = run :: OperationTypes.Run,
             category = category,
             once = once :: OperationTypes.Once?,
+            marker = marker :: OperationTypes.Once?,
             site = callerSite(),
         }
         return declareOperation(context.operations, context.slices, erased).name
@@ -58,7 +70,14 @@ local function createSliceHandle<T>(
     local function operation<A, R>(
         definition: PlayerDataTypes.OperationDefinition<T, A, R>
     ): PlayerDataTypes.Operation<A, R, T>
-        local name = declare(definition, definition.name, definition.run, definition.category, definition.once)
+        local name = declare(
+            definition,
+            definition.name,
+            definition.run,
+            definition.category,
+            definition.once,
+            definition.marker
+        )
         -- Instantiated through a typed local: the old solver wants a field to match exactly.
         local sample: (args: A) -> R = carryTypes
         local dataSample: () -> T = carryData
@@ -70,7 +89,14 @@ local function createSliceHandle<T>(
     -- An operation with no arguments (A25): its `run` is called with the data alone, and its handle
     -- takes nil, so `apply(id, action)` is complete under both solvers.
     local function action<R>(definition: PlayerDataTypes.ActionDefinition<T, R>): PlayerDataTypes.Operation<nil, R, T>
-        local name = declare(definition, definition.name, definition.run, definition.category, definition.once)
+        local name = declare(
+            definition,
+            definition.name,
+            definition.run,
+            definition.category,
+            definition.once,
+            definition.marker
+        )
         local sample: (args: nil) -> R = carryTypes
         local dataSample: () -> T = carryData
         local handle: PlayerDataTypes.Operation<nil, R, T> =

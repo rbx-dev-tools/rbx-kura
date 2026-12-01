@@ -142,6 +142,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   handler, and binding a product again replaces its handler with a warning, where it raised.
 - **Operations with no arguments** (A25): `slice.action({ name, run = function(data) ... end })`,
   applied as `apply(id, action)` with no dummy argument, typed under both solvers.
+- **Once per record** (A26): an operation's `marker(args)` names a marker the record keeps once
+  it applied; a second application, on any server, is refused with `Duplicate` and the name.
+  Kept in a zone `markers` of the record, so a game that uses markers has no slice by that name.
 - **The last word before a save** (A27): `playerData.beforeSave(function(id, last) ... end)` runs
   before each save of a held record, through the normal calls; `last` marks the save that ends
   the session. A slice's `beforeSave` collector now fires `changed` for the value it replaces.

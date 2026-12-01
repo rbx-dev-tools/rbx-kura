@@ -190,6 +190,9 @@ export type Context = {
     acquired: { [string]: Session },
     -- The plug-ins, in the order they registered, and who listens to the end of a session.
     plugins: { PlayerDataTypes.Plugin },
+    -- The `register` of the host (design 11.1), for a plug-in of the core that a declaration turns
+    -- on: the markers of A26. Set once the host exists.
+    registerPlugin: ((plugin: PlayerDataTypes.Plugin) -> ())?,
     endListeners: { (session: PlayerDataTypes.Session) -> () },
     -- Counts the loads of this server, for the session ids.
     loads: number,

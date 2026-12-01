@@ -25,6 +25,7 @@ local function declareOperation(
         run = definition.run,
         category = definition.category,
         once = definition.once,
+        marker = definition.marker,
         site = definition.site,
         writes = definition.writes,
     }

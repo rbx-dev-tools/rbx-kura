@@ -61,6 +61,10 @@ export type OperationDefinition<T, A, R> = {
     -- `applied`; remembering it across saves is the work of the module that needs it (receipts,
     -- inbox), so the core alone refuses no duplicate.
     once: ((args: A) -> string)?,
+    -- The name of a marker the record keeps for good once the operation applied (A26): "Starter",
+    -- "Code.SUMMER". An application whose marker the record holds, across servers and visits, is
+    -- refused with "Duplicate", its `detail` the name. For what a record gets once, ever.
+    marker: ((args: A) -> string)?,
 }
 
 -- An operation that takes no arguments (A25), on the handle of its slice (`slice.action`): its
@@ -74,6 +78,7 @@ export type ActionDefinition<T, R> = {
     writes: ControlTypes.Writes?,
     category: string?,
     once: (() -> string)?,
+    marker: (() -> string)?,
 }
 
 -- The typed handle of a declared slice (requirement A16). Every call that takes a function of the

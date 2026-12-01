@@ -253,6 +253,11 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = COINS, exact = true, hover = "balance: number" },
             },
             {
+                marker = "marker.type",
+                what = "a marker that is not a name is a type error (A26)",
+                expect = { error = "Expected this to be 'string', but got 'number'" },
+            },
+            {
                 marker = "action.args",
                 what = "an argument given to an operation that takes none is a type error",
                 expect = { error = "Expected this to be 'nil', but got 'number'" },

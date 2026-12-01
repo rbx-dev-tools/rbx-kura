@@ -139,6 +139,7 @@ local function createPlayerData(
     -- and the members zones, and registers before any slice so a slice cannot take their names.
     context.kinds = resolveKinds(config.kinds, context.naming)
     local host = createHost(context)
+    context.registerPlugin = host.register
     if context.kinds ~= nil then
         context.recordsBusy = {}
         host.register(createRecordsPlugin(context))

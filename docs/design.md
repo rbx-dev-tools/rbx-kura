@@ -4599,7 +4599,7 @@ solvers keep the tag a literal, and a match on it ends with `exhaustiveMatch(cau
 | `refused` | `Refused` | `result`, the second result of `run`. Its type is the operation's R, which an erased step cannot carry: `unknown`, the one place the library does not know the shape |
 | `failed` | `Raised`, `Yielded` | `failure`, the `Failure` with its message and stack |
 | `invalid` | `Invalid`, `TooLarge` | `message`, what the slice's check or the size limit found |
-| `rule` | a reason of an `allow` hook, `WrongKind` | nothing more: `reason` says which rule |
+| `rule` | a reason of an `allow` hook, `WrongKind`, `Duplicate` (a marker, 31.7) | nothing more: `reason` says which rule |
 
 `step` is nil when the steps were refused as a whole: no session (`NotLoaded`, `Releasing`), steps
 on several records, a slice a plug-in reserves (`Busy`, `NotReserved`), or value that may not leave
@@ -4722,6 +4722,42 @@ to catch. Overloads of `apply` are intersections of generic functions, which the
 resolves badly. A method of its own keeps every existing call as it was. The examples of the
 documentation that wrote a dummy argument (the starter pack of the receipts page, the clearing
 of a plot on the options page) use it now.
+
+
+### 31.7 Once per record (A26)
+
+`once` names an application for `applied` and the audit, and the core remembers nothing of it.
+The games wanted the other thing: a starter pack, a code, the gains of the first visit, granted
+once in the life of a record, and each kept a slice of hand-made markers for it.
+
+**The smallest design.** An operation declares `marker = function(args) return "Code." .. code
+end`. `runStep` calls it after `run` and the slice's checks, inside the same game-code thread
+(a raise or a yield refuses the step), and checks it is a name of 1 to 100 characters.
+`applySteps` then refuses the step with `Duplicate` and the name in `detail` when the record
+holds it or an earlier step of the same change sets it (cause `rule`, A19). Once every step is
+accepted, `keepMarkers` adds the new names to the record's zone `markers`, each with the time it
+was first set, by replacing the zone, so a save's snapshot keeps what it saw. Decided steps of
+a transaction set their marker and are never refused by it: their prepare was. A trial sets
+nothing.
+
+**Why it holds across servers and visits.** The marker is set in the change that grants, in
+memory, and the save that carries the grant carries the zone: one write, so a crash loses both
+or neither. Only the session that holds the record changes it (P1), and the next server loads
+what that session saved, so the second grant meets the marker wherever it comes from.
+
+**Inside record format 2.** Format 2 already carries zones it does not know through every
+write (`mergeZones`), so the markers need no new field of `meta` and no new format. The zone
+belongs to a plug-in of the core, `markers`, whose merge writes memory, as the records plug-in
+does for the index. It is registered by the first declaration of a marker, so a game that uses
+none keeps the name free for a slice and pays nothing; a server of a build without markers
+carries the zone untouched. Declaring the first marker after the first load raises, since a
+plug-in must meet every session; an `unlocked` instance refuses it, since several servers write
+its records (C3).
+
+**What it is not.** A marker is never removed: a daily reward keeps a stamp in its slice. Every
+marker stays in the record, so it counts in its size (E7): one per code, not per purchase. No
+read of the markers is public: a refusal says it, and a game that shows "claimed" keeps that in
+its slice. `once` is unchanged, so no game that used it sees a refusal it did not ask for.
 
 
 ### 31.8 The game's last word before a save (A27)

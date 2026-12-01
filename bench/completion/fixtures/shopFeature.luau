@@ -139,6 +139,10 @@ return function(services: PlayerData.Services, userId: number)
     -- An operation with no arguments (A25): applied with none, its result and data typed.
     local claim = coinsSlice.action({
         name = "Coins.claimDaily",
+        -- Once per record, for good (A26): a second claim is refused with "Duplicate".
+        marker = function()
+            return --[[@marker.type=1]]"Welcome"
+        end,
         run = function(data)
             return { balance = data.--[[@action.data]]balance + 100, history = data.history }, 100
         end,

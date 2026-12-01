@@ -81,7 +81,7 @@ What `slice` returns carries every call that takes a function of the slice's dat
 |---|---|---|
 | `total(name, measure)` | no | Declares a quantity that is value: lowering it is a move of value. Before the first load. A total summed over a list of items is measured with `perItem(items, count)`. |
 | `uniques(list)` | no | Declares how the unique items held are listed: dropping one is a move of value. Once, before the first load. |
-| `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `category`, `once` and `writes`. Any other field is refused. |
+| `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `category`, `once`, `marker` and `writes`. `marker(args)` names a marker the record keeps for good once the operation applied: an application whose marker the record holds is refused with `Duplicate`, across servers and visits (A26). Any other field is refused. |
 | `action(definition)` | no | Declares an operation with no arguments (A25): the same fields, with `run(data)`. Its handle is an `Operation<nil, R, T>`, applied as `apply(id, action)` and `step(id, action)`. |
 | `update(id, edit)` | no | Replaces the value with what `edit` returns. An edit that returns `nil`, or the value it was given, changes nothing and fires nothing. |
 | `changed(listener)` | no | Every change of the slice, `(id, new, old, operation, args)`: the new and old value, and the name and the arguments of the operation, both nil for a plain update. |

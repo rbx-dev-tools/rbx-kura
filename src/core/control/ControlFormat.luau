@@ -110,7 +110,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         codec = true,
         kind = true,
     },
-    operation = { name = true, run = true, category = true, once = true },
+    operation = { name = true, run = true, category = true, once = true, marker = true },
 }
 for _, fields in FIELDS do
     table.freeze(fields)
