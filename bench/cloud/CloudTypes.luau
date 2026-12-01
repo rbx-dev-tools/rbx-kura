@@ -71,7 +71,12 @@ export type CaseRow = {
 export type Cleanup = { deleted: { string }, failed: { string } }
 
 -- The writes the runner made to the measurement keys from outside the server.
-export type OutsideStats = { sent: number, failed: number }
+export type OutsideStats = {
+    sent: number,
+    failed: number,
+    -- the first error a write raised, with its stack; a write the service refused raises none
+    firstProblem: string?,
+}
 
 export type Report = {
     runId: string,

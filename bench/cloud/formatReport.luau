@@ -84,6 +84,16 @@ local function formatReport(report: CloudTypes.Report): string
     line("## The run")
     line("")
     line(`- Writes from outside the server: {report.outside.sent} sent, {report.outside.failed} refused.`)
+    if report.outside.firstProblem then
+        line("  The first write that raised:")
+        line("")
+        line("  ```text")
+        for _, part in string.split(report.outside.firstProblem, "\n") do
+            line(`  {part}`)
+        end
+        line("  ```")
+        line("")
+    end
     line(`- Stores deleted: {#report.cleanup.deleted}. Stores left behind: {#report.cleanup.failed}.`)
     for _, name in report.cleanup.failed do
         line(`  - \`{name}\` could not be deleted`)

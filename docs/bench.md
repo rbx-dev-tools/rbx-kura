@@ -20,6 +20,7 @@ Install the toolchain with `rokit install` (Lune 0.10.4), then, from the reposit
 ```
 lune run spec                                   every spec under bench/ and src/
 lune run spec -- fakes                          the specs whose path contains "fakes"
+lune run spec -- --watchdog 30                  a file may stay suspended 30 s instead of 120
 lune run bench -- list                          the scenarios
 lune run bench -- replay frozenServer 4         one scenario, one seed
 lune run bench -- sweep --quick                 the quick tier: 5 seeds of the scenarios that matter most
@@ -42,7 +43,22 @@ lune run immutability -- cloud                  the same study on real servers (
 - `sweep` prints, per scenario, the violations by requirement id, the longest and median stale
   window, the data lost and the seeds to replay, and writes the same to
   `bench-out/sweep-<adapter>.md` (`-quick.md` for the quick tier). It exits with 1 when a
-  guarantee was breached, and with 3 when a run failed (see [Speed](#speed)).
+  guarantee was breached, and with 3 when a run failed (see [Speed](#speed)) or when the bench
+  itself raised an error, which Lune alone would end with 1, the code of a breach.
+- `spec` runs each spec file in a thread of its own, and its main thread only waits for it with
+  `task.wait`. It ends with the line `<n> passed, <n> failed, <n> unfinished, of <n> tests started
+  in <n> files`, and exits with 0 only when every file finished and every test passed: 1 when a
+  test failed, 3 when a file did not finish (an error escaped every test, or the file was still
+  suspended after the watchdog, `SpecFormat.WATCHDOG_SECONDS`), each such file listed under the
+  summary with the test it was in, and 2 when no spec file matched. On success the runner lets
+  Lune end by itself, so a thread a test left behind that throws later still makes it exit with 1.
+  Before, a test that suspended its thread with nothing to resume it left Lune with nothing to run:
+  it exited with 0 before the summary. A test declared once its file is over (from a thread the
+  file left behind) raises in that thread instead of running, so Lune exits with 1: its result
+  would come after the counts. The fixtures of `bench/spec/fixtures` (skipped by a normal run, by
+  that path only: other folders named `fixtures` are collected) reproduce each case, in this
+  process and through the command (`specCommand.spec.luau`). A thread that never yields is the one case no watchdog in the process can see: the job's time limit
+  ends it, and fails it.
 - A sweep splits its seeds over worker processes: `--jobs` of them, one per core and at most 8 by
   default and no more than the free memory holds, started with `--lune <program>`, else the
   program the `LUNE` environment variable names, else the Lune binary rokit installed (never its
@@ -90,10 +106,10 @@ every push to any branch and on every pull request, with no secret, in four jobs
 
 | Job | Runs | Fails on |
 |---|---|---|
-| `specs` | `lune run spec` | a failed spec |
+| `specs` | `lune run spec` | any exit code but 0: a failed spec (1), a spec file that did not finish (3) |
 | `analysis` | `lune setup`, `lune run analyze -- old`, `-- new`, `stylua --check`, `selene` | any diagnostic; every step runs even when an earlier one failed |
 | `commits` | `lune run commits -- <base> <head>`: the commits of the pull request, or those the push added (from origin/main for the push that creates a branch) | a message `committed` refuses |
-| `bench` | the quick sweep on `playerdata`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a run that crashed or hung (exit 3) or a refused command (2) |
+| `bench` | the quick sweep on `playerdata`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a run that crashed or hung, or an error of the bench itself (exit 3), or a refused command (2) |
 
 A breach (exit 1) does not fail the `bench` job: every adapter breaches some guarantee by design
 (the baselines, and the core on the trades and dropped items the test game moves by hand), and the
@@ -1021,7 +1037,7 @@ bench/invariants                    the checks
 bench/scenarios                     the scenario runner and the stories
 bench/sweep                         the sweep: its workers, its summary, its fingerprints
 bench/reference/profilestore        the baseline library (third-party)
-bench/spec                          the tiny spec runner's helpers
+bench/spec                          the tiny spec runner and its helpers, its fixtures in fixtures/
 bench/libraries                     small helpers of the bench that know nothing of it
 ```
 

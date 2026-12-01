@@ -18,7 +18,8 @@
 -- of heap before it is abandoned. The adapters are `profilestore` (the default),
 -- `profilestore-60`, `naive`, `naive-transact` and `naive-modules`. `--cache off` runs without
 -- the read cache of the servers, to tell what the cache changes; its files are named `-nocache`.
--- Exits with 1 on a breach, 3 when a run failed (it is listed, and left out of the summaries).
+-- Exits with 1 on a breach, 3 when a run failed (it is listed, and left out of the summaries) or
+-- when the bench itself raised an error, and 2 when the command is refused.
 -- `fingerprint` prints, for each run, the digests of its history and of its report
 -- (`bench/sweep/fingerprintRun`), to tell that a change kept every run as it was. `worker` is
 -- what a sweep starts: `bench/sweep/runWorker`.
@@ -44,6 +45,7 @@ local scenarioNamed = require("../bench/scenarios/scenarioNamed")
 local scenarios = require("../bench/scenarios/scenarios")
 local sortedKeys = require("../bench/game/sortedKeys")
 local stdio = require("@lune/stdio")
+local traceProblem = require("../src/libraries/traceProblem")
 
 local OUT = "bench-out"
 -- The options that take no value.
@@ -92,129 +94,144 @@ local limits: ScenarioTypes.RunLimits = {
 }
 local runOptions: ScenarioTypes.RunOptions = { cacheOff = cacheOff, limits = limits }
 
-if command == "list" then
-    for _, scenario in scenarios do
-        stdio.write(`{scenario.name} ({table.concat(scenario.proves, ", ")})\n    {scenario.summary}\n`)
-    end
-elseif command == "replay" then
-    local seed = tonumber(positional[3])
-    if positional[2] == nil or seed == nil then
-        fail("usage: lune run bench -- replay <scenario> <seed> [--adapter <name>]")
-    else
-        local result = runScenario(scenarioOrFail(positional[2]), factory(), seed, runOptions)
-        if not result.applicable then
-            stdio.write(`{result.scenario}: not applicable, {result.adapter.name} has no {result.missing or "?"}\n`)
-            process.exit(0)
+-- The command itself. An error the bench raises exits with 3, as a run that crashed: Lune exits
+-- with 1 for it, the code of a breach, which the check workflow lets through on purpose.
+local function main()
+    if command == "list" then
+        for _, scenario in scenarios do
+            stdio.write(`{scenario.name} ({table.concat(scenario.proves, ", ")})\n    {scenario.summary}\n`)
         end
-        local report = checkHistory(result)
-        local path = `{OUT}/{adapterName}{suffix}-{result.scenario}-{seed}.history.txt`
-        fs.writeDir(OUT)
-        fs.writeFile(path, formatHistory(result))
-        stdio.write(`{result.scenario}, {result.adapter.name}, seed {seed}: `)
-        stdio.write(`{string.format("%.0f", result.seconds)} virtual seconds, {result.steps} steps\n`)
-        for _, violation in report.violations do
+    elseif command == "replay" then
+        local seed = tonumber(positional[3])
+        if positional[2] == nil or seed == nil then
+            fail("usage: lune run bench -- replay <scenario> <seed> [--adapter <name>]")
+        else
+            local result = runScenario(scenarioOrFail(positional[2]), factory(), seed, runOptions)
+            if not result.applicable then
+                stdio.write(`{result.scenario}: not applicable, {result.adapter.name} has no {result.missing or "?"}\n`)
+                process.exit(0)
+            end
+            local report = checkHistory(result)
+            local path = `{OUT}/{adapterName}{suffix}-{result.scenario}-{seed}.history.txt`
+            fs.writeDir(OUT)
+            fs.writeFile(path, formatHistory(result))
+            stdio.write(`{result.scenario}, {result.adapter.name}, seed {seed}: `)
+            stdio.write(`{string.format("%.0f", result.seconds)} virtual seconds, {result.steps} steps\n`)
+            for _, violation in report.violations do
+                stdio.write(
+                    `  {violation.id} at {string.format("%.2f", violation.t)} on {violation.server or "-"}, `
+                        .. `player {violation.user or "-"}: {violation.rule}; {violation.detail}\n`
+                )
+            end
+            local metrics = report.metrics
+            stdio.write(`  violations: {#report.violations}\n`)
             stdio.write(
-                `  {violation.id} at {string.format("%.2f", violation.t)} on {violation.server or "-"}, `
-                    .. `player {violation.user or "-"}: {violation.rule}; {violation.detail}\n`
+                `  stale windows: {#metrics.staleWindows}, longest {string.format("%.1f", metrics.maxStaleSeconds)} s\n`
             )
+            stdio.write(
+                `  data lost: {string.format("%.1f", metrics.dataLostSeconds)} s of play, {metrics.dataLostActions} actions; `
+                    .. `{metrics.itemsLost} items lost\n`
+            )
+            stdio.write(`  coins duplicated {metrics.coinsDuplicated}, destroyed {metrics.coinsDestroyed}\n`)
+            stdio.write(
+                `  loads {metrics.loads}, failed {metrics.loadFailures}, slowest {string.format(
+                    "%.1f",
+                    metrics.maxLoadSeconds
+                )} s\n`
+            )
+            stdio.write(`  history written to {path}\n`)
+            process.exit(if #report.violations > 0 then 1 else 0)
         end
-        local metrics = report.metrics
-        stdio.write(`  violations: {#report.violations}\n`)
-        stdio.write(
-            `  stale windows: {#metrics.staleWindows}, longest {string.format("%.1f", metrics.maxStaleSeconds)} s\n`
-        )
-        stdio.write(
-            `  data lost: {string.format("%.1f", metrics.dataLostSeconds)} s of play, {metrics.dataLostActions} actions; `
-                .. `{metrics.itemsLost} items lost\n`
-        )
-        stdio.write(`  coins duplicated {metrics.coinsDuplicated}, destroyed {metrics.coinsDestroyed}\n`)
-        stdio.write(
-            `  loads {metrics.loads}, failed {metrics.loadFailures}, slowest {string.format(
-                "%.1f",
-                metrics.maxLoadSeconds
-            )} s\n`
-        )
-        stdio.write(`  history written to {path}\n`)
-        process.exit(if #report.violations > 0 then 1 else 0)
-    end
-elseif command == "sweep" then
-    local quick = options.quick ~= nil
-    local seeds = tonumber(options.seeds) or (if quick then SweepFormat.QUICK_SEEDS else SweepFormat.FULL_SEEDS)
-    local asked = tonumber(options.jobs) or defaultJobs()
-    -- Every worker may reach its heap limit at once: no more of them than the free memory holds.
-    local jobs = if asked > 1 then capJobs(asked, limits.heapMB, freeMemoryMB()) else asked
-    if jobs < asked then
-        stdio.write(`{jobs} workers instead of {asked}: the free memory holds no more at {limits.heapMB} MB each\n`)
-    end
-    local chosen = {}
-    for _, scenario in scenarios do
-        local inTier = not quick or table.find(SweepFormat.QUICK_SCENARIOS, scenario.name) ~= nil
-        if inTier and (options.scenario == nil or options.scenario == scenario.name) then
-            table.insert(chosen, scenario)
+    elseif command == "sweep" then
+        local quick = options.quick ~= nil
+        local seeds = tonumber(options.seeds) or (if quick then SweepFormat.QUICK_SEEDS else SweepFormat.FULL_SEEDS)
+        local asked = tonumber(options.jobs) or defaultJobs()
+        -- Every worker may reach its heap limit at once: no more of them than the free memory holds.
+        local jobs = if asked > 1 then capJobs(asked, limits.heapMB, freeMemoryMB()) else asked
+        if jobs < asked then
+            stdio.write(`{jobs} workers instead of {asked}: the free memory holds no more at {limits.heapMB} MB each\n`)
         end
-    end
-    if #chosen == 0 then
-        fail(`no scenario to sweep; try: lune run bench -- list`)
-    end
-    local adapter = factory()
-    local started = os.clock()
-    local summaries, failures = runSweep({
-        adapterName = adapterName,
-        adapter = adapter,
-        scenarios = chosen,
-        seeds = seeds,
-        cacheOff = cacheOff,
-        limits = limits,
-        jobs = jobs,
-        lune = luneProgram(options.lune),
-        killAfter = limits.seconds + SweepFormat.KILL_GRACE_SECONDS,
-        say = function(line: string)
+        local chosen = {}
+        for _, scenario in scenarios do
+            local inTier = not quick or table.find(SweepFormat.QUICK_SCENARIOS, scenario.name) ~= nil
+            if inTier and (options.scenario == nil or options.scenario == scenario.name) then
+                table.insert(chosen, scenario)
+            end
+        end
+        if #chosen == 0 then
+            fail(`no scenario to sweep; try: lune run bench -- list`)
+        end
+        local adapter = factory()
+        local started = os.clock()
+        local summaries, failures = runSweep({
+            adapterName = adapterName,
+            adapter = adapter,
+            scenarios = chosen,
+            seeds = seeds,
+            cacheOff = cacheOff,
+            limits = limits,
+            jobs = jobs,
+            lune = luneProgram(options.lune),
+            killAfter = limits.seconds + SweepFormat.KILL_GRACE_SECONDS,
+            say = function(line: string)
+                stdio.write(line .. "\n")
+            end,
+        })
+        local breached = false
+        for _, summary in summaries do
+            breached = breached or next(summary.violations) ~= nil
+        end
+        local cache = if cacheOff then " Read cache off." else ""
+        local tier = if quick then " of the quick tier" else ""
+        local text =
+            `Adapter: {adapter.name}. Seeds 1 to {seeds} of each scenario{tier}.{cache}\n\n{formatSweep(summaries)}`
+        if #failures > 0 then
+            local lines = { `\n{#failures} runs failed and are in no summary above:\n` }
+            for _, failure in failures do
+                table.insert(
+                    lines,
+                    `- {failure.scenario}, seed {failure.seed}, {failure.kind}: {describeFailure(failure)}`
+                )
+            end
+            text ..= table.concat(lines, "\n") .. "\n"
+        end
+        local path = `{OUT}/sweep-{adapterName}{suffix}{if quick then "-quick" else ""}.md`
+        fs.writeDir(OUT)
+        fs.writeFile(path, text)
+        local mode = if jobs > 1 then `{jobs} workers` else "one process"
+        stdio.write(`\n{text}\nwritten to {path}; {string.format("%.1f", os.clock() - started)} s with {mode}\n`)
+        process.exit(if #failures > 0 then 3 elseif breached then 1 else 0)
+    elseif command == "worker" then
+        -- Started by a sweep, never by hand: see bench/sweep/runWorker.
+        runWorker(factory(), runOptions, function(): string?
+            return stdio.readLine()
+        end, function(line: string)
             stdio.write(line .. "\n")
-        end,
-    })
-    local breached = false
-    for _, summary in summaries do
-        breached = breached or next(summary.violations) ~= nil
-    end
-    local cache = if cacheOff then " Read cache off." else ""
-    local tier = if quick then " of the quick tier" else ""
-    local text =
-        `Adapter: {adapter.name}. Seeds 1 to {seeds} of each scenario{tier}.{cache}\n\n{formatSweep(summaries)}`
-    if #failures > 0 then
-        local lines = { `\n{#failures} runs failed and are in no summary above:\n` }
-        for _, failure in failures do
-            table.insert(lines, `- {failure.scenario}, seed {failure.seed}, {failure.kind}: {describeFailure(failure)}`)
-        end
-        text ..= table.concat(lines, "\n") .. "\n"
-    end
-    local path = `{OUT}/sweep-{adapterName}{suffix}{if quick then "-quick" else ""}.md`
-    fs.writeDir(OUT)
-    fs.writeFile(path, text)
-    local mode = if jobs > 1 then `{jobs} workers` else "one process"
-    stdio.write(`\n{text}\nwritten to {path}; {string.format("%.1f", os.clock() - started)} s with {mode}\n`)
-    process.exit(if #failures > 0 then 3 elseif breached then 1 else 0)
-elseif command == "worker" then
-    -- Started by a sweep, never by hand: see bench/sweep/runWorker.
-    runWorker(factory(), runOptions, function(): string?
-        return stdio.readLine()
-    end, function(line: string)
-        stdio.write(line .. "\n")
-    end)
-    process.exit(0)
-elseif command == "fingerprint" then
-    -- One line per run: scenario, seed, then the digests of its history and of its report.
-    local seeds = tonumber(options.seeds) or SweepFormat.FULL_SEEDS
-    local adapter = factory()
-    for _, scenario in scenarios do
-        if options.scenario == nil or options.scenario == scenario.name then
-            for seed = 1, seeds do
-                local result = runScenario(scenario, adapter, seed, runOptions)
-                if result.applicable then
-                    stdio.write(`{scenario.name} {seed} {fingerprintRun(result, checkHistory(result))}\n`)
+        end)
+        process.exit(0)
+    elseif command == "fingerprint" then
+        -- One line per run: scenario, seed, then the digests of its history and of its report.
+        local seeds = tonumber(options.seeds) or SweepFormat.FULL_SEEDS
+        local adapter = factory()
+        for _, scenario in scenarios do
+            if options.scenario == nil or options.scenario == scenario.name then
+                for seed = 1, seeds do
+                    local result = runScenario(scenario, adapter, seed, runOptions)
+                    if result.applicable then
+                        stdio.write(`{scenario.name} {seed} {fingerprintRun(result, checkHistory(result))}\n`)
+                    end
                 end
             end
         end
+    else
+        fail("usage: lune run bench -- list | replay <scenario> <seed> | sweep | fingerprint [--seeds <count>]")
     end
-else
-    fail("usage: lune run bench -- list | replay <scenario> <seed> | sweep | fingerprint [--seeds <count>]")
+end
+
+local problem: string? = nil
+if not xpcall(main, function(raised: unknown)
+    problem = traceProblem(raised)
+end) then
+    stdio.ewrite(`the bench raised an error: {problem}\n`)
+    process.exit(3)
 end
