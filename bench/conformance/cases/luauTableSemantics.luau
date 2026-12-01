@@ -22,6 +22,8 @@ local function proxyOver(backing: { number }, writes: { unknown }): any
     return proxy
 end
 
+-- `hasText` of the bench's libraries, written again here: a case runs on a Roblox server, in a
+-- place that does not hold `bench/libraries`.
 local function contains(text: string, part: string): boolean
     return string.find(text, part, 1, true) ~= nil
 end

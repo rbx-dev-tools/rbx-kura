@@ -2,6 +2,7 @@
 local DraftFormat = require("./DraftFormat")
 local SpecTypes = require("../../spec/SpecTypes")
 local deepFreeze = require("../../../src/libraries/deepFreeze")
+local hasText = require("../../libraries/hasText")
 local insert = require("./insert")
 local produce = require("./produce")
 local remove = require("./remove")
@@ -12,10 +13,6 @@ local function makeBag(): Bag
     local bag: Bag = { list = { 1, 2, 3 }, map = { a = 1, b = 2 }, nested = { deep = { value = 1 } } }
     deepFreeze(bag)
     return bag
-end
-
-local function contains(text: string, part: string): boolean
-    return string.find(text, part, 1, true) ~= nil
 end
 
 return function(spec: SpecTypes.Spec)
@@ -60,7 +57,7 @@ return function(spec: SpecTypes.Spec)
                 return nil
             end)
         end)
-        expect.truthy(contains(problem, DraftFormat.MISUSE), problem)
+        expect.truthy(hasText(problem, DraftFormat.MISUSE), problem)
         local empty = { list = {} :: { number } }
         deepFreeze(empty)
         local found: unknown = nil
@@ -95,7 +92,7 @@ return function(spec: SpecTypes.Spec)
                 return nil
             end)
         end)
-        expect.truthy(contains(problem, "readonly"), problem)
+        expect.truthy(hasText(problem, "readonly"), problem)
         local removed: number? = 0
         local untouched = produce(bag, function(draft: Bag): Bag?
             removed = table.remove(draft.list)
@@ -120,7 +117,7 @@ return function(spec: SpecTypes.Spec)
                 return nil
             end)
         end)
-        expect.truthy(contains(problem, DraftFormat.CLONED), problem)
+        expect.truthy(hasText(problem, DraftFormat.CLONED), problem)
     end)
 
     spec.test("a draft kept after the operation raises when used", function(expect)
@@ -133,7 +130,7 @@ return function(spec: SpecTypes.Spec)
         local problem = expect.fails(function()
             local _ = (kept :: Bag).map
         end)
-        expect.truthy(contains(problem, DraftFormat.REVOKED), problem)
+        expect.truthy(hasText(problem, DraftFormat.REVOKED), problem)
     end)
 
     spec.test("changing the draft and returning a new value raises", function(expect)
@@ -144,7 +141,7 @@ return function(spec: SpecTypes.Spec)
                 return makeBag()
             end)
         end)
-        expect.truthy(contains(problem, DraftFormat.RETURNED), problem)
+        expect.truthy(hasText(problem, DraftFormat.RETURNED), problem)
     end)
 
     spec.test("a draft placed in a new table is replaced by its value", function(expect)

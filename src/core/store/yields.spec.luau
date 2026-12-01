@@ -6,6 +6,7 @@
 -- `task.wait` does to the thread that calls it.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local anyHasText = require("../../../bench/libraries/anyHasText")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayerData = require("./createPlayerData")
 local startInstance = require("../../../bench/spec/startInstance")
@@ -17,15 +18,6 @@ local EMPTY: Wallet = { balance = 0 }
 
 local function reasonOf<R>(result: PlayerDataTypes.Result<R>): PlayerDataTypes.Reason?
     return if result.ok then nil else result.reason
-end
-
-local function mentions(failures: { string }, text: string): boolean
-    for _, failure in failures do
-        if string.find(failure, text, 1, true) ~= nil then
-            return true
-        end
-    end
-    return false
 end
 
 -- A slice whose game functions yield once `armed.on` is set: the declaration checks the default
@@ -99,7 +91,7 @@ return function(spec: SpecTypes.Spec)
                 else reasonOf(playerData.apply(USER, earn, 5))
             expect.equal(reason, "Yielded", part)
             expect.equal(playerData.read(USER, slice), EMPTY, `{part}: the slice is unchanged`)
-            expect.truthy(mentions(started.world.failures, "yielded"), `{part}: reported`)
+            expect.truthy(anyHasText(started.world.failures, "yielded"), `{part}: reported`)
             if part ~= "run" and part ~= "edit" and part ~= "once" then
                 local updated = playerData.update(USER, slice, function(data: Wallet): Wallet?
                     return { balance = data.balance + 1 }
@@ -153,7 +145,7 @@ return function(spec: SpecTypes.Spec)
         playerData.loadAsync(USER)
         expect.equal(playerData.saveAsync(USER), "Saved")
         expect.equal(playerData.read(USER, slice), EMPTY)
-        expect.truthy(mentions(started.world.failures, "beforeSave"), "reported")
+        expect.truthy(anyHasText(started.world.failures, "beforeSave"), "reported")
     end)
 
     spec.test("a yielding listener, applied hook or allow hook is reported and refuses nothing", function(expect)
@@ -181,8 +173,8 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(playerData.apply(USER, earn, 5).ok, "nothing refused")
         expect.equal(playerData.read(USER, slice), { balance = 5 })
         local failures = started.world.failures
-        expect.truthy(mentions(failures, "a listener of changed"), "the listener")
-        expect.truthy(mentions(failures, "a listener yielded"), "applied")
-        expect.truthy(mentions(failures, "an allow hook yielded"), "allow")
+        expect.truthy(anyHasText(failures, "a listener of changed"), "the listener")
+        expect.truthy(anyHasText(failures, "a listener yielded"), "applied")
+        expect.truthy(anyHasText(failures, "an allow hook yielded"), "allow")
     end)
 end
