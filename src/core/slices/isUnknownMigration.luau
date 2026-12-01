@@ -14,15 +14,19 @@ local function isUnknownMigration(registry: SliceTypes.Registry, listed: string)
         return false
     end
     local name = string.sub(listed, #key + #SliceFormat.MIGRATION_SEPARATOR + 1)
-    for _, migration in entry.migrations do
-        if migration.name == name then
-            return false
+    local prefix = SliceFormat.RECORD_MIGRATION_PREFIX
+    if string.sub(name, 1, #prefix) ~= prefix then
+        for _, migration in entry.migrations do
+            if migration.name == name then
+                return false
+            end
         end
+        return true
     end
     local moves: { PlayerDataTypes.RecordMigration } = registry.recordMigrations or {}
     for _, migration in moves do
         if
-            migration.name == name
+            prefix .. migration.name == name
             and (table.find(migration.reads, key) ~= nil or table.find(migration.writes, key) ~= nil)
         then
             return false

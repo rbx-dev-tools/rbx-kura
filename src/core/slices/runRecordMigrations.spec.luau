@@ -125,7 +125,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(prepared.data.pets, nil)
         expect.equal(prepared.removed, { "pets" })
         local listed = listedOf(prepared)
-        expect.truthy(listed["pets/rename-pets"] and listed["companions/rename-pets"])
+        expect.truthy(listed["pets/@rename-pets"] and listed["companions/@rename-pets"])
         expect.truthy(listed["companions/named"], "the history of pets is taken over, not run again")
         expect.equal(stored.data.pets, { "cat", "dog" }, "the record is untouched")
     end)
@@ -133,7 +133,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a record the rename already ran on is not migrated again", function(expect)
         local stored = recordWith(
             { companions = { "cat" } },
-            { "pets/named", "pets/rename-pets", "companions/rename-pets", "companions/named" }
+            { "pets/named", "pets/@rename-pets", "companions/@rename-pets", "companions/named" }
         )
         local prepared = prepareLoad(renaming(), stored, false)
         expect.equal(prepared.ok, true)
@@ -147,7 +147,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(prepared.ok, true)
         expect.equal(prepared.data.companions, {})
         local listed = listedOf(prepared)
-        expect.truthy(listed["companions/rename-pets"] and listed["companions/named"])
+        expect.truthy(listed["companions/@rename-pets"] and listed["companions/named"])
     end)
 
     spec.test("a rename and its way back give the stored value back", function(expect)
@@ -240,7 +240,7 @@ return function(spec: SpecTypes.Spec)
         local stored = recordWith({ companions = { "cat" } }, migrated.migrations)
         local prepared = prepareLoad(older, stored, false)
         expect.equal(prepared.reason, "NewerData")
-        expect.truthy(string.find(prepared.detail or "", "pets/rename-pets", 1, true) ~= nil)
+        expect.truthy(string.find(prepared.detail or "", "pets/@rename-pets", 1, true) ~= nil)
     end)
 
     spec.test("a declaration that cannot work raises", function(expect)
@@ -281,10 +281,6 @@ return function(spec: SpecTypes.Spec)
                 definition = { name = "x", reads = { "z" }, writes = { "a" }, up = up },
             },
             { name = "removes a declared slice", definition = { name = "x", reads = { "b" }, writes = {}, up = up } },
-            {
-                name = "a slice's migration name",
-                definition = { name = "m", reads = { "z" }, writes = { "b" }, up = up },
-            },
             {
                 name = "loses an unmeasured total",
                 definition = { name = "x", reads = { "z" }, writes = { "b" }, up = up, loses = { a = true } },
