@@ -1,5 +1,6 @@
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local SpecTypes = require("../spec/SpecTypes")
+local asTable = require("../../src/libraries/asTable")
 local createRecord = require("../../src/core/record/createRecord")
 local createTemplate = require("../game/createTemplate")
 local readCoreStored = require("./readCoreStored")
@@ -31,6 +32,24 @@ return function(spec: SpecTypes.Spec)
         expect.equal(read.unknown, { "pets" }, "unknown slices")
         expect.equal(read.corrupt, false, "corrupt")
         expect.truthy(read.data ~= nil, "the game's data still reads")
+    end)
+
+    spec.test("a field the slice held that the template leaves out stays in the game's slice", function(expect)
+        local start = stored()
+        local slices = asTable(start.data)
+        local game = if slices then asTable(slices[CoreAdapterFormat.SLICE_KEY]) else nil
+        if game ~= nil then
+            game.ground = { item49 = true }
+        end
+        local kept = readCoreStored(tamperCoreRecord(start, function(data)
+            data.pets = { dragon = 3 }
+        end))
+        expect.equal(kept.unknown, { "pets" }, "only the added field is a slice of its own")
+        local data = kept.data
+        expect.truthy(
+            data ~= nil and data.ground ~= nil and data.ground.item49 == true,
+            "the item is still on the ground"
+        )
     end)
 
     spec.test("a value that is not a record is left as it is", function(expect)
