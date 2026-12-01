@@ -11,11 +11,28 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
 local SliceFormat = require("../slices/SliceFormat")
+local SliceTypes = require("../slices/SliceTypes")
 local callGame = require("../../libraries/callGame")
 local sliceBytes = require("../slices/sliceBytes")
 
 -- What the JSON of an object adds around the value of a field: two quotes, a colon and a comma.
 local FIELD_BYTES = 4
+
+-- The size of one value. Only a codec is game code: a size already known, or one of a slice with
+-- no codec, costs no coroutine.
+local function measure(detectYields: boolean, entry: SliceTypes.Entry, value: unknown): number?
+    if value == nil then
+        return 0
+    end
+    local known = entry.sizes[value]
+    if known ~= nil then
+        return known
+    elseif entry.encode == nil then
+        return sliceBytes(entry, value)
+    end
+    local measured = callGame(detectYields, sliceBytes, entry, value)
+    return if measured.ok then measured.value else nil
+end
 
 local function recordRefusal(
     context: SessionTypes.Context,
@@ -32,11 +49,10 @@ local function recordRefusal(
             then new
             elseif working ~= nil and working[other] ~= nil then working[other]
             else held
-        local measured = callGame(context.detectYields, sliceBytes, entry, value)
-        local bytes = if measured.ok then measured.value else 0
+        local bytes = measure(context.detectYields, entry, value) or 0
         if other == key then
-            local before = callGame(context.detectYields, sliceBytes, entry, held)
-            grew = not before.ok or bytes > before.value
+            local before = measure(context.detectYields, entry, held)
+            grew = before == nil or bytes > before
         end
         if value ~= nil then
             total += bytes + #other + FIELD_BYTES
