@@ -108,11 +108,11 @@ export type OperationDefinition<T, A, R> = {
 export type Slice<T> = {
     key: string,
     default: T,
-    -- A quantity that is value: lowering it is a value exit (A3). Declared before the first load.
+    -- A quantity that is value: lowering it moves value (A3). Declared before the first load.
     -- A total summed over the items of a list is measured with `perItem`, which caches what each
     -- frozen item adds (A10). Refused by an `unlocked` instance, which holds no value (C3).
     total: (name: string, measure: (data: T) -> number) -> (),
-    -- The ids of the unique items held (I1): dropping one is a value exit. Declared before the
+    -- The ids of the unique items held (I1): dropping one is a move of value. Declared before the
     -- first load, once.
     uniques: (list: (data: T) -> { [string]: boolean }) -> (),
     operation: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R>,
@@ -234,8 +234,8 @@ export type PlayerDataSignals = {
     -- very revision was there, `Failed` when it can no longer land, and `Unknown` for good when
     -- a later revision replaced it before anyone could tell.
     saveResolved: Signal<Id, number, SaveOutcome>,
-    -- The answer of `exitsOpen` changed (A9).
-    exitsChanged: Signal<Id, boolean>,
+    -- The answer of `canMoveValue` changed (A9).
+    canMoveValueChanged: Signal<Id, boolean>,
     sessionLost: Signal<Id>,
     -- "Saved", "Requested" (another server asked for the record), "NotOwned" or "Unknown".
     released: Signal<Id, string>,
@@ -254,7 +254,7 @@ export type PlayerData = {
     -- One record, all or nothing, synchronous. The results of the steps, in order.
     applyAll: (steps: { Step }) -> Result<{ unknown }>,
     -- Whether value may leave the record now (A9).
-    exitsOpen: (id: Id) -> boolean,
+    canMoveValue: (id: Id) -> boolean,
 
     -- These three yield.
     saveAsync: (id: Id) -> SaveOutcome,
@@ -317,7 +317,7 @@ export type Moved = {
 export type NamedStep = { operation: string, args: unknown }
 
 -- What `host.steps` does with accepted steps. "trial": nothing is kept, nobody is told.
--- "decided": kept, and no plug-in is asked whether value may leave, an exit a prepare decided
+-- "decided": kept, and no plug-in is asked whether value may leave, a move a prepare decided
 -- earlier and a write made durable. Decided steps are run for one registered plug-in and only on
 -- slices that plug-in reserves itself (its `changeBlocked` answers a reason for each): anything
 -- else is refused with "NotReserved", so nothing moves value past a closed switch by asking for
@@ -371,8 +371,8 @@ export type Plugin = {
     -- During a load, after write 1 and before `loaded`, with the zones the record held. May
     -- yield. False fails the load: the record is released as it was.
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
-    -- A reason to refuse value exits, for the whole record (`slice` nil) or for one slice.
-    exitBlocked: ((session: Session, slice: string?) -> Reason?)?,
+    -- A reason to refuse moves of value, for the whole record (`slice` nil) or for one slice.
+    moveBlocked: ((session: Session, slice: string?) -> Reason?)?,
     -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
     -- Asked by every update, every operation and every `beforeSave` collector. A release waits
     -- a few seconds for a reserved slice that has collectors, so a reservation must end by
@@ -404,7 +404,7 @@ export type Host = {
     sessionOf: (record: string) -> Session?,
     -- Whether that very session still holds its record: from `resolveOnLoad` until its end.
     isHeld: (session: Session) -> boolean,
-    exitsOpen: (session: Session) -> boolean,
+    canMoveValue: (session: Session) -> boolean,
     -- Calls `listener` when a session a plug-in may have met ends, however it ends.
     ended: (listener: (session: Session) -> ()) -> Cleanup,
     -- The zones of a session in memory. A zone starts as the record held it at the load, is a

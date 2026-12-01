@@ -1,6 +1,6 @@
 -- The handle of a slice (requirements A2, A3, I1, A16): its totals and uniques are declared on it,
 -- once and before the first load, and a definition that still holds them is refused, since Luau
--- would let the extra field through and the game would lose its value exits.
+-- would let the extra field through and the game would lose its moves of value.
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")

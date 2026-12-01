@@ -13,7 +13,7 @@ local createSavedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Sign
     createSignal
 local createResolvedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, number, PlayerDataTypes.SaveOutcome> =
     createSignal
-local createExitsSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, boolean> = createSignal
+local createMoveSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, boolean> = createSignal
 local createReleasedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, string> = createSignal
 local createAppliedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<PlayerDataTypes.Applied> =
     createSignal
@@ -24,7 +24,7 @@ local function createSignals(raise: Raise, detectYields: boolean): PlayerDataTyp
         loaded = createIdSignal(raise, nil),
         saved = createSavedSignal(raise, nil),
         saveResolved = createResolvedSignal(raise, nil),
-        exitsChanged = createExitsSignal(raise, nil),
+        canMoveValueChanged = createMoveSignal(raise, nil),
         sessionLost = createIdSignal(raise, nil),
         released = createReleasedSignal(raise, nil),
         applied = createAppliedSignal(raise, if detectYields then raise else nil),

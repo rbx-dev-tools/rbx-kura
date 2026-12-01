@@ -22,9 +22,9 @@ local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
 local declareRecordMigration = require("../slices/declareRecordMigration")
 local declareSlice = require("../slices/declareSlice")
-local exitRefusal = require("../session/exitRefusal")
 local loadSession = require("../session/loadSession")
 local modeTransforms = require("../session/modeTransforms")
+local moveRefusal = require("../session/moveRefusal")
 local nameRecord = require("../naming/nameRecord")
 local observe = require("./observe")
 local readEnvironment = require("../control/readEnvironment")
@@ -107,7 +107,7 @@ local function createPlayerData(
         local label = `the slice "{tostring(definition.key)}"`
         local fields = asTable(definition)
         if fields ~= nil and (fields.totals ~= nil or fields.uniques ~= nil) then
-            -- Luau lets the extra field through a table literal: the value exits would be lost.
+            -- Luau lets the extra field through a table literal: the moves of value would be lost.
             error(`{label} declares totals or uniques in its definition: declare them on its handle (A16)`, 0)
         end
         checkNames("slice", definition, label)
@@ -220,9 +220,9 @@ local function createPlayerData(
         apply = apply,
         step = step,
         applyAll = applySteps,
-        exitsOpen = function(id: Id): boolean
+        canMoveValue = function(id: Id): boolean
             local session = context.held[id]
-            return session ~= nil and exitRefusal(context, session, nil) == nil
+            return session ~= nil and moveRefusal(context, session, nil) == nil
         end,
         saveAsync = saveAsync,
         loadAsync = loadAsync,

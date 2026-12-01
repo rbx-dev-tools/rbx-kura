@@ -85,7 +85,7 @@ return function(spec: SpecTypes.Spec)
                 end,
             })
             game.playerData.loadAsync(USER)
-            -- A reason of its own: "Frozen" passes by itself, a broken plug-in does not.
+            -- A reason of its own: "NotConfirmed" passes by itself, a broken plug-in does not.
             expect.equal(game.playerData.apply(USER, game.earn, 1), { ok = false, reason = "PluginFailed" })
             expect.equal(world.counts["plugin.changeBlockedFailed"], 1, "counted")
             expect.equal(#world.failures, 1)
@@ -94,7 +94,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(reported, 1, "the error goes to the report, with its stack")
             expect.truthy(string.find(world.failures[1], "reservationOf", 1, true), "the stack")
             expect.equal(host.supports("changeBlocked"), true)
-            expect.equal(host.supports("exitBlocked"), true)
+            expect.equal(host.supports("moveBlocked"), true)
             expect.equal(host.supports("somethingLater"), false)
         end
     )

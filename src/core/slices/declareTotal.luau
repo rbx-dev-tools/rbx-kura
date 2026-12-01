@@ -1,5 +1,5 @@
 -- Declares a total of a slice (requirement A3): a quantity that is value, so an operation that
--- lowers it is a value exit. It is declared on the handle of the slice, where Luau types `measure`
+-- lowers it moves value. It is declared on the handle of the slice, where Luau types `measure`
 -- with no annotation (A16), and before the first load, so no session ever ran without it. Raises
 -- on a name taken twice, on a late declaration, on a measure that gives no number for the
 -- default, and when a record migration declared earlier writes the slice with no totals of its

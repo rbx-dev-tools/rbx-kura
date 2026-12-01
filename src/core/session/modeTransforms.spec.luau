@@ -103,7 +103,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(a.playerData.loadAsync(USER).ok, "a loads")
         expect.truthy(b.playerData.loadAsync(USER).ok, "b loads at once: there is no owner to wait for")
         expect.equal(a.writes() + b.writes(), 0, "a load writes nothing")
-        expect.equal(a.playerData.exitsOpen(USER), false, "value never leaves")
+        expect.equal(a.playerData.canMoveValue(USER), false, "value never leaves")
 
         setVolume(a, 7)
         expect.equal(a.playerData.saveAsync(USER), "Saved")

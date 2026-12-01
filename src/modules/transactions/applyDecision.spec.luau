@@ -231,7 +231,7 @@ return function(spec: SpecTypes.Spec)
         runOnTradeStage(32, function(stage)
             local a = stage.node("A")
             local c = stage.node("C", {
-                exitBlocked = function(_: PlayerDataTypes.Session, _: string?): PlayerDataTypes.Reason?
+                moveBlocked = function(_: PlayerDataTypes.Session, _: string?): PlayerDataTypes.Reason?
                     return "Closed"
                 end,
             })

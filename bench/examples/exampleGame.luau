@@ -136,7 +136,7 @@ local function createExampleGame(services: PlayerData.Services)
     local function explain(reason: PlayerData.Reason): string
         if reason == "Refused" then
             return "You cannot afford this."
-        elseif reason == "Frozen" or reason == "Closed" or reason == "Busy" then
+        elseif reason == "NotConfirmed" or reason == "Closed" or reason == "Busy" then
             return "The shop is closed for a moment. Try again."
         elseif reason == "NotLoaded" or reason == "Releasing" or reason == "Closing" then
             return "Your data is not available right now."

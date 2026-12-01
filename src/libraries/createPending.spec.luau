@@ -66,8 +66,8 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a refusal is a pending that failed from the start", function(expect)
-        local pending = refusedPending("a>b", resumeNow, function() end, "Frozen", "why")
+        local pending = refusedPending("a>b", resumeNow, function() end, "NotConfirmed", "why")
         expect.equal(pending.status(), "failed")
-        expect.equal(pending.result(), { ok = false, reason = "Frozen", detail = "why" })
+        expect.equal(pending.result(), { ok = false, reason = "NotConfirmed", detail = "why" })
     end)
 end

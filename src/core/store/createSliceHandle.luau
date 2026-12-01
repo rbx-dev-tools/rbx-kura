@@ -65,7 +65,7 @@ local function createSliceHandle<T>(
         return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
     end
 
-    -- An unlocked instance holds no value (C3): it has no lease to keep a value exit behind.
+    -- An unlocked instance holds no value (C3): it has no lease to keep a move of value behind.
     local function refuseValue(what: string)
         if context.mode == "unlocked" then
             error(`{what} of slice "{key}" declares value: an unlocked instance holds none (C3)`, 0)

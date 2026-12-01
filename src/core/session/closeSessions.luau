@@ -1,5 +1,5 @@
 -- The BindToClose callback (design 7.7, requirement E4). Marks the server closing, for good:
--- loads and value exits are refused from here. Tells the plug-ins, then releases every held
+-- loads and moves of value are refused from here. Tells the plug-ins, then releases every held
 -- session, all at once, each through its lane, then waits for every session to end, including the
 -- releases that were already in flight when the shutdown began and the loads still running.
 --

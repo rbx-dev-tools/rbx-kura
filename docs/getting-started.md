@@ -166,7 +166,7 @@ local function createExampleGame(services: PlayerData.Services)
     local function explain(reason: PlayerData.Reason): string
         if reason == "Refused" then
             return "You cannot afford this."
-        elseif reason == "Frozen" or reason == "Closed" or reason == "Busy" then
+        elseif reason == "NotConfirmed" or reason == "Closed" or reason == "Busy" then
             return "The shop is closed for a moment. Try again."
         elseif reason == "NotLoaded" or reason == "Releasing" or reason == "Closing" then
             return "Your data is not available right now."
@@ -283,8 +283,8 @@ coins.changed(function(userId, new, old, operation)
 end)
 
 -- Grey out the shop while value may not leave the record (an outage, a handover).
-shopButton.Active = playerData.exitsOpen(userId)
-playerData.signals.exitsChanged.connect(function(id, open) end)
+shopButton.Active = playerData.canMoveValue(userId)
+playerData.signals.canMoveValueChanged.connect(function(id, open) end)
 ```
 
 The other signals (`loaded`, `saved`, `saveResolved`, `sessionLost`, `released`, `applied`) are on `playerData.signals`.
@@ -368,7 +368,7 @@ A player brings 20 writes a minute to the budget of the experience. A normal han
 |---|---|---|
 | `NotLoaded` | No session for this player on this server. | Wait for the load; show nothing. |
 | `Refused` | The operation or the edit returned `nil`; `detail` is its result. | Tell the player (not enough coins). |
-| `Frozen` | Value may not leave the record now: a save is unconfirmed or a handover is under way. | Try again in a moment; grey out the shop with `exitsOpen`. |
+| `Frozen` | Value may not leave the record now: a save is unconfirmed or a handover is under way. | Try again in a moment; grey out the shop with `canMoveValue`. |
 | `Closed`, `Limited` | A switch, a plug-in or an `allow` hook refuses. | Tell the player the feature is closed. |
 | `Busy` | A trade reserves the slice. | Try again once it is decided. |
 | `Invalid`, `TooLarge` | The new value is not one the slice accepts. | A bug of the game: fix the operation. |

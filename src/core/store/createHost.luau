@@ -13,9 +13,9 @@ local SessionTypes = require("../session/SessionTypes")
 local StoreFormat = require("./StoreFormat")
 local applyNamed = require("./applyNamed")
 local askHook = require("../session/askHook")
-local exitRefusal = require("../session/exitRefusal")
 local locateRecord = require("../naming/locateRecord")
 local logStep = require("../report/logStep")
+local moveRefusal = require("../session/moveRefusal")
 local recordName = require("../naming/recordName")
 local safeRun = require("../../libraries/safeRun")
 local trySteps = require("./trySteps")
@@ -99,9 +99,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         isHeld = function(handle: Handle): boolean
             return sessionBy(handle) ~= nil
         end,
-        exitsOpen = function(handle: Handle): boolean
+        canMoveValue = function(handle: Handle): boolean
             local session = sessionBy(handle)
-            return session ~= nil and exitRefusal(context, session, nil) == nil
+            return session ~= nil and moveRefusal(context, session, nil) == nil
         end,
         ended = function(listener: (session: Handle) -> ()): PlayerDataTypes.Cleanup
             table.insert(context.endListeners, listener)

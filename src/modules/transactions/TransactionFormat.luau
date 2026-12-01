@@ -9,7 +9,7 @@ table.freeze(DECISION_RETRY_SECONDS)
 -- run a step it stored, a plug-in whose `changeBlocked` throws answers "PluginFailed"): the
 -- transaction stays stored and reserved, and is counted and reported.
 local TRANSIENT_REASONS: { [string]: boolean } = {
-    Frozen = true,
+    NotConfirmed = true,
     Closing = true,
     Closed = true,
     NotLoaded = true,

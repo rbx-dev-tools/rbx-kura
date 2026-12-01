@@ -1,6 +1,6 @@
 -- Answers one call of ProcessReceipt (design 11.2, requirement T5). Yields while the save runs.
 --
---   1. The server is closing, the buyer has no session here, value is frozen or the shop is off:
+--   1. The server is closing, the buyer has no session here, value cannot move or the shop is off:
 --      NotProcessedYet. Nothing is granted on a record this server may not hold any more.
 --   2. The purchase id is in the receipts known to be in the key: PurchaseGranted, no grant.
 --   3. The purchase id is in memory and not known saved: no second grant, go to 5.
@@ -32,8 +32,8 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
     end
     local session = host.sessionOf(host.recordOf(receipt.PlayerId))
     local state = if session ~= nil then context.states[session.sessionId] else nil
-    if session == nil or state == nil or not host.exitsOpen(session) then
-        report.count(ReceiptFormat.COUNT_FROZEN, 1)
+    if session == nil or state == nil or not host.canMoveValue(session) then
+        report.count(ReceiptFormat.COUNT_NOT_CONFIRMED, 1)
         return "NotProcessedYet"
     elseif host.allow(session, ReceiptFormat.CHANNEL) ~= nil then
         report.count(ReceiptFormat.COUNT_CLOSED, 1)

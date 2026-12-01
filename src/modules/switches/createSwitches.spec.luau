@@ -73,8 +73,8 @@ local function createBench(config: SwitchTypes.Config?, first: unknown, down: bo
 end
 
 local function blocked(bench: Bench): string?
-    local exitBlocked = bench.plugin.exitBlocked
-    return if exitBlocked ~= nil then exitBlocked(SESSION, nil) else "no exitBlocked"
+    local moveBlocked = bench.plugin.moveBlocked
+    return if moveBlocked ~= nil then moveBlocked(SESSION, nil) else "no moveBlocked"
 end
 
 return function(spec: SpecTypes.Spec)
@@ -226,7 +226,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(bench.ports.errors, {})
     end)
 
-    spec.test("readOnly closes every value exit, and so does a store that cannot be read", function(expect)
+    spec.test("readOnly blocks every move of value, and so does a store that cannot be read", function(expect)
         local bench = createBench(nil, { shop = true })
         expect.equal(blocked(bench), "Closed", "before the first read")
         bench.ports.advance(1)
@@ -242,8 +242,8 @@ return function(spec: SpecTypes.Spec)
         expect.equal(blocked(bench), "Closed", "unreadable")
     end)
 
-    spec.test("a game can leave value exits open while the switches cannot be read", function(expect)
-        local bench = createBench({ blockExitsWhenUnreadable = false }, { readOnly = true })
+    spec.test("a game can let value move while the switches cannot be read", function(expect)
+        local bench = createBench({ blockMovesWhenUnreadable = false }, { readOnly = true })
         expect.equal(blocked(bench), nil)
         bench.ports.advance(1)
         expect.equal(blocked(bench), "Closed", "readOnly still closes them")

@@ -54,14 +54,14 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#events, 2, "a refused operation tells nobody")
     end)
 
-    spec.test("a plug-in closes the exits and the channels with its own reason", function(expect)
+    spec.test("a plug-in blocks moves of value and the channels with its own reason", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
         local readOnly, gifts = false, true
         game.playerData.host.register({
             name = "spec-switches",
             zones = {},
-            exitBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
+            moveBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
                 return if readOnly then "Closed" else nil
             end,
             allow = function(_: Session, channel: string): PlayerDataTypes.Reason?
@@ -73,10 +73,10 @@ return function(spec: SpecTypes.Spec)
         local session = sessionOf(game.playerData)
         game.playerData.apply(USER, game.earn, 10)
         readOnly = true
-        expect.equal(game.playerData.exitsOpen(USER), false)
-        expect.equal(host.exitsOpen(session), false)
+        expect.equal(game.playerData.canMoveValue(USER), false)
+        expect.equal(host.canMoveValue(session), false)
         expect.equal(game.playerData.apply(USER, game.spend, 5), { ok = false, reason = "Closed" })
-        expect.truthy(game.playerData.apply(USER, game.earn, 1).ok, "nothing but value exits is closed")
+        expect.truthy(game.playerData.apply(USER, game.earn, 1).ok, "nothing but moves of value is blocked")
         expect.equal(game.playerData.saveAsync(USER), "Saved", "saves continue")
         readOnly = false
         expect.truthy(game.playerData.apply(USER, game.spend, 5).ok)
@@ -87,7 +87,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test(
-        "a plug-in that throws when asked closes the exits, and its error is reported with its stack",
+        "a plug-in that throws when asked blocks moves of value, and its error is reported with its stack",
         function(expect)
             local world = createMemoryWorld()
             local game = createCoinsGame(world, "a")
@@ -97,14 +97,14 @@ return function(spec: SpecTypes.Spec)
             game.playerData.host.register({
                 name = "spec-broken",
                 zones = {},
-                exitBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
+                moveBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
                     return broken()
                 end,
             })
             game.playerData.loadAsync(USER)
-            expect.equal(game.playerData.exitsOpen(USER), false, "the doubt goes to the safe side")
+            expect.equal(game.playerData.canMoveValue(USER), false, "the doubt goes to the safe side")
             local failure = world.failures[1] or ""
-            expect.equal(string.find(failure, 'exitBlocked of the plug-in "spec-broken" raised: boom\n', 1, true), 1)
+            expect.equal(string.find(failure, 'moveBlocked of the plug-in "spec-broken" raised: boom\n', 1, true), 1)
             expect.truthy(string.find(failure, "function broken", 1, true), "the function that raised is in the stack")
         end
     )
@@ -131,7 +131,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(host.zone(new, "notes"), { mine = true }, "the late call changed nothing")
         expect.equal(host.apply(old, "Coins.earn", 5, nil, "debit").reason, "NotLoaded")
         expect.equal(host.save(old), "NotOwned")
-        expect.equal(host.exitsOpen(old), false)
+        expect.equal(host.canMoveValue(old), false)
     end)
 
     spec.test("a record is named the same on every server, and placed by its name", function(expect)

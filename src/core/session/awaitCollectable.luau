@@ -4,7 +4,7 @@
 -- A reservation ends by itself, when the transaction it stands for is decided, so the release
 -- waits for that: at most `RESERVED_RELEASE_SECONDS`, and never longer than the release has left.
 --
--- The session is releasing meanwhile: its exits are closed and nothing changes its data, so the
+-- The session is releasing meanwhile: value cannot move and nothing changes its data, so the
 -- wait lets nothing out. Whatever is still reserved at the end is skipped by the collection, and
 -- collected by a later try of the release if there is one (`saveSession`).
 local SessionFormat = require("./SessionFormat")

@@ -5,9 +5,9 @@
 --
 -- Whether the change lets value out is measured on the whole: the differences of the totals are
 -- added by name and a unique item that leaves one slice for another has not left the record. A
--- change that lowers a total or drops an item needs the exits open, for the record and for each
--- slice it touches, or it is refused with the reason ("Frozen", "Closing", what a plug-in closes
--- them with) and nothing changes.
+-- change that lowers a total or drops an item needs value free to move, for the record and for each
+-- slice it touches, or it is refused with the reason ("NotConfirmed", "Closing", what a plug-in
+-- blocks it with) and nothing changes.
 --
 -- A slice a plug-in reserves is not changed at all, value or not (`changeRefusal`): the change is
 -- refused with the reason of the plug-in ("Busy" for a pending transaction).
@@ -34,10 +34,10 @@ local askAllow = require("./askAllow")
 local callGame = require("../../libraries/callGame")
 local changeRefusal = require("../session/changeRefusal")
 local classifyFlow = require("../operations/classifyFlow")
-local exitRefusal = require("../session/exitRefusal")
 local keepSlice = require("./keepSlice")
 local leaseRefusal = require("../session/leaseRefusal")
 local logReplay = require("./logReplay")
+local moveRefusal = require("../session/moveRefusal")
 local originOf = require("./originOf")
 local reportImpure = require("./reportImpure")
 local reservationOf = require("../session/reservationOf")
@@ -190,13 +190,13 @@ local function applySteps(
         local closed: PlayerDataTypes.Reason? = leaseRefusal(context, session)
         if mode ~= "decided" then
             if closed == nil then
-                closed = exitRefusal(context, session, nil)
+                closed = moveRefusal(context, session, nil)
             end
             for _, change in changes do
                 if closed ~= nil then
                     break
                 end
-                closed = exitRefusal(context, session, change.slice)
+                closed = moveRefusal(context, session, change.slice)
             end
         end
         if closed ~= nil then

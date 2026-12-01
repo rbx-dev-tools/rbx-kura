@@ -52,7 +52,7 @@ export type Core = {
     -- The value of a slice of a held record, nil when no session is held.
     read: (id: PlayerDataTypes.Id, slice: string) -> unknown,
     apply: (id: PlayerDataTypes.Id, operation: string, args: unknown) -> PlayerDataTypes.Moved,
-    exitsOpen: (id: PlayerDataTypes.Id) -> boolean,
+    canMoveValue: (id: PlayerDataTypes.Id) -> boolean,
 }
 
 -- One simulated server with the library and the test game on it.

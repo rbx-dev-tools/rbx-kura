@@ -4,7 +4,7 @@
 --
 -- A credit that cannot be applied (its operation is unknown to this build, refuses or raises) is
 -- parked, with `applied` advanced just the same: the pair is not blocked and the value is not
--- lost. A credit refused for a reason that passes (the record is frozen, a transaction holds the
+-- lost. A credit refused for a reason that passes (value cannot move, a transaction holds the
 -- slice) is left for later, and nothing changes.
 --
 -- The caller gives the entries of one source in ascending order, each with a sequence number

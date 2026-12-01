@@ -1,10 +1,10 @@
 -- Constants of the transfers module (design 5.2 and 11.3). None is final: the bench fixes them.
 
--- Reasons an operation can be refused for now and accepted later: the record is frozen, a
+-- Reasons an operation can be refused for now and accepted later: value cannot move, a
 -- transaction holds the slice, the server is closing. A credit refused for one of them waits; a
 -- credit refused for anything else is parked. Typed as a map: it is indexed by any reason.
 local TRANSIENT_REASONS: { [string]: boolean } = {
-    Frozen = true,
+    NotConfirmed = true,
     Busy = true,
     Closing = true,
     Closed = true,

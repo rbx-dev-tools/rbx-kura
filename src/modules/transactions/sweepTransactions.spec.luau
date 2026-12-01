@@ -67,7 +67,7 @@ return function(spec: SpecTypes.Spec)
             stage.sleep(200)
             expect.equal(report, { removed = {}, left = { trade.pending.id }, absent = {} })
             expect.equal(holds(a, BUYER, item), true, "the live sessions were not touched")
-            expect.equal(a.base.core.exitsOpen(BUYER), true)
+            expect.equal(a.base.core.canMoveValue(BUYER), true)
         end)
     end)
 end

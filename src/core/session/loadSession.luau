@@ -15,7 +15,7 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local acquireRecord = require("./acquireRecord")
-local announceExits = require("./announceExits")
+local announceCanMoveValue = require("./announceCanMoveValue")
 local createLane = require("../../libraries/createLane")
 local createSession = require("./createSession")
 local deepFreeze = require("../../libraries/deepFreeze")
@@ -153,7 +153,7 @@ local function loadSession(
 
     context.held[id] = session
     context.signals.loaded.fire(id)
-    announceExits(context, session)
+    announceCanMoveValue(context, session)
     for _, bind in table.clone(context.binders) do
         local caught = safeCall(bind, id)
         local cleanup = if caught.ok then caught.value else nil

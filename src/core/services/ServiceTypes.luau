@@ -68,8 +68,8 @@ export type LogLevel = "debug" | "info" | "warn" | "error"
 -- The step of the protocol an event tells of (X7): a load that took the record (`acquire`), took
 -- it from a holder that stopped (`takeover`) or asked for it (`releaseRequest`, sent or received),
 -- a periodic save (`renew`), a save asked for (`save`), the save that released (`release`), the
--- exits closing or opening (`freeze`), a transfer of a module (`transfer`), a phase of a
--- transaction (`transaction`).
+-- answer of `canMoveValue` changing (`canMoveValue`, outcome "Yes" or "No"), a transfer of a
+-- module (`transfer`), a phase of a transaction (`transaction`).
 export type LogStep =
     "acquire"
     | "takeover"
@@ -77,14 +77,14 @@ export type LogStep =
     | "renew"
     | "save"
     | "release"
-    | "freeze"
+    | "canMoveValue"
     | "transfer"
     | "transaction"
 
 -- What a step adds to the fields of its session (X7).
 export type LogFields = {
     -- What came of the step, as the step names it: a save outcome, the reason a load stopped, or the
-    -- step's own word ("Sent", "Frozen", "Credited"). Text for the reader of a log, which no code
+    -- step's own word ("Sent", "Yes", "Credited"). Text for the reader of a log, which no code
     -- matches on: these values belong to unions defined with the API (`SaveOutcome`, `Reason`),
     -- which this file cannot import without a cycle.
     outcome: string?,

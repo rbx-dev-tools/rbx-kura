@@ -251,7 +251,7 @@ return function(spec: SpecTypes.Spec)
         local bench = createTransactionBench(function(host: PlayerDataTypes.Host)
             host.steps = function(_: PlayerDataTypes.Session, _: { PlayerDataTypes.NamedStep }): PlayerDataTypes.Tried
                 tried += 1
-                return { ok = false, reason = "Frozen", slices = {} }
+                return { ok = false, reason = "NotConfirmed", slices = {} }
             end
             -- The save answers, and the session no longer holds its record when it does.
             host.save = function(_: PlayerDataTypes.Session): PlayerDataTypes.SaveOutcome

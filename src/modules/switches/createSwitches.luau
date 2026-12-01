@@ -5,13 +5,13 @@
 -- answers from the last read, synchronously.
 --
 -- Closed by default: until the first successful read, and after SWITCH_STALE_SECONDS without
--- one, `get` answers false for every name, and value exits are refused. That age is computed
+-- one, `get` answers false for every name, and moves of value are refused. That age is computed
 -- from the clock at each call, never by a timer, so a server that wakes from a freeze is closed
 -- in whatever order its threads resume; and it counts from the instant the read was sent, with
 -- the larger of the two local durations, so no clock can make a read look more recent.
 --
 -- The delay before a switch takes effect on a server is at most one period plus one read, as
--- long as reads succeed. `readOnly` closes every value exit of every record (`exitBlocked`), and
+-- long as reads succeed. `readOnly` blocks every move of value of every record (`moveBlocked`), and
 -- each other switch is the channel of its name for the modules that ask the core (`allow`): the
 -- shop, gifts, trades, deposits.
 local PlayerDataTypes = require("../../PlayerDataTypes")
@@ -28,7 +28,7 @@ local function createSwitches(
 ): SwitchTypes.Switches
     local settings: SwitchTypes.Config = config or {}
     local defaults: { [string]: boolean } = settings.defaults or {}
-    local blockWhenUnreadable = settings.blockExitsWhenUnreadable ~= false
+    local blockWhenUnreadable = settings.blockMovesWhenUnreadable ~= false
 
     -- The last read that succeeded, and when it was sent.
     local values: { [string]: boolean }? = nil
@@ -135,8 +135,8 @@ local function createSwitches(
     playerData.host.register({
         name = SwitchFormat.PLUGIN_NAME,
         zones = {},
-        -- `readOnly` closes every value exit; saves continue.
-        exitBlocked = function(_: PlayerDataTypes.Session, _: string?): PlayerDataTypes.Reason?
+        -- `readOnly` blocks every move of value; saves continue.
+        moveBlocked = function(_: PlayerDataTypes.Session, _: string?): PlayerDataTypes.Reason?
             if get(SwitchFormat.READ_ONLY) or (blockWhenUnreadable and not readable()) then
                 return SwitchFormat.CLOSED_REASON
             end

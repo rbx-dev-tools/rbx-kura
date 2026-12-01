@@ -40,9 +40,9 @@ local function createTradeNode(
     core.collect("bag", keep)
 
     -- What a spec puts on the server beside the module: a switch, a read-only mode.
-    local allow, exitBlocked = options and options.allow, options and options.exitBlocked
-    if allow ~= nil or exitBlocked ~= nil then
-        core.host.register({ name = "spec-switches", zones = {}, allow = allow, exitBlocked = exitBlocked })
+    local allow, moveBlocked = options and options.allow, options and options.moveBlocked
+    if allow ~= nil or moveBlocked ~= nil then
+        core.host.register({ name = "spec-switches", zones = {}, allow = allow, moveBlocked = moveBlocked })
     end
 
     local transactions: TransactionTypes.Transactions? = nil

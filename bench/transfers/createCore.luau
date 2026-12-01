@@ -115,7 +115,7 @@ local function createCore(
             return if handle ~= nil then playerData.read(id, handle) else nil
         end,
         apply = apply,
-        exitsOpen = playerData.exitsOpen,
+        canMoveValue = playerData.canMoveValue,
     }
     return core, playerData
 end

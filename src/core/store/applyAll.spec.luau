@@ -12,7 +12,7 @@ local USER_ID = 1234567890
 local KEY = "u1234567890"
 
 return function(spec: SpecTypes.Spec)
-    spec.test("an operation that lowers a total needs the exits open; one that raises it does not", function(expect)
+    spec.test("an operation that lowers a total needs value free to move; one that raises it does not", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
         game.playerData.loadAsync(USER_ID)
@@ -25,7 +25,7 @@ return function(spec: SpecTypes.Spec)
         game.playerData.saveAsync(USER_ID)
 
         local spent = game.playerData.apply(USER_ID, game.spend, 5)
-        expect.equal(if spent.ok then "ok" else spent.reason, "Frozen")
+        expect.equal(if spent.ok then "ok" else spent.reason, "NotConfirmed")
         expect.equal(game.balance(USER_ID), 20, "nothing changed")
         expect.truthy(game.playerData.apply(USER_ID, game.earn, 1).ok)
         expect.equal(#events, 1, "a refused operation produces no event")
@@ -67,11 +67,11 @@ return function(spec: SpecTypes.Spec)
         playerData.loadAsync(USER_ID)
         playerData.apply(USER_ID, putInBag, "sword-1")
 
-        -- Value is frozen: the save failed.
+        -- Value cannot move: the save failed.
         world.failNext("UpdateAsync", KEY, "before")
         playerData.saveAsync(USER_ID)
         local dropped = playerData.apply(USER_ID, takeFromBag, "sword-1")
-        expect.equal(if dropped.ok then "ok" else dropped.reason, "Frozen", "dropping a unique item is an exit")
+        expect.equal(if dropped.ok then "ok" else dropped.reason, "NotConfirmed", "dropping a unique item moves value")
         local moved = playerData.applyAll({
             playerData.step(USER_ID, takeFromBag, "sword-1"),
             playerData.step(USER_ID, putInBank, "sword-1"),

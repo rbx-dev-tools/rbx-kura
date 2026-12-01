@@ -103,7 +103,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(answer(), nil, "the release waits")
         expect.equal(made.game.playerData.host.isHeld(made.session), true)
         expect.equal(made.collected, { coins = 0, notes = 0 }, "nothing was collected yet")
-        expect.equal(made.game.playerData.exitsOpen(USER), false, "and the exits are closed meanwhile")
+        expect.equal(made.game.playerData.canMoveValue(USER), false, "and value cannot move meanwhile")
         -- What a transaction does once it is decided.
         made.reserve(nil)
         made.world.advance(0.2)

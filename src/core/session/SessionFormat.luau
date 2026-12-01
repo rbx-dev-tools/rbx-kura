@@ -26,7 +26,7 @@ return table.freeze({
     -- Spreads the renewals of players who joined together: a period is shortened by up to this.
     RENEW_JITTER = 0.2,
     -- The holder stops letting value out this long before its lease ends.
-    EXIT_MARGIN_SECONDS = 5,
+    MOVE_MARGIN_SECONDS = 5,
     -- The taker waits the whole lease plus this.
     TAKEOVER_MARGIN_SECONDS = 5,
     -- Taken off the age credit of design 7.5, for stamps of the service that would disagree.

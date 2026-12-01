@@ -1,4 +1,4 @@
--- The steps of `processReceipt` that refuse before any grant: a closed shop, frozen value, and a
+-- The steps of `processReceipt` that refuse before any grant: a closed shop, value that cannot move, and a
 -- product whose grant is missing, refused or broken. On the real core, through the receipt bench.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ReceiptBenchFormat = require("./ReceiptBenchFormat")
@@ -29,7 +29,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted")
     end)
 
-    spec.test("nothing is granted or acknowledged while value is frozen", function(expect)
+    spec.test("nothing is granted or acknowledged while value cannot move", function(expect)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
         a.load(USER)

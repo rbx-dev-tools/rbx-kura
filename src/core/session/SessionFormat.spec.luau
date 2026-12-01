@@ -24,9 +24,9 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a holder stops by itself before a taker may take its record", function(expect)
-        local exitsClose = SessionFormat.LEASE_SECONDS - SessionFormat.EXIT_MARGIN_SECONDS
+        local movesClose = SessionFormat.LEASE_SECONDS - SessionFormat.MOVE_MARGIN_SECONDS
         local takeover = SessionFormat.LEASE_SECONDS + SessionFormat.TAKEOVER_MARGIN_SECONDS
-        expect.truthy(exitsClose < takeover)
-        expect.truthy(SessionFormat.RENEW_PERIOD_SECONDS * 2 < exitsClose, "two failed renewals fit in the lease")
+        expect.truthy(movesClose < takeover)
+        expect.truthy(SessionFormat.RENEW_PERIOD_SECONDS * 2 < movesClose, "two failed renewals fit in the lease")
     end)
 end

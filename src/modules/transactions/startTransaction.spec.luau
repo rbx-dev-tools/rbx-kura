@@ -156,25 +156,25 @@ return function(spec: SpecTypes.Spec)
         runOnTradeStage(31, function(stage)
             local readOnly = false
             local a = stage.node("A", {
-                exitBlocked = function(_: PlayerDataTypes.Session, _: string?): PlayerDataTypes.Reason?
+                moveBlocked = function(_: PlayerDataTypes.Session, _: string?): PlayerDataTypes.Reason?
                     return if readOnly then "Closed" else nil
                 end,
             })
             local item = start(stage, a)
-            -- The switch closes every value exit at the instant the commit is in its key.
+            -- The switch blocks every move of value at the instant the commit is in its key.
             atWrite(stage, "A", DECISIONS, 1, function()
                 readOnly = true
             end)
             local trade = stage.trade(a, SELLER, BUYER, item, 30)
             assert(trade ~= nil, "no trade")
             stage.sleep(4)
-            expect.equal(trade.pending.result(), { ok = true }, "that exit was decided at the prepare")
+            expect.equal(trade.pending.result(), { ok = true }, "that move was decided at the prepare")
             expect.equal({ balance(a, BUYER), balance(a, SELLER) }, { 70, 30 })
             expect.equal(a.base.core.apply(BUYER, "Coins.giveGift", { id = "g", amount = 1 }).reason, "Closed")
         end)
     end)
 
-    spec.test("a record whose saves fail is frozen: a trade is refused at once", function(expect)
+    spec.test("a record whose saves fail cannot move value: a trade is refused at once", function(expect)
         runOnTradeStage(26, function(stage)
             local a = stage.node("A")
             local item = start(stage, a)
@@ -182,7 +182,7 @@ return function(spec: SpecTypes.Spec)
             stage.sleep(12)
             local trade = stage.trade(a, SELLER, BUYER, item, 30)
             assert(trade ~= nil, "no trade")
-            expect.equal(trade.pending.result(), { ok = false, reason = "Frozen", detail = "player/u1002" })
+            expect.equal(trade.pending.result(), { ok = false, reason = "NotConfirmed", detail = "player/u1002" })
         end)
     end)
 
@@ -214,7 +214,7 @@ return function(spec: SpecTypes.Spec)
             local trade = stage.trade(a, SELLER, BUYER, item, 30)
             assert(trade ~= nil, "no trade")
             stage.sleep(20)
-            expect.equal(trade.pending.result(), { ok = false, reason = "Aborted", detail = "Frozen" })
+            expect.equal(trade.pending.result(), { ok = false, reason = "Aborted", detail = "NotConfirmed" })
             expect.equal(holds(a, SELLER, item), true)
         end)
     end)

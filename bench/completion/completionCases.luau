@@ -20,7 +20,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "allow",
                         "apply",
                         "applyAll",
-                        "exitsOpen",
+                        "canMoveValue",
                         "host",
                         "loadAsync",
                         "nameOf",
@@ -165,7 +165,7 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "reason.typo",
                 what = "a reason compared with a text that is no reason is a type error",
-                expect = { error = "Frozn" },
+                expect = { error = "NotConfirmd" },
                 -- LuauSolverV2 lets a union of literals be compared with any text. A match on the
                 -- reasons ends with `exhaustiveMatch`, which both solvers check.
                 new = { noError = true },
@@ -173,7 +173,7 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "reason.unknown",
                 what = "a text that is no reason is not a `Reason`",
-                expect = { error = "Frozn" },
+                expect = { error = "NotConfirmd" },
             },
             {
                 marker = "teleport.refused",

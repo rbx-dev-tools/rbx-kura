@@ -93,11 +93,15 @@ return function(spec: SpecTypes.Spec)
             local target = findStored(stage.world, "player/u1002")
             expect.equal(target and target.inbox, {}, "no deposit without a durable debit")
             expect.equal(gift.status(), "pending")
-            expect.equal(a.core.exitsOpen(1001), false, "and value is frozen meanwhile")
-            local frozen = stage.gift(a, 1001, 1002, 5)
-            expect.equal(frozen and frozen.result(), { ok = false, reason = "Frozen" })
+            expect.equal(a.core.canMoveValue(1001), false, "and value cannot move meanwhile")
+            local refused = stage.gift(a, 1001, 1002, 5)
+            expect.equal(refused and refused.result(), { ok = false, reason = "NotConfirmed" })
             local note = stage.letter(a, 1001, 1002)
-            expect.equal(note and note.result(), { ok = false, reason = "Frozen" }, "a message too: it crosses a key")
+            expect.equal(
+                note and note.result(),
+                { ok = false, reason = "NotConfirmed" },
+                "a message too: it crosses a key"
+            )
             heal()
             stage.sleep(25)
             expect.equal(gift.status(), "done")

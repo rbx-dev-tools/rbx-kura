@@ -74,7 +74,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test(
-        "decided steps are kept whatever a plug-in says of the exits, not whatever the lease says",
+        "decided steps are kept whatever a plug-in says of moves of value, not whatever the lease says",
         function(expect)
             local world = createMemoryWorld()
             local game = createCoinsGame(world, "a")
@@ -82,7 +82,7 @@ return function(spec: SpecTypes.Spec)
             game.playerData.host.register({
                 name = "spec-switches",
                 zones = {},
-                exitBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
+                moveBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
                     return if readOnly then "Closed" else nil
                 end,
             })
@@ -114,7 +114,7 @@ return function(spec: SpecTypes.Spec)
             world.failNext("UpdateAsync", KEY, "before")
             game.playerData.saveAsync(USER)
             readOnly = true
-            expect.equal(host.steps(session, spend, "decided", nil, owner).reason, "Frozen")
+            expect.equal(host.steps(session, spend, "decided", nil, owner).reason, "NotConfirmed")
             expect.equal(game.balance(USER), 6)
         end
     )
@@ -127,7 +127,7 @@ return function(spec: SpecTypes.Spec)
         local switches: PlayerDataTypes.Plugin = {
             name = "spec-switches",
             zones = {},
-            exitBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
+            moveBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
                 return if closed then "Closed" else nil
             end,
         }

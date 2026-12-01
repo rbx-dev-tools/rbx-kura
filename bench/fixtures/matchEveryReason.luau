@@ -23,7 +23,7 @@ local function explain(result: PlayerDataTypes.Result<number>): string
         return "the server is closing"
     elseif reason == "Refused" then
         return "not allowed"
-    elseif reason == "Frozen" then
+    elseif reason == "NotConfirmed" then
         return "trading is paused for a moment"
     elseif reason == "Busy" then
         return "a trade is in progress"

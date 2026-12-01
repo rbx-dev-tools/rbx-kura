@@ -1,7 +1,7 @@
 -- `crashTakeover`: a holder is cut off from the data stores without a release. A taker may only
 -- acquire after the whole lease plus the takeover margin, counted on its own clock, never before.
--- The exits of the holder must have closed by themselves before that, within its lease less the
--- exit margin. When the holder is reconnected, its save must be refused and what it believed must
+-- Value must have stopped moving on the holder by itself before that, within its lease less the
+-- move margin. When the holder is reconnected, its save must be refused and what it believed must
 -- not be in the key. With two takers, the first hands the record to the second on request.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
@@ -16,7 +16,7 @@ local SCENARIO = "crashTakeover"
 local function checkCrashTakeover(events: { CoreRunTypes.Event }, findings: CoreRunTypes.Findings)
     local complete = checkScripts(events, SCENARIO, { "A", "B" }, findings)
     local bound = SessionFormat.LEASE_SECONDS + SessionFormat.TAKEOVER_MARGIN_SECONDS
-    local exitBound = SessionFormat.LEASE_SECONDS - SessionFormat.EXIT_MARGIN_SECONDS
+    local moveBound = SessionFormat.LEASE_SECONDS - SessionFormat.MOVE_MARGIN_SECONDS
     findings.measure("boundSeconds", bound)
 
     local cut = pickEvents(events, SCENARIO, "A", "cut", nil)[1]
@@ -27,7 +27,8 @@ local function checkCrashTakeover(events: { CoreRunTypes.Event }, findings: Core
         return
     end
 
-    -- The lease of the holder, on its own clock: from its last save to the closing of its exits.
+    -- The lease of the holder, on its own clock: from its last save to the instant value stopped
+    -- moving.
     local lastSaved: CoreRunTypes.Event? = nil
     for _, signal in pickEvents(events, SCENARIO, "A", "signal.saved", nil) do
         if signal.fields.value == "Saved" and signal.n < cut.n then
@@ -35,19 +36,19 @@ local function checkCrashTakeover(events: { CoreRunTypes.Event }, findings: Core
         end
     end
     local closed: CoreRunTypes.Event? = nil
-    for _, change in pickEvents(events, SCENARIO, "A", "signal.exitsChanged", nil) do
+    for _, change in pickEvents(events, SCENARIO, "A", "signal.canMoveValueChanged", nil) do
         if closed == nil and change.fields.value == "closed" and change.n > cut.n then
             closed = change
         end
     end
     if closed == nil then
-        findings.fail("the exits of the cut-off holder never closed")
+        findings.fail("value never stopped moving on the cut-off holder")
     elseif lastSaved ~= nil then
         local held = closed.t - lastSaved.t
-        findings.measure("holderExitsClosedAfterSeconds", held)
-        if held > exitBound + CoreRunFormat.LOCAL_SLACK_SECONDS then
+        findings.measure("holderMovesClosedAfterSeconds", held)
+        if held > moveBound + CoreRunFormat.LOCAL_SLACK_SECONDS then
             findings.fail(
-                `the exits of the holder closed {held} s after its last save, over the {exitBound} s of its lease`
+                `value stopped moving on the holder {held} s after its last save, over the {moveBound} s of its lease`
             )
         end
     end
@@ -71,7 +72,7 @@ local function checkCrashTakeover(events: { CoreRunTypes.Event }, findings: Core
             first = loaded
         end
         if closed ~= nil and loaded.at < closed.at - CoreRunFormat.CLOCK_TOLERANCE_MS then
-            findings.fail(`{loaded.role} held the record before the exits of the cut-off holder had closed`)
+            findings.fail(`{loaded.role} held the record before value had stopped moving on the cut-off holder`)
         end
     end
     if first ~= nil then

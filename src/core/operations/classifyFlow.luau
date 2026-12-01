@@ -1,5 +1,5 @@
 -- Whether a change lets value out of the record: it lowers a declared total, or drops a unique
--- item (requirement A3). Such a change needs the exits open; the developer declares nothing per
+-- item (requirement A3). Such a change needs value free to move; the developer declares nothing per
 -- operation, the measure decides.
 local function classifyFlow(deltas: { [string]: number }, uniquesOut: { string }): boolean
     for _, difference in deltas do

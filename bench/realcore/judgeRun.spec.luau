@@ -89,25 +89,28 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(#late.crashTakeover.notes >= 1, "a taker that came too late is said so")
     end)
 
-    spec.test("two servers with their exits open at once fail, and a close call is undecided", function(expect)
-        -- When the taker B opened its exits in the good run.
+    spec.test("two servers able to move value at once fail, and a close call is undecided", function(expect)
+        -- When value became free to move on the taker B in the good run.
         local opened = 0
         for _, event in goodEvents() do
-            if is(event, "releaseRequest", "B", "signal.exitsChanged") and event.fields.value == "open" then
+            if is(event, "releaseRequest", "B", "signal.canMoveValueChanged") and event.fields.value == "open" then
                 opened = event.at
             end
         end
-        -- Only the holder A changes: it closes its exits `overlapMs` after the taker opened its
-        -- own. The taker is left as it ran: it keeps the record past the tolerance of two clocks
-        -- (`TAKER_HOLD_SECONDS`), so a holder that closed late shows as a second owner.
+        -- Only the holder A changes: value stops moving on it `overlapMs` after value could move on
+        -- the taker. The taker is left as it ran: it keeps the record past the tolerance of two
+        -- clocks (`TAKER_HOLD_SECONDS`), so a holder that stopped late shows as a second owner.
         local function closedLate(overlapMs: number)
             return judged(function(event)
-                if is(event, "releaseRequest", "A", "signal.exitsChanged") and event.fields.value == "closed" then
+                if
+                    is(event, "releaseRequest", "A", "signal.canMoveValueChanged")
+                    and event.fields.value == "closed"
+                then
                     event.at = opened + overlapMs
                 end
             end)
         end
-        expect.truthy(opened > 0, "the taker opened its exits in the good run")
+        expect.truthy(opened > 0, "value became free to move on the taker in the good run")
         local far = closedLate(60000).releaseRequest
         expect.equal(far.verdict, "fail")
         expect.truthy(string.find(far.failures[1], "two owners", 1, true), far.failures[1])
@@ -116,9 +119,9 @@ return function(spec: SpecTypes.Spec)
         expect.equal(near.verdict, "inconclusive", table.concat(near.failures, "; "))
     end)
 
-    spec.test("exits that never close on the cut-off holder fail", function(expect)
+    spec.test("value that never stops moving on the cut-off holder fails", function(expect)
         local reports = judged(function(event)
-            if is(event, "crashTakeover", "A", "signal.exitsChanged") and event.fields.value == "closed" then
+            if is(event, "crashTakeover", "A", "signal.canMoveValueChanged") and event.fields.value == "closed" then
                 event.name = "dropped"
             end
         end)
@@ -215,7 +218,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(quiet.erroredSave.verdict, "inconclusive")
     end)
 
-    spec.test("exits found open before the lease is confirmed fail", function(expect)
+    spec.test("value found free to move before the lease is confirmed fails", function(expect)
         local looked = judged(function(event)
             if is(event, "leaseUnconfirmed", "A", "confirmed") then
                 event.fields.looksOpen = 1
@@ -224,7 +227,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(looked.leaseUnconfirmed.verdict, "fail")
         local adopted = judged(function(event)
             if is(event, "leaseUnconfirmed", "A", "adopted") then
-                event.fields.exitsOpen = true
+                event.fields.canMoveValue = true
             end
         end)
         expect.equal(adopted.leaseUnconfirmed.verdict, "fail")

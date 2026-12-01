@@ -3,9 +3,9 @@
 --
 -- A plug-in that throws or yields here refuses the change, with a reason of its own
 -- ("PluginFailed"): the doubt goes to the safe side, the error to the report with its stack
--- (`askHook`), and the failure is counted. It is not "Frozen": a lease reopens with the next saved
--- write, a broken plug-in does not, so whoever is refused must not wait for it as for something
--- that passes.
+-- (`askHook`), and the failure is counted. It is not "NotConfirmed": a lease is confirmed again
+-- by the next saved write, a broken plug-in is not, so whoever is refused must not wait for it as
+-- for something that passes.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
 local askHook = require("./askHook")

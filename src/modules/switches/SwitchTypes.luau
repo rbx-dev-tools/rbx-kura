@@ -22,9 +22,9 @@ export type Ports = {
 export type Config = {
     -- What each switch is when the key does not exist, and when the key does not name it.
     defaults: { [string]: boolean }?,
-    -- Whether value exits are refused while the switches cannot be read. True when absent: closed
-    -- by default (X1).
-    blockExitsWhenUnreadable: boolean?,
+    -- Whether moves of value are refused while the switches cannot be read. True when absent:
+    -- blocked by default (X1).
+    blockMovesWhenUnreadable: boolean?,
 }
 
 export type Switches = {

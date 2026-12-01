@@ -4,7 +4,6 @@ local ScenarioTypes = require("../scenarios/ScenarioTypes")
 local checkActionCost = require("./checkActionCost")
 local checkAudit = require("./checkAudit")
 local checkConservation = require("./checkConservation")
-local checkFrozenValue = require("./checkFrozenValue")
 local checkLossless = require("./checkLossless")
 local checkNaming = require("./checkNaming")
 local checkOwnerWrites = require("./checkOwnerWrites")
@@ -23,6 +22,7 @@ local checkTemplateOverwrite = require("./checkTemplateOverwrite")
 local checkThreadErrors = require("./checkThreadErrors")
 local checkTools = require("./checkTools")
 local checkTransactions = require("./checkTransactions")
+local checkValueMoves = require("./checkValueMoves")
 local emptyMetrics = require("./emptyMetrics")
 local measureDataLost = require("./measureDataLost")
 local measureErroredWrites = require("./measureErroredWrites")
@@ -31,7 +31,7 @@ local readFacts = require("./readFacts")
 local CHECKS: { InvariantTypes.Check } = {
     checkOwnerWrites,
     checkStaleServing,
-    checkFrozenValue,
+    checkValueMoves,
     checkTakeovers,
     checkConservation,
     checkTransactions,

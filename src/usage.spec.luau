@@ -100,7 +100,7 @@ return function(spec: SpecTypes.Spec)
         local loaded = playerData.loadAsync(USER_ID)
         expect.truthy(loaded.ok, "the load of a new player")
         expect.equal(#bound, 1, "the session was bound")
-        expect.truthy(playerData.exitsOpen(USER_ID), "value may leave a session just acquired")
+        expect.truthy(playerData.canMoveValue(USER_ID), "value may leave a session just acquired")
 
         local earned = playerData.apply(USER_ID, earnCoins, 25)
         if earned.ok then

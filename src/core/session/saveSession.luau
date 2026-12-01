@@ -11,7 +11,7 @@ local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
-local announceExits = require("./announceExits")
+local announceCanMoveValue = require("./announceCanMoveValue")
 local callGame = require("../../libraries/callGame")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
@@ -251,11 +251,12 @@ local function saveSession(
             reopenSession(context, session, "Resolving")
         end
         if outcome == "Saved" and seen ~= nil and seen.requested then
-            -- Another server asked for the record: exits close now, then the save that releases.
+            -- Another server asked for the record: value stops moving now, then the save that
+            -- releases.
             startRelease(context, session, "Requested")
         end
     end
-    announceExits(context, session)
+    announceCanMoveValue(context, session)
     scheduleSaves(context, session)
     return outcome
 end

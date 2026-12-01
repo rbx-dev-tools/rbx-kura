@@ -99,8 +99,8 @@ return function(services: PlayerData.Services, userId: number)
         local _left = paid.--[[@result.ok]]value
     else
         local _why = paid.--[[@result.refused]]reason
-        local _frozen = paid.reason == --[[@reason.typo="Frozn"]]"Frozen"
-        local _known: PlayerData.Reason = --[[@reason.unknown="Frozn"]]paid.reason
+        local _notConfirmed = paid.reason == --[[@reason.typo="NotConfirmd"]]"NotConfirmed"
+        local _known: PlayerData.Reason = --[[@reason.unknown="NotConfirmd"]]paid.reason
     end
     local added = playerData.apply(userId, addItem, { id = "sword-00f3", kind = "sword" })
     if added.ok then

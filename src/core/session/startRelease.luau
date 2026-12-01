@@ -2,12 +2,13 @@
 -- when there is nothing to release: the session ended, or never held the record. Its answer is
 -- then `session.endOutcome`.
 --
--- The exits close at once, before anything is sent (design 7.2): from here the data is read only,
--- so no edit is lost between the snapshot and the reply. The release goes through the session's
--- lane: a save in flight is followed by it, a queued save becomes it, and nothing removes it.
+-- Value stops moving at once, before anything is sent (design 7.2): from here the data is read
+-- only, so no edit is lost between the snapshot and the reply. The release goes through the
+-- session's lane: a save in flight is followed by it, a queued save becomes it, and nothing
+-- removes it.
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local SessionTypes = require("./SessionTypes")
-local announceExits = require("./announceExits")
+local announceCanMoveValue = require("./announceCanMoveValue")
 local readStamp = require("../../libraries/readStamp")
 
 local function startRelease(
@@ -29,7 +30,7 @@ local function startRelease(
     session.state = "Releasing"
     session.releaseReason = reason
     session.releaseStart = readStamp(context.services.clocks)
-    announceExits(context, session)
+    announceCanMoveValue(context, session)
     local gate = lane.ask("release")
     session.releaseGate = gate
     return gate
