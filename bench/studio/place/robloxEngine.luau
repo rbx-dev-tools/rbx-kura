@@ -1,0 +1,101 @@
+--!nocheck
+--!nolint
+-- The engine of the Studio harness over the real Roblox services: with `main.server.luau` and
+-- `editTools.luau`, the only files of the Studio layer that name Roblox globals. Everything else is
+-- plain Luau, given this table (bench/studio/StudioTypes.luau, `Engine`).
+--
+-- It is not analysed: the repository is checked against the standard Luau platform, which knows
+-- none of the globals below. Keep it to the calls of the engine, with no logic of its own.
+local AssetService = game:GetService("AssetService")
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ServerStorage = game:GetService("ServerStorage")
+
+local createRobloxServices = require(ServerStorage.src.core.services.createRobloxServices)
+
+local function pagesOf(pages, read)
+    local out = {}
+    while true do
+        for _, item in pages:GetCurrentPage() do
+            table.insert(out, read(item))
+        end
+        if pages.IsFinished then
+            return out
+        end
+        pages:AdvanceToNextPageAsync()
+    end
+end
+
+local function robloxEngine()
+    local sink = nil
+    return {
+        makeServices = function()
+            return createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })
+        end,
+        reachDataStores = function()
+            local ok, problem = pcall(function()
+                DataStoreService:GetDataStore("st.access"):GetAsync("probe")
+            end)
+            return ok, if ok then "" else tostring(problem)
+        end,
+        playerIds = function()
+            local ids = {}
+            for _, player in Players:GetPlayers() do
+                table.insert(ids, player.UserId)
+            end
+            return ids
+        end,
+        publish = function(userId, stat, value)
+            local player = Players:GetPlayerByUserId(userId)
+            if player == nil then
+                return
+            end
+            local stats = player:FindFirstChild("leaderstats")
+            if stats == nil then
+                stats = Instance.new("Folder")
+                stats.Name = "leaderstats"
+                stats.Parent = player
+            end
+            local shown = stats:FindFirstChild(stat)
+            if shown == nil then
+                shown = Instance.new("IntValue")
+                shown.Name = stat
+                shown.Parent = stats
+            end
+            shown.Value = value
+        end,
+        bindToClose = function(callback)
+            game:BindToClose(callback)
+        end,
+        report = function(line)
+            print(line)
+            if sink ~= nil then
+                pcall(HttpService.PostAsync, HttpService, sink, line)
+            end
+        end,
+        setSink = function(url)
+            sink = url
+        end,
+        placeIds = function()
+            return pagesOf(AssetService:GetGamePlacesAsync(), function(place)
+                return place.PlaceId
+            end)
+        end,
+        listStores = function(prefix)
+            return pagesOf(DataStoreService:ListDataStoresAsync(prefix), function(info)
+                return info.DataStoreName
+            end)
+        end,
+        listKeys = function(store)
+            return pagesOf(DataStoreService:GetDataStore(store):ListKeysAsync(), function(key)
+                return key.KeyName
+            end)
+        end,
+        removeKey = function(store, key)
+            DataStoreService:GetDataStore(store):RemoveAsync(key)
+        end,
+    }
+end
+
+return robloxEngine
