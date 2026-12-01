@@ -8,6 +8,7 @@ local callCosts = require("./measurements/callCosts")
 local filterAbsentAuthor = require("./measurements/filterAbsentAuthor")
 local keyThroughput = require("./measurements/keyThroughput")
 local rerunCost = require("./measurements/rerunCost")
+local savePathLargeRecord = require("./measurements/savePathLargeRecord")
 local staleCacheCommit = require("./measurements/staleCacheCommit")
 local startupBudgets = require("./measurements/startupBudgets")
 local updateReadsCache = require("./measurements/updateReadsCache")
@@ -37,6 +38,7 @@ local measurementList: { beforeCases: { RealTypes.Measurement }, afterCases: { R
         experienceBudget,
         messagingAfterFreeze,
         filterAbsentAuthor,
+        savePathLargeRecord,
     },
 }
 
