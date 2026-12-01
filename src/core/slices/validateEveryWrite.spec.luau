@@ -79,17 +79,15 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(warned)
     end)
 
-    spec.test("in production the edit passes, and the save refuses to send the refused form", function(expect)
+    spec.test("in production the depth is still refused at the edit, so the save is never broken", function(expect)
         local world = createMemoryWorld()
         local playerData, slice = instance(world, false, nil)
         expect.truthy(playerData.loadAsync(USER_ID).ok)
-        expect.equal(playerData.update(USER_ID, slice, deeper).ok, true)
-        expect.equal(playerData.saveAsync(USER_ID), "Failed")
-        local warned = false
-        for _, message in world.warnings do
-            warned = warned or string.find(message, 'slice "level" has a stored form', 1, true) ~= nil
-        end
-        expect.truthy(warned, "the save says which slice and why")
+        -- The other rules of the stored form wait for the save there; a value nested too deep would
+        -- fail every later save of the record, so its rule runs at every edit (E7).
+        expect.equal(playerData.update(USER_ID, slice, deeper).ok, false)
+        expect.equal(playerData.saveAsync(USER_ID), "Saved")
+        expect.equal(world.warnings, {})
     end)
 
     spec.test("the option turns it on in production", function(expect)

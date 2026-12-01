@@ -58,6 +58,9 @@ export type Entry = {
     -- The frozen tables of this slice's values already checked, with their estimated size in
     -- bytes (design 19.4): weak, so a table no value holds any more is forgotten.
     checked: { [unknown]: number },
+    -- How many tables deep each of those tables is, so a table the check skips still counts for
+    -- the depth of the value it is put in (E7). Weak as well.
+    heights: { [unknown]: number },
 }
 
 export type Registry = {
