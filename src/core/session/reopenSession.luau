@@ -16,8 +16,10 @@ local function reopenSession(
         return
     end
     session.state = "Held"
-    -- The next save takes a new snapshot: the collectors run again.
+    -- The next save takes a new snapshot: the collectors run again, those of a slice a plug-in
+    -- reserved at the write of the teleport included.
     session.finalCollected = false
+    session.uncollected = {}
     announceExits(context, session)
     scheduleSaves(context, session)
 end
