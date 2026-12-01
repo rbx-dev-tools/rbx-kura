@@ -2,7 +2,7 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 
 export type Id = PlayerDataTypes.Id
-export type Cleanup = () -> ()
+export type Cleanup = PlayerDataTypes.Cleanup
 
 -- What an applied operation moved, as the core tells its listeners: with the record, the session,
 -- the other record of a transfer and the totals after.

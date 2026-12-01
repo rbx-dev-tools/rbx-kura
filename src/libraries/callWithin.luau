@@ -5,7 +5,7 @@ local LibraryTypes = require("./LibraryTypes")
 local createGate = require("./createGate")
 local safeCall = require("./safeCall")
 
-export type Answer<R> = { status: "returned", value: R } | { status: "raised", message: string } | { status: "timeout" }
+type Answer<R> = LibraryTypes.CallAnswer<R>
 
 -- Instantiated through a typed variable: one solver does not infer T from the annotation of the
 -- result alone.
@@ -25,7 +25,7 @@ local function callWithin<R>(
         if failure == nil then
             answer = { status = "returned", value = result }
         else
-            answer = { status = "raised", message = failure.message }
+            answer = { status = "raised", failure = failure }
         end
         answered.open(true)
     end)

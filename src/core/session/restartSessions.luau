@@ -11,7 +11,8 @@
 -- shutdown is handled as any other, by BindToClose (`closeSessions`).
 --
 -- A restart announced with less notice than the lead is saved once, at the announcement. A later
--- announcement replaces the timer of an earlier one.
+-- announcement of another time replaces the timer of an earlier one; one of the same time again
+-- changes nothing.
 --
 -- The time left is read on the wall clock of this server, the only clock that shares its origin
 -- with the announced time. It is no safety rule: a clock that is off moves the second save, and
@@ -26,6 +27,13 @@ local function restartSessions(context: SessionTypes.Context, restartAt: number)
     end
     local services = context.services
     services.report.count("restart.announced", 1)
+    if context.restartAt == restartAt then
+        -- The same announcement again: its saves are done or armed, and each would cost a write
+        -- per player outside the budget.
+        services.report.count("restart.repeated", 1)
+        return
+    end
+    context.restartAt = restartAt
     saveHeldSessions(context)
 
     local cancel = context.cancelRestart

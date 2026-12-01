@@ -1,13 +1,22 @@
 -- The steps of `processReceipt` that refuse before any grant: a closed shop, value that cannot move, and a
--- product whose grant is missing, refused or broken. On the real core, through the receipt bench.
+-- product whose grant is missing, refused or broken; then the grants whose only change is a gift. On the
+-- real core, through the receipt bench.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ReceiptBenchFormat = require("./ReceiptBenchFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local TestingTypes = require("../../testing/TestingTypes")
 local anyHasText = require("../../../bench/libraries/anyHasText")
+local asTable = require("../../libraries/asTable")
+local createInbox = require("../inbox/createInbox")
 local createReceiptBench = require("./createReceiptBench")
+local readReceipts = require("./readReceipts")
+local readRecord = require("../../core/record/readRecord")
 
 local USER = ReceiptBenchFormat.USER
+-- The friend a gift is bought for, and the product of the gift.
+local FRIEND = 1234567891
+local GIFT = 601
 
 return function(spec: SpecTypes.Spec)
     spec.test("the channel `shop` closes the shop", function(expect)
@@ -128,5 +137,83 @@ return function(spec: SpecTypes.Spec)
         expect.equal(bench.granted("r2"), 1, "granted once, never again on a replay")
         expect.equal(resumed, { before = false, after = false }, "the rest of a yielding grant never runs")
         expect.truthy(anyHasText(bench.world.warnings, "yielded"), "the yield is reported")
+    end)
+
+    -- A server that sells a gift for a friend (design 11.2): the grant sends a letter with an empty
+    -- debit, so its only change is the outbox entry and the `sent` counter of the buyer, two zones.
+    local function giftServer(bench: TestingTypes.ReceiptBench, job: string, raises: boolean, ran: { count: number })
+        local server = bench.server(job)
+        local playerData = server.playerData
+        local letters = playerData.slice({ key = "letters", default = { count = 0 } })
+        local write = letters.operation({
+            name = "Letters.write",
+            run = function(data: { count: number }, _: nil): ({ count: number }?, nil)
+                return data, nil
+            end,
+        })
+        local receive = letters.operation({
+            name = "Letters.receive",
+            run = function(data: { count: number }, _: nil): ({ count: number }?, nil)
+                return { count = data.count + 1 }, nil
+            end,
+        })
+        local inbox = createInbox(playerData)
+        local gift = inbox.transfer({ name = "Letters.gift", debit = write, credit = receive })
+        server.receipts.handleWith(GIFT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
+            ran.count += 1
+            inbox.send(receipt.PlayerId, FRIEND, gift, nil)
+            if raises then
+                error("the grant breaks after the gift left")
+            end
+            return true
+        end)
+        return server
+    end
+
+    -- How many letters the key of the buyer says were sent to the friend.
+    local function sentInKey(bench: TestingTypes.ReceiptBench, server: TestingTypes.ReceiptBenchServer): number
+        local name = server.playerData.nameOf(USER)
+        local record = readRecord(bench.world.stored(name.store, name.key))
+        local sent = asTable(record and record.zones.sent)
+        local count = sent and sent[server.playerData.host.recordOf(FRIEND)]
+        return if type(count) == "number" then count else 0
+    end
+
+    spec.test("a grant that sends a gift and then raises keeps its purchase id: one gift", function(expect)
+        local bench = createReceiptBench()
+        local ran = { count = 0 }
+        local a = giftServer(bench, "a", true, ran)
+        a.load(USER)
+        expect.equal(a.receipts.process(bench.receipt("g1", GIFT)), "PurchaseGranted", "the entry is a change")
+        expect.equal(a.receipts.process(bench.receipt("g1", GIFT)), "PurchaseGranted")
+        expect.equal(ran.count, 1, "the replayed receipt does not send the gift again")
+        expect.equal(sentInKey(bench, a), 1)
+        local _, receipts = bench.stored(USER)
+        expect.truthy(readReceipts(receipts).g1 ~= nil, "the purchase id is in the key")
+    end)
+
+    spec.test("the save a gift asks in its grant carries the purchase id: one grant after a crash", function(expect)
+        local bench = createReceiptBench()
+        local ran = { count = 0 }
+        local a = giftServer(bench, "a", false, ran)
+        a.load(USER)
+        a.hold(true)
+        local answer: ReceiptTypes.Answer? = nil
+        coroutine.wrap(function()
+            answer = a.receipts.process(bench.receipt("g1", GIFT))
+        end)()
+        expect.equal(answer, nil, "the receipt waits for its save")
+        -- The first write leaves: the one `inbox.send` asked while the grant ran.
+        a.resume()
+        expect.equal(sentInKey(bench, a), 1, "the gift is in the key")
+        local _, receipts = bench.stored(USER)
+        expect.truthy(readReceipts(receipts).g1 ~= nil, "with its purchase id")
+        -- The server crashes before the second write; the platform replays the receipt elsewhere.
+        bench.world.stop("a")
+        local b = giftServer(bench, "b", false, ran)
+        expect.truthy(b.load(USER), "the record is taken over")
+        expect.equal(b.receipts.process(bench.receipt("g1", GIFT)), "PurchaseGranted")
+        expect.equal(ran.count, 1, "never granted twice")
+        expect.equal(sentInKey(bench, b), 1)
     end)
 end

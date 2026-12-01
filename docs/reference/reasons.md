@@ -1,0 +1,168 @@
+# Reasons
+
+Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. `PlayerData.Reason` is one closed union of every reason, and this page lists them all.
+
+A refusal changes nothing. A mistake in the program (an undeclared operation, a slice declared twice) **raises** instead: see [Troubleshooting](../guides/troubleshooting.md).
+
+## Which calls answer what
+
+| Call | Answers |
+|---|---|
+| `apply`, `applyAll`, `slice.update`, `loadAsync`, `teleportAsync` | a `Result` |
+| `drops.drop`, `drops.takeBack`, `playerText.entry` | a `Result` |
+| `inbox.send`, `drops.pickUp`, `transactions.transact` | a `Pending`: `status()` is `"pending"`, `"done"`, `"failed"` (nothing changed) or `"unresolved"` (not known yet), and `result()`, `await()` or `settled(listener)` give the `Result` |
+| `saveAsync`, `releaseAsync` | a save outcome, not a `Result`: `"Saved"`, `"NotOwned"`, `"Failed"` (the write cannot have landed) or `"Unknown"` (it may have) |
+| `receipts.process` | `"PurchaseGranted"` or `"NotProcessedYet"` |
+
+## Handling a reason
+
+Match on `result.reason`, never on `result`: the old type solver narrows a tag only. End the match with `PlayerData.exhaustiveMatch(reason)`, and a reason your game forgot is an error of the analysis under both solvers, today and when the library adds one. This function sorts every reason by what a game does about it:
+
+<!-- example: reference/adviceFor -->
+```luau
+local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+
+-- "retry": try again in a moment. "tell": tell the player. "ignore": nothing to do.
+-- "fix": a bug of the game. "operator": a person must look, and the data stays as it is.
+type Advice = "retry" | "tell" | "ignore" | "fix" | "operator"
+
+local function adviceFor(reason: PlayerData.Reason): Advice
+    if reason == "NotLoaded" or reason == "NotConfirmed" or reason == "Busy" then
+        return "retry"
+    elseif reason == "SaveFailed" or reason == "Held" or reason == "Unresolved" then
+        return "retry"
+    elseif reason == "Refused" or reason == "Closed" or reason == "Limited" then
+        return "tell"
+    elseif reason == "Timeout" or reason == "NewerData" or reason == "Erased" then
+        return "tell"
+    elseif reason == "SendFailed" or reason == "SameRecord" or reason == "OutboxFull" then
+        return "tell"
+    elseif reason == "SessionEnded" or reason == "NotOnGround" or reason == "Aborted" then
+        return "tell"
+    elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" then
+        return "ignore"
+    elseif reason == "SaveUnknown" or reason == "NotOwned" or reason == "ReloadFailed" then
+        return "ignore"
+    elseif reason == "Duplicate" or reason == "AlreadyDropped" then
+        return "ignore"
+    elseif reason == "Invalid" or reason == "TooLarge" or reason == "SeveralRecords" then
+        return "fix"
+    elseif reason == "Raised" or reason == "Yielded" or reason == "UnknownOperation" then
+        return "fix"
+    elseif reason == "PluginFailed" or reason == "NotReserved" or reason == "NoTarget" then
+        return "fix"
+    elseif reason == "OtherMode" then
+        return "fix"
+    elseif reason == "Corrupt" or reason == "MigrationFailed" then
+        return "operator"
+    end
+    return PlayerData.exhaustiveMatch(reason)
+end
+```
+
+and this is a call that uses it:
+
+<!-- example: reference/useReason -->
+```luau
+return function(
+    playerData: PlayerData.PlayerData,
+    buy: PlayerData.Operation<number, number>,
+    show: (userId: number, message: string) -> ()
+)
+    return function(userId: number, price: number)
+        local result = playerData.apply(userId, buy, price)
+        if result.ok then
+            show(userId, `{result.value} coins left`)
+            return
+        end
+        -- Match on `result.reason`, never on `result`.
+        local advice = adviceFor(result.reason)
+        if advice == "tell" then
+            show(userId, "You cannot buy this right now.")
+        elseif advice == "retry" then
+            show(userId, "Try again in a moment.")
+        elseif advice == "fix" or advice == "operator" then
+            warn(`{result.reason}: {tostring(result.detail)}`)
+        end
+    end
+end
+```
+
+## What each reason means
+
+The last column starts with the advice of `adviceFor` above:
+
+- **Retry**: try again in a moment.
+- **Tell**: tell the player.
+- **Ignore**: nothing to do.
+- **Fix**: a bug of the game. In Studio, find it and correct it.
+- **Operator**: a person must look. Never reset the data.
+
+### A call on a record
+
+| Reason | When | What the game does |
+|---|---|---|
+| `NotLoaded` | This server holds no session for the id. | Retry once the player is loaded (`observe`, `signals.loaded`); show nothing meanwhile. |
+| `Releasing` | The session is being released, or a teleport of it is under way. From a teleport: a release was asked for meanwhile (the player left), and the player was not sent. | Ignore: the player is leaving. |
+| `Closing` | The server is shutting down. An announced restart closes nothing: every record is saved at the announcement and again shortly before the time, and the sessions go on until the real shutdown. | Ignore: the next server loads the record. |
+| `Refused` | The operation or the edit returned `nil`; `detail` is the second result of the operation. | Tell the player why (not enough coins). |
+| `NotConfirmed` | Value would move and this server's ownership is not confirmed ([When value can move](../concepts/moving-value.md)). | Retry shortly; grey out the button with `canMoveValue`. |
+| `Busy` | A trade reserves the slice until it is decided. From a teleport: a reserved slice still had something to collect after a few seconds, so nothing was written and the session goes on. | Retry in a second. |
+| `Closed` | A switch is off or cannot be read, or a plug-in or an `allow` hook of yours says the feature is closed. | Tell the player it is closed for now. |
+| `Limited` | A rate limit: the `rateLimit` plug-in, or an `allow` hook of yours. | Tell the player to slow down. |
+| `Invalid` | The new value does not pass the validator of the slice, or a data store would not take it. A transfer or a drop with arguments that cannot be stored, a trade with no participant or more than four, and a player text that is not UTF-8 answer it too. | Fix the operation; for a player's text, tell the player. |
+| `TooLarge` | The slice would pass its `maxBytes`, or a player's text its `maxLength`. | Fix: raise the limit or keep less. For a text, tell the player to shorten it. |
+| `Duplicate` | No call of version 0.1.0 answers it: it is kept for an id applied twice. An `allow` hook of yours may use it. | Ignore: it is done already. |
+| `SeveralRecords` | The steps of `applyAll` name more than one player. | Fix: move value between players with [transfers](../modules/transfers.md) or [trades](../modules/trades.md). |
+| `Raised` | Game code raised. `detail` holds `kind`, `message` and `traceback`. | Fix the function the traceback names. |
+| `Yielded` | Game code yielded where it must not. `detail` names the function by its stack. | Fix: wait before the call, not inside it. |
+
+### A load
+
+| Reason | When | What the game does |
+|---|---|---|
+| `Cancelled` | The load was given up: its caller cancelled it (the player left), or a newer load of the record replaced it. | Ignore. |
+| `Timeout` | The record was not obtained within 90 seconds: the data stores fail, or Studio has no access to them. | Tell the player to rejoin; `bindPlayers` does, with `loadFailed`. |
+| `Corrupt` | The record, or a slice of it, cannot be read: a stored form a data store refuses, one that does not decode, or one its validator refuses. The warning names the slice. | Operator: nothing was reset. |
+| `NewerData` | The record lists a migration this build does not know: a newer build wrote it. | Tell the player to rejoin, to land on an up-to-date server. |
+| `MigrationFailed` | A migration raised, produced a value its validator refuses, or changed a total it did not declare. | Operator: correct the migration; nothing was written. |
+| `Erased` | The record was erased. | Tell the player. |
+| `Unresolved` | A module could not settle what the record held (a trade whose decision cannot be read). A trade whose outcome is not known yet answers it too. | Retry later. For a trade, ask `transactions.outcome`; never undo it yourself. |
+| `OtherMode` | An `unlocked` instance met a record of the session mode. | Fix: give each instance its own `game` prefix. |
+| `Held` | A quiet load (`loadAsync(id, nil, "quiet")`) found a server that uses the record. | Retry later: a tool never takes a record from players. |
+
+### A teleport
+
+| Reason | When | What the game does |
+|---|---|---|
+| `SaveFailed` | The write that saves and releases did not land. The session goes on here. | Retry the teleport. |
+| `SaveUnknown` | That write may have landed. The data is read-only until the next write tells. | Ignore: the library settles it, then the session goes on or the record is loaded again. |
+| `NotOwned` | Another server took the record meanwhile. The session is over. | Ignore: the player is on that server, or `sessionLost` sends them away. |
+| `SendFailed` | Saved and released, then your `send` function raised (`detail` is its error). The record was loaded again here. | Tell the player the teleport failed. |
+| `ReloadFailed` | The same, and the record could not be loaded again: `sessionLost` fired. | Ignore: `bindPlayers` sends the player away. |
+
+A teleport also answers `NotLoaded`, `Releasing`, `Closing` and `Busy`.
+
+### Transfers, drops and trades
+
+| Reason | When | What the game does |
+|---|---|---|
+| `SameRecord` | A transfer from a record to itself. | Tell the player; better, do not offer it. |
+| `NoTarget` | The target of a transfer cannot be named. | Fix the id you pass. |
+| `OutboxFull` | 20 transfers of the sender are not acknowledged yet. | Tell the player to wait. |
+| `SessionEnded` | The sender's session ended before the delivery was confirmed. The status is `"unresolved"`. | Tell the player it is on its way. **Never give it back**: it is delivered at the sender's next load if the debit was saved. |
+| `AlreadyDropped` | The item is on the ground already. | Ignore. |
+| `NotOnGround` | The item is no longer on the ground. | Tell the player someone took it. |
+| `Aborted` | The trade was aborted and nothing changed; `detail` says why. | Tell both players; they may try again. |
+
+A transfer whose target record was erased also settles as `"unresolved"`, with `Erased`: the entry stays in the sender's record.
+
+### For module authors
+
+A game that uses only the core and the official modules does not meet these.
+
+| Reason | When | What the game does |
+|---|---|---|
+| `UnknownOperation` | `host.apply` or `host.steps` was given a name this build does not declare. | Fix the module, or declare the operation again: a stored entry may name it. |
+| `PluginFailed` | The `changeBlocked` of a plug-in raised or yielded: the change is refused and the error reported. | Fix the plug-in. |
+| `NotReserved` | `host.steps` was asked for decided steps on a slice its plug-in does not reserve. | Fix the plug-in. |

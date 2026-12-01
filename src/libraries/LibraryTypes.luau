@@ -87,7 +87,11 @@ export type FailureKind = "Raised" | "Yielded"
 -- starts with the message.
 export type Failure = { kind: FailureKind, message: string, traceback: string }
 
--- What `safeCall` answers: the value the function returned, or the error it raised.
-export type Caught<R> = { ok: true, value: R } | { ok: false, failure: Failure }
+-- What `callWithin` answers: the value the call returned, the failure it raised with its stack,
+-- or no answer within the time it was given.
+export type CallAnswer<R> =
+    { status: "returned", value: R }
+    | { status: "raised", failure: Failure }
+    | { status: "timeout" }
 
 return nil

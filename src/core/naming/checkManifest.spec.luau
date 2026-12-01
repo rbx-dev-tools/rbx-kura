@@ -106,6 +106,33 @@ return function(spec: SpecTypes.Spec)
         )
     end)
 
+    spec.test("in production a tester override and a second place are additions, never a refusal", function(expect)
+        local world = Testing.createMemoryWorld()
+        local live = startServer(world, "a", { game = "mygame", dataVersion = 1, environment = "production" })
+        expect.equal(live.playerData.checkManifestAsync().outcome, "Added")
+        -- A QA account is given a fresh profile on the live configuration.
+        local tester = startServer(world, "b", {
+            game = "mygame",
+            dataVersion = 1,
+            environment = "production",
+            testers = { [USER_ID] = { dataVersion = 2 } },
+        })
+        PlayerData.bindPlayers(tester.playerData, tester.services, { loadFailed = "x", sessionLost = "y" })
+        expect.truthy(tester.joined(), "the start goes on")
+        expect.equal(
+            listed(world, "production"),
+            { "mygame.player.prod.v1", "mygame.player.prod.v2", "mygame.world.prod.v1" }
+        )
+        -- The second place of the universe names its stores by place.
+        local placed =
+            startServer(world, "c", { game = "mygame", dataVersion = 1, environment = "production", place = 2 })
+        expect.equal(placed.playerData.checkManifestAsync(), { outcome = "Added", changed = false })
+        -- A new data version of that place is still a rename of it.
+        local renamed =
+            startServer(world, "d", { game = "mygame", dataVersion = 3, environment = "production", place = 2 })
+        expect.equal(renamed.playerData.checkManifestAsync(), { outcome = "Refused", changed = true })
+    end)
+
     spec.test("a manifest that cannot be read is tried again, then left unchecked", function(expect)
         local world = Testing.createMemoryWorld()
         local server = startServer(world, "a", { game = "mygame", dataVersion = 1, environment = "production" })
@@ -117,5 +144,8 @@ return function(spec: SpecTypes.Spec)
         expect.equal(seen.value, nil, "waits between its tries")
         world.advance(120)
         expect.equal(seen.value, { outcome = "Unchecked", changed = false })
+        local warning = world.warnings[#world.warnings]
+        expect.truthy(string.find(warning, "could not be read (", 1, true) ~= nil, "with why: " .. warning)
+        expect.truthy(string.find(warning, "(no answer)", 1, true) == nil, "the error of the store: " .. warning)
     end)
 end

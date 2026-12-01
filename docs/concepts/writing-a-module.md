@@ -1,12 +1,12 @@
 # Writing a small module
 
-A game adds its own rules, logs and analytics around operations without a second way to extend the library (requirement A14). There are two levels, and most needs stop at the first.
+A game adds its own rules, logs and analytics around operations without a second way to extend the library (requirement A14). There are two ways: a rule, which refuses or watches a change and saves nothing, and a module, when something must be saved in the same write as the change. Most needs stop at a rule.
 
-## Level 1: the two public hooks
+## A rule: the two public hooks
 
 Every instance has two hooks around its operations and updates:
 
-- **`playerData.allow(hook)`** is asked before every operation and every plain update. It returns nil to let the call through, or a reason of the `Reason` union to refuse it: the slice is left as it was and the caller gets `{ ok = false, reason = ... }`. It is the place for a per-player rate limit (`"Limited"`), an anti-cheat rule (`"Refused"`) or a feature closed for now (`"Closed"`). The value it returns removes the hook.
+- **`playerData.allow(hook)`** is asked before every operation and every plain update. It returns nil to let the call through, or a reason of the `Reason` union to refuse it: the slice is left as it was and the caller gets `{ ok = false, reason = ... }`. It is the place for a per-player rate limit (`"Limited"`), an anti-cheat rule (`"Refused"`) or a feature closed for now (`"Closed"`). The value it returns removes the hook. A rule about one slice goes on its handle: `coins.allow(hook)` takes the same hook and is asked only about requests on the coins, as `coins.changed` hears only the coins. Every allow hook, of the instance or of a slice, is asked in the order it was added; the first reason refuses and the hooks after it are not asked.
 - **`playerData.signals.applied`** fires after every operation that changed something, with its name, the record, the player, the other record of a transfer, the totals that moved (`deltas`) and the totals after (`balances`). It is the place for logs and analytics.
 
 ```luau
@@ -48,9 +48,9 @@ A hook runs on the server that holds the record, synchronously, inside the call 
 
 Modules apply operations too, and `origin` tells which. Two kinds are never asked about, and the core applies them without a hook: the **credit** of a transfer (a gift arriving) and the **grant** of a purchase (anything the game's receipt handler applies). They complete a move that already happened, the debit of the sender or the payment of the buyer, so no answer could help: a credit refused for a reason that passes (`"Limited"`, `"Closed"`) would wait, and every later gift of the same sender behind it, as long as the hook refuses; refused for any other reason it would be parked; a refused grant answers `NotProcessedYet` at every retry of the purchase, and the player paid. A rule that must stop value from arriving stops it where it leaves: the debit, or the shop channel of the receipts module.
 
-## Level 2: a plugin, in `plugins/`
+### Sharing a rule: a plug-in, in `plugins/`
 
-When the rule deserves a name and a spec of its own, it becomes a plugin: a folder of `plugins/` built on the two hooks and nothing else, publishable as its own package. `plugins/rateLimit` is the first one: a token bucket per player on the operations a game names, refused with `"Limited"` (requirement E6). It counts the game's own calls and the debits a player sends (`origin` `"game"` or `"debit"`), so a gift whose debit operation is listed is limited like any gesture; an item given back spends no token, and a credit is never asked about.
+A rule used by several games can live in a folder of its own, a plug-in. It works exactly like a rule written in the game; only the place of the code changes: a folder of `plugins/` built on the two hooks and nothing else, publishable as its own package. `plugins/rateLimit` is the first one: a token bucket per player on the operations a game names, refused with `"Limited"` (requirement E6). It counts the game's own calls and the debits a player sends (`origin` `"game"` or `"debit"`), so a gift whose debit operation is listed is limited like any gesture; an item given back spends no token, and a credit is never asked about.
 
 ```luau
 local createRateLimit = require(path.to.plugins.rateLimit.createRateLimit)
@@ -64,7 +64,7 @@ local limit = createRateLimit(playerData, {
 
 A plugin keeps no data in the record and takes no part in the save. It follows the conventions of the library: one function per file, its types in a `*Types.luau`, its constants in a `*Format.luau`, its spec next to it on the memory world of `src/testing`.
 
-## Level 3: a module, when something must be in the same write
+## A module, when something must be in the same write
 
 A plugin cannot put anything in the record. When a rule must be saved **in the same write** as the change it guards (the purchase id beside the grant, the outbox entry beside the debit), it is a module: it registers a plug-in on `playerData.host`, owns a **zone** of the record, and merges it inside every save. The official modules (receipts, inbox, transactions, audit, switches) stay beside the core, tested and released with it; [Modules as plug-ins](modules.md) explains the points the core calls a plug-in at, and section 11.1 of the [design](../design.md) has the whole interface.
 

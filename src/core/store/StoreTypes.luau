@@ -61,4 +61,13 @@ export type PlayerMessages = {
     sessionLost: string,
 }
 
+-- Where one visit of a player stands in `bindPlayers`. "loading": a load of this visit runs, or
+-- waits for the reload of the library to answer first. "present": the player is here, with the
+-- session in `session` or none (between a teleport that sent them and its outcome). "gone": the
+-- visit ended; a load still running releases what it gets.
+export type VisitPhase = "loading" | "present" | "gone"
+
+-- One visit of a player: where it stands, and the session it holds.
+export type Visit = { phase: VisitPhase, session: PlayerDataTypes.Session? }
+
 return nil

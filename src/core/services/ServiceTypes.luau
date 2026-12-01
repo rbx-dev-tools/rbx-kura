@@ -32,7 +32,9 @@ export type DataStores = {
 export type Tasks = {
     -- Starts `fn` in a new thread.
     spawn: (fn: () -> ()) -> (),
-    -- Runs `fn` after `seconds`; returns its cancel.
+    -- Runs `fn` after `seconds`; returns its cancel. The cancel also stops a call of `fn` that
+    -- already started and yielded (`task.cancel` on its thread): a caller whose `fn` yields
+    -- clears its handle first, or never cancels after the start.
     delay: (seconds: number, fn: () -> ()) -> () -> (),
     wait: (seconds: number) -> number,
     -- The thread form of `task.spawn`: resumes a thread parked with `coroutine.yield`, at once,
@@ -65,10 +67,23 @@ export type PlayersPort = {
     observe: (joined: (userId: number, left: (onLeft: () -> ()) -> ()) -> ()) -> () -> (),
     kick: (userId: number, message: string) -> (),
     -- `TeleportService.TeleportInitFailed` (requirement E9): calls `failed` with the user id of a
-    -- player whose teleport did not start, so they never left. Returns the function that stops
-    -- listening. Absent on a server that teleports nobody.
-    teleportFailed: ((failed: (userId: number) -> ()) -> () -> ())?,
+    -- player whose teleport did not start, and the `Enum.TeleportResult` it gave, by name. Every
+    -- result but `IsTeleporting` (an earlier teleport of the player is still under way) means the
+    -- player stays on this server. Returns the function that stops listening. Absent on a server
+    -- that teleports nobody.
+    teleportFailed: ((failed: (userId: number, result: TeleportResult) -> ()) -> () -> ())?,
 }
+
+-- The items of `Enum.TeleportResult`, by name (read 2026-12-01 in the engine reference).
+export type TeleportResult =
+    "Success"
+    | "Failure"
+    | "GameNotFound"
+    | "GameEnded"
+    | "GameFull"
+    | "Unauthorized"
+    | "Flooded"
+    | "IsTeleporting"
 
 -- How much a log event matters (requirement X7). `debug` is off unless the game switches it on.
 export type LogLevel = "debug" | "info" | "warn" | "error"
@@ -135,6 +150,12 @@ export type BudgetPort = {
     players: () -> number,
 }
 
+-- The writes the library sent from one server over the last window, by the second they left in,
+-- and until when a throttle code holds back the writes that can wait (E3). Kept in the services,
+-- so every instance made over the same services counts against one allowance: the allowance is
+-- the server's, not an instance's. `createBudget` makes it on first use.
+export type WriteWindow = { sent: { [number]: number }, pausedUntil: number }
+
 -- HttpService, as much of it as the core uses.
 export type Json = {
     encode: (value: unknown) -> string,
@@ -149,6 +170,8 @@ export type Services = {
         time: () -> number,
     },
     tasks: Tasks,
+    -- Shared by the instances of the server (`createBudget`); nil until the first one is made.
+    writes: WriteWindow?,
     server: Server,
     -- Jitter only; seeded in the bench.
     random: { next: () -> number },

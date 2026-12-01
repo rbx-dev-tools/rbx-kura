@@ -63,6 +63,9 @@ export type Session = {
     -- The stored form of each slice that has a codec, as the last confirmed write sent it, with
     -- the live value it came from (E10): a renewal with nothing changed writes these again.
     forms: { [string]: SliceTypes.StoredForm },
+    -- The last size measured of a value of each slice that is not a table (a string, a number),
+    -- with that value: such a value has no entry in the sizes kept by table (`recordRefusal`).
+    scalarSizes: { [string]: SliceTypes.ScalarSize },
     -- Keys a record migration of the load moved elsewhere, which the saves remove from the key.
     removed: { string }?,
     -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the
@@ -182,6 +185,9 @@ export type Context = {
     averageWarned: boolean,
     -- Cancels the second save an announced restart armed (E8), while it waits for its time.
     cancelRestart: (() -> ())?,
+    -- The restart time of the last announcement, so the same announcement repeated saves nothing
+    -- again (E8).
+    restartAt: number?,
     -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).
     mode: ControlTypes.Mode,
     environment: ControlTypes.Environment,
@@ -209,6 +215,12 @@ export type Context = {
     -- Whether a change was kept in the memory of a session while that thread of `host.within` ran:
     -- a grant that fails after it changed memory still keeps its receipt (design 11.2).
     moved: { [thread]: boolean },
+    -- How many `host.within` run now, and the saves that wait for them to end before they take
+    -- their snapshot (`awaitWithin`).
+    withins: number,
+    withinWaiters: { thread },
+    -- The reloads after a teleport that may be on their way, by id (`markReload`).
+    reloads: { [Id]: number },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
 }

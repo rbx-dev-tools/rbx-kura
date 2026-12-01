@@ -8,7 +8,9 @@
 --      they are one change of memory, so one snapshot and one write carry both. A grant that
 --      yields is stopped where it stands (`callGame`, through `host.within`), and one that
 --      raises is caught: NotProcessedYet. If it had changed nothing, no purchase id is
---      recorded; if it had already changed the data, its purchase id is kept with the change.
+--      recorded; if it had already changed the data or a zone (a gift in the outbox), its
+--      purchase id is kept with the change. A save the grant started waits for the purchase id
+--      before it takes its snapshot (`host.within`), so no write carries one without the other.
 --   5. Save. `Saved`, by a write that carried the purchase id: PurchaseGranted. Anything else:
 --      NotProcessedYet, and the platform asks again.
 --
@@ -16,8 +18,10 @@
 -- replay finds the id through step 2 once a transform saw it, or through step 3 and a save that
 -- answers `Saved`. When the session is lost, the grant goes with its memory, and the next owner
 -- starts from what the key holds.
+local LibraryTypes = require("../../libraries/LibraryTypes")
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
+local failureVerb = require("../../libraries/failureVerb")
 local readReceipts = require("./readReceipts")
 local trimReceipts = require("./trimReceipts")
 
@@ -54,28 +58,37 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
         end
         -- A grant is a `receipt` for the core: no `allow` hook refuses a purchase already paid (A14).
         -- It runs through the yield check: a grant that yields is stopped where it yields, so no
-        -- save can take its changes without the purchase id (A12).
+        -- save can take its changes without the purchase id (A12). The purchase id is kept in
+        -- `settle`, before any save the grant started takes its snapshot: a gift the grant sent
+        -- (`inbox.send` asks a save at once) leaves in the same write as its purchase id.
         local given: unknown = false
-        local failed, moved = host.within("receipt", function()
+        local kept = false
+        host.within("receipt", function()
             given = grant(receipt)
+        end, function(failure: LibraryTypes.Failure?, moved: boolean)
+            if failure ~= nil then
+                local verb = failureVerb(failure.kind)
+                report.warn(`receipts: the grant of the product {receipt.ProductId} {verb}: {failure.traceback}`)
+            end
+            if (failure ~= nil or given ~= true) and not moved then
+                return
+            elseif failure ~= nil or given ~= true then
+                -- The grant changed the memory before it failed or refused: its purchase id is
+                -- kept with what it changed, so a replay of the receipt never grants it again.
+                report.warn(`receipts: the grant of the product {receipt.ProductId} failed after it changed the data`)
+                report.count(ReceiptFormat.COUNT_PARTIAL_GRANT, 1)
+            end
+            -- A new table: a zone is replaced, never changed in place.
+            local memory = readReceipts(host.zone(session, ReceiptFormat.ZONE))
+            memory[purchaseId] = state.next
+            state.next += 1
+            host.setZone(session, ReceiptFormat.ZONE, trimReceipts(memory, context.kept))
+            kept = true
         end)
-        if failed ~= nil then
-            report.warn(`receipts: the grant of the product {receipt.ProductId} {failed}`)
-        end
-        if (failed ~= nil or given ~= true) and not moved then
+        if not kept then
             report.count(ReceiptFormat.COUNT_GRANT_REFUSED, 1)
             return "NotProcessedYet"
-        elseif failed ~= nil or given ~= true then
-            -- The grant changed the memory before it failed or refused: its purchase id is kept
-            -- with what it changed, so a replay of the receipt never grants it a second time.
-            report.warn(`receipts: the grant of the product {receipt.ProductId} failed after it changed the data`)
-            report.count(ReceiptFormat.COUNT_PARTIAL_GRANT, 1)
         end
-        -- A new table: a zone is replaced, never changed in place.
-        local memory = readReceipts(host.zone(session, ReceiptFormat.ZONE))
-        memory[purchaseId] = state.next
-        state.next += 1
-        host.setZone(session, ReceiptFormat.ZONE, trimReceipts(memory, context.kept))
     end
 
     -- The snapshot of this save is taken after the call, so it holds the grant and its receipt.

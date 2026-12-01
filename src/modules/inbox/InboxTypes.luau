@@ -58,6 +58,10 @@ export type Config = {
 -- it. "Failed": the call failed or its answer could not be confirmed, to try again.
 export type DepositOutcome = "Delivered" | "InboxFull" | "Erased" | "Failed"
 
+-- What `deliverEntry` answers: how a deposit ended, or "Later": nothing failed, the confirmation
+-- is not there yet.
+export type DeliveryAnswer = DepositOutcome | "Later"
+
 -- What the deposit transform decided on one value.
 export type DepositDecision = "Added" | "AlreadyApplied" | "AlreadyThere" | "InboxFull" | "Erased" | "Corrupt"
 

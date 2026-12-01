@@ -12,6 +12,7 @@
 local ServiceTypes = require("./ServiceTypes")
 local cancelThread = require("../../libraries/cancelThread")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local readTeleportResult = require("./readTeleportResult")
 
 type Engine = ServiceTypes.RobloxEngine
 
@@ -89,9 +90,9 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
                 player:Kick(message)
             end
         end,
-        teleportFailed = function(failed: (userId: number) -> ()): () -> ()
-            local connection = teleportService.TeleportInitFailed:Connect(function(player: any)
-                failed(player.UserId)
+        teleportFailed = function(failed: (userId: number, result: ServiceTypes.TeleportResult) -> ()): () -> ()
+            local connection = teleportService.TeleportInitFailed:Connect(function(player: any, result: any)
+                failed(player.UserId, readTeleportResult(if result ~= nil then result.Name else nil))
             end)
             return function()
                 connection:Disconnect()

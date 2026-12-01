@@ -21,8 +21,8 @@ export type PlayersStage = {
     present: (userId: number) -> boolean,
     join: (userId: number) -> (),
     leave: (userId: number) -> (),
-    -- TeleportInitFailed for a player.
-    failTeleport: (userId: number) -> (),
+    -- TeleportInitFailed for a player, with its result ("Failure" when not given).
+    failTeleport: (userId: number, result: ServiceTypes.TeleportResult?) -> (),
 }
 
 -- The calls of a data store the memory world can fail on demand: a name it does not know would

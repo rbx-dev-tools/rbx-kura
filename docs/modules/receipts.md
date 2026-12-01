@@ -4,50 +4,133 @@ For any game that sells developer products. It keeps the promise of requirement 
 
 ## What a game writes
 
-The game binds each product to a grant, which is a [named operation](../concepts/operations.md), and hands the module's answer to `ProcessReceipt`:
+A ModuleScript declares the products. Each is bound to a grant, and a grant is a [named operation](../concepts/operations.md):
 
+<!-- example: modules/receipts -->
 ```luau
-local receipts = PlayerData.createReceipts(playerData)
+local PlayerData = require(game:GetService("ServerStorage").PlayerData)
 
-receipts.handle(GEMS_100, grantGems, function(receiptInfo)
-    return 100
-end)
+-- The ids of your developer products (made-up ids here).
+local GEMS_100, GEMS_550, STARTER_PACK = 1234567890, 1234567891, 1234567892
 
-MarketplaceService.ProcessReceipt = function(receiptInfo)
-    return Enum.ProductPurchaseDecision[receipts.process(receiptInfo)]
+return function(playerData: PlayerData.PlayerData)
+    local receipts = PlayerData.createReceipts(playerData) -- before any player is loaded
+    local gems = playerData.slice({ key = "gems", default = { amount = 0 } })
+    gems.total("gems", function(data)
+        return data.amount
+    end)
+    local grantGems = gems.operation({
+        name = "Gems.purchase",
+        category = "IAP",
+        run = function(data, bought: number)
+            return { amount = data.amount + bought }, data.amount + bought
+        end,
+    })
+
+    -- A product is bound to an operation on the buyer. The third argument builds the arguments of
+    -- that operation from the receipt.
+    receipts.handle(GEMS_100, grantGems, function(_receipt)
+        return 100
+    end)
+    receipts.handle(GEMS_550, grantGems, function(_receipt)
+        return 550
+    end)
+
+    -- A product that changes two slices: one `applyAll`, so one change of memory. A grant never
+    -- refuses for good: this one gives the gems again to a player who owns the perk already.
+    local perks = playerData.slice({ key = "perks", default = { starter = false } })
+    local unlock = perks.operation({
+        name = "Perks.starter",
+        run = function(_data, _: nil)
+            return { starter = true }, nil
+        end,
+    })
+    receipts.handleWith(STARTER_PACK, function(receipt)
+        return playerData.applyAll({
+            playerData.step(receipt.PlayerId, unlock, nil),
+            playerData.step(receipt.PlayerId, grantGems, 200),
+        }).ok
+    end)
+
+    return { receipts = receipts, gems = gems, perks = perks }
 end
 ```
 
-`process` answers the name of the decision (`"PurchaseGranted"` or `"NotProcessedYet"`), since the library names no Roblox global.
+One server Script wires it to the engine:
 
-`handle` binds a product to an operation on the buyer. `handleWith(productId, grant)` takes a function of the game instead, for a purchase that is not one operation on the buyer; it returns whether it granted. **A grant never yields**: it must put the purchase in memory at once, because the purchase id is recorded right after it and the two must leave in one write. A grant that yields is stopped where it stands (its thread is closed, so what came after the yield never runs), one that raises is caught with its stack, and both answer `NotProcessedYet` with nothing recorded and a warning that names the grant.
+<!-- example: modules/receiptsServer -->
+```luau
+local ServerStorage = game:GetService("ServerStorage")
+local PlayerData = require(ServerStorage.PlayerData)
+local declareShop = require(ServerStorage.Game.shop) -- the module above
 
-A game that uses the per-product handlers of `BindReceiptHandler` instead gives them `processBound`, which answers in the terms of `Enum.ReceiptDecision` (`"Processed"` or `"NotProcessedYet"`). Both entry points read and write the same received purchase ids of the record, so a purchase delivered through one and then the other is granted once, and a game can move from `ProcessReceipt` to bound handlers, or use both, without a double grant:
+local services = PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })
+local playerData = PlayerData.createPlayerData(services, { game = "mygame", dataVersion = 1 })
+local shop = declareShop(playerData) -- before any player is loaded
+PlayerData.bindPlayers(playerData, services, {
+    loadFailed = "Your data could not be loaded. Please rejoin.",
+    sessionLost = "You joined another server.",
+})
 
+game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
+    return Enum.ProductPurchaseDecision[shop.receipts.process(receiptInfo)]
+end
+```
+
+## The calls
+
+`createReceipts(playerData, config?)` registers the module, **before any player is loaded**. `config.kept` is how many purchase ids a record remembers (500 by default). `config.retrySaves` (0 by default) is how many times the same call saves again, 10 seconds apart, when the save of a granted purchase fails, while this server holds the record and is not closing; 0 answers `NotProcessedYet` at once and leaves the retry to the platform. A retry only saves: the grant is already in memory with its purchase id, so it never grants twice.
+
+| Call | Yields | What it does |
+|---|---|---|
+| `handle(productId, operation, argsOf)` | no | Grants the product by applying `operation` to the buyer, with the arguments `argsOf(receipt)` returns. |
+| `handleWith(productId, grant)` | no | Grants it with a function of yours, `grant(receipt)`, which returns whether it granted. For a purchase that is not one operation on the buyer. |
+| `process(receipt)` | yes | What you give to `ProcessReceipt`. Answers the name of the decision, `"PurchaseGranted"` or `"NotProcessedYet"`, since the library names no Roblox global. |
+| `processBound(receipt)` | yes | What you give to the per-product handlers of `BindReceiptHandler`. Answers in the terms of `Enum.ReceiptDecision`, `"Processed"` or `"NotProcessedYet"`. |
+| `products()` | no | The products that have a handler, for the filter of `BindReceiptHandler`. |
+
+`process` and `processBound` read and write the same purchase ids of the record, so a purchase delivered through one and then the other is granted once: a game can move from `ProcessReceipt` to bound handlers, or use both. Bind after every `handle`; without the filter, the handler catches every developer product no other handler claims.
+
+<!-- example: modules/receiptsBound -->
 ```luau
 MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receiptInfo)
     return Enum.ReceiptDecision[receipts.processBound(receiptInfo)]
 end, receipts.products())
 ```
 
-`receipts.products()` lists the products that have a handler, for the filter; bind after every `handle`. Without the filter, the handler catches every developer product no other handler claims.
+A gift bought for someone else is a `handleWith` grant that calls `inbox.send` of the [transfers](transfers.md) module with an empty debit. `send` asks a save at once; that save waits until the purchase id is in memory too, so the gift and its purchase id always leave in the same write.
 
-| Option | Default | What it does |
-|---|---|---|
-| `kept` | 500 | purchase ids remembered per record |
-| `retrySaves` | 0 | when the save of a granted purchase fails, how many times the same call saves again, 10 seconds apart, while this server holds the record and is not closing. 0 answers `NotProcessedYet` at once and leaves the retry to the platform. A retry only saves: the grant is already in memory with its purchase id, so it can never grant twice. |
+A second handler for one product raises `receipts: the product 1234567890 already has a handler`.
 
-## How it keeps the promise
+## What is guaranteed
 
-- The purchase id and the grant are **one change of memory**, so they go out in the same write. The purchase id is the grant's `once` id.
-- `PurchaseGranted` is answered only after that write answers `Saved`. Anything else answers `NotProcessedYet`, and Roblox asks again later, on this server or another.
-- A purchase already in the receipts as last saved answers `PurchaseGranted` at once, without granting again.
-- The shop is closed while value [cannot move](../concepts/moving-value.md), when the `shop` switch is off and during a shutdown: the answer is `NotProcessedYet`.
+- The purchase id and the grant are **one change of memory**, so they go out in the same write.
+- `PurchaseGranted` is answered only after that write answers `Saved`.
+- A purchase already in the receipts as last saved answers `PurchaseGranted` at once, without granting again, on this server or any other.
 - A save never removes a receipt the key holds: the stored receipts and those of memory are merged, keeping the most recent ones.
+- A grant that changed the memory of the record (a slice, or a gift put in the outbox) and then raised, yielded or refused keeps its purchase id with that change, and the answer is `PurchaseGranted` once saved: the purchase is never granted a second time, even half done. It is counted as `receipts.partialGrant`, with a warning.
+- No [`allow` hook](../concepts/writing-a-module.md) of your game is asked about a grant: the player has paid.
+
+## When the answer is `NotProcessedYet`
+
+Roblox asks again later, on this server or another. Each case is counted, through the `count` option of `createRobloxServices`.
+
+| Case | Counter |
+|---|---|
+| The buyer has no session here, or [value cannot move](../concepts/moving-value.md) | `receipts.refused.notConfirmed` |
+| The server is closing, or the [switch](audit-and-switches.md#switches) `shop` is off or unreadable | `receipts.refused.closed` |
+| No handler for the product (a warning names it) | `receipts.refused.unknownProduct` |
+| The grant refused, returned false, raised or yielded before it changed anything (a warning holds the stack of a raise or a yield) | `receipts.refused.grant` |
+| The write did not answer `Saved` | `receipts.refused.notSaved` |
+
+A grant is answered `PurchaseGranted` under `receipts.granted`, or `receipts.replayed` for one already saved. Each save tried again by `retrySaves` counts `receipts.retried`.
+
+## Limits
+
+- **A grant never yields.** It must put the whole purchase in memory at once, because the purchase id is recorded right after it. A grant that yields is stopped where it stands: what came after the yield never runs.
+- **Check before the first change.** A grant that fails after it changed the data keeps its purchase id (above), so what came after the failure is never granted. Make the grant one call (one operation, or one `applyAll`) and check everything it can refuse before its first change.
+- **A grant that refuses for good is asked for ever.** An item already owned must still give something, or the player pays for nothing.
+- The buyer must have a session on this server.
+- Refunds (T6) are not supported. Game passes have [their own module](game-passes.md).
 
 The purchase id kept in the profile is ProfileStore's pattern; answering only after an awaited save is Scribe's.
-
-## What is planned
-
-- A purchase for someone else, delivered through the [inbox](transfers.md).
-- Refunds (T6): a refund webhook leaves a support order in the record, applied by the owner as a withdrawal operation.

@@ -2,25 +2,20 @@
 
 Player data for Roblox games that does not lose or duplicate what players own. A feature declares its slice of the player's data in a few lines, reads and updates it synchronously in memory, and moves value through named operations the library can guard, count and audit.
 
+With `playerData` your instance and `userId` a player:
+
+<!-- example: home/firstSlice -->
 ```luau
 local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+playerData.loadAsync(userId) -- in a game, `bindPlayers` loads each player who arrives
 
-local balance = playerData.read(userId, coins)          -- never yields
-coins.update(userId, function(data)                     -- written by the next save
+local held = playerData.read(userId, coins) -- never yields; nil when the player is not loaded
+coins.update(userId, function(data) -- written by the next save
     return { balance = data.balance + 10 }
 end)
 ```
 
-[Getting started](getting-started.md){ .md-button .md-button--primary } [Guarantees](guarantees.md){ .md-button }
-
-!!! warning "Before 1.0"
-    Version 0.1.0 is not published to Wally or pesde yet, and the name is a working name. The core passes its fault-injection bench, and its protocol ran on live Roblox servers through Open Cloud; no game with players has run on the library yet. Use it in a game in development, not in one with a live economy.
-
-**Proved before it is built.** Every guarantee has a scenario in a deterministic simulation that injects the failures Roblox servers really meet: write conflicts, throttling, a write that lands but returns an error, frozen servers, skewed clocks, outages. The handover between servers is also model-checked in TLA+.
-
-**A stale server stops letting value out.** Two fences, not one: the record refuses writes from a server that lost it, and a local lease stops that server from handing out value from memory before it has heard. Players keep playing through an outage; only trades, gifts and the shop wait.
-
-**A small core.** Ownership, conditional writes, slices and named operations. Receipts, gifts, trades, audit and switches are modules a game turns on only if it needs them.
+[Getting started](getting-started.md){ .md-button .md-button--primary } [Recipes](guides/recipes.md){ .md-button } [Guarantees](guarantees.md){ .md-button }
 
 ## Why another data library
 
@@ -28,16 +23,24 @@ Every Roblox data library studied for this one can still duplicate or lose value
 
 This library starts from that list of failures rather than from an API. [Guarantees](guarantees.md) says what it promises and which scenario proves each promise; [Compared with ProfileStore](comparison.md) shows the numbers it has to beat.
 
+**Proved before it is built.** Every guarantee has a scenario in a deterministic simulation that injects the failures Roblox servers really meet: write conflicts, throttling, a write that lands but returns an error, frozen servers, skewed clocks, outages. The handover between servers is also model-checked in TLA+.
+
+**A stale server stops letting value out.** Two fences, not one: the record refuses writes from a server that lost it, and a local lease stops that server from handing out value from memory before it has heard. Players keep playing through an outage; only trades, gifts and the shop wait.
+
+**A small core.** Ownership, conditional writes, slices and named operations. Receipts, gifts, trades, audit and switches are modules a game turns on only if it needs them.
+
 ## Status
 
-| Part | State |
-|---|---|
-| Requirements | written and reviewed ([Requirements](requirements.md)) |
-| Fault-injection bench | 23 scenarios with invariants on the recorded history, run against ProfileStore as a baseline ([The bench](bench.md)) |
-| Core, session mode | ready to use: slices, operations, sessions, the handover, teleports, signals. Runs in Lune, on the bench, and its protocol on live servers through Open Cloud |
-| Receipts, gifts (the inbox), codecs | ready to use, on the core |
-| Trades, dropped items, audit, switches, player text, the `unlocked` mode | written and tested on the core; still hardening |
-| A game with real players | not started |
+Version 0.1.0, before 1.0. The API a game writes against is the one these pages show. The package is not published to Wally or pesde yet (install it as a [git submodule](getting-started.md#1-install)), and no game with live players runs on it yet: start with a game in development.
+
+| Part | State | Where it has run |
+|---|---|---|
+| Core, session mode: slices, operations, sessions, the handover, teleports, signals | **ready to use** | specs, the [fault-injection bench](bench.md), [live Roblox servers](requirements.md#0-platform-constraints) through Open Cloud, [Studio playtests](https://github.com/rbx-dev-tools/rbx-playerdata/tree/test/studio) with real clients |
+| [Receipts](modules/receipts.md), [gifts](modules/transfers.md), values and codecs, the [testing entry](guides/studio-and-testing.md#test-your-game-in-lune) | **ready to use** | specs and the bench, in Lune |
+| [Trades](modules/trades.md), [dropped items](modules/transfers.md#dropped-items), [audit and switches](modules/audit-and-switches.md), [player text](modules/player-text.md), the `rateLimit` plug-in, the `unlocked` mode | still hardening: signatures may move | specs, and bench scenarios for some |
+| Refunds, game passes, support tools | not started | |
+
+A Studio test with several players is [refused in this version](guides/studio-and-testing.md#test-players-in-studio): play solo.
 
 ---
 

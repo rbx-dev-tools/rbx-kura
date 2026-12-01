@@ -1,0 +1,359 @@
+# Recipes
+
+What a game does every day, each in a few lines. Every block on this page is analysed under both Luau type solvers and run by the specs of the library.
+
+A recipe is a function that takes what it needs, or a few lines of your server script. In both, `playerData` is your instance, `PlayerData` the module, `coins`, `earn` and `spend` the slice and the operations of [the setup](#the-setup), and `game` and `task` the engine's. Call each once, with your other declarations, **before any player is loaded**.
+
+## The setup
+
+The recipes start from a slice of coins that are value, with an operation that earns and one that spends:
+
+<!-- example: recipes/coins -->
+```luau
+type Coins = { balance: number }
+
+local NO_COINS: Coins = { balance = 0 }
+
+local function declareCoins(playerData: PlayerData.PlayerData)
+    local coins = playerData.slice({ key = "coins", default = NO_COINS, studio = { balance = 10000 } })
+    -- Coins are value: lowering this total is a move of value, which an operation does.
+    coins.total("coins", function(data)
+        return data.balance
+    end)
+    local earn = coins.operation({
+        name = "Coins.earn",
+        category = "Gameplay",
+        run = function(data, amount: number)
+            return { balance = data.balance + amount }, data.balance + amount
+        end,
+    })
+    -- An operation that can refuse states its results: nil refuses, the second value says why.
+    local spend = coins.operation({
+        name = "Coins.spend",
+        category = "Shop",
+        run = function(data, amount: number): (Coins?, number)
+            if amount <= 0 or data.balance < amount then
+                return nil, data.balance
+            end
+            return { balance = data.balance - amount }, data.balance - amount
+        end,
+    })
+    return { coins = coins, earn = earn, spend = spend }
+end
+```
+
+## Daily reward
+
+<!-- example: recipes/dailyReward -->
+```luau
+return function(playerData: PlayerData.PlayerData, earn: PlayerData.Operation<number, number>)
+    local daily = playerData.slice({ key = "daily", default = { lastDay = 0 } })
+    -- The day is an argument: an operation never reads a clock.
+    local claim = daily.operation({
+        name = "Daily.claim",
+        run = function(data, today: number): ({ lastDay: number }?, string?)
+            if data.lastDay >= today then
+                return nil, "AlreadyClaimed"
+            end
+            return { lastDay = today }, nil
+        end,
+    })
+    -- In a game, `unixSeconds` is `os.time()`.
+    return function(userId: number, unixSeconds: number): PlayerData.Result<{ unknown }>
+        -- All or nothing: the day is marked and the coins arrive, or neither happens.
+        return playerData.applyAll({
+            playerData.step(userId, claim, unixSeconds // 86400),
+            playerData.step(userId, earn, 100),
+        })
+    end
+end
+```
+
+The function it returns refuses a second claim on the same day with `Refused`. The day is that of the server's clock, so the reward changes at midnight UTC.
+
+## Offline earnings
+
+<!-- example: recipes/offlineEarnings -->
+```luau
+local PER_SECOND, MAX_AWAY_SECONDS = 1, 8 * 3600
+
+-- Call it before any player is loaded. In a game, `now` is `os.time`.
+return function(playerData: PlayerData.PlayerData, earn: PlayerData.Operation<number, number>, now: () -> number)
+    local away = playerData.slice({ key = "away", default = { seenAt = 0 } })
+    -- Every save stamps the time, so the stamp and the coins leave in the same write.
+    away.beforeSave(function(_userId, _data)
+        return { seenAt = now() }
+    end)
+    -- At each load, the time since the last saved stamp is paid.
+    return playerData.observe(function(userId)
+        local held = playerData.read(userId, away)
+        if held ~= nil and held.seenAt > 0 then
+            -- Two servers' clocks differ a little: never trust a negative gap.
+            local seconds = math.clamp(now() - held.seenAt, 0, MAX_AWAY_SECONDS)
+            playerData.apply(userId, earn, seconds * PER_SECOND)
+        end
+        return nil
+    end)
+end
+```
+
+`beforeSave` runs when a save takes its snapshot, so the new stamp and the coins paid at the load are in the same write: a crash before it loses both, and the next load pays again, once.
+
+## A purchase in a shop
+
+<!-- example: recipes/shopPurchase -->
+```luau
+local PRICES: { [string]: number } = { sword = 100, shield = 80 }
+
+return function(playerData: PlayerData.PlayerData, spend: PlayerData.Operation<number, number>)
+    local bag = playerData.slice({ key = "bag", default = { items = {} :: { [string]: string } } })
+    local add = bag.operation({
+        name = "Bag.add",
+        category = "Shop",
+        run = function(data, item: { id: string, kind: string }): ({ items: { [string]: string } }?, string?)
+            if data.items[item.id] ~= nil then
+                return nil, "AlreadyOwned"
+            end
+            data.items[item.id] = item.kind -- `data` is a private copy
+            return data, nil
+        end,
+    })
+    return function(userId: number, itemId: string, kind: string): string
+        local price = PRICES[kind]
+        if price == nil then
+            return "No such item."
+        end
+        local bought = playerData.applyAll({
+            playerData.step(userId, spend, price),
+            playerData.step(userId, add, { id = itemId, kind = kind }),
+        })
+        local refused = if not bought.ok and bought.reason == "Refused" then "You cannot buy this." else "Try again."
+        return if bought.ok then "Bought." else refused
+    end
+end
+```
+
+`applyAll` runs both steps on one player, all or nothing. If the items exist once (a numbered pet, a unique skin), declare them with [`bag.uniques`](../modules/transfers.md) so the library can follow each id.
+
+## A developer product
+
+<!-- example: recipes/developerProduct -->
+```luau
+local COINS_500 = 1234567890 -- the id of your developer product
+
+local receipts = PlayerData.createReceipts(playerData) -- before any player is loaded
+local purchase = coins.operation({
+    name = "Coins.purchase",
+    category = "Purchase",
+    run = function(data, amount: number)
+        return { balance = data.balance + amount }, data.balance + amount
+    end,
+})
+-- The coins and the purchase id are saved in the same write.
+receipts.handle(COINS_500, purchase, function(_receipt)
+    return 500
+end)
+
+game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
+    -- "PurchaseGranted" once that write is saved, else "NotProcessedYet": Roblox asks again.
+    return Enum.ProductPurchaseDecision[receipts.process(receiptInfo)]
+end
+```
+
+More in [Receipts](../modules/receipts.md).
+
+## A gift to a friend
+
+<!-- example: recipes/giftToFriend -->
+```luau
+-- Call it before any player is loaded.
+return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ balance: number }>)
+    local inbox = PlayerData.createInbox(playerData)
+    local give = coins.operation({
+        name = "Coins.give",
+        run = function(data, gift: { amount: number }): ({ balance: number }?, nil)
+            local left = data.balance - gift.amount
+            return if gift.amount > 0 and left >= 0 then { balance = left } else nil, nil
+        end,
+    })
+    local receive = coins.operation({
+        name = "Coins.receive",
+        run = function(data, gift: { amount: number })
+            return { balance = data.balance + gift.amount }, nil
+        end,
+    })
+    local coinGift = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })
+
+    return function(fromId: number, toId: number, amount: number, tell: (message: string) -> ())
+        local sent = inbox.send(fromId, toId, coinGift, { amount = amount }) -- never yields
+        sent.settled(function(result)
+            -- "unresolved": the coins have left and will arrive later. Never give them back.
+            local unsent = if sent.status() == "unresolved" then "On its way." else "Not sent."
+            tell(if result.ok then "Delivered." else unsent)
+        end)
+    end
+end
+```
+
+More in [Transfers](../modules/transfers.md): the friend may be offline or on another server.
+
+## An admin gives coins
+
+<!-- example: recipes/adminGive -->
+```luau
+return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ balance: number }>)
+    local grant = coins.operation({
+        name = "Admin.giveCoins", -- named, so the audit shows it
+        category = "Admin",
+        run = function(data, amount: number)
+            return { balance = data.balance + amount }, data.balance + amount
+        end,
+    })
+    -- Yields. Check who asks before calling it.
+    return function(userId: number, amount: number): string
+        if playerData.sessionOf(userId) ~= nil then
+            return if playerData.apply(userId, grant, amount).ok then "Given." else "Refused."
+        end
+        -- "quiet" takes a record nobody uses, and never asks another server for it.
+        local loaded = playerData.loadAsync(userId, nil, "quiet")
+        if not loaded.ok then
+            return `Not given: {loaded.reason}.` -- "Held": playing on another server
+        end
+        local given = playerData.apply(userId, grant, amount)
+        local saved = playerData.releaseAsync(loaded.value)
+        if given.ok and saved == "Saved" then
+            return "Given."
+        end
+        return `Check the record before trying again (save: {saved}).`
+    end
+end
+```
+
+A quiet load also creates the record of a user id that never played. For a player who may be anywhere, send [a transfer](../modules/transfers.md) from a world record you hold that has the coins: a credit must raise exactly what the debit took.
+
+## A leaderboard
+
+<!-- example: recipes/leaderboard -->
+```luau
+local board = game:GetService("DataStoreService"):GetOrderedDataStore("coinsBoard")
+-- The latest balance of each player since the last flush: one write per player per minute.
+local waiting: { [number]: number } = {}
+
+-- Fires after every operation that changed something. A plain `update` does not fire it.
+playerData.signals.applied.connect(function(event)
+    local userId, balance = event.id, event.balances.coins -- the total named "coins"
+    if type(userId) == "number" and balance ~= nil then
+        waiting[userId] = balance
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(60)
+        local batch = waiting
+        waiting = {}
+        for userId, balance in batch do
+            pcall(board.SetAsync, board, tostring(userId), balance)
+        end
+    end
+end)
+```
+
+`applied` tells you each operation that changed something, with the totals after it, so no record is read to feed the board. It does not fire at a load nor for a plain `update`. An ordered data store is yours: name it per environment if Studio must not write the production board.
+
+## A display on the client
+
+The server sends the value at the load, at each change, and when the client asks:
+
+<!-- example: recipes/clientDisplay -->
+```luau
+local Players = game:GetService("Players")
+local remote = game:GetService("ReplicatedStorage").CoinsChanged -- a RemoteEvent
+
+local function show(userId: PlayerData.Id, balance: number)
+    local player = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+    if player ~= nil then
+        remote:FireClient(player, balance)
+    end
+end
+
+-- Every change after the load.
+coins.changed(function(userId, new)
+    show(userId, new.balance)
+end)
+-- The value at the load, which fires no `changed`.
+playerData.observe(function(userId)
+    local held = playerData.read(userId, coins)
+    if held ~= nil then
+        show(userId, held.balance)
+    end
+    return nil
+end)
+-- A client whose scripts started after the load asks for the value once.
+remote.OnServerEvent:Connect(function(player)
+    local held = playerData.read(player.UserId, coins)
+    if held ~= nil then
+        show(player.UserId, held.balance)
+    end
+end)
+```
+
+and a LocalScript under the label shows it:
+
+<!-- example: recipes/clientScript -->
+```luau
+local remote = game:GetService("ReplicatedStorage"):WaitForChild("CoinsChanged")
+local label = script.Parent -- a TextLabel
+
+remote.OnClientEvent:Connect(function(balance: number)
+    label.Text = tostring(balance)
+end)
+remote:FireServer() -- ask for the current value
+```
+
+The client is only told; it never writes data.
+
+## Reset a player in Studio
+
+Stop the playtest, then in the command bar (the session needs [a universe](studio-and-testing.md#studio-setup)):
+
+<!-- example: recipes/resetStudioPlayer -->
+```luau
+local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+
+-- The same `game` and `dataVersion` as your `createPlayerData`. The last argument says "this
+-- is Studio", so a name of the production stores raises instead of being used.
+local name = PlayerData.buildName(
+    { game = "mygame", environment = "studio", dataVersion = 1 },
+    "player",
+    { kind = "player", userId = 1234567890 },
+    true
+)
+game:GetService("DataStoreService"):GetDataStore(name.store):RemoveAsync(name.key)
+print("reset", name.store, name.key)
+```
+
+The next load finds no record and starts from the `studio` value of each slice. To reset everyone at once, change `dataVersion`.
+
+## Read a record in Studio
+
+<!-- example: recipes/readStudioRecord -->
+```luau
+local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+
+-- A place file opened from disk has no universe: give the session the ids of your experience.
+game:SetUniverseId(1234567890)
+game:SetPlaceId(1234567890)
+
+local name = PlayerData.buildName(
+    { game = "mygame", environment = "studio", dataVersion = 1 },
+    "player",
+    { kind = "player", userId = 1234567890 },
+    true
+)
+local record = game:GetService("DataStoreService"):GetDataStore(name.store):GetAsync(name.key)
+-- { format = 1, data = { coins = ..., ... }, meta = { owner = ..., ... } }, or nil
+print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))
+```
+
+It reads the record of the `studio` stores, in the stored form: what each codec encodes. A read may be served from the cache for a few seconds.

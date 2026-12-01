@@ -204,6 +204,7 @@ src/
       applySteps.luau               the steps on one session, all or nothing, with what they moved
       applyNamed.luau               one operation by name, for a module: never raises
       askAllow.luau                 the game's allow hooks, never about a credit or a grant
+      addAllowHook.luau             one list for playerData.allow and slice.allow
       originOf.luau                 the origin of a call, or the one host.within gives its thread
       createHost.luau               what a module is built on (11.1)
 
@@ -1433,9 +1434,10 @@ written over, and a save a listener starts finds the record as all the steps lef
 | `recordOf(id)`, `locate(record)` | The name of a record between records, `"<kind>/<key>"`, and where it is stored. |
 | `sessionOf(record)` | The handle of the session this server holds on a record, from `loaded` until a release is asked for. |
 | `isHeld(session)` | Whether that very session still holds its record: from `resolveOnLoad` to its end. |
+| `reloading(id)` | Whether the library may be loading that id again by itself after a teleport that did not happen (E9), from the call to teleport until its reload answered: `bindPlayers` waits for that reload instead of starting a second load, and tells it from a load of the game. |
 | `zone`, `setZone` | The zones of a session in memory. |
 | `apply(session, operation, args, counterpart, origin)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. `origin` (`debit`, `credit`, `restore`) is what the game's `allow` hooks see; a `credit` is never asked about (A14). A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
-| `within(origin, run)` | Runs `run` with every operation and update it applies in this thread counted as coming from `origin`: the receipts module grants a purchase through it, as a `receipt`, which no `allow` hook is asked about. |
+| `within(origin, run, settle)` | Runs `run` with every operation and update it applies in this thread counted as coming from `origin`: the receipts module grants a purchase through it, as a `receipt`, which no `allow` hook is asked about. Answers the `Failure` of `run` (raised or yielded) and whether it changed the memory of a session, a slice or a zone (`setZone` counts: a gift in the outbox is a change). `settle` gets the same two answers, and no save of the instance takes its snapshot before it returned, even a save `run` started at once (`inbox.send` asks one): the purchase id `settle` records leaves in the same write as the grant (T5). |
 | `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose move a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes. The game's `allow` hooks are asked about trial steps, as about a `debit`, so a hook that refuses a trade refuses it before anything is prepared; they are never asked about decided steps, which complete what a prepare accepted, as a `credit` does (A14). Never raises, as `apply`: an operation that throws answers `Raised` with its `Failure` as the detail. |
 | `supports(hook)` | Whether this core calls the member of `Plugin` of that name. A module that cannot keep its guarantees without a hook asks before it registers. |
 | `canMoveValue(session)` | The lease check of 7.3, with the plug-ins' `moveBlocked`. |
@@ -1480,7 +1482,11 @@ every plain `update`: a `Request` (`id`, `record`, `slice`, `operation`, `args`,
 never asked about, since a refusal there could only block a sender's entries for good, park them,
 or answer NotProcessedYet to a paid purchase at every retry. The first reason refuses the call
 before anything runs; a hook that raises goes through `askHook`, is reported and refuses
-nothing. No request is built while no hook listens. `signals.applied` is the hook after: the
+nothing. No request is built while no hook listens. `slice.allow(hook)` is that hook filtered
+on `request.slice`, in the same list: every allow hook, of the instance or of a slice, is asked
+in the order it was added and the first reason wins; a plug-in's `changeBlocked` comes before
+them in an `update`, and after the `run` of an operation, so the first to refuse names the reason.
+`signals.applied` is the hook after: the
 `Applied` event of an operation. A plugin is a folder of `plugins/` built on these two and
 nothing else (`plugins/rateLimit`, E6); `docs/concepts/writing-a-module.md` says when a rule is a
 hook, a plugin or a module. The yield check of these hooks comes with `callGame` (20.3).
@@ -2703,14 +2709,22 @@ Two edges need to know who is present, which only `bindPlayers` does (a game wit
 does the same from its own handlers):
 
 - **`TeleportInitFailed`.** The players port has `teleportFailed`, the event of
-  `TeleportService` (its listener is given the player first). For a player of a live visit who
-  holds no session and has no load running, `bindPlayers` loads the record again; a player who
-  still holds a session keeps it.
+  `TeleportService` (its listener is given the player and the `TeleportResult`, by name). For a
+  player of a live visit who holds no session and has no load running, `bindPlayers` loads the
+  record again, unless the result is `IsTeleporting`: an earlier teleport of the player is still
+  under way, and the record stays released for its destination. A player who still holds a
+  session keeps it.
+- **One load at a time.** The core counts the reloads it may run itself, from the call to
+  teleport until its reload answered (`host.reloading`). A load of `bindPlayers` (an arrival, a
+  TeleportInitFailed) waits for such a reload and takes its session, so the two never cancel each
+  other, and a load of `bindPlayers` that still answers `Cancelled` (another load took over)
+  kicks nobody.
 - **A reload nobody waits for.** A player who leaves while the library loads their record again
   (after `SendFailed`, or after an unknown write that had landed) has no session to release yet,
   and a game that gave no `cancelled` cannot stop that load. `bindPlayers` remembers a visit that
   ended with its session already over, for `LOAD_TIMEOUT_SECONDS`, and releases at once the
-  session `loaded` announces for it. Without this the record was renewed until the shutdown.
+  session `loaded` announces for it when that load is the library's reload: a load the game
+  makes itself meanwhile is left alone. Without this the record was renewed until the shutdown.
 
 The spec `quickRejoin` plays a load, a release and every way a teleport fails, and makes the
 player leave, or leave and rejoin at once, before and after each data store call of the story:
@@ -2788,7 +2802,9 @@ experience.
 **Two limits, because Roblox has two** (requirements, section 0).
 
 - *The experience.* Its budget cannot be read from a server, so the library counts its own
-  writes over the last minute (`createBudget`) against what the players of this server bring,
+  writes over the last minute (`createBudget`, one count per server: every instance made over
+  the same services adds to it, so a session instance and an unlocked one do not each take
+  the whole allowance) against what the players of this server bring,
   20 a minute each, less the reserve. If every full server keeps to that, their sum keeps to it
   for the experience. The 300 a minute every experience has are never added to what the players
   bring: all its servers and every Open Cloud tool share them. They are the least a server

@@ -46,4 +46,4 @@ playerData.signals.canMoveValueChanged.connect(function(id, can)
 end)
 ```
 
-In normal play value cannot move for a moment after a load (until the first save lands) and while a save is being retried. A long spell means the DataStore service is failing for this server.
+In normal play value can move as soon as the record is loaded (the write of the load confirms the ownership), and cannot for a moment while a save is being retried. A long spell means the DataStore service is failing for this server.

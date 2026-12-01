@@ -308,16 +308,22 @@ return function(spec: SpecTypes.Spec)
         if listen == nil or restartScheduled == nil then
             error("the engine port lacks an event")
         end
-        local failed: { number } = {}
-        local stop = listen(function(userId: number)
-            table.insert(failed, userId)
+        local failed: { string } = {}
+        local stop = listen(function(userId: number, result: ServiceTypes.TeleportResult)
+            table.insert(failed, `{userId} {result}`)
         end)
         -- TeleportInitFailed(player, teleportResult, errorMessage, placeId, teleportOptions).
-        fake.teleportFailed(fake.player(1234567890), "Flooded", "too many requests", 1234567890, nil)
-        expect.equal(failed, { 1234567890 }, "the user id of the player who stays")
+        fake.teleportFailed(fake.player(1234567890), { Name = "Flooded" }, "too many requests", 1234567890, nil)
+        fake.teleportFailed(fake.player(1234567890), { Name = "IsTeleporting" }, "under way", 1234567890, nil)
+        fake.teleportFailed(fake.player(1234567890), { Name = "SomethingNew" }, "?", 1234567890, nil)
+        expect.equal(
+            failed,
+            { "1234567890 Flooded", "1234567890 IsTeleporting", "1234567890 Failure" },
+            "the user id and the result, an unknown result read as a failure"
+        )
         stop()
-        fake.teleportFailed(fake.player(1234567890), "Flooded", "too many requests", 1234567890, nil)
-        expect.equal(#failed, 1, "nothing after the listener stopped")
+        fake.teleportFailed(fake.player(1234567890), { Name = "Flooded" }, "too many requests", 1234567890, nil)
+        expect.equal(#failed, 3, "nothing after the listener stopped")
 
         local announced: { number } = {}
         restartScheduled(function(restartAt: number)

@@ -9,6 +9,11 @@ return table.freeze({
     CHECK_RETRY_SECONDS = table.freeze({ 1, 2, 4 }),
     CHECK_RETRY_LAST_SECONDS = 4,
     CHECK_RETRY_JITTER = 0.25,
+    -- Between two tries of the grant of a pass the core refused (a trade reserves the slice, the
+    -- game's `argsOf` raised), in seconds. After the last try the good waits for the next
+    -- load or `refresh`.
+    GRANT_RETRY_SECONDS = table.freeze({ 2, 5, 15, 30, 60 }),
+    GRANT_RETRY_JITTER = 0.25,
     -- Counters (X3).
     COUNT_GRANTED = "gamePasses.granted",
     COUNT_GRANT_REFUSED = "gamePasses.refused.grant",

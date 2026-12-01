@@ -5,6 +5,7 @@
 --
 -- A handle names one session and never an id, and it is one table per session: a call made with
 -- the handle of a session that ended finds nothing, whatever holds the record now.
+local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordFormat = require("../record/RecordFormat")
@@ -13,12 +14,12 @@ local SessionTypes = require("../session/SessionTypes")
 local StoreFormat = require("./StoreFormat")
 local applyNamed = require("./applyNamed")
 local askHook = require("../session/askHook")
-local callGame = require("../../libraries/callGame")
-local failureVerb = require("../../libraries/failureVerb")
 local locateRecord = require("../naming/locateRecord")
 local logStep = require("../report/logStep")
+local markMoved = require("./markMoved")
 local moveRefusal = require("../session/moveRefusal")
 local recordName = require("../naming/recordName")
+local runWithin = require("./runWithin")
 local trySteps = require("./trySteps")
 
 type Handle = PlayerDataTypes.Session
@@ -97,6 +98,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         end,
         locate = locate,
         sessionOf = sessionOf,
+        reloading = function(id: PlayerDataTypes.Id): boolean
+            return context.reloads[id] ~= nil
+        end,
         isHeld = function(handle: Handle): boolean
             return sessionBy(handle) ~= nil
         end,
@@ -121,6 +125,7 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             local session = sessionBy(handle)
             if session ~= nil then
                 session.zones[name] = value
+                markMoved(context)
             end
         end,
         apply = function(
@@ -144,28 +149,12 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             end
             return applyNamed(context, session, operation, args, counterpart, origin)
         end,
-        within = function(origin: PlayerDataTypes.Origin, run: () -> ()): (string?, boolean)
-            -- Always through the yield check: a grant must not yield before its receipt is kept
-            -- (design 11.2). The run has a thread of its own, where its origin is looked up.
-            local inner: thread? = nil
-            local failure = callGame(true, function()
-                local thread = coroutine.running()
-                inner = thread
-                context.origins[thread] = origin
-                context.moved[thread] = false
-                run()
-            end)
-            local moved = false
-            local thread = inner
-            if thread ~= nil then
-                moved = context.moved[thread] == true
-                context.origins[thread] = nil
-                context.moved[thread] = nil
-            end
-            if failure ~= nil then
-                return `{failureVerb(failure.kind)}: {failure.traceback}`, moved
-            end
-            return nil, moved
+        within = function(
+            origin: PlayerDataTypes.Origin,
+            run: () -> (),
+            settle: ((failure: LibraryTypes.Failure?, moved: boolean) -> ())?
+        ): (LibraryTypes.Failure?, boolean)
+            return runWithin(context, origin, run, settle)
         end,
         steps = function(
             handle: Handle,

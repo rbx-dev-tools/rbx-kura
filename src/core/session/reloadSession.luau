@@ -9,6 +9,7 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
 local loadSession = require("./loadSession")
+local markReload = require("./markReload")
 
 local function reloadSession(
     context: SessionTypes.Context,
@@ -18,7 +19,10 @@ local function reloadSession(
     if cancelled ~= nil and cancelled() then
         return false, "Cancelled"
     end
+    -- Counted while it runs: the `loaded` it announces is the library's own (`host.reloading`).
+    markReload(context, id, 1)
     local session, reason: PlayerDataTypes.Reason? = loadSession(context, id, cancelled, "ask")
+    markReload(context, id, -1)
     if session ~= nil then
         return true, nil
     end

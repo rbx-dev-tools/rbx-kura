@@ -14,8 +14,7 @@ local applyDelivery = require("./applyDelivery")
 local deposit = require("./deposit")
 local readCounters = require("./readCounters")
 
--- "Later": nothing failed, the confirmation is not there yet.
-export type Answer = InboxTypes.DepositOutcome | "Later"
+type Answer = InboxTypes.DeliveryAnswer
 
 local function deliverEntry(state: InboxTypes.State, entry: InboxTypes.Delivery): Answer
     local host = state.host

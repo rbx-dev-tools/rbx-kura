@@ -119,6 +119,10 @@ export type Slice<T> = {
     -- `edit` returns the new value, or nil to change nothing. Never yields.
     update: (id: Id, edit: (data: T) -> T?) -> Result<T>,
     changed: (listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
+    -- `playerData.allow` for this slice alone: `hook` is asked only about requests whose `slice`
+    -- is this one, among every allow hook of the instance in the order they were added; the
+    -- first reason refuses. What it returns removes the hook.
+    allow: (hook: AllowHook) -> Cleanup,
     -- `collect` is called when a save takes its snapshot; what it returns replaces the slice.
     beforeSave: (collect: (id: Id, data: T) -> T?) -> Cleanup,
 }
@@ -418,6 +422,10 @@ export type Host = {
     sessionOf: (record: string) -> Session?,
     -- Whether that very session still holds its record: from `resolveOnLoad` until its end.
     isHeld: (session: Session) -> boolean,
+    -- Whether the library may be loading this id again by itself, after a teleport that did not
+    -- happen (E9): from the call to teleport until its reload answered. A `loaded` of the id
+    -- announced meanwhile is that reload.
+    reloading: (id: Id) -> boolean,
     canMoveValue: (session: Session) -> boolean,
     -- Calls `listener` when a session a plug-in may have met ends, however it ends.
     ended: (listener: (session: Session) -> ()) -> Cleanup,
@@ -436,8 +444,15 @@ export type Host = {
     -- calls is a `receipt`, which no `allow` hook refuses. `run` must not yield (A12): it runs in
     -- a coroutine of its own, closed if it yields. Answers how it failed, raised or yielded, with
     -- the stack (nil when it ran to its end), and whether it kept a change in the memory of a
-    -- session before it ended or failed.
-    within: (origin: Origin, run: () -> ()) -> (string?, boolean),
+    -- session (a slice or a zone) before it ended or failed. `settle` is then called with the
+    -- same two answers, and no save of this instance takes its snapshot before it returned: what
+    -- `settle` keeps (the purchase id of a grant) leaves in the same write as what `run` changed,
+    -- even when `run` started a save (T5). `settle` must not yield.
+    within: (
+        origin: Origin,
+        run: () -> (),
+        settle: ((failure: LibraryTypes.Failure?, moved: boolean) -> ())?
+    ) -> (LibraryTypes.Failure?, boolean),
     -- Runs named operations on the memory of a session, all or nothing. Never yields, never
     -- raises. The answer says whether the steps were accepted and which slices they touch. `by`
     -- is the plug-in the steps are run for, the very table it registered: "decided" needs it.

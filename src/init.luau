@@ -94,6 +94,12 @@ export type PlayerText = PlayerTextTypes.PlayerText
 export type TextEntry = PlayerTextTypes.Entry
 export type Audit = AuditTypes.Audit
 export type AuditSink = AuditTypes.Sink
+-- What the tools of the package take and answer (`sweepOutbox`, `sweepTransactions`).
+export type InboxLimits = InboxTypes.Limits
+export type Swept = InboxTypes.Swept
+export type SweepPorts = TransactionTypes.SweepPorts
+export type SweepReport = TransactionTypes.SweepReport
+export type DecisionStore = TransactionTypes.DecisionStore
 
 return {
     -- The core.

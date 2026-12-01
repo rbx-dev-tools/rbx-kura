@@ -32,6 +32,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         changed = {},
         migrations = {},
         forms = {},
+        scalarSizes = {},
         zones = {},
         revision = 0,
         savedRevision = 0,

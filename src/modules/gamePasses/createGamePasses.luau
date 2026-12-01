@@ -23,8 +23,10 @@
 local GamePassFormat = require("./GamePassFormat")
 local GamePassTypes = require("./GamePassTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local callGame = require("../../libraries/callGame")
 local checkPass = require("./checkPass")
 local mergePasses = require("./mergePasses")
+local nextBackoff = require("../../libraries/nextBackoff")
 local readPasses = require("./readPasses")
 
 type Session = PlayerDataTypes.Session
@@ -52,14 +54,27 @@ local function createGamePasses(
         end,
     })
     host.ended(function(session: Session)
+        local state = states[session.sessionId]
         states[session.sessionId] = nil
+        if state ~= nil then
+            for _, cancel in state.retries do
+                cancel()
+            end
+        end
     end)
 
     local function sessionOf(userId: number): Session?
         return host.sessionOf(host.recordOf(userId))
     end
 
-    -- The permanent good of a pass now owned, once per record.
+    local function stateOf(session: Session): GamePassTypes.SessionState
+        local state = states[session.sessionId] or { statuses = {}, refusals = {}, retries = {} }
+        states[session.sessionId] = state
+        return state
+    end
+
+    -- The permanent good of a pass now owned, once per record. A grant the core refused is tried
+    -- again a few times while the session holds the record and the pass is still owned.
     local function grantOwned(session: Session, name: string, passId: number)
         local granted = readPasses(host.zone(session, GamePassFormat.ZONE))
         local key = tostring(passId)
@@ -67,14 +82,38 @@ local function createGamePasses(
             return
         end
         local grant = grants[name]
+        local state = stateOf(session)
         if grant ~= nil then
             local moved = grant(session)
             if not moved.ok then
                 services.report.count(GamePassFormat.COUNT_GRANT_REFUSED, 1)
                 services.report.warn(`gamePasses: the good of "{name}" was refused: {tostring(moved.reason)}`)
+                local refusals = (state.refusals[name] or 0) + 1
+                state.refusals[name] = refusals
+                local steps = GamePassFormat.GRANT_RETRY_SECONDS
+                if state.retries[name] == nil and refusals <= #steps then
+                    local after = nextBackoff(
+                        steps,
+                        steps[#steps],
+                        refusals,
+                        GamePassFormat.GRANT_RETRY_JITTER,
+                        services.random.next()
+                    )
+                    state.retries[name] = services.tasks.delay(after, function()
+                        state.retries[name] = nil
+                        if
+                            host.isHeld(session)
+                            and states[session.sessionId] == state
+                            and state.statuses[name] == "Owned"
+                        then
+                            grantOwned(session, name, passId)
+                        end
+                    end)
+                end
                 return
             end
         end
+        state.refusals[name] = nil
         -- A new table: a zone is replaced, never changed in place.
         granted[key] = true
         host.setZone(session, GamePassFormat.ZONE, granted)
@@ -87,14 +126,12 @@ local function createGamePasses(
             return {}
         end
         for name, passId in config.passes do
-            local status = checkPass(services, config.check, userId, passId)
+            local status: GamePassTypes.Status = checkPass(services, config.check, userId, passId)
             -- The check yielded: the record may have left this server meanwhile.
             if sessionOf(userId) ~= session or not host.isHeld(session) then
                 return {}
             end
-            local state = states[session.sessionId] or { statuses = {} }
-            states[session.sessionId] = state
-            state.statuses[name] = status
+            stateOf(session).statuses[name] = status
             if status == "Owned" then
                 grantOwned(session, name, passId)
             end
@@ -143,8 +180,23 @@ local function createGamePasses(
                 error(`gamePasses: the pass "{name}" already has a good`, 2)
             end
             grants[name] = function(session: Session): PlayerDataTypes.Moved
+                -- `argsOf` is game code (A12): one that raises or yields refuses this grant, which
+                -- is tried again, and never stops the check of the other passes.
+                local failure, args = callGame(true, argsOf, passId)
+                if failure ~= nil then
+                    return {
+                        ok = false,
+                        reason = failure.kind,
+                        detail = failure,
+                        value = nil,
+                        deltas = {},
+                        uniquesIn = {},
+                        uniquesOut = {},
+                        balances = {},
+                    }
+                end
                 -- A pass is paid for: no `allow` hook of the game refuses its good (A14).
-                return host.apply(session, operation.name, argsOf(passId), nil, "receipt")
+                return host.apply(session, operation.name, args, nil, "receipt")
             end
         end,
         refresh = refresh,

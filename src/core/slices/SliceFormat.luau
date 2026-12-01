@@ -8,6 +8,8 @@ return table.freeze({
     -- mebibyte to the zones of the plug-ins and to the slices of other builds.
     RECORD_WARN_BYTES = 1048576,
     RECORD_MAX_BYTES = 3145728,
+    -- What the JSON of an object adds around the value of a field: two quotes, a colon and a comma.
+    FIELD_BYTES = 4,
     -- What the service refuses: a value whose JSON is this long. Measured on the real service,
     -- 4,194,303 bytes are accepted and 4,194,304 refused (requirements, section 0). A save whose
     -- record would reach it is not sent.

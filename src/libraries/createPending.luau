@@ -8,11 +8,11 @@ local createGate = require("./createGate")
 local createSignal = require("./createSignal")
 
 type Result = PlayerDataTypes.Result<nil>
+type Report = (message: string) -> ()
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
 local createFlag: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<boolean> = createGate
-local createSettledSignal: (raise: (message: string) -> (), yielded: ((message: string) -> ())?) -> LibraryTypes.Signal<Result> =
-    createSignal
+local createSettledSignal: (raise: Report, yielded: Report?) -> LibraryTypes.Signal<Result> = createSignal
 
 local function createPending(
     id: string,

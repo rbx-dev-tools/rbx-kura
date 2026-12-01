@@ -3,6 +3,8 @@
 -- gap of that solver that the library cannot close; the docs say what the developer writes there
 -- (design 9.4). When Luau closes one, its case fails, and the docs can drop the workaround.
 local CompletionTypes = require("./CompletionTypes")
+local DocsFormat = require("../examples/docs/DocsFormat")
+local listFixtures = require("../examples/docs/listFixtures")
 
 local COINS = { "balance", "history" }
 local COINS_TYPE = "{ balance: number, history: {number} }"
@@ -59,7 +61,17 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "slice.handle",
                 what = "the calls of a slice handle",
                 expect = {
-                    items = { "beforeSave", "changed", "default", "key", "operation", "total", "uniques", "update" },
+                    items = {
+                        "allow",
+                        "beforeSave",
+                        "changed",
+                        "default",
+                        "key",
+                        "operation",
+                        "total",
+                        "uniques",
+                        "update",
+                    },
                     exact = true,
                 },
             },
@@ -224,6 +236,14 @@ local cases: { CompletionTypes.Fixture } = {
                 what = "`data` in a `beforeSave` collector, not annotated",
                 expect = { items = COINS, exact = true, hover = COINS_TYPE },
             },
+            {
+                marker = "allow.request",
+                what = "`request` in the `allow` hook of a slice, not annotated",
+                expect = {
+                    items = { "args", "counterpart", "id", "operation", "origin", "record", "slice" },
+                    exact = true,
+                },
+            },
         },
     },
     -- The example game of the getting started page: no mark, it must analyse clean as it is.
@@ -264,5 +284,12 @@ local cases: { CompletionTypes.Fixture } = {
         },
     },
 }
+
+-- Every example of the user documentation (`bench/examples/docs`): no mark, each must analyse
+-- clean as it is, so a change of the API is seen where the pages show it.
+for _, name in listFixtures() do
+    local fixture: CompletionTypes.Fixture = { path = `{DocsFormat.FOLDER}/{name}.luau`, cases = {} }
+    table.insert(cases, fixture)
+end
 
 return cases

@@ -5,6 +5,7 @@
 -- unlocked mode writes this slice with it (C3).
 local SessionTypes = require("../session/SessionTypes")
 local deepFreeze = require("../../libraries/deepFreeze")
+local markMoved = require("./markMoved")
 local warnFastWrites = require("./warnFastWrites")
 
 local function keepSlice(context: SessionTypes.Context, session: SessionTypes.Session, key: string, new: unknown)
@@ -14,10 +15,7 @@ local function keepSlice(context: SessionTypes.Context, session: SessionTypes.Se
     session.data[key] = new
     session.changed[key] = session.revision
     warnFastWrites(context, session)
-    local thread = coroutine.running()
-    if context.moved[thread] ~= nil then
-        context.moved[thread] = true
-    end
+    markMoved(context)
 end
 
 return keepSlice

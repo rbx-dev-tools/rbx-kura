@@ -112,4 +112,8 @@ export type StoredForm = { live: unknown, stored: unknown, bytes: number? }
 -- What the declared totals and uniques give for one value of a slice.
 export type Measure = { totals: { [string]: number }, uniques: { [string]: boolean } }
 
+-- The size of a value of a slice that is not a table, kept with that value: a string is compared
+-- by value, so one pair per slice and session serves every edit of the other slices.
+export type ScalarSize = { value: unknown, bytes: number }
+
 return nil
