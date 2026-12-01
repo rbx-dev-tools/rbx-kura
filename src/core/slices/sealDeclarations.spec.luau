@@ -45,7 +45,7 @@ return function(spec: SpecTypes.Spec)
         local registry = empty()
         declareSlice(registry, { key = "inventory", default = {}, migrations = INVENTORY })
         declareSlice(registry, { key = "wallet", default = {}, migrations = moveFrom({ inventory = "coinsRenamed" }) })
-        expect.equal(sealDeclarations(registry), nil)
+        expect.equal(sealDeclarations(registry, "the spec"), nil)
         local seal = registry.seal
         assert(seal ~= nil, "sealed")
         expect.equal(seal.order, {
@@ -56,14 +56,14 @@ return function(spec: SpecTypes.Spec)
         })
         expect.equal(seal.reads, { wallet = { [1] = { inventory = 2 } } })
         expect.equal(seal.renamedFrom, {})
-        expect.equal(sealDeclarations(registry), nil, "a second call answers what the first found")
+        expect.equal(sealDeclarations(registry, "the spec"), nil, "a second call answers what the first found")
     end)
 
     spec.test("a retired slice is read with the label retired, after its last step", function(expect)
         local registry = empty()
         declareRetired(registry, { key = "pets", migrations = { { up = same } } }, "pets.luau:1")
         declareSlice(registry, { key = "companions", default = {}, migrations = moveFrom({ pets = "retired" }) })
-        expect.equal(sealDeclarations(registry), nil)
+        expect.equal(sealDeclarations(registry, "the spec"), nil)
         local seal = registry.seal
         assert(seal ~= nil, "sealed")
         expect.equal(seal.reads, { companions = { [1] = { pets = 1 } } })
@@ -72,7 +72,10 @@ return function(spec: SpecTypes.Spec)
         local message = expect.fails(function()
             declareSlice(registry, { key = "late", default = {} })
         end, "a slice declared after the seal")
-        expect.truthy(string.find(message, "after the first load or check", 1, true) ~= nil, message)
+        expect.truthy(
+            string.find(message, 'late slice: "late" at ? is declared after the spec:', 1, true) ~= nil,
+            message
+        )
         -- The cast hands over a field the type refuses: the declaration checks it at run time.
         local withDefault = ({ key = "pets", default = {} } :: unknown) :: PlayerDataTypes.RetiredSliceDefinition
         expect.fails(function()
@@ -209,7 +212,7 @@ return function(spec: SpecTypes.Spec)
         for name, case in cases do
             local registry = empty()
             case.declare(registry)
-            local problem = sealDeclarations(registry) or ""
+            local problem = sealDeclarations(registry, "the spec") or ""
             expect.truthy(string.find(problem, case.says, 1, true) ~= nil, `{name}: {problem}`)
         end
     end)
@@ -224,7 +227,7 @@ return function(spec: SpecTypes.Spec)
             migrations = moveFrom({ inventory = "coinsRenamed" }),
         })
         expect.equal(
-            sealDeclarations(registry),
+            sealDeclarations(registry, "the spec"),
             "slotWallet step 1 reads inventory, a slice of another kind of record: a move stays inside one kind"
         )
     end)

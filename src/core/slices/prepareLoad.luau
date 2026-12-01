@@ -67,7 +67,7 @@ local function prepareLoad(
     isStudio: boolean,
     kind: NamingTypes.RecordKind?
 ): SliceTypes.Prepared
-    local unsealed = sealDeclarations(registry)
+    local unsealed = sealDeclarations(registry, "a load")
     local seal = registry.seal
     if unsealed ~= nil or seal == nil then
         return refuse("MigrationFailed", `the declarations of the slices cannot work together: {unsealed or "?"}`)

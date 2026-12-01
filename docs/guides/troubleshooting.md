@@ -210,6 +210,7 @@ Nothing was written over the player's data: a failed load never creates or reset
 | `the slice "coins" is declared twice` | Declare each slice once; the message names both places. [`checkDeclarations`](studio-and-testing.md#check-the-declarations) finds it before Studio. |
 | `the operation "Coins.earn" is declared twice` | Operation names are unique in the game. |
 | `the total "late" of slice "coins" is declared after the first load` | Declare totals and uniques with the slice. |
+| `late slice: "pets" at Pets.luau:4 is declared after the first load, of 1234567890 at Main.server.luau:30`, or `... after bindPlayers at Main.server.luau:12` | Every slice is declared before the first load, the first view and `bindPlayers`, which check the moves between slices once. Require the file that declares it before the call the message names. |
 | `the slice "coins" was not declared on this instance` | A handle of another instance: pass the handle this instance returned. |
 | `Studio never touches the production stores` | Give another `environment`, or none. |
 | `the user id must be a whole number that is not negative, got -1` | A Studio test with several players: [play solo](studio-and-testing.md#test-players-in-studio). |

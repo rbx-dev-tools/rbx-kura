@@ -41,6 +41,21 @@ return function(spec: SpecTypes.Spec)
         expect.equal(players.kicks, {})
     end)
 
+    spec.test("a slice declared after bindPlayers raises as late, naming bindPlayers", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local services = world.server("job-a")
+        services.players = createPlayersPort(services.tasks.spawn).port
+        bindPlayers(game.playerData, services, MESSAGES)
+        local message = expect.fails(function()
+            game.playerData.slice({ key = "late", default = { level = 1 } })
+        end, "no player came yet, and the slice is late all the same")
+        -- The line is the game's first frame outside the library: here, the spec runner's.
+        local found =
+            string.find(message, '^late slice: "late" at .+ is declared after bindPlayers at .+: declare every slice')
+        expect.truthy(found ~= nil, message)
+    end)
+
     spec.test("a visit follows the session loaded again after a teleport that did not happen", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")

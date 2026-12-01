@@ -28,7 +28,7 @@ local stepName = require("../core/slices/stepName")
 
 local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
     local registry = declaredRegistry(options.declare)
-    local unsealed = sealDeclarations(registry)
+    local unsealed = sealDeclarations(registry, "checkMigrations")
     local seal = registry.seal
     if unsealed ~= nil or seal == nil then
         error(`checkMigrations: the declarations cannot work together: {unsealed or "?"}`, 0)

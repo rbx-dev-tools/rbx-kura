@@ -44,7 +44,7 @@ local function loadSession(
     local services = context.services
     if context.closing then
         return nil, "Closing"
-    elseif sealOrRefuse(context) then
+    elseif sealOrRefuse(context, `the first load, of {id}`) then
         return nil, "MigrationFailed"
     end
     local session = createSession(context, id)

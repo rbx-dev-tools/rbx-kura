@@ -53,7 +53,7 @@ local function createViews(context: SessionTypes.Context): (id: PlayerDataTypes.
         local session = context.held[id]
         if session ~= nil then
             return { ok = true, value = viewHeld(context, session) }
-        elseif sealOrRefuse(context) then
+        elseif sealOrRefuse(context, `the first view, of {id}`) then
             -- Sealed before the first view as before the first load (design 30.6): declarations that
             -- cannot work together raise in Studio and in tests, and refuse every view on a live
             -- server before any read.

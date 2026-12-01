@@ -68,7 +68,7 @@ local function walkOne(
     value: unknown,
     from: number
 ): (unknown, number, string?)
-    sealDeclarations(slices)
+    sealDeclarations(slices, "the spec")
     local seal = slices.seal
     assert(seal ~= nil, "sealed")
     local walk: SliceTypes.Walk =

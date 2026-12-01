@@ -44,6 +44,9 @@ local function bindPlayers(
         error("bindPlayers needs the players port of the services", 0)
     end
     local host = playerData.host
+    -- From here every slice is declared: one declared later raises, naming this call (A15), whether
+    -- or not a player came yet. A game whose declarations cannot work together fails here in Studio.
+    host.sealDeclarations("bindPlayers")
     -- The start fails before any player is loaded when the store names changed in production
     -- and the configuration does not state the reset (N5).
     local manifest = playerData.checkManifestAsync()

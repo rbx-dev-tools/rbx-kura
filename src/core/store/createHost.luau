@@ -20,6 +20,7 @@ local markMoved = require("./markMoved")
 local moveRefusal = require("../session/moveRefusal")
 local recordName = require("../naming/recordName")
 local runWithin = require("./runWithin")
+local sealOrRefuse = require("../session/sealOrRefuse")
 local trySteps = require("./trySteps")
 
 type Handle = PlayerDataTypes.Session
@@ -90,6 +91,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         services = services,
         strict = context.strictUpdates,
         register = register,
+        sealDeclarations = function(what: string)
+            sealOrRefuse(context, what)
+        end,
         supports = function(hook: string): boolean
             return StoreFormat.PLUGIN_HOOKS[hook] == true
         end,

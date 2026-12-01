@@ -143,6 +143,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.
+- **Late slices** (A15): a slice declared after the first load, the first view or `bindPlayers`
+  raises `late slice: "<key>" at <line> is declared after <what> at <line>`. `bindPlayers` now
+  seals the declarations before any player arrives, so such a slice fails in every server.
 
 ### Fixed
 

@@ -4710,3 +4710,25 @@ move. The entry now exports every type `Services` is made of: `DataStores`, `Dat
 `createRobloxServices` takes (`RobloxEngine`, `RobloxOptions`), and `LoadMode`. They are the
 same definitions re-exported, so a value typed by one is the other, and nothing else changes.
 The spec of the entry writes a counting store with them alone.
+
+### 31.13 A slice declared too late (A15)
+
+The seal of part 2 (30.6) already refused a slice declared after the first load or check, with a
+message that named neither what came first nor where. A slice declared after `bindPlayers` was
+worse: it passed while no player had come, and raised in the first server where one had, so
+the same build failed or not with the order of arrivals.
+
+**What seals.** The seal keeps what made it, `sealedBy`: the first load ("the first load, of
+1234567890 at Main.server.luau:30"), the first view, `bindPlayers`, or `checkMigrations`, with
+the game's line that called it (`callerSite`, looked up once, when nothing sealed them yet).
+`bindPlayers` now seals first, through `host.sealDeclarations(what)`, before its manifest check
+yields: a slice declared after it raises at once, whether or not a player came. A slice declared
+after the seal raises `late slice: "pets" at Pets.luau:4 is declared after bindPlayers at
+Main.server.luau:12: declare every slice before it, since the moves between slices are checked
+then`. Nothing else changes: the seal was already the one place that refused it, and a game
+whose declarations cannot work together now fails at `bindPlayers` in Studio, where it failed at
+the first arrival.
+
+**Why on the host.** `bindPlayers` is built on the instance's public calls and its host, as a
+module is; a seal on the instance would be one more public call that only the loader needs.
+Totals and uniques declared late keep their own message, which already names the slice.

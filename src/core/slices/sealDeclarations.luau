@@ -1,7 +1,8 @@
 -- Seals the declarations of a registry (requirements S6, A15, design 30.6): the checks that need
 -- every slice, run once every slice is declared, at the first load and in `checkDeclarations`.
 -- Returns why the declarations cannot work together, or nil. The first call computes, keeps the
--- result in `registry.seal` and later calls return it; no slice is declared after it.
+-- result in `registry.seal` and later calls return it; no slice is declared after it. `by` says
+-- what sealed them, kept in `registry.sealedBy` for the error of a slice declared later (A15).
 --
 -- For each move, in the order the slices were declared:
 --
@@ -69,11 +70,12 @@ local function resolve(
     return after, nil
 end
 
-local function sealDeclarations(registry: SliceTypes.Registry): string?
+local function sealDeclarations(registry: SliceTypes.Registry, by: string): string?
     local sealed = registry.seal
     if sealed ~= nil then
         return sealed.problem
     end
+    registry.sealedBy = by
     local keys: { string } = table.clone(registry.retiredOrder or {})
     table.move(registry.order, 1, #registry.order, #keys + 1, keys)
     local reads: { [string]: { [number]: { [string]: number } } } = {}

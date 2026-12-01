@@ -39,6 +39,17 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(string.find(message, "after the first load", 1, true), message)
     end)
 
+    spec.test("a slice declared after the first load raises as late, naming the slice and the load", function(expect)
+        local game = createCoinsGame(createMemoryWorld(), "job-a")
+        game.playerData.loadAsync(USER_ID)
+        local message = expect.fails(function()
+            game.playerData.slice({ key = "pets", default = { count = 0 } })
+        end, "a slice after the first load")
+        local found =
+            string.find(message, `^late slice: "pets" at .+ is declared after the first load, of {USER_ID} at `)
+        expect.truthy(found ~= nil, message)
+    end)
+
     spec.test("uniques are declared once and before the first load", function(expect)
         local game = createCoinsGame(createMemoryWorld(), "job-a")
         local none: Bag = { items = {} }

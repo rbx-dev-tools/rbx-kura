@@ -144,6 +144,9 @@ export type Registry = {
     retiredOrder: { string }?,
     -- Set once, at the first load or check (`sealDeclarations`); no slice is declared after it.
     seal: Seal?,
+    -- What sealed the declarations, for the error of a slice declared later (A15): "the first
+    -- load, of 1234567890 at Main.server:12", "bindPlayers at Main.server:9", "checkMigrations".
+    sealedBy: string?,
     -- The JSON encoder of the services, handed to every slice declared here.
     encodeJson: ((value: unknown) -> string)?,
     -- Whether the game code of the slices runs through the yield check (A12): on when nil.
