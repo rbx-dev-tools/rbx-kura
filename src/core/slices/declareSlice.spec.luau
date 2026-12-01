@@ -1,12 +1,18 @@
 -- Declaring a slice (requirement A2), the validator inferred from its default, and the checks a
 -- new value goes through (E7).
+local CodecTypes = require("../../modules/codecs/CodecTypes")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local asTable = require("../../libraries/asTable")
+local bytesCodec = require("../../modules/codecs/bytesCodec")
 local checkSlice = require("./checkSlice")
+local compactCodec = require("../../modules/codecs/compact/compactCodec")
 local declareSlice = require("./declareSlice")
 local encodeSlices = require("./encodeSlices")
 local fillFromDefault = require("./fillFromDefault")
 local inferValidator = require("./inferValidator")
+local plainCodec = require("../../modules/codecs/compact/plainCodec")
+local recordCodec = require("../../modules/codecs/recordCodec")
 
 local function empty(): SliceTypes.Registry
     return { slices = {}, order = {} }
@@ -79,5 +85,51 @@ return function(spec: SpecTypes.Spec)
         expect.equal(encoded, { position = "3;-4" })
         local decode = entry.decode
         expect.equal(if decode then decode(encoded.position) else nil, { x = 3, y = -4 })
+    end)
+
+    spec.test("a live value holds no buffer; a codec stores bytes as one unless the slice refuses", function(expect)
+        expect.fails(function()
+            declareSlice(empty(), { key = "blob", default = { data = buffer.create(4) } })
+        end, "a default that holds a buffer, which every profile would share and could change")
+        local function anything(_: unknown): boolean
+            return true
+        end
+        local plain = declareSlice(empty(), { key = "plain", default = { data = "" }, validate = anything })
+        local reason, detail = checkSlice(plain, { data = buffer.create(8) })
+        expect.equal(reason, "Invalid", "a buffer in the live value of a slice with no codec")
+        expect.truthy(detail and string.find(detail, "live value", 1, true), detail)
+
+        local default = { data = "" }
+        local function declare(key: string, codec: CodecTypes.Codec<typeof(default)>, refuse: boolean?)
+            -- T is erased for the registry, as createPlayerData does.
+            local erased: SliceTypes.Definition =
+                { key = key, default = default, codec = codec :: any, refuseBuffers = refuse, validate = anything }
+            local registry = empty()
+            return declareSlice(registry, erased), registry
+        end
+        local packed = declare("packed", compactCodec(plainCodec(default)))
+        expect.equal((checkSlice(packed, { data = "x" })), nil)
+        expect.equal((checkSlice(packed, { data = buffer.create(8) })), "Invalid", "even with a codec")
+        local bytes, registry = declare("bytes", recordCodec(default, { data = bytesCodec }))
+        expect.equal((checkSlice(bytes, { data = "\0\255 any bytes" })), nil, "bytes in a string")
+        local stored = asTable(encodeSlices(registry, { bytes = { data = "\0\255" } }).bytes)
+        expect.equal(if stored then type(stored.data) else nil, "buffer", "stored as a buffer")
+        expect.fails(function()
+            declare("strict", recordCodec(default, { data = bytesCodec }), true)
+        end, "a slice that refuses buffers stored, with a codec that stores one")
+    end)
+
+    spec.test("a value that contains itself is refused as Invalid, not by a stack overflow", function(expect)
+        local function anything(_: unknown): boolean
+            return true
+        end
+        local entry = declareSlice(empty(), { key = "loop", default = { next = {} }, validate = anything })
+        local cycle: { [string]: unknown } = {}
+        cycle.next = cycle
+        local reason, detail = checkSlice(entry, cycle)
+        expect.equal(reason, "Invalid")
+        expect.truthy(detail and string.find(detail, "contains itself", 1, true), detail)
+        local shared = { 1, 2 }
+        expect.equal((checkSlice(entry, { next = { a = shared, b = shared } })), nil, "a table seen twice is no cycle")
     end)
 end

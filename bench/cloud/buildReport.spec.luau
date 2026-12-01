@@ -17,7 +17,7 @@ local function ran(state: string): CloudTypes.TaskRun
 end
 
 local function output(cases: { RealTypes.CaseRecord }, done: boolean): CloudTypes.Output
-    return { cases = cases, measures = {}, done = done, unreadable = 0 }
+    return { cases = cases, measures = {}, notes = {}, done = done, unreadable = 0 }
 end
 
 return function(spec: SpecTypes.Spec)

@@ -106,6 +106,11 @@ export type LogEvent = {
     durations: { [string]: number }?,
 }
 
+-- HttpService, as much of it as the core uses.
+export type Json = {
+    encode: (value: unknown) -> string,
+}
+
 export type Services = {
     dataStores: DataStores,
     clocks: {
@@ -130,6 +135,10 @@ export type Services = {
         -- them to its own logger. Nothing is logged when absent.
         log: ((event: LogEvent) -> ())?,
     },
+    -- HttpService:JSONEncode: the size of a value is the length of this text (measureBytes), so
+    -- the size the library checks is the size Roblox computes. When absent (a memory world), the
+    -- size is estimated instead.
+    json: Json?,
     players: PlayersPort?,
     -- Reserved. Version 1 sends and receives no message (P5).
     messaging: unknown?,

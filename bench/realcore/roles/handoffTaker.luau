@@ -1,5 +1,5 @@
 -- `handoff`, the second server: once the first has released, load both records, say what they
--- hold, and release them.
+-- hold, and release them, each after holding it long enough for the judge to see a late holder.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
 
@@ -16,6 +16,7 @@ local function handoffTaker(stage: CoreRunTypes.Stage)
         local held = stage.load(SCENARIO, id)
         stage.snapshot(SCENARIO, "taken", id)
         if held ~= nil then
+            stage.wait(CoreRunFormat.TAKER_HOLD_SECONDS)
             stage.release(SCENARIO, held)
         end
     end

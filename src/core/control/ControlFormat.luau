@@ -16,7 +16,9 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
         default = SessionFormat.FRESH_READ_BEFORE_WRITE,
         development = "asSet",
     },
-    -- Every value handed out is deep-frozen (A10).
+    -- Every value handed out is deep-frozen (A10). On everywhere by default: it costs under 2% of the
+    -- check every edit already pays (docs/values.md), and a change in place would otherwise escape
+    -- the totals of A3.
     freezeValues = { scopes = { "instance" }, kind = "boolean", default = true, development = "forced" },
     -- A plain update that lowers a declared total raises, instead of being applied and counted (A3).
     strictUpdates = { scopes = { "instance" }, kind = "boolean", default = false, development = "forced" },
@@ -49,6 +51,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         uniques = true,
         migrations = true,
         codec = true,
+        refuseBuffers = true,
     },
     operation = { name = true, slice = true, run = true, category = true, once = true },
 }
@@ -63,8 +66,12 @@ local ROWS: { ControlTypes.Row } = {
     { row = "Freeze of values handed out (A10)", kind = "options", options = { "freezeValues" } },
     { row = "Writing mode, `writes` (A10)", kind = "pending", item = "4" },
     { row = "Codec of a slice (A2, S4)", kind = "elsewhere", where = "the `codec` field of a slice" },
-    { row = "Compact stored form", kind = "pending", item = "the values branch" },
-    { row = "Buffers in a slice", kind = "pending", item = "the values branch" },
+    { row = "Compact stored form", kind = "elsewhere", where = "the codec `codecs.compact` of a slice" },
+    {
+        row = "Buffers in a slice",
+        kind = "elsewhere",
+        where = "the `refuseBuffers` field of a slice, off by default (no instance-wide switch yet)",
+    },
     {
         row = "Store and key naming (N3)",
         kind = "elsewhere",

@@ -4,6 +4,8 @@
 -- Each result is one record, printed as one line of JSON behind a prefix, so the runner reads them
 -- from the task's logs even when the task is stopped half way. The same lines are returned, for a
 -- runner that finds no log.
+-- What a case reports while it runs (`Harness.note`) is a record of its own, sent at once, so a
+-- case that fails or never returns still gives its measures.
 local RealFormat = require("./RealFormat")
 local RealTypes = require("./RealTypes")
 local conformanceCases = require("../conformanceCases")
@@ -37,15 +39,20 @@ local function runOnServer(engine: RealTypes.Engine, options: RealTypes.Options)
     end
 
     local errors: { RealTypes.SeenError } = {}
+    local current = ""
     local harness = createRealHarness(
         engine,
         storeName(options.runId, RealFormat.PURPOSE_CASES),
         function(op: string, message: string)
             table.insert(errors, { op = op, message = string.sub(message, 1, RealFormat.MESSAGE_LENGTH) })
+        end,
+        function(text: string)
+            emit({ kind = "note", case = current, text = string.sub(text, 1, RealFormat.NOTE_LENGTH) })
         end
     )
     for _, case in conformanceCases do
         table.clear(errors)
+        current = case.name
         emit(runCase(engine, harness, case, errors))
     end
 

@@ -60,7 +60,9 @@ export type Commit = {
 export type Backend = {
     -- A copy of the value, its key info, and a counter that changes on every write to the key.
     read: (store: string, key: string) -> (unknown, KeyInfo?, number),
-    -- Throws on a value too large. The user ids and the metadata replace what the key had.
+    -- Throws on a value too large. The user ids and the metadata replace what the key had. `bytes`
+    -- is the size of the value as stored (`storedSize`) when the caller already measured it (the
+    -- data store does, to refuse what it cannot keep), so it is not encoded twice.
     write: (
         store: string,
         key: string,
@@ -68,7 +70,8 @@ export type Backend = {
         userIds: { number }?,
         writer: string,
         op: string,
-        metadata: { [string]: unknown }?
+        metadata: { [string]: unknown }?,
+        bytes: number?
     ) -> KeyInfo,
     remove: (store: string, key: string, writer: string) -> (unknown, KeyInfo?),
     writeCount: (store: string, key: string) -> number,
@@ -174,6 +177,18 @@ export type DataStoreContext = {
     -- Called when the data store refuses a value: one it cannot keep, or one too large.
     refused: (op: string, store: string, key: string) -> (),
     server: string,
+}
+
+-- The header of a zstd frame (readFrameHeader).
+export type FrameHeader = {
+    -- Bytes from the magic number to the first block.
+    length: number,
+    -- The frame header descriptor byte.
+    descriptor: number,
+    singleSegment: boolean,
+    checksum: boolean,
+    -- The size of the content, when the frame declares it.
+    contentSize: number?,
 }
 
 return nil

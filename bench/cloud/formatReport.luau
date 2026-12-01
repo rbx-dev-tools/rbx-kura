@@ -63,6 +63,15 @@ local function formatReport(report: CloudTypes.Report): string
         end
     end
     line("")
+    line("## Notes of the cases")
+    line("")
+    if #report.notes == 0 then
+        line("None.")
+    end
+    for _, note in report.notes do
+        line(`- \`{note.case}\`: {cell(note.text)}`)
+    end
+    line("")
     line("## Error texts the service raised during the cases")
     line("")
     if #report.errors == 0 then

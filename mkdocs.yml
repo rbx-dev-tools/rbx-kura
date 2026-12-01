@@ -133,3 +133,5 @@ nav:
       - The bench: bench.md
       - Baseline, ProfileStore: bench-baseline.md
       - Transfers, proof: transfers.md
+      - Immutability, a study: immutability.md
+      - Values, buffers and codecs: values.md

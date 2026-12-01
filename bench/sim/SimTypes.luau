@@ -42,8 +42,9 @@ export type Scheduler = {
     isFrozen: (owner: string) -> boolean,
     isDead: (owner: string) -> boolean,
     -- Steps until nothing can wake, or until the next wake is past `untilTime` (time then stops
-    -- exactly at `untilTime`).
-    run: (untilTime: number?) -> (),
+    -- exactly at `untilTime`). `guard`, when given, is called every `SimFormat.GUARD_STEPS` steps
+    -- and may throw to abandon the run: what keeps a run that never ends from running for ever.
+    run: (untilTime: number?, guard: (() -> ())?) -> (),
     -- Errors thrown by threads, in order. A thread that throws is ended.
     failures: { Failure },
     steps: () -> number,

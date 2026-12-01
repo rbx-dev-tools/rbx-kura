@@ -105,7 +105,7 @@ local function createScheduler(random: SimTypes.Prng): SimTypes.Scheduler
         end
     end
 
-    local function run(untilTime: number?)
+    local function run(untilTime: number?, guard: (() -> ())?)
         while true do
             local top = heap.peek()
             if top == nil or (untilTime ~= nil and top.at > untilTime) then
@@ -123,6 +123,9 @@ local function createScheduler(random: SimTypes.Prng): SimTypes.Scheduler
                         steps < SimFormat.MAX_STEPS,
                         "the scheduler made too many steps: a thread never lets time move"
                     )
+                    if guard ~= nil and steps % SimFormat.GUARD_STEPS == 0 then
+                        guard()
+                    end
                     resume(wake)
                 end
             end

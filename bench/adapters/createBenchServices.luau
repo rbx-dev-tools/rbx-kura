@@ -6,6 +6,7 @@
 -- the seed of the run decides.
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local WorldTypes = require("../sim/WorldTypes")
+local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 
 local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Services
     local stores: { [string]: ServiceTypes.DataStore } = {}
@@ -89,6 +90,7 @@ local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Serv
                 table.insert(server.log, `count: {name} {amount}`)
             end,
         },
+        json = { encode = encodeRobloxJson },
     }
 end
 

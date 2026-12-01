@@ -22,13 +22,18 @@ lune run spec                                   every spec under bench/ and src/
 lune run spec -- fakes                          the specs whose path contains "fakes"
 lune run bench -- list                          the scenarios
 lune run bench -- replay frozenServer 4         one scenario, one seed
-lune run bench -- sweep --seeds 40              seeds 1 to 40 of every scenario
-lune run bench -- sweep --seeds 40 --scenario soup --adapter naive
-lune run bench -- sweep --seeds 40 --cache off  the same sweep with the read cache of the servers off
+lune run bench -- sweep --quick                 the quick tier: 5 seeds of the scenarios that matter most
+lune run bench -- sweep                         the full sweep: seeds 1 to 40 of every scenario
+lune run bench -- sweep --seeds 10 --scenario soup --adapter naive
+lune run bench -- sweep --cache off             the same sweep with the read cache of the servers off
+lune run bench -- sweep --jobs 1                the same sweep in this one process
+lune run bench -- fingerprint --adapter naive   a digest of the history and of the report of every run
 lune run conformance -- simulate                the conformance report, from the simulated engine
 lune run conformance                            the conformance suite on the real service (needs a key)
 lune run realcore -- simulate                   the core on real servers, from simulated servers
 lune run realcore                               the core on real Roblox servers (needs a key)
+lune run immutability                           the immutability study in Lune (docs/immutability.md)
+lune run immutability -- cloud                  the same study on real servers (needs a key)
 ```
 
 - `replay` prints every violation and the measures of the run, and writes the whole history to
@@ -36,27 +41,65 @@ lune run realcore                               the core on real Roblox servers 
   sweep fails the same way when replayed.
 - `sweep` prints, per scenario, the violations by requirement id, the longest and median stale
   window, the data lost and the seeds to replay, and writes the same to
-  `bench-out/sweep-<adapter>.md`. It exits with 1 when a guarantee was breached.
+  `bench-out/sweep-<adapter>.md` (`-quick.md` for the quick tier). It exits with 1 when a
+  guarantee was breached, and with 3 when a run failed (see [Speed](#speed)).
+- A sweep splits its seeds over worker processes: `--jobs` of them, one per core and at most 8 by
+  default and no more than the free memory holds, started with `--lune <program>`, else the
+  program the `LUNE` environment variable names, else the Lune binary rokit installed (never its
+  shim), else `lune` on the path. Its report is the one a single process writes, byte for byte.
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
   60 seconds), `playerdata` and `playerdata-unlocked` (the core of this repository in each of its
   two modes), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and its
   variants, see below).
 - `bench-out/` is ignored by git.
+- The specs of `bench/sweep` start worker processes too, found the same way: Lune must be
+  installed by rokit, on the path, or named by `LUNE`.
 
-Type analysis, formatting and lints, as the specs do not run them:
+**When each sweep is run.**
+
+| Tier | Command | When | Takes |
+|---|---|---|---|
+| Quick | `sweep --quick`, on `profilestore` and on `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
+| Full | `sweep`, on every adapter, and once with `--cache off` | Before a merge, and after any change to the model, the game or the checks | 1 to 1.5 min per adapter with 8 workers, 6 min for all of them |
+| Fingerprint | `fingerprint` before and after, on every adapter | After a change meant only to make the bench faster: every line must stay the same | 7.5 min for every adapter, 8 processes at once |
+
+The quick tier (`SweepFormat.QUICK_SCENARIOS`) keeps one or two scenarios per guarantee of the
+core, the cheap ones where there is a choice, and the soup; the long outages and departures, the
+large values and most scenarios of the modules wait for the full sweep. A heavy sweep runs as
+one job holding one CPU slot of the second PC: its workers are its own.
+
+Type analysis, formatting, lints and commit messages, as the specs do not run them:
 
 ```
 lune setup                                      once: the Lune type definitions, in the home directory
 lune run analyze                                strict analysis under the old solver, then the new one
 lune run analyze -- new                         one solver only: old or new
-stylua --check bench .lune
-selene bench .lune
+stylua --check src bench .lune
+selene src bench .lune
+lune run commits                                the messages of the commits origin/main does not have
+lune run commits -- <base> <head>               the messages of the commits of <head> not in <base>
 ```
 
-`lune run analyze` (`.lune/analyze.luau`) runs `luau-lsp analyze --platform=standard` on `bench`
-and `.lune`, and on `src` once it exists, once per type solver (`LuauSolverV2` off, then on), with
-the type inference limits the games analyse with, and fails on any diagnostic. The `check` workflow
-(`.github/workflows/check.yml`) runs the specs and these commands on every push and pull request.
+`lune run analyze` (`.lune/analyze.luau`) runs `luau-lsp analyze --platform=standard` on `src`,
+`bench` and `.lune`, once per type solver (`LuauSolverV2` off, then on), with the type inference
+limits the games analyse with, and fails on any diagnostic: there is no baseline of known errors.
+`lune run commits` (`.lune/commits.luau`) hands each message to `committed --commit-file` with
+`committed.toml`, merge commits included.
+
+**The check workflow** (`.github/workflows/check.yml`) runs all of this on GitHub's runners on
+every push to any branch and on every pull request, with no secret, in four jobs at once:
+
+| Job | Runs | Fails on |
+|---|---|---|
+| `specs` | `lune run spec` | a failed spec |
+| `analysis` | `lune setup`, `lune run analyze -- old`, `-- new`, `stylua --check`, `selene` | any diagnostic; every step runs even when an earlier one failed |
+| `commits` | `lune run commits -- <base> <head>`: the commits of the pull request, or those the push added (from origin/main for the push that creates a branch) | a message `committed` refuses |
+| `bench` | the quick sweep on `playerdata`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a run that crashed or hung (exit 3) or a refused command (2) |
+
+A breach (exit 1) does not fail the `bench` job: every adapter breaches some guarantee by design
+(the baselines, and the core on the trades and dropped items the test game moves by hand), and the
+reports say which. The job runs only where `.lune/bench.luau` has the quick tier; elsewhere it
+says so and passes. A newer push to a branch cancels the run of the older one, except on main.
 
 `.luaurc` sets strict mode for the whole repository and maps `@lune` to the definitions
 `lune setup` installs in the home directory. The bench passes the strict analysis of luau-lsp
@@ -127,7 +170,7 @@ the threads.
 **Servers.** A server has a JobId, its own clocks, its own request budget, its handles on the data
 stores and on MessagingService, and its own copy of the library, loaded into its own globals:
 `game`, `game:GetService`, `task` (`spawn`, `defer`, `delay`, `wait`, `cancel`), `os.time` and
-`os.clock`, `RunService.Heartbeat`, `HttpService` (GUIDs from the seed, JSON), `BindToClose`,
+`os.clock`, `RunService.Heartbeat`, `HttpService` (GUIDs from the seed, JSON with buffers written as Roblox writes them), `BindToClose`,
 `Instance.new("DataStoreOptions")`, `warn` and `print`. A frame is 1/30 s. A server can:
 
 - **crash**: all its threads are dropped where they stand; a request that had already left still
@@ -265,7 +308,8 @@ Adapters today:
   through the library's `read` and acts through `apply`: each operation of `gameOperations` is
   declared as an operation of the core, run on a copy the core adopts. A `beforeSave` collector
   that changes nothing notes the value each save takes, and `isActive` is the library's
-  `exitsOpen`. The slice carries the validation and the migrations of the build (capability
+  `exitsOpen`. Values handed out are frozen, the default of the core;
+  `--adapter playerdata-unfrozen` turns that off ([values.md](values.md)). The slice carries the validation and the migrations of the build (capability
   `schema`); the read without the cache is the fake's own (`server.getFresh`). Its
   `processReceipt` is `receipts.process` of `src/modules/receipts`, registered on the instance as
   a game registers it: the purchase id goes in the zone of the record with the grant, in one
@@ -304,7 +348,10 @@ release, with a takeover and without the old server noticing, and shutdowns.
 playerdata`): 40 scenarios applicable, 10 not (they need transactions, refunds, switches, the
 audit, erasure or naming). No violation of P1, P2, P3, P4, E1, E2, E4, E5, E6, T3, T4, T5, S or
 I4: the transfer scenarios (`replayedDelivery`, `lateRedelivery`, `floodedInbox`) and every chest
-deposit now run through `inbox.send`. What is left is T1 and I1, in 9 scenarios that crash,
+deposit now run through `inbox.send`. T4 is held in a narrow sense there: no server of the test
+game holds a chest on this adapter, so the credit of a deposit never runs, and T4 proves only that
+the debit and its outbox entry are written together. A chest credited twice, and I1 for the items
+in a chest, are not tested on the core yet. What is left is T1 and I1, in 9 scenarios that crash,
 freeze or cut off a server (`serverCrash`, `frozenServer`, `frozenServerBuffered`,
 `renewalFailing`, `serverLosesDataStore`, the two outages, `receiptGrantImpossible`, `soup`),
 and every case is a trade or a dropped item the test game still moves by hand on two keys, as
@@ -354,7 +401,7 @@ the amount.
 | P2 | No value leaves through a server that no longer holds the record, or whose save failed | Every gift, trade, drop or deposit happens while the acting server is the holder, and while the last save its library reported for that session is not `Failed`, `Unknown` or `NotOwned` (the freeze of value). Measure: the **stale-serving window**, the seconds a superseded session stays served, frozen time not counted |
 | P3 | A record is never taken from a live holder | No write of another server moves the lock away from a server that runs and whose game still lets value leave that profile, judged at the instant of the write |
 | P4 | A player gets a session or a refusal, and finds everything | Every arrival ends in a load, a failed load or a kick. In a scenario marked `lossless` (a change of server, a game update), any progress lost is a breach. Measures: load time, failed loads |
-| T1 to T4 | Value is conserved across transfers | At rest, a credit is durable only with its debit, and once: gifts and trades (T1 by hand, T2 through a transaction, T3 through a transfer), chest deposits (T4). A debit durable without its credit is value destroyed, unless the transfer still waits in an outbox or an inbox: it is then **in transit**, counted apart. Destroyed value is a breach where the library carried the move (T2, T3, a deposit it sent). A transaction reported abandoned must leave nothing behind |
+| T1 to T4 | Value is conserved across transfers | At rest, a credit is durable only with its debit, and once: gifts and trades (T1 by hand, T2 through a transaction, T3 through a transfer), chest deposits (T4). A debit durable without its credit is value destroyed, unless the transfer still waits in an outbox or an inbox, or is parked there (refused by its credit for good, kept for a tool): it is then **in transit**, counted apart. Destroyed value is a breach where the library carried the move (T2, T3, a deposit it sent). A transaction reported abandoned must leave nothing behind |
 | T6 | Nothing stays hanging | At rest, no record is still prepared for a transaction. A refund a tool reported done is in the profile exactly once, or still waits in the record |
 | I1 | A unique item is in one place | At rest, no item id is in two containers. Items in none are counted as lost |
 | E1 | Saved means on the key | Every save reported `Saved` matches a write of exactly that data by that server. Measures: writes that landed while the call raised, whether the library later recognised them (it needs `lastSession` in the record), releases that landed but were not reported saved |
@@ -474,6 +521,8 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | `removeReturnsOldValue` | yes |
 | `transformErrorDoesNotWrite` | yes |
 | `refusesUnstorableValues` | yes (the real service refuses some values and changes others; the case accepts both) |
+| `storesBuffers` | yes: a buffer kept byte for byte, how JSONEncode writes buffers (level 1, the rule of the form) and the limit refusing from a JSON of 4 MiB, as run gh-46513061746-1 measured and the fakes follow; every measure in the notes of the report ([values.md](values.md)) |
+| `refusesInvalidUtf8` | yes: as run gh-46517916898-1 measured, `utf8.len` refuses the same invalid sequences as in Lune and accepts a NUL byte, `JSONEncode` raises on them, `SetAsync` and `UpdateAsync` refuse them with error 104 and store nothing, valid strings read back the same, and `JSONEncode` writes the escapes the estimate counts ([values.md](values.md)) |
 | `updatedTimeIsServiceClock` | yes, within the tolerance of the server's own clock |
 | `updateClearsUserIdsAndMetadata` | yes |
 | `hourlyVersions` | could, but not by this route: it waits for the next UTC hour and a task lasts 300 seconds. The `versionPerWrite` measurement covers what fits |
@@ -536,17 +585,21 @@ Roblox, and it only does so with a key given in the environment.
 ### How it works
 
 1. `rojo build conformance.project.json` builds a small place: `bench/conformance`, `bench/fakes`
-   and `bench/spec` under `ServerStorage.bench`, specs left out. The cases are the files the Lune
+   and `bench/spec` under `ServerStorage.bench`, and `src/libraries` (which the fakes share with
+   the library) under `ServerStorage.src`, specs left out. The cases are the files the Lune
    spec runs, unchanged; their relative requires resolve in the place as they do on disk.
 2. The place is saved as a new version of a private test place (Open Cloud place publishing, with
    `versionType=Saved`: nothing is published).
 3. An Open Cloud Luau execution task runs `bench/cloud/task/main.luau` on that version. That script
    is the one file that names Roblox APIs: it builds the engine of
-   `bench/conformance/real/RealTypes.luau` from `DataStoreService`, `task`, `DateTime` and
-   `HttpService`, and hands it to `runOnServer`, which is plain Luau like the rest of the bench.
+   `bench/conformance/real/RealTypes.luau` from `DataStoreService`, `task`, `DateTime`,
+   `HttpService` and `EncodingService`, and hands it to `runOnServer`, which is plain Luau like
+   the rest of the bench.
 4. `runOnServer` runs each case that needs neither `faults` nor `limits` and is not `slow`, behind
    the same port, on the real `DataStoreService`, and makes the measurements below. Every result is
-   one line of JSON behind the prefix `CONFORMANCE-RECORD`, printed and also returned.
+   one line of JSON behind the prefix `CONFORMANCE-RECORD`, printed and also returned. What a case
+   measures while it runs (`harness.note`) is a record of its own, sent at once, and the report
+   lists these notes under "Notes of the cases" whatever the outcome of the case.
 5. The runner polls the task, reads its logs, and runs the same cases on the fake in Lune. A case
    that passes on both sides is `pass`; one that passes on one side only is a `divergence` (the fake
    does not model the service there); `fail` is both; `skipped` and `missing` say why.
@@ -633,6 +686,14 @@ gh run watch
 gh run download --name conformance-results
 ```
 
+A dispatch runs every suite unless asked otherwise (`-f suite=all`, the default), one job after
+the other: `-f suite=datastore` runs the data store suite alone, `-f suite=core` the core on real
+servers alone, and `-f suite=immutability` the immutability study on real servers alone (job
+`real-immutability`, artifact `immutability-results`, see section 5.5 of
+[`immutability.md`](immutability.md)). A push to main runs the data store suite and the core, never
+the study. The study touches no data store; its key needs only the place write and Luau execution
+permissions.
+
 It reads three repository secrets, passed to the runner through the environment and to nothing
 else: `ROBLOX_CI_API_KEY`, `ROBLOX_CI_UNIVERSE_ID` and `ROBLOX_CI_PLACE_ID`. The key and the ids
 are never printed: the runner replaces them in everything it prints or writes, and the artifact
@@ -712,7 +773,9 @@ held to:
 
 - **no two owners** (`checkOwners`): the spans in which two servers had their exits open on the
   same record never overlap. They are read on two wall clocks, so an overlap under 2 s is
-  inconclusive, and a longer one fails;
+  inconclusive, and a longer one fails. An overlap can never be longer than the span of the
+  later server, so every taker that loads then releases keeps the record 3 s first
+  (`TAKER_HOLD_SECONDS`): released at once, it would hide a holder that never closed its exits;
 - **the invariants of the record** (`checkRecords`), on the snapshots of its key put in the order
   of the stamps of the service: the epoch never goes down, an epoch has one owner, the renewal
   count never goes down within an epoch, no write by a non-owner (once an owner has written, the
@@ -754,7 +817,7 @@ and never beside it (both save a version of the same place):
 
 ```
 gh workflow run conformance.yml --ref main -f suite=core     the core only
-gh workflow run conformance.yml --ref main                   both suites
+gh workflow run conformance.yml --ref main                   every suite, the study included
 gh run watch
 gh run download --name core-results
 ```
@@ -840,6 +903,87 @@ The same property of the gate touches a game in one place: `closeSessions` is th
 callback, and it returns on the thread of the last session to end. Whether the engine then waits
 for the full 30 s is not known (design, section 16).
 
+## Speed
+
+`bench/sweep`. A sweep's unit of work is one seed of one scenario. With `--jobs` above 1 the sweep
+starts that many workers (`lune run bench -- worker`), hands each one seed at a time and the next
+as soon as it answers, and reads back the outcome of each run: its violations, its measures, its
+length. `summariseSeeds` folds the outcomes in the order of the seeds, whoever ran them, which is
+what makes the report the same byte for byte. Numbers cross the pipe as `%.17g` text
+(`exactNumber`), which reads back exactly, and the reader refuses a field missing, mistyped or
+unknown. Every measure is in one list, `InvariantFormat.METRICS`, which the digest, the pipe and
+the summary all go through and a spec holds to the measures of a real report. A run depends on
+its seed only, so a worker that never ran the seeds before it finds the same history.
+
+Nothing is dropped, nor counted twice. Every run is guarded (`runScenario`, every 4096 steps):
+past its real seconds or its megabytes of heap it is abandoned, 300 seconds and 1024 MB unless
+`--run-seconds` and `--run-mb` say otherwise (`SimFormat.RUN_LIMITS`, the one default of every
+run). A seed that ends without an outcome is a `RunFailure` of a kind (`SweepTypes`): the run
+threw, passed its time or its heap, did not come to rest; its worker died, was killed, answered
+what cannot be read or for another seed, could not be started or spoken to; or no worker was left
+to run it. Each is listed at the end of the report with its kind, left out of the summaries, and
+the sweep exits with 3. A worker ends after a failure, and the next seed goes to a fresh one.
+
+When a run overstays its limit by 30 seconds, its guard could not act (a thread that never
+yields), and the sweep acts: it fails the seed, kills the worker and starts a fresh one at once.
+It never waits for the output of a killed worker to end. A launcher in front of Lune (a rokit
+shim) may keep that output open after the kill, the Lune behind it still running: the sweep goes
+on regardless, and the reader blocked on that output is left behind. To kill the run itself, the
+sweep starts the Lune binary rather than the shim: `--lune`, else `LUNE`, else the binary rokit
+installed for the version of `rokit.toml`, else `lune` on the path.
+
+**What the guards do not cover.**
+
+- The heap guard reads `gcinfo`, the Luau heap of the whole process: garbage not yet collected
+  counts, and so does what earlier runs of the same process left. In a worker, which runs one
+  seed after another, a run may be abandoned a little early; in one process (`--jobs 1`, the
+  specs) the limit holds for the process more than for the run. It is not the memory the system
+  sees either: the process takes more than its heap.
+- The guard runs between two steps of the scheduler. A thread that never yields never gives it
+  the hand: in a worker the sweep kills it after the grace, but with `--jobs 1` nothing does, and
+  the sweep hangs. Run a suspect scenario with workers, or under an outside time limit.
+- Every worker may reach its heap limit at once, so a sweep starts no more workers than the free
+  memory holds at `--run-mb` each (`capJobs`, read once at the start on Linux and Windows), and
+  says so when it starts fewer than asked.
+
+**What the time went to.** Measured before any change (3 seeds of every scenario): the simulation
+took three quarters of a run, `readFacts` a sixth, the checks themselves a twentieth (they already
+run once, on the finished history). Inside the simulation, `stableEncode`, the bench's stand-in for
+the JSON of a data store, took a third of a run on ProfileStore and two thirds on the naive
+module; the deep copies came next; the scheduler's heap and the history were small. A run on
+ProfileStore is then mostly its own frame loop: one thread per frame and per server.
+
+**What was changed, and what was not.** `stableEncode` is now a fast path that remembers the text
+of strings and numbers and hands any value it would refuse to `encodeStrictly`, the original
+encoder kept as the reference; a written value is encoded once instead of twice; a deep copy
+copies leaves without a call, in the same order. The model, the draws of the seed, the history
+and the checks are untouched. Sharing copies between the stores' record, cache and history was
+left out: it would save little and rests on nobody changing a shared table.
+
+**How the speed is kept honest.** `bench/sweep/fingerprintRun.spec.luau` holds the digests of the
+history and of the report of sixteen runs, taken before any change made for speed, across every
+adapter and with the cache off; `fakes/stableEncode.spec.luau` compares the two encoders on random
+values, refusals included, and on recorded histories; `sweepInParallel.spec.luau` compares a sweep
+in workers with one in a single process and makes each kind of worker failure happen. Before
+merging the change, the fingerprints of every run of 40 seeds of every scenario, on every adapter
+and with the cache off, were compared before and after: 9600 runs, not one digest changed, and
+the reports of ProfileStore and of the naive module were the same file, in one process and with
+8 workers.
+
+Timings of a full sweep (40 seeds of every scenario), on a 16-core machine, before the change,
+after it in one process, and after it with 8 workers:
+
+| Adapter | Before | After, one process | After, 8 workers |
+|---|---|---|---|
+| `profilestore` | 340 s | 289 s | 59 s |
+| `naive-modules` | 790 s | 444 s | 78 s |
+| `profilestore-60`, `naive`, `naive-transact`, `profilestore --cache off` | | | 66 s, 28 s, 66 s, 57 s |
+| Quick tier, `profilestore` | | 23 s | 5 s |
+
+These timings predate the measured stored size of the values (batch 2): each write of the fake now
+encodes twice, once to refuse what the service refuses and once to measure the stored form, so
+re-measure the table before comparing a later speed-up with it.
+
 ## Known limits
 
 - **The services are models.** Latency is a uniform draw; errors are injected, never emergent;
@@ -892,9 +1036,11 @@ conformance.project.json            the place they build
 bench/adapters                      the adapter interface and the adapters
 bench/game                          the test game and the platform
 bench/invariants                    the checks
-bench/scenarios                     the scenario runner, the sweep, the stories
+bench/scenarios                     the scenario runner and the stories
+bench/sweep                         the sweep: its workers, its summary, its fingerprints
 bench/reference/profilestore        the baseline library (third-party)
 bench/spec                          the tiny spec runner's helpers
+bench/libraries                     small helpers of the bench that know nothing of it
 ```
 
 One function per file, named after it; types in `*Types.luau`, constants in `*Format.luau`; specs

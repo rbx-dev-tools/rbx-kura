@@ -7,6 +7,7 @@
 local AdapterTypes = require("../adapters/AdapterTypes")
 local ScenarioTypes = require("./ScenarioTypes")
 local SimFormat = require("../sim/SimFormat")
+local abandonRun = require("./abandonRun")
 local createPlatform = require("../game/createPlatform")
 local createStage = require("./createStage")
 local createWorld = require("../sim/createWorld")
@@ -67,9 +68,22 @@ local function runScenario(
         endedAt = scheduler.now()
         finished = true
     end)
-    scheduler.run(LIMIT_SECONDS)
+    -- The guard only reads the host's clock and heap and never touches the world, so it changes
+    -- nothing in a run that stays within its limits.
+    local limits = if options ~= nil and options.limits ~= nil then options.limits else SimFormat.RUN_LIMITS
+    local started = os.clock()
+    scheduler.run(LIMIT_SECONDS, function()
+        local elapsed = os.clock() - started
+        if elapsed > limits.seconds then
+            abandonRun({ kind = "timeLimit", scenario = scenario.name, seed = seed, seconds = elapsed })
+        end
+        local heapMB = gcinfo() / 1024
+        if heapMB > limits.heapMB then
+            abandonRun({ kind = "heapLimit", scenario = scenario.name, seed = seed, megabytes = heapMB })
+        end
+    end)
     if not finished then
-        error(`scenario {scenario.name}, seed {seed}: the run did not come to rest in {LIMIT_SECONDS} virtual seconds`)
+        abandonRun({ kind = "notAtRest", scenario = scenario.name, seed = seed, virtualSeconds = LIMIT_SECONDS })
     end
 
     result.applicable = true

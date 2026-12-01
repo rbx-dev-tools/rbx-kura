@@ -1,6 +1,9 @@
 -- An unknown option name is refused where it is given (requirement C2).
+local ControlFormat = require("./ControlFormat")
+local ControlTypes = require("./ControlTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local checkNames = require("./checkNames")
+local fs = require("@lune/fs")
 
 return function(spec: SpecTypes.Spec)
     spec.test("the fields and options of a scope pass", function(expect)
@@ -8,6 +11,27 @@ return function(spec: SpecTypes.Spec)
         checkNames("slice", { key = "coins", default = {}, maxBytes = 10, codec = nil }, "slice")
         checkNames("operation", { name = "Coins.earn", slice = {}, run = print, category = "Shop" }, "operation")
         expect.truthy(true)
+    end)
+
+    spec.test("every field of the public declarations is a name its scope knows", function(expect)
+        -- A field added to a declaration type without its entry in ControlFormat would refuse every
+        -- declaration that sets it (seen with `refuseBuffers` of a slice).
+        local source = fs.readFile("src/PlayerDataTypes.luau")
+        local function checkType(typeName: string, scope: ControlTypes.Scope)
+            local body = string.match(source, "\nexport type " .. typeName .. "[^\n]*(\n.-)\n}")
+            expect.truthy(body ~= nil, `{typeName} is in PlayerDataTypes`)
+            local count = 0
+            -- A field of the declaration itself: indented once, so a nested table's are skipped.
+            for field in string.gmatch(body or "", "\n    ([%a_][%w_]*)%??:") do
+                count += 1
+                local known = ControlFormat.FIELDS[scope][field] == true or ControlFormat.OPTIONS[field] ~= nil
+                expect.truthy(known, `{typeName}.{field} is known to the {scope} scope`)
+            end
+            expect.truthy(count >= 4, `the fields of {typeName} are read`)
+        end
+        checkType("Config", "instance")
+        checkType("SliceDefinition", "slice")
+        checkType("OperationDefinition", "operation")
     end)
 
     spec.test("a typo is refused at each scope, with the names that scope knows", function(expect)

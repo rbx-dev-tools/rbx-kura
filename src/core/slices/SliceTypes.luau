@@ -1,6 +1,7 @@
 -- Types of the slices as the core keeps them: a declaration with its types erased, so one registry
 -- holds the slices of every feature. The typed handle a game uses is `PlayerDataTypes.Slice<T>`.
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local RecordTypes = require("../record/RecordTypes")
 
 -- A slice declaration as the registry receives it: `PlayerDataTypes.SliceDefinition<T>` with T
 -- erased.
@@ -16,6 +17,7 @@ export type Definition = {
     migrations: { PlayerDataTypes.Migration }?,
     codec: { encode: (value: unknown) -> unknown, decode: (stored: unknown) -> unknown }?,
     maxBytes: number?,
+    refuseBuffers: boolean?,
 }
 
 -- A declared slice, every optional part resolved.
@@ -31,17 +33,23 @@ export type Entry = {
     encode: ((value: unknown) -> unknown)?,
     decode: ((stored: unknown) -> unknown)?,
     maxBytes: number,
+    -- Refuses a buffer in the stored form (isStorable).
+    refuseBuffers: boolean,
+    -- The JSON encoder of the services, whose length is the size of a stored value (measureBytes).
+    encodeJson: ((value: unknown) -> string)?,
 }
 
 export type Registry = {
     slices: { [string]: Entry },
     -- The keys in the order the slices were declared: loads and saves walk them in that order.
     order: { string },
+    -- The JSON encoder of the services, handed to every slice declared here.
+    encodeJson: ((value: unknown) -> string)?,
 }
 
 -- Why a load refuses a record it read: written by a newer format, a migration that threw, or a
--- value that is not what the slice declares.
-export type LoadRefusal = "NewerData" | "MigrationFailed" | "Corrupt"
+-- value that is not what the slice declares: the problems of a record, and one of the slices.
+export type LoadRefusal = RecordTypes.Problem | "MigrationFailed"
 
 -- Why a new value of a slice is not kept (`checkSlice`).
 export type CheckRefusal = "Invalid" | "TooLarge"

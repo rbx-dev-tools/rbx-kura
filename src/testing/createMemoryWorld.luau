@@ -16,7 +16,9 @@ type Timer = { at: number, order: number, owner: string, run: () -> () }
 -- Unix time of second 0 of a world, so stamps look like dates.
 local EPOCH_SECONDS = 1_800_000_000
 
-local function createMemoryWorld(): TestingTypes.MemoryWorld
+-- `json` is the JSON encoder the servers hand to the library: a game test in Roblox passes
+-- HttpService, so sizes are measured as Roblox measures them. Without it, sizes are estimated.
+local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryWorld
     local now = 0
     local order = 0
     local timers: { Timer } = {}
@@ -189,6 +191,7 @@ local function createMemoryWorld(): TestingTypes.MemoryWorld
                     table.insert(logs, event)
                 end,
             },
+            json = json,
         }
     end
 

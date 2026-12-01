@@ -1,4 +1,4 @@
--- The core of this repository (`src/`), session mode, behind the adapter interface. It adds no
+-- The core of this repository (`src/`), in the mode given, behind the adapter interface. It adds no
 -- behaviour: every member is one call of the public API (design 12).
 --
 -- The game reads through `read` and acts through the named operations of `gameOperations`, each
@@ -56,7 +56,11 @@ type Held = {
     unresolved: { [number]: GameTypes.GameData },
 }
 
-local function createPlayerDataAdapter(mode: ControlTypes.Mode): AdapterTypes.Adapter
+-- `mode` is the rules of the records (C3). `freezeValues` is the option of the core: nil keeps its
+-- default, which freezes every value handed out; false turns it off (docs/values.md compares the
+-- two). The bench marks its servers as the test world, which forces the freeze (C4): with false,
+-- the servers are left unmarked so the option is taken as set, as on a live server.
+local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: boolean?): AdapterTypes.Adapter
     local unlocked = mode == "unlocked"
     local naming: NamingTypes.Context = {
         game = CoreAdapterFormat.GAME,
@@ -66,11 +70,16 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode): AdapterTypes.Ad
     local store = buildName(naming, NamingFormat.PLAYER_KIND, nil, false).store
 
     local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
-        local playerData = createPlayerData(createBenchServices(server), {
+        local services = createBenchServices(server)
+        if freezeValues == false then
+            services.server.testWorld = nil
+        end
+        local playerData = createPlayerData(services, {
             game = CoreAdapterFormat.GAME,
             dataVersion = CoreAdapterFormat.DATA_VERSION,
             environment = "test",
             mode = mode,
+            freezeValues = freezeValues,
         })
         local gameSlice = declareCoreSlice(playerData, options.build)
         local operations = declareCoreOperations(playerData, gameSlice)

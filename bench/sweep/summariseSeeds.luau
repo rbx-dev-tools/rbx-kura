@@ -1,25 +1,28 @@
--- Runs one scenario for the seeds `first` to `last` against one adapter, checks every run, and
--- keeps the counts, the worst and median measures, and the seeds to replay.
+-- The summary of one scenario over seeds already run: the counts, the worst and median measures,
+-- and the seeds to replay. The outcomes are folded in the order of their seeds, so the summary
+-- does not depend on which process ran which seed, nor in what order they ended.
 local AdapterTypes = require("../adapters/AdapterTypes")
-local ScenarioTypes = require("./ScenarioTypes")
+local ScenarioTypes = require("../scenarios/ScenarioTypes")
 local SweepTypes = require("./SweepTypes")
-local checkHistory = require("../invariants/checkHistory")
-local isStated = require("./isStated")
+local asTable = require("../../src/libraries/asTable")
+local foldMetrics = require("./foldMetrics")
+local isStated = require("../scenarios/isStated")
 local median = require("./median")
-local missingCapability = require("./missingCapability")
-local runScenario = require("./runScenario")
+local missingCapability = require("../scenarios/missingCapability")
 
-local function sweepScenario(
+local function summariseSeeds(
     scenario: ScenarioTypes.Scenario,
     adapter: AdapterTypes.Adapter,
-    first: number,
-    last: number,
-    options: ScenarioTypes.RunOptions?
+    outcomes: { SweepTypes.SeedOutcome }
 ): SweepTypes.ScenarioSummary
+    local ordered = table.clone(outcomes)
+    table.sort(ordered, function(a: SweepTypes.SeedOutcome, b: SweepTypes.SeedOutcome): boolean
+        return a.seed < b.seed
+    end)
     local summary: SweepTypes.ScenarioSummary = {
         scenario = scenario.name,
         adapter = adapter.name,
-        seeds = last - first + 1,
+        seeds = #ordered,
         applicable = missingCapability(scenario, adapter) == nil,
         missing = missingCapability(scenario, adapter),
         violations = {},
@@ -55,14 +58,14 @@ local function sweepScenario(
     if not summary.applicable then
         return summary
     end
+    local totals = asTable(summary) or {}
     local stale: { number } = {}
     local lost: { number } = {}
-    for seed = first, last do
-        local result = runScenario(scenario, adapter, seed, options)
-        local report = checkHistory(result)
-        local metrics = report.metrics
+    for _, outcome in ordered do
+        local seed = outcome.seed
+        local metrics = outcome.metrics
         local breached: { [string]: boolean } = {}
-        for _, violation in report.violations do
+        for _, violation in outcome.violations do
             if not isStated(adapter, violation.id) then
                 summary.outside[violation.id] = (summary.outside[violation.id] or 0) + 1
                 continue
@@ -86,31 +89,13 @@ local function sweepScenario(
         if metrics.maxStaleSeconds > 0 then
             summary.staleSeeds += 1
         end
-        summary.maxStaleSeconds = math.max(summary.maxStaleSeconds, metrics.maxStaleSeconds)
-        summary.maxDataLostSeconds = math.max(summary.maxDataLostSeconds, metrics.dataLostSeconds)
-        summary.maxDataLostActions = math.max(summary.maxDataLostActions, metrics.dataLostActions)
-        summary.itemsLost += metrics.itemsLost
-        summary.coinsDuplicated += metrics.coinsDuplicated
-        summary.coinsDestroyed += metrics.coinsDestroyed
-        summary.coinsInTransit += metrics.coinsInTransit
-        summary.loads += metrics.loads
-        summary.loadFailures += metrics.loadFailures
-        summary.kicks += metrics.kicks
-        summary.maxLoadSeconds = math.max(summary.maxLoadSeconds, metrics.maxLoadSeconds)
-        summary.maxShutdownSeconds = math.max(summary.maxShutdownSeconds, metrics.maxShutdownSeconds)
-        summary.shutdownsKilled += metrics.shutdownsKilled
-        summary.erroredWrites += metrics.erroredWrites
-        summary.erroredWritesRecognised += metrics.erroredWritesRecognised
-        summary.recognisesOwnWrite = summary.recognisesOwnWrite or metrics.recognisesOwnWrite
-        summary.releases += metrics.releases
-        summary.releasesMisreported += metrics.releasesMisreported
-        summary.threadErrors += metrics.threadErrors
-        summary.virtualSeconds += result.seconds
-        summary.steps += result.steps
+        foldMetrics(totals, asTable(metrics) or {})
+        summary.virtualSeconds += outcome.seconds
+        summary.steps += outcome.steps
     end
     summary.medianStaleSeconds = median(stale)
     summary.medianDataLostSeconds = median(lost)
     return summary
 end
 
-return sweepScenario
+return summariseSeeds

@@ -87,4 +87,68 @@ return function(spec: SpecTypes.Spec)
         local kept = asTable(stored.data.coins)
         expect.equal(if kept then kept.balance else nil, "many")
     end)
+
+    spec.test("a decoder or a validator that raises refuses the load with its error and stack", function(expect)
+        -- Armed after the declaration, which checks the default.
+        local armed = false
+        local function raises(value: unknown): any
+            if armed then
+                error("broken by the game")
+            end
+            return if type(value) == "table" then value else true
+        end
+        local function same(value: unknown): unknown
+            return value
+        end
+        local stored = recordWith({ notes = { text = "a" } }, {})
+        local definitions: { SliceTypes.Definition } = {
+            { key = "notes", default = { text = "" }, codec = { encode = same, decode = raises } },
+            { key = "notes", default = { text = "" }, validate = raises },
+        }
+        for _, definition in definitions do
+            local slices: SliceTypes.Registry = { slices = {}, order = {} }
+            armed = false
+            declareSlice(slices, definition)
+            armed = true
+            local prepared = prepareLoad(slices, stored, false)
+            expect.equal(prepared.reason, "Corrupt")
+            local detail = prepared.detail or ""
+            expect.truthy(string.find(detail, "broken by the game", 1, true), detail)
+            expect.truthy(string.find(detail, "\n", 1, true), `a stack follows: {detail}`)
+        end
+    end)
+
+    spec.test("a stored buffer that would reach a live value refuses the load, unless migrated", function(expect)
+        local function anything(_: unknown): boolean
+            return true
+        end
+        local slices: SliceTypes.Registry = { slices = {}, order = {} }
+        declareSlice(slices, { key = "blob", default = { data = "" }, validate = anything })
+        local stored = recordWith({ blob = { data = buffer.fromstring("\0\255") } }, {})
+        local prepared = prepareLoad(slices, stored, false)
+        expect.equal(prepared.ok, false)
+        expect.equal(prepared.reason, "Corrupt")
+
+        local migrated: SliceTypes.Registry = { slices = {}, order = {} }
+        declareSlice(migrated, {
+            key = "blob",
+            default = { data = "" },
+            validate = anything,
+            migrations = {
+                {
+                    name = "bytes-in-a-string",
+                    up = function(old: unknown): unknown
+                        local fields = asTable(old)
+                        local data = if fields then fields.data else nil
+                        return { data = if type(data) == "buffer" then buffer.tostring(data) else data }
+                    end,
+                },
+            },
+        })
+        local fixed = prepareLoad(migrated, stored, false)
+        expect.equal(fixed.ok, true)
+        -- The bytes are not UTF-8, which the text of `expect.equal` refuses: compared as strings.
+        local blob = asTable(fixed.data.blob)
+        expect.equal(blob and blob.data, "\0\255")
+    end)
 end
