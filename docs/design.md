@@ -48,6 +48,7 @@ is at the end of that list.
 27. [Work for version 7](#27-work-for-version-7)
 28. [Credits](#28-credits)
 29. [Version 8: what games need](#29-version-8-what-games-need)
+30. [Codec and migration lists](#30-codec-and-migration-lists)
 
 ## 1. Principles
 
@@ -1275,6 +1276,10 @@ fails the check.
 
 ## 10. Loading a record: schema, migrations, corruption
 
+Version 9 of the requirements changes the codecs and migrations of this section: a codec list and
+a migration list per slice, one version number of each per slice in the record, and moves between
+slices in the receiving slice ([section 30](#30-codec-and-migration-lists), not built yet).
+
 `prepareLoad(record, registry)` is a pure function that runs **inside write 1**, on a copy. It
 either returns the data the session will hold or a refusal, and on a refusal the transform returns
 nil: no lock is taken and nothing is written.
@@ -1787,7 +1792,7 @@ environment: `{ [name]: boolean }`. Written by a tool, never by a game server.
 **Protocol.** Each server reads it every `SWITCH_POLL_SECONDS`, with a fresh read (6.5): a cached
 value would add the cache window to the delay. A read that failed is tried again after
 `SWITCH_RETRY_SECONDS` (5). `switches.get(name)` is synchronous, from the last read. Base names: `shop`, `readOnly`. With transfers: `gifts`,
-`trades`, `deposits`. Pending migrations use `migration.<slice>/<name>`.
+`trades`, `deposits`. Pending migrations use `migration.<slice>/<name>`; version 9 replaces them by one switch per slice and pair of versions, `schema.<slice>.codec<c>.v<m>` (30.5).
 
 **Failure behaviour.** Until the first successful read, and after `SWITCH_STALE_SECONDS` without
 one, every switch is closed. That age is not a timer: it is computed at each call, from the
@@ -2964,6 +2969,10 @@ step; the record is untouched (10).
 
 ### 24.2 Record migrations (S6)
 
+Decided for removal (version 9 of the requirements): moves become steps of the receiving slice,
+and the record keeps a number per slice instead of names ([section 30](#30-codec-and-migration-lists)).
+This section describes the code of main until that is built.
+
 ```luau
 export type RecordMigration = {
     name: string,
@@ -3531,3 +3540,629 @@ createImport: (playerData, { adapter: ImportAdapter, fromVersion: number?, impor
 **Bench**: stored fixtures of the three formats under `bench/fixtures/`, a spec per adapter, and
 `importDuringRollout` (old and new servers live, players hopping) with the invariants: no record
 imported twice, none imported over data, no purchase id granted again.
+
+## 30. Codec and migration lists
+
+Version 9 of the requirements (S2 to S6, S8, S9), decided by the owner on 2026-12-01 and **not
+built yet**: this section is the proposal he reviews before any code is written. Once built, it
+replaces the codec and migration bullets of section 10, section 24.2 (record migrations) and the
+codecs of Roblox datatypes in `modules/codecs`. What the owner decided, in short:
+
+1. The library ships no codec of a Roblox datatype. The ten (`vector2`, `vector3`, `cframe`,
+   `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange`, `brickColor`) leave the public
+   entry for a recipe page, "Codecs for Roblox types", with code a game copies and an adapter for
+   an outside serializer. The library keeps the mechanism: the `codec` field, `record`, `array`,
+   `map`, `bytes`, and the optional `compact` form, versioned by its own byte.
+2. A slice's codec is a list: the position is the version, the last entry is what saves write.
+   A lone codec is version 1. Append only: an entry is never edited, removed or reordered.
+3. Each slice keeps its own list of migration steps in its feature; the record stores one small
+   number per slice, never a list of names. Moves between slices are steps of the receiving
+   slice, with `reads`; `label` is optional. Record migrations are removed.
+4. A snapshot test photographs the stored form of every codec entry, in the game's repository.
+5. `checkMigrations` replays every past sample through the current build.
+
+### 30.1 The record meta
+
+The record format goes from 1 to 2. Two maps replace `meta.migrations`:
+
+```luau
+-- core/record/RecordTypes.luau, the fields of Meta that change
+export type Meta = {
+    -- ...the fields of section 4.1, without `migrations`...
+    -- The migration version of each slice: how many of its steps its stored value has been
+    -- through. Absent means 0. A retired slice keeps one more than its list, with no data (30.3).
+    versions: { [string]: number }?,
+    -- The codec version of each slice: the entry of its list that encoded the stored form.
+    -- Absent means 0, a slice stored as it is.
+    codecs: { [string]: number }?,
+}
+```
+
+A record of a game with an inventory at its third step, a wallet at its first, and a home slice
+encoded by the second entry of its codec list:
+
+```luau
+meta = {
+    versions = { inventory = 3, wallet = 1 },
+    codecs = { home = 2 },
+    -- owner, lastSession, written... unchanged
+}
+```
+
+**Two numbers per slice, not one.** A combined number would be one counter that moves when
+either list grows, and the library would need a table from that counter to a codec entry and a
+migration step: a game would declare that table, or every migration would need a codec entry
+and every codec entry a migration. The two lists change for different reasons (a storage format
+measured smaller, a shape the game changes), and a slice with no codec, which is most slices,
+then shows exactly the owner's form, `{ inventory = 2 }`, and no `codecs` at all. Both numbers
+are omitted at 0, so a game with neither list pays nothing. A slice declared by another place of
+the universe keeps its numbers as it keeps its data (S1). The unlocked mode (C3) writes the
+numbers of the slices it writes, with them.
+
+**Why the stored codec always decodes the stored shape.** A codec entry decodes into the shape
+of the migration version it was written with. The two numbers stored for a slice always come
+from one save of one build, which encoded its own shape with its own entry (or, while two steps
+are pending, the pair of the previous build, 30.5): so the pair is one a build wrote, and the
+entry of that pair decodes the shape of that pair. A codec entry built from the slice's current
+`default` (a `record` combinator over the default) changes when the default changes, which is an
+edit of an entry: the recipe page builds each entry from a shape written in its own file, and
+the snapshot test (30.8) fails on the edit.
+
+### 30.2 Declaring
+
+The public types, in `PlayerDataTypes.luau`. No type function, no `read` modifier, strict under
+both solvers (30.7).
+
+```luau
+-- Two pure functions with no Roblox API (S4).
+export type Codec<T> = { encode: (value: T) -> unknown, decode: (stored: unknown) -> T }
+-- An entry of a codec list. `any`: each entry encodes and decodes the shape of its own version,
+-- and a Luau list cannot give each of its elements its own type.
+export type AnyCodec = Codec<any>
+
+-- One step of a slice's migration list. Its position is its version.
+export type Migration = {
+    -- Optional; only a step that a move names needs one. Unique in its slice.
+    label: string?,
+    -- A plain step: the value at the version before, to the value at this version. Pure.
+    up: ((old: unknown) -> unknown)?,
+    -- A move (S6): `reads` names, for each source slice, a label of that slice; `move` is given
+    -- this slice's value before the step (nil when the record did not hold the slice) and each
+    -- source exactly after its labelled step (nil when the record did not hold it). Pure.
+    reads: { [string]: string }?,
+    move: ((old: unknown, sources: { [string]: unknown }) -> unknown)?,
+    -- The way back for the two-step deployment (S3). Refused on a move and on the step after a
+    -- label a move reads.
+    down: ((new: unknown) -> unknown)?,
+    -- Checks this step's output before the next step runs (S5).
+    validate: ((value: unknown) -> boolean)?,
+    -- On a move only (S6): each function is given the sources and this slice, by key, before
+    -- the move and after the steps that drop what moved, and counts the same value in both.
+    totals: { [string]: (slices: { [string]: unknown }) -> number }?,
+    loses: { [string]: boolean }?,
+}
+
+export type SliceDefinition<T> = {
+    key: string,
+    default: T,
+    -- One codec (version 1), or the list of every codec this slice was ever written with,
+    -- oldest first. Append only.
+    codec: (Codec<T> | { AnyCodec })?,
+    -- Append only.
+    migrations: { Migration }?,
+    -- ...studio, validate, maxBytes and the options of section 18, unchanged...
+}
+
+-- A slice that left the game: no default and no handle. It keeps what it takes to bring its
+-- stored value to where its moves read it.
+export type RetiredSliceDefinition = {
+    key: string,
+    codec: (AnyCodec | { AnyCodec })?,
+    migrations: { Migration }?,
+}
+```
+
+`PlayerData` gains `retiredSlice: (definition: RetiredSliceDefinition) -> ()` and
+`schema: () -> { [string]: { codec: number, version: number } }` (30.5), and loses
+`recordMigration`; the type `RecordMigration` is removed. `up` and `move` are two fields and not
+one `up` with a second parameter: LuauSolverV2 refuses a one-parameter function where the type
+asks for two (measured on the probe of 30.7). A step has exactly one of them, checked at
+declaration.
+
+**A slice with three codec versions.** The live value does not change; only how it is stored
+does. Each entry sits in the slice's codec file, annotated `AnyCodec` (the old solver needs it,
+30.7). `readVector3` is the game's narrowing helper from the recipe page.
+
+```luau
+-- features/home/homeCodecs.luau. Append only: an entry that wrote data is never changed.
+local PlayerData = require(path.to.PlayerData)
+
+-- 1: the spawn as a map, { x = 10, y = 5, z = 2 }.
+local v1: PlayerData.AnyCodec = {
+    encode = function(home: { spawn: Vector3 }): unknown
+        return { spawn = { x = home.spawn.X, y = home.spawn.Y, z = home.spawn.Z } }
+    end,
+    decode = function(stored: unknown): { spawn: Vector3 }
+        return { spawn = readVector3(stored, "spawn", { "x", "y", "z" }) }
+    end,
+}
+-- 2: the spawn as an array, { 10, 5, 2 }: about a third of the bytes.
+local v2: PlayerData.AnyCodec = { encode = ..., decode = ... }
+-- 3: the spawn in whole centimetres, { 1000, 500, 200 }: no decimals in the JSON.
+local v3: PlayerData.AnyCodec = { encode = ..., decode = ... }
+
+return { v1, v2, v3 }
+```
+
+```luau
+local home = playerData.slice({
+    key = "home",
+    default = { spawn = Vector3.zero },
+    codec = require(script.homeCodecs),
+})
+```
+
+A record written with entry 1 is decoded by `v1.decode` and written back by `v3.encode`, with
+`codecs.home = 3`. With the `slice<<T>>` form of the branch `chore/toolchain`, only the line
+`local home = playerData.slice({` changes, to `local home = playerData.slice<<Home>>({`; the same
+holds for every example below.
+
+**A slice with three migration steps.** `asTable` is the game's narrowing helper; a step takes
+`unknown`, as today.
+
+```luau
+local inventory = playerData.slice({
+    key = "inventory",
+    default = { items = {} },
+    migrations = {
+        -- 1: the items were a list of names, they are a map from id to item.
+        { up = function(old) return { items = byId(asTable(old).items), gold = asTable(old).gold } end },
+        -- 2: `gold` is called `coins`. The wallet's move reads the inventory right after this step.
+        {
+            label = "coinsRenamed",
+            up = function(old)
+                local value = table.clone(asTable(old))
+                value.coins, value.gold = value.gold, nil
+                return value
+            end,
+        },
+        -- 3: the coins left for the wallet (its step 1).
+        {
+            up = function(old)
+                local value = table.clone(asTable(old))
+                value.coins = nil
+                return value
+            end,
+        },
+    },
+})
+```
+
+**A move with `reads`.** The wallet is new in this build; its first step takes the coins.
+
+```luau
+local wallet = playerData.slice({
+    key = "wallet",
+    default = { coins = 0 },
+    migrations = {
+        {
+            reads = { inventory = "coinsRenamed" },
+            move = function(old, sources)
+                local before = if old == nil then 0 else asTable(old).coins
+                local inventory = sources.inventory
+                local moved = if inventory == nil then 0 else asTable(inventory).coins or 0
+                return { coins = before + moved }
+            end,
+            totals = {
+                coins = function(slices)
+                    return coinsOf(slices.inventory) + coinsOf(slices.wallet)
+                end,
+            },
+        },
+    },
+})
+```
+
+Inventory step 3 and wallet step 1 are added in the same build, which is what makes the move
+possible (30.4). A record stored at `{ inventory = 1 }` runs inventory step 2, then wallet
+step 1 (the wallet is absent, so it starts before its move, with nil), then inventory step 3,
+and is saved at `{ inventory = 3, wallet = 1 }`. A rename is a move from a retired slice:
+
+```luau
+playerData.retiredSlice({ key = "pets" })
+local companions = playerData.slice({
+    key = "companions",
+    default = {},
+    migrations = {
+        { reads = { pets = "retired" }, move = function(_, sources) return sources.pets or {} end },
+    },
+})
+```
+
+**A refused declaration.** Each check of 30.6 raises in Studio and in `checkDeclarations`. Here
+a cycle:
+
+```luau
+-- wallet step 1 reads the inventory after "coinsRenamed" (its step 2), and inventory step 2 reads
+-- the wallet after "opened" (its step 1): each must run before the other.
+playerData.slice({ key = "wallet", default = {}, migrations = {
+    { label = "opened", reads = { inventory = "coinsRenamed" }, move = takeCoins },
+    { up = addHistory },
+} })
+playerData.slice({ key = "inventory", default = {}, migrations = {
+    { up = byId },
+    { label = "coinsRenamed", reads = { wallet = "opened" }, move = takeBadges },
+    { up = dropCoins },
+} })
+--> the moves between slices form a cycle: wallet step 1 ("opened") reads inventory after
+--  step 2 ("coinsRenamed"), and inventory step 2 ("coinsRenamed") reads wallet after step 1
+--  ("opened"). Move one of them to a later step.
+```
+
+### 30.3 The load order
+
+`prepareLoad` stays one pure function inside write 1, on copies (section 10). For a record that
+exists:
+
+1. **Read the numbers.** For every slice the build declares, retired ones included, the stored
+   codec version and migration version (absent: 0). A number above its list refuses the load
+   with `NewerData` before anything else, so before the lock (S3); for a retired slice the
+   limit is one above its list, the number its removal stores. Slices the build does not
+   declare are not looked at.
+2. **Check the stored form** of every declared slice (`validateSerialized`, I6), as today.
+3. **Decode** each slice the record holds with the codec entry of its stored codec version
+   (none at version 0). A decoder that raises refuses with `Corrupt`, naming the slice and the
+   entry.
+4. **Run the steps** of every slice above its stored version, in the order of 30.4, each on the
+   copy. A plain step gets the slice's value; a move gets it and a copy of each source as it
+   stands after its labelled step. Each output is checked by the step's `validate` when it has
+   one. A slice the record does not hold starts **before its first move**, with nil, so the
+   steps before that move are skipped and the move runs; a slice with no move starts from its
+   default at its last version and runs nothing (S2). A source the record does not hold is
+   given as nil.
+5. **Measure the moves** that declare `totals`, once the move and the steps after its labels
+   have run (30.4).
+6. **Fill, validate, encode again**, as today: fill from the default, the slice's `validate`,
+   then what the next save would write through the last codec entry, checked by `isStorable`.
+7. **Retired slices** leave the data of the copy; `Prepared.removed` names them, and the next
+   save removes their data and stores their number one above their list.
+
+The result is all or nothing (S2): any failure refuses with `MigrationFailed` (a step, a move,
+a total), `Corrupt` (a decode, a validator with no step run) or `Yielded` (A12), and nothing is
+written. A record that does not exist (a new player) skips all of it: every slice from its
+default (or its studio value) at its last version, every retired slice stored as its number
+alone.
+
+`Prepared` loses `migrations` and gains `versions` and `codecs`, the numbers the session will
+write, so a save never computes them again.
+
+### 30.4 Order across slices
+
+The steps to run form a graph. A node is a step (s, i), the i-th step of slice s, for every i
+above the stored version of s. The edges:
+
+- **within a slice**: (s, i - 1) before (s, i);
+- **a move** (t, k) with `reads = { [s] = label }`, where the label is step p of s:
+  (s, p) before (t, k), so the source is at p when the move reads it; and (t, k) before
+  (s, p + 1), so the step that drops what moved runs after the move. For a retired source, p is
+  its last step and the removal plays the part of p + 1.
+
+The order is a topological sort of that graph, with ties broken by the order the slices were
+declared, then by step: the same record always runs the same steps in the same order, which the
+replay of S9 relies on. **A cycle is refused at declaration**, on the graph of every step of
+every slice (all stored versions 0): the graph of any load is a part of it, so a load never meets
+one. A cycle needs moves in both directions between slices whose labels cross, as in the
+refused example of 30.2; the message walks the cycle once.
+
+**A move added too late.** A move (t, k) reading s after p needs, in every record, s at p or
+below while t is below k. A record where s is past p and t below k cannot run it: s already
+dropped what moved, without the move. This happens only if a build wrote s past p without the
+move, so the rule for a game is: **add a move in the same build as the source step that drops
+what it reads.** The declaration check enforces what it can see, that p is not the last step of
+s (the step that drops must exist). The load refuses such a record with `MigrationFailed` ("the
+move wallet step 1 reads inventory after step 2, and the record holds inventory at step 3: the
+move was added after the inventory dropped what it reads"), and `checkMigrations` finds the case
+first, from the versions each sample file records (30.8).
+
+**Value.** A move that declares `totals` is measured on the slices it touches: before, its
+sources at p and its slice at k - 1; after, its sources at p + 1 (a retired source: nil) and its
+slice at k. The library takes the "before" values as the move runs and the "after" values once
+the steps p + 1 have run, all within the one load. A total that changes refuses with
+`MigrationFailed`, unless it went down and `loses` names it (S6). A move whose slice declares
+totals must declare its own, as record migrations must today.
+
+### 30.5 Saving, and the two-step deployment
+
+With `rollout = "atOnce"` (the default), a save writes each slice with its last codec entry and
+at its last version: the numbers in `Prepared`.
+
+With `rollout = "twoStep"` (it needs the switches module; the instance refuses the option
+without it), a save writes each slice in its **write pair** (c, m):
+
+- a build's **newest pair** for a slice is (the length of its codec list, the length of its
+  migration list);
+- the tool that rolls a build out, once every server of the universe runs it, turns on one
+  switch per slice for that build's newest pair, `schema.<slice>.codec<c>.v<m>`
+  (`schema.inventory.codec0.v3`); `playerData.schema()` returns the pairs, so the tool needs no
+  list of its own;
+- a save writes the newest pair whose switch is on, among the pairs this build can write: a
+  pair (c, m) with c at most the length of its codec list, m at most the length of its
+  migration list, and every step above m declaring `down`. When the build's own newest pair is
+  on, or no pair of the slice was ever switched on, or no switched pair can be written, it
+  writes its newest pair. So the first time a game turns `twoStep` on, the tool switches on the
+  pairs of the build already live before the next build is published;
+- writing the pair (c, m): the steps' `down` from the newest version back to m, on a copy, then
+  the encode of codec entry c, and the numbers c and m.
+
+Only pairs a build wrote are ever switched on, so the stored codec matches the stored shape
+(30.1), and the previous build reads every record, a new player's included: a rollback loses
+nothing. A move and the step after a label it reads cannot declare `down` (the way back would
+need the other slice), so a slice that holds one writes its newest pair, and an older server
+refuses those records with `NewerData` before the lock: the documented cost of a move during a
+rollout. The switches of section 11.6 are read every `SWITCH_POLL_SECONDS` and closed when
+stale, so a stale or unreadable store writes the older pair, which every build reads. The
+`migration.<slice>/<name>` switches of 11.6 are replaced by these.
+
+The session keeps the write pair of each slice with its stored form (E10): a renewal with
+nothing changed writes the same bytes and numbers again; a switch that turns on makes the next
+save encode the slice again.
+
+### 30.6 Declaration checks and errors
+
+`declareSlice` checks what one declaration shows: a `codec` that is neither one codec nor a list
+of them, a step with both or neither of `up` and `move`, `reads` without `move`, `totals` on a
+step that is not a move, a label used twice in the slice, the reserved label `"retired"`, a
+`down` on a move. The rest needs every slice, so it runs once, when the declarations are
+**sealed**: at the first load, the first view, `checkDeclarations` and `checkMigrations`. A
+slice declared after the seal raises, as a total declared after a load does today
+(`declareTotal`).
+
+| Check | Message |
+|---|---|
+| `reads` names a slice that is not declared | `wallet step 1 reads "inventry", which is not a declared slice` |
+| the label is not a step of that slice | `wallet step 1 reads inventory after "coinsRenamd", which is not a label of inventory` |
+| the label is the source's last step | `wallet step 1 reads inventory after its last step "coinsRenamed": the step that drops what moved must come after it, in the same build` |
+| a move reads its own slice | `wallet step 1 reads wallet itself` |
+| a `down` on the step after a label a move reads | `inventory step 3 drops what wallet step 1 moves, and cannot declare a way back` |
+| a cycle | the message of 30.2 |
+| `totals` missing on a move into a slice with totals | `wallet step 1 moves into a slice that declares totals, and declares none` |
+| `rollout = "twoStep"` without the switches module | `rollout "twoStep" needs the switches module, which turns on the pairs a build writes` |
+
+**Where a failure surfaces.** In Studio and in tests, the seal raises, naming the step and the
+place it was declared (`site`, A15). On a live server the instance instead logs the error once
+and refuses every load and view with `MigrationFailed` before any read, so no record is read, no
+player gets a partial migration, and the breaker counts the refusals (I4); `bindPlayers` reports
+it at the start. A game whose specs call `checkDeclarations` never reaches that point.
+
+The reasons of a load do not change: `NewerData`, `MigrationFailed`, `Corrupt`, `Yielded`.
+
+### 30.7 Typing under both solvers
+
+Measured on 2026-12-01 with luau-lsp 1.70.1 (the repository pins 1.69.0) in analysis mode on a
+probe file, strict, with the limits of `lune run analyze` (requirements, section 0):
+
+- `codec: (Codec<T> | { AnyCodec })?` accepts one typed codec, and the slice keeps its `T` from
+  the default, and a list of entries each annotated `AnyCodec`, under both solvers.
+- The **old solver refuses an inline list of entries of different shapes**, even where the
+  expected type is `{ Codec<any> }`: it takes the first entry's type for the list. Hence the
+  annotation on each entry, which the recipe page shows. LuauSolverV2 accepts the inline list.
+- **LuauSolverV2 refuses `(old: unknown) -> unknown` where `(old: unknown, sources: ...) ->
+  unknown` is asked**, hence `up` and `move` as two fields.
+
+The probe becomes the mark `codec.list` of `solverFacts.luau` and cases of `lune run completion`
+when the lists are built.
+
+### 30.8 The testing API
+
+Two functions of the testing entry, run by the game's Lune specs and its CI. The library never
+touches a file itself: the game hands in its file and JSON functions (Lune's `fs` and `serde`),
+so the testing entry still loads nothing of Lune.
+
+```luau
+-- testing/TestingTypes.luau
+export type SnapshotFiles = {
+    read: (path: string) -> string?, -- nil when the file does not exist
+    write: (path: string, contents: string) -> (),
+    list: (folder: string) -> { string },
+}
+export type Json = { encode: (value: unknown) -> string, decode: (text: string) -> unknown }
+export type SnapshotOptions = {
+    declare: (playerData: PlayerDataTypes.PlayerData) -> (),
+    folder: string, -- "snapshots", at the root of the game's repository
+    files: SnapshotFiles,
+    json: Json,
+    -- Live values of the newest shape, by slice key, besides the default and the studio value.
+    samples: { [string]: { unknown } }?,
+    -- False in CI: a missing file then fails instead of being written.
+    writeMissing: boolean,
+}
+export type CheckMigrationsOptions = {
+    declare: (playerData: PlayerDataTypes.PlayerData) -> (),
+    folder: string,
+    files: SnapshotFiles,
+    json: Json,
+}
+```
+
+`Testing.snapshot(options)` and `Testing.checkMigrations(options)` raise one error that lists
+every failure.
+
+**The files**, in the game's repository, committed with the change that makes them:
+
+```
+snapshots/
+  home/
+    codec1.json      the samples as entry 1 encoded them
+    codec2.json
+    codec3.json      the newest entry: written by the first run after it was added
+    v0.json          the samples at migration version 0, as they were stored then
+  inventory/
+    v0.json
+    v1.json
+    v2.json
+    v3.json          the newest version
+  wallet/
+    v0.json
+    v1.json
+```
+
+```json
+{
+    "slice": "inventory",
+    "version": 2,
+    "codec": 0,
+    "others": { "wallet": { "version": 0, "codec": 0 }, "home": { "version": 0, "codec": 2 } },
+    "stored": [ { "items": { "a1": { "kind": "sword" } }, "coins": 120 } ]
+}
+```
+
+A `codec<n>.json` holds `slice`, `codec` and `stored`. A buffer in a stored form (the `bytes`
+and `compact` codecs) is written as `{ "$buffer": "<base64>" }`, since a JSON encoder outside
+Roblox has no form for one, and compared byte for byte.
+
+**`snapshot`**, for each declared slice:
+
+- **codec entries** (S8): for the newest entry n, `codec<n>.json` is written when missing, from
+  the default, the studio value and the samples. For every `codec<i>.json` there, entry i must
+  exist (else "home: codec2.json exists but the list has 1 entry: an entry was removed"), must
+  decode each stored form without raising, and must encode the result into the same stored form
+  (else "home entry 2 does not give back codec2.json, sample 1, at spawn[2]: 5 then 5.5: an
+  entry was edited, or two entries were swapped"). Entry n must also encode the samples into
+  what `codec<n>.json` holds, so an edit that keeps a round trip but changes the format fails.
+- **migration versions** (S9): `v<m>.json` for the newest version m is written when missing,
+  the samples encoded with the newest codec entry, with the versions of the other slices
+  (`others`). An older file is never touched again: it is the history.
+- **Never overwritten.** A file that differs fails; the test never repairs it. Before release,
+  where outdated data is wiped anyway, a developer who changes an entry deletes its file in the
+  same commit, which the review sees.
+
+A known limit: an old entry edited in its encode and its decode in a matching way (two
+coordinates swapped in both) keeps a round trip on its file. `checkMigrations` then catches the
+shape it decodes to only if the steps or the validator refuse it.
+
+**`checkMigrations`**, for each `v<m>.json` of each slice, oldest first:
+
+- assembles a record of format 2 from the file and, for each slice in `others`, the sample of
+  the file at that version (the slice is absent when there is none), and runs the library's own
+  `prepareLoad` on it, as a load would: the codec entry of each stored version, then the missing
+  steps and moves in the order of 30.4;
+- checks that it is not refused, so that each slice passes its `validate`, and that encoding the
+  result with the newest entries and decoding it again gives the same value;
+- checks each move against the history: a file of the move's slice below the move's version
+  whose `others` shows the source past the label is the late move of 30.4, reported with both
+  file names;
+- then loads a new player on the memory world, with the defaults and with the studio values,
+  and checks the same round trip.
+
+Every failure names the file and the sample. It runs in the game's specs and CI, never at a
+Studio Play, where it would slow every start to find nothing a spec cannot find first.
+
+A game spec:
+
+```luau
+-- specs/schema.spec.luau of a game
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+local Testing = require("../vendor/rbx-playerdata/src/testing")
+local declareAll = require("../src/declareAll")
+
+local files = {
+    read = function(path: string): string?
+        return if fs.isFile(path) then fs.readFile(path) else nil
+    end,
+    write = function(path: string, contents: string)
+        fs.writeFile(path, contents)
+    end,
+    list = function(folder: string): { string }
+        return if fs.isDir(folder) then fs.readDir(folder) else {}
+    end,
+}
+local json = {
+    encode = function(value: unknown): string
+        return serde.encode("json", value, true)
+    end,
+    decode = function(text: string): unknown
+        return serde.decode("json", text)
+    end,
+}
+Testing.snapshot({
+    declare = declareAll,
+    folder = "snapshots",
+    files = files,
+    json = json,
+    samples = { inventory = { { items = { a1 = { kind = "sword" } } } } },
+    writeMissing = process.env.CI == nil,
+})
+Testing.checkMigrations({ declare = declareAll, folder = "snapshots", files = files, json = json })
+```
+
+### 30.9 Records of format 1
+
+Records written by the current main store migration **names** (`meta.migrations`, entries
+`"<slice>/<name>"` and `"<slice>/@<record migration>"`) and no codec version. **The 0.x API may
+simply break**: no game runs the library in production, and before release the rule is that
+outdated data is wiped (requirements, "Core and modules"). The recommendation is to write no
+conversion code: a build of format 2 refuses a record of format 1 as `Corrupt`, as `readRecord`
+already refuses a lower format, and a game in development changes its store version (N5), which
+the manifest reports. A build of format 1 refuses a record of format 2 as `NewerData`, before the
+lock, as it does today.
+
+If the owner wants the conversion instead, it is exact and runs once, in memory, at the top of
+`prepareLoad`, and the next save writes format 2:
+
+- **migration versions**: the label of each step that existed under format 1 is its old name
+  (the game labels those steps so). For each slice s the build declares, `versions[s]` is the
+  largest k such that steps 1 to k of s are all listed as `"s/<label>"`. A listed name that no
+  label of s matches refuses with `NewerData`, as an unknown name does today; a listed step
+  whose earlier step is not listed refuses with `Corrupt`.
+- **record migrations**: an entry `"s/@<name>"` is listed under every slice the record migration
+  touched. It counts as done for the move labelled `<name>` of the receiving slice, and for a
+  slice it read and removed, as the number one above the list of that retired slice.
+- **codec versions**: `codecs[s] = 1` for every slice the build declares with a codec (format 1
+  had one codec per slice, which is entry 1 of its list), absent otherwise.
+- `meta.migrations` is dropped from the copy, and `format` becomes 2.
+
+About 60 lines and a spec, for records that no released game holds: hence the recommendation.
+
+### 30.10 What the implementation changes
+
+Line counts are of the files today; the new ones are estimates.
+
+| Part | Files | Change |
+|---|---|---|
+| Codecs of Roblox datatypes | `modules/codecs/{vector2,vector3,cframe,color3,udim,udim2,enum,dateTime,numberRange,brickColor}Codec.luau` and their specs, `CodecFormat.luau` | removed: 21 files, 861 lines. Their code moves to the recipe page, checked by a docs example spec |
+| Codecs entry | `codecs.luau`, `codecs.spec.luau`, `CodecTypes.luau` | the ten entries leave; `record`, `array`, `map`, `bytes`, `compact`, `plain` stay; `AnyCodec` moves to `PlayerDataTypes` |
+| Record migrations | `declareRecordMigration`, `runRecordMigrations`, `isUnknownMigration`, `migrationSlice`, their specs, `migrationNamespace.spec` | removed: 812 lines |
+| Public types | `PlayerDataTypes.luau`, `init.luau` | `Migration`, the codec list, `RetiredSliceDefinition`, `retiredSlice`, `schema`; `RecordMigration` and `recordMigration` removed |
+| Declaration | `declareSlice` (and spec), `SliceTypes`, `SliceFormat`, `declareTotal`, `createPlayerData`, `createSliceHandle` | lists normalised, the checks of one declaration; new `declareRetired`, `sealDeclarations` (the checks of 30.6), `orderSteps` (graph, cycle, order), each with a spec: about 350 new lines |
+| Load | `prepareLoad` (and spec), `runMigrations` becomes `runSteps` (and spec) | rewritten for 30.3 and 30.4, with moves and totals: about 400 lines, against 169 and 56 today |
+| Record | `RecordTypes`, `RecordFormat` (format 2), `readRecord`, `writeRecord`, `createRecord`, `recordBytes.spec` | `versions` and `codecs` instead of `migrations`: about 80 lines |
+| Save | `encodeSlices` (and spec), `saveTransform`, `saveUnlocked`, `saveSession`, `acquireTransform`, `SessionTypes` | the numbers written with each slice, `NewerData` from numbers; new `writePair` (30.5) with its spec: about 200 lines |
+| Testing | `testing/init.luau`, `TestingTypes`, `checkGameCode`; new `snapshot`, `checkMigrations`, `assembleRecord`, `encodeSnapshot` (buffers) and their specs | about 600 new lines |
+| Bench | `declareCoreSlice`, `readCoreStored`, `checkSchema`, the stories `failingMigration`, `rollbackAfterPartialMigration`, `sliceRenamedDuringRollout`, `completionCases`, `solverFacts` | moved to lists and moves: about 250 lines |
+| Docs | `reference/api.md`, `reference/options.md`, `guides/troubleshooting.md` (and its example `renameSlice`), `concepts/order-of-execution.md`, `concepts/modules.md`, `getting-started.md`, `values.md`; new `guides/roblox-codecs.md`, the recipe page | |
+
+In all, about 1,700 lines removed and 2,000 written or rewritten, specs included: two to three
+missions of the size of batch 4, in this order: (1) the record meta, the lists and the load
+without moves; (2) moves, their order and the seal; (3) the testing API and the recipe page. The
+two-step write pair goes with (1) if `twoStep` is wanted at once, otherwise after (3).
+
+### 30.11 Open questions
+
+1. **Default of `rollout`.** Recommended: `atOnce` until a game is released, which loses nothing
+   (an older server refuses, before the lock) and needs no switches module; the release
+   checklist turns `twoStep` on with the switches module.
+2. **Records of format 1.** Recommended: no conversion; refuse them as `Corrupt` and change the
+   store version (30.9).
+3. **The value check on moves** (`totals`, `loses`). The decisions do not name it; S6 promises no
+   loss and no double count, and only a measure proves it at load. Recommended: keep it,
+   optional, required when the receiving slice declares totals, as record migrations require it
+   today.
+4. **How a retired slice is read**: the reserved label `"retired"` (after its last step, before
+   its removal), and a number kept one above its list so older builds refuse the record.
+   Recommended as written; letting `reads` name a version number instead goes against the
+   decision that moves name labels.
+5. **Snapshot files are never overwritten.** Recommended as written: a deliberate change before
+   release deletes the file in the same commit; an option that rewrites files would make the
+   test pass on exactly the edit it exists to stop.
