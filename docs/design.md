@@ -687,6 +687,15 @@ Each load makes a new session with a new id, `"<jobId>#<n>"` with `n` counting t
 server. A release takes the session, not the key, so the handler of an old visit can never release
 the session of a new one (scenario `rejoinOldPlayerReferenced`).
 
+**A release and the collectors.** The save that releases is the last call of the `beforeSave`
+collectors, and a slice a plug-in reserves is not collected (11.1). So the first write of a
+release waits while a reserved slice has collectors, at most `RESERVED_RELEASE_SECONDS` (5 s, the
+time a shutdown gives the plug-ins) and never longer than the release has left
+(`awaitCollectable`). The session is `Releasing` meanwhile: exits closed, data read only, nothing
+sent, so the wait lets nothing out and is a later release in the terms of the model. A slice still
+reserved when the wait runs out is skipped and counted (`collect.reserved`); a later try of the
+same release collects it if it is free by then, and calls no other collector a second time.
+
 ### 7.3 The local lease (P2)
 
 ```luau
@@ -779,6 +788,18 @@ MessagingService, is from DataKeep (noahrepublic). A call that fails during a lo
 from an error (a separation Nevermore's DataStore makes, by Quenty). The baseline takes at 45 s
 whether the holder is
 alive or not, and compares wall clocks of two servers after 630 s; both rules are gone.
+
+**The quiet load.** `loadAsync(id, cancelled, "quiet")` is the load of a tool (the sweep of orphan
+transactions, 11.4), which must never take a record from a server with players on it. It follows
+the loop above with two differences. Write 1 is given `request = false`: for a holder that is not
+taken over it writes nothing, so no release request ever reaches the key. And the load ends with
+`Held` as soon as the holder it watches changed in any of its three fields (it renewed, or another
+server took the record), or when this server itself has a session on the record. What is left is
+steps 2 and 4: it watches, and takes over by the same conditional write, decided inside the
+transform on the value that write replaces. A tool that reads the owner and then calls the plain
+load does not get this: a holder that renews between the read and the load is asked for its
+record. The quiet load takes fewer steps than the plain one and none of its own, so the session
+model covers it as it is.
 
 **Age credit from the service clock.** Without a date, a record left held by a server that crashed
 would cost every later load the full 35 s, even a day later. The service's own clock gives a safe
@@ -922,7 +943,8 @@ export type PlayerData = {
     exitsOpen: (id: Id) -> boolean,
 
     saveAsync: (id: Id) -> SaveOutcome, -- yields
-    loadAsync: (id: Id, cancelled: (() -> boolean)?) -> Result<Session>, -- yields
+    -- Yields. `mode` "quiet" is the load of a tool: it never asks a holder for its record (7.5).
+    loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> Result<Session>,
     releaseAsync: (session: Session) -> SaveOutcome, -- yields
 
     observe: (bind: (id: Id) -> Cleanup?) -> Cleanup,
@@ -1190,7 +1212,9 @@ export type Plugin = {
     -- A reason to refuse value exits, for the whole record or for one slice.
     exitBlocked: ((session: Session, slice: string?) -> string?)?,
     -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
-    -- Asked by every update, every operation and every `beforeSave` collector.
+    -- Asked by every update, every operation and every `beforeSave` collector. A release waits
+    -- a few seconds for a reserved slice that has collectors, so a reservation must end by
+    -- itself. One that throws refuses the change with "PluginFailed".
     changeBlocked: ((session: Session, slice: string) -> string?)?,
     -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
     allow: ((session: Session, channel: string) -> string?)?,
@@ -1245,9 +1269,31 @@ a module never takes what its snapshot asked for as stored on the word of such a
 change away from it: `update` refuses without calling its edit, an operation is refused whatever
 it moves, through `apply`, `applyAll`, `host.apply` and `host.steps` alike, and the `beforeSave`
 collectors of the slice are not called for that save, so what they hold stays with them for the
-next one (a reservation that lasts until the save that releases costs that slice what its
-collectors still held). `exitBlocked` only closes value exits; a reservation is for a module that
-stored a future state built on the slice as it is, and must find it unchanged (11.4).
+next one. `exitBlocked` only closes value exits; a reservation is for a module that stored a
+future state built on the slice as it is, and must find it unchanged (11.4).
+
+Three rules keep a reservation from costing more than it protects:
+
+- **It ends by itself, and soon.** Holding back the output of a collector is unsound (it is a
+  whole value, computed before the steps the reservation waits for), so a collector is either
+  called or not, and the last call is the save that releases. A release therefore waits a few
+  seconds for a reserved slice (7.2), and a module frees a slice the moment nothing is left to
+  apply on it: the transactions module does when its steps are in memory or its abort is known,
+  not when a saved write resolved the record.
+- **Only its owner goes through it.** `host.steps(..., "decided", counterpart, by)` runs steps for
+  the plug-in `by`, the very table it registered, and only on slices that plug-in reserves at
+  that instant; anything else is refused with `NotReserved`. `host` is public, so without this
+  any game code could move value past a read-only switch by asking for decided steps. The core
+  skips the `changeBlocked` of that one plug-in for those steps; every other reservation still
+  refuses them, and the reservation stands for everybody else while they run, a listener of the
+  steps included.
+- **A plug-in that throws is not a lease.** A `changeBlocked` that throws refuses the change with
+  `PluginFailed`, counted (`plugin.changeBlockedFailed`) and reported with its stack. It used to
+  answer `Frozen`, which modules treat as something that passes with the next saved write.
+
+**Steps are kept, then told.** `applySteps` writes every slice of the steps before it calls any
+listener of `changed`. A listener that changes a slice a later step also changed is no longer
+written over, and a save a listener starts finds the record as all the steps left it.
 
 **The host.** What a module reaches the core through, `playerData.host`:
 
@@ -1259,7 +1305,7 @@ stored a future state built on the slice as it is, and must find it unchanged (1
 | `isHeld(session)` | Whether that very session still holds its record: from `resolveOnLoad` to its end. |
 | `zone`, `setZone` | The zones of a session in memory. |
 | `apply(session, operation, args, counterpart)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
-| `steps(session, steps, mode, counterpart)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose exit a prepare decided and a write made durable; the lease of the core is asked in both modes. Never raises, as `apply`. |
+| `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose exit a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes. Never raises, as `apply`: an operation that throws answers `Raised` with the error and its stack as the detail. |
 | `supports(hook)` | Whether this core calls the member of `Plugin` of that name. A module that cannot keep its guarantees without a hook asks before it registers. |
 | `exitsOpen(session)` | The lease check of 7.3, with the plug-ins' `exitBlocked`. |
 | `ended(listener)` | A session that was acquired ended, however it ended. |
@@ -1446,7 +1492,8 @@ export type Decision = {
    participant, in key order. Run every step on memory with `runOperation`, without committing:
    this gives, per participant, the future value of each slice touched. Any refusal ends here with
    nothing written. The slices touched are **reserved**: `update` and operations on them answer
-   `Busy` until the decision. Other slices keep working.
+   `Busy` until the steps are in memory or the abort is known (11.1, "Reserved slices"). Other
+   slices keep working.
 1. **Prepare.** For each participant, write 2 now, with `meta.tx = { id, participants, future }`.
    The current value of the reserved slices stays in `data`, untouched, beside the future one (the
    heart of DataForge's design: an abort has nothing to undo). All must be `Saved`.
@@ -1519,9 +1566,10 @@ creates a marker again. It changes nothing: every participant holds its outcome 
 and the sweeper finds every participant resolved and removes it.
 
 **Sweeper (T6).** `tools/sweepTransactions` lists the decision keys older than `TX_SWEEP_SECONDS`.
-For each participant it takes a short session through the normal load, which resolves and cleans
-it, then acknowledges. An erased record counts as acknowledged. A record held by a live server is
-left to that server.
+For each participant it takes a short session through the quiet load (7.5), which resolves and
+cleans it as any load does, then acknowledges. An erased record counts as acknowledged. A record
+held by a live server is left to that server: the quiet load writes no release request, and takes
+a held record only inside write 1, on the holder it watched stay still for a lease.
 
 **Failure behaviour.** Checked at every step by `transactionInterleaved`, with a crash, a
 concurrent writer and a contender.

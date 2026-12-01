@@ -183,6 +183,8 @@ export type PlayerData = {
 -- a whole lease and its margin, by a write conditional on that very holder; a holder that moves
 -- ends it with "Held", and so does a session of this server on the record. This is the load of
 -- a tool, which must never take a record from a server with players on it (requirement T6).
+-- Like any load it creates the record of a key that holds nothing: a tool that must not reads
+-- the key first.
 export type LoadMode = "ask" | "quiet"
 
 -- What one operation did to the memory of a session, for the module that applied it by name.
