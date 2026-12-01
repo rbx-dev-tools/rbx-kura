@@ -30,6 +30,79 @@ flowchart LR
 
 A player's data belongs to one server at a time. Every save checks that this server still holds it, and a server that wants the data must wait until the holder lets go. This is what stops an item from being copied: two servers can never both change the same player's data.
 
+### What is saved: serialization
+
+A DataStore only keeps text (JSON): numbers, strings, booleans, and tables of them. A Roblox value such as a `Vector3`, a `Color3` or a `CFrame` cannot be written as it is. A slice that holds one declares a **codec**: the pair of functions that turns the value into a form a DataStore keeps (encode, at each save) and back (decode, at each load).
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 35}}}%%
+flowchart TB
+    A["In memory, what your game uses:<br/>spawn = Vector3(10, 5, 2)"] -- "save: the codec encodes" --> B["Stored form:<br/>spawn = { x = 10, y = 5, z = 2 }"]
+    B --> C["DataStore<br/>(JSON text)"]
+    C -- "load: the codec decodes" --> D["In memory again:<br/>spawn = Vector3(10, 5, 2)"]
+```
+
+The library has a codec for the Roblox types games save most (`Vector2`, `Vector3`, `CFrame`, `Color3`, `UDim`, `UDim2`, `EnumItem`, `DateTime`, `NumberRange`, `BrickColor`), and `codecs.record`, `codecs.array` and `codecs.map` to combine them. In a record, the fields you name go through their codec and the others are stored as they are:
+
+```luau
+local codecs = PlayerData.codecs
+
+local DEFAULT_HOME = { name = "Home", spawn = Vector3.zero, wallColor = Color3.new(1, 1, 1) }
+
+local home = playerData.slice({
+    key = "home",
+    default = DEFAULT_HOME,
+    codec = codecs.record(DEFAULT_HOME, {
+        spawn = codecs.vector3(Vector3.new),
+        wallColor = codecs.color3(Color3.new),
+    }),
+})
+```
+
+| What your slice holds | What to do |
+|---|---|
+| numbers, strings, booleans, tables of them | nothing: no codec needed |
+| Roblox types (`Vector3`, `Color3`, `CFrame`, an `Enum` item...) | a codec from `codecs`, as above |
+| an Instance (a Part, a Tool, a Model) | never saved: save what lets you rebuild it, such as its name or an item id |
+
+Three rules follow:
+
+- **A value with no codec that a DataStore cannot keep is refused** at the change that puts it there (`Invalid`), not at the save, so you see the mistake at once.
+- **A codec runs at every save and load**: it must be pure and must not yield, like a migration.
+- **A stored value that does not decode refuses the load** (`Corrupt`): the player's data is never replaced by the default. [Values](../values.md) has the details and the stored form of each type.
+
+#### Making it smaller: a table packed into a buffer
+
+A slice that grows large (a long inventory, a list of quests) can be stored packed instead of as plain JSON. `codecs.compact` turns the slice into one `buffer` with its own compact format: each key written once, small numbers in one byte. Roblox then compresses that buffer with zstd on its own when it is shorter that way. At the next load the buffer is decoded back into the table your game uses: your code never sees the buffer.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 35}}}%%
+flowchart TB
+    A["In memory: the inventory table<br/>your game reads and changes"] -- "save: codecs.compact packs it" --> B["One buffer: keys written once,<br/>small numbers in one byte"]
+    B -- "Roblox compresses it (zstd)<br/>when that makes it shorter" --> C["DataStore"]
+    C -- "load: decompressed, then unpacked" --> D["In memory: the same table"]
+```
+
+Measured on game-like profiles (counters, settings, quests and a list of items):
+
+| Profile | Plain JSON | Packed and compressed | Size kept |
+|---|---|---|---|
+| new player, 5 items | 1 092 bytes | 704 bytes | 64 % |
+| regular, 150 items | 18 231 bytes | 4 648 bytes | 25 % |
+| veteran, 1 500 items | 178 462 bytes | 35 212 bytes | 20 % |
+
+```luau
+local DEFAULT_INVENTORY = { items = {} }
+
+local inventory = playerData.slice({
+    key = "inventory",
+    default = DEFAULT_INVENTORY,
+    codec = codecs.compact(codecs.plain(DEFAULT_INVENTORY)),
+})
+```
+
+Plain JSON stays the default, because any tool can read it. Turn `compact` on for a slice that is large, or that grows toward its `maxBytes` or the 4 MiB of a key: it is the first remedy for a big slice. A slice can switch to it at any time with no migration, because the decoder still reads the plain form a record saved before. For a slice of Roblox types, pack the codec of the record instead of `codecs.plain`: `codecs.compact(homeCodec)`.
+
 ### Words used below
 
 | Word | Meaning |
@@ -39,6 +112,7 @@ A player's data belongs to one server at a time. Every save checks that this ser
 | **session** | this server holding a player's record, from the load to the release |
 | **operation** | a named change your game declares, such as "buy an item", run by `apply` |
 | **release** | the last save, after which another server may load the record |
+| **codec** | how a slice's value is turned into a form a DataStore keeps, and back |
 
 ## Rules and modules
 
