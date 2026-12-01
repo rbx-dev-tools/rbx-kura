@@ -93,6 +93,12 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   a record that would pass the limit of a key is not sent, and a record over 1 MiB is reported.
 - **Naming**: testers isolated by configuration, the manifest of store names checked at start,
   and the key patterns for automatic erasure.
+- **Views** (version 8 of the requirements, A17): `viewAsync(id)` reads a record without a
+  session, for a profile card, a public inventory or the visit of an absent player. One read of
+  the key, never a write; decoded and migrated on a frozen copy, typed per slice through
+  `view.read(slice)`; `held` says another server holds it. Kept 30 seconds for 200 records, one
+  read for the calls in flight, `Limited` before it could delay a load. New reason `ReadFailed`;
+  options `viewSeconds`, `viewEntries`, `viewReadsPerMinute`; type `View`.
 
 ### Fixed
 
