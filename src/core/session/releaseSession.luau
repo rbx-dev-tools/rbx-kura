@@ -3,11 +3,15 @@
 -- `RELEASE_GIVE_UP_SECONDS`, or within what a shutdown has left, is abandoned: the session ends,
 -- the lock stays in the key with the last saved state, and the lease ends by itself.
 --
+-- The first try waits a few seconds for a slice a plug-in reserves and a collector feeds
+-- (`awaitCollectable`): the save that releases is the last call of the collectors.
+--
 -- These two bounds are no safety rule, so they count on `os.clock` alone: a wall clock that
 -- steps must not cut a release short. Every wait and every call is cut to the time left, so a
 -- release in flight is over by the time the shutdown stops waiting for it (E4).
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
+local awaitCollectable = require("./awaitCollectable")
 local endSession = require("./endSession")
 local nextBackoff = require("../../libraries/nextBackoff")
 local readStamp = require("../../libraries/readStamp")
@@ -27,6 +31,10 @@ local function releaseSession(context: SessionTypes.Context, session: SessionTyp
         return seconds
     end
 
+    if not session.finalCollected then
+        -- Before the first try only: later tries collect what this one had to skip.
+        awaitCollectable(context, session, left)
+    end
     local attempt = 0
     while session.state ~= "Ended" do
         local seconds = left()

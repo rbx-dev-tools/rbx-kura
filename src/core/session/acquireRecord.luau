@@ -9,6 +9,11 @@
 -- it. A call that fails is never read as "held": it is tried again, and no takeover follows from
 -- an error. The observation of a holder starts again whenever any of its three fields changed,
 -- and its clock is read after the read returned (P3).
+--
+-- A quiet load (`PlayerDataTypes.LoadMode`) asks nothing of a holder: it watches it, takes the
+-- record over when the holder stayed still long enough, by the same conditional write 1, and
+-- stops with "Held" as soon as the holder moved. It writes nothing else to a key it does not
+-- take.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
@@ -31,7 +36,8 @@ end
 local function acquireRecord(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
-    cancelled: (() -> boolean)?
+    cancelled: (() -> boolean)?,
+    mode: PlayerDataTypes.LoadMode
 ): PlayerDataTypes.Reason?
     local services = context.services
     local clocks, tasks = services.clocks, services.tasks
@@ -64,6 +70,7 @@ local function acquireRecord(
             sessionId = session.sessionId,
             observed = if observation then observation.holder else nil,
             due = observation ~= nil and takeoverDue(observation, clocks),
+            request = mode ~= "quiet",
             written = stampWritten(services),
             prepare = function(record)
                 return prepareLoad(context.slices, record, services.server.isStudio)
@@ -152,6 +159,10 @@ local function acquireRecord(
         end
         local holder = seen.holder
         if holder ~= nil and (observation == nil or not sameHolder(observation.holder, holder)) then
+            if mode == "quiet" and observation ~= nil then
+                -- It renewed, or another server took the record: somebody lives there.
+                return "Held"
+            end
             observation = { holder = holder, since = readStamp(clocks) }
         end
         polls += 1

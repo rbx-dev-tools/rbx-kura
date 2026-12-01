@@ -1,8 +1,8 @@
-local PlayerDataTypes = require("../../PlayerDataTypes")
-local SpecTypes = require("../../../bench/spec/SpecTypes")
+local PlayerDataTypes = require("../PlayerDataTypes")
+local SpecTypes = require("../../bench/spec/SpecTypes")
 local createPending = require("./createPending")
 local refusedPending = require("./refusedPending")
-local resumeNow = require("../../../bench/spec/resumeNow")
+local resumeNow = require("../../bench/spec/resumeNow")
 
 return function(spec: SpecTypes.Spec)
     spec.test("a pending settles once and tells everybody who asked", function(expect)

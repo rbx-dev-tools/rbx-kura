@@ -231,8 +231,12 @@ local function createPlayerData(
         return lane.ask("save").await().outcome
     end
 
-    local function loadAsync(id: Id, cancelled: (() -> boolean)?): Result<PlayerDataTypes.Session>
-        local session, reason: PlayerDataTypes.Reason? = loadSession(context, id, cancelled)
+    local function loadAsync(
+        id: Id,
+        cancelled: (() -> boolean)?,
+        mode: PlayerDataTypes.LoadMode?
+    ): Result<PlayerDataTypes.Session>
+        local session, reason: PlayerDataTypes.Reason? = loadSession(context, id, cancelled, mode or "ask")
         if session == nil then
             return { ok = false, reason = reason or "Cancelled" }
         end

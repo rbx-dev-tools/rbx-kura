@@ -31,6 +31,7 @@ local function logStep(
         outcome = fields.outcome,
         operation = fields.operation,
         counterpart = fields.counterpart,
+        transaction = fields.transaction,
         durations = fields.durations,
     }
     event.message = formatLog(event)

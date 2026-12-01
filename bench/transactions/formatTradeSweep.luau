@@ -1,0 +1,76 @@
+-- The summary of a sweep of the transaction scenarios, as Markdown: one line per scenario and
+-- library, then the breached rules with a seed to replay each.
+local TradeTypes = require("./TradeTypes")
+
+local function sortedKeys<V>(map: { [string]: V }): { string }
+    local keys: { string } = {}
+    for key in map do
+        table.insert(keys, key)
+    end
+    table.sort(keys)
+    return keys
+end
+
+local function formatTradeSweep(summaries: { TradeTypes.Summary }, host: string): string
+    local lines: { string } = {
+        `Host: {host}.`,
+        "",
+        "| Scenario | Library | Seeds | Seeds breached | Violations | Trades | Done | Failed | Unresolved | Never told |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    }
+    for _, summary in summaries do
+        local breached: { string } = {}
+        for _, id in sortedKeys(summary.violations) do
+            table.insert(breached, `{id} x{summary.violations[id]}`)
+        end
+        table.insert(
+            lines,
+            `| {summary.scenario} | {summary.library} | {summary.seeds} | {summary.breachedSeeds} | `
+                .. `{if #breached > 0 then table.concat(breached, ", ") else "none"} | {summary.trades} | `
+                .. `{summary.done} | {summary.failed} | {summary.unresolved} | {summary.silent} |`
+        )
+    end
+    for _, summary in summaries do
+        if next(summary.violations) ~= nil then
+            table.insert(lines, "")
+            table.insert(lines, `**{summary.scenario}, {summary.library}**`)
+            table.insert(lines, "")
+            for _, id in sortedKeys(summary.failingSeeds) do
+                local seeds: { string } = {}
+                for _, seed in summary.failingSeeds[id] do
+                    table.insert(seeds, string.format("%d", seed))
+                end
+                table.insert(lines, `- {id}, seeds {table.concat(seeds, ", ")}`)
+            end
+            for _, rule in sortedKeys(summary.examples) do
+                table.insert(lines, `- {rule}; {summary.examples[rule]}`)
+            end
+        end
+    end
+    table.insert(lines, "")
+    table.insert(lines, "Counters of the module, over all seeds of the runs with `ours`:")
+    table.insert(lines, "")
+    local counters: { [string]: number } = {}
+    local refused: { [string]: number } = {}
+    for _, summary in summaries do
+        if summary.library == "ours" then
+            for name, amount in summary.counters do
+                if string.sub(name, 1, 13) == "transactions." then
+                    counters[name] = (counters[name] or 0) + amount
+                end
+            end
+            for reason, times in summary.refused do
+                refused[reason] = (refused[reason] or 0) + times
+            end
+        end
+    end
+    for _, name in sortedKeys(counters) do
+        table.insert(lines, `- {name}: {counters[name]}`)
+    end
+    for _, reason in sortedKeys(refused) do
+        table.insert(lines, `- reported failed with "{reason}": {refused[reason]}`)
+    end
+    return table.concat(lines, "\n") .. "\n"
+end
+
+return formatTradeSweep

@@ -1,7 +1,7 @@
--- A transfer refused before anything changed: a `Pending` that is settled as failed from the
+-- What crosses a key refused before anything changed: a `Pending` settled as failed from the
 -- start, with the reason.
-local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local LibraryTypes = require("./LibraryTypes")
+local PlayerDataTypes = require("../PlayerDataTypes")
 local createPending = require("./createPending")
 
 local function refusedPending(

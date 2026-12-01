@@ -10,8 +10,8 @@
 -- The dropper picking up their own item takes it back, with no transfer.
 local DropTypes = require("./DropTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
-local createPending = require("../inbox/createPending")
-local refusedPending = require("../inbox/refusedPending")
+local createPending = require("../../libraries/createPending")
+local refusedPending = require("../../libraries/refusedPending")
 local setGrounded = require("./setGrounded")
 local takeBack = require("./takeBack")
 

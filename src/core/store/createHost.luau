@@ -10,6 +10,7 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordFormat = require("../record/RecordFormat")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
+local StoreFormat = require("./StoreFormat")
 local applyNamed = require("./applyNamed")
 local askHook = require("../session/askHook")
 local exitRefusal = require("../session/exitRefusal")
@@ -17,6 +18,7 @@ local locateRecord = require("../naming/locateRecord")
 local logStep = require("../report/logStep")
 local recordName = require("../naming/recordName")
 local safeRun = require("../../libraries/safeRun")
+local trySteps = require("./trySteps")
 
 type Handle = PlayerDataTypes.Session
 
@@ -86,6 +88,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         services = services,
         strict = context.strictUpdates,
         register = register,
+        supports = function(hook: string): boolean
+            return StoreFormat.PLUGIN_HOOKS[hook] == true
+        end,
         recordOf = function(id: PlayerDataTypes.Id): string
             return recordName(context.naming, id, isStudio)
         end,
@@ -150,6 +155,22 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             if failure ~= nil then
                 error(failure.traceback, 0)
             end
+        end,
+        steps = function(
+            handle: Handle,
+            steps: { PlayerDataTypes.NamedStep },
+            mode: PlayerDataTypes.StepsMode,
+            counterpart: string?,
+            by: PlayerDataTypes.Plugin?
+        ): PlayerDataTypes.Tried
+            local session = sessionBy(handle)
+            if session == nil then
+                return { ok = false, reason = "NotLoaded", slices = {} }
+            end
+            -- The plug-in is known by the table it registered, which only its module holds: any
+            -- other value names nobody, and decided steps are then refused.
+            local owner = if by ~= nil and table.find(context.plugins, by) ~= nil then by else nil
+            return trySteps(context, session, steps, mode, counterpart, owner)
         end,
         save = function(handle: Handle): PlayerDataTypes.SaveOutcome
             local session = sessionBy(handle)

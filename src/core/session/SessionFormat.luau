@@ -61,4 +61,9 @@ return table.freeze({
     -- Between two looks of the shutdown at the sessions it waits for (E12): the most the close of
     -- a server is late on its last release.
     CLOSE_POLL_SECONDS = 0.1,
+    -- How long a release waits for a plug-in to free a slice that has collectors, as a
+    -- transaction does once it is decided, and how often it looks. The same few seconds a
+    -- shutdown gives the plug-ins.
+    RESERVED_RELEASE_SECONDS = 5,
+    RESERVED_RELEASE_POLL_SECONDS = 0.1,
 })

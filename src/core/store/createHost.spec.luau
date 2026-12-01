@@ -86,6 +86,29 @@ return function(spec: SpecTypes.Spec)
         expect.equal(host.allow(session, "shop"), nil)
     end)
 
+    spec.test(
+        "a plug-in that throws when asked closes the exits, and its error is reported with its stack",
+        function(expect)
+            local world = createMemoryWorld()
+            local game = createCoinsGame(world, "a")
+            local function broken(): PlayerDataTypes.Reason?
+                error("boom", 0)
+            end
+            game.playerData.host.register({
+                name = "spec-broken",
+                zones = {},
+                exitBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
+                    return broken()
+                end,
+            })
+            game.playerData.loadAsync(USER)
+            expect.equal(game.playerData.exitsOpen(USER), false, "the doubt goes to the safe side")
+            local failure = world.failures[1] or ""
+            expect.equal(string.find(failure, 'exitBlocked of the plug-in "spec-broken" raised: boom\n', 1, true), 1)
+            expect.truthy(string.find(failure, "function broken", 1, true), "the function that raised is in the stack")
+        end
+    )
+
     spec.test("the handle of a session that ended reaches nothing, whoever holds the record now", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")

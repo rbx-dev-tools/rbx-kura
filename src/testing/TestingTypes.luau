@@ -4,6 +4,7 @@ local AuditTypes = require("../modules/audit/AuditTypes")
 local PlayerDataTypes = require("../PlayerDataTypes")
 local ReceiptTypes = require("../modules/receipts/ReceiptTypes")
 local ServiceTypes = require("../core/services/ServiceTypes")
+local TransactionTypes = require("../modules/transactions/TransactionTypes")
 
 export type FailWhen = "before" | "after"
 
@@ -125,6 +126,29 @@ export type ReceiptBench = {
     stored: (id: number) -> (ReceiptWallet?, unknown),
     -- The key name of a player, for `world.failNext`.
     keyOf: (id: number) -> string,
+}
+
+-- The transactions module on one server of a memory world, with the coins game
+-- (`createTransactionBench`).
+export type TransactionBench = {
+    world: MemoryWorld,
+    playerData: PlayerDataTypes.PlayerData,
+    -- The host the module was given: the one of the core, with what the spec replaced.
+    host: PlayerDataTypes.Host,
+    transactions: TransactionTypes.Transactions,
+    state: TransactionTypes.State,
+    decisions: TransactionTypes.DecisionStore,
+    -- What the decision store holds, by transaction id, and how many times it was called.
+    keys: { [string]: unknown },
+    calls: { update: number, remove: number, read: number },
+    balance: (id: PlayerDataTypes.Id) -> number?,
+    -- The slice of the coins, for a spec that adds a collector, a listener or an operation.
+    coins: PlayerDataTypes.Slice<{ balance: number }>,
+    -- Loads a record and returns its session; raises when the load is refused.
+    load: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Session,
+    -- A step that spends coins of a record, and one that earns.
+    spend: (id: PlayerDataTypes.Id, amount: number) -> PlayerDataTypes.Step,
+    earn: (id: PlayerDataTypes.Id, amount: number) -> PlayerDataTypes.Step,
 }
 
 export type NotesSaved = { outcome: PlayerDataTypes.SaveOutcome, mail: unknown, notes: unknown }

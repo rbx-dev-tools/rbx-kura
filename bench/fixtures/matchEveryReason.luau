@@ -83,6 +83,14 @@ local function explain(result: PlayerDataTypes.Result<number>): string
         return "already on the ground"
     elseif reason == "NotOnGround" then
         return "no longer on the ground"
+    elseif reason == "Aborted" then
+        return "the trade did not happen"
+    elseif reason == "PluginFailed" then
+        return "something went wrong, try again later"
+    elseif reason == "NotReserved" then
+        return "the trade could not be completed"
+    elseif reason == "Held" then
+        return "your data is open on another server"
     end
     return exhaustiveMatch(reason)
 end

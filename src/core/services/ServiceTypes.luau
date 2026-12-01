@@ -91,6 +91,8 @@ export type LogFields = {
     operation: string?,
     -- The other record of a transfer.
     counterpart: string?,
+    -- The id of the transaction a `transaction` step is a phase of.
+    transaction: string?,
     -- Named durations in seconds: the call, the whole load.
     durations: { [string]: number }?,
 }
@@ -107,6 +109,7 @@ export type LogEvent = {
     outcome: string?,
     operation: string?,
     counterpart: string?,
+    transaction: string?,
     durations: { [string]: number }?,
 }
 

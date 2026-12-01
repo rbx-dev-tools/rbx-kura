@@ -30,6 +30,8 @@ export type Reason =
     | "Raised" -- game code raised; `detail` is the `Failure` with its traceback
     | "Yielded" -- game code yielded where it must not (A12)
     | "UnknownOperation" -- a name this build does not declare (a module's `host.apply`)
+    | "PluginFailed" -- the `changeBlocked` of a plug-in raised: the change is refused
+    | "NotReserved" -- decided steps on a slice their plug-in does not reserve (`host.steps`)
     -- The core, on a load.
     | "Cancelled"
     | "Timeout"
@@ -39,6 +41,7 @@ export type Reason =
     | "Erased"
     | "Unresolved" -- a plug-in could not settle what the record held
     | "OtherMode" -- the record belongs to an instance of another mode (C3)
+    | "Held" -- a quiet load found a holder that lives, or a session of this server (`LoadMode`)
     -- The core, on a teleport (E9); `TeleportRefusal` says which reasons `teleportAsync` answers.
     | "SaveFailed" -- the write that saves and releases did not land: the session goes on
     | "SaveUnknown" -- that write may have landed: read-only until the next write tells
@@ -52,6 +55,8 @@ export type Reason =
     | "SessionEnded"
     | "AlreadyDropped"
     | "NotOnGround"
+    -- The transactions module.
+    | "Aborted" -- the transaction was aborted and nothing changed; `detail` says why
 
 -- The answer of every call that can be refused, for the core and for every module (A6). The
 -- match is on `reason`, never on the table: the old solver narrows a tag and not a table.
@@ -97,6 +102,13 @@ export type TeleportRefusal =
     | "NotOwned"
     | "SendFailed"
     | "ReloadFailed"
+
+-- A pending with the function that settles it, for the module that made it.
+export type PendingControl<R> = {
+    pending: Pending<R>,
+    -- Settles once; later calls do nothing.
+    settle: (status: PendingStatus, result: Result<R>) -> (),
+}
 
 -- What a save did (requirement E1). `Failed` cannot have landed; `Unknown` may have.
 export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
@@ -325,7 +337,7 @@ export type PlayerData = {
 
     -- These three yield.
     saveAsync: (id: Id) -> SaveOutcome,
-    loadAsync: (id: Id, cancelled: (() -> boolean)?) -> Result<Session>,
+    loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> Result<Session>,
     releaseAsync: (session: Session) -> SaveOutcome,
     -- Sends a player to another place or server (requirement E9). Yields. `send` is the game's
     -- call to `TeleportService`, made only once the record is saved and released, so the
@@ -357,6 +369,16 @@ export type PlayerData = {
     host: Host,
 }
 
+-- How a load treats a record another server holds (design 7.5). "ask", the default: the holder
+-- is asked for its record, and gives it within a save period. "quiet": nothing is ever asked of
+-- a holder. The load takes a record nobody holds, or one whose holder it watched stay still for
+-- a whole lease and its margin, by a write conditional on that very holder; a holder that moves
+-- ends it with "Held", and so does a session of this server on the record. This is the load of
+-- a tool, which must never take a record from a server with players on it (requirement T6).
+-- Like any load it creates the record of a key that holds nothing: a tool that must not reads
+-- the key first.
+export type LoadMode = "ask" | "quiet"
+
 -- What one operation did to the memory of a session, for the module that applied it by name.
 export type Moved = {
     ok: boolean,
@@ -373,6 +395,30 @@ export type Moved = {
     balances: { [string]: number },
 }
 
+-- One operation by its name, bound to a record: what a module stores of a step.
+export type NamedStep = { operation: string, args: unknown }
+
+-- What `host.steps` does with accepted steps. "trial": nothing is kept, nobody is told.
+-- "decided": kept, and no plug-in is asked whether value may leave, an exit a prepare decided
+-- earlier and a write made durable. Decided steps are run for one registered plug-in and only on
+-- slices that plug-in reserves itself (its `changeBlocked` answers a reason for each): anything
+-- else is refused with "NotReserved", so nothing moves value past a closed switch by asking for
+-- it. The lease of the core is asked either way.
+export type StepsMode = "trial" | "decided"
+
+-- What a run of named steps on one session answered.
+export type Tried = {
+    ok: boolean,
+    -- When not ok: what a plug-in reserves a slice with ("Busy"), "PluginFailed" when the
+    -- `changeBlocked` of a plug-in threw, "NotReserved" for decided steps on a slice their plug-in
+    -- does not reserve, "UnknownOperation" for a name this build does not declare, "Raised" when
+    -- one threw (the detail is then the `Failure` with its stack), or any reason of an operation.
+    reason: Reason?,
+    detail: unknown?,
+    -- The keys of the slices the steps touch, sorted. Empty when a name is not declared.
+    slices: { string },
+}
+
 -- The write 2 the zones of a plug-in are merged into.
 export type SaveContext = {
     session: Session,
@@ -382,6 +428,10 @@ export type SaveContext = {
     -- The zones of the session as they were when the snapshot was taken, by name. A merge reads
     -- these and never the live memory, which may have moved since.
     memory: { [string]: unknown },
+    -- For `afterSave`: whether this call wrote the record. A save answers `Saved` without writing
+    -- when the key already held this revision or a release of this session: the zones seen are
+    -- then all the key holds. False while the transform runs.
+    written: boolean,
 }
 
 -- A module, as the core sees it (design 11.1): the zones of `meta` it owns, and what it does at
@@ -405,6 +455,11 @@ export type Plugin = {
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
     -- A reason to refuse value exits, for the whole record (`slice` nil) or for one slice.
     exitBlocked: ((session: Session, slice: string?) -> Reason?)?,
+    -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
+    -- Asked by every update, every operation and every `beforeSave` collector. A release waits
+    -- a few seconds for a reserved slice that has collectors, so a reservation must end by
+    -- itself. One that throws or yields refuses the change with "PluginFailed".
+    changeBlocked: ((session: Session, slice: string) -> Reason?)?,
     -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
     allow: ((session: Session, channel: string) -> Reason?)?,
     -- Before the releases of a shutdown. May yield, within a few seconds.
@@ -420,6 +475,9 @@ export type Host = {
     strict: boolean,
     -- Before any record is loaded: a session loaded earlier never met the plug-in.
     register: (plugin: Plugin) -> (),
+    -- Whether this core calls the member of `Plugin` of that name. A module that cannot keep its
+    -- guarantees without a hook asks before it registers, and refuses a core that lacks it.
+    supports: (hook: string) -> boolean,
     -- The record of an id, "<kind>/<key>", and where a record is stored. Nil for a name this
     -- game cannot place.
     recordOf: (id: Id) -> string,
@@ -446,6 +504,18 @@ export type Host = {
     -- calls is a `receipt`, which no `allow` hook refuses. What `run` raises is raised again, with
     -- its stack.
     within: (origin: Origin, run: () -> ()) -> (),
+    -- Runs named operations on the memory of a session, all or nothing. Never yields, never
+    -- raises. The answer says whether the steps were accepted and which slices they touch. `by`
+    -- is the plug-in the steps are run for, the very table it registered: "decided" needs it.
+    -- The game's `allow` hooks are asked about trial steps, as about a `debit`, and never about
+    -- decided ones, which complete what a prepare already accepted, as a `credit` does (A14).
+    steps: (
+        session: Session,
+        steps: { NamedStep },
+        mode: StepsMode,
+        counterpart: string?,
+        by: Plugin?
+    ) -> Tried,
     -- Yields. The outcome of a save whose snapshot is taken after the call.
     save: (session: Session) -> SaveOutcome,
     -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.

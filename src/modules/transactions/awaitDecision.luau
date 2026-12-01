@@ -1,0 +1,45 @@
+-- Phase 2 of a coordinator (design 11.4, step 2): asks the decision key for `want` and returns
+-- the decision the key holds. Yields. While the store cannot be reached the game is told
+-- `unresolved`, the records stay reserved, and the question is asked again later, for as long as
+-- this server holds one of them. Nil when it holds none any more: whoever loads them decides.
+--
+-- A coordinator that asked for the commit and never read the answer may ask for the abort later:
+-- a key that holds the commit keeps it, and says so.
+local TransactionFormat = require("./TransactionFormat")
+local TransactionTypes = require("./TransactionTypes")
+local commitRefusal = require("./commitRefusal")
+local decide = require("./decide")
+
+local function awaitDecision(
+    state: TransactionTypes.State,
+    run: TransactionTypes.Run,
+    first: TransactionTypes.DecisionState,
+    startedAt: number
+): TransactionTypes.DecisionState?
+    local services = state.host.services
+    local want: TransactionTypes.DecisionState = first
+    while true do
+        local decision: TransactionTypes.DecisionState? = decide(state, run.id, want, run.participants)
+        if decision ~= nil then
+            return decision
+        end
+        if not run.reported then
+            run.reported = true
+            services.report.count("transactions.unresolved", 1)
+            run.control.settle("unresolved", { ok = false, reason = "Unresolved" })
+        end
+        services.tasks.wait(TransactionFormat.UNDECIDED_RETRY_SECONDS)
+        local held = false
+        for _, hold in run.holds do
+            held = held or state.holds[hold.session.sessionId] == hold
+        end
+        if not held then
+            return nil
+        end
+        if want == "committed" and commitRefusal(state, run, startedAt) ~= nil then
+            want = "aborted"
+        end
+    end
+end
+
+return awaitDecision

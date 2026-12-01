@@ -7,6 +7,9 @@
 -- its caller gave up, or after the shutdown began, releases it before it answers, and so does one
 -- a plug-in refused (design 11.1): between the acquisition and `loaded`, every plug-in resolves
 -- the load with the zones the record held.
+--
+-- A quiet load (`PlayerDataTypes.LoadMode`) disturbs nobody: it ends with "Held" when this server
+-- has a session on the record, and never asks another server for it (`acquireRecord`).
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionFormat = require("./SessionFormat")
@@ -44,13 +47,17 @@ end
 local function loadSession(
     context: SessionTypes.Context,
     id: SessionTypes.Id,
-    cancelled: (() -> boolean)?
+    cancelled: (() -> boolean)?,
+    mode: PlayerDataTypes.LoadMode
 ): (SessionTypes.Session?, PlayerDataTypes.Reason?)
     local services = context.services
     if context.closing then
         return nil, "Closing"
     end
     local session = createSession(context, id)
+    if mode == "quiet" and context.sessions[session.path] ~= nil then
+        return nil, "Held"
+    end
 
     -- One session per record on this server: the earlier one goes first.
     local waits = 0
@@ -71,7 +78,7 @@ local function loadSession(
     end
     context.sessions[session.path] = session
 
-    local stopped: PlayerDataTypes.Reason? = acquireRecord(context, session, cancelled)
+    local stopped: PlayerDataTypes.Reason? = acquireRecord(context, session, cancelled, mode)
     if stopped ~= nil then
         endSession(context, session, stopped, "NotOwned")
         return nil, stopped

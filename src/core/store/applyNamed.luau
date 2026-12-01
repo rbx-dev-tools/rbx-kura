@@ -40,7 +40,7 @@ local function applyNamed(
     local results: { unknown } = {}
     local events: { PlayerDataTypes.Applied } = {}
     local failure = safeRun(function()
-        outcome, results, events = applySteps(context, session, { step }, counterpart, origin)
+        outcome, results, events = applySteps(context, session, { step }, counterpart, origin, "keep", nil)
     end)
     local event = events[1]
     if failure ~= nil or outcome == nil then

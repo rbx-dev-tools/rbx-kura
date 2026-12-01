@@ -7,12 +7,16 @@
 -- total or drops a unique item raises with `strictUpdates` (Studio and tests), and elsewhere is
 -- applied and counted, because refusing it in production would turn a missed test into a broken
 -- game.
+--
+-- A slice a plug-in reserves is not changed at all (`changeRefusal`): the update is refused with
+-- the reason of the plug-in, "Busy" for a pending transaction, and `edit` is not called.
 local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local askAllow = require("./askAllow")
 local callGame = require("../../libraries/callGame")
+local changeRefusal = require("../session/changeRefusal")
 local commitSlice = require("./commitSlice")
 local logReplay = require("./logReplay")
 local originOf = require("./originOf")
@@ -35,6 +39,10 @@ local function update(
         return refuse("NotLoaded")
     elseif session.state ~= "Held" then
         return refuse("Releasing")
+    end
+    local reserved: PlayerDataTypes.Reason? = changeRefusal(context, session, key, nil)
+    if reserved ~= nil then
+        return refuse(reserved)
     end
     if #context.allowHooks > 0 then
         local refused: PlayerDataTypes.Reason? = askAllow(context, {

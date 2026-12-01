@@ -155,7 +155,7 @@ return function(spec: SpecTypes.Spec)
             error("no session or no plug-in")
         end
         local save: PlayerDataTypes.SaveContext =
-            { session = old, revision = 9, releases = false, memory = { receipts = { r1 = 1 } } }
+            { session = old, revision = 9, releases = false, memory = { receipts = { r1 = 1 } }, written = true }
         afterSave(old, "Saved", { receipts = { r1 = 1 } }, save)
         expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted")
         expect.equal(bench.granted("r1"), 1, "r1 was not taken as saved: it was granted and saved")

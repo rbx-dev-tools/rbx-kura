@@ -21,6 +21,7 @@ local function formatLog(event: ServiceTypes.LogEvent): string
     field("epoch", event.epoch)
     field("operation", event.operation)
     field("counterpart", event.counterpart)
+    field("transaction", event.transaction)
     field("outcome", event.outcome)
     local durations = event.durations
     if durations ~= nil then

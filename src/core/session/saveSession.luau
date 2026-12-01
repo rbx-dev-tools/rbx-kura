@@ -114,8 +114,15 @@ local function saveSession(
     local clocks = services.clocks
     local release = kind == "release"
     if not session.finalCollected then
-        collectSlices(context, session)
-        session.finalCollected = release
+        local skipped = collectSlices(context, session, nil)
+        if release then
+            session.finalCollected = true
+            session.uncollected = skipped
+        end
+    elseif #session.uncollected > 0 then
+        -- A slice a plug-in reserved when the release was collected: this try calls its
+        -- collectors if it is free now. Nothing calls them after the release.
+        session.uncollected = collectSlices(context, session, session.uncollected)
     end
     checkReplay(context, session)
     session.revision += 1
@@ -130,6 +137,7 @@ local function saveSession(
         revision = revision,
         releases = release,
         memory = table.clone(session.zones),
+        written = false,
     }
     local plugins = table.clone(context.plugins)
     local sentAt = readStamp(clocks)
@@ -180,6 +188,7 @@ local function saveSession(
         return session.endOutcome
     end
 
+    save.written = sent.committed
     local outcome: SessionTypes.SaveOutcome = sent.outcome
     settleReplay(session, outcome == "Saved" and sent.committed)
     local seen = sent.seen

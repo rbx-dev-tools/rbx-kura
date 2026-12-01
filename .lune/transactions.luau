@@ -1,0 +1,130 @@
+-- The scenarios of the transactions module. Run it from the repository root:
+--
+--   lune run transactions -- list
+--   lune run transactions -- replay <scenario> <seed> [--library ours|naive]
+--   lune run transactions -- sweep [--seeds <count>] [--from <seed>] [--scenario <name>] [--library ours|naive|both]
+--
+-- `replay` runs one scenario for one seed and prints the violations and the counts. `sweep` runs
+-- the seeds of every scenario, or of the one given (20 by default, from seed 1), prints the
+-- summary and writes it to `bench-out/`. With `ours`, the default, it exits with 1 on a breach;
+-- with `naive` it exits with 1 when a scenario did NOT catch the naive transaction.
+--
+-- The servers run on the core of the library, as the transfer scenarios do.
+local TradeTypes = require("../bench/transactions/TradeTypes")
+local checkTrades = require("../bench/transactions/checkTrades")
+local formatTradeSweep = require("../bench/transactions/formatTradeSweep")
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local runTradeScenario = require("../bench/transactions/runTradeScenario")
+local stdio = require("@lune/stdio")
+local sweepTrades = require("../bench/transactions/sweepTrades")
+local tradeScenarios = require("../bench/transactions/tradeScenarios")
+
+local OUT = "bench-out"
+local HOST = "core"
+
+local positional: { string } = {}
+local options: { [string]: string } = {}
+local index = 1
+while index <= #process.args do
+    local argument = process.args[index]
+    if string.sub(argument, 1, 2) == "--" and #argument > 2 then
+        options[string.sub(argument, 3)] = process.args[index + 1] or ""
+        index += 2
+    else
+        if argument ~= "--" then
+            table.insert(positional, argument)
+        end
+        index += 1
+    end
+end
+
+local function fail(message: string): never
+    stdio.ewrite(message .. "\n")
+    return process.exit(2)
+end
+
+local function scenarioNamed(name: string): TradeTypes.Scenario
+    for _, scenario in tradeScenarios do
+        if scenario.name == name then
+            return scenario
+        end
+    end
+    return fail(`no scenario named {name}; try: lune run transactions -- list`)
+end
+
+local function libraries(): { TradeTypes.Library }
+    local asked = options.library or "ours"
+    if asked == "ours" then
+        return { "ours" }
+    elseif asked == "naive" then
+        return { "naive" }
+    elseif asked == "both" then
+        return { "ours", "naive" }
+    end
+    return fail(`no library named {asked}: ours, naive or both`)
+end
+
+local command = positional[1]
+if command == "list" then
+    for _, scenario in tradeScenarios do
+        local patterns = if #scenario.patterns > 0 then `; plays {table.concat(scenario.patterns, ", ")}` else ""
+        stdio.write(`{scenario.name} ({table.concat(scenario.proves, ", ")}{patterns})\n    {scenario.summary}\n`)
+    end
+elseif command == "replay" then
+    local seed = tonumber(positional[3])
+    if positional[2] == nil or seed == nil then
+        fail("usage: lune run transactions -- replay <scenario> <seed> [--library ours|naive]")
+    else
+        local library: TradeTypes.Library = libraries()[1]
+        local result = runTradeScenario(scenarioNamed(positional[2]), library, seed)
+        local report = checkTrades(result)
+        stdio.write(`{result.scenario}, {library}, {HOST} host, seed {seed}: `)
+        stdio.write(`{string.format("%.0f", result.seconds)} virtual seconds, {result.steps} steps\n`)
+        for _, violation in report.violations do
+            stdio.write(`  {violation.id}: {violation.rule}; {violation.detail}\n`)
+        end
+        stdio.write(`  violations: {#report.violations}\n`)
+        stdio.write(
+            `  trades {report.trades}, reported done {report.done}, failed {report.failed}, `
+                .. `unresolved {report.unresolved}\n`
+        )
+        process.exit(if #report.violations > 0 then 1 else 0)
+    end
+elseif command == "sweep" then
+    local seeds = tonumber(options.seeds or "20") or 20
+    local first = tonumber(options.from or "1") or 1
+    local summaries: { TradeTypes.Summary } = {}
+    local bad = false
+    for _, scenario in tradeScenarios do
+        if options.scenario == nil or options.scenario == scenario.name then
+            for _, name in libraries() do
+                -- Named again: one solver widens a literal read out of a list.
+                local library: TradeTypes.Library = if name == "naive" then "naive" else "ours"
+                local started = os.clock()
+                local summary = sweepTrades(scenario, library, first, first + seeds - 1)
+                table.insert(summaries, summary)
+                if library == "ours" then
+                    bad = bad or summary.breachedSeeds > 0
+                else
+                    bad = bad or summary.breachedSeeds == 0
+                end
+                stdio.write(
+                    `{scenario.name}, {library}: {seeds} seeds in {string.format("%.1f", os.clock() - started)} s, `
+                        .. `{summary.breachedSeeds} breached\n`
+                )
+            end
+        end
+    end
+    local text = `Seeds {first} to {first + seeds - 1} of each scenario.\n\n{formatTradeSweep(summaries, HOST)}`
+    local path = `{OUT}/sweep-transactions.md`
+    fs.writeDir(OUT)
+    fs.writeFile(path, text)
+    stdio.write(`\n{text}\nwritten to {path}\n`)
+    process.exit(if bad then 1 else 0)
+else
+    fail(
+        "usage: lune run transactions -- list | replay <scenario> <seed> [--library ours|naive] | "
+            .. "sweep [--seeds <count>] [--from <seed>] [--scenario <name>] [--library ours|naive|both]"
+    )
+end

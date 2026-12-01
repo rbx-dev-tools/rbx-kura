@@ -17,7 +17,7 @@ local function reloadSession(
     if cancelled ~= nil and cancelled() then
         return false, "Cancelled"
     end
-    local session, reason = loadSession(context, id, cancelled)
+    local session, reason = loadSession(context, id, cancelled, "ask")
     if session ~= nil then
         return true, nil
     end
