@@ -130,6 +130,15 @@ local scenario: ScenarioTypes.Scenario = {
             end
             stage.sleep(stage.random.range(1, 20))
         end
+        -- Everyone leaves, then comes back to A: the loads finish what a crash or a shutdown left
+        -- under way, an index entry, a member, or a trade the game was making (T6).
+        for userId = FIRST, FIRST + COUNT - 1 do
+            if stage.platform.whereIs(userId) ~= nil then
+                stage.platform.leave(userId)
+            end
+        end
+        stage.sleep(60)
+        joinMany(stage, "A", FIRST, COUNT)
         stage.sleep(120)
     end,
 }
