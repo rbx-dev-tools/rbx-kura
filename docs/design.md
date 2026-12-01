@@ -1262,14 +1262,14 @@ export type Plugin = {
     -- the record is given back.
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
     -- A reason to refuse value exits, for the whole record or for one slice.
-    exitBlocked: ((session: Session, slice: string?) -> string?)?,
+    exitBlocked: ((session: Session, slice: string?) -> Reason?)?,
     -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
     -- Asked by every update, every operation and every `beforeSave` collector. A release waits
     -- a few seconds for a reserved slice that has collectors, so a reservation must end by
-    -- itself. One that throws refuses the change with "PluginFailed".
-    changeBlocked: ((session: Session, slice: string) -> string?)?,
+    -- itself. One that throws or yields refuses the change with "PluginFailed".
+    changeBlocked: ((session: Session, slice: string) -> Reason?)?,
     -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
-    allow: ((session: Session, channel: string) -> string?)?,
+    allow: ((session: Session, channel: string) -> Reason?)?,
     -- Before the releases of a shutdown. May yield, a few seconds at most.
     beforeClose: (() -> ())?,
 }
@@ -1358,7 +1358,7 @@ written over, and a save a listener starts finds the record as all the steps lef
 | `zone`, `setZone` | The zones of a session in memory. |
 | `apply(session, operation, args, counterpart, origin)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. `origin` (`debit`, `credit`, `restore`) is what the game's `allow` hooks see; a `credit` is never asked about (A14). A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
 | `within(origin, run)` | Runs `run` with every operation and update it applies in this thread counted as coming from `origin`: the receipts module grants a purchase through it, as a `receipt`, which no `allow` hook is asked about. |
-| `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose exit a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes. Never raises, as `apply`: an operation that throws answers `Raised` with the error and its stack as the detail. |
+| `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose exit a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes. The game's `allow` hooks are asked about trial steps, as about a `debit`, so a hook that refuses a trade refuses it before anything is prepared; they are never asked about decided steps, which complete what a prepare accepted, as a `credit` does (A14). Never raises, as `apply`: an operation that throws answers `Raised` with its `Failure` as the detail. |
 | `supports(hook)` | Whether this core calls the member of `Plugin` of that name. A module that cannot keep its guarantees without a hook asks before it registers. |
 | `exitsOpen(session)` | The lease check of 7.3, with the plug-ins' `exitBlocked`. |
 | `ended(listener)` | A session that was acquired ended, however it ended. |
@@ -1539,6 +1539,15 @@ that any reader can finish is Percolator's.
 **Scope in version 1.** Every participant is a record whose session the coordinating server holds
 with exits open. A trade between two players on the same server, or between a player and a world
 record that server holds. Value that must cross servers goes through the inbox.
+
+**On the surface of version 7.** The plug-in declares `movesValue`, so an `unlocked` instance
+refuses the module (18.2). Its refusals are reasons of the one `Reason` union: `Busy` for a
+reserved slice, `Aborted` for a transaction that changed nothing (the detail says why),
+`Unresolved` while the outcome is not known, and the core's own (`NotLoaded`, `Frozen`, `Closing`,
+`Invalid`, what a step is refused with). Its steps run through `host.steps`: the game's `allow`
+hooks see the trial of each participant and can refuse the trade there, and are not asked again
+once it is decided (11.1). Every error it catches goes through `safeRun`, and its phases are
+events of the log (26).
 
 **Zones and keys.** `meta.tx` in each participant, at most one (one transaction at a time per
 profile). One **decision record** per transaction, in the store `tx`, under the transaction id:
@@ -2267,13 +2276,13 @@ environment is `"studio"`, `"test"` (the memory world) or `"live"`; in the first
 check stays on, and turning it off warns once per name (C4). The table of tunables in the
 requirements is the documentation of this file; a spec compares the two lists.
 **As built** (`src/core/control/`). `ControlFormat.OPTIONS` holds the options this build takes,
-each with its `scopes`, its `kind` (`boolean`, `number`, `mode`), its `default` and its
-`development` rule: `mode`, `freshReadBeforeWrite`, `freezeValues` (forced), `strictUpdates`
-(forced), `maxBytes` (instance and slice) and `debug`. The options of the later items (`writes`,
-`replayCheck`, `doubleRun`, `detectYields`, `validateEveryWrite`, the slice scope of
-`freezeValues`) join the table with the item that builds them; `ControlFormat.ROWS` says, for
-every row of the requirements' table, whether it is options of this file, something set elsewhere
-(a field of a declaration, `SessionFormat`, an argument) or a later item, and
+each with its `scopes`, its `kind` (`boolean`, `number`, `mode`, `writes`), its `default` and its
+`development` rule: `mode`, `freshReadBeforeWrite`, `freezeValues` (instance and slice, forced),
+`writes` (instance, slice and operation), `doubleRun`, `replayCheck` and `validateEveryWrite`
+(instance and slice, forced), `detectYields` and `strictUpdates` (forced), `maxBytes` and
+`refuseBuffers` (instance and slice) and `debug`. `ControlFormat.ROWS` says, for every row of the
+requirements' table, whether it is options of this file or something set elsewhere (a field of a
+declaration, `SessionFormat`, an argument), and
 `ControlFormat.spec` compares rows, order, scopes, defaults and the forced column with
 `docs/requirements.md`. `ControlFormat.FIELDS` lists what a declaration may hold besides options.
 
@@ -2464,12 +2473,15 @@ stays on by default in production.
 
 ### 20.4 Validation at every write
 
-With `validateEveryWrite` on (forced in Studio and tests), `commitSlice` encodes the slice with its
-codec and runs `validateSerialized` on the stored form after every edit, so a codec that writes a
-form the service would refuse is found at the edit that caused it (section 22). Until
-`resolveOptions` exists (item 1 of 27), the option is `Config.validateEveryWrite`, forced on when
-the services say `isStudio` (turning it off there warns once); the memory world says it is not
-Studio, so a test turns it on by option. Spec: `checkSlice.spec`.
+`validateEveryWrite` is an option of `ControlFormat` like the other development checks (instance
+and slice, off by default, forced in Studio and under the test world, where turning it off warns
+once). With it on, `checkSlice` checks each new value of the slice whole on its stored form,
+whatever its cache of checked tables holds (19.4): the codec runs, and the one walk of
+`isStorable` is asked for the depth of a stored form (`SliceFormat.MAX_DEPTH`) and for the path
+of what is wrong. A codec that writes a form the service would refuse is so found at the edit
+that caused it (section 22). With it off, an edit checks its new tables only, and the save still
+validates what it sends. A default is checked whole at its declaration either way. Spec:
+`validateEveryWrite.spec`.
 
 ### 20.5 Changes that change nothing
 
@@ -2486,10 +2498,13 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
 - **`Reason`** is a union of string literals in the same file: the core's reasons on a call
   (`NotLoaded`, `Releasing`, `Closing`, `Refused`, `Frozen`, `Busy`, `Closed`, `Limited`,
   `Invalid`, `TooLarge`, `Duplicate`, `SeveralRecords`, `Raised`, `Yielded`,
-  `UnknownOperation`), on a load (`Cancelled`, `Timeout`, `Corrupt`, `NewerData`,
-  `MigrationFailed`, `Erased`, `Unresolved`, `OtherMode`) and the modules' (inbox: `SameRecord`, `NoTarget`,
-  `OutboxFull`, `SessionEnded`; drops: `AlreadyDropped`, `NotOnGround`; transactions add theirs).
-  `Moved.reason`, the plug-ins' `allow` and `exitBlocked`, and every internal refusal are typed
+  `UnknownOperation`, `PluginFailed`, `NotReserved`), on a load (`Cancelled`, `Timeout`, `Corrupt`,
+  `NewerData`, `MigrationFailed`, `Erased`, `Unresolved`, `OtherMode`, `Held`), on a teleport
+  (`SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`; `TeleportRefusal` names
+  the ones `teleportAsync` answers) and the modules' (inbox: `SameRecord`, `NoTarget`,
+  `OutboxFull`, `SessionEnded`; drops: `AlreadyDropped`, `NotOnGround`; transactions: `Aborted`).
+  The list with what each means is in `docs/reference/api.md`. `Moved.reason`, `Tried.reason`, the
+  plug-ins' `allow`, `exitBlocked` and `changeBlocked`, and every internal refusal are typed
   with it, so a reason cannot be added anywhere without being added here. One union, so a game
   matching on `result.reason` ends with `exhaustiveMatch(result.reason)` and both solvers report a
   missing branch. The old solver narrows the tag and not the table, so the match is on
@@ -2503,15 +2518,18 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
   called through `safeRun` with the result assigned to an annotated local.
 - **`safeCall(fn, ...)`** in `src/libraries/` replaces `attempt`: it calls `xpcall` with a handler
   that calls `debug.traceback(message, 2)` itself, so the traceback is the error's own stack, and
-  returns `{ ok = true, value }` or `{ ok = false, failure = { message, traceback } }`
+  returns `{ ok = true, value }` or `{ ok = false, failure = { kind, message, traceback } }`
   (`LibraryTypes.Caught`: the libraries know nothing of `Reason`). **`safeRun(fn, ...)`** is the
   same for a function that returns nothing, and answers the `Failure` or nil. Every listener,
   cleanup, collector, binder, plug-in hook, codec, migration, `validate` at load, `run` and `edit`
   the core calls goes through one of them. An `edit` or a `run` that raises is refused with
   `Raised`, the `Failure` in `detail` and its traceback to `report.fail`; nothing raises through
   the core. An operation's `totals` and `uniques` run inside the same call as its `run`.
-  `callGame` (20.3) will wrap them all for the yield check; until then `validate` and the totals
-  measured at an `update`, and `once`, are called directly.
+  `callGame` and `runGame` (20.3) are the same two helpers with the yield check in front: game
+  code goes through them, and what is not game code (a sink, a cleanup, a module's own call)
+  through `safeCall` and `safeRun`. These four are the only functions of `src/` that catch an
+  error for its stack; `askHook` is the one place a hook that answers a reason is asked (the
+  game's `allow`, a plug-in's `allow`, `exitBlocked` and `changeBlocked`).
 
 ## 22. The stored form
 
@@ -2520,15 +2538,22 @@ What a slice is between `JSONDecode` and its codec, and between its codec and `J
 - **`validateSerialized(stored)`**, pure, runs on each slice of the decoded record in
   `prepareLoad`, before the codec: only nil, booleans, finite numbers, strings that are valid
   UTF-8, buffers, arrays with no holes and maps with string keys, nested under
-  `SliceFormat.MAX_DEPTH` (100 tables). A table that contains itself is refused by the depth. A
-  refusal is `Corrupt` with the slice and the path (I4). It runs on the slices the build declares
+  `SliceFormat.MAX_DEPTH` (100 tables), and no table that contains itself. It is the walk of
+  `isStorable`, the one set of rules of the library for what a data store takes, asked for that
+  depth and for the path of what is wrong (the path is built on the way back from a refusal, so
+  a value that passes pays nothing for it). A refusal is `Corrupt` with the slice and the path
+  (I4). It runs on the slices the build declares
   and those its record migrations read, before the record migrations.
-- **After the codec**, the live value goes through the same `isStorable` as an edit. This is not
-  redundant: `JSONDecode` keeps bytes that are not UTF-8, so a value read back can hold a string
-  `JSONEncode` will refuse, and its save would fail while the other side of a transfer saves.
+- **After the codec**, what the next save would write, the value through its codec again, goes
+  through the same `isStorable` as an edit. This is not redundant: `JSONDecode` keeps bytes that
+  are not UTF-8, so a value read back can hold a string `JSONEncode` will refuse, and its save
+  would fail while the other side of a transfer saves. The check is on the stored form and not
+  on the live value, which may rightly hold bytes that are not UTF-8 in a string its codec stores
+  as a buffer (`codecs.bytes`).
 - **At the save**, `encodeSlices` validates the stored form before the transform is sent: a
   refusal raises there, with the slice and the path, and the save is `Failed` with nothing sent;
-  in Studio and tests at every write (20.4).
+  in Studio and tests at every write (20.4). A form that is reused by a renewal (23.2) was
+  validated when it was made and is not walked again.
 - **Sizes** come from the engine's own `JSONEncode` through the `json` port (`measureBytes`),
   never from a fixed rule: Studio and live servers were seen to write buffers differently
   (requirements, section 0).
@@ -2581,9 +2606,11 @@ then (identity is enough, values being immutable) reuses its stored form: no cod
 state. A spec counts codec calls during a renewal with nothing changed: zero.
 
 Identity is only enough while nothing can change a value in place, which the freeze of values
-enforces. An instance that does not freeze what it hands out (`freezeValues` off, a tunable in
-production) encodes a table at every save, as before: a change made in place would otherwise
-never reach the key. A slice with no codec has no form to keep: its live value is what is stored.
+enforces. A slice that does not freeze what it hands out (`freezeValues` off for it, a tunable in
+production) has its table encoded and validated at every save, as before: a change made in place
+would otherwise never reach the key. A slice with no codec keeps its live value as its own form,
+so the validation of the stored form (section 22) is not run again on a value that did not
+change.
 A slice that changed is still encoded twice, once by the check of the edit and once by the write
 that follows; keeping the form of the check is left for the day a measure asks for it.
 
@@ -2737,7 +2764,10 @@ plug-in: it reads no zone and moves no value.
   of save the timer asks the lane for), `save` or `release` with the duration of the call, a save
   that finds a request logs `releaseRequest`, and `announceExits` logs `freeze` when the exits
   close or open. Modules log through `host.log(step, session, fields)`: the inbox logs a transfer
-  sent, credited or parked; transactions will log their phases the same way. The Roblox sink prints one line per event
+  sent, credited or parked, and transactions log the phases of each participant as `transaction`
+  events with the id of the transaction (`Prepared` or `NotPrepared`, `Committed` or `Aborted`,
+  `Applied`, then `ResolvedApplied` or `ResolvedAborted` when a saved write recorded the
+  outcome). The Roblox sink prints one line per event
   (`warn` for the two upper levels), which `LogService.MessageOut` sees; the memory world keeps
   the events in `world.logs`; a game puts its own function in `services.report.log`. `logStep`
   hands each event to the sink in a thread of its own (`tasks.spawn`), so a sink that yields never

@@ -334,7 +334,7 @@ fails without it:
 | The sweep read the owner, then called the plain load: a holder that renewed in between was asked for its record | The quiet load of the core: no request, and the takeover decided inside write 1 | `acquireTransform.spec`, `loadSession.spec` |
 | The report of a transaction that cannot be applied lost the stack `trySteps` kept | The detail of the refusal is in the warning | `applyDecision.spec` |
 | A `changeBlocked` that throws answered `Frozen`, which the module waits for: stuck and uncounted | `PluginFailed`, counted (`plugin.changeBlockedFailed`, `transactions.stuck`) and reported | `changeRefusal.spec`, `applyDecision.spec` |
-| `attempt` and three plain `pcall`s kept only the text of an error | The stack is taken inside the handler | `createPending.spec`, `releaseSession.spec`, `trySteps.spec` |
+| `attempt` and three plain `pcall`s kept only the text of an error | The stack is taken inside the handler (since the merge with the version 7 surface: `safeRun`, the one helper, and `askHook` for the hooks) | `createPending.spec`, `releaseSession.spec`, `trySteps.spec` |
 
 Fixing the third brought out one more hole, which nobody had listed: the resolution was asked
 after the steps, so a `changed` listener that started a save from inside them sent a write with

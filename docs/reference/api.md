@@ -30,6 +30,7 @@ Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>
 | `replayCheck` | At each save, run again what was applied since the last one, on the value saved then, and report the first write that differs. Off by default; always on in Studio and tests. A slice may set its own. |
 | `detectYields` | Run game code in a coroutine made for the call: a yield refuses the call with `Yielded`. On by default; always on in Studio and tests. |
 | `strictUpdates` | Refuse a plain update that lowers a total, with an error. Off by default; always on in Studio and tests. |
+| `validateEveryWrite` | Check each new value of a slice whole on its stored form, with its depth and the path of what is wrong, instead of on its new tables only: a codec that writes a form a data store refuses is found at the edit that caused it. Off by default; always on in Studio and tests. A slice may set its own. The load and the save validate the stored form whatever this says. |
 | `freshReadBeforeWrite` | Read the key without the cache before every write that may commit. Off by default. |
 | `maxBytes` | The size limit of a slice that sets none. A slice may set its own. |
 | `refuseBuffers` | Refuse a buffer in the stored value of a slice. Off by default. A slice may set its own. |
@@ -52,7 +53,9 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**.
 | `step(id, operation, args)` and `applyAll(steps)` | no | Several operations on one record, all or nothing. |
 | `exitsOpen(id)` | no | Whether value may leave the record now. |
 | `saveAsync(id)` | yes | Saves now, and answers the outcome. |
-| `loadAsync(id, cancelled?)` | yes | Loads a record and answers its session. |
+| `loadAsync(id, cancelled?, mode?)` | yes | Loads a record and answers its session. `mode` is `"ask"` (the default: a holder is asked for the record) or `"quiet"`, the load of a tool: nothing is asked of a holder, the record is taken only when nobody holds it or its holder stayed still for a whole lease, and a holder that lives answers `Held`. |
+| `teleportAsync(id, send, cancelled?)` | yes | Saves and releases the record in one write, then calls `send`, the game's call to `TeleportService`, only when that write is `Saved`. When the teleport does not happen the reason says why (`SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`) and the player keeps a session here, the same one or the record loaded again. |
+| `sessionOf(id)` | no | The session this server holds for an id, or `nil`. |
 | `releaseAsync(session)` | yes | Saves and releases a session. |
 | `observe(bind)` | no | Calls `bind` for every held session, now and later; what it returns runs when the session ends. |
 | `changed(slice, listener)` | no | Every change of a slice, with the new and old value and the operation's name. |
@@ -67,18 +70,46 @@ Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, 
 
 | Reason | When |
 |---|---|
-| `NotLoaded` | No session is held for this id. |
-| `Refused` | The operation returned `nil`; `detail` is its result. |
-| `Frozen` | Value would leave, and exits are closed ([Freeze of value](../concepts/freeze.md)). |
+| `NotLoaded` | No session of this server holds the record. |
+| `Releasing` | The session is being released, or a teleport of it is under way. |
 | `Closing` | The server is shutting down. |
-| `Releasing` | The session is being released. |
-| `Invalid` | The new value does not pass the slice's validator, or is not storable. |
+| `Refused` | The edit or the operation returned `nil`; `detail` is its result. |
+| `Frozen` | Value would leave, and exits are closed ([Freeze of value](../concepts/freeze.md)). |
+| `Busy` | A transaction reserves the slice: nothing changes it until the transaction is decided. Try again. |
+| `Closed` | A switch or a plug-in closes the exits or the channel. |
+| `Limited` | A rate limit (the `rateLimit` plug-in, or an `allow` hook of the game). |
+| `Invalid` | The new value does not pass the validator of the slice, or is not one a data store accepts. |
 | `TooLarge` | The slice would exceed its `maxBytes`. |
+| `Duplicate` | The `once` id of the operation was applied already. |
 | `SeveralRecords` | `applyAll` was given steps of more than one record. |
-| `Raised` | Game code raised (an operation, an edit); `detail` is the error with its traceback. |
+| `Raised` | Game code raised (an operation, an edit); `detail` is the `Failure`: `kind`, `message`, `traceback`. |
 | `Yielded` | Game code yielded where it must not (an operation, an edit, a validator, a codec, a total, a migration); nothing changed, and `detail` names the function by its stack. |
-| `Busy`, `Closed`, `Duplicate`, `Limited` | From modules and hooks: a slice reserved by a trade, a switch off, a `once` id already applied, a rate limit. |
-| others | `Reason` is one closed union of every reason of the core and the modules, so a match on `result.reason` can end with `exhaustiveMatch`. |
+| `UnknownOperation` | A module was asked to apply a name this build does not declare (`host.apply`, `host.steps`). |
+| `PluginFailed` | The `changeBlocked` of a plug-in raised or yielded: the change is refused, and the error reported. |
+| `NotReserved` | `host.steps` was asked for decided steps on a slice their plug-in does not reserve. |
+| `Cancelled` | The load was given up: its caller cancelled it, or a newer load of the record replaced it. |
+| `Timeout` | The load did not get the record in time. |
+| `Corrupt` | The record, or a slice of it, cannot be read: its stored form is one a data store refuses, it does not decode, or it does not pass its validator. The slice is named; nothing is reset. |
+| `NewerData` | The record lists a migration this build does not know: a newer build wrote it. |
+| `MigrationFailed` | A migration of a slice or of the record raised, or produced a value its validator refuses, or changed a total it did not declare. |
+| `Erased` | The record was erased. |
+| `Unresolved` | A plug-in could not settle what the record held (a transaction whose decision cannot be read); also the answer of a transaction whose outcome is not known yet. |
+| `OtherMode` | The record belongs to an instance of another mode: an `unlocked` instance never takes a record of the session mode. |
+| `Held` | A quiet load found a holder that lives, or a session of this server on the record. |
+| `SaveFailed` | Teleport: the write that saves and releases did not land. The session goes on. |
+| `SaveUnknown` | Teleport: that write may have landed. The profile is read-only until the next write tells. |
+| `NotOwned` | Teleport: another server took the record meanwhile. The session is over. |
+| `SendFailed` | Teleport: saved and released, then `send` raised (`detail` is its error); the record was loaded again here. |
+| `ReloadFailed` | Teleport: the same, and the record could not be loaded again; `sessionLost` announced it. |
+| `SameRecord` | Transfers: the sender and the target are one record. |
+| `NoTarget` | Transfers: the target cannot be named or placed. |
+| `OutboxFull` | Transfers: too many entries wait in the outbox of the sender. |
+| `SessionEnded` | Transfers and drops: the session ended before the entry was durable. |
+| `AlreadyDropped` | Drops: the item is on the ground already. |
+| `NotOnGround` | Drops: the item is no longer on the ground. |
+| `Aborted` | Transactions: the transaction was aborted and nothing changed; `detail` says why. |
+
+`Reason` is one closed union of every reason of the core and the modules (`PlayerDataTypes.Reason`): a match on `result.reason` ends with `exhaustiveMatch`, so a reason added to the library is an error of the game's analysis, not a blank message in production. Match on `result.reason`, never on the table: the old solver narrows a tag only.
 
 ## Save outcomes
 

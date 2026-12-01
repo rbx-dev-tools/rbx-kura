@@ -649,6 +649,14 @@ Roblox, and it only does so with a key given in the environment.
    and `bench/spec` under `ServerStorage.bench`, and `src/libraries` (which the fakes share with
    the library) under `ServerStorage.src`, specs left out. The cases are the files the Lune
    spec runs, unchanged; their relative requires resolve in the place as they do on disk.
+   A file that loads in Lune, where the whole repository is there, raises on a server when the
+   place lacks one file of its graph: the task then ends with "Requested module experienced an
+   error while loading" and no case runs. It happened once the fakes took a type from
+   `bench/sim/SimTypes`, a folder the place did not mount (every real run from 2026-11-30 until
+   the project mounted `bench/sim`). `bench/cloud/checkPlaceRequires.spec.luau` now reads the
+   project and the task scripts, follows every `require` from them (`requireGraph`) and fails
+   when a file of the graph is in no `$path` of the project, is left out by it, or needs a
+   library of Lune: it runs with `lune run spec -- bench/cloud`, before any run on the service.
 2. The place is saved as a new version of a private test place (Open Cloud place publishing, with
    `versionType=Saved`: nothing is published).
 3. An Open Cloud Luau execution task runs `bench/cloud/task/main.luau` on that version. That script
