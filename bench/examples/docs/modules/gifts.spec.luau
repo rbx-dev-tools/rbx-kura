@@ -1,0 +1,32 @@
+local PlayerData = require("../../../../src")
+local SpecTypes = require("../../../spec/SpecTypes")
+local Testing = require("../../../../src/testing")
+local declareGifts = require("./gifts")
+
+local ALICE, BOB = 1234567890, 1234567891
+
+return function(spec: SpecTypes.Spec)
+    spec.test("coins and a sword cross from one record to another", function(expect)
+        local world = Testing.createMemoryWorld()
+        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local gifts = declareGifts(playerData)
+        expect.truthy(playerData.loadAsync(ALICE).ok)
+        expect.truthy(playerData.loadAsync(BOB).ok)
+        playerData.apply(ALICE, gifts.receiveCoins, { amount = 100 })
+        playerData.apply(ALICE, gifts.receiveSword, { id = "sword-1" })
+
+        expect.equal(gifts.sendCoins(ALICE, BOB, 500), "Refused")
+        expect.equal(gifts.sendCoins(ALICE, ALICE, 1), "SameRecord")
+        expect.equal(gifts.sendCoins(ALICE, BOB, 40), nil)
+        local sword = gifts.sendSword(ALICE, BOB, "sword-1")
+        world.advance(60)
+        expect.equal(sword.status(), "done")
+        expect.equal(playerData.read(ALICE, gifts.coins), { balance = 60 })
+        expect.equal(playerData.read(BOB, gifts.coins), { balance = 40 })
+        expect.equal(playerData.read(BOB, gifts.swords), { owned = { ["sword-1"] = true } })
+        expect.equal(playerData.read(ALICE, gifts.swords), { owned = {} })
+        expect.equal(gifts.inbox.parked(BOB), {})
+        expect.equal(gifts.inbox.outgoing(ALICE), {})
+        expect.equal(world.failures, {})
+    end)
+end

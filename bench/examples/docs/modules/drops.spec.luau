@@ -1,0 +1,35 @@
+local PlayerData = require("../../../../src")
+local SpecTypes = require("../../../spec/SpecTypes")
+local Testing = require("../../../../src/testing")
+local declareDrops = require("./drops")
+
+local ALICE, BOB = 1234567890, 1234567891
+
+return function(spec: SpecTypes.Spec)
+    spec.test("a sword is dropped, picked up, taken back, and returned after a while", function(expect)
+        local world = Testing.createMemoryWorld()
+        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local game = declareDrops(playerData, (PlayerData.createInbox(playerData)))
+        expect.truthy(playerData.loadAsync(ALICE).ok)
+        expect.truthy(playerData.loadAsync(BOB).ok)
+        playerData.apply(ALICE, game.add, { id = "sword-1" })
+
+        expect.truthy(game.drop(ALICE, "sword-1").ok)
+        local again = game.drop(ALICE, "sword-1")
+        expect.equal(if again.ok then nil else again.reason, "AlreadyDropped")
+        expect.equal(game.onGround(), { ["sword-1"] = ALICE })
+        local picked = game.pickUp(BOB, "sword-1")
+        world.advance(60)
+        expect.equal(picked.status(), "done")
+        expect.equal(playerData.read(BOB, game.bag), { swords = { ["sword-1"] = { dropped = false } } })
+        expect.equal(playerData.read(ALICE, game.bag), { swords = {} })
+        local gone = game.takeBack("sword-1")
+        expect.equal(if gone.ok then nil else gone.reason, "NotOnGround")
+
+        expect.truthy(game.drop(BOB, "sword-1").ok)
+        world.advance(301)
+        expect.equal(game.onGround(), {}, "back to its owner")
+        expect.equal(playerData.read(BOB, game.bag), { swords = { ["sword-1"] = { dropped = false } } })
+        expect.equal(world.failures, {})
+    end)
+end
