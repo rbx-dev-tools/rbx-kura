@@ -80,4 +80,28 @@ return function(spec: SpecTypes.Spec)
         expect.equal(rawequal(new.items[1], other.items[1]), true)
         expect.equal(rawequal(new.items[2], old.items[2]), true)
     end)
+
+    spec.test("a buffer is copied, and given back when its bytes did not change", function(expect)
+        local old: { [string]: unknown } = { kept = buffer.fromstring("abc"), written = buffer.fromstring("xyz") }
+        table.freeze(old)
+        local origins: { [unknown]: unknown } = {}
+        local copy = copyWithOrigins(old, origins) :: { [string]: buffer } -- a deep copy of the table above
+        expect.equal(rawequal(copy.written, old.written), false, "bytes of its own")
+        buffer.writeu8(copy.written, 0, 65)
+        expect.equal(buffer.tostring(old.written :: buffer), "xyz", "the old value is not changed through the copy")
+        local new = restoreByOrigin(copy, origins) :: { [string]: unknown } -- the copy, restored
+        expect.equal(rawequal(new.kept, old.kept), true, "unchanged bytes keep their identity")
+        expect.equal(buffer.tostring(new.written :: buffer), "Ayz")
+    end)
+
+    spec.test("a result that holds a cycle is walked once and kept as it is", function(expect)
+        local old = bag()
+        local origins: { [unknown]: unknown } = {}
+        local copy = copyWithOrigins(old, origins) :: { [string]: unknown } -- a deep copy of a Bag
+        copy.self = copy
+        local new = restoreByOrigin(copy, origins) :: { [string]: unknown } -- the copy, restored
+        expect.equal(rawequal(new, copy), true, "a new value")
+        expect.equal(rawequal(new.self, copy), true, "the cycle is left for the check of the slice")
+        expect.equal(rawequal(new.items, old.items), true, "what did not change is shared")
+    end)
 end
