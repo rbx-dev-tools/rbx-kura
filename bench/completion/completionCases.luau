@@ -29,7 +29,6 @@ local cases: { CompletionTypes.Fixture } = {
                         "nameOf",
                         "observe",
                         "read",
-                        "recordMigration",
                         "releaseAsync",
                         "saveAsync",
                         "sessionOf",

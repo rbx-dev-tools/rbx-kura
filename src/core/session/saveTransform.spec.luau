@@ -16,8 +16,9 @@ local function input(revision: number, release: boolean): SessionTypes.SaveInput
         slices = { coins = { balance = revision } },
         -- The session mode writes every declared slice, changed or not.
         changed = {},
-        migrations = {},
-        isUnknownMigration = function(_: string): boolean
+        versions = { coins = 2 },
+        codecs = { coins = 1 },
+        isNewerData = function(_: RecordTypes.Meta): boolean
             return false
         end,
         release = release,
@@ -33,12 +34,13 @@ end
 -- A stored record held by `sessionId` at `epoch`, whose last write is `last`.
 local function stored(sessionId: string?, epoch: number, last: RecordTypes.LastSession?): { [string]: unknown }
     return writeRecord({
-        format = 1,
+        format = 2,
         data = { coins = { balance = 0 }, seasonPass = { tier = 3 } },
         meta = {
             owner = { sessionId = sessionId, epoch = epoch, renewCount = 7 },
             lastSession = last,
-            migrations = {},
+            versions = { coins = 1, seasonPass = 4 },
+            codecs = { seasonPass = 2 },
             written = WRITTEN,
         },
         zones = { inbox = { gift = 1 } },
@@ -56,6 +58,8 @@ return function(spec: SpecTypes.Spec)
         expect.equal(record.data, { coins = { balance = 5 }, seasonPass = { tier = 3 } }, "unknown slices stay")
         expect.equal(record.meta.owner, { sessionId = MINE, epoch = 3, renewCount = 8 })
         expect.equal(record.meta.lastSession, { session = MINE, revision = 5 })
+        expect.equal(record.meta.versions, { coins = 2, seasonPass = 4 }, "each slice written carries its numbers")
+        expect.equal(record.meta.codecs, { coins = 1, seasonPass = 2 }, "and the others keep theirs")
         expect.equal(record.zones, { inbox = { gift = 1 } }, "zones of modules are carried through")
     end)
 
@@ -101,12 +105,11 @@ return function(spec: SpecTypes.Spec)
     spec.test("a release request for this session is reported and stays; another is dropped", function(expect)
         local asked = stored(MINE, 3, nil)
         asked.meta = writeRecord({
-            format = 1,
+            format = 2,
             data = {},
             meta = {
                 owner = { sessionId = MINE, epoch = 3, renewCount = 7 },
                 release = { target = MINE, targetEpoch = 3, by = "job-b#9" },
-                migrations = {},
             },
             zones = {},
         }).meta

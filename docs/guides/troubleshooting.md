@@ -64,32 +64,12 @@ end
 
 **No message.** A key the library does not know yet is a new slice: every player starts from its default. The data under the old key is not lost, since slices a build does not declare are kept untouched. Put the key back as it was.
 
-To rename a slice on purpose, declare a record migration, which moves the stored data in the same load:
-
-<!-- example: troubleshooting/renameSlice -->
-```luau
-return function(playerData: PlayerData.PlayerData)
-    -- The slice was declared with `key = "setting"` before.
-    local settings = playerData.slice({ key = "settings", default = { music = true } })
-    -- Declared after the slices it writes. It runs on the records that hold "setting".
-    playerData.recordMigration({
-        name = "renameSettings",
-        reads = { "setting" },
-        writes = { "settings" },
-        up = function(slices)
-            return { settings = slices.setting }
-        end,
-    })
-    return settings
-end
-```
-
-A slice that declares [totals](../reference/api.md#the-slice-handle) needs the migration to give `totals` too, so it can check that no value appears or vanishes.
+To rename a slice on purpose, the new slice will receive the old one's data through a move, a migration step that reads another slice ([design 30.2](../design.md#302-declaring)). Moves are not built yet in this version: until they are, keep the old key.
 
 ## 4. An unknown option or field
 
 ```text
-createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, maxBytes, mode, place, refuseBuffers, replayCheck, strictUpdates, testRun, testers, validateEveryWrite, writes
+createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, maxBytes, mode, place, refuseBuffers, replayCheck, rollout, strictUpdates, testRun, testers, validateEveryWrite, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:

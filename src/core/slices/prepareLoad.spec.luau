@@ -1,10 +1,12 @@
--- What a load makes of a stored record (design 10): filling, migrations, refusals.
+-- What a load makes of a stored record (design 10, 30.3): decoding with the stored codec entry,
+-- the steps above the stored version, filling, refusals.
 local RecordTypes = require("../record/RecordTypes")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
 local declareSlice = require("./declareSlice")
+local encodeSlices = require("./encodeSlices")
 local prepareLoad = require("./prepareLoad")
 
 -- The kinds of invalid UTF-8 the conformance suite writes on the real service (requirements,
@@ -22,11 +24,15 @@ local INVALID_UTF8 = {
     { name = "byte FF", bytes = "\xFF" },
 }
 
-local function recordWith(data: { [string]: unknown }, migrations: { string }): RecordTypes.Record
+local function recordWith(
+    data: { [string]: unknown },
+    versions: { [string]: number }?,
+    codecs: { [string]: number }?
+): RecordTypes.Record
     return {
-        format = 1,
+        format = 2,
         data = data,
-        meta = { owner = { epoch = 1, renewCount = 0 }, migrations = migrations },
+        meta = { owner = { epoch = 1, renewCount = 0 }, versions = versions, codecs = codecs },
         zones = {},
     }
 end
@@ -40,7 +46,6 @@ local function registry(failing: boolean): SliceTypes.Registry
         studio = { balance = 10000, gems = 50 },
         migrations = {
             {
-                name = "balance-table",
                 up = function(old: unknown): unknown
                     if failing then
                         error("boom")
@@ -56,47 +61,56 @@ end
 
 return function(spec: SpecTypes.Spec)
     spec.test("a new player starts from the defaults, or from `studio` in Studio", function(expect)
-        local prepared = prepareLoad(registry(false), recordWith({}, {}), false)
+        local prepared = prepareLoad(registry(false), recordWith({}), false)
         expect.equal(prepared.ok, true)
         expect.equal(prepared.data, { coins = { balance = 0, gems = 0 }, settings = { music = true } })
-        expect.equal(prepared.migrations, { "coins/balance-table" }, "a fresh slice is in the newest shape")
-        local inStudio = prepareLoad(registry(false), recordWith({}, {}), true)
+        expect.equal(prepared.versions, { coins = 1, settings = 0 }, "a fresh slice is at its last version")
+        expect.equal(prepared.codecs, { coins = 0, settings = 0 })
+        expect.equal(prepared.migrated, {}, "and runs no step")
+        local inStudio = prepareLoad(registry(false), recordWith({}), true)
         expect.equal(inStudio.data.coins, { balance = 10000, gems = 50 })
     end)
 
     spec.test("a stored slice is migrated on a copy, then filled from the default", function(expect)
-        local stored = recordWith({ coins = 120, seasonPass = { tier = 3 } }, {})
+        local stored = recordWith({ coins = 120, seasonPass = { tier = 3 } })
         local prepared = prepareLoad(registry(false), stored, false)
         expect.equal(prepared.data.coins, { balance = 120, gems = 0 })
-        expect.equal(prepared.migrations, { "coins/balance-table" })
+        expect.equal(prepared.versions.coins, 1)
+        expect.equal(prepared.migrated, { "coins" })
         expect.equal(prepared.data.seasonPass, nil, "a slice this build does not declare is not looked at")
         expect.equal(stored.data.coins, 120, "the record is untouched")
     end)
 
-    spec.test("a migration the record lists does not run again", function(expect)
-        local stored = recordWith({ coins = { balance = 7 } }, { "coins/balance-table" })
+    spec.test("a step at or under the stored version does not run again", function(expect)
+        local stored = recordWith({ coins = { balance = 7 } }, { coins = 1 })
         local prepared = prepareLoad(registry(false), stored, false)
         expect.equal(prepared.data.coins, { balance = 7, gems = 0 })
-        expect.equal(prepared.migrations, {})
+        expect.equal(prepared.versions.coins, 1)
+        expect.equal(prepared.migrated, {})
     end)
 
-    spec.test("a migration this build does not know refuses the load: NewerData", function(expect)
-        local stored = recordWith({ coins = { balance = 7 } }, { "coins/balance-table", "coins/split-gems" })
+    spec.test("a version above the lists of this build refuses the load: NewerData", function(expect)
+        local stored = recordWith({ coins = { balance = 7 } }, { coins = 2 })
         local prepared = prepareLoad(registry(false), stored, false)
         expect.equal(prepared.ok, false)
         expect.equal(prepared.reason, "NewerData")
-        local foreign = recordWith({}, { "seasonPass/tiers" })
+        expect.truthy(string.find(prepared.detail or "", "migration version 2", 1, true) ~= nil, prepared.detail)
+        local encoded =
+            prepareLoad(registry(false), recordWith({ coins = { balance = 7 } }, { coins = 1 }, { coins = 1 }), false)
+        expect.equal(encoded.reason, "NewerData", "a codec version above a slice with no codec")
+        expect.truthy(string.find(encoded.detail or "", "codec version 1", 1, true) ~= nil, encoded.detail)
+        local foreign = recordWith({}, { seasonPass = 4 }, { seasonPass = 2 })
         expect.equal(prepareLoad(registry(false), foreign, false).ok, true, "of a slice of another place: ignored")
     end)
 
     spec.test("a failing migration refuses the load: MigrationFailed", function(expect)
-        local prepared = prepareLoad(registry(true), recordWith({ coins = 120 }, {}), false)
+        local prepared = prepareLoad(registry(true), recordWith({ coins = 120 }), false)
         expect.equal(prepared.ok, false)
         expect.equal(prepared.reason, "MigrationFailed")
     end)
 
     spec.test("a slice that does not validate refuses the load and is never reset: Corrupt", function(expect)
-        local stored = recordWith({ coins = { balance = "many" } }, { "coins/balance-table" })
+        local stored = recordWith({ coins = { balance = "many" } }, { coins = 1 })
         local prepared = prepareLoad(registry(false), stored, false)
         expect.equal(prepared.ok, false)
         expect.equal(prepared.reason, "Corrupt")
@@ -116,7 +130,7 @@ return function(spec: SpecTypes.Spec)
         local function same(value: unknown): unknown
             return value
         end
-        local stored = recordWith({ notes = { text = "a" } }, {})
+        -- Stored by the codec for the first, as it is for the second.
         local definitions: { SliceTypes.Definition } = {
             { key = "notes", default = { text = "" }, codec = { encode = same, decode = raises } },
             { key = "notes", default = { text = "" }, validate = raises },
@@ -126,7 +140,8 @@ return function(spec: SpecTypes.Spec)
             armed = false
             declareSlice(slices, definition)
             armed = true
-            local prepared = prepareLoad(slices, stored, false)
+            local codecs = if definition.codec ~= nil then { notes = 1 } else nil
+            local prepared = prepareLoad(slices, recordWith({ notes = { text = "a" } }, nil, codecs), false)
             expect.equal(prepared.reason, "Corrupt")
             local detail = prepared.detail or ""
             expect.truthy(string.find(detail, "broken by the game", 1, true), detail)
@@ -140,7 +155,7 @@ return function(spec: SpecTypes.Spec)
         end
         local slices: SliceTypes.Registry = { slices = {}, order = {} }
         declareSlice(slices, { key = "blob", default = { data = "" }, validate = anything })
-        local stored = recordWith({ blob = { data = buffer.fromstring("\0\255") } }, {})
+        local stored = recordWith({ blob = { data = buffer.fromstring("\0\255") } })
         local prepared = prepareLoad(slices, stored, false)
         expect.equal(prepared.ok, false)
         expect.equal(prepared.reason, "Corrupt")
@@ -164,7 +179,6 @@ return function(spec: SpecTypes.Spec)
             },
             migrations = {
                 {
-                    name = "bytes-in-a-string",
                     up = function(old: unknown): unknown
                         local fields = asTable(old)
                         local data = if fields then fields.data else nil
@@ -182,7 +196,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("each kind of invalid UTF-8 in a stored record refuses the load: Corrupt, slice named", function(expect)
         for _, kind in INVALID_UTF8 do
-            local stored = recordWith({ coins = { balance = 5 }, settings = { name = `a{kind.bytes}z` } }, {})
+            local stored = recordWith({ coins = { balance = 5 }, settings = { name = `a{kind.bytes}z` } })
             local prepared = prepareLoad(registry(false), stored, false)
             expect.equal(prepared.reason, "Corrupt", kind.name)
             local detail = prepared.detail or ""
@@ -218,7 +232,7 @@ return function(spec: SpecTypes.Spec)
             { name = "too deep", value = { items = deep }, says = "nested deeper than" },
         }
         for _, shape in shapes do
-            local prepared = prepareLoad(slices, recordWith({ bag = shape.value }, {}), false)
+            local prepared = prepareLoad(slices, recordWith({ bag = shape.value }, nil, { bag = 1 }), false)
             expect.equal(prepared.reason, "Corrupt", shape.name)
             expect.truthy(string.find(prepared.detail or "", shape.says, 1, true) ~= nil, shape.name)
         end
@@ -244,7 +258,7 @@ return function(spec: SpecTypes.Spec)
                 end,
             },
         })
-        local prepared = prepareLoad(slices, recordWith({ name = { hex = "41" } }, {}), false)
+        local prepared = prepareLoad(slices, recordWith({ name = { hex = "41" } }, nil, { name = 1 }), false)
         expect.equal(prepared.reason, "Corrupt")
         expect.truthy(
             string.find(prepared.detail or "", "once decoded, a string that is not valid UTF-8", 1, true) ~= nil
@@ -258,19 +272,83 @@ return function(spec: SpecTypes.Spec)
             default = { balance = 0 },
             migrations = {
                 {
-                    name = "to-table",
+                    label = "toTable",
                     up = function(old: unknown): unknown
                         return { balance = tostring(old) }
                     end,
                 },
             },
         })
-        local stored = recordWith({ coins = 12 }, {})
+        local stored = recordWith({ coins = 12 })
         local prepared = prepareLoad(slices, stored, false)
         expect.equal(prepared.reason, "MigrationFailed")
         expect.truthy(
-            string.find(prepared.detail or "", 'what the migration "coins/to-table" produced', 1, true) ~= nil
+            string.find(
+                prepared.detail or "",
+                `slice "coins" step 1 ("toTable"): the slice's validator refuses`,
+                1,
+                true
+            ) ~= nil
         )
         expect.equal(stored.data.coins, 12, "the record is untouched")
+    end)
+
+    spec.test("a slice stored by codec 1 of 3 decodes with the first and is written by the third", function(expect)
+        -- A spawn point: a map, then an array, then whole centimetres in an array (design 30.2).
+        local function point(x: unknown, y: unknown): { x: number, y: number }
+            return { x = if type(x) == "number" then x else 0, y = if type(y) == "number" then y else 0 }
+        end
+        local decoded: { number } = {}
+        local asMap: SliceTypes.Codec = {
+            encode = function(value: unknown): unknown
+                return value
+            end,
+            decode = function(stored: unknown): unknown
+                table.insert(decoded, 1)
+                local fields: { [unknown]: unknown } = asTable(stored) or {}
+                return point(fields.x, fields.y)
+            end,
+        }
+        local asArray: SliceTypes.Codec = {
+            encode = function(value: unknown): unknown
+                local fields: { [unknown]: unknown } = asTable(value) or {}
+                return { fields.x, fields.y }
+            end,
+            decode = function(stored: unknown): unknown
+                table.insert(decoded, 2)
+                local fields: { [unknown]: unknown } = asTable(stored) or {}
+                return point(fields[1], fields[2])
+            end,
+        }
+        local asCentimetres: SliceTypes.Codec = {
+            encode = function(value: unknown): unknown
+                local fields: { [unknown]: unknown } = asTable(value) or {}
+                local x, y = fields.x, fields.y
+                return { if type(x) == "number" then x * 100 else 0, if type(y) == "number" then y * 100 else 0 }
+            end,
+            decode = function(stored: unknown): unknown
+                table.insert(decoded, 3)
+                local fields: { [unknown]: unknown } = asTable(stored) or {}
+                local x, y = fields[1], fields[2]
+                return point(if type(x) == "number" then x / 100 else 0, if type(y) == "number" then y / 100 else 0)
+            end,
+        }
+        local slices: SliceTypes.Registry = { slices = {}, order = {} }
+        declareSlice(slices, { key = "home", default = { x = 0, y = 0 }, codec = { asMap, asArray, asCentimetres } })
+        table.clear(decoded)
+        local prepared = prepareLoad(slices, recordWith({ home = { x = 10, y = 5 } }, nil, { home = 1 }), false)
+        expect.equal(prepared.ok, true)
+        expect.equal(decoded, { 1 }, "the entry that wrote the stored form decodes it")
+        expect.equal(prepared.data.home, { x = 10, y = 5 })
+        expect.equal(prepared.codecs.home, 3, "the next save writes with the last entry")
+        local stored = encodeSlices(slices, prepared.data, {})
+        expect.equal(stored.home, { 1000, 500 })
+
+        table.clear(decoded)
+        local again = prepareLoad(slices, recordWith({ home = { 1000, 500 } }, nil, { home = 3 }), false)
+        expect.equal(decoded, { 3 })
+        expect.equal(again.data.home, { x = 10, y = 5 })
+        local newer = prepareLoad(slices, recordWith({ home = { 1000, 500 } }, nil, { home = 4 }), false)
+        expect.equal(newer.reason, "NewerData", "a codec version above the list")
     end)
 end

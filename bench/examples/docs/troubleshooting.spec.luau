@@ -4,7 +4,6 @@ local PlayerData = require("../../../src")
 local SpecTypes = require("../../spec/SpecTypes")
 local Testing = require("../../../src/testing")
 local fs = require("@lune/fs")
-local renameSlice = require("./troubleshooting/renameSlice")
 
 local PAGE = "docs/guides/troubleshooting.md"
 local USER = 1234567890
@@ -83,26 +82,6 @@ return function(spec: SpecTypes.Spec)
             playerData.apply(USER, roll, nil)
         end)
         expectQuoted(expect, quoted(impure))
-    end)
-
-    spec.test("3: a renamed slice keeps its data, and a new player starts from the default", function(expect)
-        local world = Testing.createMemoryWorld()
-        local before = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
-        local setting = before.slice({ key = "setting", default = { music = true } })
-        local session = before.loadAsync(USER)
-        setting.update(USER, function()
-            return { music = false }
-        end)
-        if session.ok then
-            before.releaseAsync(session.value)
-        end
-        local after = PlayerData.createPlayerData(world.server("b"), { game = "docs", dataVersion = 1 })
-        local settings = renameSlice(after)
-        expect.truthy(after.loadAsync(USER).ok)
-        expect.equal(after.read(USER, settings), { music = false })
-        expect.truthy(after.loadAsync(USER + 1).ok)
-        expect.equal(after.read(USER + 1, settings), { music = true })
-        expect.equal(world.failures, {})
     end)
 
     spec.test("4: an unknown option, a misspelt field and a value of the wrong kind", function(expect)

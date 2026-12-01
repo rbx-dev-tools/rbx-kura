@@ -74,6 +74,7 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`budgetReserve`](#budgetreserve) | instance | 0.5 | as set |
 | [`debug`](#debug) | instance | off | as set |
 | [`freshReadBeforeWrite`](#freshreadbeforewrite) | instance | off | as set |
+| [`rollout`](#rollout) | instance | `"atOnce"` | as set |
 | [`freezeValues`](#freezevalues) | instance, slice | on | forced |
 | [`detectYields`](#detectyields) | instance | on | forced |
 | [`strictUpdates`](#strictupdates) | instance | off | forced |
@@ -124,6 +125,10 @@ Logs every step of the protocol (acquire, renewal, save, release, transfers) at 
 ### `freshReadBeforeWrite`
 
 Reads the key without the cache before every write that may commit, which adds one read per save. It is off because a commit made from a cached value is refused and run again by the service, as measured on live servers. **Leave it off** unless you have a reason to distrust that.
+
+### `rollout`
+
+How a new codec entry or a new migration step reaches the stored data. `"atOnce"`, the default and the only value this version takes, writes every slice with the last entry of its codec list and at the last step of its migration list from the first save of the new build. A server of the build before it then refuses those records with `NewerData` before it takes the lock, so nothing is written over, but a player it sends away cannot play there until it is updated. **Leave it** before release, when outdated data is wiped anyway; the two-step form, which writes the previous pair of versions until every server runs the new build, comes with a later version.
 
 ### `freezeValues`
 

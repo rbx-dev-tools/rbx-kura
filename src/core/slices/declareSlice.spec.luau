@@ -1,6 +1,7 @@
 -- Declaring a slice (requirement A2), the validator inferred from its default, and the checks a
 -- new value goes through (E7).
 local CodecTypes = require("../../modules/codecs/CodecTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
@@ -95,8 +96,67 @@ return function(spec: SpecTypes.Spec)
         local entry = registry.slices.position
         local encoded = encodeSlices(registry, { position = { x = 3, y = -4 } }, {})
         expect.equal(encoded, { position = "3;-4" })
-        local decode = entry.decode
-        expect.equal(if decode then decode(encoded.position) else nil, { x = 3, y = -4 })
+        expect.equal(#entry.codecs, 1, "one codec is version 1")
+        expect.equal(entry.codecs[1].decode(encoded.position), { x = 3, y = -4 })
+    end)
+
+    spec.test("a codec list keeps its order and saves with its last entry; anything else is refused", function(expect)
+        local function tagged(tag: string): SliceTypes.Codec
+            return {
+                encode = function(value: unknown): unknown
+                    return { tag = tag, value = value }
+                end,
+                decode = function(stored: unknown): unknown
+                    local fields: { [unknown]: unknown } = asTable(stored) or {}
+                    return fields.value
+                end,
+            }
+        end
+        local registry = empty()
+        local entry = declareSlice(registry, { key = "home", default = 1, codec = { tagged("a"), tagged("b") } })
+        expect.equal(#entry.codecs, 2)
+        expect.equal(encodeSlices(registry, { home = 4 }, {}), { home = { tag = "b", value = 4 } })
+        local noDecode: unknown = { encode = tostring }
+        local refused: { [string]: unknown } = {
+            ["an empty list"] = {},
+            ["a list with a hole"] = { [1] = tagged("a"), [3] = tagged("c") },
+            ["an entry with no decode"] = { tagged("a") :: unknown, noDecode },
+            ["a codec with no decode"] = noDecode,
+            ["a function"] = tostring,
+        }
+        for name, codec in refused do
+            local message = expect.fails(function()
+                declareSlice(empty(), { key = "home", default = 1, codec = codec })
+            end, name)
+            expect.truthy(string.find(message, "neither one codec nor a list", 1, true) ~= nil, message)
+        end
+    end)
+
+    spec.test("a migration step needs up, and a label is unique in its slice and not reserved", function(expect)
+        local function same(value: unknown): unknown
+            return value
+        end
+        local entry = declareSlice(empty(), {
+            key = "bag",
+            default = 0,
+            migrations = { { up = same }, { label = "renamed", up = same }, { up = same } },
+        })
+        expect.equal(#entry.migrations, 3)
+        local refused: { [string]: { steps: { PlayerDataTypes.Migration }, says: string } } = {
+            ["no up"] = { steps = { { up = same }, { label = "later" } }, says = 'slice "bag" step 2 needs an up' },
+            ["a label twice"] = {
+                steps = { { label = "once", up = same }, { label = "once", up = same } },
+                says = 'step 2 uses the label "once", which an earlier step uses',
+            },
+            ["the reserved label"] = { steps = { { label = "retired", up = same } }, says = 'the label "retired"' },
+            ["an empty label"] = { steps = { { label = "", up = same } }, says = "a label that is not a string" },
+        }
+        for name, case in refused do
+            local message = expect.fails(function()
+                declareSlice(empty(), { key = "bag", default = 0, migrations = case.steps })
+            end, name)
+            expect.truthy(string.find(message, case.says, 1, true) ~= nil, message)
+        end
     end)
 
     spec.test("a live value holds no buffer; a codec stores bytes as one unless the slice refuses", function(expect)

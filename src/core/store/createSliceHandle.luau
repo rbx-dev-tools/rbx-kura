@@ -80,7 +80,7 @@ local function createSliceHandle<T>(
             refuseValue(`the total "{tostring(name)}"`)
             -- The measure is given values of its own slice, which are T.
             local erased = (measure :: unknown) :: (data: unknown) -> number
-            declareTotal(entry, name, erased, context.loads > 0, context.slices.recordMigrations)
+            declareTotal(entry, name, erased, context.loads > 0)
         end,
         uniques = function(list: (data: T) -> { [string]: boolean })
             refuseValue("the uniques")

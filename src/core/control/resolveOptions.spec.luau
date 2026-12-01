@@ -43,6 +43,7 @@ return function(spec: SpecTypes.Spec)
             doubleRun = true,
             replayCheck = true,
             detectYields = false,
+            rollout = "atOnce",
         }, nil, "live")
         expect.equal(settings, {
             mode = "unlocked",
@@ -57,6 +58,7 @@ return function(spec: SpecTypes.Spec)
             doubleRun = true,
             replayCheck = true,
             detectYields = false,
+            rollout = "atOnce",
             validateEveryWrite = false,
         })
         local slice = resolve({ maxBytes = 1000 }, { maxBytes = 50 }, "live")
@@ -91,6 +93,8 @@ return function(spec: SpecTypes.Spec)
             { maxBytes = -1 },
             { mode = "shared" },
             { writes = "draft" },
+            -- The two-step deployment is not built yet (design 30.10).
+            { rollout = "twoStep" },
             { budgetReserve = 1 },
         }
         for _, instance in wrong do

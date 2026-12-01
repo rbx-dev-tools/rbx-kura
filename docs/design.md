@@ -1279,7 +1279,9 @@ fails the check.
 
 Version 9 of the requirements changes the codecs and migrations of this section: a codec list and
 a migration list per slice, one version number of each per slice in the record, and moves between
-slices in the receiving slice ([section 30](#30-codec-and-migration-lists), not built yet).
+slices in the receiving slice ([section 30](#30-codec-and-migration-lists)). The lists, the numbers and
+the load without moves are built (30.12); where this section names migration names or record
+migrations, section 30 is what the code does.
 
 `prepareLoad(record, registry)` is a pure function that runs **inside write 1**, on a copy. It
 either returns the data the session will hold or a refusal, and on a refusal the transform returns
@@ -2976,7 +2978,8 @@ step; the record is untouched (10).
 
 Decided for removal (version 9 of the requirements): moves become steps of the receiving slice,
 and the record keeps a number per slice instead of names ([section 30](#30-codec-and-migration-lists)).
-This section describes the code of main until that is built.
+Removed from the code by part 1 of section 30 (30.12); the moves that replace them come with part
+2. This section is kept as the record of what they did.
 
 ```luau
 export type RecordMigration = {
@@ -3548,9 +3551,10 @@ imported twice, none imported over data, no purchase id granted again.
 
 ## 30. Codec and migration lists
 
-Version 9 of the requirements (S2 to S6, S8, S9), decided by the owner on 2026-12-01 and **not
-built yet**: the owner reviewed this proposal on 2026-12-01 and accepted it with the answers of
-30.11. Once built, it
+Version 9 of the requirements (S2 to S6, S8, S9), decided by the owner on 2026-12-01: the owner
+reviewed this proposal on 2026-12-01 and accepted it with the answers of 30.11. **Part 1 of 30.10 is
+built** (the record meta, the lists and the load without moves, 30.12); parts 2 and 3 are not. Once
+built, it
 replaces the codec and migration bullets of section 10, section 24.2 (record migrations) and the
 codecs of Roblox datatypes in `modules/codecs`. What the owner decided, in short:
 
@@ -4174,3 +4178,47 @@ The owner took every recommendation below on 2026-12-01.
 5. **Snapshot files are never overwritten.** Decided as written: a deliberate change before
    release deletes the file in the same commit; an option that rewrites files would make the
    test pass on exactly the edit it exists to stop.
+
+### 30.12 Part 1: what is built, and the choices it made
+
+Built on 2026-12-01 (branch `feat/slice-lists`): the first row group of 30.10. Record format 2
+(`RecordTypes`, `RecordFormat`, `readRecord`, `writeRecord`, `createRecord`), a format 1 record
+refused as `Corrupt` (30.11, item 2); the codec list (`codecList`, `Entry.codecs`, `AnyCodec` in
+`PlayerDataTypes`); the migration list per slice (`runSteps`, `stepName`); `findNewerData`, which
+both `prepareLoad` and the unlocked save ask; `prepareLoad` as 30.3 without its steps 4 (moves), 5
+and 7; the `rollout` option with `atOnce` only. Record migrations are removed with their specs
+(`declareRecordMigration`, `runRecordMigrations`, `isUnknownMigration`, `migrationSlice`,
+`migrationNamespace.spec`): keeping them on format 2 would have meant a second numbering for them.
+
+Points section 30 left open, each settled by the smallest choice consistent with it:
+
+- **`Prepared.migrated`**, the keys of the slices whose steps the load ran, besides `versions` and
+  `codecs`: the unlocked mode (C3) writes only the slices a session changed, and a slice the steps
+  reshaped counts as changed before the first save, as a slice a migration reshaped did before.
+- **The numbers go with the data they describe.** A save writes the numbers of each slice it
+  writes, from `Prepared`, and keeps the stored numbers of every other slice (S1), in both modes.
+  Zeros are dropped by `writeRecord`, and an empty map is not written. The numbers of a slice in
+  `Prepared.removed` are left as they are: nothing sets `removed` until retired slices (part 2)
+  decide what their number becomes.
+- **A step with no `up` is refused at declaration** while moves are not built: `up` stays optional
+  in `Migration`, as 30.2 types it, so part 2 adds `reads` and `move` without changing it. The
+  checks of one declaration built now: a label that is not a non-empty string, a label used twice,
+  the reserved label `"retired"`. An empty codec list is "neither one codec nor a list of them":
+  a slice with no codec omits the field.
+- **`NewerData` looks at every declared slice**, whether or not the record holds its data, and at
+  no other: a number of an undeclared slice is never read (S1).
+- **A slice stored at codec version 0 is taken as stored** by a build that declares codecs for it:
+  absent means "stored as it is" (30.1), so no entry decodes it, and the next save writes it with
+  the last entry.
+- **The slice's validator after steps** names the last step of the list (`slice "coins" step 3
+  ("addSpent"): the slice's validator refuses what it produced`), as it named the last migration
+  before.
+- **`rollout`** is the type `"atOnce"` alone; `"twoStep"` is refused as a value of the wrong kind
+  until the write pair of 30.5 is built, which needs the switches module.
+- **`checkGameCode`** runs the last codec entry only: its samples are of the newest shape, which
+  only the last entry writes. The older entries are the snapshot test's (30.8, part 3).
+- **The bench**: `declareCoreSlice` labels each step with the migration name of the build, and runs
+  `renameGame` as a plain step, as the libraries with no slices do, so `sliceRenamedDuringRollout`
+  still runs on the core but moves nothing until part 2. The troubleshooting example
+  `renameSlice` and the spec `createSliceHandle` "a total declared after a record migration" are
+  removed with record migrations, and come back with moves.

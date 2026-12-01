@@ -20,7 +20,6 @@ local SessionTypes = require("./SessionTypes")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local logStep = require("../report/logStep")
-local migrationSlice = require("../slices/migrationSlice")
 local nextBackoff = require("../../libraries/nextBackoff")
 local prepareLoad = require("../slices/prepareLoad")
 local readFresh = require("./readFresh")
@@ -131,13 +130,11 @@ local function acquireRecord(
         elseif seen.outcome == "Acquired" and prepared ~= nil then
             session.epoch = seen.epoch
             session.data = prepared.data
-            session.migrations = prepared.migrations
-            -- A slice a migration reshaped is a change: the unlocked mode writes it with its first save.
-            for _, name in prepared.migrations do
-                local key = migrationSlice(name)
-                if key ~= nil then
-                    session.changed[key] = 0
-                end
+            session.versions = prepared.versions
+            session.codecs = prepared.codecs
+            -- A slice the steps reshaped is a change: the unlocked mode writes it with its first save.
+            for _, key in prepared.migrated do
+                session.changed[key] = 0
             end
             session.removed = prepared.removed
             -- A copy of the table, not of the zones: a zone is replaced, never changed in place.

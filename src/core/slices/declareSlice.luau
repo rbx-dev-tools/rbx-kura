@@ -1,7 +1,8 @@
 -- Declares a slice in the registry of an instance (requirement A2): `key` and `default` are
 -- enough, every other part has a default. Raises on a declaration that cannot work: a key used
--- twice, a default its own validator refuses or a data store would not take, a slice a record
--- migration declared before it removes. Its totals and its uniques are declared afterwards, on
+-- twice, a default its own validator refuses or a data store would not take, a codec that is
+-- neither one codec nor a list of them, a migration step with no `up` or with a label used twice
+-- or reserved (design 30.6). Its totals and its uniques are declared afterwards, on
 -- its handle (`declareTotal`, `declareUniques`).
 local LibraryFormat = require("../../libraries/LibraryFormat")
 local PlayerDataTypes = require("../../PlayerDataTypes")
@@ -9,6 +10,7 @@ local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local callGame = require("../../libraries/callGame")
 local checkSlice = require("./checkSlice")
+local codecList = require("./codecList")
 local failureVerb = require("../../libraries/failureVerb")
 local inferValidator = require("./inferValidator")
 
@@ -24,29 +26,28 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
     elseif definition.default == nil then
         error(`the slice "{key}" needs a default`, 0)
     end
-    local names: { [string]: boolean } = {}
+    local labels: { [string]: boolean } = {}
     local migrations: { PlayerDataTypes.Migration } = definition.migrations or {}
-    for _, migration in migrations do
-        local prefix = SliceFormat.RECORD_MIGRATION_PREFIX
-        if names[migration.name] or string.find(migration.name, SliceFormat.MIGRATION_SEPARATOR, 1, true) then
-            error(`the migration "{migration.name}" of slice "{key}" is named twice or holds a slash`, 0)
-        elseif string.sub(migration.name, 1, #prefix) == prefix then
+    for version, step in migrations do
+        local label = step.label
+        if type(step.up) ~= "function" then
+            error(`slice "{key}" step {version} needs an up function`, 0)
+        elseif label ~= nil and (type(label) ~= "string" or label == "") then
+            error(`slice "{key}" step {version} has a label that is not a string with text in it`, 0)
+        elseif label ~= nil and labels[label] then
+            error(`slice "{key}" step {version} uses the label "{label}", which an earlier step uses`, 0)
+        elseif label == SliceFormat.RETIRED_LABEL then
             error(
-                `the migration "{migration.name}" of slice "{key}" starts with "{prefix}", kept for record migrations`,
+                `slice "{key}" step {version} uses the label "{label}", kept for the step of a slice that left the game`,
                 0
             )
         end
-        names[migration.name] = true
-    end
-    -- A record migration removes the slices it reads and does not write: declaring one of them
-    -- after it is the same mistake as declaring it before, which `declareRecordMigration` refuses.
-    local moves: { PlayerDataTypes.RecordMigration } = registry.recordMigrations or {}
-    for _, moved in moves do
-        if table.find(moved.reads, key) ~= nil and table.find(moved.writes, key) == nil then
-            error(`the slice "{key}" is declared, and the record migration "{moved.name}" removes it`, 0)
+        if label ~= nil then
+            labels[label] = true
         end
     end
-    local codec = definition.codec
+    local codecs = codecList(key, definition.codec)
+    local last = codecs[#codecs]
     local inferred, explain = inferValidator(definition.default)
     local validate: (value: unknown) -> boolean = definition.validate or inferred
     local entry: SliceTypes.Entry = {
@@ -58,8 +59,8 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         explain = if definition.validate == nil then explain else nil,
         totals = {},
         migrations = migrations,
-        encode = if codec then codec.encode else nil,
-        decode = if codec then codec.decode else nil,
+        codecs = codecs,
+        encode = if last ~= nil then last.encode else nil,
         maxBytes = definition.maxBytes or SliceFormat.SLICE_MAX_BYTES,
         refuseBuffers = definition.refuseBuffers == true,
         encodeJson = registry.encodeJson,

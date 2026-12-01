@@ -8,10 +8,10 @@
 --
 -- It declares the game on an instance of the test world, then calls each function of the game
 -- once, through the yield check: for every slice, on its sample (`samples[key]`, else its Studio
--- value, else its default), the validator, the codec (encode, then decode of what it encoded),
--- each migration and its validator, each total and the unique list; each record migration and its
--- totals, on the samples of the slices it reads. A migration is written for an older shape and may
--- raise on the current sample: only its yield is a failure. Then it plays one visit on the memory world (a
+-- value, else its default), the validator, the last codec entry (encode, then decode of what it
+-- encoded: the sample is of the newest shape, which only the last entry writes), each migration
+-- step and its validator, each total and the unique list. A step is written for an older shape and
+-- may raise on the current sample: only its yield is a failure. Then it plays one visit on the memory world (a
 -- load, an update of each slice to its sample, a save, a release, a load on a second server), so
 -- every hook, listener, collector, binder and plug-in the game registered runs once where the
 -- library calls it, and whatever the library reports is a failure. Raises with every failure,
@@ -19,10 +19,12 @@
 local PlayerDataTypes = require("../PlayerDataTypes")
 local TestingFormat = require("./TestingFormat")
 local callGame = require("../libraries/callGame")
+local codecList = require("../core/slices/codecList")
 local createMemoryWorld = require("./createMemoryWorld")
 local createPlayerData = require("../core/store/createPlayerData")
 local deepCopy = require("../libraries/deepCopy")
 local failureVerb = require("../libraries/failureVerb")
+local stepName = require("../core/slices/stepName")
 
 type Definition = PlayerDataTypes.SliceDefinition<unknown>
 
@@ -33,7 +35,6 @@ local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -
     local playerData = createPlayerData(services, config)
     local problems: { string } = {}
     local definitions: { Definition } = {}
-    local moves: { PlayerDataTypes.RecordMigration } = {}
 
     -- `strict` false: a raise is not a failure, only a yield (a migration written for an older
     -- shape may raise on the current sample, and runs only on records of that shape).
@@ -70,10 +71,6 @@ local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -
         end
         return watched
     end
-    declared.recordMigration = function(definition: PlayerDataTypes.RecordMigration)
-        table.insert(moves, definition)
-        playerData.recordMigration(definition)
-    end
     declare(declared)
 
     local sampleOf: { [string]: unknown } = {}
@@ -90,7 +87,8 @@ local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -
         if validate ~= nil then
             try(`{slice} validate`, true, validate, deepCopy(sample))
         end
-        local codec = definition.codec
+        local codecs = codecList(key, definition.codec)
+        local codec = codecs[#codecs]
         if codec ~= nil then
             local stored = try(`{slice} codec encode`, true, codec.encode, deepCopy(sample))
             if stored ~= nil then
@@ -98,11 +96,13 @@ local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -
             end
         end
         local migrations: { PlayerDataTypes.Migration } = definition.migrations or {}
-        for _, migration in migrations do
-            local migrated = try(`{slice} migration "{migration.name}"`, false, migration.up, deepCopy(sample))
+        for version, migration in migrations do
+            local step = stepName(key, version, migration.label)
+            local up = migration.up
+            local migrated = if up ~= nil then try(step, false, up, deepCopy(sample)) else nil
             local check = migration.validate
             if check ~= nil and migrated ~= nil then
-                try(`{slice} validate of migration "{migration.name}"`, false, check, migrated)
+                try(`{step}: its validate`, false, check, migrated)
             end
         end
         for name, total in totalsOf[key] do
@@ -113,23 +113,6 @@ local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -
             try(`{slice} uniques`, true, uniques, deepCopy(sample))
         end
     end
-    for _, move in moves do
-        -- A copy of the samples for each call: a function that changes what it is given changes
-        -- nothing else.
-        local function input(): { [string]: unknown }
-            local slices: { [string]: unknown } = {}
-            for _, key in move.reads do
-                slices[key] = deepCopy(sampleOf[key])
-            end
-            return slices
-        end
-        try(`record migration "{move.name}"`, false, move.up, input())
-        local moveTotals: { [string]: (slices: { [string]: unknown }) -> number } = move.totals or {}
-        for name, total in moveTotals do
-            try(`total "{name}" of record migration "{move.name}"`, false, total, input())
-        end
-    end
-
     -- One visit, so the hooks run where the library calls them; the library reports what fails.
     -- It runs in a thread of the world, which the clock of the world moves on.
     local function visit()

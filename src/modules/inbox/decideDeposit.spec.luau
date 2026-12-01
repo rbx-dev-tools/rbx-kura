@@ -26,12 +26,11 @@ local function stored(zones: { [string]: unknown }): { [string]: unknown }
     local meta: { [string]: unknown } = {
         owner = { sessionId = "job#1", epoch = 4, renewCount = 7 },
         lastSession = { session = "job#1", revision = 7 },
-        migrations = {},
     }
     for name, zone in zones do
         meta[name] = zone
     end
-    return { format = 1, data = { coins = { balance = 10 } }, meta = meta }
+    return { format = 2, data = { coins = { balance = 10 } }, meta = meta }
 end
 
 return function(spec: SpecTypes.Spec)

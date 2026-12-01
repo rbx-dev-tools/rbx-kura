@@ -24,11 +24,11 @@ end
 
 -- A stored record nobody holds, with the given zones.
 local function released(zones: { [string]: unknown }): { [string]: unknown }
-    local meta: { [string]: unknown } = { owner = { epoch = 3, renewCount = 9 }, migrations = {} }
+    local meta: { [string]: unknown } = { owner = { epoch = 3, renewCount = 9 } }
     for name, zone in zones do
         meta[name] = zone
     end
-    return { format = 1, data = {}, meta = meta }
+    return { format = 2, data = {}, meta = meta }
 end
 
 return function(spec: SpecTypes.Spec)
@@ -128,7 +128,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(second, { outcome = "Swept", delivered = 4, waiting = 0 })
 
             local held = released({ outbox = outbox })
-            held.meta = { owner = { sessionId = "job#1", epoch = 4, renewCount = 0 }, migrations = {}, outbox = outbox }
+            held.meta = { owner = { sessionId = "job#1", epoch = 4, renewCount = 0 }, outbox = outbox }
             world.backend.write(source.store, source.key, held, nil, "spec", "SetAsync")
             expect.equal(sweepOutbox(services, locate, LIMITS, source).outcome, "Held", "left to its holder")
         end)

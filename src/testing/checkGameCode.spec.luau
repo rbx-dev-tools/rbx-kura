@@ -38,7 +38,7 @@ local function game(broken: string?): (playerData: PlayerDataTypes.PlayerData) -
             },
             migrations = {
                 {
-                    name = "fromGold",
+                    label = "fromGold",
                     up = function(old: unknown): unknown
                         fault("migration")
                         -- Written for the old shape: it raises on the current one, which is no failure.
@@ -70,7 +70,7 @@ return function(spec: SpecTypes.Spec)
             { broken = "decode raises", named = "codec decode raised" },
             { broken = "total raises", named = "could not be checked: its code raised" },
             { broken = "total yields", named = "could not be checked: its code yielded" },
-            { broken = "migration yields", named = 'migration "fromGold" yielded' },
+            { broken = "migration yields", named = 'step 1 ("fromGold") yielded' },
             { broken = "listener yields", named = "a listener of changed" },
         }
         for _, case in cases do

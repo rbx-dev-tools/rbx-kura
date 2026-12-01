@@ -22,41 +22,30 @@ export type PendingControl<R> = ResultTypes.PendingControl<R>
 export type TeleportRefusal = ResultTypes.TeleportRefusal
 export type SaveOutcome = ResultTypes.SaveOutcome
 
--- A migration of one slice, named once and for all. `down` is the way back that the two-step
--- activation of requirement S3 needs; version 1 of the core applies every migration at once.
+-- One step of a slice's migration list (S2, design 30.2). Its position in the list is its version,
+-- and the record keeps the version each slice is at: a step is never edited, removed or reordered.
+-- `up` takes the value at the version before and returns the value at this version; pure, and
+-- given a copy. `label` is optional and unique in its slice; it names the step in errors (S5).
 -- `validate` checks the output of `up` before the next step runs (S5): a step with none is checked
--- by the next one that has one, and the last by the slice's own `validate`.
+-- by the next one that has one, and the last by the slice's own `validate`. `down` is the way back
+-- of the two-step deployment (S3), which the core does not run yet (`rollout = "atOnce"`).
+-- `up` is optional because a move between slices (S6, not built yet) will take its place; a step
+-- with no `up` is refused at declaration until then.
 export type Migration = {
-    name: string,
-    up: (old: unknown) -> unknown,
+    label: string?,
+    up: ((old: unknown) -> unknown)?,
     down: ((new: unknown) -> unknown)?,
     validate: ((value: unknown) -> boolean)?,
 }
 
--- A migration of the record that moves data between slices (requirement S6, design 24.2): a
--- rename, a merge, a split. It runs on the stored form of the slices, before their codecs and
--- before the migrations of each slice, and its result is adopted with them or not at all.
-export type RecordMigration = {
-    -- Unique in the game, and never the name of a migration of a slice it touches.
-    name: string,
-    -- The keys of the slices it reads, and of those it writes. A slice it reads and does not write
-    -- is removed from the key by the save that stores the result. Every slice it writes is declared.
-    reads: { string },
-    writes: { string },
-    -- Pure. Given the stored form of the slices it reads (nil for one the record does not hold),
-    -- returns the stored form of the slices it writes, by key.
-    up: (slices: { [string]: unknown }) -> { [string]: unknown },
-    down: ((slices: { [string]: unknown }) -> { [string]: unknown })?,
-    -- The quantities that are value, by name: each function is given the slices it touches, by
-    -- key, before the migration and after it, and must count the same value in both shapes.
-    -- Required when a slice it writes declares totals.
-    totals: { [string]: (slices: { [string]: unknown }) -> number }?,
-    -- The totals it may lower, by name. Any other total that changes refuses the load.
-    loses: { [string]: boolean }?,
-}
-
 -- Two pure functions with no Roblox API, so the same file decodes the slice in a Lune tool (S4).
 export type Codec<T> = { encode: (value: T) -> unknown, decode: (stored: unknown) -> T }
+
+-- An entry of a codec list (S4, design 30.2). Each entry encodes and decodes the shape of its own
+-- version, and `Codec<T>` is invariant in T, so neither `Codec<unknown>` nor a union holds them
+-- all. The old solver also takes the type of the first entry for an inline list of different
+-- shapes (requirements, section 0): each entry is annotated `AnyCodec` where it is written.
+export type AnyCodec = Codec<any> -- any: a Luau list cannot give each of its entries its own type
 
 export type SliceDefinition<T> = {
     key: string,
@@ -65,8 +54,12 @@ export type SliceDefinition<T> = {
     studio: T?,
     -- Inferred from `default` when absent.
     validate: ((value: unknown) -> boolean)?,
+    -- Append only: the position of a step is its version (S2).
     migrations: { Migration }?,
-    codec: Codec<T>?,
+    -- One codec (version 1), or the list of every codec this slice was ever written with, oldest
+    -- first: saves write with the last, a load decodes with the one that wrote the stored form (S4).
+    -- Append only.
+    codec: (Codec<T> | { AnyCodec })?,
     -- The largest encoded size of the slice, in bytes (E7).
     maxBytes: number?,
     -- Refuses a buffer in the stored value of the slice. Off by default: a data store keeps the
@@ -207,6 +200,10 @@ export type Config = {
     mode: ControlTypes.Mode?,
     -- A fresh read before every write that may commit (design 6.5). Off by default.
     freshReadBeforeWrite: boolean?,
+    -- How new codec entries and migration steps reach the stored data (S3, design 30.5): "atOnce",
+    -- the default and the only form built yet, writes every slice with its last codec entry and at
+    -- its last migration version, and an older server refuses those records before the lock.
+    rollout: ControlTypes.Rollout?,
     -- The share of the request budgets left to the game's own requests, from 0 to under 1 (E3).
     -- 0.5 by default. The library keeps its writes within the rest: when that is short, the
     -- periodic saves wait, up to twice their period, and `saveAsync` answers `Failed`.
@@ -258,8 +255,6 @@ export type PlayerDataSignals = {
 
 export type PlayerData = {
     slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
-    -- Declares a migration that moves data between slices (S6), after the slices it writes.
-    recordMigration: (definition: RecordMigration) -> (),
 
     -- Nil when no session is held. Never yields.
     read: <T>(id: Id, slice: Slice<T>) -> T?,

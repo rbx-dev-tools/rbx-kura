@@ -10,7 +10,7 @@ local asTable = require("../../libraries/asTable")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local takesScope = require("./takesScope")
 
-type Value = boolean | number | ControlTypes.Mode | ControlTypes.Writes
+type Value = boolean | number | ControlTypes.Mode | ControlTypes.Writes | ControlTypes.Rollout
 
 local function checked(name: string, option: ControlTypes.Option, value: unknown): Value
     local kind: ControlTypes.Kind = option.kind
@@ -32,6 +32,10 @@ local function checked(name: string, option: ControlTypes.Option, value: unknown
         end
     elseif kind == "writes" then
         if value == "copy" or value == "clone" then
+            return value
+        end
+    elseif kind == "rollout" then
+        if value == "atOnce" then
             return value
         end
     else
@@ -86,6 +90,7 @@ local function resolveOptions(
     end
     local mode: ControlTypes.Mode = if values.mode == "unlocked" then "unlocked" else "session"
     local writes: ControlTypes.Writes = if values.writes == "clone" then "clone" else "copy"
+    local rollout: ControlTypes.Rollout = "atOnce"
     return {
         mode = mode,
         freshReadBeforeWrite = flag("freshReadBeforeWrite"),
@@ -96,6 +101,7 @@ local function resolveOptions(
         refuseBuffers = flag("refuseBuffers"),
         debug = flag("debug"),
         writes = writes,
+        rollout = rollout,
         doubleRun = flag("doubleRun"),
         replayCheck = flag("replayCheck"),
         detectYields = flag("detectYields"),
