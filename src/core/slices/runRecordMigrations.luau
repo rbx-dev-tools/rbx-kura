@@ -2,8 +2,9 @@
 -- order they were declared, on the stored form of the slices: before any codec and before the
 -- migrations of each slice. `slices` is a copy the caller owns and is changed in place; `listed`
 -- and `ran` too: each migration that runs, or that has nothing to move, is listed as
--- "<slice>/@<name>" for every slice it touches (the "@" keeps it apart from the steps of a slice), so a build that declares one of those slices and
--- not the migration refuses the record before taking the lock (S3).
+-- "<slice>/@<name>" for every slice it touches (the "@" keeps it apart from the steps of a
+-- slice), so a build that declares one of those slices and not the migration refuses the record
+-- before taking the lock (S3).
 --
 -- A written slice that was not read takes over the history of the slices read: a migration it
 -- declares runs only when none of them lists it, so a rename does not run again what already ran

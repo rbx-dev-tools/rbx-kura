@@ -56,6 +56,7 @@ local function checkManifest(
     }
     local name = buildName(context, NamingFormat.MANIFEST_KIND, nil, isStudio)
     local steps = NamingFormat.MANIFEST_RETRY_SECONDS
+    local problem = "no answer"
     for attempt = 1, #steps + 1 do
         local seen: NamingTypes.ManifestSeen? = nil
         local transform: ServiceTypes.Transform = function(value: unknown, _: ServiceTypes.KeyInfo?)
@@ -66,6 +67,9 @@ local function checkManifest(
         local failure = safeRun(function()
             services.dataStores.get(name.store):UpdateAsync(name.key, transform)
         end)
+        if failure ~= nil then
+            problem = failure.message
+        end
         local answered: NamingTypes.ManifestSeen? = seen
         if failure == nil and answered ~= nil then
             if answered.changed then
@@ -91,7 +95,7 @@ local function checkManifest(
             )
         end
     end
-    services.report.warn(`the manifest of store names could not be read: the names were not checked (N5)`)
+    services.report.warn(`the manifest of store names could not be read ({problem}): the names were not checked (N5)`)
     return { outcome = "Unchecked", changed = false }
 end
 

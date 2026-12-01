@@ -144,5 +144,8 @@ return function(spec: SpecTypes.Spec)
         expect.equal(seen.value, nil, "waits between its tries")
         world.advance(120)
         expect.equal(seen.value, { outcome = "Unchecked", changed = false })
+        local warning = world.warnings[#world.warnings]
+        expect.truthy(string.find(warning, "could not be read (", 1, true) ~= nil, "with why: " .. warning)
+        expect.truthy(string.find(warning, "(no answer)", 1, true) == nil, "the error of the store: " .. warning)
     end)
 end

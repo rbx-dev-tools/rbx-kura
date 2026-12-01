@@ -32,7 +32,9 @@ export type DataStores = {
 export type Tasks = {
     -- Starts `fn` in a new thread.
     spawn: (fn: () -> ()) -> (),
-    -- Runs `fn` after `seconds`; returns its cancel.
+    -- Runs `fn` after `seconds`; returns its cancel. The cancel also stops a call of `fn` that
+    -- already started and yielded (`task.cancel` on its thread): a caller whose `fn` yields
+    -- clears its handle first, or never cancels after the start.
     delay: (seconds: number, fn: () -> ()) -> () -> (),
     wait: (seconds: number) -> number,
     -- The thread form of `task.spawn`: resumes a thread parked with `coroutine.yield`, at once,

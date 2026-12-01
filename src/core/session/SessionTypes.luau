@@ -185,6 +185,9 @@ export type Context = {
     averageWarned: boolean,
     -- Cancels the second save an announced restart armed (E8), while it waits for its time.
     cancelRestart: (() -> ())?,
+    -- The restart time of the last announcement, so the same announcement repeated saves nothing
+    -- again (E8).
+    restartAt: number?,
     -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).
     mode: ControlTypes.Mode,
     environment: ControlTypes.Environment,

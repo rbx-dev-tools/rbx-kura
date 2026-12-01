@@ -72,9 +72,9 @@ local function recordRefusal(
             total += bytes + #other + SliceFormat.FIELD_BYTES
         end
     end
-    if grew and total > SliceFormat.RECORD_MAX_BYTES then
-        return "TooLarge",
-            `the record would take {total} bytes with this value of slice "{key}", over its {SliceFormat.RECORD_MAX_BYTES}`
+    local limit = SliceFormat.RECORD_MAX_BYTES
+    if grew and total > limit then
+        return "TooLarge", `the record would take {total} bytes with this value of slice "{key}", over its {limit}`
     end
     return nil, nil
 end

@@ -1,6 +1,7 @@
 -- Declares a record migration in the registry of an instance (requirement S6, design 24.2). Raises
--- on a declaration that cannot work: no name, a name used twice, a slice it writes that is not declared, a slice it removes that this build
--- still declares, or totals missing where a slice it writes declares some.
+-- on a declaration that cannot work: no name, a name used twice, a slice it writes that is not
+-- declared, a slice it removes that this build still declares, or totals missing where a slice
+-- it writes declares some.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")

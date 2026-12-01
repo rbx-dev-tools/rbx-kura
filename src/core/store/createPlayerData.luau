@@ -81,6 +81,7 @@ local function createPlayerData(
         closeStart = nil,
         averageWarned = false,
         cancelRestart = nil,
+        restartAt = nil,
         mode = settings.mode,
         environment = environment,
         settings = settings,
