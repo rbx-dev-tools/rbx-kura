@@ -62,4 +62,40 @@ return function(spec: SpecTypes.Spec)
         local _, receipts = bench.stored(USER)
         expect.equal(receipts, nil)
     end)
+
+    spec.test("a grant that yields is stopped where it stands, and records nothing", function(expect)
+        local bench = createReceiptBench()
+        local a = bench.sellCoins("a")
+        local threads: { thread } = {}
+        local resumed = 0
+        -- Waits for something before it grants, as a grant that calls a service would.
+        a.receipts.handleWith(505, function(receipt: ReceiptTypes.ReceiptInfo): boolean
+            table.insert(threads, coroutine.running())
+            coroutine.yield()
+            resumed += 1
+            return a.playerData.apply(USER, a.grantCoins, { coins = 100, purchaseId = receipt.PurchaseId }).ok
+        end)
+        a.load(USER)
+        local warnings = #bench.world.warnings
+        expect.equal(a.receipts.process(bench.receipt("r1", 505)), "NotProcessedYet")
+        expect.equal(#threads, 1, "the grant ran once")
+        expect.equal(coroutine.status(threads[1]), "dead", "the thread of the grant is closed")
+        expect.equal(coroutine.resume(threads[1]), false, "nothing can run the rest of the grant")
+        expect.equal(resumed, 0)
+        expect.equal(a.saves(), 0, "no save was asked for")
+        local held = a.wallet(USER)
+        expect.equal(held and held.coins, 0, "nothing was granted")
+        expect.truthy(#bench.world.warnings > warnings, "the yield is reported")
+        local warning = bench.world.warnings[#bench.world.warnings]
+        expect.truthy(string.find(warning, "yielded", 1, true), warning)
+        expect.truthy(string.find(warning, "processReceipt.spec", 1, true), "the stack names the grant: " .. warning)
+        expect.equal(a.playerData.saveAsync(USER), "Saved")
+        local _, receipts = bench.stored(USER)
+        expect.equal(receipts, nil, "no purchase id was recorded")
+        -- The platform asks again: the grant yields again, and still nothing is acknowledged.
+        expect.equal(a.receipts.process(bench.receipt("r1", 505)), "NotProcessedYet")
+        expect.equal(#threads, 2)
+        -- The grants of the game, in this thread again, are still receipts for the core.
+        expect.equal(a.receipts.process(bench.receipt("r2")), "PurchaseGranted")
+    end)
 end
