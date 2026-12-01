@@ -21,7 +21,7 @@ local SwitchTypes = require("./SwitchTypes")
 local createSignal = require("../../libraries/createSignal")
 local readSwitches = require("./readSwitches")
 
-type Stamp = { clock: number, time: number }
+type Stamp = LibraryTypes.Stamp
 
 local function createSwitches(
     playerData: PlayerDataTypes.PlayerData,

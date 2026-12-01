@@ -66,11 +66,11 @@ local function sendSave(
     end
     local answer = callWithin(services.tasks.spawn, services.tasks.delay, services.tasks.resume, seconds, call)
     if answer.status == "raised" then
-        local throttle: BudgetTypes.ThrottleLevel? = classifyThrottle(answer.message)
+        local throttle: BudgetTypes.ThrottleLevel? = classifyThrottle(answer.failure.message)
         if throttle ~= nil then
             context.budget.throttled(throttle)
         end
-        return { seen = nil, committed = false, outcome = classifyError(answer.message), throttle = throttle }
+        return { seen = nil, committed = false, outcome = classifyError(answer.failure.message), throttle = throttle }
     elseif answer.status == "timeout" then
         return { seen = nil, committed = false, outcome = "Unknown" }
     elseif answer.status ~= "returned" then
