@@ -25,7 +25,7 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | `erasurePatterns(manifest, testers?)` | The key patterns to declare for Roblox's automatic erasure (N6): from the value of the manifest key (`<game>.manifest`, key `manifest`), every players' store of every environment and data version, with `u{UserId}` and `u{UserId}.t<tester>` for each tester name given. |
 | `sweepOutbox`, `sweepTransactions`, `mapEconomyEvents` | For tools: what an outbox left behind delivered (T3), orphan transactions cleared (T6), and the economy events one audit event stands for (I5). |
 
-Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, the definitions, and what each module returns (`Receipts`, `ReceiptInfo`, `Inbox`, `Transfer`, `Transactions`, `Switches`, `Drops`, `PlayerText`, `Audit`).
+Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, `View`, the definitions, and what each module returns (`Receipts`, `ReceiptInfo`, `Inbox`, `Transfer`, `Transactions`, `Switches`, `Drops`, `PlayerText`, `Audit`).
 
 A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing` in Lune), is never loaded by the main one:
 
@@ -56,6 +56,7 @@ A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing
 | `maxBytes` | The size limit of a slice that sets none. A slice may set its own. |
 | `refuseBuffers` | Refuse a buffer in the stored value of a slice. Off by default. A slice may set its own. |
 | `debug` | Log every step of the protocol at the level `debug` through `report.log`. Off by default; `setDebug` switches it live. |
+| `viewSeconds`, `viewEntries`, `viewReadsPerMinute` | The views of this server (`viewAsync`): how long one is answered from memory (30 seconds), how many records are kept (200, the oldest read leaves first), and how many reads they send in a minute at most (60). |
 
 An unknown name, in the configuration or in a declaration, raises with the names that are known, so a typo never keeps a default silently. In Studio and under the test world, an option that turns a development check off is ignored, with one warning.
 
@@ -74,6 +75,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `saveAsync(id)` | yes | Saves now, and answers the outcome. |
 | `loadAsync(id, cancelled?, mode?)` | yes | Loads a record and answers its session. `mode` is `"ask"` (the default: a holder is asked for the record) or `"quiet"`, the load of a tool: nothing is asked of a holder, the record is taken only when nobody holds it or its holder stayed still for a whole lease, and a holder that lives answers `Held`. |
 | `teleportAsync(id, send, cancelled?)` | yes | Saves and releases the record in one write, then calls `send`, the game's call to `TeleportService`, only when that write is `Saved`. When the teleport does not happen the reason says why (`Releasing`, `Busy`, `SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`) and the player keeps a session here, the same one or the record loaded again. |
+| `viewAsync(id)` | yes, unless the record is held here or the view is kept | Reads a record without taking it (A17): one read of the key, never a write, so a profile card, a public inventory or the visit of an absent player costs no session. Answers a `View`: `exists` (false when the key holds nothing: `read` then answers `nil`, never the defaults), `held` (another server holds the record, and this is what it last saved, at most a renewal period behind its memory), and `read(slice)`, the value decoded and migrated as a load would, frozen, typed by the slice. A record held here is answered from memory. Kept `viewSeconds` for every caller of the server; calls in flight for one record share one read. Refused with `Limited` before anything is sent when the server's read budget is down to what its loads need, or past `viewReadsPerMinute`, so a view never delays a load; with a load's reasons (`NewerData`, `Corrupt`, `Erased`, `MigrationFailed`, `OtherMode`), and `ReadFailed` when the read failed. Nothing that moves value may rest on a view: it may be stale, and it grants nothing. |
 | `sessionOf(id)` | no | The session this server holds for an id, or `nil`. |
 | `releaseAsync(session)` | yes | Saves and releases a session. |
 | `observe(bind)` | no | Calls `bind` for every held session, now and later; what it returns runs when the session ends. |
@@ -109,7 +111,7 @@ Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, 
 | `NotConfirmed` | Value would move, and this server's ownership is not confirmed ([When value can move](../concepts/moving-value.md)). |
 | `Busy` | A transaction reserves the slice: nothing changes it until the transaction is decided. Try again. From a teleport: a reserved slice still had something to collect after a few seconds, so nothing was written and the session goes on. |
 | `Closed` | A switch or a plug-in blocks moves of value or the channel. |
-| `Limited` | A rate limit (the `rateLimit` plug-in, or an `allow` hook of the game). |
+| `Limited` | A rate limit (the `rateLimit` plug-in, or an `allow` hook of the game). From `viewAsync`: the read budget the loads need, the views' reads a minute, or a throttle code a few seconds ago; nothing was sent. |
 | `Invalid` | The new value does not pass the validator of the slice, or is not one a data store accepts. |
 | `TooLarge` | The slice would exceed its `maxBytes`. |
 | `Duplicate` | The `once` id of the operation was applied already. |
@@ -128,6 +130,7 @@ Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, 
 | `Unresolved` | A plug-in could not settle what the record held (a transaction whose decision cannot be read); also the answer of a transaction whose outcome is not known yet. |
 | `OtherMode` | The record belongs to an instance of another mode: an `unlocked` instance never takes a record of the session mode. |
 | `Held` | A quiet load found a holder that lives, or a session of this server on the record. |
+| `ReadFailed` | `viewAsync`: its one read raised or gave no answer in time. Nothing was kept: the next view reads again. |
 | `SaveFailed` | Teleport: the write that saves and releases did not land. The session goes on. |
 | `SaveUnknown` | Teleport: that write may have landed. The profile is read-only until the next write tells. |
 | `NotOwned` | Teleport: another server took the record meanwhile. The session is over. |
@@ -168,7 +171,6 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 
 | Planned call or option | Yields | What it will do |
 |---|---|---|
-| `viewAsync(id)` | yes, unless the record is held here | Reads a record with no session (A17): one read, never a write. Answers a `View`: `exists`, `held` (another server holds it, and this is its last saved state), `read(slice)`, `times`. Kept 30 seconds per server; refused with `Limited` when the read budget is low. Nothing that moves value may rest on a view. |
 | `storage` (configuration) and `storage()` | no | `"auto"` (the default), `"roblox"` or `"memory"` (A18). In Studio with no access to the data stores, `auto` selects memory stores for the life of the server and says so in one warning; `storage()` answers `"roblox"` or `"memory"`. Never a fallback on a live server. |
 | `edit(id, slice, edit)` | no | Builds an update step for `applyAll` (A19), beside `step`: plain updates and operations on several slices of one record, all or nothing. `Step` becomes a union tagged by `kind`: `"operation"` or `"update"`. |
 | `timesOf(id)` | no | The times of a held record by the clock of the data store service (A20): `created`, `lastOwnerWrite`, `loaded`, `sessions` and `awaySeconds`, which is `nil` when the record cannot say (a first session, a last session by an older build). Over by one renewal period at most after a crash. |
