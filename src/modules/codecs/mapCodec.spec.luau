@@ -1,8 +1,8 @@
 -- The map combinator: round trips, the stored form, what it refuses, and the key an error names.
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local color3Codec = require("./color3Codec")
 local isStorable = require("../../libraries/isStorable")
 local mapCodec = require("./mapCodec")
+local robloxCodecs = require("../../../bench/examples/docs/codecs/robloxCodecs")
 
 -- The typings Lune ships for `@lune/roblox` declare none of its datatypes, so the module is read
 -- as `any`; the codec under test then infers its value type as `any` too.
@@ -15,7 +15,7 @@ end
 
 return function(spec: SpecTypes.Spec)
     local Color3 = roblox.Color3
-    local codec = mapCodec(color3Codec(Color3.new))
+    local codec = mapCodec(robloxCodecs.color3(Color3.new))
 
     spec.test("a map of Color3 keeps its keys and stores each color", function(expect)
         local value = { red = Color3.new(1, 0, 0), sky = Color3.new(0.5, 0.75, 1) }

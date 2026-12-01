@@ -42,10 +42,11 @@ flowchart TB
     C -- "load: the codec decodes" --> D["In memory again:<br/>spawn = Vector3(10, 5, 2)"]
 ```
 
-The library has a codec for the Roblox types games save most (`Vector2`, `Vector3`, `CFrame`, `Color3`, `UDim`, `UDim2`, `EnumItem`, `DateTime`, `NumberRange`, `BrickColor`), and `codecs.record`, `codecs.array` and `codecs.map` to combine them. In a record, the fields you name go through their codec and the others are stored as they are:
+The library ships the mechanism and no format of its own for Roblox types: `codecs.record`, `codecs.array` and `codecs.map` combine the codecs of the fields, and the codecs of the types themselves (`Vector2`, `Vector3`, `CFrame`, `Color3`, `UDim`, `UDim2`, `EnumItem`, `DateTime`, `NumberRange`, `BrickColor`) are code you copy into your game from [Codecs for Roblox types](../guides/roblox-codecs.md), so their stored format is yours and changes only when you change it. In a record, the fields you name go through their codec and the others are stored as they are:
 
 ```luau
 local codecs = PlayerData.codecs
+local robloxCodecs = require(path.to.robloxCodecs) -- copied from the recipe page
 
 local DEFAULT_HOME = { name = "Home", spawn = Vector3.zero, wallColor = Color3.new(1, 1, 1) }
 
@@ -53,8 +54,8 @@ local home = playerData.slice({
     key = "home",
     default = DEFAULT_HOME,
     codec = codecs.record(DEFAULT_HOME, {
-        spawn = codecs.vector3(Vector3.new),
-        wallColor = codecs.color3(Color3.new),
+        spawn = robloxCodecs.vector3(Vector3.new),
+        wallColor = robloxCodecs.color3(Color3.new),
     }),
 })
 ```
@@ -62,16 +63,17 @@ local home = playerData.slice({
 | What your slice holds | What to do |
 |---|---|
 | numbers, strings, booleans, tables of them | nothing: no codec needed |
-| Roblox types (`Vector3`, `Color3`, `CFrame`, an `Enum` item...) | a codec from `codecs`, as above |
+| Roblox types (`Vector3`, `Color3`, `CFrame`, an `Enum` item...) | a codec copied from [the recipe page](../guides/roblox-codecs.md), as above |
+| a format of an outside serializer | one codec entry that calls it ([the recipe page](../guides/roblox-codecs.md#an-outside-serializer)) |
 | an Instance (a Part, a Tool, a Model) | never saved: save what lets you rebuild it, such as its name or an item id |
 
 Three rules follow:
 
 - **A value with no codec that a DataStore cannot keep is refused** at the change that puts it there (`Invalid`), not at the save, so you see the mistake at once.
 - **A codec runs at every save and load**: it must be pure and must not yield, like a migration.
-- **A stored value that does not decode refuses the load** (`Corrupt`): the player's data is never replaced by the default. [Values](../values.md) has the details and the stored form of each type.
+- **A stored value that does not decode refuses the load** (`Corrupt`): the player's data is never replaced by the default. [Codecs for Roblox types](../guides/roblox-codecs.md) has the stored form of each type, and [values](../values.md) the details.
 
-**Changing how a slice is stored.** A codec that once wrote data is never edited: the records it wrote must still decode. To store a slice another way, give `codec` a list instead of one codec, the old entries first and the new one last. The position of an entry is its **codec version**, and the record keeps the version each slice was written with (`meta.codecs = { home = 2 }`; a slice with no codec is at version 0 and is not listed). A load decodes each slice with the entry that wrote it; a save writes with the last entry. A record whose codec version is above the list, written by a newer build, is refused with `NewerData` before anything is written. Annotate each entry `PlayerData.AnyCodec`: the old type solver takes the type of the first entry for a whole list written inline.
+**Changing how a slice is stored.** A codec that once wrote data is never edited: the records it wrote must still decode. To store a slice another way, give `codec` a list instead of one codec, the old entries first and the new one last. The position of an entry is its **codec version**, and the record keeps the version each slice was written with (`meta.codecs = { home = 2 }`; a slice with no codec is at version 0 and is not listed). A load decodes each slice with the entry that wrote it; a save writes with the last entry. A record whose codec version is above the list, written by a newer build, is refused with `NewerData` before anything is written. Annotate each entry `PlayerData.AnyCodec`: the old type solver takes the type of the first entry for a whole list written inline. The snapshot test of the testing entry keeps the stored form of each entry and fails when one is edited, removed or reordered ([Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records)).
 
 ```luau
 -- 1: the spawn as a map; 2: the spawn as an array, a third of the bytes. Append only.

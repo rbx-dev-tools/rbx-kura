@@ -20,7 +20,7 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | `createAudit(playerData, ports, sink, config?)`, `createAnalyticsSink(analytics, config?)` | [Audit events](../modules/audit-and-switches.md#audit-events): one event per operation applied, handed to a sink in batches. |
 | `createPlayerText(playerData, config)`, `createRobloxTextFilter(textService, contexts)` | [Player text](../modules/player-text.md): stored raw, filtered at display. |
 | `idOf(subject)`, `subjectOf(id)` | The id of a record from its subject, and back (N7): `{ kind = "player", userId }`, `{ kind = "world", id }`, `{ kind = "slot", userId, slot }`, `{ kind = "member", userId, world }`. A number stays a player and a plain string a world. |
-| `codecs` | Codecs of Roblox datatypes and their combinators (`record`, `array`, `map`, `compact`), for the `codec` of a slice ([values](../values.md)). |
+| `codecs` | The combinators of the `codec` of a slice: `record`, `array`, `map`, `bytes` for binary data, and the opt-in `compact` form with `plain` ([values](../values.md)). No codec of a Roblox type: a game copies them from [Codecs for Roblox types](../guides/roblox-codecs.md). |
 | `generateErasureTemplates(manifest, testers?)` | Every template to declare for Roblox's automatic erasure (N6): the key templates of `erasurePatterns`, and one data store template per store of players, `<game>.own.<env>.v<n>.u{UserId}` (and `.t<tester>` before the user id for each tester name), which names the store of every slot and member record of a player. Raises past the 100 templates an experience may declare. |
 | `reconcileRecords(index, keys)` | The repair tool of N8: the keys a listing of a player's own store found (`readPages` over `ListKeysAsync`) against the index of the profile as stored. Answers `{ unlisted, missing }`: keys no entry names, and `ready` entries with no key. Writes nothing. |
 
@@ -32,6 +32,11 @@ A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing
 |---|---|
 | `createMemoryWorld()` | One simulated experience for the game's own specs: `server(jobId)` gives the services of one more server over shared stores and one clock; `advance`, `failNext(op, key, "before" \| "after")`, `stop`, `freeze`, `thaw`, `setOutage`, `close`, and what the servers reported (`warnings`, `failures`, `counts`, `logs`). |
 | `checkDeclarations(declare)` | Runs the declarations of the game on a test instance and raises on a collision, naming both declarations. |
+| `checkGameCode(declare, samples?)` | Calls each function of the game once through the yield check, then plays one visit on the memory world, and raises with every function that yields or raises where the library calls it (A12). |
+| `snapshot(options)` | The snapshot test (S8, S9): keeps `<folder>/<slice>/codec<n>.json` for each codec entry and `v<m>.json` for each migration version, written when missing if `writeMissing`, never again; fails on an entry edited, removed or swapped, or a step removed. `options` is `{ declare, folder, files, json, samples?, writeMissing }`. |
+| `checkMigrations(options)` | Loads every kept sample of every version through the current build, and a new player from the defaults and the studio values; fails on a refused load, a result that does not survive a save and a load, or a move added too late, naming the file and the sample. `options` is `{ declare, folder, files, json }`. |
+
+The game hands in its files and its JSON (`SnapshotFiles`: `read(path)`, nil when missing, `write(path, contents)`, `list(folder)`; `Json`: `encode`, `decode`), so the entry loads nothing of Lune. A buffer in a stored form is kept as `{ "$buffer": "<base64>" }`. [Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records) shows the spec of a game.
 
 ## Configuration
 

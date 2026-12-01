@@ -6,7 +6,7 @@
 -- type: the codec is a `Codec<T>` of that type, so a slice declared with it, and a list or a map of
 -- it, stay typed with no annotation, under both solvers:
 --
---     local homeCodec = recordCodec(DEFAULT_HOME, { spawn = cframeCodec(CFrame.new) })
+--     local homeCodec = recordCodec(DEFAULT_HOME, { spawn = robloxCodecs.cframe(CFrame.new) })
 --     playerData.slice({ key = "home", default = DEFAULT_HOME, codec = homeCodec })
 --
 -- Luau cannot compute the type of the record from the codecs of its fields without type functions,

@@ -3,7 +3,7 @@
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local arrayCodec = require("./arrayCodec")
 local isStorable = require("../../libraries/isStorable")
-local vector3Codec = require("./vector3Codec")
+local robloxCodecs = require("../../../bench/examples/docs/codecs/robloxCodecs")
 
 -- The typings Lune ships for `@lune/roblox` declare none of its datatypes, so the module is read
 -- as `any`; the codec under test then infers its value type as `any` too.
@@ -16,7 +16,7 @@ end
 
 return function(spec: SpecTypes.Spec)
     local Vector3 = roblox.Vector3
-    local codec = arrayCodec(vector3Codec(Vector3.new))
+    local codec = arrayCodec(robloxCodecs.vector3(Vector3.new))
 
     spec.test("an array of Vector3 is stored as an array of their stored forms and comes back", function(expect)
         local value = { Vector3.new(1, 2, 3), Vector3.new(-0.5, 0, 4), Vector3.new(1, 2, 3) }

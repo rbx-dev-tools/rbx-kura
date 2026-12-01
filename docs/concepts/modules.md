@@ -34,7 +34,7 @@ local receipts = PlayerData.createReceipts(playerData)
 | audit | `createAudit`, `createAnalyticsSink`, `mapEconomyEvents` |
 | switches | `createSwitches` |
 | player text | `createPlayerText`, `createRobloxTextFilter` |
-| codecs | `codecs`: the codecs of Roblox datatypes and their combinators |
+| codecs | `codecs`: the combinators of a codec (`record`, `array`, `map`), `bytes` and the compact form; the codecs of Roblox types are a [recipe page](../guides/roblox-codecs.md) |
 
 The entry also exports the types of the modules (`PlayerData.Receipts`, `PlayerData.GamePasses`...). What a game's specs use, `createMemoryWorld`, `checkDeclarations` and `checkGameCode`, is the separate entry `testing`, which the main entry does not load. A file inside a module folder is not an entry: its path may change from one version to the next. The plug-in `rateLimit` is a package of its own, outside the library (`plugins/`).
 

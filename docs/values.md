@@ -155,39 +155,28 @@ not:
    JSON of 4,194,304 bytes, or an acceptance at it or above, means the limit moved: change
    `valueBytes`.
 
-## 2. Codecs of Roblox datatypes
+## 2. Codecs: the mechanism
 
-`src/modules/codecs/` builds a codec for each datatype a game saves most, from the constructor the
-game hands in, so the library names no Roblox type (it is analysed on the standard platform and
-runs in Lune) and the game still gets a typed codec: `codecs.vector3(Vector3.new)` is a
-`Codec<Vector3>` under both solvers, checked against the real Roblox definitions.
+The library ships the mechanism of codecs and no format of a Roblox datatype (S4). Until version 9
+of the requirements `src/modules/codecs/` built a codec for ten datatypes (`vector2`, `vector3`,
+`cframe`, `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange`, `brickColor`); they are now
+the page [Codecs for Roblox types](guides/roblox-codecs.md), code a game copies, with an adapter for
+an outside serializer. A stored format the library shipped would bind every game that used it for
+the lifetime of its records, and those were chosen for readability, never measured. Copied, the
+format is the game's: it changes only when the game appends a codec entry, and the snapshot test of
+the testing entry keeps it fixed (S8).
 
-| Datatype | Builder | Stored as |
+| What | Codec | Stored as |
 |---|---|---|
-| Vector2 | `codecs.vector2(Vector2.new)` | `{ x, y }` |
-| Vector3 | `codecs.vector3(Vector3.new)` | `{ x, y, z }` |
-| CFrame | `codecs.cframe(CFrame.new)` | `{ x, y, z }` with no rotation, else its 12 components |
-| Color3 | `codecs.color3(Color3.new)` | `{ r, g, b }` |
-| UDim | `codecs.udim(UDim.new)` | `{ scale, offset }` |
-| UDim2 | `codecs.udim2(UDim2.new)` | `{ xScale, xOffset, yScale, yOffset }` |
-| EnumItem | `codecs.enum(Enum.Material:GetEnumItems(), fallback?)` | its name |
-| DateTime | `codecs.dateTime(DateTime.fromUnixTimestampMillis)` | Unix time in milliseconds |
-| NumberRange | `codecs.numberRange(NumberRange.new)` | `{ min, max }` |
-| BrickColor | `codecs.brickColor(BrickColor.new)` | its number |
 | Binary data (a string in the live value) | `codecs.bytes` | a buffer (section 1) |
+| A table whose named fields have codecs | `codecs.record(shape, fields)` | the table, each named field through its codec |
+| A list | `codecs.array(item)` | an array of the stored items |
+| A map with string keys | `codecs.map(item)` | a map of the stored items |
+| A slice packed into one buffer | `codecs.compact(inner)` | section 3 |
 
-They compose: `codecs.array(item)`, `codecs.map(item)` (string keys) and
-`codecs.record(shape, fields)`, where the fields named go through their codec and the others are
-kept as they are. Every decoder raises on a malformed stored value, with the path of the field
-(`rooms: [2]: door: ...`), and the core turns that into a `Corrupt` load, never a reset.
-
-An enum item is stored by name, so a change of its numeric value in a later engine version does not
-move it. An item Roblox **removes** or renames is another matter: its name no longer decodes, and
-without more every profile that saved it would fail to load as `Corrupt` until the game shipped a
-migration. `codecs.enum(items, fallback)` takes an optional fallback, one of the items, which such a
-name decodes as; the profile loads and its next save stores the fallback's name. It suits enums
-whose items come and go (materials, fonts) where any item will do; where a wrong item would be
-worse than a refused load, leave it out. A stored value that is not a name is still refused.
+The fields named in a record go through their codec and the others are kept as they are. Every
+decoder raises on a malformed stored value, with the path of the field (`rooms: [2]: door: ...`),
+and the core turns that into a `Corrupt` load, never a reset.
 
 The typing, from Luau without type functions:
 
@@ -203,8 +192,9 @@ The typing, from Luau without type functions:
 - That each field's codec matches the field's type is not computed (it would take type functions):
   `any` is left only in `AnyCodec`, the element type of the fields, and the game's round-trip spec
   checks the fields.
-- Reading a property of a datatype is one explained cast, in `readField.luau` and
-  `readComponents.luau`; every value read is checked before use.
+- The codecs of the recipe page take the constructor of their datatype (`Vector3.new`), so the copied
+  module names no Roblox type and runs in the game's Lune specs; reading a property of a datatype is
+  one explained cast in it, and every value read is checked before use.
 
 ## 3. The compact form
 

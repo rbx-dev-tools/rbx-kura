@@ -3,10 +3,9 @@
 local CodecTypes = require("./CodecTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
-local cframeCodec = require("./cframeCodec")
-local enumCodec = require("./enumCodec")
 local isStorable = require("../../libraries/isStorable")
 local recordCodec = require("./recordCodec")
+local robloxCodecs = require("../../../bench/examples/docs/codecs/robloxCodecs")
 
 -- The typings Lune ships for `@lune/roblox` declare none of its datatypes, so the module is read
 -- as `any`; the codec under test then infers its value type as `any` too.
@@ -25,8 +24,8 @@ end
 return function(spec: SpecTypes.Spec)
     local CFrame, Material = roblox.CFrame, roblox.Enum.Material
     local homeCodec = recordCodec(DEFAULT_HOME, {
-        spawn = cframeCodec(CFrame.new),
-        floor = enumCodec(Material:GetEnumItems()),
+        spawn = robloxCodecs.cframe(CFrame.new),
+        floor = robloxCodecs.enum(Material:GetEnumItems()),
     })
 
     spec.test("fields with a codec are encoded, the others kept as they are", function(expect)

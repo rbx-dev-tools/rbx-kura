@@ -9,6 +9,9 @@ return table.freeze({
     -- this (estimateBytes); measureBytes asks the encoder.
     BUFFER_JSON_PREFIX = '{"m":null,"t":"buffer","base64":"',
     BUFFER_JSON_SUFFIX = '"}',
+    -- The 64 letters of standard base64 (RFC 4648), in the order of their values
+    -- (`encodeBase64`, `decodeBase64`).
+    BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
     -- The shortest buffer JSONEncode can compress: a zstd frame of content takes 10 bytes at least
     -- (header 6, block header 3, one byte of block), and it must be 2 bytes shorter than the bytes.
     BUFFER_SHORTEST_COMPRESSED = 12,
