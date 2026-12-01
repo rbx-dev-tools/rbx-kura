@@ -2,46 +2,242 @@
 
 For games where value passes from one player or key to another: gifts, messages, items dropped for someone else to pick up, deposits into a world record. The promises are T1 (**the debit is durable before the credit**), T3 (**delivered exactly once**) and I1 (**a unique item is in one place**).
 
-## A gift
+A **transfer** pairs a debit operation on the sender with a credit operation on the receiver. The receiver may be on this server, on another, or offline: the credit is applied by whichever server next holds their record.
 
-A transfer pairs a debit operation on the sender with a credit operation on the receiver:
+## What a game writes
 
+<!-- example: modules/gifts -->
 ```luau
-local inbox = PlayerData.createInbox(playerData)
-local giftCoins = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
+local PlayerData = require(game:GetService("ServerStorage").PlayerData)
 
--- The debit is in memory at once; the delivery is observable.
-local gift = inbox.send(fromUserId, toUserId, giftCoins, { amount = 50 })
-gift.settled(function(result)
-    -- { ok = true } once the gift is durably in the receiver's record, on any server or offline
-end)
+type Coins = { balance: number }
+type Swords = { owned: { [string]: boolean } } -- sword id -> true
+
+return function(playerData: PlayerData.PlayerData)
+    local inbox = PlayerData.createInbox(playerData) -- before any player is loaded
+
+    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    coins.total("coins", function(data)
+        return data.balance
+    end)
+    -- The debit lowers the sender. It refuses what the sender cannot give.
+    local giveCoins = coins.operation({
+        name = "Coins.give",
+        category = "Gift",
+        run = function(data, gift: { amount: number }): (Coins?, string?)
+            if gift.amount % 1 ~= 0 or gift.amount <= 0 or data.balance < gift.amount then
+                return nil, "NotEnough"
+            end
+            return { balance = data.balance - gift.amount }, nil
+        end,
+    })
+    -- The credit raises the receiver by exactly what the debit took, and never refuses a gift that
+    -- was already taken from the sender.
+    local receiveCoins = coins.operation({
+        name = "Coins.receive",
+        category = "Gift",
+        run = function(data, gift: { amount: number })
+            return { balance = data.balance + gift.amount }, nil
+        end,
+    })
+    local coinGift = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
+
+    -- Items that exist once: the library follows each id from one record to the other.
+    local swords = playerData.slice({ key = "swords", default = { owned = {} :: { [string]: boolean } } })
+    swords.uniques(function(data)
+        return data.owned
+    end)
+    local giveSword = swords.operation({
+        name = "Swords.give",
+        category = "Gift",
+        run = function(data, gift: { id: string }): (Swords?, string?)
+            if not data.owned[gift.id] then
+                return nil, "NotOwned"
+            end
+            data.owned[gift.id] = nil
+            return data, nil
+        end,
+    })
+    local receiveSword = swords.operation({
+        name = "Swords.receive",
+        category = "Gift",
+        run = function(data, gift: { id: string })
+            data.owned[gift.id] = true
+            return data, nil
+        end,
+    })
+    local swordGift = inbox.transfer({ name = "Swords.gift", debit = giveSword, credit = receiveSword })
+
+    -- Never yields. The same arguments go to the debit and to the credit.
+    local function sendCoins(fromId: number, toId: number, amount: number): PlayerData.Reason?
+        local sent = inbox.send(fromId, toId, coinGift, { amount = amount })
+        local answer = sent.result()
+        if sent.status() == "failed" and answer ~= nil and not answer.ok then
+            return answer.reason -- refused before the debit: nothing changed
+        end
+        -- From here the coins have left the sender. They reach the receiver, now or later.
+        sent.settled(function(result)
+            if result.ok then
+                print(`the gift of {fromId} reached {toId}`)
+            end
+        end)
+        return nil
+    end
+
+    local function sendSword(fromId: number, toId: number, swordId: string): PlayerData.Pending<nil>
+        return inbox.send(fromId, toId, swordGift, { id = swordId })
+    end
+
+    return {
+        inbox = inbox,
+        coins = coins,
+        swords = swords,
+        receiveCoins = receiveCoins,
+        receiveSword = receiveSword,
+        sendCoins = sendCoins,
+        sendSword = sendSword,
+    }
+end
 ```
 
-The receiver may be on this server, on another, or offline: the credit is applied by whichever server next holds their record.
+A transfer whose debit changes nothing (it returns its data as given) is a **message**: delivered exactly once and, from one sender to one receiver, in the order sent.
 
-## How it keeps the promises
+A deposit into a world record is a transfer to a string id. Give it the channel `deposits`, so its [switch](audit-and-switches.md#switches) closes it apart from gifts: `inbox.transfer({ name = ..., debit = ..., credit = ..., channel = "deposits" })`.
+
+## The calls
+
+`createInbox(playerData, config?)` registers the module, **before any player is loaded**. The config sets the quotas: `inboxMaxEntries` (100 entries waiting in one inbox), `inboxMaxPerSender` (10 of one sender among them) and `outboxMaxEntries` (20 transfers of a sender not yet acknowledged).
+
+| Call | Yields | What it does |
+|---|---|---|
+| `transfer(definition)` | no | Declares a transfer: `name`, `debit`, `credit`, and `channel` (`"gifts"` by default). |
+| `send(fromId, toId, transfer, args)` | no | Runs the debit on the sender and sends the entry. Answers a `Pending`. |
+| `outgoing(id)` | no | The transfers of a held record not yet acknowledged, by key. |
+| `parked(id)` | no | The entries of a held record whose credit could not be applied, by key. |
+
+### What a `Pending` says
+
+| Status | Meaning | What the game does |
+|---|---|---|
+| `"failed"` | Refused before the debit, at once: nothing changed. The reason is in `result()`. | Tell the player. |
+| `"pending"` | The debit is in memory; the delivery is under way. | Show the gift as sent. |
+| `"done"` | The entry is durably in the receiver's record. A receiver on another server sees it within one renewal period; an offline one at the next load. | Tell the player. |
+| `"unresolved"` | The sender's session ended first (`SessionEnded`), or the receiver's record was erased (`Erased`). | **Never give the value back**: it left with the debit. |
+
+`send` is refused with `SameRecord`, `NotLoaded` (the sender is not held here), `NoTarget`, `NotConfirmed`, `Closed` or `Limited` (a switch, a plug-in, an `allow` hook), `OutboxFull`, `Invalid` (arguments a data store would refuse, or that hold a buffer), or what the debit answered.
+
+## What is guaranteed
 
 1. The debit and an outgoing entry go into the sender's record in **one write**. Nothing leaves before that write is `Saved`.
-2. The entry is deposited in the receiver's inbox, strictly in order for each pair of players: an entry is sent only once every earlier one is confirmed delivered.
+2. The entry is deposited in the receiver's inbox, strictly in order for each pair of records: an entry is sent only once every earlier one is confirmed delivered.
 3. The receiver's owner applies the credit, marks the entry applied and removes it from the inbox, all in one write. A late copy of the deposit is refused by its sequence number.
-4. A credit that cannot be applied (an operation this build does not know, or that refuses) is **parked**: it blocks nothing and loses nothing, and support can apply it later.
+4. A credit that cannot be applied (an operation this build does not know, or that refuses) is **parked**: it blocks nothing and loses nothing. A credit refused for a reason that passes (value cannot move, a trade holds the slice, a shutdown) waits instead.
+5. The amounts of an entry are what the debit took, measured on the declared totals, never declared by the caller. A credit must raise the same totals by those amounts, move no other, and bring in exactly the unique items the debit took. A mismatch is counted (`inbox.mismatch`), and is an error in Studio and tests.
 
 If the sender's server crashes after the debit, the entry is in the sender's key and is delivered at the sender's next load. Value is in transit, never lost and never doubled.
 
+## Limits
+
+- No sweeper runs unattended: a gift whose sender's server crashed waits for the sender's next load.
+- An entry whose receiver can never take it (an erased record) stays in the sender's record; it is not returned.
+- No call applies a parked entry yet: it is kept for a later build or a support tool.
+- A delivery that fails is tried again after 2, 4, 8, 16, 32 and then every 60 seconds.
+- The quotas and delays are starting values until the bench fixes them.
+
 ## Dropped items
 
-A dropped item stays in the dropper's record, marked as on the ground, until someone picks it up. The pick-up is a transfer from the dropper to the picker. The item thus belongs to a key at every instant, and goes back to its owner if nobody takes it.
+!!! warning "Still hardening"
+    Dropped items are written and proved on the bench's stand-in for the core and specified on the core; their signatures may still move.
 
+A dropped item **stays in the dropper's record**, marked as on the ground, until someone picks it up. The pick-up is a transfer from the dropper to the picker. The item thus belongs to a key at every instant, and goes back to its owner if nobody takes it.
+
+<!-- example: modules/drops -->
 ```luau
-local drops = PlayerData.createDrops(playerData, inbox)
-local swords = drops.kind({ name = "Bag.item", drop = markDropped, restore = unmark, transfer = handOver })
+local PlayerData = require(game:GetService("ServerStorage").PlayerData)
 
-drops.drop(userId, swords, "sword-00f3", { id = "sword-00f3" })
-local taken = drops.pickUp(otherUserId, "sword-00f3")
+type Bag = { swords: { [string]: { dropped: boolean } } }
+
+return function(playerData: PlayerData.PlayerData, inbox: PlayerData.Inbox)
+    local drops = PlayerData.createDrops(playerData, inbox) -- before any player is loaded
+    local NO_SWORDS: Bag = { swords = {} }
+    local bag = playerData.slice({ key = "bag", default = NO_SWORDS })
+    -- A dropped sword stays in the record, so it stays listed here.
+    bag.uniques(function(data)
+        local held: { [string]: boolean } = {}
+        for id in data.swords do
+            held[id] = true
+        end
+        return held
+    end)
+    -- Marks a sword as dropped, or not. It moves no value: the sword stays in the record.
+    local function mark(name: string, dropped: boolean)
+        return bag.operation({
+            name = name,
+            run = function(data, item: { id: string }): (Bag?, string?)
+                local sword = data.swords[item.id]
+                if sword == nil or sword.dropped == dropped then
+                    return nil, "NotThere"
+                end
+                sword.dropped = dropped
+                return data, nil
+            end,
+        })
+    end
+    -- The debit of a pick-up takes a dropped sword out of the dropper; the credit gives it.
+    local take = bag.operation({
+        name = "Bag.take",
+        run = function(data, item: { id: string }): (Bag?, string?)
+            local sword = data.swords[item.id]
+            if sword == nil or not sword.dropped then
+                return nil, "NotThere"
+            end
+            data.swords[item.id] = nil
+            return data, nil
+        end,
+    })
+    local add = bag.operation({
+        name = "Bag.add",
+        run = function(data, item: { id: string })
+            data.swords[item.id] = { dropped = false }
+            return data, nil
+        end,
+    })
+    local sword = drops.kind({
+        name = "Bag.sword",
+        drop = mark("Bag.drop", true),
+        restore = mark("Bag.restore", false),
+        transfer = inbox.transfer({ name = "Bag.pickUp", debit = take, credit = add }),
+    })
+
+    return {
+        bag = bag,
+        add = add,
+        -- The item id first, then the arguments the four operations are given.
+        drop = function(userId: number, swordId: string): PlayerData.Result<nil>
+            return drops.drop(userId, sword, swordId, { id = swordId })
+        end,
+        pickUp = function(pickerId: number, swordId: string): PlayerData.Pending<nil>
+            return drops.pickUp(pickerId, swordId)
+        end,
+        takeBack = drops.takeBack,
+        onGround = drops.onGround,
+    }
+end
 ```
 
-## Limits in version 1
+`createDrops(playerData, inbox, config?)` needs the inbox and is also created before any player is loaded. `config.returnSeconds` is how long an item stays on the ground (300 by default).
 
-- No sweeper runs unattended: a gift whose sender's server crashed waits for the sender's next load, or for a tool given a list of keys.
-- An entry whose receiver can never take it (an erased record) is not returned to its sender yet.
-- The quotas and retry delays are starting values until the bench fixes them.
+| Call | Yields | What it does |
+|---|---|---|
+| `kind(definition)` | no | Declares a kind of item: `name`, the operations `drop` and `restore`, and the `transfer` of a pick-up. Keep the name: it is stored with each item on the ground. |
+| `drop(userId, kind, item, args)` | no | Marks the item and puts it on the ground of this server. `args` goes to the four operations. |
+| `pickUp(pickerId, item)` | no | Sends it to the picker, as a transfer. The dropper picking up their own item takes it back. |
+| `takeBack(item)` | no | Gives it back to the dropper. |
+| `onGround()` | no | Item id to dropper, for everything on the ground of this server. |
+
+- `drop` and `restore` only mark the item: they move no total and no unique item. The debit of the transfer takes a marked item out.
+- An item goes back to its owner after `returnSeconds`, when the owner takes it back, or at the owner's next load if the server crashed or the owner left.
+- The ground is the memory of one server: only players of that server pick the item up, and what the player sees in the world is your code.
+- `drop` is refused with `NotLoaded`, `AlreadyDropped`, `Invalid` or what the `drop` operation answered; `pickUp` and `takeBack` with `NotOnGround`.
+
+The proofs of both modules, scenario by scenario, are in [Transfers, proof](../transfers.md).
