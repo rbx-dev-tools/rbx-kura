@@ -1,7 +1,8 @@
 -- The runner, in this process, on the fixtures that do not outlive their run: a file whose test
 -- suspends its thread for ever, a file that throws outside any test, a file that returns no
--- function. The fixtures that hold Lune itself (a `require` that never returns, a thread that
--- throws after its test) run in a process of their own: `specCommand.spec.luau`.
+-- function, a test declared once its file was over. The fixtures that hold Lune itself (a
+-- `require` that never returns, a thread that throws after its test, a failing test declared half a
+-- second late) run in a process of their own: `specCommand.spec.luau`.
 local SpecFormat = require("./SpecFormat")
 local SpecTypes = require("./SpecTypes")
 local runSpecFiles = require("./runSpecFiles")
@@ -71,5 +72,26 @@ return function(spec: SpecTypes.Spec)
         expect.equal(summary.passed, 1, "passed")
         expect.equal(#summary.unfinished, 0, "unfinished files")
         expect.equal(specExitCode(summary), SpecFormat.EXIT.passed, "exit code")
+    end)
+
+    spec.test("a test declared after its file was over raises, and is not counted", function(expect)
+        local kept: SpecTypes.Spec? = nil
+        local summary = run(function(): unknown
+            return function(inner: SpecTypes.Spec)
+                kept = inner
+            end
+        end)
+        local late = kept
+        if late == nil then
+            error("the file was never called")
+        end
+        local problem = expect.fails(function()
+            late.test("late", function(innerExpect)
+                innerExpect.equal(1, 2)
+            end)
+        end)
+        expect.truthy(string.find(problem, 'the test "late"', 1, true), problem)
+        expect.equal(summary.started, 0, "tests started")
+        expect.equal(specExitCode(summary), SpecFormat.EXIT.passed, "the run itself had nothing to fail")
     end)
 end

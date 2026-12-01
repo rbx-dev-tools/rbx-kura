@@ -48,6 +48,12 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(hasText(output, "1 passed, 0 failed"), output)
     end)
 
+    spec.test("a failing test declared after its file returned fails the run", function(expect)
+        local code, output = runCommand("declaresLate")
+        expect.equal(code, 1, output)
+        expect.truthy(hasText(output, "1 passed, 0 failed"), output)
+    end)
+
     spec.test("a filter that matches nothing is refused", function(expect)
         local code = runCommand("noSuchFixture")
         expect.equal(code, SpecFormat.EXIT.refused)

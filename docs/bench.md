@@ -53,9 +53,11 @@ lune run immutability -- cloud                  the same study on real servers (
   summary with the test it was in, and 2 when no spec file matched. On success the runner lets
   Lune end by itself, so a thread a test left behind that throws later still makes it exit with 1.
   Before, a test that suspended its thread with nothing to resume it left Lune with nothing to run:
-  it exited with 0 before the summary. The fixtures of `bench/spec/fixtures` (skipped by a normal
-  run) reproduce each case, in this process and through the command (`specCommand.spec.luau`). A
-  thread that never yields is the one case no watchdog in the process can see: the job's time limit
+  it exited with 0 before the summary. A test declared once its file is over (from a thread the
+  file left behind) raises in that thread instead of running, so Lune exits with 1: its result
+  would come after the counts. The fixtures of `bench/spec/fixtures` (skipped by a normal run, by
+  that path only: other folders named `fixtures` are collected) reproduce each case, in this
+  process and through the command (`specCommand.spec.luau`). A thread that never yields is the one case no watchdog in the process can see: the job's time limit
   ends it, and fails it.
 - A sweep splits its seeds over worker processes: `--jobs` of them, one per core and at most 8 by
   default and no more than the free memory holds, started with `--lune <program>`, else the

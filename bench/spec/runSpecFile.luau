@@ -22,6 +22,12 @@ local function runSpecFile(path: string, load: (path: string) -> unknown): SpecT
     }
     local spec: SpecTypes.Spec = {
         test = function(name: string, body: (expect: SpecTypes.Expect) -> ())
+            -- Once the file is over its results are read and counted: a test declared later, from a
+            -- thread the file left behind, would fail unseen. Raised here, outside the xpcall
+            -- below, the error reaches the thread that declared it, and Lune exits with 1.
+            if run.phase ~= "running" then
+                error(`the test "{name}" of {path} was declared after its file was over ({run.phase})`)
+            end
             run.started += 1
             run.current = name
             local message: string? = nil
