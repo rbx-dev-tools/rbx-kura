@@ -77,7 +77,12 @@ return table.freeze({
     -- The most the renewals of a full server may take of the write budget of the experience
     -- (E10): the share the library states, `SessionFormat.RENEW_BUDGET_SHARE`.
     RENEW_BUDGET_SHARE = SessionFormat.RENEW_BUDGET_SHARE,
-    -- How long before an announced restart a server must have released its records (E8): the
-    -- margin the library states.
-    RESTART_MARGIN_SECONDS = SessionFormat.RESTART_MARGIN_SECONDS,
+    -- How long before the time of an announced restart a server saves its records again (E8): the
+    -- lead the library states.
+    RESTART_SAVE_LEAD_SECONDS = SessionFormat.RESTART_SAVE_LEAD_SECONDS,
+    -- How long a save asked for at the announcement, or as the restart nears, may take to land:
+    -- a save behind one already in flight, each at the slowest latency of the restart scenarios
+    -- (three seconds), and two seconds of margin. Shorter than a renewal period, so the periodic
+    -- saves alone do not pass.
+    RESTART_SAVE_SECONDS = 8,
 })

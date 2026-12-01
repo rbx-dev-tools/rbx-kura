@@ -3,21 +3,22 @@
 --
 --   1. Every held record is saved at once, each through its lane: whatever happens next, the most
 --      a player loses is what they did since the announcement.
---   2. `RESTART_MARGIN_SECONDS` before the restart, the server closes its sessions as BindToClose
---      would (`closeSessions`): value frozen first, then every record saved and released in one
---      write, so the next server of each player finds it free and BindToClose has nothing left to
---      do. From there the server is closing for good: loads and changes are refused with
---      `Closing`, which is how the game learns that nothing more is saved here.
+--   2. `RESTART_SAVE_LEAD_SECONDS` before the announced time, every held record is saved again.
 --
--- A restart announced with less notice than the margin closes at once. A later announcement
--- replaces the timer of an earlier one; once the sessions are closing, nothing reopens them.
+-- Nothing is closed and nothing is released: a restart may come well after the time announced
+-- (requirements, section 0), and a server closed early would leave the players who stayed with
+-- nothing saved for all that time. The sessions go on, with their periodic saves, and the real
+-- shutdown is handled as any other, by BindToClose (`closeSessions`).
+--
+-- A restart announced with less notice than the lead is saved once, at the announcement. A later
+-- announcement replaces the timer of an earlier one.
 --
 -- The time left is read on the wall clock of this server, the only clock that shares its origin
--- with the announced time. It is no safety rule: a clock that is off moves the early close, and
--- BindToClose still releases whatever is held when the server really stops.
+-- with the announced time. It is no safety rule: a clock that is off moves the second save, and
+-- the periodic saves and BindToClose do not depend on it.
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
-local closeSessions = require("./closeSessions")
+local saveHeldSessions = require("./saveHeldSessions")
 
 local function restartSessions(context: SessionTypes.Context, restartAt: number)
     if context.closing then
@@ -25,29 +26,22 @@ local function restartSessions(context: SessionTypes.Context, restartAt: number)
     end
     local services = context.services
     services.report.count("restart.announced", 1)
-    local paths: { string } = {}
-    for path in context.sessions do
-        table.insert(paths, path)
-    end
-    table.sort(paths)
-    for _, path in paths do
-        local session = context.sessions[path]
-        local lane = if session ~= nil then session.lane else nil
-        if session ~= nil and lane ~= nil and session.state == "Held" then
-            lane.ask("save")
-        end
-    end
+    saveHeldSessions(context)
 
     local cancel = context.cancelRestart
     if cancel ~= nil then
+        context.cancelRestart = nil
         cancel()
     end
-    local left = restartAt - services.clocks.time() - SessionFormat.RESTART_MARGIN_SECONDS
-    context.cancelRestart = services.tasks.delay(math.max(left, 0), function()
+    local left = restartAt - services.clocks.time() - SessionFormat.RESTART_SAVE_LEAD_SECONDS
+    if left <= 0 then
+        return
+    end
+    context.cancelRestart = services.tasks.delay(left, function()
         context.cancelRestart = nil
         if not context.closing then
-            services.report.count("restart.closed", 1)
-            closeSessions(context)
+            services.report.count("restart.saved", 1)
+            saveHeldSessions(context)
         end
     end)
 end

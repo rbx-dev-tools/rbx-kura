@@ -64,8 +64,6 @@ type Held = {
     -- write is not settled yet: when that one turns out saved, the record is loaded again.
     lastUnknown: number?,
     teleportRevision: number?,
-    -- The game asked for the end of this session: a release, or a teleport.
-    asked: boolean,
 }
 
 -- `mode` is the rules of the records (C3). `freezeValues` is the option of the core: nil keeps its
@@ -204,12 +202,8 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             ended(id, true)
         end)
         playerData.signals.released.connect(function(id, how)
-            -- "Requested": another server asked for the record, the game did not. Nor did it when
-            -- the library released the record ahead of an announced restart (requirement E8):
-            -- either way the game sends the player away.
-            local held = heldOf(id)
-            local early = held ~= nil and not held.asked and server.restartAnnounced()
-            ended(id, how == "Requested" or early)
+            -- "Requested": another server asked for the record, the game did not.
+            ended(id, how == "Requested")
         end)
 
         -- The session of the adapter over a session the library holds for the player.
@@ -235,7 +229,6 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 savedChanges = 0,
                 lastUnknown = nil,
                 teleportRevision = nil,
-                asked = false,
             }
             current[userId] = held
 
@@ -269,14 +262,12 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                     return playerData.saveAsync(userId)
                 end,
                 release = function(): AdapterTypes.SaveResult
-                    held.asked = true
                     return playerData.releaseAsync(held.handle)
                 end,
                 teleport = function(sendPlayer: () -> ()): string
                     if held.ended then
                         return "NotLoaded"
                     end
-                    held.asked = true
                     local result = playerData.teleportAsync(userId, function()
                         local problem: unknown = nil
                         local sent = xpcall(sendPlayer, function(raised: unknown)
@@ -291,7 +282,6 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                             error(problem, 0)
                         end
                     end, hooks.cancelled)
-                    held.asked = false
                     if not result.ok and result.reason == "SaveUnknown" then
                         held.teleportRevision = held.lastUnknown
                     end

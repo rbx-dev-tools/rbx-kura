@@ -180,7 +180,7 @@ export type Context = {
     closeStart: LibraryTypes.Stamp?,
     -- Whether the average size of the records held was reported (E7): once per instance.
     averageWarned: boolean,
-    -- Cancels the early close an announced restart armed (E8), while it waits for its time.
+    -- Cancels the second save an announced restart armed (E8), while it waits for its time.
     cancelRestart: (() -> ())?,
     -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).
     mode: ControlTypes.Mode,

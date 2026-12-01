@@ -1,43 +1,110 @@
--- E8 on histories made by hand: what a server holds when its announced restart comes.
+-- E8 on histories made by hand: what a server writes when its restart is announced and as the
+-- announced time nears, and that it releases nothing before the restart really comes.
+local InvariantFormat = require("./InvariantFormat")
 local SimTypes = require("../sim/SimTypes")
 local SpecTypes = require("../spec/SpecTypes")
 local adapterFactories = require("../adapters/adapterFactories")
 local checkSynthetic = require("../spec/checkSynthetic")
 local countViolations = require("../spec/countViolations")
 
+local USER = 1001
+local LEAD = InvariantFormat.RESTART_SAVE_LEAD_SECONDS
+
+type Story = {
+    -- How long ahead the restart is announced; nil for a close nobody announced.
+    notice: number?,
+    -- Whether the server writes the record at the announcement, and as the time nears.
+    first: boolean,
+    second: boolean,
+    -- What the player does between the two: stays, leaves for B, or stays while B takes the record.
+    between: "stays" | "leaves" | "released",
+}
+
 return function(spec: SpecTypes.Spec)
     -- The naive adapter keeps no lock in the key: the holder is the last server that loaded.
     local naive = adapterFactories.naive()
 
     local function event(kind: string, server: string, amount: number?): SimTypes.EventFields
-        return { kind = kind, server = server, user = if kind == "loaded" then 1001 else nil, amount = amount }
+        return { kind = kind, server = server, user = if kind == "restartAnnounced" then nil else USER, amount = amount }
     end
 
-    -- A player loaded on A, a restart of A announced `notice` seconds ahead, and the close.
-    local function restart(notice: number?, movedOn: boolean)
+    -- A player loaded on A, a restart of A announced, and the close five minutes after its time.
+    local function restart(story: Story)
         return checkSynthetic(naive, false, function(world)
+            local store = world.addServer("A").getDataStore(naive.store)
             world.history.record(event("loaded", "A"))
+            world.sleep(60)
+            local notice = story.notice
             if notice ~= nil then
                 world.history.record(event("restartAnnounced", "A", notice))
             end
-            world.sleep(notice or 300)
-            if movedOn then
-                world.history.record(event("loaded", "B"))
+            if story.first then
+                store:SetAsync(naive.keyOf(USER), { rev = 1 })
             end
+            local wait = (notice or 600) - LEAD
+            if wait > 0 then
+                world.sleep(wait / 2)
+                if story.between == "leaves" then
+                    world.history.record(event("leave", "A"))
+                end
+                if story.between ~= "stays" then
+                    world.history.record(event("loaded", "B"))
+                end
+                world.sleep(wait / 2)
+                if story.second then
+                    store:SetAsync(naive.keyOf(USER), { rev = 2 })
+                end
+            end
+            world.sleep(LEAD + 300)
             world.history.record(event("shutdownStart", "A"))
         end)
     end
 
-    spec.test("a server that still holds a record when its announced restart comes breaches E8", function(expect)
-        expect.equal(countViolations(restart(600, false), "E8", "still held a record"), 1)
+    spec.test("a record saved at the announcement and as the time nears, and held, breaches nothing", function(expect)
+        expect.equal(
+            countViolations(restart({ notice = 600, first = true, second = true, between = "stays" }), "E8"),
+            0
+        )
     end)
 
-    spec.test("a record its player took to another server before the restart breaches nothing", function(expect)
-        expect.equal(countViolations(restart(600, true), "E8"), 0)
+    spec.test("a record not saved when the restart is announced breaches E8", function(expect)
+        local report = restart({ notice = 600, first = false, second = true, between = "stays" })
+        expect.equal(countViolations(report, "E8", "not saved when the restart was announced"), 1)
+        expect.equal(countViolations(report, "E8"), 1)
     end)
 
-    spec.test("a close nobody announced, or announced too late to act, is not judged by E8", function(expect)
-        expect.equal(countViolations(restart(nil, false), "E8"), 0)
-        expect.equal(countViolations(restart(30, false), "E8"), 0)
+    spec.test("a record not saved again as the announced time nears breaches E8", function(expect)
+        local report = restart({ notice = 600, first = true, second = false, between = "stays" })
+        expect.equal(countViolations(report, "E8", "not saved again"), 1)
+        expect.equal(countViolations(report, "E8"), 1)
+    end)
+
+    spec.test("a record released before the restart while its player stayed breaches E8", function(expect)
+        local report = restart({ notice = 600, first = true, second = false, between = "released" })
+        expect.equal(countViolations(report, "E8", "released a record before its announced restart"), 1)
+        expect.equal(countViolations(report, "E8"), 1, "and a record no longer held is not asked for a save")
+    end)
+
+    spec.test("a record its player took to another server breaches nothing", function(expect)
+        expect.equal(
+            countViolations(restart({ notice = 600, first = true, second = false, between = "leaves" }), "E8"),
+            0
+        )
+    end)
+
+    spec.test("a notice shorter than the lead asks for the first save only", function(expect)
+        expect.equal(
+            countViolations(restart({ notice = LEAD / 2, first = true, second = false, between = "stays" }), "E8"),
+            0
+        )
+        local unsaved = restart({ notice = LEAD / 2, first = false, second = false, between = "stays" })
+        expect.equal(countViolations(unsaved, "E8", "not saved when the restart was announced"), 1)
+    end)
+
+    spec.test("a close nobody announced is not judged by E8", function(expect)
+        expect.equal(
+            countViolations(restart({ notice = nil, first = false, second = false, between = "stays" }), "E8"),
+            0
+        )
     end)
 end

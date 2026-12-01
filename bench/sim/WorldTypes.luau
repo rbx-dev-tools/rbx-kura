@@ -75,8 +75,6 @@ export type Server = {
     -- in seconds since the Unix epoch on the platform's clock, which no server's offset moves.
     announceRestart: (seconds: number) -> (),
     restartScheduled: (announced: (restartAt: number) -> ()) -> (),
-    -- Whether a restart of this server was announced.
-    restartAnnounced: () -> boolean,
 }
 
 export type WorldOptions = {

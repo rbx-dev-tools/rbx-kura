@@ -174,7 +174,8 @@ src/
       classifyError.luau            Failed or Unknown, from an error text
       resolveUnknown.luau           Unknown to Saved or Failed, from lastSession
       closeSessions.luau            BindToClose (E4)
-      restartSessions.luau          an announced restart: save at once, release before it (E8, 23.6)
+      restartSessions.luau          an announced restart: save at once and again near its time (E8, 23.6)
+      saveHeldSessions.luau         a save of every record held, asked for at once
       teleportSession.luau          the teleport of 23.1 (E9)
       mergeSaveKinds.luau           the more urgent of two requests of a lane
       createBreaker.luau            stops loads above a failure rate (I4)
@@ -487,7 +488,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `FRESH_READ_BEFORE_WRITE` | false | A fresh read before every write that may commit. Off since run 2 on the real service showed a commit from a cached read to be refused and rerun (Q8, atomic in 3 of 3 rounds); kept as a named option (6.5). |
 | `LOAD_TIMEOUT_SECONDS` | 90 | More than the 30 s of `BindToClose` plus a takeover (35 s) plus retries (P4). |
 | `REJOIN_WAIT_SECONDS` | 30 | How long a load waits for this server's own release in flight. |
-| `RESTART_MARGIN_SECONDS` | 60 | How long before an announced restart every record is saved and released (E8, 23.6). It covers a release tried until it gives up (25 s) and a wall clock that disagrees with the platform's, and what a player does after it is refused, not saved. To fix on the bench. |
+| `RESTART_SAVE_LEAD_SECONDS` | 10 | How long before the time of an announced restart every record is saved a second time (E8, 23.6): one renewal period, so the save lands before that time on a slow data store and with a wall clock that disagrees with the platform's. Nothing is released then. Not measured on the platform. |
 | `RELEASE_GIVE_UP_SECONDS` | 25 | A release that cannot land is abandoned; the lease then ends by itself. |
 | `CLOSE_BUDGET_SECONDS` | 25 | Of the 30 s of `BindToClose`. |
 | `CLOSE_POLL_SECONDS` | 0.1 | Between two looks of the shutdown at the sessions it waits for (23.3): the most the close of a server is late on its last release. |
@@ -2886,33 +2887,34 @@ length of the whole, to the byte).
 gives the earliest time of the restart in seconds since the Unix epoch (the `UnixTimestamp` of
 the event's `DateTime`; requirements, section 0). `restartSessions` then does two things:
 
-1. **At the announcement, every held record is saved**, each through its lane, at once. Whatever
-   follows, a player loses at most what they did since.
-2. **`RESTART_MARGIN_SECONDS` before the restart, the server closes its sessions** exactly as
-   `BindToClose` does (`closeSessions`, 7.7): the plug-ins hand over, value is frozen, and every
-   record is saved and released in one write. The next server of each player finds the record
-   free, and `BindToClose` finds nothing left to write.
+1. **At the announcement, every held record is saved**, each through its lane, at once
+   (`saveHeldSessions`). Whatever follows, a player loses at most what they did since.
+2. **`RESTART_SAVE_LEAD_SECONDS` before the announced time, every held record is saved again.**
+
+Both saves are asked for through the lane, as a module's save is: the request budget counts them
+and never holds them back (23.4).
+
+**Nothing is closed and nothing is released.** The platform says a restart may happen well after
+the time it announced. An earlier version closed the sessions a minute before that time, as
+`BindToClose` does: the players who stayed then saved nothing until the server really stopped,
+and a load answered `Closing` for all that time. So the sessions go on with their periodic saves,
+a player who joins is loaded, and the real shutdown is handled as any other, by `BindToClose`
+(7.7), measured at 1.5 s for three records in Studio (requirements, section 0). What the next
+server of a player waits is what it waits after any close.
 
 The time left is read on `os.time`, the only clock that shares an origin with the announced
-time. It is no safety rule: a clock that is off moves the early close, and `BindToClose` still
-releases what is held when the server really stops. A restart announced with less notice than the
-margin closes at once; a later announcement replaces the timer of an earlier one.
-
-**After the early close the server is closing for good**, as after `BindToClose`: a load answers
-`Closing`, and a change answers `NotLoaded`, since the sessions are over. Nothing is silently
-unsaved: `released` fires with `Saved` for each record, and a game is expected to have moved its
-players by then (the platform's own sample teleports them on the event). This is the cost of E8
-as written, and it has one open edge: the platform says a maintenance restart may happen well
-after the time it announced, and the server then stays closed until it does. Whether to reopen,
-or to keep the sessions and only save more often, is a question for the next version of the
-requirement; the margin is one constant.
+time. It is no safety rule: a clock that is off moves the second save, and neither the periodic
+saves nor `BindToClose` depend on it. A restart announced with less notice than the lead is
+saved once, at the announcement; a later announcement replaces the timer of an earlier one; a
+server already closing ignores an announcement.
 
 Proved by the spec `restartSessions` on the memory world (`announceRestart`): saved at the
-announcement, released at the margin with the last changes, `BindToClose` sending no request
-after it, a short notice, a second announcement, a store that fails at the early release. On the
-bench, `restartAnnounced` and `restartAnnouncedSlowStore` run it with fifty players and the
-invariant E8 (`checkRestart`): a server whose restart was announced in time holds no record when
-it starts to close.
+announcement, saved again at the lead with every record still held and a new player loaded, a
+restart ten minutes late that finds the periodic saves still running and is closed by
+`BindToClose`, a short notice, a second announcement, a store that fails at the second save. On
+the bench, `restartAnnounced` (the restart up to five minutes late) and
+`restartAnnouncedSlowStore` run it with fifty players and the invariant E8 (`checkRestart`): both
+saves land within eight seconds, and no record whose player stayed is released before the close.
 
 ## 24. Migrations per step and across slices
 

@@ -1,17 +1,17 @@
 -- An announced restart (requirement E8), through the public API on the memory world: every record
--- saved at the announcement, then saved and released before the restart, so the next server finds
--- it free and BindToClose has nothing left to write.
+-- saved at the announcement and again shortly before the announced time, and nothing closed: the
+-- sessions go on, however late the restart comes, and BindToClose handles the real shutdown.
 local SessionFormat = require("./SessionFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local interceptCalls = require("../../testing/interceptCalls")
 
 local STORE = "spec.player.test.v1"
-local FIRST, SECOND = 1234567890, 1234567891
+local FIRST, SECOND, THIRD = 1234567890, 1234567891, 1234567892
 local NOTICE = 1800
+local LEAD = SessionFormat.RESTART_SAVE_LEAD_SECONDS
 
 -- The session id that owns the key of a player, nil when it is free, and the balance it holds.
 local function stored(world: TestingTypes.MemoryWorld, userId: number): (string?, number?)
@@ -43,86 +43,93 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(firstOwner ~= nil and secondOwner ~= nil, "and still held")
         expect.equal(world.counts["restart.announced"], 1)
 
-        world.advance(NOTICE - SessionFormat.RESTART_MARGIN_SECONDS - 1)
-        expect.truthy(game.playerData.apply(FIRST, game.earn, 1).ok, "the session goes on until the margin")
+        world.advance(NOTICE - LEAD - 1)
+        expect.truthy(game.playerData.apply(FIRST, game.earn, 1).ok, "the session goes on")
         expect.equal(game.playerData.canMoveValue(FIRST), true)
-        expect.equal(world.counts["restart.closed"], nil)
+        expect.equal(world.counts["restart.saved"], nil)
         expect.equal(#world.failures, 0)
     end)
 
-    spec.test(
-        "as the restart nears, every record is saved and released, and the next server finds it free",
-        function(expect)
-            local world = createMemoryWorld()
-            local game = createCoinsGame(world, "job-a")
-            local released: { string } = {}
-            game.playerData.signals.released.connect(function(id, how: string)
-                table.insert(released, `{tostring(id)} {how}`)
-            end)
-            game.playerData.loadAsync(FIRST)
-            game.playerData.loadAsync(SECOND)
-            world.announceRestart("job-a", NOTICE)
-            world.advance(NOTICE - SessionFormat.RESTART_MARGIN_SECONDS - 1)
-            game.playerData.apply(FIRST, game.earn, 5)
-            game.playerData.apply(SECOND, game.earn, 8)
-
-            world.advance(1)
-            expect.equal(world.counts["restart.closed"], 1)
-            expect.equal(released, { `{FIRST} Saved`, `{SECOND} Saved` })
-            local firstOwner, first = stored(world, FIRST)
-            local secondOwner, second = stored(world, SECOND)
-            expect.equal(firstOwner, nil, "released before the restart")
-            expect.equal(secondOwner, nil)
-            expect.equal(first, 5, "with everything, in the same write")
-            expect.equal(second, 8)
-
-            -- What a player does after that is refused, and said so: nothing is silently unsaved.
-            local late = game.playerData.apply(FIRST, game.earn, 1)
-            expect.equal(if late.ok then "ok" else late.reason, "NotLoaded")
-            local again = game.playerData.loadAsync(FIRST)
-            expect.equal(if again.ok then "ok" else again.reason, "Closing", "and this server loads nothing more")
-
-            -- The next server of the player does not wait for a takeover.
-            local other = createCoinsGame(world, "job-b")
-            expect.truthy(other.playerData.loadAsync(FIRST).ok, "loaded inside the call")
-            expect.equal(other.balance(FIRST), 5)
-            expect.equal(#world.failures, 0)
-        end
-    )
-
-    spec.test("BindToClose after the early release sends nothing more", function(expect)
-        local calls = 0
-        local memory = createMemoryWorld()
-        local world = interceptCalls(memory, function(when: TestingTypes.FailWhen)
-            if when == "before" then
-                calls += 1
-            end
-        end)
+    spec.test("as the announced time nears, every record is saved again and none is released", function(expect)
+        local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        game.playerData.loadAsync(FIRST)
-        memory.announceRestart("job-a", NOTICE)
-        memory.advance(NOTICE)
-        expect.equal((stored(memory, FIRST)), nil)
-        local before = calls
-        local closed = false
-        game.playerData.host.services.tasks.spawn(function()
-            memory.close("job-a")
-            closed = true
+        local released: { string } = {}
+        game.playerData.signals.released.connect(function(id, how: string)
+            table.insert(released, `{tostring(id)} {how}`)
         end)
-        expect.equal(closed, true, "the callback returns at once")
-        expect.equal(calls, before, "with no request left to send")
+        game.playerData.loadAsync(FIRST)
+        game.playerData.loadAsync(SECOND)
+        world.announceRestart("job-a", NOTICE)
+        world.advance(NOTICE - LEAD - 1)
+        game.playerData.apply(FIRST, game.earn, 5)
+        game.playerData.apply(SECOND, game.earn, 8)
+        -- Saved since the changes by nothing else: the periodic saves are not what is measured.
+        world.advance(0)
+        local _, early = stored(world, FIRST)
+        expect.truthy(early ~= 5, "not saved before the second save")
+
+        world.advance(1)
+        expect.equal(world.counts["restart.saved"], 1)
+        local firstOwner, first = stored(world, FIRST)
+        local secondOwner, second = stored(world, SECOND)
+        expect.equal(first, 5, "saved before the announced time")
+        expect.equal(second, 8)
+        expect.truthy(firstOwner ~= nil and secondOwner ~= nil, "and still held: nothing is released early")
+        expect.equal(released, {})
+        expect.equal(world.counts["restart.closed"], nil)
+
+        -- The server stays open: changes, loads and moves of value go on.
+        expect.truthy(game.playerData.apply(FIRST, game.earn, 1).ok)
+        expect.equal(game.playerData.canMoveValue(FIRST), true)
+        expect.truthy(game.playerData.loadAsync(THIRD).ok, "a player who joins now is loaded")
+        expect.equal(#world.failures, 0)
     end)
 
-    spec.test("a restart announced with less notice than the margin releases at once", function(expect)
+    spec.test("a restart that comes long after its announced time finds everything saved", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.loadAsync(FIRST)
+        world.announceRestart("job-a", NOTICE)
+        world.advance(NOTICE)
+
+        -- Ten minutes past the announced time the player who stayed still plays, and still saves.
+        world.advance(600)
+        expect.truthy(game.playerData.apply(FIRST, game.earn, 4).ok, "the session is still open")
+        world.advance(2 * SessionFormat.RENEW_PERIOD_SECONDS)
+        local owner, late = stored(world, FIRST)
+        expect.truthy(owner ~= nil, "held all along")
+        expect.equal(late, 4, "the periodic save still writes what the player does")
+
+        -- The real shutdown is BindToClose, as for any close.
+        expect.truthy(game.playerData.apply(FIRST, game.earn, 3).ok)
+        local closed = false
+        game.playerData.host.services.tasks.spawn(function()
+            world.close("job-a")
+            closed = true
+        end)
+        world.advance(1)
+        expect.equal(closed, true)
+        local after, balance = stored(world, FIRST)
+        expect.equal(after, nil, "released by the close")
+        expect.equal(balance, 7, "with the last changes")
+        local other = createCoinsGame(world, "job-b")
+        expect.truthy(other.playerData.loadAsync(FIRST).ok, "the next server loads it inside the call")
+        expect.equal(other.balance(FIRST), 7)
+        expect.equal(#world.failures, 0)
+    end)
+
+    spec.test("a restart announced with less notice than the lead is saved once, and stays open", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
         game.playerData.loadAsync(FIRST)
         game.playerData.apply(FIRST, game.earn, 3)
-        world.announceRestart("job-a", SessionFormat.RESTART_MARGIN_SECONDS / 2)
-        world.advance(0)
+        world.announceRestart("job-a", LEAD / 2)
         local owner, balance = stored(world, FIRST)
-        expect.equal(owner, nil)
+        expect.truthy(owner ~= nil)
         expect.equal(balance, 3)
+        world.advance(LEAD)
+        expect.equal(world.counts["restart.saved"], nil, "no second save: the first one was it")
+        expect.truthy(game.playerData.apply(FIRST, game.earn, 1).ok)
     end)
 
     spec.test("a later announcement replaces the earlier one", function(expect)
@@ -132,31 +139,40 @@ return function(spec: SpecTypes.Spec)
         world.announceRestart("job-a", 300)
         world.advance(100)
         world.announceRestart("job-a", NOTICE)
+        expect.equal(world.counts["restart.announced"], 2)
         world.advance(300)
-        expect.truthy((stored(world, FIRST)) ~= nil, "still held past the time first announced")
-        expect.truthy(game.playerData.apply(FIRST, game.earn, 1).ok)
+        expect.equal(world.counts["restart.saved"], nil, "nothing at the time first announced")
         world.advance(NOTICE - 300)
-        expect.equal((stored(world, FIRST)), nil, "released for the time announced last")
-        expect.equal(world.counts["restart.closed"], 1)
+        expect.equal(world.counts["restart.saved"], 1, "one second save, for the time announced last")
+        expect.truthy((stored(world, FIRST)) ~= nil, "still held")
     end)
 
-    spec.test(
-        "a store that fails at the early release leaves the rest to the retries, within the margin",
-        function(expect)
-            local world = createMemoryWorld()
-            local game = createCoinsGame(world, "job-a")
-            game.playerData.loadAsync(FIRST)
-            game.playerData.apply(FIRST, game.earn, 4)
-            world.announceRestart("job-a", NOTICE)
-            world.advance(NOTICE - SessionFormat.RESTART_MARGIN_SECONDS - 1)
-            world.failNext("UpdateAsync", `u{FIRST}`, "before")
-            world.failNext("UpdateAsync", `u{FIRST}`, "before")
-            world.advance(1)
-            expect.truthy((stored(world, FIRST)) ~= nil, "the first tries failed")
-            world.advance(SessionFormat.RESTART_MARGIN_SECONDS - 1)
-            local owner, balance = stored(world, FIRST)
-            expect.equal(owner, nil, "released before the announced time")
-            expect.equal(balance, 4)
-        end
-    )
+    spec.test("a store that fails at the second save leaves it to the retries, and nothing is lost", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.loadAsync(FIRST)
+        world.announceRestart("job-a", NOTICE)
+        world.advance(NOTICE - LEAD - 1)
+        game.playerData.apply(FIRST, game.earn, 4)
+        world.failNext("UpdateAsync", `u{FIRST}`, "before")
+        world.advance(1)
+        local _, failed = stored(world, FIRST)
+        expect.truthy(failed ~= 4, "the second save failed")
+        world.advance(2 * SessionFormat.RENEW_PERIOD_SECONDS)
+        local owner, balance = stored(world, FIRST)
+        expect.truthy(owner ~= nil, "still held")
+        expect.equal(balance, 4, "saved by the retry")
+    end)
+
+    spec.test("a server already closing ignores an announcement", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.loadAsync(FIRST)
+        game.playerData.host.services.tasks.spawn(function()
+            world.close("job-a")
+        end)
+        world.advance(1)
+        world.announceRestart("job-a", NOTICE)
+        expect.equal(world.counts["restart.announced"], nil)
+    end)
 end
