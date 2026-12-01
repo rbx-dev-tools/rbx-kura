@@ -41,6 +41,8 @@ local buildName = require("../../src/core/naming/buildName")
 local createBenchServices = require("./createBenchServices")
 local createBuild = require("../game/createBuild")
 local createCoreModules = require("./createCoreModules")
+local createCoreRecords = require("./createCoreRecords")
+local createCoreRecordsLayout = require("./createCoreRecordsLayout")
 local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
 local declareCoreOperations = require("./declareCoreOperations")
@@ -54,6 +56,9 @@ local sweepCore = require("./sweepCore")
 local tamperCoreRecord = require("./tamperCoreRecord")
 
 -- One loaded profile, as the adapter follows it.
+-- The one slice of a slot and of a member record (`createCoreRecords`).
+type Counter = { count: number }
+
 type Held = {
     handle: PlayerDataTypes.Session,
     userId: number,
@@ -102,13 +107,38 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             freezeValues = freezeValues,
             budgetReserve = options.budgetReserve,
             viewReadsPerMinute = options.viewReadsPerMinute,
+            -- Slots and member records (N7, N8): an unlocked instance holds no value and no lease,
+            -- so it keeps to profiles.
+            kinds = if unlocked
+                then nil
+                else {
+                    slot = { maxSlots = CoreAdapterFormat.MAX_SLOTS },
+                    member = { maxRecords = CoreAdapterFormat.MAX_MEMBER_RECORDS },
+                },
         })
         local gameSlice = declareCoreSlice(playerData, options.build)
-        return services, playerData, gameSlice, declareCoreOperations(gameSlice)
+        -- Every server of the build declares the slices of its slots and member records, the tool
+        -- servers too, so that no instance holds a record whose slices it does not know.
+        local records = if unlocked
+            then nil
+            else createCoreRecords(
+                playerData,
+                playerData.slice<<Counter>>({
+                    key = CoreAdapterFormat.SLOT_SLICE_KEY,
+                    default = { count = 0 },
+                    kind = "slot",
+                }),
+                playerData.slice<<Counter>>({
+                    key = CoreAdapterFormat.MEMBER_SLICE_KEY,
+                    default = { count = 0 },
+                    kind = "member",
+                })
+            )
+        return services, playerData, gameSlice, declareCoreOperations(gameSlice), records
     end
 
     local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
-        local _, playerData, gameSlice, operations = start(server, options)
+        local _, playerData, gameSlice, operations, records = start(server, options)
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The hooks of the last load of each player, and the loads the game asked for that are
@@ -387,6 +417,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             send = if modules then modules.send else nil,
             transact = if modules then modules.transact else nil,
             drops = if modules then modules.drops else nil,
+            records = records,
         }
     end
 
@@ -403,6 +434,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 drops = true,
                 sweep = true,
                 view = true,
+                records = true,
             },
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
@@ -419,6 +451,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         tamper = tamperCoreRecord,
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
         decisions = if unlocked then nil else CoreAdapterFormat.DECISION_STORE,
+        records = if unlocked then nil else createCoreRecordsLayout(naming),
         tools = if unlocked
             then {}
             else {

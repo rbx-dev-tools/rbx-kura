@@ -45,6 +45,7 @@ local classifyFlow = require("../operations/classifyFlow")
 local failureVerb = require("../../libraries/failureVerb")
 local findEditLowered = require("./findEditLowered")
 local keepSlice = require("./keepSlice")
+local kindRefusal = require("../records/kindRefusal")
 local leaseRefusal = require("../session/leaseRefusal")
 local leaseRunning = require("../session/leaseRunning")
 local logReplay = require("./logReplay")
@@ -99,6 +100,10 @@ local function applySteps(
         local planned = planStep(context, step)
         local operation = planned.operation
         local key = planned.slice
+        local wrongKind: PlayerDataTypes.Reason? = kindRefusal(context, session, key)
+        if wrongKind ~= nil then
+            return refuse(wrongKind), results, applied
+        end
         if #context.allowHooks > 0 and mode ~= "decided" then
             local refused: PlayerDataTypes.Reason? = askAllow(context, {
                 id = session.id,

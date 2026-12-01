@@ -11,6 +11,7 @@ local RealTypes = require("./RealTypes")
 local conformanceCases = require("../conformanceCases")
 local createRealHarness = require("./createRealHarness")
 local measurementList = require("./measurementList")
+local ownStoreName = require("./ownStoreName")
 local runCase = require("./runCase")
 local runMeasurement = require("./runMeasurement")
 local storeName = require("./storeName")
@@ -43,6 +44,9 @@ local function runOnServer(engine: RealTypes.Engine, options: RealTypes.Options)
     local harness = createRealHarness(
         engine,
         storeName(options.runId, RealFormat.PURPOSE_CASES),
+        function(index: number): string
+            return ownStoreName(options.runId, index)
+        end,
         function(op: string, message: string)
             table.insert(errors, { op = op, message = string.sub(message, 1, RealFormat.MESSAGE_LENGTH) })
         end,

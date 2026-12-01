@@ -7,6 +7,7 @@ local NamingTypes = require("../naming/NamingTypes")
 local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
+local RecordsTypes = require("../records/RecordsTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SliceTypes = require("../slices/SliceTypes")
 
@@ -223,6 +224,11 @@ export type Context = {
     reloads: { [Id]: number },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
+    -- The kinds of records the game declares (N7), nil when it declares none: the index and the
+    -- members zones then do not exist. The ids of the records whose creation or deletion runs on
+    -- this server now, which the completion of an index leaves alone (N8).
+    kinds: RecordsTypes.Kinds?,
+    recordsBusy: { [number | string]: boolean }?,
 }
 
 -- The writes a session kept since `start`, and whether Studio warned of their rate (A5).

@@ -89,6 +89,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         testRun = true,
         testers = true,
         acknowledgedReset = true,
+        kinds = true,
     },
     slice = {
         key = true,
@@ -97,6 +98,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         validate = true,
         migrations = true,
         codec = true,
+        kind = true,
     },
     operation = { name = true, run = true, category = true, once = true },
 }
@@ -168,6 +170,11 @@ local ROWS: { ControlTypes.Row } = {
         row = "Reads of the views per minute, `viewReadsPerMinute` (A17)",
         kind = "options",
         options = { "viewReadsPerMinute" },
+    },
+    {
+        row = "Kinds of records and their bounds, `kinds` (N7, N8)",
+        kind = "elsewhere",
+        where = "the field `kinds` of the instance, and `kind` of a slice",
     },
 }
 table.freeze(ROWS)

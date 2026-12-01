@@ -93,6 +93,12 @@ local function explain(result: PlayerDataTypes.Result<number>): string
         return "your data is open on another server"
     elseif reason == "ReadFailed" then
         return "that profile could not be read, try again later"
+    elseif reason == "WrongKind" then
+        return "that belongs to another save"
+    elseif reason == "NotListed" then
+        return "that save does not exist"
+    elseif reason == "TooMany" then
+        return "you have as many saves as you can"
     end
     return exhaustiveMatch(reason)
 end

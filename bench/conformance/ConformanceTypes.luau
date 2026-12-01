@@ -40,6 +40,12 @@ export type Harness = {
     wait: (seconds: number) -> (),
     -- Milliseconds since the Unix epoch, as close to the service clock as the runtime can tell.
     serviceMs: () -> number,
+    -- Another store of this run, one of several a case may use (`index` from 1 to 20): what a game
+    -- with a store per player has (requirement N7). Each caller is the server of `store`.
+    otherStore: (caller: string, index: number) -> DataStoreTypes.DataStore,
+    -- The names of the keys of that store that start with `prefix` (Roblox: every page of
+    -- `ListKeysAsync`).
+    listKeys: (index: number, prefix: string) -> { string },
     -- Every version the key still has, oldest first (Roblox: `ListVersionsAsync` and
     -- `GetVersionAsync`, paged by the harness).
     versions: (key: string) -> { DataStoreTypes.VersionInfo },

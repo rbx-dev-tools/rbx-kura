@@ -19,7 +19,10 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | `createSwitches(playerData, ports, config?)` | [Switches](../modules/audit-and-switches.md#switches): features turned off live. |
 | `createAudit(playerData, ports, sink, config?)`, `createAnalyticsSink(analytics, config?)` | [Audit events](../modules/audit-and-switches.md#audit-events): one event per operation applied, handed to a sink in batches. |
 | `createPlayerText(playerData, config)`, `createRobloxTextFilter(textService, contexts)` | [Player text](../modules/player-text.md): stored raw, filtered at display. |
+| `idOf(subject)`, `subjectOf(id)` | The id of a record from its subject, and back (N7): `{ kind = "player", userId }`, `{ kind = "world", id }`, `{ kind = "slot", userId, slot }`, `{ kind = "member", userId, world }`. A number stays a player and a plain string a world. |
 | `codecs` | Codecs of Roblox datatypes and their combinators (`record`, `array`, `map`, `compact`), for the `codec` of a slice ([values](../values.md)). |
+| `generateErasureTemplates(manifest, testers?)` | Every template to declare for Roblox's automatic erasure (N6): the key templates of `erasurePatterns`, and one data store template per store of players, `<game>.own.<env>.v<n>.u{UserId}` (and `.t<tester>` before the user id for each tester name), which names the store of every slot and member record of a player. Raises past the 100 templates an experience may declare. |
+| `reconcileRecords(index, keys)` | The repair tool of N8: the keys a listing of a player's own store found (`readPages` over `ListKeysAsync`) against the index of the profile as stored. Answers `{ unlisted, missing }`: keys no entry names, and `ready` entries with no key. Writes nothing. |
 
 Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, `View`, the definitions, and what each module returns (`Receipts`, `ReceiptInfo`, `Inbox`, `Transfer`, `Transactions`, `Switches`, `Drops`, `PlayerText`, `Audit`).
 
@@ -42,7 +45,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 
 | Call | Yields | What it does |
 |---|---|---|
-| `slice(definition)` | no | Declares a slice and returns its typed handle. `key` and `default` are required; `studio`, `validate`, `migrations`, `codec`, and the options a slice may set, are optional. Totals and uniques are declared on the handle; left in the definition, they are refused. |
+| `slice(definition)` | no | Declares a slice and returns its typed handle. `key` and `default` are required; `kind`, `studio`, `validate`, `migrations`, `codec`, and the options a slice may set, are optional. Totals and uniques are declared on the handle; left in the definition, they are refused. |
 | `recordMigration(definition)` | no | Declares a migration that moves data between slices (rename, merge, split), after the slices it writes: `name`, `reads`, `writes`, `up`, and optionally `down`, `totals` and `loses` ([migrations](../design.md#242-record-migrations-s6)). Each migration of a slice may also declare a `validate`, run on its output before the next step. |
 | `read(id, slice)` | no | The value in memory, or `nil` when no session is held. |
 | `apply(id, operation, args)` | no | Runs an operation. |
@@ -58,6 +61,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `nameOf(id)` | no | The store and key of a record. |
 | `allow(hook)` | no | Asks `hook` before every operation and plain update of the game, and before the debits and restores of the modules (`request.origin`); a reason it returns refuses the call. Never asked about a credit or a purchase grant, which the core applies whatever the hooks say. Returns the function that removes it ([Writing a small module](../concepts/writing-a-module.md)). |
 | `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
+| `createRecordAsync(id)`, `deleteRecordAsync(id)`, `listRecords(userId)`, `listMembers(worldId)`, `idOf`, `subjectOf` | | The records of a player beyond the profile: [Several records per player](#several-records-per-player). |
 
 ## The slice handle
 
@@ -73,6 +77,17 @@ What `slice` returns carries every call that takes a function of the slice's dat
 | `allow(hook)` | no | `playerData.allow` for this slice alone: the same `request` and answers, asked only about operations and updates of the slice, among the instance's hooks in the order they were all added. Returns the function that removes it; a slice may have several. |
 | `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot. |
 | `key`, `default` | | The slice's key and default. |
+
+## Several records per player
+
+A game that sells save slots, or whose worlds keep something per player, declares the kinds it uses in `kinds` and the slices each kind holds (`slice({ key, default, kind = "slot" })`; a slice with no `kind` is held by profiles and world records, as before). A slot and a member record are records of their own, with their own session, lock and saves, stored in the player's own store `<game>.own.<env>.v<n>.u<userId>` under the key `s<slot>` or `w<world>`, which one data store template erases (`generateErasureTemplates`).
+
+| Call | Yields | What it does |
+|---|---|---|
+| `listMembers(worldId)` | no | Every player with a record in a world held here, from its members: `{ userId, state }`, sorted by user id. A member is written before the record exists, so a player with a record is never missing; a `creating` member whose record never came leaves at a later load of the world. |
+| `idOf(subject)`, `subjectOf(id)` | no | Between a subject and its id (see [the package](#the-package)). |
+
+A crash at any step leaves an entry that says what was under way: the next load of the profile finishes it (a `creating` entry whose key exists becomes `ready`, one whose key does not leaves; a `deleting` entry is deleted again), and the next load of the world does the same for its members. Each record held renews at the period of the profile, 10 seconds: the lease is not written in the record, so a longer period for one kind would need every server to agree on it. With a profile and a slot per player, the renewals of a full server take 36.6 % of the write budget of the experience instead of 26 %, and the budget port lengthens each period to about 12.6 seconds to keep within it (scenario `fullServerSlotRenewals`).
 
 ## Results
 

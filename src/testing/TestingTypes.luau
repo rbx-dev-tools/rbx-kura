@@ -27,7 +27,7 @@ export type PlayersStage = {
 
 -- The calls of a data store the memory world can fail on demand: a name it does not know would
 -- never fail, so the name is checked by the analysis.
-export type FailOp = "UpdateAsync" | "GetAsync" | "SetAsync"
+export type FailOp = "UpdateAsync" | "GetAsync" | "SetAsync" | "RemoveAsync"
 
 -- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`).
 export type ModuleName = "receipts" | "inbox" | "drops" | "gamePasses"
@@ -183,5 +183,31 @@ export type NotesPlugin = {
     -- The session ids `ended` was told of, in order.
     ended: { string },
 }
+
+-- The slices of `createRecordsGame` (N7): coins in a profile, a build in a slot, a plot score in
+-- a member record.
+export type RecordsCoins = { balance: number }
+export type RecordsBuild = { blocks: number }
+export type RecordsPlot = { score: number }
+
+-- A game with several records per player, for the specs of the core (`createRecordsGame`).
+export type RecordsGame = {
+    playerData: PlayerDataTypes.PlayerData,
+    coins: PlayerDataTypes.Slice<RecordsCoins>,
+    build: PlayerDataTypes.Slice<RecordsBuild>,
+    plot: PlayerDataTypes.Slice<RecordsPlot>,
+    -- The id of a slot and of a member record of a player.
+    slot: (userId: number, slot: string) -> PlayerDataTypes.Id,
+    member: (userId: number, world: string) -> PlayerDataTypes.Id,
+    -- Runs a call that may yield in its own thread. Returns the function that gives its result,
+    -- nil while it is still running.
+    start: <R>(call: () -> R) -> () -> R?,
+    -- What the key of a record holds, and one zone of its `meta`, as stored.
+    storedKey: (id: PlayerDataTypes.Id) -> unknown,
+    storedZone: (id: PlayerDataTypes.Id, zone: string) -> unknown,
+}
+
+-- The kinds `createRecordsGame` declares, two slots and fifty member records when not given.
+export type RecordsKinds = { slot: { maxSlots: number? }?, member: { maxRecords: number? }? }
 
 return nil

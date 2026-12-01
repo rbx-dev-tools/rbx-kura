@@ -8,7 +8,7 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 
 | Call | Answers |
 |---|---|
-| `apply`, `applyAll`, `slice.update`, `loadAsync`, `teleportAsync`, `viewAsync` | a `Result` |
+| `apply`, `applyAll`, `slice.update`, `loadAsync`, `teleportAsync`, `viewAsync`, `createRecordAsync`, `deleteRecordAsync` | a `Result` |
 | `drops.drop`, `drops.takeBack`, `playerText.entry` | a `Result` |
 | `inbox.send`, `drops.pickUp`, `transactions.transact` | a `Pending`: `status()` is `"pending"`, `"done"`, `"failed"` (nothing changed) or `"unresolved"` (not known yet), and `result()`, `await()` or `settled(listener)` give the `Result` |
 | `saveAsync`, `releaseAsync` | a save outcome, not a `Result`: `"Saved"`, `"NotOwned"`, `"Failed"` (the write cannot have landed) or `"Unknown"` (it may have) |
@@ -41,6 +41,8 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "tell"
     elseif reason == "SessionEnded" or reason == "NotOnGround" or reason == "Aborted" then
         return "tell"
+    elseif reason == "NotListed" or reason == "TooMany" then
+        return "tell"
     elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" then
         return "ignore"
     elseif reason == "SaveUnknown" or reason == "NotOwned" or reason == "ReloadFailed" then
@@ -53,7 +55,7 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "fix"
     elseif reason == "PluginFailed" or reason == "NotReserved" or reason == "NoTarget" then
         return "fix"
-    elseif reason == "OtherMode" then
+    elseif reason == "OtherMode" or reason == "WrongKind" then
         return "fix"
     elseif reason == "Corrupt" or reason == "MigrationFailed" then
         return "operator"
@@ -159,6 +161,16 @@ A teleport also answers `NotLoaded`, `Releasing`, `Closing` and `Busy`.
 | `Aborted` | The trade was aborted and nothing changed; `detail` says why. | Tell both players; they may try again. |
 
 A transfer whose target record was erased also settles as `"unresolved"`, with `Erased`: the entry stays in the sender's record.
+
+### Slots and member records
+
+| Reason | When | What the game does |
+|---|---|---|
+| `WrongKind` | The slice belongs to another kind of record than the record's, or the id names a kind the instance does not declare in `kinds`. | Fix: read a slot's slices on the slot's id, and declare the kind. |
+| `NotListed` | A slot or a member record the index of the profile does not list as `ready`: never created, being deleted, or the profile is not held here. | Tell the player that save does not exist; create it with `createRecordAsync`. |
+| `TooMany` | The player has as many records of that kind as `kinds` allows. | Tell the player to delete one first. |
+
+`createRecordAsync` and `deleteRecordAsync` also answer `NotLoaded` (the profile is not held here), `Busy` (value is in flight) and `Held` (another server lives on the record).
 
 ### For module authors
 

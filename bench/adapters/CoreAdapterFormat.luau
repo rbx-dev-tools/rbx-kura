@@ -42,6 +42,12 @@ local CoreAdapterFormat = {
     -- One change of the game in this many goes as a mixed `applyAll` (requirement A19, design
     -- 29.4): an update step that copies the data, then the operation on what it left.
     MIXED_STEP_EVERY = 3,
+    -- The bounds of the kinds of records the adapter declares in the session mode (N7, N8), and
+    -- the keys of their one slice each.
+    MAX_SLOTS = 3,
+    MAX_MEMBER_RECORDS = 10,
+    SLOT_SLICE_KEY = "build",
+    MEMBER_SLICE_KEY = "plot",
 }
 
 return table.freeze(CoreAdapterFormat)

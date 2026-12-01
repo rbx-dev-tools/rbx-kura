@@ -38,6 +38,10 @@ export type Reason =
     | "Held" -- a quiet load found a holder that lives, or a session of this server (`LoadMode`)
     -- The core, on a view (A17).
     | "ReadFailed" -- the one read of a view raised or gave no answer in time: nothing was kept
+    -- The core, on the records of a player (N7, N8).
+    | "WrongKind" -- the slice belongs to another kind of record, or the kind is not declared
+    | "NotListed" -- the index of the player's profile has no ready entry for the record
+    | "TooMany" -- the player has as many records of that kind as the game allows
     -- The core, on a teleport (E9); `TeleportRefusal` says which reasons `teleportAsync` answers.
     | "SaveFailed" -- the write that saves and releases did not land: the session goes on
     | "SaveUnknown" -- that write may have landed: read-only until the next write tells

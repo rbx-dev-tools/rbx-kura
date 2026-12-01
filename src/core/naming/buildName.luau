@@ -4,6 +4,8 @@
 --   store   <game>.<kind>.<env>.v<dataVersion>, then .p<place> and .r<testRun> when set
 --   player  u<userId>, then .t<tester> when set; u-<n> for a Studio test player
 --   world   w<id>
+--   own     the store of one player's slots and member records (N7): the store above, then
+--           .t<tester> when set and .u<userId> last; the key s<slot> or w<world>
 --   manifest  <game>.manifest, key "manifest" (N5)
 --
 -- It raises on a part that holds a separator, on a name over the 50 characters a data store
@@ -22,6 +24,17 @@ local function checkCount(what: string, count: number)
     if count % 1 ~= 0 or count < 0 then
         error(`the {what} must be a whole number that is not negative, got {count}`, 0)
     end
+end
+
+-- `u<userId>`. A local playtest of Studio gives its players the user ids -1, -2... (requirements,
+-- section 0): accepted in the studio environment only, where no real player ever is.
+local function userPart(context: NamingTypes.Context, userId: number): string
+    if context.environment == "studio" and userId < 0 then
+        checkCount("user id", -userId)
+    else
+        checkCount("user id", userId)
+    end
+    return NamingFormat.PLAYER_PREFIX .. string.format("%d", userId)
 end
 
 local function buildName(
@@ -56,21 +69,30 @@ local function buildName(
         checkPart("test run", context.testRun)
         table.insert(parts, NamingFormat.RUN_PREFIX .. context.testRun)
     end
-    local store = table.concat(parts, separator)
-    if #store > NamingFormat.MAX_STORE_LENGTH then
-        error(`the store name "{store}" is over {NamingFormat.MAX_STORE_LENGTH} characters`, 0)
-    end
 
     local key = ""
-    if subject ~= nil and subject.kind == "player" then
-        -- A local playtest of Studio gives its players the user ids -1, -2... (requirements,
-        -- section 0): accepted in the studio environment only, where no real player ever is.
-        if context.environment == "studio" and subject.userId < 0 then
-            checkCount("user id", -subject.userId)
+    if storeKind == NamingFormat.OWN_KIND then
+        -- The tester and the user id close the store name, the user id last: a data store
+        -- template then names every store of one player (N6, N7).
+        local userId: number
+        if subject ~= nil and subject.kind == "slot" then
+            checkPart("slot", subject.slot)
+            userId = subject.userId
+            key = NamingFormat.SLOT_PREFIX .. subject.slot
+        elseif subject ~= nil and subject.kind == "member" then
+            checkPart("world id", subject.world)
+            userId = subject.userId
+            key = NamingFormat.WORLD_PREFIX .. subject.world
         else
-            checkCount("user id", subject.userId)
+            error("the store of a player's own records names a slot or a member record", 0)
         end
-        key = NamingFormat.PLAYER_PREFIX .. string.format("%d", subject.userId)
+        if context.tester ~= nil then
+            checkPart("tester", context.tester)
+            table.insert(parts, NamingFormat.TESTER_PREFIX .. context.tester)
+        end
+        table.insert(parts, userPart(context, userId))
+    elseif subject ~= nil and subject.kind == "player" then
+        key = userPart(context, subject.userId)
         if context.tester ~= nil then
             checkPart("tester", context.tester)
             key ..= separator .. NamingFormat.TESTER_PREFIX .. context.tester
@@ -78,6 +100,12 @@ local function buildName(
     elseif subject ~= nil and subject.kind == "world" then
         checkPart("world id", subject.id)
         key = NamingFormat.WORLD_PREFIX .. subject.id
+    elseif subject ~= nil then
+        error(`a {subject.kind} record lives in the store of its player's own records`, 0)
+    end
+    local store = table.concat(parts, separator)
+    if #store > NamingFormat.MAX_STORE_LENGTH then
+        error(`the store name "{store}" is over {NamingFormat.MAX_STORE_LENGTH} characters`, 0)
     end
     if #key > NamingFormat.MAX_KEY_LENGTH then
         error(`the key "{key}" is over {NamingFormat.MAX_KEY_LENGTH} characters`, 0)

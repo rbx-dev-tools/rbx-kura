@@ -16,6 +16,10 @@
 -- buffer (checkSlice). A slice is never reset to its default. Slices this build neither declares
 -- nor migrates are not looked at, nor are the migrations the record lists for them. A codec, a
 -- migration or a validator that yields refuses the load with "Yielded" (A12).
+--
+-- `kind` is the kind of the record (N7): only the slices that kind holds are read and filled; nil
+-- reads every slice, as a tool does.
+local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
 local SliceFormat = require("./SliceFormat")
@@ -24,6 +28,7 @@ local callGame = require("../../libraries/callGame")
 local containsBuffer = require("../../libraries/containsBuffer")
 local deepCopy = require("../../libraries/deepCopy")
 local fillFromDefault = require("./fillFromDefault")
+local holdsSlice = require("./holdsSlice")
 local isStorable = require("../../libraries/isStorable")
 local isUnknownMigration = require("./isUnknownMigration")
 local runMigrations = require("./runMigrations")
@@ -36,10 +41,12 @@ end
 
 -- The keys whose stored form this build reads: the slices it declares and those its record
 -- migrations read.
-local function readKeys(registry: SliceTypes.Registry): { [string]: boolean }
+local function readKeys(registry: SliceTypes.Registry, kind: NamingTypes.RecordKind?): { [string]: boolean }
     local keys: { [string]: boolean } = {}
-    for key in registry.slices do
-        keys[key] = true
+    for key, entry in registry.slices do
+        if kind == nil or holdsSlice(entry.kind, kind) then
+            keys[key] = true
+        end
     end
     local moves: { PlayerDataTypes.RecordMigration } = registry.recordMigrations or {}
     for _, migration in moves do
@@ -53,7 +60,8 @@ end
 local function prepareLoad(
     registry: SliceTypes.Registry,
     record: RecordTypes.Record,
-    isStudio: boolean
+    isStudio: boolean,
+    kind: NamingTypes.RecordKind?
 ): SliceTypes.Prepared
     local listed: { [string]: boolean } = {}
     for _, name in record.meta.migrations do
@@ -64,7 +72,7 @@ local function prepareLoad(
     end
 
     local slices: { [string]: unknown } = {}
-    for key in readKeys(registry) do
+    for key in readKeys(registry, kind) do
         local stored = record.data[key]
         local problem = validateSerialized(stored)
         if problem ~= nil then
@@ -83,6 +91,10 @@ local function prepareLoad(
     local data: { [string]: unknown } = {}
     for _, key in registry.order do
         local entry = registry.slices[key]
+        if kind ~= nil and not holdsSlice(entry.kind, kind) then
+            -- A slice of another kind of record (N7): this record neither holds nor reads it.
+            continue
+        end
         local value = slices[key]
         if value == nil then
             -- A slice the record never had starts from the default, already in the newest shape.

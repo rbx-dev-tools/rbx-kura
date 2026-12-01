@@ -23,6 +23,8 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "tell"
     elseif reason == "SessionEnded" or reason == "NotOnGround" or reason == "Aborted" then
         return "tell"
+    elseif reason == "NotListed" or reason == "TooMany" then
+        return "tell"
     elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" then
         return "ignore"
     elseif reason == "SaveUnknown" or reason == "NotOwned" or reason == "ReloadFailed" then
@@ -35,7 +37,7 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "fix"
     elseif reason == "PluginFailed" or reason == "NotReserved" or reason == "NoTarget" then
         return "fix"
-    elseif reason == "OtherMode" then
+    elseif reason == "OtherMode" or reason == "WrongKind" then
         return "fix"
     elseif reason == "Corrupt" or reason == "MigrationFailed" then
         return "operator"

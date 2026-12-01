@@ -50,6 +50,15 @@ local function createSimEngine(world: WorldTypes.World, print: (line: string) ->
             end
             return listed
         end,
+        listKeys = function(name: string, prefix: string): { string }
+            local listed: { string } = {}
+            for _, key in world.backend.keys(name) do
+                if string.sub(key, 1, #prefix) == prefix then
+                    table.insert(listed, key)
+                end
+            end
+            return listed
+        end,
         getVersion = function(name: string, key: string, wanted: string): unknown
             for _, version in world.backend.versions(name, key) do
                 if version.version == wanted then

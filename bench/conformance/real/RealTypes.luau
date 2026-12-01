@@ -21,6 +21,8 @@ export type Engine = {
     createSetOptions: (metadata: { [string]: unknown }) -> DataStoreTypes.SetOptions,
     -- Every page of `ListVersionsAsync`, oldest first.
     listVersions: (name: string, key: string) -> { ListedVersion },
+    -- The names of the keys of a store that start with `prefix`, every page of `ListKeysAsync`.
+    listKeys: (name: string, prefix: string) -> { string },
     -- The value of `GetVersionAsync`.
     getVersion: (name: string, key: string, version: string) -> unknown,
     -- `DataStoreService:GetRequestBudgetForRequestType`, by the name of the request type.

@@ -9,6 +9,8 @@ local createRecordingStore = require("./createRecordingStore")
 local function createRealHarness(
     engine: RealTypes.Engine,
     store: string,
+    -- The name of another store of the run, by its index (`ownStoreName`).
+    otherName: (index: number) -> string,
     note: (op: string, message: string) -> (),
     say: (text: string) -> ()
 ): ConformanceTypes.Harness
@@ -17,6 +19,12 @@ local function createRealHarness(
     return {
         store = function(_caller: string): DataStoreTypes.DataStore
             return handle
+        end,
+        otherStore = function(_caller: string, index: number): DataStoreTypes.DataStore
+            return createRecordingStore(engine.getDataStore(otherName(index)), note)
+        end,
+        listKeys = function(index: number, prefix: string): { string }
+            return engine.listKeys(otherName(index), prefix)
         end,
         key = function(name: string): string
             return name

@@ -105,6 +105,13 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `view.read(slice)`; `held` says another server holds it. Kept 30 seconds for 200 records, one
   read for the calls in flight, `Limited` before it could delay a load. New reason `ReadFailed`;
   options `viewSeconds`, `viewEntries`, `viewReadsPerMinute`; type `View`.
+- **Several records per player** (version 8): `kinds` declares save slots and member records, and
+  `slice({ kind })` the slices each holds. `createRecordAsync`, `deleteRecordAsync`, `listRecords`,
+  `listMembers`, `idOf` and `subjectOf`; `loadAsync` of a slot needs its profile here and a ready
+  entry in the index. They live in the player's own store, `<game>.own.<env>.v<n>.u<userId>`,
+  erased by one data store template (`generateErasureTemplates`); `reconcileRecords` compares a
+  listing with the index. New reasons: `WrongKind`, `NotListed`, `TooMany`. A data store port may
+  offer `RemoveAsync`, which a deletion needs.
 
 ### Fixed
 

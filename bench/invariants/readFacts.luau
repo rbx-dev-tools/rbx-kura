@@ -189,6 +189,7 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
         abandoned = abandoned,
         builds = builds,
         erasedAt = erasedAt,
+        backend = result.world.backend,
         holderAt = function(user: number, seq: number): string?
             local holder: string? = nil
             local changes: { HolderChange } = holders[user] or {}

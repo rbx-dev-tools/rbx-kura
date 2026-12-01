@@ -14,6 +14,7 @@ local floodedInbox = require("./stories/floodedInbox")
 local frozenServer = require("./stories/frozenServer")
 local frozenServerBuffered = require("./stories/frozenServerBuffered")
 local fullServerRenewals = require("./stories/fullServerRenewals")
+local fullServerSlotRenewals = require("./stories/fullServerSlotRenewals")
 local gameUpdate = require("./stories/gameUpdate")
 local giftThenCrash = require("./stories/giftThenCrash")
 local isolatedTester = require("./stories/isolatedTester")
@@ -47,6 +48,7 @@ local serverLosesDataStore = require("./stories/serverLosesDataStore")
 local shutdownDuringPurchase = require("./stories/shutdownDuringPurchase")
 local shutdownFiftyPlayers = require("./stories/shutdownFiftyPlayers")
 local sliceRenamedDuringRollout = require("./stories/sliceRenamedDuringRollout")
+local slotLifecycle = require("./stories/slotLifecycle")
 local soup = require("./stories/soup")
 local stolenReleasedThenOldWrites = require("./stories/stolenReleasedThenOldWrites")
 local switchOffDuringTrade = require("./stories/switchOffDuringTrade")
@@ -89,6 +91,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     restartAnnounced,
     restartAnnouncedSlowStore,
     fullServerRenewals,
+    fullServerSlotRenewals,
     reserveKept50,
     reserveKept100,
     teleportSaved,
@@ -125,6 +128,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     scopedIdPlayer,
     isolatedTester,
     nameVersionChanged,
+    slotLifecycle,
     soup,
 }
 

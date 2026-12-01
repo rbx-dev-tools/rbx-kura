@@ -19,6 +19,7 @@ local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
+local kindOf = require("../naming/kindOf")
 local logStep = require("../report/logStep")
 local migrationSlice = require("../slices/migrationSlice")
 local nextBackoff = require("../../libraries/nextBackoff")
@@ -73,7 +74,7 @@ local function acquireRecord(
             request = mode ~= "quiet",
             written = stampWritten(services),
             prepare = function(record)
-                return prepareLoad(context.slices, record, services.server.isStudio)
+                return prepareLoad(context.slices, record, services.server.isStudio, kindOf(session.id))
             end,
         }
         local fresh = readFresh(context, session.name, SessionFormat.CALL_TIMEOUT_SECONDS)

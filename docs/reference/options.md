@@ -182,8 +182,8 @@ These fields describe a declaration; they are not trade-offs.
 
 | Where | Fields |
 |---|---|
-| instance | `game` and `dataVersion` (required), `environment`, `place`, `testRun`, `testers`, `acknowledgedReset` |
-| slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `codec` |
+| instance | `game` and `dataVersion` (required), `environment`, `place`, `testRun`, `testers`, `acknowledgedReset`, `kinds` |
+| slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `codec`, `kind` |
 | operation | `name` and `run` (required), `category`, `once` |
 
 - `game` is a short prefix used in the store names, and `dataVersion` the version of your data: changing it starts every player from empty data, which is for before release.
@@ -191,5 +191,6 @@ These fields describe a declaration; they are not trade-offs.
 - `place` names the stores of one place, for data a game keeps per place; `testRun` the stores of one integration run.
 - `testers` isolates players by configuration (N4), by user id: `{ [1234567890] = { tester = "fresh" } }` gives that player another profile under the same id, `{ dataVersion = 2 }` a fresh data version, both together both. No code change.
 - `acknowledgedReset` states a reset in production (N5): the data version whose new store names the manifest may list while it lists others. Without it, `bindPlayers` fails the start when the names changed.
+- `kinds` declares the records a player has beside the profile (N7): `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. A slice says which kind holds it with `kind = "slot"` or `kind = "member"`; a slice with no `kind` is held by profiles and world records. See [Several records per player](api.md#several-records-per-player).
 
 Each module takes its own settings in its `create` call: see [receipts](../modules/receipts.md), [transfers](../modules/transfers.md), [trades](../modules/trades.md), [audit and switches](../modules/audit-and-switches.md) and [player text](../modules/player-text.md).

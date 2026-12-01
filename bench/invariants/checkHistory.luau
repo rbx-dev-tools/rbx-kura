@@ -10,6 +10,7 @@ local checkNaming = require("./checkNaming")
 local checkOwnerWrites = require("./checkOwnerWrites")
 local checkPlayersServed = require("./checkPlayersServed")
 local checkReceipts = require("./checkReceipts")
+local checkRecords = require("./checkRecords")
 local checkRefusedLoads = require("./checkRefusedLoads")
 local checkRenewalBudget = require("./checkRenewalBudget")
 local checkRestart = require("./checkRestart")
@@ -50,6 +51,7 @@ local CHECKS: { InvariantTypes.Check } = {
     checkTools,
     checkAudit,
     checkNaming,
+    checkRecords,
     checkRenewalBudget,
     checkBudgetReserve,
     checkTeleports,

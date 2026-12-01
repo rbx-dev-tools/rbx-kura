@@ -114,6 +114,13 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                 write(storeName .. "/" .. key, value, nil)
                 return tostring(entries[storeName .. "/" .. key].version)
             end,
+            RemoveAsync = function(_, key: string): (unknown, ServiceTypes.KeyInfo?)
+                faultOf("RemoveAsync", key)
+                local path = storeName .. "/" .. key
+                local entry = entries[path]
+                entries[path] = nil
+                return if entry then deepCopy(entry.value) else nil, nil
+            end,
         }
     end
 

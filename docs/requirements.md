@@ -112,6 +112,7 @@ The developer keeps control of everything that is a trade-off. The library picks
 | How long a view is kept, `viewSeconds` (A17) | instance | 30: seconds a view is answered from memory | as set |
 | How many records the views keep, `viewEntries` (A17) | instance | 200: records, the oldest read leaves first | as set |
 | Reads of the views per minute, `viewReadsPerMinute` (A17) | instance | 60: half of what a server with no player starts with | as set |
+| Kinds of records and their bounds, `kinds` (N7, N8) | instance; slice for the kind that holds it | none: profiles and world records only; `maxSlots` 5, `maxRecords` 50 when a kind is declared | as set |
 
 Planned by version 8 and not built yet, so no option of the code stands behind these rows:
 
@@ -119,7 +120,7 @@ Planned by version 8 and not built yet, so no option of the code stands behind t
 |---|---|---|---|
 | Storage in Studio, `storage` (A18) | instance | `auto`: Roblox's data stores, and memory stores when Studio has no access to them | as set; never anything but Roblox's data stores on a live server |
 | Unknown slices and unknown fields at load, `unknownSlices`, `unknownFields` (A21) | instance; slice for the fields | `keep` | as set |
-| Renewal period and lease of a kind of record (N7, E10) | instance, kind of record | the profile's for every kind, until the bench measures the share of several records | as set |
+| Renewal period and lease of a kind of record (N7, E10) | instance, kind of record | the profile's for every kind: the lease is not written in the record, so a period of its own waits until it is; with a slot per player the renewals of a full server take 36.6 % of the write budget (`fullServerSlotRenewals`) | as set |
 | How new codec entries and migration steps reach the stored data, `rollout` (S3, version 9) | instance | `atOnce`: the form for a game before release | as set |
 
 ## 0. Platform constraints
@@ -215,7 +216,7 @@ Checked against the official documentation on 2026-11-30: [error codes and limit
 - what the save path costs on a record of one megabyte with the engine's own `JSONEncode` (E7): the measurement `savePathLargeRecord` of the conformance suite, written and not yet run on the real service;
 - **for version 8.** The exact error a data store call raises in Studio when the experience has no API access, and when the place is not published (A18): the Studio layer ran on memory stores on 2026-12-01 because the CI experience refuses API access there, and the text it met is recorded with the first run of the case `studioWithoutAccess`;
 - whether the key info a transform is given belongs to the value it is given, on the first run and on the run made again after a stale read, and whether `CreatedTime` survives a write that returns no key info (A20);
-- a data store per player (N7): whether the number of data stores of an experience is limited or costs anything, what `ListKeysAsync` draws from the budgets, how long a key written or removed takes to show in a listing, and whether a listing is served by the read cache;
+- a data store per player (N7): whether the number of data stores of an experience is limited or costs anything, what `ListKeysAsync` draws from the budgets, how long a key written or removed takes to show in a listing, and whether a listing is served by the read cache; the conformance case `storePerPlayer` measures the first write to twenty new stores and the delays of a listing (written, not run yet: until its run, the naming of N7 rests on the guide alone);
 - the erasure templates end to end, on the test experience with a dummy account (N6): a data store template whose pattern holds dots and a prefix before the token, a key template with a fixed suffix after the token, and what a session connected at that moment sees;
 - what the engine does when it resumes a thread the library closed (A12): `callGame` closes the coroutine of game code that yielded with `coroutine.close`, and the engine resumes that thread later, after a `task.wait` or when a data store call answers. In Lune 0.10.4 (measured on 2026-12-01) a closed thread resumed by the scheduler, or given to `task.spawn`, runs nothing and reports nothing, and the process ends with 0; the bench's scheduler skips it the same way; Lune 0.11.2 does the same (measured on 2026-12-01 with a one-line script). The conformance measurement `closedThreadResumed` makes the same test on a live server, and its log says whether the engine writes an error.
 

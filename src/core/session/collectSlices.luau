@@ -48,7 +48,13 @@ local function collectSlices(
     local skipped: { string } = {}
     for _, key in context.slices.order do
         local collectors = context.collectors[key]
-        if collectors == nil or #collectors == 0 or (only ~= nil and table.find(only, key) == nil) then
+        if
+            collectors == nil
+            or #collectors == 0
+            or (only ~= nil and table.find(only, key) == nil)
+            -- A slice of another kind of record (N7): this record does not hold it.
+            or session.data[key] == nil
+        then
             continue
         elseif changeRefusal(context, session, key, nil) ~= nil then
             context.services.report.count("collect.reserved", 1)

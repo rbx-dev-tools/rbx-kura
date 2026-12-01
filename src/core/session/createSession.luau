@@ -6,8 +6,10 @@ local SessionTypes = require("./SessionTypes")
 local buildSessionId = require("../naming/buildSessionId")
 local createGate = require("../../libraries/createGate")
 local nameRecord = require("../naming/nameRecord")
+local ownerOf = require("../naming/ownerOf")
 local readStamp = require("../../libraries/readStamp")
 local recordName = require("../naming/recordName")
+local subjectOf = require("../naming/subjectOf")
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
 local createEndGate: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<string> = createGate
@@ -23,7 +25,8 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         name = name,
         path = name.store .. "/" .. name.key,
         store = services.dataStores.get(name.store),
-        userId = if type(id) == "number" then id else nil,
+        -- The player whose data the record holds: named in the key info of every write (N6, N7).
+        userId = ownerOf(subjectOf(id)),
         sessionId = sessionId,
         handle = { id = id, sessionId = sessionId, record = recordName(context.naming, id, isStudio) },
         epoch = 0,

@@ -12,6 +12,7 @@ local refusesUnstorableValues = require("./cases/refusesUnstorableValues")
 local removeReturnsOldValue = require("./cases/removeReturnsOldValue")
 local serverQueueOverflows = require("./cases/serverQueueOverflows")
 local setThenGet = require("./cases/setThenGet")
+local storePerPlayer = require("./cases/storePerPlayer")
 local storesBuffers = require("./cases/storesBuffers")
 local transformErrorDoesNotWrite = require("./cases/transformErrorDoesNotWrite")
 local uncachedReadSeesService = require("./cases/uncachedReadSeesService")
@@ -40,6 +41,7 @@ local conformanceCases: { ConformanceTypes.Case } = {
     experienceBudgetThrottles,
     serverQueueOverflows,
     luauTableSemantics,
+    storePerPlayer,
 }
 
 return conformanceCases

@@ -1,6 +1,7 @@
 -- Types of the slices as the core keeps them: a declaration with its types erased, so one registry
 -- holds the slices of every feature. The typed handle a game uses is `PlayerDataTypes.Slice<T>`.
 local ControlTypes = require("../control/ControlTypes")
+local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
 
@@ -24,11 +25,16 @@ export type Definition = {
     doubleRun: boolean?,
     replayCheck: boolean?,
     validateEveryWrite: boolean?,
+    -- The kind of record that holds the slice (N7); nil for a profile and a world record.
+    kind: NamingTypes.RecordKind?,
 }
 
 -- A declared slice, every optional part resolved.
 export type Entry = {
     key: string,
+    -- The kind of record that holds the slice (N7): nil for a profile and a world record, as
+    -- before version 8 (`holdsSlice`).
+    kind: NamingTypes.RecordKind?,
     site: string?,
     default: unknown,
     studio: unknown?,
