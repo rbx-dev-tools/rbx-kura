@@ -209,6 +209,10 @@ export type Context = {
     -- Whether a change was kept in the memory of a session while that thread of `host.within` ran:
     -- a grant that fails after it changed memory still keeps its receipt (design 11.2).
     moved: { [thread]: boolean },
+    -- How many `host.within` run now, and the saves that wait for them to end before they take
+    -- their snapshot (`awaitWithin`).
+    withins: number,
+    withinWaiters: { thread },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
 }

@@ -16,6 +16,7 @@ local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local acquireRecord = require("./acquireRecord")
 local announceCanMoveValue = require("./announceCanMoveValue")
+local awaitWithin = require("./awaitWithin")
 local callGame = require("../../libraries/callGame")
 local createLane = require("../../libraries/createLane")
 local createSession = require("./createSession")
@@ -75,6 +76,8 @@ local function loadSession(
     session.state = "Held"
     -- What the lane runs: the types of the lane come from this function and from `mergeSaveKinds`.
     local function perform(kind: SessionTypes.SaveKind): SessionTypes.Answer
+        -- A save asked while a grant runs takes its snapshot once the grant is whole (T5).
+        awaitWithin(context)
         if session.state == "Ended" then
             return { outcome = session.endOutcome }
         elseif kind == "release" or session.state == "Releasing" then

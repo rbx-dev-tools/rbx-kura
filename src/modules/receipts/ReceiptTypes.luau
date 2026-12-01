@@ -20,7 +20,11 @@ export type Answer = "PurchaseGranted" | "NotProcessedYet"
 export type Decision = "Processed" | "NotProcessedYet"
 
 -- Puts the purchase in the memory of the buyer's record, at once and without yielding. False
--- when it could not: the receipt is then not recorded, and the platform asks again.
+-- when it could not. A grant that answers false, raises or yields before it changed anything has
+-- its receipt not recorded, and the platform asks again. One that changed the memory first (a
+-- slice, or a zone such as a gift in the outbox) has its purchase id kept with that change: the
+-- purchase is acknowledged once saved, and never granted again, so a grant that can fail half way
+-- must undo nothing and check everything before its first change.
 export type Grant = (receipt: ReceiptInfo) -> boolean
 
 export type Config = {

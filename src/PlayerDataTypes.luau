@@ -436,8 +436,15 @@ export type Host = {
     -- calls is a `receipt`, which no `allow` hook refuses. `run` must not yield (A12): it runs in
     -- a coroutine of its own, closed if it yields. Answers how it failed, raised or yielded, with
     -- the stack (nil when it ran to its end), and whether it kept a change in the memory of a
-    -- session before it ended or failed.
-    within: (origin: Origin, run: () -> ()) -> (string?, boolean),
+    -- session (a slice or a zone) before it ended or failed. `settle` is then called with the
+    -- same two answers, and no save of this instance takes its snapshot before it returned: what
+    -- `settle` keeps (the purchase id of a grant) leaves in the same write as what `run` changed,
+    -- even when `run` started a save (T5). `settle` must not yield.
+    within: (
+        origin: Origin,
+        run: () -> (),
+        settle: ((failure: LibraryTypes.Failure?, moved: boolean) -> ())?
+    ) -> (LibraryTypes.Failure?, boolean),
     -- Runs named operations on the memory of a session, all or nothing. Never yields, never
     -- raises. The answer says whether the steps were accepted and which slices they touch. `by`
     -- is the plug-in the steps are run for, the very table it registered: "decided" needs it.

@@ -108,8 +108,10 @@ local function createReceipts(
         handle = handle,
         -- A purchase for someone else, or outside the profile, is a transfer whose debit is empty
         -- (design 11.2, 11.3): the grant given here calls `inbox.send`, which puts the outbox
-        -- entry in the buyer's memory, so the entry and the receipt leave in the same write, and
-        -- the delivery then follows T3.
+        -- entry in the buyer's memory and asks a save at once. That save waits until the purchase
+        -- id is in memory too (`host.within` holds every snapshot until the grant is settled), so
+        -- the entry and the purchase id leave in the same write, and the delivery follows T3. An
+        -- entry is a change of memory: a grant that sends and then fails keeps its purchase id.
         handleWith = handleWith,
         process = function(receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
             return answerReceipt(context, receipt)

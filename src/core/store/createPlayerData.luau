@@ -98,6 +98,8 @@ local function createPlayerData(
         allowHooks = {},
         origins = {},
         moved = {},
+        withins = 0,
+        withinWaiters = {},
         raise = services.report.fail,
     }
     -- Weak keys: the thread of a grant stopped where it yielded is forgotten with it.

@@ -294,7 +294,7 @@ The other signals (`loaded`, `saved`, `saveResolved`, `sessionLost`, `released`,
 `createReceipts` keeps one promise: **a purchase is never lost and never granted twice.** The grant and the purchase id go out in the same write, and `PurchaseGranted` is answered only once that write is saved; anything else answers `NotProcessedYet`, and Roblox asks again, on this server or another.
 
 - `receipts.handle(productId, operation, argsOf)` binds a product to the operation that grants it.
-- `receipts.handleWith(productId, grant)` takes a function of your own, for a purchase that is not one operation on the buyer. It must put the purchase in memory at once: a grant that yields is stopped where it stands, one that raises is caught, and both answer `NotProcessedYet` with nothing recorded.
+- `receipts.handleWith(productId, grant)` takes a function of your own, for a purchase that is not one operation on the buyer. It must put the purchase in memory at once: a grant that yields is stopped where it stands, and one that raises is caught. If it had changed nothing yet, the answer is `NotProcessedYet` with nothing recorded; if it had already changed the record (a slice, or a gift sent through the inbox), its purchase id is kept with that change and it is never granted again. Check what can refuse before the first change.
 - The shop is closed while value cannot move, during a shutdown, and for a buyer who has no session here.
 
 ## 8. Gifts
