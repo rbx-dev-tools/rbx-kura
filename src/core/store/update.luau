@@ -23,6 +23,7 @@ local logReplay = require("./logReplay")
 local originOf = require("./originOf")
 local recordRefusal = require("../session/recordRefusal")
 local reportImpure = require("./reportImpure")
+local reportLowered = require("./reportLowered")
 local runEdit = require("./runEdit")
 local warnSlowCopy = require("./warnSlowCopy")
 
@@ -91,16 +92,7 @@ local function update(
     end
     local lowered = edited.lowered
     if lowered ~= nil then
-        if context.strictUpdates then
-            error(`an update of slice "{key}" lowers {lowered}: value leaves through an operation`, 0)
-        end
-        context.services.report.count("update.loweredTotal", 1)
-        if not context.loweredWarned[key] then
-            context.loweredWarned[key] = true
-            context.services.report.warn(
-                `an update of slice "{key}" lowered {lowered}: applied in production, but value must leave through an operation (A3)`
-            )
-        end
+        reportLowered(context, key, lowered)
     end
     commitSlice(context, session, key, new, old, nil)
     logReplay(context, session, { kind = "edit", slice = key, edit = edit, writes = entry.writes, after = new })

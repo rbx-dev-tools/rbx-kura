@@ -8,11 +8,11 @@ end
 
 return function(spec: SpecTypes.Spec)
     spec.test("steps are grouped by record, participants sorted, steps in the order given", function(expect)
-        local steps: { PlayerDataTypes.Step } = {
-            { id = 1002, operation = "Coins.give", args = 5 },
-            { id = "chest", operation = "Chest.take", args = "sword" },
-            { id = 1001, operation = "Coins.receive", args = 5 },
-            { id = 1002, operation = "Bag.receive", args = "sword" },
+        local steps: { PlayerDataTypes.OperationStep } = {
+            { kind = "operation", id = 1002, operation = "Coins.give", args = 5 },
+            { kind = "operation", id = "chest", operation = "Chest.take", args = "sword" },
+            { kind = "operation", id = 1001, operation = "Coins.receive", args = 5 },
+            { kind = "operation", id = 1002, operation = "Bag.receive", args = "sword" },
         }
         local grouped = groupSteps(recordOf, steps)
         expect.equal(grouped.participants, { "player/u1001", "player/u1002", "world/wchest" })

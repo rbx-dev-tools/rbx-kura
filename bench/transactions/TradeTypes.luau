@@ -37,7 +37,7 @@ export type Node = {
     -- The module and its state, for specs. Nil on a naive node.
     transactions: TransactionTypes.Transactions?,
     state: TransactionTypes.State?,
-    transact: (steps: { PlayerDataTypes.Step }) -> Pending,
+    transact: (steps: { PlayerDataTypes.OperationStep }) -> Pending,
     -- The sweep of orphan transactions, through short sessions on this server. Yields.
     sweep: (ids: { string }) -> TransactionTypes.SweepReport,
     -- The plug-in the module registered, for a spec that calls a hook itself. Nil on a naive node.

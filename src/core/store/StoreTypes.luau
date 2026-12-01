@@ -1,6 +1,7 @@
 -- Types of the store: what the synchronous calls answer inside the core, before the public table
 -- gives them their typed shape (`PlayerDataTypes.Result<R>`).
 
+local ControlTypes = require("../control/ControlTypes")
 local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceTypes = require("../slices/SliceTypes")
@@ -15,12 +16,34 @@ export type Outcome = {
     value: unknown,
 }
 
--- One change of a slice, ready to be kept: what `applyAll` gathers before it commits anything.
+-- One change of a slice, ready to be kept: what `applyAll` gathers before it commits anything. A
+-- slice several steps change is one change, from its value before the first to its value after
+-- the last, told once (A19); `operation` names the last step that changed it, nil for an update.
 export type Change = {
     slice: string,
     old: unknown,
     new: unknown,
-    operation: string,
+    operation: string?,
+}
+
+-- What one step of `applySteps` runs, whatever its kind (`planStep`). `operation` is the declared
+-- operation of an operation step, nil for an update step; `what` names the step in a report.
+export type Planned = {
+    slice: string,
+    entry: SliceTypes.Entry,
+    operation: OperationTypes.Entry?,
+    run: OperationTypes.Run,
+    args: unknown,
+    writes: ControlTypes.Writes,
+    what: string,
+}
+
+-- What an update step of `applyAll` moved, for the check that value leaves through operations
+-- (`findEditLowered`, A3).
+export type EditFlow = {
+    slice: string,
+    deltas: { [string]: number },
+    uniquesOut: { string },
 }
 
 -- What `applySteps` does with steps that were accepted. "keep": they change memory and the

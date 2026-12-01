@@ -1,6 +1,7 @@
--- Runs an operation on a value of its slice, and measures what it moved: the differences of the
--- declared totals and the unique ids that came in or went out (requirements A3, A4). It commits
--- nothing. The amounts are computed, so an operation cannot declare one it did not move.
+-- Runs an operation, or the edit of an update step, on a value of its slice, and measures what it
+-- moved: the differences of the declared totals and the unique ids that came in or went out
+-- (requirements A3, A4, A19). It commits nothing. The amounts are computed, so an operation cannot
+-- declare one it did not move.
 --
 -- `run` gets what the writing mode gives it (`runWrite`, design 19.2). A new value is frozen here,
 -- before it is measured, when the slice freezes its values: its tables then join the caches of the
@@ -13,13 +14,13 @@ local measureTotals = require("../slices/measureTotals")
 local runWrite = require("./runWrite")
 
 local function runOperation(
-    operation: OperationTypes.Entry,
+    run: OperationTypes.Run,
     slice: SliceTypes.Entry,
     data: unknown,
     args: unknown,
     settings: OperationTypes.WriteSettings
 ): OperationTypes.Outcome
-    local written = runWrite(settings, operation.run, data, args)
+    local written = runWrite(settings, run, data, args)
     local new = written.new
     local deltas: { [string]: number } = {}
     local uniquesIn: { string }, uniquesOut: { string } = {}, {}

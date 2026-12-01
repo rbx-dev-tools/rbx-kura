@@ -1,13 +1,20 @@
--- Applies named operations to the memory of one session, all or nothing, synchronously
--- (requirements A1, A3, A4). Every step runs on what the steps before it made; nothing is kept
--- until all of them were accepted. Returns the outcome, the results of the steps in order, and
--- what each step moved.
+-- Applies steps to the memory of one session, all or nothing, synchronously (requirements A1, A3,
+-- A4, A19): named operations, and plain updates of a slice (`planStep`). Every step runs on what
+-- the steps before it made; nothing is kept until all of them were accepted. Returns the outcome,
+-- the results of the steps in order (an operation's result, an update's new value), and what each
+-- operation moved.
 --
--- Whether the change lets value out is measured on the whole: the differences of the totals are
--- added by name and a unique item that leaves one slice for another has not left the record. A
--- change that lowers a total or drops an item needs value free to move, for the record and for each
--- slice it touches, or it is refused with the reason ("NotConfirmed", "Closing", what a plug-in
--- blocks it with) and nothing changes.
+-- An update step keeps every rule of a plain update: the slice's checks and its freezing, the
+-- `allow` hooks asked with no operation, and value that leaves through operations: what the
+-- updates lower on the whole raises in Studio and tests and is counted in production
+-- (`reportLowered`, A3). It produces no `applied` event, and its edit is logged for the replay
+-- check (A11).
+--
+-- Whether the change lets value out is measured on the whole, updates included: the differences
+-- of the totals are added by name and a unique item that leaves one slice for another has not
+-- left the record. A change that lowers a total or drops an item needs value free to move, for the
+-- record and for each slice it touches, or it is refused with the reason ("NotConfirmed",
+-- "Closing", what a plug-in blocks it with) and nothing changes.
 --
 -- A slice a plug-in reserves is not changed at all, value or not (`changeRefusal`): the change is
 -- refused with the reason of the plug-in ("Busy" for a pending transaction).
@@ -20,12 +27,12 @@
 -- complete what a prepare accepted and a write made durable. The reservation of any other plug-in
 -- still refuses them. The lease of the core is asked in every mode.
 --
--- Every slice is kept before any listener is told: a listener that changes a slice a later step
--- also changed is not written over, and finds the record as all the steps left it.
+-- Every slice is kept before any listener is told, and told once whatever the number of steps
+-- that changed it: a listener that changes a slice a later step also changed is not written over,
+-- and finds the record as all the steps left it.
 --
 -- `counterpart` is the other record of a transfer, when a module applies the steps: it goes to
 -- the listeners of `applied` with the session, the record and the totals after each step.
-local ControlTypes = require("../control/ControlTypes")
 local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
@@ -35,13 +42,16 @@ local callGame = require("../../libraries/callGame")
 local changeRefusal = require("../session/changeRefusal")
 local classifyFlow = require("../operations/classifyFlow")
 local failureVerb = require("../../libraries/failureVerb")
+local findEditLowered = require("./findEditLowered")
 local keepSlice = require("./keepSlice")
 local leaseRefusal = require("../session/leaseRefusal")
 local logReplay = require("./logReplay")
 local moveRefusal = require("../session/moveRefusal")
 local originOf = require("./originOf")
+local planStep = require("./planStep")
 local recordRefusal = require("../session/recordRefusal")
 local reportImpure = require("./reportImpure")
+local reportLowered = require("./reportLowered")
 local reservationOf = require("../session/reservationOf")
 local runStep = require("./runStep")
 local tellChanged = require("./tellChanged")
@@ -71,23 +81,24 @@ local function applySteps(
     local origin: PlayerDataTypes.Origin = originOf(context, given)
     local working: { [string]: unknown } = {}
     local changes: { StoreTypes.Change } = {}
+    local changeOf: { [string]: StoreTypes.Change } = {}
     local events: { PlayerDataTypes.Applied } = {}
     local net: { [string]: number } = {}
     local arrived: { [string]: boolean } = {}
     local left: { [string]: boolean } = {}
+    local flows: { StoreTypes.EditFlow } = {}
     local logged: { SessionTypes.ReplayEntry } = {}
     for index, step in steps do
-        local operation = context.operations[step.operation]
-        if operation == nil then
-            error(`the operation "{step.operation}" is not declared on this instance`, 0)
-        end
+        local planned = planStep(context, step)
+        local operation = planned.operation
+        local key = planned.slice
         if #context.allowHooks > 0 and mode ~= "decided" then
             local refused: PlayerDataTypes.Reason? = askAllow(context, {
                 id = session.id,
                 record = session.handle.record,
-                slice = operation.slice,
-                operation = operation.name,
-                args = step.args,
+                slice = key,
+                operation = if operation ~= nil then operation.name else nil,
+                args = planned.args,
                 counterpart = counterpart,
                 origin = origin,
             })
@@ -95,27 +106,29 @@ local function applySteps(
                 return refuse(refused), results, applied
             end
         end
-        local entry = context.slices.slices[operation.slice]
-        local old = working[operation.slice]
+        local entry = planned.entry
+        local old = working[key]
         if old == nil then
-            old = session.data[operation.slice]
+            old = session.data[key]
         end
-        -- The game's `run`, totals, uniques, validator, codec and `once`, in one coroutine: what they
-        -- raise or a yield is a refusal with its stack, never an error thrown through the core (A12).
-        local writes: ControlTypes.Writes = operation.writes or entry.writes
+        -- The game's `run` or edit, totals, uniques, validator, codec and `once`, in one coroutine:
+        -- what they raise or a yield is a refusal with its stack, never an error thrown through the
+        -- core (A12).
         local settings: OperationTypes.WriteSettings =
-            { writes = writes, doubleRun = entry.doubleRun, clock = context.services.clocks.clock }
-        local failure, ran = callGame(context.detectYields, runStep, operation, entry, old, step.args, settings)
+            { writes = planned.writes, doubleRun = entry.doubleRun, clock = context.services.clocks.clock }
+        local once = if operation ~= nil then operation.once else nil
+        local failure, ran =
+            callGame(context.detectYields, runStep, planned.run, once, entry, old, planned.args, settings)
         if failure ~= nil then
-            context.raise(`the operation "{operation.name}" {failureVerb(failure.kind)}: {failure.traceback}`)
+            context.raise(`{planned.what} {failureVerb(failure.kind)}: {failure.traceback}`)
             return refuse(failure.kind, failure), results, applied
         end
         local outcome = ran.outcome
         local impure = outcome.difference
         if impure ~= nil then
-            reportImpure(context, `the operation "{operation.name}"`, impure)
+            reportImpure(context, planned.what, impure)
         end
-        warnSlowCopy(context, operation.slice, outcome.seconds)
+        warnSlowCopy(context, key, outcome.seconds)
         if not outcome.applied then
             return refuse("Refused", outcome.result), results, applied
         end
@@ -124,29 +137,43 @@ local function applySteps(
             return refuse(reason, ran.detail), results, applied
         end
         if outcome.changed then
-            local tooLarge: PlayerDataTypes.Reason?, why =
-                recordRefusal(context, session, operation.slice, outcome.data, working)
+            local tooLarge: PlayerDataTypes.Reason?, why = recordRefusal(context, session, key, outcome.data, working)
             if tooLarge ~= nil then
                 return refuse(tooLarge, why), results, applied
             end
         end
-        results[index] = outcome.result
+        -- An operation answers its result, an update the value it leaves (A19).
+        results[index] = if operation ~= nil then outcome.result else outcome.data
         if outcome.changed then
-            working[operation.slice] = outcome.data
-            table.insert(
-                changes,
-                { slice = operation.slice, old = old, new = outcome.data, operation = operation.name }
-            )
-            local written: SessionTypes.ReplayEntry = {
-                kind = "operation",
-                slice = operation.slice,
-                name = operation.name,
-                run = operation.run,
-                writes = writes,
-                args = step.args,
-                after = outcome.data,
-            }
-            table.insert(logged, written)
+            working[key] = outcome.data
+            local name = if operation ~= nil then operation.name else nil
+            local change = changeOf[key]
+            if change == nil then
+                change = { slice = key, old = old, new = outcome.data, operation = name }
+                changeOf[key] = change
+                table.insert(changes, change)
+            else
+                change.new = outcome.data
+                change.operation = name
+            end
+            local written: SessionTypes.ReplayEntry? = nil
+            if operation ~= nil then
+                written = {
+                    kind = "operation",
+                    slice = key,
+                    name = operation.name,
+                    run = operation.run,
+                    writes = planned.writes,
+                    args = planned.args,
+                    after = outcome.data,
+                }
+            elseif step.kind == "update" then
+                written =
+                    { kind = "edit", slice = key, edit = step.edit, writes = planned.writes, after = outcome.data }
+            end
+            if written ~= nil then
+                table.insert(logged, written)
+            end
         end
         for name, difference in outcome.deltas do
             net[name] = (net[name] or 0) + difference
@@ -157,11 +184,15 @@ local function applySteps(
         for _, unique in outcome.uniquesOut do
             left[unique] = true
         end
+        if operation == nil then
+            table.insert(flows, { slice = key, deltas = outcome.deltas, uniquesOut = outcome.uniquesOut })
+            continue
+        end
         table.insert(events, {
             id = session.id,
             operation = operation.name,
             category = operation.category,
-            slice = operation.slice,
+            slice = key,
             deltas = outcome.deltas,
             uniquesIn = outcome.uniquesIn,
             uniquesOut = outcome.uniquesOut,
@@ -173,6 +204,12 @@ local function applySteps(
         })
     end
 
+    -- Value leaves through operations (A3): what the updates lower on the whole raises in Studio
+    -- and tests, before anything is kept, and is counted in production.
+    local loweredSlice, lowered = findEditLowered(flows, arrived)
+    if loweredSlice ~= nil and lowered ~= nil then
+        reportLowered(context, loweredSlice, lowered)
+    end
     local gone: { string } = {}
     for unique in left do
         if not arrived[unique] then

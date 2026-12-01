@@ -14,7 +14,7 @@ local runTransaction = require("./runTransaction")
 
 local function startTransaction(
     state: TransactionTypes.State,
-    steps: { PlayerDataTypes.Step }
+    steps: { PlayerDataTypes.OperationStep }
 ): PlayerDataTypes.Pending<nil>
     local host = state.host
     local services = host.services

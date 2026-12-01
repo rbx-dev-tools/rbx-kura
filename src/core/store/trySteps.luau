@@ -32,7 +32,9 @@ local function trySteps(
         if table.find(slices, operation.slice) == nil then
             table.insert(slices, operation.slice)
         end
-        table.insert(named, { id = session.id, operation = step.operation, args = step.args })
+        local operationStep: PlayerDataTypes.Step =
+            { kind = "operation", id = session.id, operation = step.operation, args = step.args }
+        table.insert(named, operationStep)
     end
     table.sort(slices)
     local outcome: StoreTypes.Outcome? = nil

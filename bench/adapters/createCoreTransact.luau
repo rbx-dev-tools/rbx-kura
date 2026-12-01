@@ -20,7 +20,7 @@ local function createCoreTransact(
     local transactions = createTransactions(playerData.host, { decisions = decisions })
 
     return function(steps: { AdapterTypes.Step }): AdapterTypes.TransactOutcome
-        local list: { PlayerDataTypes.Step } = {}
+        local list: { PlayerDataTypes.OperationStep } = {}
         for _, step in steps do
             local userId, operation = userOf(step.session), operations[step.operation]
             if userId == nil or operation == nil then

@@ -102,10 +102,10 @@ local function createTransactions(
             id: PlayerDataTypes.Id,
             operation: TransactionTypes.OperationRef,
             args: unknown
-        ): PlayerDataTypes.Step
-            return { id = id, operation = operation.name, args = args }
+        ): PlayerDataTypes.OperationStep
+            return { kind = "operation", id = id, operation = operation.name, args = args }
         end,
-        transact = function(steps: { PlayerDataTypes.Step }): PlayerDataTypes.Pending<nil>
+        transact = function(steps: { PlayerDataTypes.OperationStep }): PlayerDataTypes.Pending<nil>
             return startTransaction(state, steps)
         end,
         outcome = function(id: string, ids: { PlayerDataTypes.Id }): TransactionTypes.Outcome?

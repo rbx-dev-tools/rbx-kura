@@ -128,8 +128,14 @@ export type Slice<T> = {
 -- through an optional function type (`carryTypes`).
 export type Operation<A, R> = { name: string, slice: string, sample: (args: A) -> R }
 
--- One operation to apply with others, all or nothing (`applyAll`).
-export type Step = { id: Id, operation: string, args: unknown }
+-- One step of `applyAll`, all or nothing with the others (requirements A1, A19): a named
+-- operation (`step`), or a plain update of one slice (`edit`), its edit with the type erased. The
+-- two members have distinct shapes, so both solvers keep `kind` a literal; a game never writes the
+-- tag. A transaction takes operation steps only: an edit function has no name another server
+-- could run.
+export type OperationStep = { kind: "operation", id: Id, operation: string, args: unknown }
+export type UpdateStep = { kind: "update", id: Id, slice: string, edit: (data: unknown) -> unknown }
+export type Step = OperationStep | UpdateStep
 
 -- Where a change of a record comes from (requirement A14): the game's own call (`game`), the debit
 -- of a transfer a module sends (`debit`), the credit of a transfer arriving (`credit`), the grant
@@ -261,7 +267,10 @@ export type PlayerData = {
     read: <T>(id: Id, slice: Slice<T>) -> T?,
     apply: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Result<R>,
     step: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step,
-    -- One record, all or nothing, synchronous. The results of the steps, in order.
+    -- A plain update of one slice as a step of `applyAll` (A19): `edit` as in `Slice.update`.
+    edit: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Step,
+    -- One record, all or nothing, synchronous. The results of the steps, in order: the result of
+    -- an operation, the new value of an update.
     applyAll: (steps: { Step }) -> Result<{ unknown }>,
     -- Whether value may leave the record now (A9).
     canMoveValue: (id: Id) -> boolean,
