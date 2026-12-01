@@ -42,6 +42,7 @@ local services = PlayerData.createRobloxServices({
     game = game,
     task = task,
     Instance = Instance,
+    Enum = Enum, -- for the request budget; without it the library holds no write back
     warn = warn,
 })
 
@@ -63,6 +64,31 @@ return playerData
 Shutdown is handled by the instance itself: it binds to `BindToClose`, stops value from leaving, and releases every profile in parallel.
 
 A game that wants another policy than `bindPlayers` calls `loadAsync(userId)` and `releaseAsync(session)` itself. A release takes the session a load returned, not the player, so the handler of an old visit can never release a new one.
+
+## Leave room for your own requests
+
+Data store requests are limited per experience: each connected player brings 20 writes a minute. The library reads the budget and keeps its own writes within a share of it, so that the data stores your game uses itself (a leaderboard, a global counter) are never throttled because of it. The share left to your game is the option `budgetReserve`, from 0 to under 1, half by default:
+
+```luau
+local playerData = PlayerData.createPlayerData(services, {
+    game = "mygame",
+    dataVersion = 1,
+    budgetReserve = 0.5, -- the default: half of what the players of a server bring is yours
+})
+```
+
+The library saves every profile every 10 seconds, and that save is also what tells other servers the profile is in use. When its share is short (a larger reserve, or a budget your game or an outside tool has used up), it waits longer between two saves of a profile, up to 20 seconds, and never longer: the session must stay alive. Leaving, joining, teleporting and purchases are never held back. `saveAsync` is limited to six calls a minute for one player, and answers `Failed` without sending anything when there is no room: the next periodic save writes the changes.
+
+What the time between two saves trades:
+
+| Time between two saves of a profile | Writes per player per minute | Of the 20 a player brings | Lost by a crash, at worst | Before another server can take a crashed server's profile |
+|---|---|---|---|---|
+| 10 s (the library, with room in the budget) | 6 | 30 % | about 10 s | about 35 s |
+| 20 s (the library, when the budget is short) | 3 | 15 % | about 20 s | about 35 s |
+| 30 s | 2 | 10 % | about 30 s | about 1 min 45 |
+| 60 s | 1 | 5 % | about 1 min | about 3 min 30 |
+
+The last two rows are what a longer period would cost and save; the period itself is not an option yet, for the reason given in the [design](design.md), section 23.4.
 
 ## Teleport a player
 

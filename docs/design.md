@@ -113,6 +113,11 @@ src/
     services/
       ServiceTypes.luau             the ports of section 3
       createRobloxServices.luau     the ports over the real engine (the only file that touches it)
+    budget/
+      BudgetTypes.luau              Class, ThrottleLevel, Budget
+      BudgetFormat.luau             rates, the default reserve, shares, pauses
+      createBudget.luau             the allowance of an instance and its waits (23.4)
+      classifyThrottle.luau         the level a throttle code names, from an error text
     naming/
       NamingTypes.luau              Context, Subject, Name
       NamingFormat.luau             prefixes, separators, length limits
@@ -156,8 +161,13 @@ src/
       acquireUnlocked.luau          write 1 of the unlocked mode, and saveUnlocked.luau write 2
       refuseAcquire.luau            what write 1 saw when it refuses, for every mode
       saveTransform.luau            write 2
-      saveSession.luau              snapshot, send, classify, resolve
-      scheduleSaves.luau            per-profile deadline and retry (E3)
+      saveSession.luau              snapshot, send, resolve
+      sendSave.luau                 the call of write 2, the record measured, the outcome classified
+      scheduleSaves.luau            per-profile deadline and retry, under the budget (E3)
+      saveClass.luau                how long a periodic save can wait for the budget (23.4)
+      forcedSaveRefused.luau        the limit of saveAsync (E6)
+      recordRefusal.luau            the whole record against its limit, at an edit (23.5)
+      watchRecordSize.luau          a large record and a large average, reported once (E7)
       releaseSession.luau           save and release in one write
       exitsOpen.luau                the lease check, computed at call time
       takeoverDue.luau              has the holder been still long enough
@@ -457,6 +467,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `LEASE_SECONDS` | 30 | Long enough to survive two failed renewals. Short enough that taking a dead holder's record (35 s) beats the baseline's 46.7 s. |
 | `RENEW_PERIOD_SECONDS` | 10 | The renewal is the periodic save (E3), so this is also the most a crash loses (baseline: 270 s, or 62 s with a 60 s auto-save) and the longest a holder takes to see a release request. 6 commits a minute per player. Measured on the real service: a commit draws one `UpdateAsync` and one write and no read, a cancelled call draws nothing, and a server with no player starts with 120 of each type. |
 | `RENEW_JITTER` | 0.2 | Spreads the renewals of players who joined together. |
+| `RENEW_STRETCH_SECONDS` | 20 | While the request budget is low, a periodic save waits for it at most until this long after the last one (23.4): one retry fits before the exits close at 25 s, and a taker still sees a live holder. |
 | `RENEW_BUDGET_SHARE` | 0.35 | The most the renewals may take of the 20 writes a minute a player brings to the budget of the experience (E10). With the jitter a period lasts 9 s on average: 6.7 renewals a minute, a third of 20. Measured on the bench for a full server (23.2). |
 | `EXIT_MARGIN_SECONDS` | 5 | The holder stops letting value out 5 s before its lease ends. Covers clock rate differences (1 percent of 30 s is 0.3 s), a frame, and slack. |
 | `TAKEOVER_MARGIN_SECONDS` | 5 | The taker waits the whole lease plus this. With the exit margin, a holder stops at 25 s and a taker takes at 35 s: 10 s between them. |
@@ -890,7 +901,7 @@ a load that starts from older data, which is how the baseline lost 1516 s in `da
 |---|---|---|---|
 | `Saved` | The transform's write committed and the call returned it; or a later transform saw it in the key. | restarts at the `leaseStart` of that call | continues |
 | `NotOwned` | A transform saw another owner, another epoch, no owner or no record, **and a fresh read confirmed it** (6.5). Nothing was written. | closed | ends, `sessionLost` |
-| `Failed` | The call raised with an error that cannot follow a commit: a refusal made before the request left (budget, full queue), or a value the service refuses (size, shape). | closed until a `Saved` | continues, retries |
+| `Failed` | The call raised with an error that cannot follow a commit: a refusal made before the request left (a full queue, codes 301 to 306), or a value the service refuses (size, shape). The throttle codes of the newer limits are `Unknown` until a real run shows they never land (23.4). | closed until a `Saved` | continues, retries |
 | `Unknown` | The call raised with anything else, or gave no answer within `CALL_TIMEOUT_SECONDS`. The write may have landed. | closed until a `Saved` | continues, retries |
 
 `classifyError` holds the table of error codes that mean `Failed`. Anything it does not know is
@@ -1895,7 +1906,7 @@ its threads in any order.
 | | did not land (`Failed` or `Unknown`) | the key behind | exits closed; retried from 1 s; resolved `Failed` once a later write commits |
 | | no answer for 20 s | a call that may still land | counted `Unknown`; if it lands late, it is this session's older complete state, and a later save's revision check or the changed key stops it from overwriting newer data |
 | | outage, minutes or an hour | sessions `Held` and `Frozen`, nobody kicked | 7.8 |
-| | the experience budget is empty | `Failed` | retried with back-off; releases and receipts go first in the lane's order (E6) |
+| | the experience budget is empty | `Unknown` until measured (E1) | every write that can wait pauses 20 to 30 s, the retry too; releases and receipts are never held back (23.4) |
 | write 2 reads a request | | an ordinary save, the request still in the key | the holder closes exits when the reply is handled, then releases. Until then it is the owner in the key, so its open exits are rightful. A crash in between leaves a lock that is taken after the wait |
 | write 2 sees another owner | | nothing written | confirmed on a fresh read, then `sessionLost`. The former holder never writes again |
 | a transform is given a cached value | | a commit is refused and the transform runs again; a cancel that ends something is checked on a fresh read (6.5) | no decision that ends or takes a session rests on a cached value |
@@ -1949,11 +1960,11 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | P6 | the session mode isolated in `core/session` behind `createSessions` | every scenario run again per mode (none to add in version 1) |
 | E1 | `classifyError`, `resolveUnknown`, `lastSession` | invariant E1; `releaseWrittenButErrored`, `repeatedSaveFailures` |
 | E2 | complete states, revision check (TLC `DataNeverRegresses`); `once`; per-pair `seq` sent strictly in order | `repeatedSaveFailures`, `receiptReplay`; `lateRedelivery` |
-| E3 | `scheduleSaves` | `massDepartures`, `repeatedSaveFailures`, `serverCrash` |
+| E3 | `scheduleSaves`, `createBudget`, `saveClass`, `classifyThrottle` (23.4) | `massDepartures`, `repeatedSaveFailures`, `serverCrash`, `reserveKept50`, `reserveKept100`; `scheduleSaves.spec` |
 | E4 | `closeSessions`, `createLane` | `shutdownFiftyPlayers`, `shutdownDuringPurchase` |
 | E5 | write 1 never writes data; `prepareLoad` refuses | invariant E5; `dataStoreOutage5Min`; `failedRead` |
-| E6 | `createTokenBucket` per player, order of the lanes | `ordinaryActionSpam`, `tradeSpam` |
-| E7 | `checkSlice`, `isStorable`, `measureBytes` | `unboundedList`, `refusedString` |
+| E6 | `forcedSaveRefused` for `saveAsync`, the classes of the budget (23.4); the per-player limit of transfers is the `rateLimit` plug-in | `ordinaryActionSpam`, `tradeSpam`; `scheduleSaves.spec` |
+| E7 | `checkSlice`, `isStorable`, `measureBytes`; `recordRefusal`, `recordBytes`, `watchRecordSize` for the whole record (23.5) | `unboundedList`, `refusedString`; `recordSize.spec`, `depthAtEveryEdit.spec` |
 | T1 | inbox module, steps 1 and 2 | `giftThenCrash`, `serverCrash` (through `send`, now that the bench has transfers) |
 | T2 | transactions module: `meta.resolved`, prepare refused once resolved, report from the participants; TLC `AllOrNothing`, `MarkerOutlivesPending`, `ReportMatchesKeys` | `transactionInterleaved`; `sameItemTwoTrades` |
 | T3 | inbox module, steps 3 to 5, deposits strictly in sequence by owner and sweeper; quotas; TLC `AtMostOnce`, `Conservation` | `replayedDelivery`, `floodedInbox`; `giftThenCrash` |
@@ -2480,7 +2491,11 @@ whatever its cache of checked tables holds (19.4): the codec runs, and the one w
 `isStorable` is asked for the depth of a stored form (`SliceFormat.MAX_DEPTH`) and for the path
 of what is wrong. A codec that writes a form the service would refuse is so found at the edit
 that caused it (section 22). With it off, an edit checks its new tables only, and the save still
-validates what it sends. A default is checked whole at its declaration either way. Spec:
+validates what it sends. The depth is the one rule of the stored form that runs at every edit
+whatever the option says: a value nested too deep would fail every later save of the record, its
+release included. A frozen table the check skips keeps how many tables deep it is (`heights`), so
+nesting a known value under new tables is refused at the edit that does it
+(`depthAtEveryEdit.spec`). A default is checked whole at its declaration either way. Spec:
 `validateEveryWrite.spec`.
 
 ### 20.5 Changes that change nothing
@@ -2652,6 +2667,121 @@ engine, also when its wait ran out; one woken by `coroutine.resume` does not), b
 `releaseAsync` is woken through the port), and on real servers by role C of the core suite, which
 ends on `releaseAsync` with no thread apart.
 
+### 23.4 The request budget (E3, E6)
+
+The library never takes the share of the request budget a game keeps for its own data stores.
+The share is the option `budgetReserve`, from 0 to under 1, **0.5 by default**: the renewals take
+a third of what a player brings (6.7 of 20 writes a minute at a period of 10 s with its jitter,
+26.3 % measured by `fullServerRenewals`), a join and a leave one write each, so half leaves the
+library room for the saves a game asks for, and the game the other half and the whole base of the
+experience.
+
+**Two limits, because Roblox has two** (requirements, section 0).
+
+- *The experience.* Its budget cannot be read from a server, so the library counts its own
+  writes over the last minute (`createBudget`) against what the players of this server bring,
+  20 a minute each, less the reserve. If every server keeps to that, their sum keeps to it for
+  the experience. The 300 a minute every experience has are never counted: all its servers and
+  every Open Cloud tool share them.
+- *The server.* The budget port (`services.budget`, `GetRequestBudgetForRequestType` in
+  `createRobloxServices`, which needs the `Enum` global) is read before a write that can wait.
+  A committing `UpdateAsync` draws on the `UpdateAsync` and `SetIncrementAsync` budgets; each is
+  left with the reserve of ten seconds of the server's rate (60 + 40 x players a minute).
+
+**Three classes of writes** (`saveClass`).
+
+| Class | Which writes | Under a low budget |
+|---|---|---|
+| `urgent` | a load, a release, a teleport, a save a module asks for (a receipt, a transaction), a retry after a failure, a periodic save 20 s after the last one | never waits; counted like the others |
+| `changed` | a periodic save that carries changes, or whose slice has a `beforeSave` collector | waits once 95 % of the allowance is used |
+| `renewal` | a periodic save with nothing changed | waits once 85 % of the allowance is used |
+
+The room above 95 % is for the writes that cannot wait: without it a full server with a reserve
+too large for its renewals went 3 % over its allowance on the bench.
+
+**A renewal is stretched, never skipped** (`scheduleSaves`). At its deadline a save asks the
+budget how long it must wait and is armed again for that time, at most until
+`RENEW_STRETCH_SECONDS` (20 s) after the last save: one retry still fits before the exits close
+at 25 s, and a taker, which waits 35 s, still sees a live holder. A wait is at least a second and
+a low server budget is read again every two seconds: nothing spins on an empty budget. Each wait
+is counted (`budget.deferred`).
+
+**A throttle code** (`classifyThrottle`, by the names and texts Roblox documents) pauses every
+write that can wait: about 5 s for a code of the server (`<Type>GameServerThrottled`, 301 to
+306), 20 to 30 s for a code of the experience (`<Type>ExperienceThrottled`), whose budget every
+server and every tool draws on. The retry of the save that met the code waits as long. The codes
+of the newer limits stay `Unknown` for the lease (section 8) until a run on the real service shows
+that a request refused with one never landed.
+
+**`saveAsync` is limited** (`forcedSaveRefused`, E6): six a minute for one record, one per
+renewal period, and none while the allowance has no room for a save that carries changes. A
+refused save answers `Failed`, sends nothing and freezes nothing: the periodic save writes the
+changes. The saves of the modules do not come through it.
+
+**What the period trades.** The renewal is the periodic save, so one number sets what a player
+costs, what a crash loses and how long a record left by a crashed server stays out of reach
+(the lease is three periods, the taker's wait three and a half):
+
+| Renewal period | Writes per player per minute | Of the 20 a player brings | Lost by a crash, at worst | Takeover after a crash |
+|---|---|---|---|---|
+| 10 s (the period of the library) | 6 | 30 % | about 10 s | about 35 s |
+| 20 s (a renewal stretched by a low budget) | 3 | 15 % | about 20 s | about 35 s: the lease does not change |
+| 30 s | 2 | 10 % | about 30 s | about 1 min 45 |
+| 60 s | 1 | 5 % | about 1 min | about 3 min 30 |
+
+The period is a constant of `SessionFormat` today, not an option: a taker measures a holder's
+silence against its own lease, so two builds with different periods could take a record from a
+live holder. Making it an option needs the holder's lease written in the record, which is a
+change of the protocol and of its model. What a game sets is the reserve: a larger one moves its
+servers from the first row towards the second when their budget is short, and never further.
+
+Proved by `scheduleSaves.spec` (the stretch within the lease, changes before renewals, a low
+server budget read every few seconds and not in a loop, the pause after each code, `saveAsync`
+limited), by `createBudget.spec` and `classifyThrottle.spec`, and on the bench by `reserveKept50`
+and `reserveKept100`: a full server whose game spends its whole reserve while tools use the base
+of the experience. With the default reserve at 50 players the library writes at most 35.6 % of
+what its players bring in any minute; at 100 players with a reserve of 0.7 it stays under the
+30 % it is left (593 writes in its worst minute for 600 allowed), with no throttle code. With the
+budget turned off the same scenario meets the limit of the experience. On real servers the
+measure is the role D of the core suite (`budgetHold`, `bench.md`).
+
+Not covered: the reads. A load polls with fresh reads, a dozen for a wait of 35 s, against 40
+reads a minute a player brings; they are neither counted nor held back.
+
+### 23.5 The size of the whole record (E7)
+
+Each slice has its limit (`maxBytes`), and seventeen slices at the default pass what a key holds.
+Two checks close that.
+
+- **At the edit** (`recordRefusal`): the sizes of the declared slices are summed, each as
+  `checkSlice` or the load measured it (`sliceBytes`, kept by value), and a write that makes its
+  slice larger while the sum is over `RECORD_MAX_BYTES` (3 MiB) is refused with `TooLarge`. A
+  slice may always shrink. The mebibyte left under the limit of a key is for the zones of the
+  plug-ins and the slices of other builds, which an edit does not see.
+- **At the save** (`sendSave`, `recordBytes`): the record is measured in the transform, on the
+  size the service computes, and one whose JSON would reach `VALUE_LIMIT_BYTES` (4,194,304: the
+  service accepts 4,194,303, section 0) is not sent. The save answers `Failed` and says the size.
+
+The size is the sum of the parts: the JSON of an object is its fields side by side, so the
+length of the record is the length of its shell (`format` and `meta`) plus, for each slice, its
+key and its stored form. A form that did not change keeps its length, so **a save encodes each
+changed slice once, and a renewal with nothing changed encodes no data** (E10). `JSONEncode` of
+the whole record is never called by the library; the service does its own.
+
+A record over `RECORD_WARN_BYTES` (1 MiB) is reported once per session (`record.large`), and so
+is, once per instance, an average over it across the records a server holds
+(`record.averageLarge`, `watchRecordSize`): storage is billed past 1 MB a player (section 0).
+
+On a record of one megabyte in Lune, with the bench's emulation of `JSONEncode` in plain Luau
+(`lune run savepath`): validation of the changed slice 8.6 ms, its size 56.9 ms (one encoding),
+the size of an unchanged record 0.02 ms, a deep copy 8.1 ms and its freeze 3.1 ms. The engine's
+encoder is faster than the emulation; the same measure runs on a real server as
+`savePathLargeRecord` of the conformance suite.
+
+Proved by `recordSize.spec` (the refusal at the edit, 4,194,303 saved and one byte more not
+sent, the two reports, one encoding per changed slice) and `recordBytes.spec` (the sum equals the
+length of the whole, to the byte).
+
 ## 24. Migrations per step and across slices
 
 ### 24.1 A validator per step (S5)
@@ -2698,7 +2828,7 @@ and must be a key of `writes`.
   total listed in `loses`: a record migration moves value and never creates it, so a split that
   copies an item is refused as surely as one that drops it. The declaration is refused when a slice
   it writes declares totals and the migration declares none.
-- **Listing.** A migration that ran is listed as `"<slice>/<name>"` under every slice it touches,
+- **Listing.** A migration that ran is listed as `"<slice>/@<name>"` under every slice it touches (the `@` is a namespace of its own: a step of a slice with the same name, declared or left by an older build, is never taken for it, and no migration of a slice may start with it),
   so a build that declares any of them and not the migration refuses the record with `NewerData`
   before the lock (S3). A record that holds none of the slices it reads (a new player) lists it as
   done.
