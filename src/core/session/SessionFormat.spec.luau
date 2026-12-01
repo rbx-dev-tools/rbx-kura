@@ -2,7 +2,6 @@
 -- and section 8): the share of the write budget the renewals take, and the lease against the
 -- takeover.
 local DataStoreFormat = require("../../../bench/fakes/DataStoreFormat")
-local InvariantFormat = require("../../../bench/invariants/InvariantFormat")
 local SessionFormat = require("./SessionFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 
@@ -15,11 +14,6 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(
             renewalsPerMinute <= SessionFormat.RENEW_BUDGET_SHARE * broughtPerMinute,
             `{renewalsPerMinute} renewals a minute for {broughtPerMinute} writes a player brings`
-        )
-        expect.equal(
-            InvariantFormat.RENEW_BUDGET_SHARE,
-            SessionFormat.RENEW_BUDGET_SHARE,
-            "the bench judges the same share"
         )
     end)
 

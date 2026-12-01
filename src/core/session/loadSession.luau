@@ -20,6 +20,7 @@ local createLane = require("../../libraries/createLane")
 local createSession = require("./createSession")
 local deepFreeze = require("../../libraries/deepFreeze")
 local endSession = require("./endSession")
+local mergeSaveKinds = require("./mergeSaveKinds")
 local releaseSession = require("./releaseSession")
 local resolvePlugins = require("./resolvePlugins")
 local safeCall = require("../../libraries/safeCall")
@@ -29,20 +30,6 @@ local scheduleSaves = require("./scheduleSaves")
 local startRelease = require("./startRelease")
 
 type Lane = LibraryTypes.Lane<SessionTypes.SaveKind, SessionTypes.Answer>
-
--- What a queued request and a new one become: a release wins, then the write of a teleport, then
--- a save asked for, which renews the lease all the same (each carries the save); two renewals
--- stay one.
-local function merge(queued: SessionTypes.SaveKind, asked: SessionTypes.SaveKind): SessionTypes.SaveKind
-    if queued == "release" or asked == "release" then
-        return "release"
-    elseif queued == "teleport" or asked == "teleport" then
-        return "teleport"
-    elseif queued == "save" or asked == "save" then
-        return "save"
-    end
-    return "renew"
-end
 
 local function loadSession(
     context: SessionTypes.Context,
@@ -85,7 +72,7 @@ local function loadSession(
     end
 
     session.state = "Held"
-    -- What the lane runs: the types of the lane come from this function and from `merge`.
+    -- What the lane runs: the types of the lane come from this function and from `mergeSaveKinds`.
     local function perform(kind: SessionTypes.SaveKind): SessionTypes.Answer
         if session.state == "Ended" then
             return { outcome = session.endOutcome }
@@ -100,7 +87,7 @@ local function loadSession(
         end
         return { outcome = saveSession(context, session, sent, SessionFormat.CALL_TIMEOUT_SECONDS) }
     end
-    local lane: Lane = createLane(services.tasks.spawn, services.tasks.resume, perform, merge)
+    local lane: Lane = createLane(services.tasks.spawn, services.tasks.resume, perform, mergeSaveKinds)
     session.lane = lane
     -- Each value is frozen, not the table that holds them: a change replaces a value. A slice whose
     -- freeze a live game turned off keeps its value unfrozen (A10).

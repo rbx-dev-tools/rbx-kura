@@ -1,5 +1,6 @@
 -- Constants of the invariant checker.
 local InvariantTypes = require("./InvariantTypes")
+local SessionFormat = require("../../src/core/session/SessionFormat")
 
 -- The game events through which value leaves a profile.
 local OUTFLOWS: { [string]: boolean } = {
@@ -71,5 +72,5 @@ return table.freeze({
     TELEPORT_SESSION_SECONDS = 60,
     -- The most the renewals of a full server may take of the write budget of the experience
     -- (E10): the share the library states, `SessionFormat.RENEW_BUDGET_SHARE`.
-    RENEW_BUDGET_SHARE = 0.35,
+    RENEW_BUDGET_SHARE = SessionFormat.RENEW_BUDGET_SHARE,
 })
