@@ -73,6 +73,10 @@ export type SeedOutcome = {
     hostSeconds: number,
 }
 
+-- A requirement a scenario breached on an adapter that `ExpectedBreachFormat` does not list for it:
+-- with `--expected`, what fails the sweep. `seeds` are the seeds to replay.
+export type UnexpectedBreach = { scenario: string, requirement: string, seeds: { number } }
+
 -- One seed of one scenario: the unit of work of a sweep.
 export type Unit = { scenario: string, seed: number }
 

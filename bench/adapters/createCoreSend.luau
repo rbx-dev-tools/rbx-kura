@@ -3,6 +3,8 @@
 -- on the inbox with the operations of the core that carry its debit and its credit, so a gift or a
 -- deposit is a debit and an outbox entry in one write, delivered once by sequence number.
 --
+-- The inbox is the one the adapter builds for every module that moves value (`createCoreModules`).
+--
 -- A send is accepted when its `Pending` is past the refusals, which settle it at once as failed
 -- with nothing changed: the debit is then in the source, and the delivery is the module's.
 local AdapterTypes = require("./AdapterTypes")
@@ -10,17 +12,15 @@ local CoreAdapterFormat = require("./CoreAdapterFormat")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
-local createInbox = require("../../src/modules/inbox/createInbox")
 local gameTransfers = require("../game/gameTransfers")
 
 type CoreOperations = CoreAdapterTypes.CoreOperations
 
 local function createCoreSend(
-    playerData: PlayerDataTypes.PlayerData,
+    inbox: InboxTypes.Inbox,
     operations: CoreOperations,
     userOf: (session: AdapterTypes.Session) -> number?
 ): AdapterTypes.Send
-    local inbox = createInbox(playerData)
     local transfers: { [string]: InboxTypes.Transfer } = {}
     for name, transfer in gameTransfers do
         local debit, credit = operations[transfer.debit], operations[transfer.credit]

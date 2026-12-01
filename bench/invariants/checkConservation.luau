@@ -119,7 +119,9 @@ local checkConservation: InvariantTypes.Check = function(facts, report)
             elseif event.kind == "mint" then
                 local holders: { string } = {}
                 for _, holder in sortedKeys(profiles) do
-                    if profiles[holder].items[id] then
+                    -- An item on the ground of a library that keeps it in its record is still there.
+                    local data = profiles[holder]
+                    if data.items[id] or (data.ground ~= nil and data.ground[id]) then
                         table.insert(holders, tostring(holder))
                     end
                 end

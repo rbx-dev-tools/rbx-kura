@@ -19,9 +19,12 @@
 -- `transfers`): the debit and its outbox entry in one write, the credit delivered once. The chests
 -- are world records of the core, read by `readCoreWorld`; no server holds one, so a deposit waits
 -- in the inbox of its chest, in transit. A teleport is `teleportAsync` (capability `teleport`),
--- and a record the library loads again by itself reaches the game through `onReloaded`. Not mapped yet (design 12): transactions, so a trade is
--- still four changes by hand; the audit, the tools, the limits, and the data version of the build
--- in the naming context.
+-- and a record the library loads again by itself reaches the game through `onReloaded`. A trade is
+-- one transaction of the transactions module (`createCoreTransact`, capability `transactions`),
+-- and a dropped item stays in its owner's record until a pick-up, a transfer of the same inbox,
+-- moves it (`createCoreDrops`, capability `drops`): the game moves no value by hand on this
+-- adapter. Not mapped yet (design 12): the audit, the tools (so no sweep of orphan transactions),
+-- the limits, and the data version of the build in the naming context.
 local AdapterTypes = require("./AdapterTypes")
 local ControlTypes = require("../../src/core/control/ControlTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
@@ -33,7 +36,7 @@ local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
 local createBenchServices = require("./createBenchServices")
-local createCoreSend = require("./createCoreSend")
+local createCoreModules = require("./createCoreModules")
 local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
 local declareCoreOperations = require("./declareCoreOperations")
@@ -112,10 +115,11 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 return grant ~= nil and grant()
             end)
         end
-        -- The transfers module of the library (design 11.3): gifts and chest deposits.
-        local send = if unlocked
+        -- The modules that move value (design 11.3, 11.4): gifts and chest deposits through the
+        -- inbox, trades through a transaction, dropped items kept in their owner's record.
+        local modules = if unlocked
             then nil
-            else createCoreSend(playerData, operations, function(session: AdapterTypes.Session): number?
+            else createCoreModules(server, playerData, operations, function(session: AdapterTypes.Session): number?
                 local held = bySession[session]
                 return if held ~= nil and current[held.userId] == held then held.userId else nil
             end)
@@ -338,14 +342,27 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             return answer
         end
 
-        return { load = load, processReceipt = processReceipt, send = send }
+        return {
+            load = load,
+            processReceipt = processReceipt,
+            send = if modules then modules.send else nil,
+            transact = if modules then modules.transact else nil,
+            drops = if modules then modules.drops else nil,
+        }
     end
 
     return {
         name = `rbx-playerdata core ({mode} mode)`,
         capabilities = if unlocked
             then { schema = true }
-            else { schema = true, transfers = true, teleport = true, restart = true },
+            else {
+                schema = true,
+                transfers = true,
+                teleport = true,
+                restart = true,
+                transactions = true,
+                drops = true,
+            },
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
         store = store,

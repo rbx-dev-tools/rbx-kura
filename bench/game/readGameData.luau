@@ -50,6 +50,7 @@ local function readGameData(value: unknown): GameTypes.GameData?
         earned = count(fields.earned),
         coins = count(fields.coins),
         items = flags(fields.items),
+        ground = if fields.ground ~= nil then flags(fields.ground) else nil,
         sent = numbers(fields.sent),
         received = numbers(fields.received),
         deposits = numbers(fields.deposits),
