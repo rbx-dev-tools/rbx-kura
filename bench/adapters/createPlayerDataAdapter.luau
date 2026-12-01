@@ -54,6 +54,11 @@ type Held = {
     -- The value the last save took, and the values of the saves whose outcome is unknown.
     collected: GameTypes.GameData?,
     unresolved: { [number]: GameTypes.GameData },
+    -- The unlocked mode writes the slice only with a save that carries a change of it (C3): the
+    -- changes made, those the last collected snapshot holds, and those a reported save carried.
+    changes: number,
+    collectedChanges: number,
+    savedChanges: number,
 }
 
 -- `mode` is the rules of the records (C3). `freezeValues` is the option of the core: nil keeps its
@@ -114,9 +119,27 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             local held = heldOf(id)
             if held ~= nil then
                 held.collected = data
+                held.collectedChanges = held.changes
             end
             return nil
         end)
+        playerData.changed(gameSlice, function(id: PlayerDataTypes.Id)
+            local held = heldOf(id)
+            if held ~= nil then
+                held.changes += 1
+            end
+        end)
+        -- What a save stored: the snapshot, or, in the unlocked mode, nothing of the slice when no
+        -- change of it was left to carry, since that mode then keeps the key's value (C3).
+        local function claimed(held: Held, snapshot: GameTypes.GameData?): GameTypes.GameData?
+            if not unlocked then
+                return snapshot
+            elseif held.collectedChanges > held.savedChanges then
+                held.savedChanges = held.collectedChanges
+                return snapshot
+            end
+            return nil
+        end
         playerData.signals.saved.connect(function(id, outcome, revision)
             local held = heldOf(id)
             if held == nil then
@@ -126,7 +149,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             if outcome == "Unknown" and snapshot ~= nil then
                 held.unresolved[revision] = snapshot
             end
-            held.hooks.onSave(outcome, if outcome == "Saved" then snapshot else nil, tostring(revision))
+            held.hooks.onSave(outcome, if outcome == "Saved" then claimed(held, snapshot) else nil, tostring(revision))
         end)
         playerData.signals.saveResolved.connect(function(id, revision, outcome)
             local held = heldOf(id)
@@ -136,7 +159,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             local snapshot = held.unresolved[revision]
             held.unresolved[revision] = nil
             if outcome == "Saved" and snapshot ~= nil then
-                held.hooks.onSave("Saved", snapshot, tostring(revision))
+                held.hooks.onSave("Saved", claimed(held, snapshot), tostring(revision))
             end
         end)
 
@@ -175,6 +198,9 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 ended = false,
                 collected = nil,
                 unresolved = {},
+                changes = 0,
+                collectedChanges = 0,
+                savedChanges = 0,
             }
             current[userId] = held
 

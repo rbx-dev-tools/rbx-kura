@@ -2503,10 +2503,10 @@ A module, `playerText`, since filtering yields:
   command. Callers that would build costly fields ask `context.debug` first, so nothing is
   allocated while it is off. The load logs `acquire` (or `takeover` when it took a holder that
   stopped, `releaseRequest` when it asked), every write 2 logs `renew` (the kind
-  of save the timer asks the lane for), `save` or `release` with the duration of the call, a save that finds a request logs
-  `releaseRequest`, and `announceExits` logs `freeze` when the exits close or open. Modules log
-  through `host.log(step, session, fields)`: the inbox logs a transfer sent, credited or parked;
-  transactions will log their phases the same way. The Roblox sink prints one line per event
+  of save the timer asks the lane for), `save` or `release` with the duration of the call, a save
+  that finds a request logs `releaseRequest`, and `announceExits` logs `freeze` when the exits
+  close or open. Modules log through `host.log(step, session, fields)`: the inbox logs a transfer
+  sent, credited or parked; transactions will log their phases the same way. The Roblox sink prints one line per event
   (`warn` for the two upper levels), which `LogService.MessageOut` sees; the memory world keeps
   the events in `world.logs`; a game puts its own function in `services.report.log`. `logStep`
   hands each event to the sink in a thread of its own (`tasks.spawn`), so a sink that yields never
