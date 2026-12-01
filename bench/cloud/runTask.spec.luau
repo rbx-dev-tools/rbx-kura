@@ -1,6 +1,7 @@
 local CloudTypes = require("./CloudTypes")
 local SpecTypes = require("../spec/SpecTypes")
 local createFakeTransport = require("./createFakeTransport")
+local hasText = require("../libraries/hasText")
 local runTask = require("./runTask")
 local serde = require("@lune/serde")
 
@@ -11,17 +12,13 @@ local function json(value: unknown): CloudTypes.Response
     return { ok = true, statusCode = 200, body = serde.encode("json", value) }
 end
 
-local function has(text: string, part: string): boolean
-    return string.find(text, part, 1, true) ~= nil
-end
-
 return function(spec: SpecTypes.Spec)
     spec.test("a task is created on the saved version, polled to its end, and its lines are read", function(expect)
         local states: { string } = {}
         local fake = createFakeTransport(function(request, count)
             if request.method == "POST" then
                 return json({ path = PATH, state = "QUEUED" })
-            elseif has(request.url, "/logs?") then
+            elseif hasText(request.url, "/logs?") then
                 return json({ luauExecutionSessionTaskLogs = { { structuredMessages = { { message = "printed" } } } } })
             elseif count < 4 then
                 return json({ path = PATH, state = "PROCESSING" })
@@ -39,12 +36,12 @@ return function(spec: SpecTypes.Spec)
 
         local created = fake.requests[1]
         expect.truthy(
-            has(created.url, "/universes/1234567890/places/9876543210/versions/7/luau-execution-session-tasks"),
+            hasText(created.url, "/universes/1234567890/places/9876543210/versions/7/luau-execution-session-tasks"),
             "created on that version"
         )
         expect.equal(created.headers["x-api-key"], "made-up-key")
         expect.equal(serde.decode("json", created.body or ""), { script = "return 1", timeout = "290s" })
-        expect.truthy(has(fake.requests[2].url, "/cloud/v2/" .. PATH), "polled by its path")
+        expect.truthy(hasText(fake.requests[2].url, "/cloud/v2/" .. PATH), "polled by its path")
     end)
 
     spec.test("a refused creation comes back as a run, not as an error", function(expect)
@@ -59,7 +56,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a failed task keeps its error and the lines it printed before", function(expect)
         local fake = createFakeTransport(function(request)
-            if has(request.url, "/logs?") then
+            if hasText(request.url, "/logs?") then
                 return json({ luauExecutionSessionTaskLogs = { { messages = { "line 1", "line 2" } } } })
             end
             local failure = { code = "SCRIPT_ERROR", message = "attempt to index nil" }
@@ -76,16 +73,16 @@ return function(spec: SpecTypes.Spec)
         local fake = createFakeTransport(function(request)
             if request.method == "POST" then
                 return json({ path = PATH, state = "PROCESSING" })
-            elseif has(request.url, "/logs?") then
+            elseif hasText(request.url, "/logs?") then
                 pages += 1
                 if pages == 1 then
-                    expect.truthy(not has(request.url, "pageToken"), "the first page has no token")
+                    expect.truthy(not hasText(request.url, "pageToken"), "the first page has no token")
                     return json({
                         luauExecutionSessionTaskLogs = { { structuredMessages = { { message = "a" } } } },
                         nextPageToken = "next",
                     })
                 end
-                expect.truthy(has(request.url, "pageToken=next"), "the second page is asked by its token")
+                expect.truthy(hasText(request.url, "pageToken=next"), "the second page is asked by its token")
                 return json({ luauExecutionSessionTaskLogs = { { structuredMessages = { { message = "b" } } } } })
             end
             polls += 1

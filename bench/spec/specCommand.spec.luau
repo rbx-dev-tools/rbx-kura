@@ -4,6 +4,7 @@
 -- (`luneProgram`).
 local SpecFormat = require("./SpecFormat")
 local SpecTypes = require("./SpecTypes")
+local hasText = require("../libraries/hasText")
 local luneProgram = require("../sweep/luneProgram")
 local process = require("@lune/process")
 
@@ -21,34 +22,30 @@ local function runCommand(fixture: string): (number, string)
     return result.code, result.stdout
 end
 
-local function has(text: string, wanted: string): boolean
-    return string.find(text, wanted, 1, true) ~= nil
-end
-
 return function(spec: SpecTypes.Spec)
     spec.test("a test that blocks its thread after failures exits with unfinished, not 0", function(expect)
         local code, output = runCommand("blockedAfterFailures")
         expect.equal(code, SpecFormat.EXIT.unfinished, output)
-        expect.truthy(has(output, "1 passed, 2 failed, 1 unfinished, of 4 tests started in 1 files"), output)
-        expect.truthy(has(output, "blockedAfterFailures.spec.luau (timedOut)"), output)
+        expect.truthy(hasText(output, "1 passed, 2 failed, 1 unfinished, of 4 tests started in 1 files"), output)
+        expect.truthy(hasText(output, "blockedAfterFailures.spec.luau (timedOut)"), output)
     end)
 
     spec.test("a spec file that never returns from its require exits with unfinished", function(expect)
         local code, output = runCommand("neverReturns")
         expect.equal(code, SpecFormat.EXIT.unfinished, output)
-        expect.truthy(has(output, "neverReturns.spec.luau (timedOut)"), output)
+        expect.truthy(hasText(output, "neverReturns.spec.luau (timedOut)"), output)
     end)
 
     spec.test("an error outside any test exits with unfinished", function(expect)
         local code, output = runCommand("raisesOutsideTest")
         expect.equal(code, SpecFormat.EXIT.unfinished, output)
-        expect.truthy(has(output, "raisesOutsideTest.spec.luau (raised)"), output)
+        expect.truthy(hasText(output, "raisesOutsideTest.spec.luau (raised)"), output)
     end)
 
     spec.test("a thread that throws after its test passed fails the run", function(expect)
         local code, output = runCommand("throwsAfterPassing")
         expect.equal(code, 1, output)
-        expect.truthy(has(output, "1 passed, 0 failed"), output)
+        expect.truthy(hasText(output, "1 passed, 0 failed"), output)
     end)
 
     spec.test("a filter that matches nothing is refused", function(expect)
