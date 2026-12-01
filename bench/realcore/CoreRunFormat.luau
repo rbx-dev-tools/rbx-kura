@@ -9,6 +9,7 @@ local PLAYERS: { [string]: number } = {
     leaseUnconfirmed = 1234567893,
     crashTakeover = 1234567894,
     taskEnd = 1234567895,
+    view = 1234567896,
 }
 table.freeze(PLAYERS)
 
@@ -52,6 +53,7 @@ return table.freeze({
         "handoff",
         "releaseRequest",
         "erroredSave",
+        "view",
         "leaseUnconfirmed",
         "crashTakeover",
         "renewals",
@@ -131,6 +133,11 @@ return table.freeze({
     -- Added in memory by the holder after it was cut off: it must never reach the key.
     STALE_COINS = 1000,
     TAKER_COINS = 1,
+    -- Saved by the holder of `view`, and what the view must read.
+    VIEW_COINS = 13,
+    -- A view answered from what a server kept does not yield; a read of the service takes tens of
+    -- milliseconds at least.
+    KEPT_VIEW_SECONDS = 0.01,
 
     -- The judge. The wall clocks of two servers may disagree by this much: an order of events
     -- closer than that is not decided.

@@ -97,6 +97,19 @@ export type BootOptions = {
     -- The share of the request budget the game keeps for its own requests, for a library that
     -- has such a setting (requirement E3). The library's default when absent.
     budgetReserve: number?,
+    -- Capability `view`: how many reads the views of this instance may send in a minute, for a
+    -- library that has such a setting (requirement A17). The library's default when absent.
+    viewReadsPerMinute: number?,
+}
+
+-- Capability `view`: what a read of a record with no session gave (requirement A17). `reason` is
+-- the library's refusal, nil when it answered. `data` is the game's data in it, nil when the record
+-- does not exist.
+export type ViewAnswer = {
+    reason: string?,
+    exists: boolean,
+    held: boolean,
+    data: GameTypes.GameData?,
 }
 
 export type Library = {
@@ -122,6 +135,9 @@ export type Library = {
     send: Send?,
     -- Optional capability `drops`: the items a player drops stay in their record until picked up.
     drops: Drops?,
+    -- Optional capability `view`: reads a player's record without a session, never writing it,
+    -- whoever holds it (requirement A17). Yields.
+    view: ((userId: number) -> ViewAnswer)?,
 }
 
 -- What the library last wrote, when it records it in the key (requirement E1).
@@ -179,7 +195,8 @@ export type Adapter = {
     -- `schema` (it validates and migrates a record itself, inside the load), `audit`, `limits` (a
     -- size limit per record and a rate limit per player), `teleport` (it sends a player to another
     -- server itself, once the record is released), `drops` (it keeps a dropped item in the record
-    -- of its owner until a pick-up moves it), and the capabilities of the tools.
+    -- of its owner until a pick-up moves it), `view` (it reads a record without a session), and the
+    -- capabilities of the tools.
     capabilities: { [string]: boolean },
     -- The data store the library keeps profiles in.
     store: string,

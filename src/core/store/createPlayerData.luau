@@ -24,6 +24,7 @@ local createBudget = require("../budget/createBudget")
 local createHost = require("./createHost")
 local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
+local createViews = require("../view/createViews")
 local declareRecordMigration = require("../slices/declareRecordMigration")
 local declareSlice = require("../slices/declareSlice")
 local forcedSaveRefused = require("../session/forcedSaveRefused")
@@ -262,6 +263,7 @@ local function createPlayerData(
         saveAsync = saveAsync,
         loadAsync = loadAsync,
         releaseAsync = releaseAsync,
+        viewAsync = createViews(context),
         teleportAsync = function(id: Id, send: () -> (), cancelled: (() -> boolean)?): Result<nil>
             return teleportSession(context, id, send, cancelled)
         end,

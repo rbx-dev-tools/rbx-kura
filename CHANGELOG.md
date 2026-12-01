@@ -99,6 +99,12 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   with operation steps in one all or nothing change, with every rule of `update`. `Step` is now a
   union tagged by `kind`; a transaction takes `OperationStep` only. `changed` fires once per
   slice for the whole change, where two steps on one slice used to tell it twice.
+- **Views** (version 8 of the requirements, A17): `viewAsync(id)` reads a record without a
+  session, for a profile card, a public inventory or the visit of an absent player. One read of
+  the key, never a write; decoded and migrated on a frozen copy, typed per slice through
+  `view.read(slice)`; `held` says another server holds it. Kept 30 seconds for 200 records, one
+  read for the calls in flight, `Limited` before it could delay a load. New reason `ReadFailed`;
+  options `viewSeconds`, `viewEntries`, `viewReadsPerMinute`; type `View`.
 
 ### Fixed
 

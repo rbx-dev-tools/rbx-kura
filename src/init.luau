@@ -66,6 +66,7 @@ export type Step = PlayerDataTypes.Step
 export type OperationStep = PlayerDataTypes.OperationStep
 export type UpdateStep = PlayerDataTypes.UpdateStep
 export type Session = PlayerDataTypes.Session
+export type View = PlayerDataTypes.View
 export type Applied = PlayerDataTypes.Applied
 export type Request = PlayerDataTypes.Request
 export type AllowHook = PlayerDataTypes.AllowHook

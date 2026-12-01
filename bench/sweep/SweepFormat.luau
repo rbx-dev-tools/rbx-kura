@@ -38,6 +38,7 @@ return table.freeze({
         "restartAnnouncedSlowStore",
         "reserveKept50",
         "quickRejoinEveryStep",
+        "viewWhileHeld",
         "soup",
     }),
     -- Workers started when `--jobs` is not given: one per core, at most this many.

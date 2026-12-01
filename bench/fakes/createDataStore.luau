@@ -47,8 +47,10 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
 
     -- Takes the request from the budgets of the server. It waits in the queue of its call when
     -- the server is over its rate, and fails with a throttle code when that queue is full.
+    -- A request that waited in the queue is told to `queued`, with how long it waited.
     local function takeServer(op: string, key: string, requestTypes: { string })
         local problem: unknown = nil
+        local sentAt = scheduler.now()
         local ok = xpcall(function()
             context.budget.acquire(op, requestTypes)
         end, function(raised: unknown)
@@ -57,6 +59,11 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         if not ok then
             context.throttled(op, store, key, "server")
             error(problem, 0)
+        end
+        local queued = context.queued
+        local waited = scheduler.now() - sentAt
+        if queued ~= nil and waited > 0 then
+            queued(op, store, key, waited)
         end
     end
 

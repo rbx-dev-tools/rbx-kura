@@ -36,6 +36,8 @@ export type Reason =
     | "Unresolved" -- a plug-in could not settle what the record held
     | "OtherMode" -- the record belongs to an instance of another mode (C3)
     | "Held" -- a quiet load found a holder that lives, or a session of this server (`LoadMode`)
+    -- The core, on a view (A17).
+    | "ReadFailed" -- the one read of a view raised or gave no answer in time: nothing was kept
     -- The core, on a teleport (E9); `TeleportRefusal` says which reasons `teleportAsync` answers.
     | "SaveFailed" -- the write that saves and releases did not land: the session goes on
     | "SaveUnknown" -- that write may have landed: read-only until the next write tells

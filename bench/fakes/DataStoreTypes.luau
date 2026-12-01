@@ -186,6 +186,8 @@ export type DataStoreContext = {
     -- Called when a request fails with a throttle code: the experience budget is empty, or the
     -- queue of the server is full.
     throttled: (op: string, store: string, key: string, level: ThrottleLevel) -> (),
+    -- Called when a request waited in the queue of the server for its budget, with the seconds.
+    queued: ((op: string, store: string, key: string, seconds: number) -> ())?,
     server: string,
 }
 

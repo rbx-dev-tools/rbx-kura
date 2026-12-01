@@ -1,6 +1,7 @@
 -- Constants of the invariant checker.
 local InvariantTypes = require("./InvariantTypes")
 local SessionFormat = require("../../src/core/session/SessionFormat")
+local ViewFormat = require("../../src/core/view/ViewFormat")
 
 -- The game events through which value leaves a profile.
 local OUTFLOWS: { [string]: boolean } = {
@@ -90,4 +91,7 @@ return table.freeze({
     RESTART_CALL_SECONDS = 3.5,
     -- How long that save may take to land: the call, then the slowest latency, with margin.
     RESTART_SAVE_SECONDS = 8,
+    -- How old a state of the key a view may show (A17): what a holder saved trails its memory by a
+    -- renewal period, a read may come from the cache, and a view is kept `ViewFormat.SECONDS`.
+    VIEW_STALE_SECONDS = SessionFormat.RENEW_PERIOD_SECONDS + SessionFormat.CACHE_WINDOW_SECONDS + ViewFormat.SECONDS,
 })

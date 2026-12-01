@@ -13,6 +13,8 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "retry"
     elseif reason == "SaveFailed" or reason == "Held" or reason == "Unresolved" then
         return "retry"
+    elseif reason == "ReadFailed" then
+        return "retry"
     elseif reason == "Refused" or reason == "Closed" or reason == "Limited" then
         return "tell"
     elseif reason == "Timeout" or reason == "NewerData" or reason == "Erased" then

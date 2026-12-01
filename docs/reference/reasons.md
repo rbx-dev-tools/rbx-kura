@@ -8,7 +8,7 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 
 | Call | Answers |
 |---|---|
-| `apply`, `applyAll`, `slice.update`, `loadAsync`, `teleportAsync` | a `Result` |
+| `apply`, `applyAll`, `slice.update`, `loadAsync`, `teleportAsync`, `viewAsync` | a `Result` |
 | `drops.drop`, `drops.takeBack`, `playerText.entry` | a `Result` |
 | `inbox.send`, `drops.pickUp`, `transactions.transact` | a `Pending`: `status()` is `"pending"`, `"done"`, `"failed"` (nothing changed) or `"unresolved"` (not known yet), and `result()`, `await()` or `settled(listener)` give the `Result` |
 | `saveAsync`, `releaseAsync` | a save outcome, not a `Result`: `"Saved"`, `"NotOwned"`, `"Failed"` (the write cannot have landed) or `"Unknown"` (it may have) |
@@ -30,6 +30,8 @@ local function adviceFor(reason: PlayerData.Reason): Advice
     if reason == "NotLoaded" or reason == "NotConfirmed" or reason == "Busy" then
         return "retry"
     elseif reason == "SaveFailed" or reason == "Held" or reason == "Unresolved" then
+        return "retry"
+    elseif reason == "ReadFailed" then
         return "retry"
     elseif reason == "Refused" or reason == "Closed" or reason == "Limited" then
         return "tell"
@@ -109,7 +111,7 @@ The last column starts with the advice of `adviceFor` above:
 | `NotConfirmed` | Value would move and this server's ownership is not confirmed ([When value can move](../concepts/moving-value.md)). | Retry shortly; grey out the button with `canMoveValue`. |
 | `Busy` | A trade reserves the slice until it is decided. From a teleport: a reserved slice still had something to collect after a few seconds, so nothing was written and the session goes on. | Retry in a second. |
 | `Closed` | A switch is off or cannot be read, or a plug-in or an `allow` hook of yours says the feature is closed. | Tell the player it is closed for now. |
-| `Limited` | A rate limit: the `rateLimit` plug-in, or an `allow` hook of yours. | Tell the player to slow down. |
+| `Limited` | A rate limit: the `rateLimit` plug-in, or an `allow` hook of yours. From `viewAsync`: the read budget the loads need, the views' reads a minute, or a throttle code a few seconds ago; nothing was sent. | Tell the player to slow down. |
 | `Invalid` | The new value does not pass the validator of the slice, or a data store would not take it. A transfer or a drop with arguments that cannot be stored, a trade with no participant or more than four, and a player text that is not UTF-8 answer it too. | Fix the operation; for a player's text, tell the player. |
 | `TooLarge` | The slice would pass its `maxBytes`, or a player's text its `maxLength`. | Fix: raise the limit or keep less. For a text, tell the player to shorten it. |
 | `Duplicate` | No call of version 0.1.0 answers it: it is kept for an id applied twice. An `allow` hook of yours may use it. | Ignore: it is done already. |
@@ -130,6 +132,7 @@ The last column starts with the advice of `adviceFor` above:
 | `Unresolved` | A module could not settle what the record held (a trade whose decision cannot be read). A trade whose outcome is not known yet answers it too. | Retry later. For a trade, ask `transactions.outcome`; never undo it yourself. |
 | `OtherMode` | An `unlocked` instance met a record of the session mode. | Fix: give each instance its own `game` prefix. |
 | `Held` | A quiet load (`loadAsync(id, nil, "quiet")`) found a server that uses the record. | Retry later: a tool never takes a record from players. |
+| `ReadFailed` | `viewAsync`: its one read raised or gave no answer in time. Nothing was kept: the next view reads again. A view also answers the reasons of a load (`NewerData`, `Corrupt`, `Erased`, `MigrationFailed`, `OtherMode`). | Retry later. |
 
 ### A teleport
 

@@ -3129,8 +3129,9 @@ service; "layer" a test layer of requirements section 8.
 
 ### 27.1 Work for version 8
 
-None of it is built. The numbers go on from the table above, and each item can be a mission of
-its own; the order follows what depends on what (36 and 37 need 35, 38 needs 37).
+Item 28 is built (the view, `src/core/view`); the others are not. The numbers go on from the
+table above, and each item can be a mission of its own; the order follows what depends on what
+(36 and 37 need 35, 38 needs 37).
 
 | # | Work | Requirement | Design | Proved by |
 |---|---|---|---|---|
@@ -3176,8 +3177,8 @@ credits table of [`requirements.md`](requirements.md#credits) has the links and 
 
 ## 29. Version 8: what games need
 
-Version 8 of the requirements adds what games do and no risk had asked for. Nothing of this
-section is built; its work is in [27.1](#271-work-for-version-8). Each part says what is added to
+Version 8 of the requirements adds what games do and no risk had asked for. Of this section,
+only 29.1 is built; its work is in [27.1](#271-work-for-version-8). Each part says what is added to
 the record, to the protocol and to the API, what happens to the records that exist, and what the
 bench and the real suite gain.
 
@@ -3234,6 +3235,49 @@ that only viewed it; every view equals a state the key held at most
 `RENEW_PERIOD_SECONDS + CACHE_WINDOW_SECONDS + VIEW_CACHE_SECONDS` before; no load ends later
 than in the same seed without views. **Real suite**: one role of the core suite views a record
 another task holds, and reads `held = true` and the value of the last `Saved`.
+
+**As built** (item 28, `src/core/view`). `createViews` makes `viewAsync`; `readView` is the
+`viewRecord` above, `decodeView` its pure part, `viewRefusal` the budget, `viewHeld` the record held
+here. Where it differs from the text above, and why:
+
+- **The read is `getFresh`** (`GetAsync` with `UseCache = false`), the one read port the core
+  has, and not a read the cache may answer. It costs the same request; it only makes the view
+  fresher, so the bound above still holds. The fake models that such a read refills the cache of
+  the server as any read does (6.5): a load that follows on the same server confirms on a fresh
+  read before it ends anything, as every load does.
+- **Names.** The constants are `ViewFormat.SECONDS`, `ENTRIES`, `READS_PER_MINUTE` and
+  `BUDGET_FLOOR`; the first three are the defaults of the options `viewSeconds`, `viewEntries` and
+  `viewReadsPerMinute` of the instance (requirements, Control). The cache is the state of the
+  closure of `createViews`, not a field of the context, and the oldest read leaves first.
+- **What a view answers.** A read that raised or timed out answers the new reason `ReadFailed`
+  and is not kept; a throttle code on it also pauses the views of the instance, 5 s for a code of
+  the server and 20 s for one of the experience, as the writes that can wait (23.4). A refusal of
+  the record (`NewerData`, `Corrupt`, `Erased`, `MigrationFailed`, `OtherMode`, `Yielded`) is an
+  answer of the key and is kept like a view. A view during the shutdown answers `Closing`. The
+  floor is checked as the server budget of the writes is: a view leaves only when at least
+  `BUDGET_FLOOR` requests stay after it.
+- **A record held here** is answered from memory; a slice whose freeze a live game turned off is
+  copied and frozen first, so the view never shares a value the session may change in place.
+- **Not built.** `times` (29.5): the owner made the times of A20 a module for later. The options
+  of 29.6, which do not exist yet.
+- **The third invariant of the bench** is not a second run of the seed without views: views draw
+  on the random sources of the fake (the latency of each call), so the two runs would not be the
+  same run. It is what makes a load late instead: on a server whose library views, no `GetAsync`
+  request waits in the queue of the server's budget (the fake records each wait), so no read of a
+  load waits behind a view. The first invariant is judged on the records nobody loads (290 of the
+  scenario's keys): a played record is written by its holders and by the modules of the others,
+  which P1 judges.
+- **Proofs.** Specs `src/core/view/createViews.spec.luau` and `decodeView.spec.luau` (14 tests,
+  each rule failing when its code is taken out, eleven such mutations); `checkViews.spec.luau`
+  for the checker; the case `view.read` of the completion suite under both solvers. Scenario
+  `viewWhileHeld`, 40 seeds, `--jobs 4` (2026-12-01): no A17 breach on `playerdata` (967 loads,
+  none failed; the only breach is T6, a record left prepared for a transaction at rest, seeds 1
+  16 29, as in the other scenarios of the core) nor on `playerdata-unlocked`; in seed 1, 240
+  views of 3,281 were refused `Limited` at the floor and no read waited in a queue. With the floor
+  taken out, reads of the viewing server wait 7 s in its queue and the scenario fails; with `held`
+  forced false, or views kept for ever, it fails on the state shown; with a view that writes, on
+  the write. Role `view` of the core suite: passes on simulated servers, and fails with `held`
+  forced false or with nothing kept; not run on real servers yet.
 
 ### 29.2 Studio without API access (A18)
 

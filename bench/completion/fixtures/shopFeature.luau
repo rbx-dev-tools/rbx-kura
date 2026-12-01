@@ -104,6 +104,13 @@ return function(services: PlayerData.Services, userId: number)
     if home ~= nil then
         local _spawn = home.--[[@home.read]]spawn
     end
+    local viewed = playerData.viewAsync(userId)
+    if viewed.ok then
+        local seen = viewed.value.read(coinsSlice)
+        if seen ~= nil then
+            local _seen = seen.--[[@view.read]]balance
+        end
+    end
     local paid = playerData.apply(userId, spend, 10)
     local _ok = paid.--[[@result]]ok
     if paid.ok then

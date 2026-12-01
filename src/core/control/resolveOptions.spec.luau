@@ -43,6 +43,9 @@ return function(spec: SpecTypes.Spec)
             doubleRun = true,
             replayCheck = true,
             detectYields = false,
+            viewSeconds = 10,
+            viewEntries = 50,
+            viewReadsPerMinute = 20,
         }, nil, "live")
         expect.equal(settings, {
             mode = "unlocked",
@@ -58,6 +61,9 @@ return function(spec: SpecTypes.Spec)
             replayCheck = true,
             detectYields = false,
             validateEveryWrite = false,
+            viewSeconds = 10,
+            viewEntries = 50,
+            viewReadsPerMinute = 20,
         })
         local slice = resolve({ maxBytes = 1000 }, { maxBytes = 50 }, "live")
         expect.equal(slice.maxBytes, 50, "the slice's own limit")

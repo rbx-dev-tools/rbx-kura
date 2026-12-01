@@ -80,6 +80,9 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`doubleRun`](#doublerun) | instance, slice | off | forced |
 | [`replayCheck`](#replaycheck) | instance, slice | off | forced |
 | [`validateEveryWrite`](#validateeverywrite) | instance, slice | off | forced |
+| [`viewSeconds`](#viewseconds) | instance | 30 | as set |
+| [`viewEntries`](#viewentries) | instance | 200 | as set |
+| [`viewReadsPerMinute`](#viewreadsperminute) | instance | 60 | as set |
 
 ### `mode`
 
@@ -148,6 +151,18 @@ At each save, runs again what was applied since the last one, on the value saved
 ### `validateEveryWrite`
 
 Checks each new value of a slice whole on its stored form, with its depth and the path of what is wrong, instead of on its new tables only. A codec that writes a form a data store refuses is then found at the edit that caused it. The load and the save validate the stored form whatever this says. **Turn it on** in production while a new codec is young.
+
+### `viewSeconds`
+
+How long a view (`viewAsync`) is answered from the memory of this server, for every caller, before the next call reads the key again. **Raise it** for a page that many players open on one record, such as a leaderboard of profile cards; a view may be that much older than the record.
+
+### `viewEntries`
+
+How many records the views of this server keep at most; past it, the record read longest ago leaves first.
+
+### `viewReadsPerMinute`
+
+How many reads the views of this server send in a minute at most. A view past it is refused with `Limited`. Views are refused too, whatever this says, when the server's read budget is down to what its loads need: a view never delays a load.
 
 ## The renewal period
 

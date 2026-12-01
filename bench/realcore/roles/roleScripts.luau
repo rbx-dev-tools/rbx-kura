@@ -18,12 +18,15 @@ local requestHolder = require("./requestHolder")
 local requestTaker = require("./requestTaker")
 local taskEndHolder = require("./taskEndHolder")
 local taskEndWatcher = require("./taskEndWatcher")
+local viewHolder = require("./viewHolder")
+local viewWatcher = require("./viewWatcher")
 
 local roleScripts: { [string]: { CoreRunTypes.RoleScript } } = {
     A = {
         { scenario = "handoff", needs = 20, run = handoffHolder },
         { scenario = "releaseRequest", needs = 45, run = requestHolder },
         { scenario = "erroredSave", needs = 25, run = erroredHolder },
+        { scenario = "view", needs = 20, run = viewHolder },
         { scenario = "leaseUnconfirmed", needs = 30, run = leaseHolder },
         { scenario = "crashTakeover", needs = 100, run = crashHolder },
         { scenario = CoreRunFormat.RENEWALS, needs = 60, run = renewalsHolder },
@@ -33,6 +36,7 @@ local roleScripts: { [string]: { CoreRunTypes.RoleScript } } = {
         { scenario = "handoff", needs = 26, run = handoffTaker },
         { scenario = "releaseRequest", needs = 48, run = requestTaker },
         { scenario = "erroredSave", needs = 28, run = erroredTaker },
+        { scenario = "view", needs = 20, run = viewWatcher },
         { scenario = "crashTakeover", needs = 100, run = crashTaker },
         { scenario = CoreRunFormat.RENEWALS, needs = 60, run = renewalsHolder },
         { scenario = CoreRunFormat.TASK_END, needs = 50, run = taskEndWatcher },

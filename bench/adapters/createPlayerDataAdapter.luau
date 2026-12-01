@@ -101,6 +101,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             mode = mode,
             freezeValues = freezeValues,
             budgetReserve = options.budgetReserve,
+            viewReadsPerMinute = options.viewReadsPerMinute,
         })
         local gameSlice = declareCoreSlice(playerData, options.build)
         return services, playerData, gameSlice, declareCoreOperations(gameSlice)
@@ -369,8 +370,19 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             return answer
         end
 
+        -- A view is `viewAsync`, the game's slice read from it.
+        local function view(userId: number): AdapterTypes.ViewAnswer
+            local viewed = playerData.viewAsync(userId)
+            if not viewed.ok then
+                return { reason = viewed.reason, exists = false, held = false, data = nil }
+            end
+            local seen = viewed.value
+            return { reason = nil, exists = seen.exists, held = seen.held, data = seen.read(gameSlice) }
+        end
+
         return {
             load = load,
+            view = view,
             processReceipt = processReceipt,
             send = if modules then modules.send else nil,
             transact = if modules then modules.transact else nil,
@@ -381,7 +393,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
     return {
         name = `rbx-playerdata core ({mode} mode)`,
         capabilities = if unlocked
-            then { schema = true }
+            then { schema = true, view = true }
             else {
                 schema = true,
                 transfers = true,
@@ -390,6 +402,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 transactions = true,
                 drops = true,
                 sweep = true,
+                view = true,
             },
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,

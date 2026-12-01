@@ -245,6 +245,11 @@ export type Config = {
     -- data store refuses is found at the edit that caused it. Off by default; forced; a slice may
     -- set its own.
     validateEveryWrite: boolean?,
+    -- The views of this server (A17): how long one is answered from memory (30 seconds), how
+    -- many records are kept (200), and how many reads they send in a minute at most (60).
+    viewSeconds: number?,
+    viewEntries: number?,
+    viewReadsPerMinute: number?,
 }
 
 export type PlayerDataSignals = {
@@ -260,6 +265,18 @@ export type PlayerDataSignals = {
     -- "Saved", "Requested" (another server asked for the record), "NotOwned" or "Unknown".
     released: Signal<Id, string>,
     applied: Signal<Applied>,
+}
+
+-- A record read with no session (requirement A17, design 29.1): a copy, frozen, that grants
+-- nothing. No update, no operation and no move of value may rest on it: it may be stale.
+export type View = {
+    -- False when the key holds nothing: `read` then answers nil, never a default.
+    exists: boolean,
+    -- Another server holds the record: what it last saved, at most a renewal period behind its
+    -- memory. What waits in its inbox, its orders or a prepared transaction is not applied.
+    held: boolean,
+    -- The value of a slice this instance declares, decoded and migrated as a load would, frozen.
+    read: <T>(slice: Slice<T>) -> T?,
 }
 
 export type PlayerData = {
@@ -283,6 +300,12 @@ export type PlayerData = {
     saveAsync: (id: Id) -> SaveOutcome,
     loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> Result<Session>,
     releaseAsync: (session: Session) -> SaveOutcome,
+    -- Reads a record without taking it (A17): one read of the key, never a write, kept
+    -- `viewSeconds` for every caller of this server. Yields, unless this server holds the record,
+    -- which is answered from memory, or the view is kept. `Limited` when the read budget is low:
+    -- a view never delays a load. A load's refusals (`NewerData`, `Corrupt`, `Erased`, ...) and
+    -- `ReadFailed`, which is not kept.
+    viewAsync: (id: Id) -> Result<View>,
     -- Sends a player to another place or server (requirement E9). Yields. `send` is the game's
     -- call to `TeleportService`, made only once the record is saved and released, so the
     -- destination finds it free; nothing of value goes in `TeleportData`. When the teleport does
