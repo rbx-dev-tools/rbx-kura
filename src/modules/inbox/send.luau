@@ -29,7 +29,7 @@ local sourceOf = require("./sourceOf")
 local function refused(
     state: InboxTypes.State,
     id: string,
-    reason: string,
+    reason: PlayerDataTypes.Reason,
     detail: unknown?
 ): PlayerDataTypes.Pending<nil>
     return refusedPending(id, state.raise, reason, detail)
@@ -58,7 +58,7 @@ local function send(
     elseif not host.exitsOpen(session) then
         return refused(state, label, "Frozen")
     end
-    local closed = host.allow(session, transfer.channel)
+    local closed: PlayerDataTypes.Reason? = host.allow(session, transfer.channel)
     if closed ~= nil then
         return refused(state, label, closed)
     end
@@ -86,7 +86,7 @@ local function send(
         carried = deepCopy(args)
     end
 
-    local debit = host.apply(session, transfer.debit, carried, to)
+    local debit = host.apply(session, transfer.debit, carried, to, "debit")
     if not debit.ok then
         return refused(state, label, debit.reason or "Refused", debit.detail)
     end
@@ -112,6 +112,7 @@ local function send(
     outbox[key] = entry
     host.setZone(session, InboxFormat.ZONE_SENT, sent)
     host.setZone(session, InboxFormat.ZONE_OUTBOX, outbox)
+    host.log("transfer", session, { outcome = "Sent", operation = transfer.name, counterpart = to })
 
     local control = createPending(`{from}>{key}`, state.raise)
     local source = sourceOf(state, session)

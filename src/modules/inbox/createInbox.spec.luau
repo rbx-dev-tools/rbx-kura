@@ -163,7 +163,7 @@ return function(spec: SpecTypes.Spec)
             -- The target's slice is busy, as under a transaction: its credits wait.
             local apply = a.core.host.apply
             local busy = true
-            a.core.host.apply = function(session, operation, args, counterpart): PlayerDataTypes.Moved
+            a.core.host.apply = function(session, operation, args, counterpart, origin): PlayerDataTypes.Moved
                 if busy and session.record == "player/u1002" then
                     return {
                         ok = false,
@@ -175,7 +175,7 @@ return function(spec: SpecTypes.Spec)
                         balances = {},
                     }
                 end
-                return apply(session, operation, args, counterpart)
+                return apply(session, operation, args, counterpart, origin)
             end
             stage.letter(a, 1001, 1002)
             stage.gift(a, 1001, 1002, 30)

@@ -16,7 +16,7 @@ return function(spec: SpecTypes.Spec)
         a.playerData.host.register({
             name = "spec-switches",
             zones = {},
-            allow = function(_: PlayerDataTypes.Session, channel: string): string?
+            allow = function(_: PlayerDataTypes.Session, channel: string): PlayerDataTypes.Reason?
                 return if channel == "shop" and not open then "Closed" else nil
             end,
         })

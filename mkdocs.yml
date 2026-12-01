@@ -117,6 +117,7 @@ nav:
       - Freeze of value: concepts/freeze.md
       - Named operations: concepts/operations.md
       - Modules as plug-ins: concepts/modules.md
+      - Writing a small module: concepts/writing-a-module.md
   - Guarantees:
       - What is promised: guarantees.md
       - Compared with ProfileStore: comparison.md

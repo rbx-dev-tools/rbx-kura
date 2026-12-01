@@ -1,5 +1,6 @@
 -- rbx-playerdata: the public table, re-exports only. A game builds one instance with
 -- `createPlayerData(services, config)` and declares its slices and operations on it.
+-- What its specs use is the entry `testing/` (`init.luau` there), which this file does not load.
 local NamingTypes = require("@self/core/naming/NamingTypes")
 local PlayerDataTypes = require("@self/PlayerDataTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
@@ -14,6 +15,8 @@ export type Config = PlayerDataTypes.Config
 export type Id = PlayerDataTypes.Id
 export type Cleanup = PlayerDataTypes.Cleanup
 export type Result<R> = PlayerDataTypes.Result<R>
+export type Reason = PlayerDataTypes.Reason
+export type Failure = PlayerDataTypes.Failure
 export type SaveOutcome = PlayerDataTypes.SaveOutcome
 export type Slice<T> = PlayerDataTypes.Slice<T>
 export type SliceDefinition<T> = PlayerDataTypes.SliceDefinition<T>
@@ -24,6 +27,8 @@ export type Codec<T> = PlayerDataTypes.Codec<T>
 export type Step = PlayerDataTypes.Step
 export type Session = PlayerDataTypes.Session
 export type Applied = PlayerDataTypes.Applied
+export type Request = PlayerDataTypes.Request
+export type AllowHook = PlayerDataTypes.AllowHook
 export type Pending<R> = PlayerDataTypes.Pending<R>
 -- What a module is built on (design 11.1).
 export type Plugin = PlayerDataTypes.Plugin

@@ -56,7 +56,7 @@ local function createCore(
                 balances = {},
             }
         end
-        return host.apply(session, operation, args, nil)
+        return host.apply(session, operation, args, nil, "game")
     end
 
     local core: TransferTypes.Core = {

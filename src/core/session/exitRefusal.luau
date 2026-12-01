@@ -5,10 +5,16 @@
 --
 -- Computed at the call, like the lease. A plug-in that throws here closes the exits: the doubt
 -- goes to the safe side, and the error to the report.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
+local askHook = require("./askHook")
 local exitsOpen = require("./exitsOpen")
 
-local function exitRefusal(context: SessionTypes.Context, session: SessionTypes.Session, slice: string?): string?
+local function exitRefusal(
+    context: SessionTypes.Context,
+    session: SessionTypes.Session,
+    slice: string?
+): PlayerDataTypes.Reason?
     if context.closing then
         return "Closing"
     elseif not exitsOpen(context, session) then
@@ -17,12 +23,17 @@ local function exitRefusal(context: SessionTypes.Context, session: SessionTypes.
     for _, plugin in context.plugins do
         local blocked = plugin.exitBlocked
         if blocked ~= nil then
-            local ok, reason = pcall(blocked, session.handle, slice)
-            if not ok then
-                context.raise(`exitBlocked of the plug-in "{plugin.name}": {tostring(reason)}`)
+            local answer = askHook(
+                context.raise,
+                `exitBlocked of the plug-in "{plugin.name}"`,
+                function(): PlayerDataTypes.Reason?
+                    return blocked(session.handle, slice)
+                end
+            )
+            if answer.raised then
                 return "Frozen"
-            elseif type(reason) == "string" then
-                return reason
+            elseif answer.reason ~= nil then
+                return answer.reason
             end
         end
     end

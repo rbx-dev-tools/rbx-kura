@@ -18,14 +18,11 @@ local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
 local createRecord = require("../record/createRecord")
 local readRecord = require("../record/readRecord")
+local refuseAcquire = require("./refuseAcquire")
 
 type Input = SessionTypes.AcquireInput
 
 type Seen = SessionTypes.AcquireSeen
-
-local function refused(reason: string, detail: string?): Seen
-    return { outcome = "Refused", reason = reason, detail = detail, adopted = false, epoch = 0 }
-end
 
 -- The record with another owner zone, release request and stamp; every other field as it was.
 local function with(
@@ -54,21 +51,21 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
         local created = createRecord(input.sessionId, input.written)
         local fresh = input.prepare(created)
         if not fresh.ok then
-            return nil, refused(fresh.reason or "Corrupt", fresh.detail)
+            return nil, refuseAcquire(fresh.reason or "Corrupt", fresh.detail)
         end
         return created, { outcome = "Acquired", adopted = false, epoch = 1, prepared = fresh, zones = created.zones }
     end
-    local record, problem = readRecord(value)
+    local record, problem: RecordTypes.Problem? = readRecord(value)
     if record == nil then
-        return nil, refused(problem or "Corrupt", "the stored value is not a record of a known format")
+        return nil, refuseAcquire(problem or "Corrupt", "the stored value is not a record of a known format")
     end
     local meta = record.meta
     if meta.erased ~= nil then
-        return nil, refused("Erased", nil)
+        return nil, refuseAcquire("Erased", nil)
     end
     local prepared = input.prepare(record)
     if not prepared.ok then
-        return nil, refused(prepared.reason or "Corrupt", prepared.detail)
+        return nil, refuseAcquire(prepared.reason or "Corrupt", prepared.detail)
     end
 
     local owner = meta.owner

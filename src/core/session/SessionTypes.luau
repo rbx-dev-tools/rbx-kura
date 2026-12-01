@@ -1,5 +1,6 @@
 -- Types of the session protocol (design 7): this server's hold on one record, from an acquisition
 -- to a release or a loss, and what the pieces of one instance share.
+local ControlTypes = require("../control/ControlTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
 local OperationTypes = require("../operations/OperationTypes")
@@ -25,8 +26,9 @@ export type Observation = { holder: Holder, since: LibraryTypes.Stamp }
 -- string when it infers the type a lane carries.
 export type Answer = { outcome: SaveOutcome }
 
--- What a lane carries: a save, or the save that releases.
-export type SaveKind = "save" | "release"
+-- What a lane carries: a save the game or a module asked for, the periodic save that renews the
+-- lease (the same write, told apart in the log, X7), or the save that releases.
+export type SaveKind = "save" | "renew" | "release"
 
 -- When the next periodic save or retry is due: `after` seconds from `from`.
 export type Due = { from: LibraryTypes.Stamp, after: number }
@@ -47,6 +49,10 @@ export type Session = {
     state: State,
     -- Every declared slice by its key, as the game reads it.
     data: { [string]: unknown },
+    -- Each slice this session changed, by key, with the last revision sent when it changed: the
+    -- `unlocked` mode writes these and no other (C3), until a save sent after the change is
+    -- confirmed. Migrations the load ran count as changes before the first save.
+    changed: { [string]: number },
     -- Migrations the load ran, which the saves list in the record.
     migrations: { string },
     -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the
@@ -119,12 +125,23 @@ export type Context = {
     -- Set by the shutdown and never cleared: loads and value exits are refused (E4).
     closing: boolean,
     closeStart: LibraryTypes.Stamp?,
+    -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).
+    mode: ControlTypes.Mode,
+    environment: ControlTypes.Environment,
+    settings: ControlTypes.Settings,
+    -- Whether the `debug` events of the protocol are emitted (X7): the option, then switched live.
+    debug: boolean,
+    transforms: Transforms,
     freshReadBeforeWrite: boolean,
     freezeValues: boolean,
     strictUpdates: boolean,
     collectors: { [string]: { Collector } },
     listeners: { [string]: { Listener } },
     binders: { Binder },
+    -- The game's `allow` hooks, in the order they were added (A14).
+    allowHooks: { PlayerDataTypes.AllowHook },
+    -- The origin `host.within` gives the operations of a thread while it runs (A14), by thread.
+    origins: { [thread]: PlayerDataTypes.Origin },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
 }
@@ -145,7 +162,7 @@ export type AcquireInput = {
 export type AcquireSeen = {
     outcome: "Acquired" | "Waiting" | "Refused",
     -- Why, when refused.
-    reason: string?,
+    reason: PlayerDataTypes.Reason?,
     detail: string?,
     -- An earlier attempt had landed: the session starts with no lease (design 7.3).
     adopted: boolean,
@@ -163,9 +180,15 @@ export type SaveInput = {
     -- One more than the last revision sent.
     revision: number,
     -- The declared slices, encoded, by key.
+    -- The slices this session changed that no confirmed save carries yet: the only ones the
+    -- `unlocked` mode writes. The session mode writes every declared slice.
     slices: { [string]: unknown },
+    changed: { [string]: boolean },
     -- Migrations the load ran, to list in the record.
     migrations: { string },
+    -- Whether a migration a stored record lists is unknown to this build: a newer build wrote it.
+    -- The unlocked mode, which has no owner to keep an older build out, writes nothing then (S3).
+    isUnknownMigration: (listed: string) -> boolean,
     -- Whether this save releases the record: saving and releasing are one write (P4).
     release: boolean,
     -- The revisions of the releases this session sent, this one included.
@@ -194,6 +217,16 @@ export type SaveSeen = {
     -- The zones the key held, by name. None when the value was not a record.
     zones: { [string]: unknown },
 }
+
+-- Write 1 and write 2 of the mode of an instance (`modeTransforms`): pure functions of the stored
+-- value, run by the service as many times as it needs.
+export type Transforms = {
+    acquire: (input: AcquireInput, value: unknown) -> (RecordTypes.Record?, AcquireSeen),
+    save: (input: SaveInput, value: unknown) -> (RecordTypes.Record?, SaveSeen),
+}
+
+-- What one hook answered (`askHook`): the reason it gave, and whether it raised instead.
+export type HookAnswer = { reason: PlayerDataTypes.Reason?, raised: boolean }
 
 -- Why a session releases its record: the game asked (`Saved`), or another server did.
 export type ReleaseReason = "Saved" | "Requested"

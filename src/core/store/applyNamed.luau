@@ -9,8 +9,9 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local applySteps = require("./applySteps")
+local safeRun = require("../../libraries/safeRun")
 
-local function refused(reason: string, detail: unknown?): PlayerDataTypes.Moved
+local function refused(reason: PlayerDataTypes.Reason, detail: unknown?): PlayerDataTypes.Moved
     return {
         ok = false,
         reason = reason,
@@ -28,7 +29,8 @@ local function applyNamed(
     session: SessionTypes.Session,
     operation: string,
     args: unknown,
-    counterpart: string?
+    counterpart: string?,
+    origin: PlayerDataTypes.Origin
 ): PlayerDataTypes.Moved
     if context.operations[operation] == nil then
         return refused("UnknownOperation")
@@ -37,12 +39,12 @@ local function applyNamed(
     local outcome: StoreTypes.Outcome? = nil
     local results: { unknown } = {}
     local events: { PlayerDataTypes.Applied } = {}
-    local ran, problem = pcall(function()
-        outcome, results, events = applySteps(context, session, { step }, counterpart)
+    local failure = safeRun(function()
+        outcome, results, events = applySteps(context, session, { step }, counterpart, origin)
     end)
     local event = events[1]
-    if not ran or outcome == nil then
-        return refused("Raised", tostring(problem))
+    if failure ~= nil or outcome == nil then
+        return refused("Raised", failure)
     elseif not outcome.ok or event == nil then
         return refused(outcome.reason or "Refused", outcome.detail)
     end

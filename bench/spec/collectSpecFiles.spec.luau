@@ -4,7 +4,7 @@ local SpecFormat = require("./SpecFormat")
 local SpecTypes = require("./SpecTypes")
 local collectSpecFiles = require("./collectSpecFiles")
 local fs = require("@lune/fs")
-local traceProblem = require("../../src/libraries/traceProblem")
+local safeRun = require("../../src/libraries/safeRun")
 
 -- A tree of its own, in the bench's output folder, removed after.
 local ROOT = "bench-out/spec-collect"
@@ -40,13 +40,10 @@ return function(spec: SpecTypes.Spec)
         fs.writeFile(`{ROOT}/module/fixtures/inner.spec.luau`, "")
         fs.writeFile(`{ROOT}/module/outer.spec.luau`, "")
         local collected: { string } = {}
-        local problem: string? = nil
-        local ok = xpcall(collectSpecFiles, function(raised: unknown)
-            problem = traceProblem(raised)
-        end, ROOT, collected)
+        local failure = safeRun(collectSpecFiles, ROOT, collected)
         fs.removeDir(ROOT)
-        if not ok then
-            error(problem, 0)
+        if failure ~= nil then
+            error(failure.traceback, 0)
         end
         expect.equal(collected, { `{ROOT}/module/fixtures/inner.spec.luau`, `{ROOT}/module/outer.spec.luau` })
     end)

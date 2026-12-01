@@ -7,6 +7,8 @@ local RecordTypes = require("../record/RecordTypes")
 -- erased.
 export type Definition = {
     key: string,
+    -- Where the game declared it, "source:line" (A15).
+    site: string?,
     default: unknown,
     studio: unknown?,
     validate: ((value: unknown) -> boolean)?,
@@ -21,6 +23,7 @@ export type Definition = {
 -- A declared slice, every optional part resolved.
 export type Entry = {
     key: string,
+    site: string?,
     default: unknown,
     studio: unknown?,
     validate: (value: unknown) -> boolean,
@@ -47,6 +50,9 @@ export type Registry = {
 -- Why a load refuses a record it read: written by a newer format, a migration that threw, or a
 -- value that is not what the slice declares: the problems of a record, and one of the slices.
 export type LoadRefusal = RecordTypes.Problem | "MigrationFailed"
+
+-- Why a new value of a slice is not kept (`checkSlice`).
+export type CheckRefusal = "Invalid" | "TooLarge"
 
 -- What `prepareLoad` makes of a record: the data a session will hold, or a refusal.
 export type Prepared = {

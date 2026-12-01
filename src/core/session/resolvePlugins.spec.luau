@@ -33,7 +33,7 @@ return function(spec: SpecTypes.Spec)
             heldAtLoad = host.isHeld(session)
             readable = second.playerData.read(USER, second.coins) ~= nil
             -- A module may credit a record while it loads.
-            return host.apply(session, "Coins.earn", 5, "player/u2345678901").ok
+            return host.apply(session, "Coins.earn", 5, "player/u2345678901", "credit").ok
         end)
         expect.truthy(second.playerData.loadAsync(USER).ok)
         expect.equal(seenAtLoad, { kept = 7 })

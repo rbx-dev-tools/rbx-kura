@@ -1,4 +1,4 @@
--- The core of this repository (`src/`), session mode, behind the adapter interface. It adds no
+-- The core of this repository (`src/`), in the mode given, behind the adapter interface. It adds no
 -- behaviour: every member is one call of the public API (design 12).
 --
 -- The game reads through `read` and acts through the named operations of `gameOperations`, each
@@ -22,6 +22,7 @@
 -- still four changes by hand; the audit, the tools, the limits, and the data version of the build
 -- in the naming context.
 local AdapterTypes = require("./AdapterTypes")
+local ControlTypes = require("../../src/core/control/ControlTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local GameTypes = require("../game/GameTypes")
 local NamingFormat = require("../../src/core/naming/NamingFormat")
@@ -53,11 +54,19 @@ type Held = {
     -- The value the last save took, and the values of the saves whose outcome is unknown.
     collected: GameTypes.GameData?,
     unresolved: { [number]: GameTypes.GameData },
+    -- The unlocked mode writes the slice only with a save that carries a change of it (C3): the
+    -- changes made, those the last collected snapshot holds, and those a reported save carried.
+    changes: number,
+    collectedChanges: number,
+    savedChanges: number,
 }
 
--- `freezeValues` is the option of the core: nil keeps its default, which freezes every value
--- handed out; false turns it off (docs/values.md compares the two).
-local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Adapter
+-- `mode` is the rules of the records (C3). `freezeValues` is the option of the core: nil keeps its
+-- default, which freezes every value handed out; false turns it off (docs/values.md compares the
+-- two). The bench marks its servers as the test world, which forces the freeze (C4): with false,
+-- the servers are left unmarked so the option is taken as set, as on a live server.
+local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: boolean?): AdapterTypes.Adapter
+    local unlocked = mode == "unlocked"
     local naming: NamingTypes.Context = {
         game = CoreAdapterFormat.GAME,
         environment = "test",
@@ -66,10 +75,15 @@ local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Ada
     local store = buildName(naming, NamingFormat.PLAYER_KIND, nil, false).store
 
     local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
-        local playerData = createPlayerData(createBenchServices(server), {
+        local services = createBenchServices(server)
+        if freezeValues == false then
+            services.server.testWorld = nil
+        end
+        local playerData = createPlayerData(services, {
             game = CoreAdapterFormat.GAME,
             dataVersion = CoreAdapterFormat.DATA_VERSION,
             environment = "test",
+            mode = mode,
             freezeValues = freezeValues,
         })
         local gameSlice = declareCoreSlice(playerData, options.build)
@@ -78,17 +92,23 @@ local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Ada
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The receipts module of the library (design 11.2). The grant of a purchase is the named
         -- operation the game passes with the receipt being processed.
-        local receipts = createReceipts(playerData)
+        -- An unlocked instance holds no value, and refuses the modules that move it (C3): no
+        -- receipts and no transfers there.
+        local receipts = if unlocked then nil else createReceipts(playerData)
         local grants: { [string]: () -> boolean } = {}
-        receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
-            local grant = grants[receipt.PurchaseId]
-            return grant ~= nil and grant()
-        end)
+        if receipts ~= nil then
+            receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
+                local grant = grants[receipt.PurchaseId]
+                return grant ~= nil and grant()
+            end)
+        end
         -- The transfers module of the library (design 11.3): gifts and chest deposits.
-        local send = createCoreSend(playerData, operations, function(session: AdapterTypes.Session): number?
-            local held = bySession[session]
-            return if held ~= nil and current[held.userId] == held then held.userId else nil
-        end)
+        local send = if unlocked
+            then nil
+            else createCoreSend(playerData, operations, function(session: AdapterTypes.Session): number?
+                local held = bySession[session]
+                return if held ~= nil and current[held.userId] == held then held.userId else nil
+            end)
 
         local function heldOf(id: PlayerDataTypes.Id): Held?
             return if type(id) == "number" then current[id] else nil
@@ -99,9 +119,27 @@ local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Ada
             local held = heldOf(id)
             if held ~= nil then
                 held.collected = data
+                held.collectedChanges = held.changes
             end
             return nil
         end)
+        playerData.changed(gameSlice, function(id: PlayerDataTypes.Id)
+            local held = heldOf(id)
+            if held ~= nil then
+                held.changes += 1
+            end
+        end)
+        -- What a save stored: the snapshot, or, in the unlocked mode, nothing of the slice when no
+        -- change of it was left to carry, since that mode then keeps the key's value (C3).
+        local function claimed(held: Held, snapshot: GameTypes.GameData?): GameTypes.GameData?
+            if not unlocked then
+                return snapshot
+            elseif held.collectedChanges > held.savedChanges then
+                held.savedChanges = held.collectedChanges
+                return snapshot
+            end
+            return nil
+        end
         playerData.signals.saved.connect(function(id, outcome, revision)
             local held = heldOf(id)
             if held == nil then
@@ -111,7 +149,7 @@ local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Ada
             if outcome == "Unknown" and snapshot ~= nil then
                 held.unresolved[revision] = snapshot
             end
-            held.hooks.onSave(outcome, if outcome == "Saved" then snapshot else nil, tostring(revision))
+            held.hooks.onSave(outcome, if outcome == "Saved" then claimed(held, snapshot) else nil, tostring(revision))
         end)
         playerData.signals.saveResolved.connect(function(id, revision, outcome)
             local held = heldOf(id)
@@ -121,7 +159,7 @@ local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Ada
             local snapshot = held.unresolved[revision]
             held.unresolved[revision] = nil
             if outcome == "Saved" and snapshot ~= nil then
-                held.hooks.onSave("Saved", snapshot, tostring(revision))
+                held.hooks.onSave("Saved", claimed(held, snapshot), tostring(revision))
             end
         end)
 
@@ -160,6 +198,9 @@ local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Ada
                 ended = false,
                 collected = nil,
                 unresolved = {},
+                changes = 0,
+                collectedChanges = 0,
+                savedChanges = 0,
             }
             current[userId] = held
 
@@ -182,7 +223,9 @@ local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Ada
                     return applied.ok
                 end,
                 isActive = function(): boolean
-                    return not held.ended and playerData.exitsOpen(userId)
+                    -- Unlocked data has no value to freeze: the player plays on, and the exits the
+                    -- core keeps closed only matter to value, which the mode does not promise.
+                    return not held.ended and (unlocked or playerData.exitsOpen(userId))
                 end,
                 save = function(): AdapterTypes.SaveResult
                     if held.ended then
@@ -205,7 +248,7 @@ local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Ada
             args: GameTypes.OperationArgs
         ): GameTypes.ReceiptAnswer
             local held = bySession[session]
-            if held == nil or held.ended or current[held.userId] ~= held then
+            if receipts == nil or held == nil or held.ended or current[held.userId] ~= held then
                 return "NotProcessedYet"
             end
             -- The module calls the grant at once, inside `process`, or not at all.
@@ -223,8 +266,10 @@ local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Ada
     end
 
     return {
-        name = "rbx-playerdata core (session mode)",
-        capabilities = { schema = true, transfers = true },
+        name = `rbx-playerdata core ({mode} mode)`,
+        capabilities = if unlocked then { schema = true } else { schema = true, transfers = true },
+        -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
+        states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
         store = store,
         keyOf = function(userId: number): string
             return nameRecord(naming, userId, false).key
@@ -233,7 +278,7 @@ local function createPlayerDataAdapter(freezeValues: boolean?): AdapterTypes.Ada
             local _, _, subject = parseName({ store = store, key = key })
             return if subject ~= nil and subject.kind == "player" then subject.userId else nil
         end,
-        locksInKey = true,
+        locksInKey = not unlocked,
         readStored = readCoreStored,
         tamper = tamperCoreRecord,
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },

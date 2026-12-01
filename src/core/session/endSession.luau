@@ -8,7 +8,7 @@
 -- the end second, and find the session no longer held in both.
 local SessionTypes = require("./SessionTypes")
 local announceExits = require("./announceExits")
-local attempt = require("../../libraries/attempt")
+local safeRun = require("../../libraries/safeRun")
 
 local function endSession(
     context: SessionTypes.Context,
@@ -45,18 +45,18 @@ local function endSession(
     local cleanups = session.cleanups
     session.cleanups = {}
     for _, cleanup in cleanups do
-        local problem = attempt(cleanup)
-        if problem ~= nil then
-            context.raise(problem)
+        local failure = safeRun(cleanup)
+        if failure ~= nil then
+            context.raise(failure.traceback)
         end
     end
     if wasAcquired then
         for _, listener in table.clone(context.endListeners) do
-            local problem = attempt(function()
+            local failure = safeRun(function()
                 listener(session.handle)
             end)
-            if problem ~= nil then
-                context.raise(problem)
+            if failure ~= nil then
+                context.raise(failure.traceback)
             end
         end
     end

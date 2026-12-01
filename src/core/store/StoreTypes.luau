@@ -1,12 +1,13 @@
 -- Types of the store: what the synchronous calls answer inside the core, before the public table
 -- gives them their typed shape (`PlayerDataTypes.Result<R>`).
 
+local PlayerDataTypes = require("../../PlayerDataTypes")
+
 -- The answer of a call on a session's memory, with its types erased.
 export type Outcome = {
     ok: boolean,
-    -- Set when not ok: "NotLoaded", "Releasing", "Closing", "Refused", "Frozen", "Invalid",
-    -- "TooLarge", "SeveralRecords".
-    reason: string?,
+    -- Set when not ok.
+    reason: PlayerDataTypes.Reason?,
     detail: unknown?,
     -- Set when ok: the new value of an update, the result of an operation.
     value: unknown,

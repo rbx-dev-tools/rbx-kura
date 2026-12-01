@@ -148,6 +148,9 @@ export type Adapter = {
     store: string,
     keyOf: (userId: number) -> string,
     userOf: (key: string) -> number?,
+    -- The requirements the mode of the library states it keeps (C3), by id: a breach of another one
+    -- is counted apart and fails nothing. Nil for a library that claims every requirement.
+    states: { string }?,
     -- Whether the session lock lives in the key, so `holder` tells the rightful owner. Without it
     -- the checker takes the last server that loaded the profile as its owner.
     locksInKey: boolean,

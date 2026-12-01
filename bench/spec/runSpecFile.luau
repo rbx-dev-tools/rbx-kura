@@ -8,8 +8,8 @@
 -- exit with 0 there, before the summary line.
 local SpecTypes = require("./SpecTypes")
 local createExpect = require("./createExpect")
+local safeRun = require("../../src/libraries/safeRun")
 local task = require("@lune/task")
-local traceProblem = require("../../src/libraries/traceProblem")
 
 local function runSpecFile(path: string, load: (path: string) -> unknown): SpecTypes.FileRun
     local run: SpecTypes.FileRun = {
@@ -42,8 +42,7 @@ local function runSpecFile(path: string, load: (path: string) -> unknown): SpecT
         end,
     }
     task.spawn(function()
-        local problem: string? = nil
-        local ok = xpcall(function()
+        local failure = safeRun(function()
             local returned = load(path)
             if type(returned) ~= "function" then
                 error(`{path} must return a function taking the spec table, not a {type(returned)}`)
@@ -52,13 +51,11 @@ local function runSpecFile(path: string, load: (path: string) -> unknown): SpecT
             -- contract of a spec file.
             local declare = returned :: (spec: SpecTypes.Spec) -> ()
             declare(spec)
-        end, function(raised: unknown)
-            problem = traceProblem(raised)
         end)
         -- A run the watchdog gave up on keeps the phase it was reported with.
         if run.phase == "running" then
-            run.phase = if ok then "finished" else "raised"
-            run.problem = problem
+            run.phase = if failure == nil then "finished" else "raised"
+            run.problem = if failure then failure.traceback else nil
         end
     end)
     return run

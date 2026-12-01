@@ -11,6 +11,7 @@
 | `createRobloxServices(engine, options?)` | The services over the real engine. The game passes `{ game, task, Instance, warn }`; the library names no Roblox global, so the same code runs in Lune. |
 | `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
+| `testing.checkDeclarations(declare)` | In the entry `testing` (`require(PlayerData.testing)` in a game, `src/testing` in Lune), which the main entry does not load: for a Lune spec of the game, runs its declarations on a test instance and raises on a collision, naming both declarations. |
 
 Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `SaveOutcome`, `Session` and the definitions.
 
@@ -21,8 +22,14 @@ Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>
 | `game` | A short prefix chosen by the game, used in store names. |
 | `dataVersion` | The version of the data. Before release, changing it starts every player from empty data (a reset, stated). |
 | `environment` | `"production"`, `"staging"`, `"test"` or `"studio"`; decided from the context when absent. Studio never touches production. |
-| `freezeValues` | Deep-freeze every value handed out. On in Studio by default. |
-| `strictUpdates` | Refuse a plain update that lowers a total. On in Studio by default. |
+| `mode` | `"session"` (the default: an owner, a lease, value protected) or `"unlocked"`, for data with no value such as settings: no owner and no lease; a save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. Value never leaves (`exitsOpen` is false); a slice with `totals` or `uniques`, the modules that move value and a record of the session mode (`OtherMode`) are refused. |
+| `freezeValues` | Deep-freeze every value handed out. On by default; always on in Studio and tests. |
+| `strictUpdates` | Refuse a plain update that lowers a total, with an error. Off by default; always on in Studio and tests. |
+| `freshReadBeforeWrite` | Read the key without the cache before every write that may commit. Off by default. |
+| `maxBytes` | The size limit of a slice that sets none. A slice may set its own. |
+| `debug` | Log every step of the protocol at the level `debug` through `report.log`. Off by default; `setDebug` switches it live. |
+
+An unknown name, in the configuration or in a declaration, raises with the names that are known, so a typo never keeps a default silently. In Studio and under the test world, an option that turns a development check off is ignored, with one warning.
 
 ## The instance
 
@@ -44,6 +51,8 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**.
 | `changed(slice, listener)` | no | Every change of a slice, with the new and old value and the operation's name. |
 | `beforeSave(slice, collect)` | no | Lets a feature hand over a value when a save takes its snapshot. |
 | `nameOf(id)` | no | The store and key of a record. |
+| `allow(hook)` | no | Asks `hook` before every operation and plain update of the game, and before the debits and restores of the modules (`request.origin`); a reason it returns refuses the call. Never asked about a credit or a purchase grant, which the core applies whatever the hooks say. Returns the function that removes it ([Writing a small module](../concepts/writing-a-module.md)). |
+| `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
 
 ## Results
 
@@ -59,7 +68,9 @@ Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, 
 | `Invalid` | The new value does not pass the slice's validator, or is not storable. |
 | `TooLarge` | The slice would exceed its `maxBytes`. |
 | `SeveralRecords` | `applyAll` was given steps of more than one record. |
-| `Busy`, `Closed`, `Duplicate`, `Limited` | From modules: a slice reserved by a trade, a switch off, a `once` id already applied, a rate limit. |
+| `Raised` | Game code raised (an operation, an edit); `detail` is the error with its traceback. |
+| `Busy`, `Closed`, `Duplicate`, `Limited` | From modules and hooks: a slice reserved by a trade, a switch off, a `once` id already applied, a rate limit. |
+| others | `Reason` is one closed union of every reason of the core and the modules, so a match on `result.reason` can end with `exhaustiveMatch`. |
 
 ## Save outcomes
 

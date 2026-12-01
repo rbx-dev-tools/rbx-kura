@@ -32,11 +32,11 @@ local publishPlace = require("../bench/cloud/publishPlace")
 local readCredentials = require("../bench/cloud/readCredentials")
 local redact = require("../bench/cloud/redact")
 local runTask = require("../bench/cloud/runTask")
+local safeRun = require("../src/libraries/safeRun")
 local serde = require("@lune/serde")
 local simulateCoreTasks = require("../bench/cloud/simulateCoreTasks")
 local stdio = require("@lune/stdio")
 local task = require("@lune/task")
-local traceProblem = require("../src/libraries/traceProblem")
 
 local env: { [string]: string? } = {}
 for _, name in { CloudFormat.ENV_KEY, CloudFormat.ENV_UNIVERSE, CloudFormat.ENV_PLACE } do
@@ -175,8 +175,7 @@ local ok, problem = pcall(function()
         task.spawn(function()
             -- Counted as ended whatever happens: a role that raised would otherwise leave the
             -- loop below waiting for ever, and the stores of the run never deleted.
-            local roleProblem: string? = nil
-            local played = xpcall(function()
+            local roleFailure = safeRun(function()
                 local announced = false
                 local script = coreTaskScript(source, { runId = runId, role = role })
                 local run = runTask(transport, credentials, version, script, function(state: string)
@@ -187,11 +186,9 @@ local ok, problem = pcall(function()
                 end)
                 table.insert(tasks, { role = role, state = run.state, error = run.error, seconds = run.seconds })
                 table.move(run.lines, 1, #run.lines, #lines + 1, lines)
-            end, function(raised: unknown)
-                roleProblem = traceProblem(raised)
             end)
-            if not played then
-                table.insert(tasks, { role = role, state = "RAISED", error = roleProblem, seconds = 0 })
+            if roleFailure ~= nil then
+                table.insert(tasks, { role = role, state = "RAISED", error = roleFailure.traceback, seconds = 0 })
             end
             ended += 1
         end)

@@ -36,16 +36,17 @@ local formatHistory = require("../bench/scenarios/formatHistory")
 local formatSweep = require("../bench/sweep/formatSweep")
 local freeMemoryMB = require("../bench/sweep/freeMemoryMB")
 local fs = require("@lune/fs")
+local isStated = require("../bench/scenarios/isStated")
 local luneProgram = require("../bench/sweep/luneProgram")
 local process = require("@lune/process")
 local runScenario = require("../bench/scenarios/runScenario")
 local runSweep = require("../bench/sweep/runSweep")
 local runWorker = require("../bench/sweep/runWorker")
+local safeRun = require("../src/libraries/safeRun")
 local scenarioNamed = require("../bench/scenarios/scenarioNamed")
 local scenarios = require("../bench/scenarios/scenarios")
 local sortedKeys = require("../bench/game/sortedKeys")
 local stdio = require("@lune/stdio")
-local traceProblem = require("../src/libraries/traceProblem")
 
 local OUT = "bench-out"
 -- The options that take no value.
@@ -106,7 +107,8 @@ local function main()
         if positional[2] == nil or seed == nil then
             fail("usage: lune run bench -- replay <scenario> <seed> [--adapter <name>]")
         else
-            local result = runScenario(scenarioOrFail(positional[2]), factory(), seed, runOptions)
+            local adapter = factory()
+            local result = runScenario(scenarioOrFail(positional[2]), adapter, seed, runOptions)
             if not result.applicable then
                 stdio.write(`{result.scenario}: not applicable, {result.adapter.name} has no {result.missing or "?"}\n`)
                 process.exit(0)
@@ -117,10 +119,14 @@ local function main()
             fs.writeFile(path, formatHistory(result))
             stdio.write(`{result.scenario}, {result.adapter.name}, seed {seed}: `)
             stdio.write(`{string.format("%.0f", result.seconds)} virtual seconds, {result.steps} steps\n`)
+            local stated = 0
             for _, violation in report.violations do
+                local within = isStated(adapter, violation.id)
+                stated += if within then 1 else 0
+                local outside = if within then "" else " (outside the mode)"
                 stdio.write(
                     `  {violation.id} at {string.format("%.2f", violation.t)} on {violation.server or "-"}, `
-                        .. `player {violation.user or "-"}: {violation.rule}; {violation.detail}\n`
+                        .. `player {violation.user or "-"}: {violation.rule}; {violation.detail}{outside}\n`
                 )
             end
             local metrics = report.metrics
@@ -140,7 +146,7 @@ local function main()
                 )} s\n`
             )
             stdio.write(`  history written to {path}\n`)
-            process.exit(if #report.violations > 0 then 1 else 0)
+            process.exit(if stated > 0 then 1 else 0)
         end
     elseif command == "sweep" then
         local quick = options.quick ~= nil
@@ -228,10 +234,8 @@ local function main()
     end
 end
 
-local problem: string? = nil
-if not xpcall(main, function(raised: unknown)
-    problem = traceProblem(raised)
-end) then
-    stdio.ewrite(`the bench raised an error: {problem}\n`)
+local failure = safeRun(main)
+if failure ~= nil then
+    stdio.ewrite(`the bench raised an error: {failure.traceback}\n`)
     process.exit(3)
 end

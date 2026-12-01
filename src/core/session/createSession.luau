@@ -29,6 +29,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         epoch = 0,
         state = "Loading",
         data = {},
+        changed = {},
         migrations = {},
         zones = {},
         revision = 0,

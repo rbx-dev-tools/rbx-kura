@@ -1,4 +1,4 @@
--- Runs every `<name>.spec.luau` under `bench/` and `src/`:
+-- Runs every `<name>.spec.luau` under `bench/`, `src/` and `plugins/`:
 --
 --   lune run spec                               every spec file
 --   lune run spec -- <text>                     the spec files whose path contains the text
@@ -52,7 +52,7 @@ while index <= #process.args do
 end
 
 local everything: { string } = {}
-local folders: { string } = if root then { root } else { "bench", "src" }
+local folders: { string } = if root then { root } else { "bench", "src", "plugins" }
 for _, folder in folders do
     if fs.isDir(folder) then
         collectSpecFiles(folder, everything)

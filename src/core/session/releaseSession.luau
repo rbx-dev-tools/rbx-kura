@@ -34,7 +34,7 @@ local function releaseSession(context: SessionTypes.Context, session: SessionTyp
             endSession(context, session, "Unknown", "Unknown")
             break
         end
-        local outcome = saveSession(context, session, true, math.min(SessionFormat.CALL_TIMEOUT_SECONDS, seconds))
+        local outcome = saveSession(context, session, "release", math.min(SessionFormat.CALL_TIMEOUT_SECONDS, seconds))
         if outcome == "Saved" or outcome == "NotOwned" then
             return outcome
         end

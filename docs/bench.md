@@ -64,8 +64,9 @@ lune run immutability -- cloud                  the same study on real servers (
   program the `LUNE` environment variable names, else the Lune binary rokit installed (never its
   shim), else `lune` on the path. Its report is the one a single process writes, byte for byte.
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
-  60 seconds), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and
-  its variants, see below).
+  60 seconds), `playerdata` and `playerdata-unlocked` (the core of this repository in each of its
+  two modes), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and its
+  variants, see below).
 - `bench-out/` is ignored by git.
 - The specs of `bench/sweep` start worker processes too, found the same way: Lune must be
   installed by rokit, on the path, or named by `LUNE`.
@@ -335,6 +336,30 @@ Adapters today:
   `world.read` report what waits in the outbox, the inbox and the parked entries of a record. It
   has no transaction, no audit, no tool and no limit yet: a trade is still four changes made by
   hand, and the scenarios that need one of those are not applicable to it.
+- `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
+  `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
+  refuses. The game plays on whatever `exitsOpen` says, since the data holds no value the mode
+  protects. The adapter declares in `states` what the mode keeps (E1, E2, S1 to S6): the sweep
+  counts a breach of any other requirement apart, in the column of violations as "outside the
+  mode", and fails only on a breach of a stated one (`isStated`). Ownership and value (P1, P2,
+  T1, I1) are broken by design there, and coins are destroyed when two servers change one record
+  and the last write of the slice wins: that is the mode, and the reason it is for settings. The
+  mode writes the slice only with a save that carries a change of it, so the adapter reports the
+  snapshot of such a save only (`claimed`); another save claims nothing of the slice, which it
+  does not store. E5 is not stated: its checker (`checkTemplateOverwrite`) judges a load by what
+  the key held at its `loaded` event, not at its read, and in a mode with no lock an old server may
+  commit between the two (seed 11 of `unnoticedDeparture`: read at 177.1 s, the old server's
+  commit at 177.3 s, `loaded` at 177.4 s). C3 claims E5 again once a checker compares with the key
+  at the read for a library with no lock in the key.
+  **40 seeds**, `--jobs 4` (2026-12-01, after the second review): no breach of a stated
+  requirement in any scenario (426 s). E5 still counts outside the mode in 8 runs
+  (`unnoticedDeparture`, `lostReleaseMessage`, `receiptReplay`, `shutdownDuringPurchase` one
+  each, `massDepartures` and `soup` two each). A first sweep of the same commit before the
+  adapter claimed only what a save carries counted E1 in 37 scenarios, every time on a save that
+  stored nothing of the slice (the first save of a visit with no change, at 10 s): the adapter
+  claimed the whole session's value, not the mode's write.
+  The session mode on the same commit (40 seeds, `--jobs 4`, 502 s): 31 scenarios with no
+  violation, T1 and I1 only in the 9 known scenarios and on the same seeds as before this review.
 
 The receipt scenarios (`receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`) thus
 run the receipts module on the core. The module is also held to T5 and E2 by seeded stories in

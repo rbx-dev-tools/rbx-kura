@@ -11,6 +11,10 @@ local SessionTypes = require("./SessionTypes")
 local elapsedSince = require("../../libraries/elapsedSince")
 
 local function exitsOpen(context: SessionTypes.Context, session: SessionTypes.Session): boolean
+    if context.mode == "unlocked" then
+        -- No owner, no lease: two servers may hold the record at once, so value never leaves (C3).
+        return false
+    end
     local leaseStart = session.leaseStart
     if session.state ~= "Held" or context.closing or session.lastOutcome ~= "Saved" or leaseStart == nil then
         return false

@@ -10,6 +10,7 @@
 -- suite on real servers (docs/bench.md, "The core on real servers"): three real servers with
 -- real job ids, every call of the core going through these ports.
 local ServiceTypes = require("./ServiceTypes")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 
 type Engine = ServiceTypes.RobloxEngine
 
@@ -147,6 +148,17 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
             count = function(name: string, amount: number)
                 if count ~= nil then
                     count(name, amount)
+                end
+            end,
+            -- One line per event, which `LogService.MessageOut` sees (X7).
+            log = function(event: ServiceTypes.LogEvent)
+                local level: ServiceTypes.LogLevel = event.level
+                if level == "warn" or level == "error" then
+                    warn(event.message)
+                elseif level == "debug" or level == "info" then
+                    print(event.message)
+                else
+                    exhaustiveMatch(level)
                 end
             end,
         },
