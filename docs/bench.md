@@ -323,20 +323,27 @@ Adapters today:
 - `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
   refuses. The game plays on whatever `exitsOpen` says, since the data holds no value the mode
-  protects. The adapter declares in `states` what the mode keeps (E1, E2, E5, S1 to S6): the
-  sweep counts a breach of any other requirement apart, in the column of violations as
-  "outside the mode", and fails only on a breach of a stated one (`isStated`). Ownership and value
-  (P1, P2, T1, I1) are broken by design there, and coins are destroyed when two servers hold one
-  record and the last complete state wins: that is the mode, and the reason it is for settings.
-  **40 seeds** (2026-12-01): no breach of a stated requirement but E5, in 9 runs (`unnoticedDeparture`
-  and `lostReleaseMessage` seed 11, `massDepartures` 6 and 31, `receiptReplay` 37,
-  `shutdownDuringPurchase` 25, `soup` 15 and 17). Each is the checker of E5
-  (`checkTemplateOverwrite`) judging a load by what the key held at its `loaded` event, not at its
-  read: in seed 11 of `unnoticedDeparture` the read succeeded at 177.1 s, the old server, which
-  had not seen the departure, committed at 177.3 s, and the session was announced at 177.4 s with
-  the value it read. No read failed and no template was written: it is the last complete state
-  winning between two holders. Before E5 is claimed for the mode, the checker must compare with
-  the key at the read for a library with no lock in the key.
+  protects. The adapter declares in `states` what the mode keeps (E1, E2, S1 to S6): the sweep
+  counts a breach of any other requirement apart, in the column of violations as "outside the
+  mode", and fails only on a breach of a stated one (`isStated`). Ownership and value (P1, P2,
+  T1, I1) are broken by design there, and coins are destroyed when two servers change one record
+  and the last write of the slice wins: that is the mode, and the reason it is for settings. The
+  mode writes the slice only with a save that carries a change of it, so the adapter reports the
+  snapshot of such a save only (`claimed`); another save claims nothing of the slice, which it
+  does not store. E5 is not stated: its checker (`checkTemplateOverwrite`) judges a load by what
+  the key held at its `loaded` event, not at its read, and in a mode with no lock an old server may
+  commit between the two (seed 11 of `unnoticedDeparture`: read at 177.1 s, the old server's
+  commit at 177.3 s, `loaded` at 177.4 s). C3 claims E5 again once a checker compares with the key
+  at the read for a library with no lock in the key.
+  **40 seeds**, `--jobs 4` (2026-12-01, after the second review): no breach of a stated
+  requirement in any scenario (426 s). E5 still counts outside the mode in 8 runs
+  (`unnoticedDeparture`, `lostReleaseMessage`, `receiptReplay`, `shutdownDuringPurchase` one
+  each, `massDepartures` and `soup` two each). A first sweep of the same commit before the
+  adapter claimed only what a save carries counted E1 in 37 scenarios, every time on a save that
+  stored nothing of the slice (the first save of a visit with no change, at 10 s): the adapter
+  claimed the whole session's value, not the mode's write.
+  The session mode on the same commit (40 seeds, `--jobs 4`, 502 s): 31 scenarios with no
+  violation, T1 and I1 only in the 9 known scenarios and on the same seeds as before this review.
 
 The receipt scenarios (`receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`) thus
 run the receipts module on the core. The module is also held to T5 and E2 by seeded stories in
