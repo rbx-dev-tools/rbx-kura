@@ -112,6 +112,10 @@ extra:
 nav:
   - Home: index.md
   - Getting started: getting-started.md
+  - Guides:
+      - Recipes: guides/recipes.md
+      - Studio and testing: guides/studio-and-testing.md
+      - Troubleshooting: guides/troubleshooting.md
   - Concepts:
       - Sessions and the lease: concepts/sessions.md
       - When value can move: concepts/moving-value.md
@@ -121,13 +125,16 @@ nav:
   - Guarantees:
       - What is promised: guarantees.md
       - Compared with ProfileStore: comparison.md
-  - Reference:
-      - API: reference/api.md
+  - Modules:
       - Receipts: modules/receipts.md
       - Transfers and dropped items: modules/transfers.md
       - Trades (hardening): modules/trades.md
       - Audit and switches (hardening): modules/audit-and-switches.md
-      - Player text: modules/player-text.md
+      - Player text (hardening): modules/player-text.md
+  - Reference:
+      - API: reference/api.md
+      - Options: reference/options.md
+      - Reasons: reference/reasons.md
   - Internals:
       - Requirements: requirements.md
       - Design of the core: design.md
