@@ -6,7 +6,6 @@
 -- `completionCases.luau`. Analysed, never run; stylua leaves this folder alone, since it would
 -- move the marks.
 local PlayerData = require("../../../src")
-local recordCodec = require("./recordCodec")
 
 export type Coins = { balance: number, history: { number } }
 type Item = { kind: string, level: number }
@@ -14,7 +13,11 @@ type Item = { kind: string, level: number }
 local NO_COINS: Coins = { balance = 0, history = {} }
 
 return function(services: PlayerData.Services, userId: number)
-    local playerData = PlayerData.createPlayerData(services, { game = "mygame", dataVersion = 1 })
+    local playerData = PlayerData.createPlayerData(services, {
+        game = "mygame",
+        dataVersion = 1,
+        --[[@config.options]]strictUpdates = true,
+    })
     local _signals = playerData.--[[@playerData]]signals
 
     -- A slice: a key and a default. Its total is declared on its handle.
@@ -77,7 +80,7 @@ return function(services: PlayerData.Services, userId: number)
     local homeSlice = playerData.slice({
         key = "home",
         default = DEFAULT_HOME,
-        codec = recordCodec(DEFAULT_HOME, {}),
+        codec = PlayerData.codecs.record(DEFAULT_HOME, {}),
     })
 
     -- Using them.
@@ -96,6 +99,8 @@ return function(services: PlayerData.Services, userId: number)
         local _left = paid.--[[@result.ok]]value
     else
         local _why = paid.--[[@result.refused]]reason
+        local _frozen = paid.reason == --[[@reason.typo="Frozn"]]"Frozen"
+        local _known: PlayerData.Reason = --[[@reason.unknown="Frozn"]]paid.reason
     end
     local added = playerData.apply(userId, addItem, { id = "sword-00f3", kind = "sword" })
     if added.ok then
@@ -108,6 +113,23 @@ return function(services: PlayerData.Services, userId: number)
     if raised.ok then
         local _history = raised.value.--[[@update.value]]history
     end
+    -- A teleport through the library: the refusal is a reason of the same union.
+    local sent = playerData.teleportAsync(userId, function() end)
+    if not sent.ok then
+        local _stopped = sent.--[[@teleport.refused]]reason
+    end
+    local _teleport = playerData.teleportAsync(userId, --[[@teleport.wrong="place")]]function() end)
+
+    -- The receipts module, from the same entry: the grant of a product is an operation.
+    local receipts = PlayerData.createReceipts(playerData)
+    receipts.handle(1234567890, earn, function(receipt)
+        return receipt.--[[@receipt.info]]CurrencySpent or 10
+    end)
+    receipts.handle(1234567891, earn, function(_)
+        return --[[@receipt.wrong="ten"]]10
+    end)
+    local _process = receipts.--[[@receipts]]process
+
     local stopListening = coinsSlice.changed(function(_, new, old, operation)
         local _moved = new.--[[@changed.new]]balance - old.balance
         local _by = operation

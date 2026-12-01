@@ -17,18 +17,24 @@ local cases: { CompletionTypes.Fixture } = {
                 what = "the calls of the instance",
                 expect = {
                     items = {
+                        "allow",
                         "apply",
                         "applyAll",
                         "exitsOpen",
+                        "host",
                         "loadAsync",
                         "nameOf",
                         "observe",
                         "read",
+                        "recordMigration",
                         "releaseAsync",
                         "saveAsync",
+                        "sessionOf",
+                        "setDebug",
                         "signals",
                         "slice",
                         "step",
+                        "teleportAsync",
                     },
                     exact = true,
                 },
@@ -36,7 +42,9 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "slice.options",
                 what = "the options of `slice({ ... })` not written yet",
-                expect = { items = { "studio", "validate", "migrations", "codec", "maxBytes" } },
+                expect = {
+                    items = { "studio", "validate", "migrations", "codec", "maxBytes", "writes", "freezeValues" },
+                },
                 -- The old solver's autocomplete gives no expected type to a table inside a generic
                 -- call: no option is offered. A misspelt option is refused at declaration.
                 old = {},
@@ -62,7 +70,7 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "operation.options",
                 what = "the options of `operation({ ... })` not written yet",
-                expect = { items = { "category", "once" } },
+                expect = { items = { "category", "once", "writes" } },
                 -- As for `slice.options`.
                 old = {},
             },
@@ -143,6 +151,57 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "wrong.args",
                 what = "arguments of the wrong type to `apply` are a type error",
                 expect = { error = "Expected this to be 'number', but got 'string'" },
+            },
+            {
+                marker = "config.options",
+                what = "the options of `createPlayerData(services, { ... })` not written yet",
+                expect = {
+                    items = { "mode", "freezeValues", "strictUpdates", "writes", "maxBytes", "debug", "detectYields" },
+                },
+                -- The old solver's autocomplete offers no field of the options table, though the
+                -- call is not generic. A misspelt option is refused when the instance is created.
+                old = {},
+            },
+            {
+                marker = "reason.typo",
+                what = "a reason compared with a text that is no reason is a type error",
+                expect = { error = "Frozn" },
+                -- LuauSolverV2 lets a union of literals be compared with any text. A match on the
+                -- reasons ends with `exhaustiveMatch`, which both solvers check.
+                new = { noError = true },
+            },
+            {
+                marker = "reason.unknown",
+                what = "a text that is no reason is not a `Reason`",
+                expect = { error = "Frozn" },
+            },
+            {
+                marker = "teleport.refused",
+                what = "`result.` of a teleport that did not happen",
+                expect = { items = { "detail", "ok", "reason" }, exact = true },
+            },
+            {
+                marker = "teleport.wrong",
+                what = "a place id given to `teleportAsync` instead of the function that sends is a type error",
+                expect = { error = "string" },
+            },
+            {
+                marker = "receipt.info",
+                what = "the receipt in `receipts.handle`, not annotated",
+                expect = {
+                    items = { "CurrencySpent", "PlaceIdWherePurchased", "PlayerId", "ProductId", "PurchaseId" },
+                    exact = true,
+                },
+            },
+            {
+                marker = "receipt.wrong",
+                what = "arguments of the wrong type for the operation a product grants are a type error",
+                expect = { error = "string" },
+            },
+            {
+                marker = "receipts",
+                what = "the calls of the receipts module",
+                expect = { items = { "handle", "handleWith", "process" }, exact = true },
             },
             {
                 marker = "update.data",
