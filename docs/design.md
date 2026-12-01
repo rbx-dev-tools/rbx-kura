@@ -4751,3 +4751,27 @@ port, so the players of a server are one set whatever the number of calls, and
 `players(jobId)` raises for a job id the world never made. A spec that sets its own port on the
 services keeps it: nothing reads the world's port but `bindPlayers`. The guide shows a game's
 loader tested across two servers (`studio/players`).
+
+### 31.10 Environment names stay a closed set (N3)
+
+A game with three deployments, `pvp-dev`, `pvp-staging` and `pvp-prod`, found no environment of
+its own and pushed the deployment into its `game` prefix. The question was whether to allow any
+environment name. The set stays closed, and the pattern is documented
+([Options](reference/options.md#what-is-not-an-option)).
+
+**Why not free names.** An environment is not a label: it is the switch of three guarantees.
+`production` is the one Studio never touches (N3, `resolveContext` and `buildName` raise), and
+the one where a silent rename of the stores stops the start unless the configuration states a
+reset (N5, `manifestTransform`); `studio` is the one where the negative user ids of a local
+playtest are accepted (section 0, `buildName`, `locateRecord`). A free name carries none of
+this. Freeing the names would need a second field to give each name its class, and a name
+given the wrong class, or none, would drop the Studio refusal on the very data it protects;
+today a live server that sets nothing is `production`, so the set fails closed. `parseName` reads
+the environment back from a store name into the same closed union, so a tool that parses a name
+knows its class too.
+
+**What a game with several deployments writes.** Data stores belong to one experience, so
+deployments in separate experiences never share a store, and each keeps the default: no prefix
+is needed at all. Deployments that share one experience map each to its class (`test`,
+`staging`, `production`), and a second deployment of one class goes in `game` (`pvp-qa` with
+`staging`), which is the field that names a product's stores and carries no guarantee.

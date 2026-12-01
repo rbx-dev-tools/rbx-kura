@@ -207,7 +207,9 @@ These fields describe a declaration; they are not trade-offs.
 | operation | `name` and `run` (required), `category`, `once` |
 
 - `game` is a short prefix used in the store names, and `dataVersion` the version of your data: changing it starts every player from empty data, which is for before release.
-- `environment` is `"production"`, `"staging"`, `"test"` or `"studio"`; absent, it is `"studio"` in Studio and `"production"` elsewhere. Asking for `"production"` in Studio raises.
+- `environment` is `"production"`, `"staging"`, `"test"` or `"studio"`; absent, it is `"studio"` in Studio and `"production"` elsewhere. Asking for `"production"` in Studio raises. The set is closed on purpose: each name is a class the library acts on (Studio never touches `production`, a silent rename of the stores stops the start in `production` only, negative test user ids exist in `studio` only), and a free name would say nothing of its class.
+  **Several deployments of one game.** Data stores belong to one experience: deployments in separate experiences (a `pvp-dev`, a `pvp-staging` and a `pvp-prod` experience) never share a store, and each keeps the default, `"production"` on its live servers and `"studio"` in Studio. Deployments that share one experience map each to its class, `{ game = "pvp", environment = "test" }`, `"staging"`, then `"production"`; a second deployment of one class goes in the `game` prefix (`{ game = "pvp-qa", environment = "staging" }`), never in the environment.
+
 - `place` names the stores of one place, for data a game keeps per place; `testRun` the stores of one integration run.
 - `testers` isolates players by configuration (N4), by user id: `{ [1234567890] = { tester = "fresh" } }` gives that player another profile under the same id, `{ dataVersion = 2 }` a fresh data version, both together both. No code change.
 - `acknowledgedReset` states a reset in production (N5): the data version whose new store names the manifest may list while it lists others. Without it, `bindPlayers` fails the start when the names changed.

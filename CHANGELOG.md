@@ -149,6 +149,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Players in the memory world** (A8): `world.players(jobId)` drives the players port the
   services of each server now carry (`join`, `leave`, `failTeleport`, `kicks`, `present`), so
   `bindPlayers` runs in a game's Lune specs. Type `PlayersStage` in the testing entry.
+- **Environments** (N3): the set `production`, `staging`, `test`, `studio` stays closed, since
+  each name is a class the library acts on. [Options](docs/reference/options.md#what-is-not-an-option)
+  shows how a game with several deployments names them, in `game` or in separate experiences.
 
 ### Fixed
 
