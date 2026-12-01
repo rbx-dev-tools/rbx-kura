@@ -129,4 +129,79 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.balance(USER_ID), 0, "nothing changed")
         expect.equal(#world.failures, 1, "reported once")
     end)
+
+    spec.test("apply and applyAll answer the value they left, frozen, and refusals answer none", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local playerData = game.playerData
+        local empty: Bag = { items = {} }
+        local bag = playerData.slice({ key = "bag", default = empty })
+        local put = bag.operation({
+            name = "Bag.put",
+            run = function(data, id: string)
+                local items = table.clone(data.items)
+                items[id] = true
+                return { items = items }, id
+            end,
+        })
+        playerData.loadAsync(USER_ID)
+        local added = playerData.apply(USER_ID, put, "sword-1")
+        expect.truthy(added.ok)
+        if added.ok then
+            expect.equal(added.value, "sword-1", "the result of `run`")
+            expect.equal(added.data, { items = { ["sword-1"] = true } }, "the value it left")
+            expect.truthy(added.data == playerData.read(USER_ID, bag), "the very table `read` answers")
+            expect.truthy(table.isfrozen(added.data), "frozen")
+        end
+        local refused = playerData.apply(USER_ID, game.spend, 5)
+        local refusedFields = asTable(refused)
+        expect.equal(refusedFields and refusedFields.data, nil, "a refusal carries no value")
+        local absent = asTable(playerData.apply(9876543210, put, "x"))
+        expect.equal(absent and absent.data, nil, "nor a record not loaded")
+
+        local both = playerData.applyAll({
+            playerData.step(USER_ID, game.earn, 3),
+            playerData.step(USER_ID, put, "shield-2"),
+            playerData.edit(USER_ID, game.coins, function(data: { balance: number }): { balance: number }
+                return { balance = data.balance * 2 }
+            end),
+        })
+        expect.truthy(both.ok)
+        if both.ok then
+            expect.equal(both.value[1], 3)
+            expect.equal(both.data[1], { balance = 6 }, "a step answers its slice as every step left it")
+            expect.equal(both.data[2], { items = { ["sword-1"] = true, ["shield-2"] = true } })
+            expect.equal(both.data[3], { balance = 6 })
+        end
+    end)
+
+    spec.test("changed and applied carry the arguments of the operation and the value it left", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local playerData = game.playerData
+        playerData.loadAsync(USER_ID)
+        local told: { { operation: string?, args: unknown, new: unknown } } = {}
+        game.coins.changed(function(_, new, _, operation, args)
+            table.insert(told, { operation = operation, args = args, new = new })
+        end)
+        local events: { PlayerDataTypes.Applied } = {}
+        playerData.signals.applied.connect(function(event: PlayerDataTypes.Applied)
+            table.insert(events, event)
+        end)
+        playerData.apply(USER_ID, game.earn, 7)
+        game.coins.update(USER_ID, function(data)
+            return { balance = data.balance + 1 }
+        end)
+        playerData.applyAll({ playerData.step(USER_ID, game.earn, 2), playerData.step(USER_ID, game.spend, 4) })
+        expect.equal(told[1], { operation = "Coins.earn", args = 7, new = { balance = 7 } })
+        expect.equal(told[2], { new = { balance = 8 } }, "a plain update has no operation and no arguments")
+        expect.equal(told[3], { operation = "Coins.spend", args = 4, new = { balance = 6 } }, "the last step, once")
+        expect.equal(#told, 3)
+        expect.equal(#events, 3, "one event per operation")
+        expect.equal(events[1].args, 7)
+        expect.equal(events[1].data, { balance = 7 })
+        expect.equal(events[2].data, { balance = 10 }, "each event the value its step left")
+        expect.equal(events[3].args, 4)
+        expect.equal(events[3].data, { balance = 6 })
+    end)
 end

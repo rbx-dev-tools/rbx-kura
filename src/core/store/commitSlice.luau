@@ -14,7 +14,7 @@ local function commitSlice(
     operation: string?
 )
     keepSlice(context, session, key, new)
-    tellChanged(context, session, key, new, old, operation)
+    tellChanged(context, session, key, new, old, operation, nil)
 end
 
 return commitSlice

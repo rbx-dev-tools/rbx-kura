@@ -24,10 +24,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("every field of the public declarations is a name its scope knows", function(expect)
         -- A field added to a declaration type without its entry in ControlFormat would refuse every
         -- declaration that sets it (seen with `refuseBuffers` of a slice).
-        local source = fs.readFile("src/PlayerDataTypes.luau")
-        local function checkType(typeName: string, scope: ControlTypes.Scope)
+        local function checkType(file: string, typeName: string, scope: ControlTypes.Scope)
+            local source = fs.readFile(`src/{file}.luau`)
             local body = string.match(source, "\nexport type " .. typeName .. "[^\n]*(\n.-)\n}")
-            expect.truthy(body ~= nil, `{typeName} is in PlayerDataTypes`)
+            expect.truthy(body ~= nil, `{typeName} is in {file}`)
             local count = 0
             -- A field of the declaration itself: indented once, so a nested table's are skipped.
             for field in string.gmatch(body or "", "\n    ([%a_][%w_]*)%??:") do
@@ -37,9 +37,9 @@ return function(spec: SpecTypes.Spec)
             end
             expect.truthy(count >= 4, `the fields of {typeName} are read`)
         end
-        checkType("Config", "instance")
-        checkType("SliceDefinition", "slice")
-        checkType("OperationDefinition", "operation")
+        checkType("ConfigTypes", "Config", "instance")
+        checkType("DeclarationTypes", "SliceDefinition", "slice")
+        checkType("PlayerDataTypes", "OperationDefinition", "operation")
     end)
 
     spec.test("a typo is refused at each scope, with the names that scope knows", function(expect)

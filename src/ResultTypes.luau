@@ -62,6 +62,22 @@ export type Reason =
 -- match is on `reason`, never on the table: the old solver narrows a tag and not a table.
 export type Result<R> = { ok: true, value: R } | { ok: false, reason: Reason, detail: unknown? }
 
+-- What `apply` answers (requirement A22): a `Result` whose success also carries `data`, the value
+-- the operation left in its slice, frozen, what `read` answers right after. A table with one more
+-- field is still a `Result<R>` under both solvers, so code typed with `Result<R>` is unchanged.
+export type ApplyResult<R, T> = { ok: true, value: R, data: T } | { ok: false, reason: Reason, detail: unknown? }
+
+-- What `applyAll` answers (requirements A19, A22): on success the results of the steps in order
+-- and, in `data`, the value each step's slice was left with once every step was kept. The steps
+-- are erased, so both lists hold `unknown`; a typed value comes from `read` or a single `apply`.
+export type StepsResult =
+    { ok: true, value: { unknown }, data: { unknown } }
+    | {
+        ok: false,
+        reason: Reason,
+        detail: unknown?,
+    }
+
 -- What `detail` holds when game code raised ("Raised"): the message and the stack of the place
 -- that raised.
 export type Failure = LibraryTypes.Failure

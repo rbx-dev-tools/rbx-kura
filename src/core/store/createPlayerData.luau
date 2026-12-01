@@ -210,12 +210,13 @@ local function createPlayerData(
         return (session.data[keyOf(handle)] :: unknown) :: T?
     end
 
-    local function apply<A, R>(id: Id, handle: Operation<A, R>, args: A): Result<R>
-        local outcome, results =
+    local function apply<A, R, T>(id: Id, handle: PlayerDataTypes.Operation<A, R, T>, args: A): PlayerDataTypes.ApplyResult<R, T>
+        local outcome, results, data =
             applyAll(context, { { kind = "operation", id = id, operation = handle.name, args = args } })
         if outcome.ok then
-            -- The second result of the `run` this handle was declared with: an R.
-            return { ok = true, value = (results[1] :: unknown) :: R }
+            -- The second result of the `run` this handle was declared with, an R, and the value of
+            -- its slice, checked against the declaration the handle came from, a T (A22).
+            return { ok = true, value = (results[1] :: unknown) :: R, data = (data[1] :: unknown) :: T }
         end
         return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
     end
@@ -230,10 +231,10 @@ local function createPlayerData(
         return { kind = "update", id = id, slice = keyOf(handle), edit = erased }
     end
 
-    local function applySteps(steps: { PlayerDataTypes.Step }): Result<{ unknown }>
-        local outcome, results = applyAll(context, steps)
+    local function applySteps(steps: { PlayerDataTypes.Step }): PlayerDataTypes.StepsResult
+        local outcome, results, data = applyAll(context, steps)
         if outcome.ok then
-            return { ok = true, value = results }
+            return { ok = true, value = results, data = data }
         end
         return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
     end

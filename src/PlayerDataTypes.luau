@@ -1,6 +1,8 @@
 -- The public types of the library (design 9.1): what a game names when it declares a slice or an
 -- operation and when it reads a result.
+local ConfigTypes = require("./ConfigTypes")
 local ControlTypes = require("./core/control/ControlTypes")
+local DeclarationTypes = require("./DeclarationTypes")
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
 local RecordsTypes = require("./core/records/RecordsTypes")
@@ -24,6 +26,8 @@ export type Signal<T...> = LibraryTypes.Signal<T...>
 -- call can fail with (A13), the one `Result`, what crosses a key (`Pending`), and what a save did.
 export type Reason = ResultTypes.Reason
 export type Result<R> = ResultTypes.Result<R>
+export type ApplyResult<R, T> = ResultTypes.ApplyResult<R, T>
+export type StepsResult = ResultTypes.StepsResult
 export type Failure = ResultTypes.Failure
 export type PendingStatus = ResultTypes.PendingStatus
 export type Pending<R> = ResultTypes.Pending<R>
@@ -31,92 +35,13 @@ export type PendingControl<R> = ResultTypes.PendingControl<R>
 export type TeleportRefusal = ResultTypes.TeleportRefusal
 export type SaveOutcome = ResultTypes.SaveOutcome
 
--- One step of a slice's migration list (S2, design 30.2). Its position in the list is its version,
--- and the record keeps the version each slice is at: a step is never edited, removed or reordered.
--- A step has exactly one of `up` and `move`, checked at declaration. `up` takes the value at the
--- version before and returns the value at this version; pure, and given a copy. `label` is
--- optional and unique in its slice; it names the step in errors (S5), and a move of another slice
--- reads this slice right after it. `validate` checks the output of the step before the next step
--- runs (S5): a step with none is checked by the next one that has one, and the last by the slice's
--- own `validate`. `down` is the way back of the two-step deployment (S3), which the core does not
--- run yet (`rollout = "atOnce"`); a move cannot declare one.
---
--- A move (S6) takes data from other slices into this one. `reads` names, for each source slice, a
--- label of that slice (`"retired"` for a slice declared with `retiredSlice`), and `move` is given
--- this slice's value before the step (nil when the record did not hold the slice) and a copy of
--- each source exactly after its labelled step (nil when the record did not hold it). The source's
--- next step drops what moved. `totals`, on a move only, are measured on the sources and this
--- slice, by key, before the move and after the steps that drop what moved, and must give the same
--- numbers; `loses` names a total that may go down. A move into a slice that declares totals must
--- declare its own.
-export type Migration = {
-    label: string?,
-    up: ((old: unknown) -> unknown)?,
-    reads: { [string]: string }?,
-    move: ((old: unknown, sources: { [string]: unknown }) -> unknown)?,
-    down: ((new: unknown) -> unknown)?,
-    validate: ((value: unknown) -> boolean)?,
-    totals: { [string]: (slices: { [string]: unknown }) -> number }?,
-    loses: { [string]: boolean }?,
-}
-
--- Two pure functions with no Roblox API, so the same file decodes the slice in a Lune tool (S4).
-export type Codec<T> = { encode: (value: T) -> unknown, decode: (stored: unknown) -> T }
-
--- An entry of a codec list (S4, design 30.2). Each entry encodes and decodes the shape of its own
--- version, and `Codec<T>` is invariant in T, so neither `Codec<unknown>` nor a union holds them
--- all. The old solver also takes the type of the first entry for an inline list of different
--- shapes (requirements, section 0): each entry is annotated `AnyCodec` where it is written.
-export type AnyCodec = Codec<any> -- any: a Luau list cannot give each of its entries its own type
-
--- A slice that left the game (S6, design 30.2): no default and no handle. It keeps its codecs and
--- its steps, which bring its stored value to where the moves that read it take it, the label
--- `"retired"`, after its last step. The save that stores their result removes its data and
--- stores its migration version one above its list, so an older build that still declares the
--- slice refuses the record (S3).
-export type RetiredSliceDefinition = {
-    key: string,
-    codec: (AnyCodec | { AnyCodec })?,
-    migrations: { Migration }?,
-    -- The kind of record that held the slice (N7), as its live declaration had it: its moves read
-    -- it in records of that kind only. Absent: profiles and world records.
-    kind: NamingTypes.RecordKind?,
-}
-
--- The newest pair of versions of each slice of a build, by key (design 30.5): the length of its
--- codec list and of its migration list. A retired slice has none: it is never written.
-export type Schema = { [string]: { codec: number, version: number } }
-
-export type SliceDefinition<T> = {
-    key: string,
-    default: T,
-    -- What a new profile starts with in Studio, instead of `default`.
-    studio: T?,
-    -- Inferred from `default` when absent.
-    validate: ((value: unknown) -> boolean)?,
-    -- Append only: the position of a step is its version (S2).
-    migrations: { Migration }?,
-    -- One codec (version 1), or the list of every codec this slice was ever written with, oldest
-    -- first: saves write with the last, a load decodes with the one that wrote the stored form (S4).
-    -- Append only.
-    codec: (Codec<T> | { AnyCodec })?,
-    -- The largest encoded size of the slice, in bytes (E7).
-    maxBytes: number?,
-    -- Refuses a buffer in the stored value of the slice. Off by default: a data store keeps the
-    -- bytes of a buffer, but a tool that reads the stored JSON then sees base64.
-    refuseBuffers: boolean?,
-    -- The options of the instance this slice sets for itself (`ControlFormat`): the freeze of its
-    -- values (production only), its writing mode, the double run, the replay check and the check
-    -- of its stored form at every write (A10, A11, I6).
-    freezeValues: boolean?,
-    writes: ControlTypes.Writes?,
-    doubleRun: boolean?,
-    replayCheck: boolean?,
-    validateEveryWrite: boolean?,
-    -- The kind of record that holds the slice (N7): "slot" or "member" for a kind the instance
-    -- declares in `kinds`. Absent: the slice is held by profiles and world records, as before.
-    kind: NamingTypes.RecordKind?,
-}
+-- What a slice is declared with, defined in `DeclarationTypes.luau` (S2, S4, S6, design 30.2).
+export type Migration = DeclarationTypes.Migration
+export type Codec<T> = DeclarationTypes.Codec<T>
+export type AnyCodec = DeclarationTypes.AnyCodec
+export type RetiredSliceDefinition = DeclarationTypes.RetiredSliceDefinition
+export type Schema = DeclarationTypes.Schema
+export type SliceDefinition<T> = DeclarationTypes.SliceDefinition<T>
 
 -- What an operation is declared with, on the handle of its slice (`slice.operation`).
 export type OperationDefinition<T, A, R> = {
@@ -151,10 +76,16 @@ export type Slice<T> = {
     -- The ids of the unique items held (I1): dropping one is a move of value. Declared before the
     -- first load, once.
     uniques: (list: (data: T) -> { [string]: boolean }) -> (),
-    operation: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R>,
+    operation: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R, T>,
     -- `edit` returns the new value, or nil to change nothing. Never yields.
     update: (id: Id, edit: (data: T) -> T?) -> Result<T>,
-    changed: (listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
+    -- Every change of the slice, once per write (A5): the new value, the old one, and the name
+    -- and the arguments of the operation that made it, both nil for a plain update (A22). The
+    -- arguments are the caller's own table: a listener reads them and never changes them.
+    changed: (listener: (id: Id, new: T, old: T, operation: string?, args: unknown) -> ()) -> Cleanup,
+    -- Calls `watch` with the value of the slice in every record held now, then with each new value
+    -- (`changed`), and with its value in each record loaded later (A22). What it returns stops it.
+    observe: (watch: (id: Id, value: T) -> ()) -> Cleanup,
     -- `playerData.allow` for this slice alone: `hook` is asked only about requests whose `slice`
     -- is this one, among every allow hook of the instance in the order they were added; the
     -- first reason refuses. What it returns removes the hook.
@@ -163,10 +94,19 @@ export type Slice<T> = {
     beforeSave: (collect: (id: Id, data: T) -> T?) -> Cleanup,
 }
 
--- The typed handle of a declared operation. `sample` is never called: it only carries the types of
--- the arguments and of the result, and is required because the old solver infers no generic
--- through an optional function type (`carryTypes`).
-export type Operation<A, R> = { name: string, slice: string, sample: (args: A) -> R }
+-- The typed handle of a declared operation. `sample` and `dataSample` are never called: they only
+-- carry the types of the arguments, of the result and of the slice's data, and are required
+-- because the old solver infers no generic through an optional function type (`carryTypes`).
+-- T is the data of the slice, which `apply` answers (A22). Its default is `any` for the code that
+-- names an operation by its arguments and result alone, `Operation<A, R>`: Luau has no read-only
+-- field outside the `read` modifier the old solver lacks, so with any other default an
+-- `Operation<A, R, Coins>` would not be an `Operation<A, R>` under LuauSolverV2.
+export type Operation<A, R, T = any> = {
+    name: string,
+    slice: string,
+    sample: (args: A) -> R,
+    dataSample: () -> T,
+}
 
 -- One step of `applyAll`, all or nothing with the others (requirements A1, A19): a named
 -- operation (`step`), or a plain update of one slice (`edit`), its edit with the type erased. The
@@ -227,81 +167,12 @@ export type Applied = {
     counterpart: string?,
     -- The declared totals of the slice after the operation.
     balances: { [string]: number },
+    -- The arguments the operation was given, and the value of its slice it left, frozen (A22).
+    args: unknown,
+    data: unknown,
 }
 
-export type Config = {
-    -- A short prefix chosen by the game, and the version of its data (design 11.7).
-    game: string,
-    dataVersion: number,
-    environment: NamingTypes.Environment?,
-    place: number?,
-    testRun: string?,
-    -- Players isolated by configuration (N4), by user id: another profile under the same id
-    -- (`tester`), a fresh data version, or both. `{ [1234567890] = { tester = "fresh" } }`.
-    testers: { [number]: NamingTypes.Override }?,
-    -- States a reset of the data in production (N5): the data version whose new store names the
-    -- manifest may list while it already lists others. Without it, the start fails there.
-    acknowledgedReset: number?,
-    -- The kinds of records beyond the profile and the world a game uses (N7, N8), with their
-    -- bounds: `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`. Absent: none, and no
-    -- index nor members zone exists. Every record of a kind renews at the period of the profile
-    -- (`SessionFormat.RENEW_PERIOD_SECONDS`): the lease is not written in the record, so a
-    -- longer period for one kind would need every server to agree on it.
-    kinds: RecordsTypes.KindsConfig?,
-    -- The options below are declared with their scopes and defaults in `ControlFormat` (C1, C2);
-    -- an unknown name is refused. "Forced": always on in Studio and under the test world (C4).
-    -- The rules of the records of this instance (C3): "session" by default, or "unlocked" for data
-    -- with no value (settings), with no owner and no lease.
-    mode: ControlTypes.Mode?,
-    -- Where the records live (A18): "auto" by default, Roblox's data stores, and memory stores when
-    -- one probing read in Studio says Studio has no access to them; "roblox", the data stores
-    -- whatever Studio says (a load then fails as on an outage); "memory", memory stores, in Studio
-    -- and tests only. Never memory on a live server.
-    storage: ControlTypes.StorageOption?,
-    -- A fresh read before every write that may commit (design 6.5). Off by default.
-    freshReadBeforeWrite: boolean?,
-    -- How new codec entries and migration steps reach the stored data (S3, design 30.5): "atOnce",
-    -- the default and the only form built yet, writes every slice with its last codec entry and at
-    -- its last migration version, and an older server refuses those records before the lock.
-    rollout: ControlTypes.Rollout?,
-    -- The share of the request budgets left to the game's own requests, from 0 to under 1 (E3).
-    -- 0.5 by default. The library keeps its writes within the rest: when that is short, the
-    -- periodic saves wait, up to twice their period, and `saveAsync` answers `Failed`.
-    budgetReserve: number?,
-    -- Deep-freezes every value handed out, so a change in place raises. On by default, in Studio
-    -- and in production alike (docs/values.md measures the cost); false turns it off outside
-    -- Studio and the test world, where it is forced; a slice may set its own.
-    freezeValues: boolean?,
-    -- Refuses with an error a plain update that lowers a declared total (A3). Off by default: the
-    -- update is applied and counted; forced.
-    strictUpdates: boolean?,
-    -- The largest encoded size of a slice, in bytes, for the slices that set none (E7).
-    maxBytes: number?,
-    -- Refuses a buffer in the stored value of every slice that sets nothing itself.
-    refuseBuffers: boolean?,
-    -- Emits the `debug` events of every protocol step to `report.log` (X7). Off by default.
-    debug: boolean?,
-    -- What `run` and `edit` get (A10): "copy" by default, or "clone"; a slice or an operation may
-    -- set its own. In Studio a copy-mode write over about 1 ms warns once per slice.
-    writes: ControlTypes.Writes?,
-    -- The development checks of A11, off by default in production and forced in Studio and tests:
-    -- each operation and edit run twice and compared, and each save replaying what was applied.
-    doubleRun: boolean?,
-    replayCheck: boolean?,
-    -- Game code the library calls runs in a coroutine made for the call, and a yield refuses the
-    -- call with `Yielded` (A12). On by default; forced.
-    detectYields: boolean?,
-    -- Checks each new value of a slice whole on its stored form, with its depth and the path of
-    -- what is wrong, not on its new tables only (I6, design 20.4), so a codec that writes a form a
-    -- data store refuses is found at the edit that caused it. Off by default; forced; a slice may
-    -- set its own.
-    validateEveryWrite: boolean?,
-    -- The views of this server (A17): how long one is answered from memory (30 seconds), how
-    -- many records are kept (200), and how many reads they send in a minute at most (60).
-    viewSeconds: number?,
-    viewEntries: number?,
-    viewReadsPerMinute: number?,
-}
+export type Config = ConfigTypes.Config
 
 export type PlayerDataSignals = {
     loaded: Signal<Id>,
@@ -339,13 +210,14 @@ export type PlayerData = {
 
     -- Nil when no session is held. Never yields.
     read: <T>(id: Id, slice: Slice<T>) -> T?,
-    apply: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Result<R>,
+    -- The result of the operation and, when it applied, the value of its slice it left (A22).
+    apply: <A, R, T>(id: Id, operation: Operation<A, R, T>, args: A) -> ApplyResult<R, T>,
     step: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step,
     -- A plain update of one slice as a step of `applyAll` (A19): `edit` as in `Slice.update`.
     edit: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Step,
     -- One record, all or nothing, synchronous. The results of the steps, in order: the result of
-    -- an operation, the new value of an update.
-    applyAll: (steps: { Step }) -> Result<{ unknown }>,
+    -- an operation, the new value of an update; and the value each step's slice was left with.
+    applyAll: (steps: { Step }) -> StepsResult,
     -- Whether value may leave the record now (A9).
     canMoveValue: (id: Id) -> boolean,
 

@@ -159,14 +159,16 @@ local function applySteps(
         if outcome.changed then
             working[key] = outcome.data
             local name = if operation ~= nil then operation.name else nil
+            local stepArgs: unknown = if operation ~= nil then planned.args else nil
             local change = changeOf[key]
             if change == nil then
-                change = { slice = key, old = old, new = outcome.data, operation = name }
+                change = { slice = key, old = old, new = outcome.data, operation = name, args = stepArgs }
                 changeOf[key] = change
                 table.insert(changes, change)
             else
                 change.new = outcome.data
                 change.operation = name
+                change.args = stepArgs
             end
             local written: SessionTypes.ReplayEntry? = nil
             if operation ~= nil then
@@ -213,6 +215,8 @@ local function applySteps(
             session = session.sessionId,
             counterpart = counterpart,
             balances = outcome.balances,
+            args = planned.args,
+            data = outcome.data,
         })
     end
 
@@ -272,7 +276,7 @@ local function applySteps(
         keepSlice(context, session, change.slice, change.new)
     end
     for _, change in changes do
-        tellChanged(context, session, change.slice, change.new, change.old, change.operation)
+        tellChanged(context, session, change.slice, change.new, change.old, change.operation, change.args)
     end
     for _, written in logged do
         logReplay(context, session, written)

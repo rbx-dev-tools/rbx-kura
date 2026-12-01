@@ -49,6 +49,7 @@ is at the end of that list.
 28. [Credits](#28-credits)
 29. [Version 8: what games need](#29-version-8-what-games-need)
 30. [Codec and migration lists](#30-codec-and-migration-lists)
+31. [The developer surface after three adoptions](#31-the-developer-surface-after-three-adoptions)
 
 ## 1. Principles
 
@@ -994,23 +995,25 @@ export type Slice<T> = {
     default: T,
     total: (name: string, measure: (data: T) -> number) -> (), -- a quantity that is value
     uniques: (list: (data: T) -> { [string]: boolean }) -> (), -- ids of unique items held (I1)
-    operation: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R>,
+    operation: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R, T>,
     update: (id: Id, edit: (data: T) -> T?) -> Result<T>,
-    changed: (listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
+    changed: (listener: (id: Id, new: T, old: T, operation: string?, args: unknown) -> ()) -> Cleanup,
+    observe: (watch: (id: Id, value: T) -> ()) -> Cleanup, -- every record held, then each change (31.1)
     beforeSave: (collect: (id: Id, data: T) -> T?) -> Cleanup,
 }
 
--- `sample` is never called: it carries the types of the arguments and of the result (9.4).
-export type Operation<A, R> = { name: string, slice: string, sample: (args: A) -> R }
+-- `sample` and `dataSample` are never called: they carry the types of the arguments, of the
+-- result and of the slice's data (9.4, 31.1). T defaults to `any` for `Operation<A, R>`.
+export type Operation<A, R, T = any> = { name: string, slice: string, sample: (args: A) -> R, dataSample: () -> T }
 
 export type PlayerData = {
     slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
 
     read: <T>(id: Id, slice: Slice<T>) -> T?, -- nil when no session is held
-    apply: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Result<R>,
+    apply: <A, R, T>(id: Id, operation: Operation<A, R, T>, args: A) -> ApplyResult<R, T>, -- `data` (31.1)
     step: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step,
     edit: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Step, -- an update step (29.4)
-    applyAll: (steps: { Step }) -> Result<{ unknown }>, -- one record, all or nothing, synchronous
+    applyAll: (steps: { Step }) -> StepsResult, -- one record, all or nothing, synchronous (31.1, 31.3)
     canMoveValue: (id: Id) -> boolean,
 
     saveAsync: (id: Id) -> SaveOutcome, -- yields
@@ -1054,8 +1057,8 @@ How each requirement of section 1 is met:
   amounts are the measured differences of the totals. They are computed, so an operation cannot
   declare an amount it did not move.
 - **A5.** `observe` covers loaded and ended; the signals cover the rest. `changed` fires once per
-  `update` or operation that returned a new value, synchronously, with the old value and the
-  operation's name (nil for an update).
+  `update` or operation that returned a new value, synchronously, with the old value, the
+  operation's name and its arguments (nil for an update, 31.1).
 - **A6.** `Result` everywhere. `Pending` exists only for what crosses a key.
 - **A7.** `Slice<T>` and `Operation<A, R>` carry their types; `read` returns `T?`, `apply` checks
   `args` against `A`. No game file needs a cast.
@@ -4467,3 +4470,55 @@ and world records). The smallest rule that keeps the lists, the numbers and the 
   slice this build does not declare is. A tool that passes no kind looks at every slice.
 - **A new record** is new per kind: a slot record that holds none of the slot's slices runs no
   step, whatever the profile of the same player holds.
+
+## 31. The developer surface after three adoptions
+
+Three games adopted the library: a game template and two codebases of a voxel game. Their
+developers listed what was awkward every day, and the owner ranked it. This section is the first
+group, requirements A22 to A24, A19 and T5. Every change is an addition or a narrow change: a call
+written before it compiles and behaves as before under both solvers, unless a subsection says
+otherwise.
+
+### 31.1 What a change answers (A22)
+
+**`apply` answers the value it left.** A game that applies an operation and then shows the
+result called `read` right after. `apply` now answers an `ApplyResult<R, T>`:
+`{ ok = true, value, data }` or the refusal of a `Result`. `data` is the operation's slice as the
+operation left it, the very frozen table `read` answers right after; a refusal carries none, and
+the game reads the slice if it needs it. It is a field of the success and not a second return
+value: LuauSolverV2 refuses `return playerData.apply(...)` from a function typed to return one
+`Result<R>` when the call returns two values, while a table with one more field is still a
+`Result<R>` under both solvers, so every existing annotation holds.
+
+**The type of `data`.** `apply` knows only the operation handle, so the handle carries the type of
+its slice: `Operation<A, R, T>`, with a third required sample, `dataSample: () -> T` (`carryData`),
+required for the same reason as `sample` (9.4). Code that names an operation by its arguments and
+result, `Operation<A, R>`, must keep working: a module's `handle<A, R>(..., operation:
+Operation<A, R>)`, a game's table of operations. Under LuauSolverV2 a field is invariant, so an
+`Operation<A, R, Coins>` is not an `Operation<A, R, unknown>`, and the only covariant field is the
+`read` modifier, which the old solver lacks. T therefore defaults to `any`, with that fact on the
+line: such code gets `data: any`, and every handle `slice.operation` returns has its real T.
+
+**`applyAll`** answers `StepsResult`: on success `value`, the results as before, and `data`, the
+value each step's slice holds once every step was kept, which is what `read` answers after the
+call (an intermediate state is never kept, so it is never handed out). The steps are erased
+(`Step` is not generic), so both lists hold `unknown`.
+
+**The signals carry the arguments.** A listener of `changed` gets
+`(id, new, old, operation, args)`: the arguments of the operation that made the change, after its
+name, nil with it for a plain update. When several steps of `applyAll` change one slice it is told
+once (A19), with the name and the arguments of the last of them. An `applied` event carries
+`args` and `data`, the value its own step left. The arguments are the caller's table and are not
+frozen here: freezing them in production would break a game that reuses an argument table after
+the call (they are frozen in Studio and tests by the replay log, A11). The asked shape,
+`changed(id, op, args, newData)`, would have reordered the parameters of every existing listener;
+appending `args` keeps them.
+
+**`observe` on a slice.** `slice.observe(watch)` calls `watch(id, value)` with the slice's value
+in every record held now (in a stable order), then on every change (a listener of `changed`), and
+with its value in each record loaded later (a listener of `loaded`); a record of a kind that does
+not hold the slice is skipped. It is a method of the handle and not `playerData.observe(slice,
+fn)`: neither solver types `value` from a generic of the same call (9.4), and `playerData.observe`
+already takes a binder of sessions. Nothing is called at the end of a session, which
+`playerData.observe` tells. Watchers are game code (A12), run through the yield check, and one
+that raises is reported and stops nothing else.

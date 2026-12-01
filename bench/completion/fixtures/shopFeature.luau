@@ -115,6 +115,7 @@ return function(services: PlayerData.Services, userId: number)
     local _ok = paid.--[[@result]]ok
     if paid.ok then
         local _left = paid.--[[@result.ok]]value
+        local _after = paid.data.--[[@apply.data]]balance
     else
         local _why = paid.--[[@result.refused]]reason
         local _notConfirmed = paid.reason == --[[@reason.typo="NotConfirmd"]]"NotConfirmed"
@@ -158,5 +159,8 @@ return function(services: PlayerData.Services, userId: number)
     local stopAllowing = coinsSlice.allow(function(request)
         return if request.--[[@allow.request]]origin == "debit" then "Closed" else nil
     end)
-    return stopListening, stopCollecting, stopAllowing
+    local stopObserving = coinsSlice.observe(function(_, value)
+        local _shown = value.--[[@observe.value]]balance
+    end)
+    return stopListening, stopCollecting, stopAllowing, stopObserving
 end

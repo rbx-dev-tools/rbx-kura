@@ -18,12 +18,14 @@ export type Outcome = {
 
 -- One change of a slice, ready to be kept: what `applyAll` gathers before it commits anything. A
 -- slice several steps change is one change, from its value before the first to its value after
--- the last, told once (A19); `operation` names the last step that changed it, nil for an update.
+-- the last, told once (A19); `operation` names the last step that changed it, nil for an update,
+-- and `args` are that step's arguments (A22).
 export type Change = {
     slice: string,
     old: unknown,
     new: unknown,
     operation: string?,
+    args: unknown,
 }
 
 -- What one step of `applySteps` runs, whatever its kind (`planStep`). `operation` is the declared

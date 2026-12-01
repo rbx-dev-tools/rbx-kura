@@ -157,7 +157,7 @@ export type Replay = {
 }
 
 export type Collector = (id: Id, data: unknown) -> unknown
-export type Listener = (id: Id, new: unknown, old: unknown, operation: string?) -> ()
+export type Listener = (id: Id, new: unknown, old: unknown, operation: string?, args: unknown) -> ()
 export type Binder = (id: Id) -> (() -> ())?
 
 -- What the pieces of one instance share. Two instances share nothing.

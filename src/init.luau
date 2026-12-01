@@ -56,13 +56,16 @@ export type Config = PlayerDataTypes.Config
 export type Id = PlayerDataTypes.Id
 export type Cleanup = PlayerDataTypes.Cleanup
 export type Result<R> = PlayerDataTypes.Result<R>
+export type ApplyResult<R, T> = PlayerDataTypes.ApplyResult<R, T>
+export type StepsResult = PlayerDataTypes.StepsResult
 export type Reason = PlayerDataTypes.Reason
 export type Failure = PlayerDataTypes.Failure
 export type SaveOutcome = PlayerDataTypes.SaveOutcome
 export type TeleportRefusal = PlayerDataTypes.TeleportRefusal
 export type Slice<T> = PlayerDataTypes.Slice<T>
 export type SliceDefinition<T> = PlayerDataTypes.SliceDefinition<T>
-export type Operation<A, R> = PlayerDataTypes.Operation<A, R>
+-- any: an `Operation<A, R>` named without its slice's data takes every operation (design 31.1).
+export type Operation<A, R, T = any> = PlayerDataTypes.Operation<A, R, T>
 export type OperationDefinition<T, A, R> = PlayerDataTypes.OperationDefinition<T, A, R>
 export type Migration = PlayerDataTypes.Migration
 export type Codec<T> = PlayerDataTypes.Codec<T>

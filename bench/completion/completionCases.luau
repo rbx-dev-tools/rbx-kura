@@ -77,6 +77,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "changed",
                         "default",
                         "key",
+                        "observe",
                         "operation",
                         "total",
                         "uniques",
@@ -177,13 +178,27 @@ local cases: { CompletionTypes.Fixture } = {
             },
             {
                 marker = "result",
-                what = "`result.` after `apply`: only `ok` until it is checked",
-                expect = { items = { "ok" }, exact = true, hover = "{ ok: true, value: number }" },
+                what = "`result.` after `apply`: only `ok` until it is checked, and `data` typed by the slice",
+                expect = {
+                    items = { "ok" },
+                    exact = true,
+                    hover = "data: { balance: number, history: {number} }, ok: true, value: number }",
+                },
             },
             {
                 marker = "result.ok",
                 what = "`result.` once `result.ok` is checked",
-                expect = { items = { "ok", "value" }, exact = true, hover = "{ ok: true, value: number }" },
+                expect = { items = { "data", "ok", "value" }, exact = true },
+            },
+            {
+                marker = "apply.data",
+                what = "`result.data.`: the value `apply` left in the slice (A22)",
+                expect = { items = COINS, exact = true, hover = "balance: number" },
+            },
+            {
+                marker = "observe.value",
+                what = "the value in an `observe` watcher of a slice, not annotated (A22)",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
             },
             {
                 marker = "result.refused",

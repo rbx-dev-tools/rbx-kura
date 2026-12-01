@@ -16,11 +16,13 @@ local StoreTypes = require("./StoreTypes")
 local addAllowHook = require("./addAllowHook")
 local addToList = require("../../libraries/addToList")
 local callerSite = require("../../libraries/callerSite")
+local carryData = require("../../libraries/carryData")
 local carryTypes = require("../../libraries/carryTypes")
 local checkNames = require("../control/checkNames")
 local declareOperation = require("../operations/declareOperation")
 local declareTotal = require("../slices/declareTotal")
 local declareUniques = require("../slices/declareUniques")
+local observeSlice = require("./observeSlice")
 local update = require("./update")
 
 type Id = PlayerDataTypes.Id
@@ -35,7 +37,9 @@ local function createSliceHandle<T>(
 ): PlayerDataTypes.Slice<T>
     local key = entry.key
 
-    local function operation<A, R>(definition: PlayerDataTypes.OperationDefinition<T, A, R>): PlayerDataTypes.Operation<A, R>
+    local function operation<A, R>(
+        definition: PlayerDataTypes.OperationDefinition<T, A, R>
+    ): PlayerDataTypes.Operation<A, R, T>
         -- Luau lets a misspelt field through a table literal: an unknown name is refused (C2).
         checkNames("operation", definition, `the operation "{tostring(definition.name)}"`)
         local erased: OperationTypes.Definition = {
@@ -51,8 +55,9 @@ local function createSliceHandle<T>(
         local declared = declareOperation(context.operations, context.slices, erased)
         -- Instantiated through a typed local: the old solver wants a field to match exactly.
         local sample: (args: A) -> R = carryTypes
-        local handle: PlayerDataTypes.Operation<A, R> =
-            { name = declared.name, slice = declared.slice, sample = sample }
+        local dataSample: () -> T = carryData
+        local handle: PlayerDataTypes.Operation<A, R, T> =
+            { name = declared.name, slice = declared.slice, sample = sample, dataSample = dataSample }
         return handle
     end
 
@@ -90,7 +95,7 @@ local function createSliceHandle<T>(
         end,
         operation = operation,
         update = updateSlice,
-        changed = function(listener: (id: Id, new: T, old: T, operation: string?) -> ()): Cleanup
+        changed = function(listener: (id: Id, new: T, old: T, operation: string?, args: unknown) -> ()): Cleanup
             -- The listener is given values of its own slice, which are T.
             local erased: SessionTypes.Listener = (listener :: unknown) :: SessionTypes.Listener
             return addToList(context.listeners, key, erased)
@@ -104,6 +109,10 @@ local function createSliceHandle<T>(
                 end
                 return hook(request)
             end)
+        end,
+        observe = function(watch: (id: Id, value: T) -> ()): Cleanup
+            -- The watcher is given values of its own slice, which are T.
+            return observeSlice(context, key, (watch :: unknown) :: (id: Id, value: unknown) -> ())
         end,
         beforeSave = function(collect: (id: Id, data: T) -> T?): Cleanup
             -- The collector is given the value of its own slice, which is a T.

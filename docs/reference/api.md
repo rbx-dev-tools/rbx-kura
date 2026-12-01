@@ -24,7 +24,7 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | `generateErasureTemplates(manifest, testers?)` | Every template to declare for Roblox's automatic erasure (N6): the key templates of `erasurePatterns`, and one data store template per store of players, `<game>.own.<env>.v<n>.u{UserId}` (and `.t<tester>` before the user id for each tester name), which names the store of every slot and member record of a player. Raises past the 100 templates an experience may declare. |
 | `reconcileRecords(index, keys)` | The repair tool of N8: the keys a listing of a player's own store found (`readPages` over `ListKeysAsync`) against the index of the profile as stored. Answers `{ unlisted, missing }`: keys no entry names, and `ready` entries with no key. Writes nothing. |
 
-Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, `View`, `StorageState`, `StorageOption`, the definitions, and what each module returns (`Receipts`, `ReceiptInfo`, `Inbox`, `Transfer`, `Transactions`, `Switches`, `Drops`, `PlayerText`, `Audit`).
+Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `Result<R>`, `ApplyResult<R, T>`, `StepsResult`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, `View`, `StorageState`, `StorageOption`, the definitions, and what each module returns (`Receipts`, `ReceiptInfo`, `Inbox`, `Transfer`, `Transactions`, `Switches`, `Drops`, `PlayerText`, `Audit`).
 
 A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing` in Lune), is never loaded by the main one:
 
@@ -49,8 +49,8 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `retiredSlice(definition)` | no | Declares a slice that left the game, `{ key, codec?, migrations? }`, which moves still read with the label `"retired"`. It has no handle. The save after the load removes its data and stores its migration version one above its list, so an older build refuses the record (`NewerData`). `kind` is the kind of record that held it, as the live slice had it. Before the first load. |
 | `schema()` | no | The newest pair of versions of every live slice, `{ [key] = { codec, version } }`: the lengths of its codec list and of its migration list ([design 30.5](../design.md#305-saving-and-the-two-step-deployment)). |
 | `read(id, slice)` | no | The value in memory, or `nil` when no session is held. |
-| `apply(id, operation, args)` | no | Runs an operation. |
-| `step(id, operation, args)`, `edit(id, slice, edit)` and `applyAll(steps)` | no | Several changes of one record, all or nothing (A19): `step` builds an operation step, `edit` an update step, a plain update of one slice with every rule of `update`. `Step` is a union tagged by `kind` (`"operation"` or `"update"`), which a game never writes. The results come in order: the result of each operation, the new value of each update. A transaction takes operation steps only. |
+| `apply(id, operation, args)` | no | Runs an operation. On success the result also carries `data`, the value the operation left in its slice, frozen, typed by the slice: the table `read` answers right after (A22). |
+| `step(id, operation, args)`, `edit(id, slice, edit)` and `applyAll(steps)` | no | Several changes of one record, all or nothing (A19): `step` builds an operation step, `edit` an update step, a plain update of one slice with every rule of `update`. `Step` is a union tagged by `kind` (`"operation"` or `"update"`), which a game never writes. The results come in order: the result of each operation, the new value of each update; `data` holds, for each step, the value its slice was left with once every step was kept (A22). A transaction takes operation steps only. |
 | `canMoveValue(id)` | no | Whether value can move out of the record now: a state of this server's ownership (lease confirmed, last save `Saved`, not closing, no plug-in blocking), not a permission. Gameplay gains never need it. |
 | `saveAsync(id)` | yes | Saves now, and answers the outcome. |
 | `loadAsync(id, cancelled?, mode?)` | yes | Loads a record and answers its session. `mode` is `"ask"` (the default: a holder is asked for the record) or `"quiet"`, the load of a tool: nothing is asked of a holder, the record is taken only when nobody holds it or its holder stayed still for a whole lease, and a holder that lives answers `Held`. |
@@ -75,7 +75,8 @@ What `slice` returns carries every call that takes a function of the slice's dat
 | `uniques(list)` | no | Declares how the unique items held are listed: dropping one is a move of value. Once, before the first load. |
 | `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `category`, `once` and `writes`. Any other field is refused. |
 | `update(id, edit)` | no | Replaces the value with what `edit` returns. An edit that returns `nil`, or the value it was given, changes nothing and fires nothing. |
-| `changed(listener)` | no | Every change of the slice, with the new and old value and the operation's name. |
+| `changed(listener)` | no | Every change of the slice, `(id, new, old, operation, args)`: the new and old value, and the name and the arguments of the operation, both nil for a plain update. |
+| `observe(watch)` | no | Calls `watch(id, value)` with the value of the slice in every record held, then with each new value, and with its value in each record loaded later (A22). Returns the function that stops it. |
 | `allow(hook)` | no | `playerData.allow` for this slice alone: the same `request` and answers, asked only about operations and updates of the slice, among the instance's hooks in the order they were all added. Returns the function that removes it; a slice may have several. |
 | `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot. |
 | `key`, `default` | | The slice's key and default. |
@@ -113,7 +114,7 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 | `canMoveValueChanged` | The answer of `canMoveValue` changed. |
 | `sessionLost` | Another server holds the record; this session ended. |
 | `released` | The session was released, with how: `Saved`, `Requested`, `NotOwned` or `Unknown`. |
-| `applied` | An operation was applied, with its measured deltas. |
+| `applied` | An operation was applied, with its measured deltas, its arguments (`args`) and the value it left (`data`). |
 
 ## Testing in Lune
 
