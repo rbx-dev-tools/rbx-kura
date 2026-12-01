@@ -89,7 +89,7 @@ A slice that declares [totals](../reference/api.md#the-slice-handle) needs the m
 ## 4. An unknown option or field
 
 ```text
-createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, replayCheck, strictUpdates, testRun, testers, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
+createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, replayCheck, storage, strictUpdates, testRun, testers, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:
@@ -185,7 +185,7 @@ Receipts, transfers, drops, trades, audit and switches take part in every load a
 
 ## 10. The data stores cannot be reached
 
-Players are sent away with your `loadFailed` message after about 90 seconds, and the load answers `Timeout`. **The library prints nothing** in this version. In Studio the usual cause is [API access or the universe id](studio-and-testing.md#studio-setup); on a live server, an outage of the data stores. Roblox's own errors, when you call a data store yourself, read:
+Players are sent away with your `loadFailed` message after about 90 seconds, and the load answers `Timeout`. **The library prints nothing** for an outage. In Studio with no access to the data stores, the instance uses memory stores instead and warns once (`memory stores in use (...)`): if you see neither that warning nor a load, the cause is [the universe id](studio-and-testing.md#studio-setup), the option `storage = "roblox"`, or an outage. On a live server it is an outage of the data stores. Roblox's own errors, when you call a data store yourself, read:
 
 ```text
 502: API Services rejected request with error. Error code: 7 Reason: Studio access to APIs is not allowed.

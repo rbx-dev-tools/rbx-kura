@@ -83,6 +83,7 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`viewSeconds`](#viewseconds) | instance | 30 | as set |
 | [`viewEntries`](#viewentries) | instance | 200 | as set |
 | [`viewReadsPerMinute`](#viewreadsperminute) | instance | 60 | as set |
+| [`storage`](#storage) | instance | `"auto"` | as set |
 
 ### `mode`
 
@@ -163,6 +164,20 @@ How many records the views of this server keep at most; past it, the record read
 ### `viewReadsPerMinute`
 
 How many reads the views of this server send in a minute at most. A view past it is refused with `Limited`. Views are refused too, whatever this says, when the server's read budget is down to what its loads need: a view never delays a load.
+
+### `storage`
+
+Where the records of this instance live, chosen once when the instance is made and never changed afterwards.
+
+- `"auto"`: Roblox's data stores. In Studio the instance first makes one probing read; when its error says Studio has no access to the data stores (API access off, or a place never published), the instance uses **memory stores** for the life of the server, and says so once: a warning that names the cause, the answer of `playerData.storage()`, and an event `storage` of the log at the level `info`. A throttle or an outage in Studio is no reason: the data stores stay. On a live server nothing is probed.
+- `"roblox"`: Roblox's data stores, whatever Studio says. Without access a load then fails as it would in an outage.
+- `"memory"`: memory stores, in Studio and tests. On a live server it raises when the instance is made.
+
+```text
+memory stores in use (Studio API access is off): nothing is saved to Roblox's data stores, and the data of this server lasts until it stops (A18)
+```
+
+Memory stores start empty at every server start, and two instances of one server share them. **Leave it** at `"auto"`, and turn Studio access on (Game Settings, Security) when a test must keep data between sessions.
 
 ## The renewal period
 

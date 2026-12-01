@@ -112,8 +112,17 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   erased by one data store template (`generateErasureTemplates`); `reconcileRecords` compares a
   listing with the index. New reasons: `WrongKind`, `NotListed`, `TooMany`. A data store port may
   offer `RemoveAsync`, which a deletion needs.
+- **Studio without API access** (A18): the option `storage`, `"auto"` by default. In Studio one
+  probing read at the start of the instance; when its error says Studio has no access to the data
+  stores, the server keeps its records in memory stores until it stops, warns once with the
+  cause and logs an event `storage`. `playerData.storage()` answers `"roblox"`, `"memory"` or
+  `"probing"`. `"roblox"` refuses the fallback, `"memory"` asks for it; a live server never uses
+  memory stores. Types `StorageState` and `StorageOption`.
 
 ### Fixed
+
+- A view of a slot or a member record decodes only the slices of its kind, as its load does,
+  instead of filling the slices of the profile from their defaults.
 
 - Game code that yields where the library calls it is stopped where it yields: its thread is
   closed, so the rest of it never runs. That holds for every operation, edit, validator, codec,

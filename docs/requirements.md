@@ -113,12 +113,12 @@ The developer keeps control of everything that is a trade-off. The library picks
 | How many records the views keep, `viewEntries` (A17) | instance | 200: records, the oldest read leaves first | as set |
 | Reads of the views per minute, `viewReadsPerMinute` (A17) | instance | 60: half of what a server with no player starts with | as set |
 | Kinds of records and their bounds, `kinds` (N7, N8) | instance; slice for the kind that holds it | none: profiles and world records only; `maxSlots` 5, `maxRecords` 50 when a kind is declared | as set |
+| Storage in Studio, `storage` (A18) | instance | `auto`: Roblox's data stores, and memory stores when Studio has no access to them | as set; never anything but Roblox's data stores on a live server |
 
 Planned by version 8 and not built yet, so no option of the code stands behind these rows:
 
 | Tunable | Scope | Default | Studio and tests |
 |---|---|---|---|
-| Storage in Studio, `storage` (A18) | instance | `auto`: Roblox's data stores, and memory stores when Studio has no access to them | as set; never anything but Roblox's data stores on a live server |
 | Unknown slices and unknown fields at load, `unknownSlices`, `unknownFields` (A21) | instance; slice for the fields | `keep` | as set |
 | Renewal period and lease of a kind of record (N7, E10) | instance, kind of record | the profile's for every kind: the lease is not written in the record, so a period of its own waits until it is; with a slot per player the renewals of a full server take 36.6 % of the write budget (`fullServerSlotRenewals`) | as set |
 | How new codec entries and migration steps reach the stored data, `rollout` (S3, version 9) | instance | `atOnce`: the form for a game before release | as set |
@@ -214,7 +214,7 @@ Checked against the official documentation on 2026-11-30: [error codes and limit
 - the write budget a renewal every 10 seconds takes at the scale of a full server and of the experience (E10);
 - what `GetRequestBudgetForRequestType` reads over the minutes a server holds records, and that a core reading it stretches its renewals as on the bench (E3): the role D of the core suite, `budgetHold`, written and not yet run on the real service; with players in the server, it needs a Studio or a live place;
 - what the save path costs on a record of one megabyte with the engine's own `JSONEncode` (E7): the measurement `savePathLargeRecord` of the conformance suite, written and not yet run on the real service;
-- **for version 8.** The exact error a data store call raises in Studio when the experience has no API access, and when the place is not published (A18): the Studio layer ran on memory stores on 2026-12-01 because the CI experience refuses API access there, and the text it met is recorded with the first run of the case `studioWithoutAccess`;
+- **for version 8.** The exact error a data store call raises in Studio when the place was never published (A18). The text with API access off is measured (the row on Studio and API access above), and the probe of the storage fallback matches it (`StorageFormat.NO_ACCESS`). For a place never published, the probe matches the documented wording `You must publish this place to the web to access DataStore.` (on the part `publish this place`): **not measured**, a guess written 2026-12-01 when the fallback was built, to be confirmed by the case `studioWithoutAccess`, on a place never published, before a game relies on it. Until then a place that raises another text there keeps Roblox's data stores, and its loads fail as before;
 - whether the key info a transform is given belongs to the value it is given, on the first run and on the run made again after a stale read, and whether `CreatedTime` survives a write that returns no key info (A20);
 - a data store per player (N7): whether the number of data stores of an experience is limited or costs anything, what `ListKeysAsync` draws from the budgets, how long a key written or removed takes to show in a listing, and whether a listing is served by the read cache; the conformance case `storePerPlayer` measures the first write to twenty new stores and the delays of a listing (written, not run yet: until its run, the naming of N7 rests on the guide alone);
 - the erasure templates end to end, on the test experience with a dummy account (N6): a data store template whose pattern holds dots and a prefix before the token, a key template with a fixed suffix after the token, and what a session connected at that moment sees;
@@ -529,6 +529,7 @@ Ids are never renumbered. A new requirement takes the next free id of its sectio
 - **Version 8** (2026-12-01). What games do. The requirements had been built from risks; a feature matrix (26 data libraries, the version 2 plans of Strata, the owner's five games) found seven features of the core that no requirement asked for. Their design is in [`design.md`](design.md#29-version-8-what-games-need) and their work items in its [section 27](design.md#271-work-for-version-8).
   - **A17** (new, core): the view, a read of a record with no session: what it returns while another server holds the record, its cache, its budget.
   - **A18** (new, core): Studio without API access falls back to memory stores, chosen once, announced, never on a live server.
+  - **Built** (2026-12-01, chore/v8-merge): A17, A18, A19, N7 and N8, with the specs of their rows that run in Lune; what runs on Roblox (layer 3 and the case `studioWithoutAccess` for A18, the cases of N6 and N7) has not run yet. A20, A21 and S7 are not built (design 27.1).
   - **A19** (new, core) and **A1**: plain updates as steps of `applyAll`.
   - **A20** (new, core): creation, last owner write, session count and time away, from the stamps of the service.
   - **A21** (new, core, opt-in): unknown slices and unknown fields refused at load, before the lock.

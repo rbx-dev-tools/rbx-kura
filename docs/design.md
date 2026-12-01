@@ -3320,6 +3320,30 @@ specs only, on `createFakeEngine`. **Real suite**: layer 3 runs the Studio scena
 experience with API access off and expects the announcement; the case records the error texts
 in section 0 of the requirements.
 
+#### 29.2.1 As built
+
+`src/core/services`: `StorageFormat`, `noAccessCause`, `chooseStorage`, `createMemoryStores`,
+`announceStorage` and `createStoragePort`, with three specs. Where it differs from the design
+above, and why:
+
+- **`createPlayerData` does not yield.** `createStoragePort` starts the probe in a thread of its
+  own when the instance is made, and every call of the port waits for the answer (a gate), so the
+  probe still comes before any load, the manifest check included. Until it answers,
+  `storage()` says `"probing"`; `StorageState` is `"probing" | "roblox" | "memory"`.
+- **No store of Roblox is asked for before the probe answers.** `get` hands out a store that
+  waits for the choice: in a place never published, `GetDataStore` itself raises.
+- **The patterns are not empty.** The read text with API access off is measured (section 0,
+  2026-12-01), and so is the write text. The text of a place never published is the documented
+  one, matched on `publish this place`, and marked not measured in section 0 until the case
+  `studioWithoutAccess` runs.
+- **The memory stores belong to the server.** The first instance that chooses memory puts them in
+  `services.memoryStores`, which every later instance over the same services uses, as
+  `services.writes` is shared for the budget.
+- **"Live" is the environment of `readEnvironment`.** `memory` raises only on a live server; the
+  test world (the memory world, the bench) may ask for it. `auto` probes only where
+  `server.isStudio` is true, the fake engine of the Studio layer included, where the read answers
+  and the choice is `roblox`.
+
 ### 29.3 Several records per player: slots and member records (N7, N8, N6)
 
 **The question.** A save slot is "player × slot name"; a player's record inside a world is
