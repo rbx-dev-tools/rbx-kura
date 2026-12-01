@@ -26,4 +26,10 @@ return table.freeze({
     -- The instance the declarations are loaded on.
     CHECK_GAME = "check",
     CHECK_SERVER = "declarations",
+    -- The second server of `checkGameCode`, which loads the record again, and its player: a
+    -- made-up user id of the right shape.
+    CHECK_OTHER_SERVER = "declarations-again",
+    CHECK_USER = 1234567890,
+    -- How long the visit of `checkGameCode` may take on the clock of the world.
+    CHECK_VISIT_SECONDS = 600,
 })

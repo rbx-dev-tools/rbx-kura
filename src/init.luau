@@ -6,8 +6,10 @@ local PlayerDataTypes = require("@self/PlayerDataTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
 local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
+local callGame = require("@self/libraries/callGame")
 local createPlayerData = require("@self/core/store/createPlayerData")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
+local noYield = require("@self/libraries/noYield")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 
@@ -49,4 +51,9 @@ return {
     parseName = parseName,
     -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
     perItem = perItem,
+    -- Runs a function that must not yield (A12): `noYield` raises "Yielding is not allowed"
+    -- with the stack when it yields, and its rest never runs; `callGame(true, fn, ...)` answers
+    -- the failure first instead, as the library does for every function of the game it calls.
+    noYield = noYield,
+    callGame = callGame,
 }
