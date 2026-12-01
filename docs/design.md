@@ -4723,7 +4723,6 @@ resolves badly. A method of its own keeps every existing call as it was. The exa
 documentation that wrote a dummy argument (the starter pack of the receipts page, the clearing
 of a plot on the options page) use it now.
 
-
 ### 31.7 Once per record (A26)
 
 `once` names an application for `applied` and the audit, and the core remembers nothing of it.
@@ -4759,7 +4758,6 @@ marker stays in the record, so it counts in its size (E7): one per code, not per
 read of the markers is public: a refusal says it, and a game that shows "claimed" keeps that in
 its slice. `once` is unchanged, so no game that used it sees a refusal it did not ask for.
 
-
 ### 31.8 The game's last word before a save (A27)
 
 A game that keeps play time or a round's state outside the record had two poor ways to put it
@@ -4794,7 +4792,6 @@ library could not see, and a release must not refuse it.
 each load and remove it at each release; one hook given the id does the same with no
 bookkeeping. A last-save signal fired after the snapshot would be too late to change anything.
 
-
 ### 31.9 Reset and erase one record (A28, X5)
 
 What existed: the reason `Erased`, the erasure mark and the fence of a slot's deletion
@@ -4827,59 +4824,6 @@ names and for the `RightToErasureRequest` webhook.
 **Not built.** An erasure of everything about a player across other records (a world's member
 list, a leaderboard) is the extended erasure of X5, still the game's.
 
-
-### 31.11 The ports a game's specs write (A8)
-
-A game that wrapped the memory stores to count its writes, or wrote stores of its own for a
-spec, required `core/services/ServiceTypes` by its path inside the package, which a release may
-move. The entry now exports every type `Services` is made of: `DataStores`, `DataStore`,
-`Transform`, `KeyInfo`, `Tasks`, `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`,
-`RequestType`, `Json`, the log types (`LogEvent`, `LogLevel`, `LogStep`), what
-`createRobloxServices` takes (`RobloxEngine`, `RobloxOptions`), and `LoadMode`. They are the
-same definitions re-exported, so a value typed by one is the other, and nothing else changes.
-The spec of the entry writes a counting store with them alone.
-
-### 31.13 A slice declared too late (A15)
-
-The seal of part 2 (30.6) already refused a slice declared after the first load or check, with a
-message that named neither what came first nor where. A slice declared after `bindPlayers` was
-worse: it passed while no player had come, and raised in the first server where one had, so
-the same build failed or not with the order of arrivals.
-
-**What seals.** The seal keeps what made it, `sealedBy`: the first load ("the first load, of
-1234567890 at Main.server.luau:30"), the first view, `bindPlayers`, or `checkMigrations`, with
-the game's line that called it (`callerSite`, looked up once, when nothing sealed them yet).
-`bindPlayers` now seals first, through `host.sealDeclarations(what)`, before its manifest check
-yields: a slice declared after it raises at once, whether or not a player came. A slice declared
-after the seal raises `late slice: "pets" at Pets.luau:4 is declared after bindPlayers at
-Main.server.luau:12: declare every slice before it, since the moves between slices are checked
-then`. Nothing else changes: the seal was already the one place that refused it, and a game
-whose declarations cannot work together now fails at `bindPlayers` in Studio, where it failed at
-the first arrival.
-
-**Why on the host.** `bindPlayers` is built on the instance's public calls and its host, as a
-module is; a seal on the instance would be one more public call that only the loader needs.
-Totals and uniques declared late keep their own message, which already names the slice.
-
-### 31.12 Players in the memory world (A8)
-
-The memory world gave services with no players port, so `bindPlayers` raised there, and games
-tested their loader by swapping modules at require time. The port the library's own specs
-drive, `createPlayersPort`, now comes with every server: `world.server(jobId)` carries it as
-`players`, and `world.players(jobId)` answers the stage that drives it: `join(userId)` and
-`leave(userId)` stand for `PlayerAdded` and `PlayerRemoving` of one Player object,
-`failTeleport(userId, result?)` for `TeleportInitFailed`, `present(userId)` says whether a
-visit is under way, and `kicks` lists every kick as `"<userId> <message>"`. A departure runs in a
-thread of its own, as on the engine, so a release that waits never holds the spec that made the
-player leave.
-
-**One stage per job id.** Specs call `server(jobId)` more than once for one server (the services
-of an instance, then the same server's services for `bindPlayers`); each call gives the same
-port, so the players of a server are one set whatever the number of calls, and
-`players(jobId)` raises for a job id the world never made. A spec that sets its own port on the
-services keeps it: nothing reads the world's port but `bindPlayers`. The guide shows a game's
-loader tested across two servers (`studio/players`).
-
 ### 31.10 Environment names stay a closed set (N3)
 
 A game with three deployments, `pvp-dev`, `pvp-staging` and `pvp-prod`, found no environment of
@@ -4903,3 +4847,55 @@ deployments in separate experiences never share a store, and each keeps the defa
 is needed at all. Deployments that share one experience map each to its class (`test`,
 `staging`, `production`), and a second deployment of one class goes in `game` (`pvp-qa` with
 `staging`), which is the field that names a product's stores and carries no guarantee.
+
+### 31.11 The ports a game's specs write (A8)
+
+A game that wrapped the memory stores to count its writes, or wrote stores of its own for a
+spec, required `core/services/ServiceTypes` by its path inside the package, which a release may
+move. The entry now exports every type `Services` is made of: `DataStores`, `DataStore`,
+`Transform`, `KeyInfo`, `Tasks`, `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`,
+`RequestType`, `Json`, the log types (`LogEvent`, `LogLevel`, `LogStep`), what
+`createRobloxServices` takes (`RobloxEngine`, `RobloxOptions`), and `LoadMode`. They are the
+same definitions re-exported, so a value typed by one is the other, and nothing else changes.
+The spec of the entry writes a counting store with them alone.
+
+### 31.12 Players in the memory world (A8)
+
+The memory world gave services with no players port, so `bindPlayers` raised there, and games
+tested their loader by swapping modules at require time. The port the library's own specs
+drive, `createPlayersPort`, now comes with every server: `world.server(jobId)` carries it as
+`players`, and `world.players(jobId)` answers the stage that drives it: `join(userId)` and
+`leave(userId)` stand for `PlayerAdded` and `PlayerRemoving` of one Player object,
+`failTeleport(userId, result?)` for `TeleportInitFailed`, `present(userId)` says whether a
+visit is under way, and `kicks` lists every kick as `"<userId> <message>"`. A departure runs in a
+thread of its own, as on the engine, so a release that waits never holds the spec that made the
+player leave.
+
+**One stage per job id.** Specs call `server(jobId)` more than once for one server (the services
+of an instance, then the same server's services for `bindPlayers`); each call gives the same
+port, so the players of a server are one set whatever the number of calls, and
+`players(jobId)` raises for a job id the world never made. A spec that sets its own port on the
+services keeps it: nothing reads the world's port but `bindPlayers`. The guide shows a game's
+loader tested across two servers (`studio/players`).
+
+### 31.13 A slice declared too late (A15)
+
+The seal of part 2 (30.6) already refused a slice declared after the first load or check, with a
+message that named neither what came first nor where. A slice declared after `bindPlayers` was
+worse: it passed while no player had come, and raised in the first server where one had, so
+the same build failed or not with the order of arrivals.
+
+**What seals.** The seal keeps what made it, `sealedBy`: the first load ("the first load, of
+1234567890 at Main.server.luau:30"), the first view, `bindPlayers`, or `checkMigrations`, with
+the game's line that called it (`callerSite`, looked up once, when nothing sealed them yet).
+`bindPlayers` now seals first, through `host.sealDeclarations(what)`, before its manifest check
+yields: a slice declared after it raises at once, whether or not a player came. A slice declared
+after the seal raises `late slice: "pets" at Pets.luau:4 is declared after bindPlayers at
+Main.server.luau:12: declare every slice before it, since the moves between slices are checked
+then`. Nothing else changes: the seal was already the one place that refused it, and a game
+whose declarations cannot work together now fails at `bindPlayers` in Studio, where it failed at
+the first arrival.
+
+**Why on the host.** `bindPlayers` is built on the instance's public calls and its host, as a
+module is; a seal on the instance would be one more public call that only the loader needs.
+Totals and uniques declared late keep their own message, which already names the slice.
