@@ -23,4 +23,9 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(exitsClose < takeover)
         expect.truthy(SessionFormat.RENEW_PERIOD_SECONDS * 2 < exitsClose, "two failed renewals fit in the lease")
     end)
+
+    spec.test("the margin before an announced restart leaves a release the time to give up", function(expect)
+        expect.truthy(SessionFormat.RESTART_MARGIN_SECONDS > SessionFormat.RELEASE_GIVE_UP_SECONDS)
+        expect.truthy(SessionFormat.RESTART_MARGIN_SECONDS > SessionFormat.CLOSE_BUDGET_SECONDS)
+    end)
 end
