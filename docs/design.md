@@ -1133,11 +1133,9 @@ local playerData = require("../PlayerData")
 
 export type Coins = { balance: number }
 
-local NO_COINS: Coins = { balance = 0 }
-
-local CoinsSlice = playerData.slice({
+local CoinsSlice = playerData.slice<<Coins>>({
     key = "coins",
-    default = NO_COINS,
+    default = { balance = 0 },
     studio = { balance = 10000 },
 })
 
@@ -1258,6 +1256,12 @@ language server (section 0 of the requirements), and decided four things:
   under both solvers, so `maxBytse = 4000`, or `totals` left in a slice's definition from before
   this change, would be dropped without a word. `declareSlice` and the handle's `operation` raise
   on any field that is not an option.
+- **A slice with a named type names it at the call**: `playerData.slice<<Coins>>({ key = "coins",
+  default = { balance = 0 } })`, with no typed local for the default. Both solvers check the
+  default against `Coins` (a field of the wrong type or a missing required field is an error),
+  accept a default that leaves out an optional field, and type `data` as `Coins` in every method
+  of the handle. A slice with no named type keeps `playerData.slice({ key, default })`, typed by
+  its default.
 - **What Luau cannot do, and what the developer writes there:**
   - Under LuauSolverV2, a `run` that refuses (`return nil, why`) in one branch and returns new data
     in another states its results, `): (Coins?, number)`. When the expected results of a function

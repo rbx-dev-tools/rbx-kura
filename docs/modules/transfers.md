@@ -159,8 +159,7 @@ type Bag = { swords: { [string]: { dropped: boolean } } }
 
 return function(playerData: PlayerData.PlayerData, inbox: PlayerData.Inbox)
     local drops = PlayerData.createDrops(playerData, inbox) -- before any player is loaded
-    local NO_SWORDS: Bag = { swords = {} }
-    local bag = playerData.slice({ key = "bag", default = NO_SWORDS })
+    local bag = playerData.slice<<Bag>>({ key = "bag", default = { swords = {} } })
     -- A dropped sword stays in the record, so it stays listed here.
     bag.uniques(function(data)
         local held: { [string]: boolean } = {}

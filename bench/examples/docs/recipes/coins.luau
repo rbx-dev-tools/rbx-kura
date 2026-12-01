@@ -5,10 +5,8 @@ local PlayerData = require("../../../../src")
 --- page
 type Coins = { balance: number }
 
-local NO_COINS: Coins = { balance = 0 }
-
 local function declareCoins(playerData: PlayerData.PlayerData)
-    local coins = playerData.slice({ key = "coins", default = NO_COINS, studio = { balance = 10000 } })
+    local coins = playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 }, studio = { balance = 10000 } })
     -- Coins are value: lowering this total is a move of value, which an operation does.
     coins.total("coins", function(data)
         return data.balance
