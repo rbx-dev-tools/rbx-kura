@@ -21,6 +21,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "apply",
                         "applyAll",
                         "canMoveValue",
+                        "checkManifestAsync",
                         "host",
                         "loadAsync",
                         "nameOf",
@@ -201,7 +202,7 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "receipts",
                 what = "the calls of the receipts module",
-                expect = { items = { "handle", "handleWith", "process" }, exact = true },
+                expect = { items = { "handle", "handleWith", "process", "processBound", "products" }, exact = true },
             },
             {
                 marker = "update.data",
