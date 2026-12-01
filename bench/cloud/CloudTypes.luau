@@ -114,4 +114,11 @@ export type CoreReport = {
     cleanup: Cleanup,
 }
 
+-- What a rojo project puts in the place it builds (`readPlaceMounts`): each folder it mounts with
+-- the instance it becomes, and the suffixes of the files it leaves out.
+export type PlaceMounts = {
+    mounts: { { instance: string, path: string } },
+    ignoredSuffixes: { string },
+}
+
 return nil

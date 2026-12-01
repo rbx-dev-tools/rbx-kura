@@ -15,4 +15,18 @@ export type FieldReader = {
     done: () -> (),
 }
 
+-- One `require` a source file makes: the file that makes it and the path it names.
+export type Required = { from: string, path: string }
+
+-- Every file a set of entry files loads through `require("...")`, read from the sources
+-- (`requireGraph`): the files, the first file that required each of them (none for an entry), the
+-- relative requires that name no file, and the requires that are not relative (a library of Lune
+-- such as `@lune/fs`), which nothing but Lune can load.
+export type RequireGraph = {
+    files: { [string]: boolean },
+    requiredBy: { [string]: string },
+    missing: { Required },
+    foreign: { Required },
+}
+
 return nil
