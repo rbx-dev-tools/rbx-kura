@@ -17,6 +17,7 @@ local RealFormat = require("../bench/conformance/real/RealFormat")
 local RealTypes = require("../bench/conformance/real/RealTypes")
 local buildReport = require("../bench/cloud/buildReport")
 local conformanceCases = require("../bench/conformance/conformanceCases")
+local countOutsideWrite = require("../bench/cloud/countOutsideWrite")
 local createRunId = require("../bench/cloud/createRunId")
 local deleteStores = require("../bench/cloud/deleteStores")
 local formatReport = require("../bench/cloud/formatReport")
@@ -153,11 +154,9 @@ local function writeFromOutside()
             break
         end
         for _, key in { RealFormat.OUTSIDE_CACHE_KEY, RealFormat.OUTSIDE_CONTENDED_KEY } do
-            -- A write that raised failed: were it to end this thread, `writing` would stay true
-            -- and the run would wait for it for ever, its stores never deleted.
-            local called, ok = pcall(writeOutside, transport, credentials, probes, key, round)
-            outside.sent += 1
-            outside.failed += if called and ok then 0 else 1
+            countOutsideWrite(outside, function(): boolean
+                return writeOutside(transport, credentials, probes, key, round)
+            end)
         end
         task.wait(CloudFormat.OUTSIDE_ROUND_SECONDS)
     end

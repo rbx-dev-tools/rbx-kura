@@ -74,5 +74,15 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(hasText(text, "- SetAsync: `104: Cannot store Array in data store.`"))
         expect.truthy(hasText(text, "Stores deleted: 1. Stores left behind: 0."))
         expect.truthy(hasText(text, "40 sent, 0 refused"))
+        expect.truthy(not hasText(text, "The first write that raised"), "no error when none raised")
+    end)
+
+    spec.test("the first outside write that raised is reported with its stack", function(expect)
+        local report = table.clone(REPORT)
+        report.outside = { sent = 40, failed = 1, firstProblem = "the transport broke\nwriteOutside:12" }
+        local text = formatReport(report)
+        expect.truthy(hasText(text, "40 sent, 1 refused"), text)
+        expect.truthy(hasText(text, "  The first write that raised:\n\n  ```text\n  the transport broke\n"), text)
+        expect.truthy(hasText(text, "  writeOutside:12\n  ```"), text)
     end)
 end

@@ -5,6 +5,7 @@ local CloudFormat = require("./CloudFormat")
 local CloudTypes = require("./CloudTypes")
 local RealFormat = require("../conformance/real/RealFormat")
 local RealTypes = require("../conformance/real/RealTypes")
+local countOutsideWrite = require("./countOutsideWrite")
 local createSimEngine = require("./createSimEngine")
 local runInWorld = require("../spec/runInWorld")
 local runOnServer = require("../conformance/real/runOnServer")
@@ -24,11 +25,10 @@ local function simulateTask(options: RealTypes.Options, withOutside: boolean): (
         writer.spawn(function()
             for round = 1, if withOutside then CloudFormat.OUTSIDE_ROUNDS else 0 do
                 for _, key in { RealFormat.OUTSIDE_CACHE_KEY, RealFormat.OUTSIDE_CONTENDED_KEY } do
-                    local ok = pcall(function()
+                    countOutsideWrite(stats, function(): boolean
                         store:SetAsync(key, { n = round })
+                        return true
                     end)
-                    stats.sent += 1
-                    stats.failed += if ok then 0 else 1
                 end
                 writer.sleep(CloudFormat.OUTSIDE_ROUND_SECONDS)
             end
