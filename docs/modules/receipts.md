@@ -91,6 +91,7 @@ end
 
 `process` and `processBound` read and write the same purchase ids of the record, so a purchase delivered through one and then the other is granted once: a game can move from `ProcessReceipt` to bound handlers, or use both. Bind after every `handle`; without the filter, the handler catches every developer product no other handler claims.
 
+<!-- example: modules/receiptsBound -->
 ```luau
 MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receiptInfo)
     return Enum.ReceiptDecision[receipts.processBound(receiptInfo)]

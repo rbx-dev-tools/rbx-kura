@@ -71,6 +71,7 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`writes`](#writes) | instance, slice, operation | `"copy"` | as set |
 | [`maxBytes`](#maxbytes) | instance, slice | 262,144 | as set |
 | [`refuseBuffers`](#refusebuffers) | instance, slice | off | as set |
+| [`budgetReserve`](#budgetreserve) | instance | 0.5 | as set |
 | [`debug`](#debug) | instance | off | as set |
 | [`freshReadBeforeWrite`](#freshreadbeforewrite) | instance | off | as set |
 | [`freezeValues`](#freezevalues) | instance, slice | on | forced |
@@ -111,6 +112,10 @@ The largest encoded size of one slice, in bytes of JSON. A change that passes it
 ### `refuseBuffers`
 
 Refuses a buffer in the stored value of a slice. A data store keeps the bytes of a buffer, but a tool that reads the stored JSON sees base64. **Turn it on** for a slice your tools must read.
+
+### `budgetReserve`
+
+The share of each request budget (the server's and the experience's) left to your game's own data store requests. The library keeps its writes within the rest: saves with changes may use up to 95 % of a budget, pure renewals 85 %, and when the room is short the renewals stretch, up to 20 seconds apart. 0.5 leaves your game half of what each player brings and the whole base of the experience; raise it when your game makes many requests of its own.
 
 ### `debug`
 

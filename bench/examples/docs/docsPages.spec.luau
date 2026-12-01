@@ -41,6 +41,8 @@ end
 local function written(default: unknown): string
     if type(default) == "boolean" then
         return if default then "on" else "off"
+    elseif type(default) == "number" and default % 1 ~= 0 then
+        return tostring(default)
     elseif type(default) == "number" then
         local digits = string.format("%d", default)
         return (string.gsub(digits, "^(%d+)(%d%d%d)$", "%1,%2"))

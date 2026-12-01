@@ -89,7 +89,7 @@ A slice that declares [totals](../reference/api.md#the-slice-handle) needs the m
 ## 4. An unknown option or field
 
 ```text
-createPlayerData: "freezeValue" is not an option; known here: dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, maxBytes, mode, place, refuseBuffers, replayCheck, strictUpdates, testRun, validateEveryWrite, writes
+createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, maxBytes, mode, place, refuseBuffers, replayCheck, strictUpdates, testRun, testers, validateEveryWrite, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:
