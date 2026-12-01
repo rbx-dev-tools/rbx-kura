@@ -137,5 +137,8 @@ return function(services: PlayerData.Services, userId: number)
     local stopCollecting = coinsSlice.beforeSave(function(_, data)
         return { balance = data.--[[@beforeSave.data]]balance, history = {} }
     end)
-    return stopListening, stopCollecting
+    local stopAllowing = coinsSlice.allow(function(request)
+        return if request.--[[@allow.request]]origin == "debit" then "Closed" else nil
+    end)
+    return stopListening, stopCollecting, stopAllowing
 end

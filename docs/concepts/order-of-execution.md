@@ -143,23 +143,22 @@ flowchart LR
 | When | For the whole game | For one slice |
 |---|---|---|
 | after a change | `playerData.signals.applied` | `coins.changed(function(id, new, old) ... end)` |
-| before a change, to refuse it | `playerData.allow`, which sees every slice: check `request.slice` to keep one | not yet: filter `request.slice` in `playerData.allow` |
+| before a change, to refuse it | `playerData.allow`, which sees every slice | `coins.allow(function(request) ... end)`, asked only about the coins |
 | the shape of the data | | the `validate` of the slice |
 | one gesture of the game | | the operation itself: its `run` returns nil to refuse |
 
-A rule about one slice, today:
+A rule about one slice:
 
 ```luau
-playerData.allow(function(request)
-    if request.slice ~= "coins" then
-        return nil -- another slice: let it through
-    end
+coins.allow(function(request)
     if frozenAccounts[request.id] then
         return "Closed" -- refused: the coins do not change
     end
     return nil
 end)
 ```
+
+It is `playerData.allow` with `if request.slice ~= "coins" then return nil end` written for you: the same request, the same answers, the same cleanup, so a rule moves from one to the other unchanged. Every allow hook, of the instance or of a slice, is asked in the order it was added, and the first reason refuses: the hooks after it are not asked.
 
 ### When the core calls a module
 
@@ -258,7 +257,7 @@ sequenceDiagram
 
 Once every step passed its checks, the library looks at the change as a whole. If it lowers a total or drops a unique item, **value leaves the record**, and that is allowed only while this server's ownership is confirmed ([When value can move](moving-value.md)). Then all the slices are kept, and only then are the listeners told: a `changed` listener finds the record as all the steps left it. `changed` and `applied` fire synchronously, before `apply` returns.
 
-A plain `update` follows the same road with three differences: the reservation of a module is checked first (before the allow hooks, and `edit` is then not called), it fires `changed` but not `applied`, and it is not checked against the canMoveValue rule. An update that lowers a total raises in Studio and in tests (`strictUpdates`); in production it is applied, counted and reported, because value must leave through an operation ([Named operations](operations.md)).
+A plain `update` follows the same road with three differences: the reservation of a module is checked first (before the allow hooks, which an operation asks before its `run`, and `edit` is then not called), it fires `changed` but not `applied`, and it is not checked against the canMoveValue rule. An update that lowers a total raises in Studio and in tests (`strictUpdates`); in production it is applied, counted and reported, because value must leave through an operation ([Named operations](operations.md)).
 
 | | Your game code may | Your game code may not |
 |---|---|---|
@@ -456,7 +455,7 @@ Every function you give the library, when it runs, and its rule. **No yield** me
 | `run` | `slice.operation` | at each `apply`, `applyAll` step and module transfer; twice in Studio and tests | pure, no yield; returns the new value (or `nil`) and a result |
 | `once` | `slice.operation` | after `run`, when the step passed its checks | pure, no yield; returns the id of the step |
 | `edit` | `slice.update` | at the call, twice in Studio and tests | no yield; returns the new value or `nil` |
-| allow hook | `allow` | before every operation and plain update of the game, and the debits of the modules; never before a credit or a purchase grant | no yield; returns a reason or `nil` |
+| allow hook | `allow`, `slice.allow` | before every operation and plain update of the game, and the debits of the modules; never before a credit or a purchase grant | no yield; returns a reason or `nil` |
 | listener | `slice.changed` | after a change is kept, synchronously | no yield; may write again |
 | collector | `slice.beforeSave` | at every save, before the snapshot | no yield; returns a new value or `nil` |
 | binder | `observe` | at `loaded`, and at once for every session already held | no yield; may return a cleanup |

@@ -6,7 +6,7 @@ A game adds its own rules, logs and analytics around operations without a second
 
 Every instance has two hooks around its operations and updates:
 
-- **`playerData.allow(hook)`** is asked before every operation and every plain update. It returns nil to let the call through, or a reason of the `Reason` union to refuse it: the slice is left as it was and the caller gets `{ ok = false, reason = ... }`. It is the place for a per-player rate limit (`"Limited"`), an anti-cheat rule (`"Refused"`) or a feature closed for now (`"Closed"`). The value it returns removes the hook.
+- **`playerData.allow(hook)`** is asked before every operation and every plain update. It returns nil to let the call through, or a reason of the `Reason` union to refuse it: the slice is left as it was and the caller gets `{ ok = false, reason = ... }`. It is the place for a per-player rate limit (`"Limited"`), an anti-cheat rule (`"Refused"`) or a feature closed for now (`"Closed"`). The value it returns removes the hook. A rule about one slice goes on its handle: `coins.allow(hook)` takes the same hook and is asked only about requests on the coins, as `coins.changed` hears only the coins. Every allow hook, of the instance or of a slice, is asked in the order it was added; the first reason refuses and the hooks after it are not asked.
 - **`playerData.signals.applied`** fires after every operation that changed something, with its name, the record, the player, the other record of a transfer, the totals that moved (`deltas`) and the totals after (`balances`). It is the place for logs and analytics.
 
 ```luau

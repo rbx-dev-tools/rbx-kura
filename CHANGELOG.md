@@ -50,6 +50,8 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - `total(name, measure)`, `uniques(list)`: what is value, declared before the first load.
 - `operation({ name, run, category?, once?, writes? })`.
 - `update(id, edit)`, `changed(listener)`, `beforeSave(collect)`.
+- `allow(hook)`: `playerData.allow` asked only about the slice, with the same request and answers,
+  among the instance's hooks in the order they were all added.
 - `key`, `default`.
 
 ### Results and options

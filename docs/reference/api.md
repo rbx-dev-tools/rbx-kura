@@ -69,6 +69,7 @@ What `slice` returns carries every call that takes a function of the slice's dat
 | `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `category`, `once` and `writes`. Any other field is refused. |
 | `update(id, edit)` | no | Replaces the value with what `edit` returns. An edit that returns `nil`, or the value it was given, changes nothing and fires nothing. |
 | `changed(listener)` | no | Every change of the slice, with the new and old value and the operation's name. |
+| `allow(hook)` | no | `playerData.allow` for this slice alone: the same `request` and answers, asked only about operations and updates of the slice, among the instance's hooks in the order they were all added. Returns the function that removes it; a slice may have several. |
 | `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot. |
 | `key`, `default` | | The slice's key and default. |
 

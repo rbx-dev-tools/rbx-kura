@@ -13,6 +13,7 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local StoreTypes = require("./StoreTypes")
+local addAllowHook = require("./addAllowHook")
 local addToList = require("../../libraries/addToList")
 local callerSite = require("../../libraries/callerSite")
 local carryTypes = require("../../libraries/carryTypes")
@@ -93,6 +94,16 @@ local function createSliceHandle<T>(
             -- The listener is given values of its own slice, which are T.
             local erased: SessionTypes.Listener = (listener :: unknown) :: SessionTypes.Listener
             return addToList(context.listeners, key, erased)
+        end,
+        allow = function(hook: PlayerDataTypes.AllowHook): Cleanup
+            -- `playerData.allow` filtered on this slice, as `changed` is `applied` filtered on it:
+            -- the same request and answers, among the other hooks in the order they were added.
+            return addAllowHook(context, function(request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
+                if request.slice ~= key then
+                    return nil
+                end
+                return hook(request)
+            end)
         end,
         beforeSave = function(collect: (id: Id, data: T) -> T?): Cleanup
             -- The collector is given the value of its own slice, which is a T.

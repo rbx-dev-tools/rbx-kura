@@ -13,6 +13,7 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
+local addAllowHook = require("./addAllowHook")
 local applyAll = require("./applyAll")
 local asTable = require("../../libraries/asTable")
 local callerSite = require("../../libraries/callerSite")
@@ -264,13 +265,7 @@ local function createPlayerData(
             return observe(context, bind)
         end,
         allow = function(hook: PlayerDataTypes.AllowHook): PlayerDataTypes.Cleanup
-            table.insert(context.allowHooks, hook)
-            return function()
-                local index = table.find(context.allowHooks, hook)
-                if index ~= nil then
-                    table.remove(context.allowHooks, index)
-                end
-            end
+            return addAllowHook(context, hook)
         end,
         setDebug = function(on: boolean)
             context.debug = on

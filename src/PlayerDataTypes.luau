@@ -119,6 +119,10 @@ export type Slice<T> = {
     -- `edit` returns the new value, or nil to change nothing. Never yields.
     update: (id: Id, edit: (data: T) -> T?) -> Result<T>,
     changed: (listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
+    -- `playerData.allow` for this slice alone: `hook` is asked only about requests whose `slice`
+    -- is this one, among every allow hook of the instance in the order they were added; the
+    -- first reason refuses. What it returns removes the hook.
+    allow: (hook: AllowHook) -> Cleanup,
     -- `collect` is called when a save takes its snapshot; what it returns replaces the slice.
     beforeSave: (collect: (id: Id, data: T) -> T?) -> Cleanup,
 }

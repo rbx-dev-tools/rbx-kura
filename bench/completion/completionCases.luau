@@ -61,7 +61,17 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "slice.handle",
                 what = "the calls of a slice handle",
                 expect = {
-                    items = { "beforeSave", "changed", "default", "key", "operation", "total", "uniques", "update" },
+                    items = {
+                        "allow",
+                        "beforeSave",
+                        "changed",
+                        "default",
+                        "key",
+                        "operation",
+                        "total",
+                        "uniques",
+                        "update",
+                    },
                     exact = true,
                 },
             },
@@ -225,6 +235,14 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "beforeSave.data",
                 what = "`data` in a `beforeSave` collector, not annotated",
                 expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "allow.request",
+                what = "`request` in the `allow` hook of a slice, not annotated",
+                expect = {
+                    items = { "args", "counterpart", "id", "operation", "origin", "record", "slice" },
+                    exact = true,
+                },
             },
         },
     },

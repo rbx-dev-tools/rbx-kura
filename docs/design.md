@@ -204,6 +204,7 @@ src/
       applySteps.luau               the steps on one session, all or nothing, with what they moved
       applyNamed.luau               one operation by name, for a module: never raises
       askAllow.luau                 the game's allow hooks, never about a credit or a grant
+      addAllowHook.luau             one list for playerData.allow and slice.allow
       originOf.luau                 the origin of a call, or the one host.within gives its thread
       createHost.luau               what a module is built on (11.1)
 
@@ -1481,7 +1482,11 @@ every plain `update`: a `Request` (`id`, `record`, `slice`, `operation`, `args`,
 never asked about, since a refusal there could only block a sender's entries for good, park them,
 or answer NotProcessedYet to a paid purchase at every retry. The first reason refuses the call
 before anything runs; a hook that raises goes through `askHook`, is reported and refuses
-nothing. No request is built while no hook listens. `signals.applied` is the hook after: the
+nothing. No request is built while no hook listens. `slice.allow(hook)` is that hook filtered
+on `request.slice`, in the same list: every allow hook, of the instance or of a slice, is asked
+in the order it was added and the first reason wins; a plug-in's `changeBlocked` comes before
+them in an `update`, and after the `run` of an operation, so the first to refuse names the reason.
+`signals.applied` is the hook after: the
 `Applied` event of an operation. A plugin is a folder of `plugins/` built on these two and
 nothing else (`plugins/rateLimit`, E6); `docs/concepts/writing-a-module.md` says when a rule is a
 hook, a plugin or a module. The yield check of these hooks comes with `callGame` (20.3).
