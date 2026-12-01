@@ -178,4 +178,37 @@ return function(spec: SpecTypes.Spec)
             end)
         end)
     end)
+
+    spec.test("a good whose arguments raise is refused, checked apart, and granted on a retry", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "a")
+        local passes = createGamePasses(game.playerData, {
+            passes = { vip = VIP, gold = VIP + 1 },
+            check = function(_: number, _: number): GamePassTypes.Ownership
+                return { owned = true, active = true }
+            end,
+        })
+        local raises = 1
+        passes.onOwned("vip", game.earn, function(_: number): number
+            if raises > 0 then
+                raises -= 1
+                error("the arguments of the good are broken", 0)
+            end
+            return GOOD
+        end)
+        passes.onOwned("gold", game.earn, function(_: number): number
+            return 1
+        end)
+        local result = game.startLoad(USER)
+        world.advance(1)
+        local loaded = result()
+        expect.truthy(loaded ~= nil and loaded.ok)
+        expect.equal(game.balance(USER), 1, "the other pass is granted at the load")
+        expect.equal(passes.status(USER, "vip"), "Owned")
+        expect.equal(world.counts[GamePassFormat.COUNT_GRANT_REFUSED], 1)
+        world.advance(GamePassFormat.GRANT_RETRY_SECONDS[1] * 2)
+        expect.equal(game.balance(USER), GOOD + 1, "the refused good is granted on its retry, in the session")
+        world.advance(120)
+        expect.equal(game.balance(USER), GOOD + 1, "once")
+    end)
 end

@@ -47,6 +47,7 @@ end
 - The permanent good is granted only on `Owned`. The operation and the pass id, kept in the record's zone `passes`, are one change of memory, so they reach the key in the same write: the good is granted once per record, on any server. A trial converted to a purchase grants it at the next `refresh`.
 - A check that raises is tried again (1, 2, then 4 seconds apart). After the last try the status is `Unknown`, which neither grants nor takes away: a pass whose grant the record holds stays owned while the platform cannot be reached. A failed check is never read as "not owned".
 - The good is a paid one: the game's `allow` hooks are not asked about it, as for a receipt.
+- A grant the library refuses (the slice is reserved by a trade, the value would be too large, or the function that gives the arguments of the good raised or yielded: it runs through the yield check) is reported and tried again while the player stays and the pass is still owned: 2, 5, 15, 30, then 60 seconds apart. After the last try the good waits for the next load or `refresh`. Such a failure never stops the check of the other passes.
 
 ## Before `GetPassOwnershipAsync` is available
 

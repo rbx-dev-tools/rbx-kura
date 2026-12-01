@@ -27,6 +27,9 @@ export type Grant = (session: PlayerDataTypes.Session) -> PlayerDataTypes.Moved
 -- What the module keeps for one session of this server, never stored.
 export type SessionState = {
     statuses: { [string]: Status },
+    -- The grants refused so far, by pass name, and the cancel of the retry that waits.
+    refusals: { [string]: number },
+    retries: { [string]: () -> () },
 }
 
 export type GamePasses = {
