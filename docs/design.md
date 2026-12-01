@@ -4724,6 +4724,41 @@ documentation that wrote a dummy argument (the starter pack of the receipts page
 of a plot on the options page) use it now.
 
 
+### 31.8 The game's last word before a save (A27)
+
+A game that keeps play time or a round's state outside the record had two poor ways to put it
+in before a save: a `beforeSave` collector on each slice, which replaced the slice in memory
+without firing `changed` and without the checks of an operation, or nothing at all before the
+last save, since an update during a release is refused (`Releasing`).
+
+**A hook per instance.** `playerData.beforeSave(hook)` adds `hook(id, last)` to
+`context.saveHooks`; `runSaveHooks` calls them in the order they were added, through the yield
+check (A12), for one record whose session is `Held`. Since the session is held, the hook
+changes the record with the calls a game uses everywhere else: `apply`, `update`, `applyAll`,
+with `allow`, the slice's checks, value through operations, the replay log and `changed`. The
+snapshot is taken after it, so the save carries what it did.
+
+**When it runs.** `saveSession` runs the hooks with `last = false` before every save that keeps
+the session: the periodic save, `saveAsync`, the save a module asks for. A save that ends the
+session runs them when it is asked for, with `last = true`, before the data becomes read-only:
+`startRelease` (a departure, `releaseAsync`, the shutdown through `closeSessions`, a release
+another server asked for) and `teleportSession`, each before it sets the state. The release's
+own write then skips them, so they run once per release, and nothing runs for a session that is
+no longer held. A hook that released the record itself (a hook may call `releaseAsync`) has
+started what `startRelease` would do: it answers that release's gate.
+
+**The collectors fire `changed`.** A slice's `beforeSave` collector still runs at the snapshot,
+after the hooks, and on a release too, since it reads state the game keeps outside. What it
+returns now fires `changed` with the old value and no operation, as a plain update does, so a
+watcher of the slice (`observe`) is never behind the record. It is still not an update (no
+`allow`, no check that value leaves through an operation): a collector hands over state the
+library could not see, and a release must not refuse it.
+
+**Not chosen.** A hook per record (`beforeSave(id, fn)`) would leave a game to register it at
+each load and remove it at each release; one hook given the id does the same with no
+bookkeeping. A last-save signal fired after the snapshot would be too late to change anything.
+
+
 ### 31.11 The ports a game's specs write (A8)
 
 A game that wrapped the memory stores to count its writes, or wrote stores of its own for a

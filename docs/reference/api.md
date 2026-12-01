@@ -68,6 +68,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `observe(bind)` | no | Calls `bind` for every held session, now and later; what it returns runs when the session ends. |
 | `nameOf(id)` | no | The store and key of a record. |
 | `allow(hook)` | no | Asks `hook` before every operation and plain update of the game, and before the debits and restores of the modules (`request.origin`); a reason it returns refuses the call. Never asked about a credit or a purchase grant, which the core applies whatever the hooks say. Returns the function that removes it ([Writing a small module](../concepts/writing-a-module.md)). |
+| `beforeSave(hook)` | no | Calls `hook(id, last)` before each save of a record this server holds, while it is held (A27): what the hook changes goes through `apply`, `update` or `applyAll`, fires `changed`, and is in that save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), run once when it is asked for. Never yields; what it returns removes the hook. |
 | `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
 | `storage()` | no | Where the records of this instance live (A18): `"roblox"`, Roblox's data stores, or `"memory"`, memory stores chosen at its start in Studio when Studio has no access to the data stores ([`storage`](options.md#storage)); `"probing"` in the instants its one probing read takes. Never `"memory"` on a live server. |
 | `createRecordAsync(id)`, `deleteRecordAsync(id)`, `listRecords(userId)`, `listMembers(worldId)`, `idOf`, `subjectOf` | | The records of a player beyond the profile: [Several records per player](#several-records-per-player). |
@@ -86,7 +87,7 @@ What `slice` returns carries every call that takes a function of the slice's dat
 | `changed(listener)` | no | Every change of the slice, `(id, new, old, operation, args)`: the new and old value, and the name and the arguments of the operation, both nil for a plain update. |
 | `observe(watch)` | no | Calls `watch(id, value)` with the value of the slice in every record held, then with each new value, and with its value in each record loaded later (A22). Returns the function that stops it. |
 | `allow(hook)` | no | `playerData.allow` for this slice alone: the same `request` and answers, asked only about operations and updates of the slice, among the instance's hooks in the order they were all added. Returns the function that removes it; a slice may have several. |
-| `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot. |
+| `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot. What it returns replaces the slice and fires `changed`, with no operation (A27). |
 | `key`, `default` | | The slice's key and default. |
 
 ## Several records per player

@@ -3,15 +3,10 @@
 -- hook is asked in the order it was added, whichever of the two added it.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
+local addRemovable = require("../../libraries/addRemovable")
 
 local function addAllowHook(context: SessionTypes.Context, hook: PlayerDataTypes.AllowHook): PlayerDataTypes.Cleanup
-    table.insert(context.allowHooks, hook)
-    return function()
-        local index = table.find(context.allowHooks, hook)
-        if index ~= nil then
-            table.remove(context.allowHooks, index)
-        end
-    end
+    return addRemovable(context.allowHooks, hook)
 end
 
 return addAllowHook

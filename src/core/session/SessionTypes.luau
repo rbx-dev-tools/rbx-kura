@@ -158,6 +158,9 @@ export type Replay = {
 
 export type Collector = (id: Id, data: unknown) -> unknown
 export type Listener = (id: Id, new: unknown, old: unknown, operation: string?, args: unknown) -> ()
+-- A game's hook before each save of a record (A27): `last` is true for the save that ends the
+-- session here.
+export type SaveHook = (id: Id, last: boolean) -> ()
 
 -- One caller of `waitForLoad` (A23): its thread, parked until `answer` is set, and the cancel of
 -- its time limit.
@@ -218,6 +221,8 @@ export type Context = {
     -- The writes of each session in the current window of the Studio warning of A5, by session.
     writeRates: { [Session]: WriteRate },
     collectors: { [string]: { Collector } },
+    -- The hooks of `playerData.beforeSave`, in the order they were added (A27).
+    saveHooks: { SaveHook },
     listeners: { [string]: { Listener } },
     binders: { Binder },
     -- The game's `allow` hooks, in the order they were added (A14).

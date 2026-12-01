@@ -296,6 +296,8 @@ sequenceDiagram
     participant D as DataStore
     Note over G,D: what starts a save: the periodic timer (about 10 s), saveAsync, a purchase, a teleport, a release
     Note over L: budget: a save that can wait is delayed, 20 s at most
+    L->>G: beforeSave hooks of the instance (id, last = false)
+    G-->>L: apply, update, applyAll as at any time
     L->>G: beforeSave collectors
     G-->>L: new slice value, or nil
     Note over L: snapshot: revision + 1, encode the slices
@@ -318,12 +320,13 @@ sequenceDiagram
 
 A session sends one write at a time: a save asked while another is on its way is queued, and two queued saves become one.
 
-**What happens.** The `beforeSave` collectors run first, so a feature that keeps state outside the slice (ammunition on an instance) hands it over; a value a collector returns is checked like any write, and does not fire `changed`. The snapshot is taken when the call leaves: every change made before that goes out in this save. The transform is pure and the service may run it several times. It writes only if this session still owns the record (the **storage fence**) and if this revision is newer than the last one stored, so a late copy of an old save never puts older data back. Zones of modules this server does not run are carried through unchanged ([Modules as plug-ins](modules.md)).
+**What happens.** The hooks of `playerData.beforeSave(hook)` run first, `hook(id, last)` for the record about to be saved, while its session is held: what one changes goes through `apply`, `update` or `applyAll` like any change, fires `changed`, and is in this save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), where the hooks run once, when the release is asked for, before the data becomes read-only. Then the `beforeSave` collectors of the slices run, so a feature that keeps state outside the slice (ammunition on an instance) hands it over; a value a collector returns is checked like any write and fires `changed`, with no operation. The snapshot is taken when the call leaves: every change made before that goes out in this save. The transform is pure and the service may run it several times. It writes only if this session still owns the record (the **storage fence**) and if this revision is newer than the last one stored, so a late copy of an old save never puts older data back. Zones of modules this server does not run are carried through unchanged ([Modules as plug-ins](modules.md)).
 
 `NotOwned` means another server took the record: the session ends and `sessionLost` fires (`bindPlayers` sends the player away). `Failed` and `Unknown` keep the session, retry with back-off, and stop value moving until a save lands; a later write settles an `Unknown` and fires `saveResolved`. A save that finds a release request from another server stops value moving and releases the record (section 4, with the reason `Requested`).
 
 | | Your game code may | Your game code may not |
 |---|---|---|
+| In a `beforeSave` hook of the instance | apply operations, update slices, run `applyAll` | yield: the hook stops, the save goes on, and it is reported |
 | In a `beforeSave` collector | return a new value for its slice, or `nil` | yield: the slice keeps its value, the save goes on, and it is reported |
 | In `saved` | log, count, update the interface | yield, so no `saveAsync` there (it yields) |
 
@@ -338,6 +341,7 @@ sequenceDiagram
     participant L as Library
     participant D as DataStore
     R->>L: player leaves (releaseAsync)
+    L->>G: beforeSave hooks of the instance (id, last = true)
     Note over L: session Releasing: value stops moving, updates are refused
     L->>G: canMoveValueChanged(id, false)
     Note over L: wait up to 5 s for a reserved slice (a trade being decided)
@@ -474,6 +478,7 @@ Every function you give the library, when it runs, and its rule. **No yield** me
 | `edit` | `slice.update` | at the call, twice in Studio and tests | no yield; returns the new value or `nil` |
 | allow hook | `allow`, `slice.allow` | before every operation and plain update of the game, and the debits of the modules; never before a credit or a purchase grant | no yield; returns a reason or `nil` |
 | listener | `slice.changed` | after a change is kept, synchronously | no yield; may write again |
+| save hook | `playerData.beforeSave` | at every save of a held record, before the collectors; once when its release, teleport or shutdown is asked for (`last`) | no yield; changes go through the normal calls |
 | collector | `slice.beforeSave` | at every save, before the snapshot | no yield; returns a new value or `nil` |
 | binder | `observe` | at `loaded`, and at once for every session already held | no yield; may return a cleanup |
 | cleanup | returned by a binder | when the session ends, for any reason | an error is reported |

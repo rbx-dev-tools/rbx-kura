@@ -32,6 +32,7 @@ local markReload = require("./markReload")
 local reloadSession = require("./reloadSession")
 local reopenSession = require("./reopenSession")
 local resolveTeleport = require("./resolveTeleport")
+local runSaveHooks = require("./runSaveHooks")
 local safeRun = require("../../libraries/safeRun")
 local scheduleSaves = require("./scheduleSaves")
 local stateOf = require("./stateOf")
@@ -59,6 +60,12 @@ local function teleportSession(
         return refuse("Closing")
     elseif session.state ~= "Held" then
         return refuse("Releasing")
+    end
+
+    -- The game's last word before the snapshot (A27), while its changes are still accepted.
+    runSaveHooks(context, session, true)
+    if session.state ~= "Held" then
+        return refuse(if context.closing then "Closing" else "Releasing")
     end
 
     -- From here the data is read-only and no value leaves: the snapshot of the write below is

@@ -26,6 +26,7 @@ local nextBackoff = require("../../libraries/nextBackoff")
 local readStamp = require("../../libraries/readStamp")
 local reopenSession = require("./reopenSession")
 local resolveUnknown = require("./resolveUnknown")
+local runSaveHooks = require("./runSaveHooks")
 local scheduleSaves = require("./scheduleSaves")
 local sendSave = require("./sendSave")
 local settleReplay = require("./settleReplay")
@@ -47,6 +48,11 @@ local function saveSession(
     local services = context.services
     local clocks = services.clocks
     local release = kind == "release"
+    -- The game's hooks before a save that keeps the session (A27); the release ran them when it
+    -- was asked for, while the record was still held.
+    if not release then
+        runSaveHooks(context, session, false)
+    end
     if not session.finalCollected then
         local skipped = collectSlices(context, session, nil)
         if release then

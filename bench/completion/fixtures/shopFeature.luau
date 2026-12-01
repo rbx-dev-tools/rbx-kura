@@ -149,6 +149,12 @@ return function(services: PlayerData.Services, userId: number)
     end
     local _twice = playerData.apply(userId, claim, --[[@action.args=5)]]nil)
     local _mineToo = me.apply(claim)
+    -- The last word of the game before each save of a record, through the normal calls (A27).
+    playerData.beforeSave(function(id, last)
+        if last then
+            playerData.apply(id, earn, 1)
+        end
+    end)
     -- Several steps: a refusal names the step that refused, and why, typed by its cause.
     local both = playerData.applyAll({ playerData.step(userId, earn, 1), playerData.step(userId, spend, 2) })
     if not both.ok then

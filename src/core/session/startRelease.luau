@@ -10,6 +10,7 @@ local LibraryTypes = require("../../libraries/LibraryTypes")
 local SessionTypes = require("./SessionTypes")
 local announceCanMoveValue = require("./announceCanMoveValue")
 local readStamp = require("../../libraries/readStamp")
+local runSaveHooks = require("./runSaveHooks")
 
 local function startRelease(
     context: SessionTypes.Context,
@@ -25,6 +26,14 @@ local function startRelease(
     -- teleport in the lane, and takes the record whatever that write answered.
     local releasable = session.state == "Held" or session.state == "Teleporting" or session.state == "Resolving"
     if not releasable or lane == nil then
+        return nil
+    end
+    -- The game's last word before the snapshot (A27), while its changes are still accepted. A hook
+    -- that released the record itself has started what this call would.
+    runSaveHooks(context, session, true)
+    if session.releaseGate ~= nil then
+        return session.releaseGate
+    elseif session.state == "Ended" or session.state == "Releasing" then
         return nil
     end
     session.state = "Releasing"

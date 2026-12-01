@@ -304,6 +304,11 @@ export type PlayerData = {
     -- Asks `hook` before every operation and every plain update; the first reason refuses it and
     -- nothing changes. What it returns removes the hook. `signals.applied` is the hook after.
     allow: (hook: AllowHook) -> Cleanup,
+    -- Calls `hook(id, last)` before each save of a record this server holds, while its session is
+    -- held (A27): what it changes goes through `apply`, `update` or `applyAll` and fires `changed`,
+    -- and that save carries it. `last` is true for the save that ends the session here (a release,
+    -- a teleport, the shutdown). Never yields. What it returns removes the hook.
+    beforeSave: (hook: (id: Id, last: boolean) -> ()) -> Cleanup,
     -- Switches the `debug` events of every protocol step on or off on this server, live (X7): from
     -- a switch, ConfigService or an admin command. Starts as the option `debug`.
     setDebug: (on: boolean) -> (),

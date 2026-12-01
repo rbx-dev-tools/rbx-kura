@@ -15,6 +15,7 @@ local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local addAllowHook = require("./addAllowHook")
+local addRemovable = require("../../libraries/addRemovable")
 local answerLoadRefused = require("../session/answerLoadRefused")
 local applyAll = require("./applyAll")
 local asTable = require("../../libraries/asTable")
@@ -122,6 +123,7 @@ local function createPlayerData(
         loweredWarned = {},
         writeRates = {},
         collectors = {},
+        saveHooks = {},
         listeners = {},
         binders = {},
         allowHooks = {},
@@ -346,6 +348,9 @@ local function createPlayerData(
         end,
         allow = function(hook: PlayerDataTypes.AllowHook): PlayerDataTypes.Cleanup
             return addAllowHook(context, hook)
+        end,
+        beforeSave = function(hook: (id: Id, last: boolean) -> ()): PlayerDataTypes.Cleanup
+            return addRemovable(context.saveHooks, hook)
         end,
         setDebug = function(on: boolean)
             context.debug = on

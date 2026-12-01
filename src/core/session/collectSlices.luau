@@ -1,7 +1,8 @@
 -- Runs the `beforeSave` collectors of the slices when a save takes its snapshot (requirement
--- A5): what a collector returns replaces the slice, if the slice accepts it. A collector that
--- throws or yields (A12), or a value the slice refuses, leaves the slice as it was and is
--- reported: one feature must not stop the save of the others. A collected value is logged whole
+-- A5): what a collector returns replaces the slice, if the slice accepts it, and the listeners of
+-- `changed` are told, as for a plain update (A27). A collector that throws or yields (A12), or a
+-- value the slice refuses, leaves the slice as it was and is reported: one feature must not stop
+-- the save of the others. A collected value is logged whole
 -- for the replay check: a collector exists to bring in state from outside, so it is not run again.
 --
 -- A slice a plug-in reserves is not collected (`changeRefusal`): its collectors are not called for
@@ -20,6 +21,7 @@ local deepFreeze = require("../../libraries/deepFreeze")
 local failureVerb = require("../../libraries/failureVerb")
 local logReplay = require("../store/logReplay")
 local recordRefusal = require("./recordRefusal")
+local tellChanged = require("../store/tellChanged")
 
 type Collected = { value: unknown, refusal: SliceTypes.CheckRefusal?, detail: string? }
 
@@ -77,10 +79,13 @@ local function collectSlices(
                     context.services.report.count("collect.refused", 1)
                     context.services.report.warn(`beforeSave of slice "{key}" refused ({refusal}): {detail or ""}`)
                 elseif collected.value ~= nil then
-                    -- A change like any other: the unlocked mode writes it (C3).
+                    -- A change like any other: the unlocked mode writes it (C3), and the listeners
+                    -- of `changed` are told, with no operation (A5, A27).
+                    local old = session.data[key]
                     session.changed[key] = session.revision
                     session.data[key] = collected.value
                     logReplay(context, session, { kind = "set", slice = key, after = collected.value })
+                    tellChanged(context, session, key, collected.value, old, nil, nil)
                 end
             end
         end

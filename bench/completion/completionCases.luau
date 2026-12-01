@@ -22,6 +22,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "allow",
                         "apply",
                         "applyAll",
+                        "beforeSave",
                         "canMoveValue",
                         "checkManifestAsync",
                         "edit",
