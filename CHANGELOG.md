@@ -33,8 +33,8 @@ calls every function of the game once and fails on a yield or an error.
 - `slice(definition)`: `key`, `default`, and optionally `studio`, `validate`, `migrations`, `codec`
   and the options a slice may set.
 - `recordMigration(definition)`.
-- `read(id, slice)`, `apply(id, operation, args)`, `step(id, operation, args)`, `applyAll(steps)`,
-  `canMoveValue(id)`: never yield.
+- `read(id, slice)`, `apply(id, operation, args)`, `step(id, operation, args)`,
+  `edit(id, slice, edit)`, `applyAll(steps)`, `canMoveValue(id)`: never yield.
 - `loadAsync(id, cancelled?, mode?)`, `releaseAsync(session)`, `saveAsync(id)`,
   `teleportAsync(id, send, cancelled?)`: yield.
 - `checkManifestAsync()`: the check of the store names at start, which `bindPlayers` makes first.
@@ -93,6 +93,10 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   a record that would pass the limit of a key is not sent, and a record over 1 MiB is reported.
 - **Naming**: testers isolated by configuration, the manifest of store names checked at start,
   and the key patterns for automatic erasure.
+- **Plain updates in `applyAll`** (A19): `edit(id, slice, edit)` builds an update step, mixed
+  with operation steps in one all or nothing change, with every rule of `update`. `Step` is now a
+  union tagged by `kind`; a transaction takes `OperationStep` only. `changed` fires once per
+  slice for the whole change, where two steps on one slice used to tell it twice.
 
 ### Fixed
 

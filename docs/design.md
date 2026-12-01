@@ -1007,6 +1007,7 @@ export type PlayerData = {
     read: <T>(id: Id, slice: Slice<T>) -> T?, -- nil when no session is held
     apply: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Result<R>,
     step: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step,
+    edit: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Step, -- an update step (29.4)
     applyAll: (steps: { Step }) -> Result<{ unknown }>, -- one record, all or nothing, synchronous
     canMoveValue: (id: Id) -> boolean,
 
@@ -3105,7 +3106,7 @@ its own; the order follows what depends on what (36 and 37 need 35, 38 needs 37)
 |---|---|---|---|---|
 | 28 | `viewAsync`: `viewRecord` (one read, decode on a copy, freeze), the view cache and its gate per record, the per-server share of the read budget | A17 | 29.1 | specs: held record marked held, no `UpdateAsync`, one request for two calls in flight, none within the cache time, memory when held here, the four refusals; scenario `viewWhileHeld` with its three invariants, 40 seeds; a role of the core suite on real servers |
 | 29 | `createMemoryStores` in `core/services`, `chooseStorage` with its probe, the option `storage`, `storage()`, the warning and the log event | A18 | 29.2 | specs on the fake engine: the five cases of A18; `entryGraph.spec` still finds no file of `testing/` behind the main entry; layer 3 on an experience with API access off; case `studioWithoutAccess` |
-| 30 | Update steps: `edit`, the tagged `Step` union, `applySteps` running both kinds on one trial state | A19, A1 | 29.4 | specs of A19; analysis under both solvers of a match on `step.kind` ended by `exhaustiveMatch`; the sweep with mixed steps |
+| 30 | Update steps: `edit`, the tagged `Step` union, `applySteps` running both kinds on one trial state | A19, A1 | 29.4 | specs of A19; analysis under both solvers of a match on `step.kind` ended by `exhaustiveMatch`; the sweep with mixed steps. **Built**: `applySteps.spec`, `planStep`, the `playerdata` adapter (29.4) |
 | 31 | `meta.clock`, the flag `written.owner`, the fold in the three transforms, `timesOf`, the bench invariant on the time away | A20 | 29.5 | specs of A20; scenario `awayTimeSkewedClocks`, 40 seeds; case `keyInfoInTransform` on the real service before a game relies on it; mutation: a fold that copies the stamp of a third-party write is caught |
 | 32 | `unknownSlices`, `unknownFields`, `findUnknownKeys`, the reason `UnknownKeys`, the refusal before the lock | A21 | 29.6 | specs of A21; a fixture game matching every reason still passes analysis under both solvers |
 | 33 | Conformance cases `storePerPlayer` (stores by the hundred, `ListKeysAsync` cost and delay) and `erasureTemplates` (dummy account on the test experience); their answers go to section 0 of the requirements | N6, N7 | 29.3 | the run ids in section 0; a refusal there selects the fallback naming of 29.3 before item 35 is built |
@@ -3372,6 +3373,28 @@ gains a branch on `step.kind`, ended by `exhaustiveMatch(step.kind)`: an update 
 `runEdit` on the trial value of its slice, with `changeRefusal`, `askAllow`, `checkSlice` and the
 total check of `update`. The results array holds, at each position, the operation's result or
 the new value. `NamedStep` (transactions, `host.steps`) stays operations only.
+
+**Built** (item 30), with these choices:
+
+- `planStep` holds the branch on `step.kind`: it turns either kind into what `runStep` runs, the
+  operation's `run` or the edit wrapped as a run with no arguments, as `runEdit` wraps it. Both
+  kinds then go through `runOperation`, so an update step is measured, frozen and checked
+  (`checkSlice`, `recordRefusal`) exactly as an operation is, in the one `callGame` of its step.
+- The total check of `update` is taken on the whole change, not per step: `findEditLowered` adds
+  the differences of the update steps by total, and counts a unique item they drop only when no
+  step of the change brings it back. An item an editProfile moves from the inventory to the bank
+  has not left. What they lower goes to `reportLowered`, shared with `update`: it raises with
+  `strictUpdates` (Studio and tests) before anything is kept, and is counted and warned of in
+  production.
+- The deltas of the update steps join those of the operations in the flow of the whole change,
+  so a change that lets value out through an update step in production still needs value free to
+  move (`moveRefusal`, `NotConfirmed`), as an operation does.
+- An update step asks `allow` with no operation and no arguments, as `update` does, produces no
+  `applied` event, and is logged for the replay check as an `edit` entry.
+- `changed` fires once per slice, from its value before the first step to its value after the
+  last, with the name of the last step that changed it (nil when that was an update). This holds
+  for operations too: two steps on one slice used to tell it twice.
+- The transactions module takes `OperationStep`, not `Step`, so a trade cannot carry an edit.
 
 The owner's voxel engine keeps an `editProfile` facade over its 70 to 215 call sites per game
 that change several fields in place: it becomes one `applyAll` of update steps, one per slice

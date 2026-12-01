@@ -39,6 +39,22 @@ local bought = playerData.applyAll({
 
 `applyAll` is synchronous, works on one player's record, and is all or nothing: each step runs on what the steps before it made, and if one refuses, no step is kept and the result carries that step's reason and detail. Whether value leaves is measured on the whole change: an item that moves from one slice to another has not left the record.
 
+A step can also be a plain update, built by `edit`, so a change of several slices needs no operation to be named first:
+
+```luau
+local edited = playerData.applyAll({
+    playerData.edit(userId, settings, function(data: Settings): Settings?
+        return { volume = volume, theme = data.theme }
+    end),
+    playerData.edit(userId, inventory, function(data: Inventory): Inventory?
+        return withItem(data, "pickaxe-01")
+    end),
+    playerData.step(userId, addCoins, 10),
+})
+```
+
+An update step keeps every rule of `update`: the slice's validator and size limit, the `allow` hooks, the freeze of the value, the replay check, and value that leaves through operations. What the update steps of one change lower on the whole (a total, or a unique item no step brings back) is an error in Studio and tests, and in production is counted, reported, and needs value free to move. `changed` fires once per slice, after every step passed. The result holds, in order, each operation's result and each update's new value.
+
 ## Updates and operations
 
 | | `update` | `apply` an operation |
