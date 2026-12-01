@@ -5,6 +5,10 @@
 -- The report digests were taken again when the measures of the write budget (`writeShare`,
 -- `serverWriteShare`, `throttled`, E10) joined `InvariantFormat.METRICS`: every history digest
 -- stayed, and every report without those three lines still had the digest held before.
+-- They were taken again when the rest pass (`restPass`) and the measure `preparedAtRest` came in:
+-- every history digest stayed but those of `naive-modules`, the one adapter here with a sweep,
+-- whose runs now go on past `rest`; its verdicts changed only by what the pass and the T1 of a
+-- vanished item add (a debit its reload drops from the outbox, T3; items, T1).
 --
 -- `lune run bench -- fingerprint --seeds 40 --adapter <name>` gives the same digests for every
 -- seed, to compare a whole sweep before and after.
@@ -19,22 +23,22 @@ local scenarioNamed = require("../scenarios/scenarioNamed")
 -- Chosen to cover every adapter, the read cache off, large values (unboundedList), refused values
 -- (refusedString), transfers, transactions and the tools, at a few seconds for the whole list.
 local CASES: { string } = {
-    "profilestore soup 1 cache 9d5b7cfd5589305a fb887b83e4c03888",
-    "profilestore frozenServer 2 cache fc7488f9d5d86438 8fe58274f6ec7726",
-    "profilestore massDepartures 1 cache 5a5ae7136ce3f4ff 5304cdc61c689c61",
-    "profilestore receiptReplay 3 cache 70f18e3658985853 6b8b71040b7ab82b",
-    "profilestore dataStoreOutage5Min 2 cache 57ef755c0977ebf3 c0c5fc15cd2d49d9",
-    "profilestore unboundedList 1 cache 7f7189990f73d090 c9e567970ac202f7",
-    "profilestore refusedString 2 cache 1e95914691f8a7a1 96b6976630a50346",
-    "profilestore changeOfServer 1 nocache 4c0e267d18a1c610 cab3febfa1512543",
-    "naive-modules transactionInterleaved 1 cache 7139002202a78d1a fa1825a8c84baf22",
-    "naive-modules floodedInbox 2 cache 50c4adec027f4a44 bd6f6a29b4f9752b",
-    "naive-modules refusedString 1 cache 79345dc2f1eed070 26bdd2a25003360c",
-    "naive-modules conservationAudit 1 cache b61a4ecde74c3eab 718eb6c074a6d171",
-    "naive-modules erasureWhileConnected 2 cache 78877af4581738ac 332235f74d4cd39f",
-    "naive frozenServer 4 cache a1325a04f3c92369 40bf9176dcc2f671",
-    "naive giftThenCrash 1 cache d5ab23e4dcce1844 3ea56bcc12cf2f6d",
-    "naive-transact sameItemTwoTrades 5 cache d0dff4edab91c7e5 30fa971817489669",
+    "profilestore soup 1 cache 9d5b7cfd5589305a d227852ba1e8091e",
+    "profilestore frozenServer 2 cache fc7488f9d5d86438 5fd60f3ebbf2a465",
+    "profilestore massDepartures 1 cache 5a5ae7136ce3f4ff 3f0cf755a8486038",
+    "profilestore receiptReplay 3 cache 70f18e3658985853 6a32cb8560ce8ec1",
+    "profilestore dataStoreOutage5Min 2 cache 57ef755c0977ebf3 4195fb39ba06b8ed",
+    "profilestore unboundedList 1 cache 7f7189990f73d090 2b4e8c28516163ab",
+    "profilestore refusedString 2 cache 1e95914691f8a7a1 bc98cc1bd64a345c",
+    "profilestore changeOfServer 1 nocache 4c0e267d18a1c610 ef0a5fce2d4c9e0f",
+    "naive-modules transactionInterleaved 1 cache 485f77e4cbbd0cb8 720d234984eb4b85",
+    "naive-modules floodedInbox 2 cache 5b985a0624503ae4 14e1094073526ac8",
+    "naive-modules refusedString 1 cache 4e4289c32a3e3957 2f1380dcdda65ad3",
+    "naive-modules conservationAudit 1 cache c153c15095a2c400 5d95070b2d34e162",
+    "naive-modules erasureWhileConnected 2 cache 944af1a75564939a 443c4970e072572d",
+    "naive frozenServer 4 cache a1325a04f3c92369 2386e99fd92d2da2",
+    "naive giftThenCrash 1 cache d5ab23e4dcce1844 99cabe65913d417c",
+    "naive-transact sameItemTwoTrades 5 cache d0dff4edab91c7e5 8778691186d3dead",
 }
 
 return function(spec: SpecTypes.Spec)

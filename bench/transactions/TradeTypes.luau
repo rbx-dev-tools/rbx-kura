@@ -7,6 +7,7 @@
 -- transaction made of one write per record with no decision, which every scenario must catch.
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
+local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SimTypes = require("../sim/SimTypes")
 local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
 local TransferTypes = require("../transfers/TransferTypes")
@@ -161,5 +162,16 @@ export type Summary = {
 -- is plain text found exactly once in the file; `model` names the broken variant of spec/broken
 -- the mutant is the Luau form of.
 export type Mutant = { file: string, old: string, new: string, model: string? }
+
+-- What the sweep of orphan transactions needs of the core on one server (`sweepPortsOf`): the
+-- node of these scenarios has it (`TransferTypes.Core`), and so has the adapter of the main bench.
+export type SweepCore = {
+    host: PlayerDataTypes.Host,
+    services: ServiceTypes.Services,
+    -- The quiet load of a tool (`PlayerDataTypes.LoadMode`). Yields.
+    loadQuiet: (id: PlayerDataTypes.Id) -> (PlayerDataTypes.Session?, string?),
+    -- Saves and releases. Yields.
+    release: (session: PlayerDataTypes.Session) -> PlayerDataTypes.SaveOutcome,
+}
 
 return nil

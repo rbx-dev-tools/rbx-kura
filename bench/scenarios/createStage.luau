@@ -4,6 +4,7 @@ local GameTypes = require("../game/GameTypes")
 local ScenarioTypes = require("./ScenarioTypes")
 local SimFormat = require("../sim/SimFormat")
 local WorldTypes = require("../sim/WorldTypes")
+local sweepOf = require("./sweepOf")
 
 local function createStage(
     world: WorldTypes.World,
@@ -110,7 +111,7 @@ local function createStage(
                 end)
             end,
             sweep = function(): boolean
-                return runTool("sweep", nil, nil, tools.sweep)
+                return runTool("sweep", nil, nil, sweepOf(world, adapter))
             end,
         },
         tamper = function(userId: number, change: (data: { [unknown]: unknown }) -> ())

@@ -30,6 +30,34 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
     local builds: { [string]: InvariantTypes.ServerBuild } = {}
     local erasedAt: { [number]: number } = {}
     local restAt = result.seconds
+    -- The event `rest`, once reached: what follows is the rest pass, whose writes only make the
+    -- settled state (and the decision keys left), and which no other fact sees.
+    local restIndex: number? = nil
+    local atRest: InvariantTypes.FinalState? = nil
+    local decisions: { [string]: boolean } = {}
+    local decidedAt: { [string]: InvariantTypes.Decided } = {}
+
+    -- A copy of what the stores hold now, with the ids of what waits in a record.
+    local function finalState(): InvariantTypes.FinalState
+        local transit: { [string]: boolean } = {}
+        for _, stored in finalStored do
+            local waiting: { [string]: boolean } = stored.inTransit or {}
+            for id in waiting do
+                transit[id] = true
+            end
+        end
+        for _, waiting in worldTransit do
+            for id in waiting do
+                transit[id] = true
+            end
+        end
+        return {
+            profiles = table.clone(finalProfiles),
+            stored = table.clone(finalStored),
+            chest = { deposits = table.clone(finalChest.deposits), items = table.clone(finalChest.items) },
+            transit = transit,
+        }
+    end
 
     local function holderChanged(user: number, seq: number, server: string?)
         local changes = holders[user] or {}
@@ -40,9 +68,27 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
         end
     end
 
-    for _, event in events do
+    for index, event in events do
         local server = event.server
-        if event.kind == "serverStart" and server and event.id then
+        local resting = restIndex ~= nil
+        local key, written = event.key, event.value ~= nil
+        local committed = event.kind == "commit"
+        if resting and not committed then
+            continue
+        end
+        if event.kind == "rest" and not resting then
+            restIndex = index
+            atRest = finalState()
+        elseif committed and server and key and event.store == adapter.decisions then
+            if written then
+                decisions[key] = true
+            else
+                decisions[key] = nil
+            end
+            if written and decidedAt[key] == nil and not resting then
+                decidedAt[key] = { seq = event.seq, server = server }
+            end
+        elseif event.kind == "serverStart" and server and event.id then
             serverOfJob[event.id] = server
         elseif event.kind == "build" and server then
             local migrations: { [string]: boolean } = {}
@@ -85,10 +131,12 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
                     dataText = if stored.data then stableEncode(stored.data) else "",
                     holder = if stored.holder then serverOfJob[stored.holder] else nil,
                 }
-                local list = commits[event.key] or {}
-                commits[event.key] = list
-                table.insert(list, commit)
-                commitAt[event.seq] = commit
+                if not resting then
+                    local list = commits[event.key] or {}
+                    commits[event.key] = list
+                    table.insert(list, commit)
+                    commitAt[event.seq] = commit
+                end
                 if user ~= nil then
                     finalStored[user] = stored
                     if stored.data then
@@ -96,7 +144,7 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
                     else
                         finalProfiles[user] = nil
                     end
-                    if adapter.locksInKey then
+                    if adapter.locksInKey and not resting then
                         holderChanged(user, event.seq, commit.holder)
                     end
                 end
@@ -118,22 +166,11 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
         end
     end
 
-    local finalTransit: { [string]: boolean } = {}
-    for _, stored in finalStored do
-        local waiting: { [string]: boolean } = stored.inTransit or {}
-        for id in waiting do
-            finalTransit[id] = true
-        end
-    end
-    for _, waiting in worldTransit do
-        for id in waiting do
-            finalTransit[id] = true
-        end
-    end
-
+    local settled = finalState()
+    local final = atRest or settled
     return {
         adapter = adapter,
-        events = events,
+        events = if restIndex ~= nil then table.move(events, 1, restIndex, 1, {}) else events,
         lossless = result.lossless,
         failures = result.world.scheduler.failures,
         restAt = restAt,
@@ -141,10 +178,13 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
         commitAt = commitAt,
         endedAt = endedAt,
         frozen = frozen,
-        finalProfiles = finalProfiles,
-        finalStored = finalStored,
-        finalChest = finalChest,
-        finalTransit = finalTransit,
+        finalProfiles = final.profiles,
+        finalStored = final.stored,
+        finalChest = final.chest,
+        finalTransit = final.transit,
+        settled = settled,
+        decisionsLeft = decisions,
+        decidedAt = decidedAt,
         abandoned = abandoned,
         builds = builds,
         erasedAt = erasedAt,

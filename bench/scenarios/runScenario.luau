@@ -3,7 +3,9 @@
 -- After the script, the run is brought to rest the same way every time, so the final state can be
 -- judged: the servers that are still frozen never come back (they are crashed), every running
 -- server shuts down as Roblox would shut it down (PlayerRemoving for everyone, then BindToClose),
--- and the services are left a minute to finish what was already sent.
+-- and the services are left a minute to finish what was already sent. That is the `rest` the checks
+-- judge; an adapter with a sweep then has every player come back once and its sweep run
+-- (`restPass`), which only T6 and the conservation of value judge.
 local AdapterTypes = require("../adapters/AdapterTypes")
 local ScenarioTypes = require("./ScenarioTypes")
 local SimFormat = require("../sim/SimFormat")
@@ -12,6 +14,7 @@ local createPlatform = require("../game/createPlatform")
 local createStage = require("./createStage")
 local createWorld = require("../sim/createWorld")
 local missingCapability = require("./missingCapability")
+local restPass = require("./restPass")
 local watchTakeovers = require("./watchTakeovers")
 
 -- A run that has not come to rest after this much virtual time is stuck.
@@ -66,6 +69,7 @@ local function runScenario(
         world.sleep(SimFormat.BIND_TO_CLOSE_SECONDS + 60)
         world.history.record({ kind = "rest" })
         endedAt = scheduler.now()
+        restPass(world, platform, adapter)
         finished = true
     end)
     -- The guard only reads the host's clock and heap and never touches the world, so it changes

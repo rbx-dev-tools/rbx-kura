@@ -9,7 +9,7 @@ local createDecisionStore = require("./createDecisionStore")
 local createNode = require("../transfers/createNode")
 local createTransactions = require("../../src/modules/transactions/createTransactions")
 local naiveTransact = require("./naiveTransact")
-local openSweepSession = require("./openSweepSession")
+local sweepPortsOf = require("./sweepPortsOf")
 local sweepTransactions = require("../../src/modules/transactions/sweepTransactions")
 
 -- Sets a slice to a whole value: what the naive transaction writes with.
@@ -73,17 +73,7 @@ local function createTradeNode(
         end
     end
 
-    local ports: TransactionTypes.SweepPorts = {
-        decisions = decisions,
-        open = function(record: string): (PlayerDataTypes.Session?, string?)
-            return openSweepSession(core, record)
-        end,
-        close = function(session: PlayerDataTypes.Session)
-            core.release(session)
-        end,
-        zone = core.host.zone,
-        wait = base.server.sleep,
-    }
+    local ports = sweepPortsOf(core, decisions, base.server.sleep)
 
     return {
         name = name,

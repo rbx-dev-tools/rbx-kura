@@ -17,6 +17,7 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
     local unnoticed: { [string]: { [number]: string } } = {}
     local owed: { [number]: { string } } = {}
     local answerLoss = 0
+    local latest = createBuild()
     local platform = {}
 
     function platform.gameOf(name: string, build: GameTypes.Build?): GameTypes.Game
@@ -24,10 +25,15 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
         if game == nil then
             local server = world.findServer(name)
             assert(server, `no server named {name}`)
-            game = createGame(world, server, adapter, platform, build or createBuild())
+            latest = build or createBuild()
+            game = createGame(world, server, adapter, platform, latest)
             games[name] = game
         end
         return game
+    end
+
+    function platform.lastBuild(): GameTypes.Build
+        return latest
     end
 
     function platform.whereIs(userId: number): string?

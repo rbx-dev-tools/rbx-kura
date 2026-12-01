@@ -30,6 +30,7 @@ local METRICS: { InvariantTypes.MetricFold } = {
     { name = "coinsDuplicated", fold = "sum", into = "coinsDuplicated" },
     { name = "coinsDestroyed", fold = "sum", into = "coinsDestroyed" },
     { name = "coinsInTransit", fold = "sum", into = "coinsInTransit" },
+    { name = "preparedAtRest", fold = "sum", into = "preparedAtRest" },
     { name = "loads", fold = "sum", into = "loads" },
     { name = "loadFailures", fold = "sum", into = "loadFailures" },
     { name = "maxLoadSeconds", fold = "max", into = "maxLoadSeconds" },

@@ -54,7 +54,7 @@ local function createNaiveTools(profileStore: string): AdapterTypes.Tools
         isolate = function(server: WorldTypes.Server, userId: number, on: boolean): boolean
             return setFlag(server, "testers", tostring(userId), on)
         end,
-        sweep = function(_: WorldTypes.Server): boolean
+        sweep = function(_: WorldTypes.Server, _: { string }): boolean
             return true
         end,
     }

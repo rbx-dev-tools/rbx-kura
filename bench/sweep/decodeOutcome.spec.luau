@@ -21,6 +21,7 @@ local function sample(): SweepTypes.SeedOutcome
             coinsDuplicated = 2 ^ 53 + 2,
             coinsDestroyed = 1e300,
             coinsInTransit = 0,
+            preparedAtRest = 0,
             loads = 12,
             loadFailures = 1,
             maxLoadSeconds = 0 / 0,
