@@ -6,6 +6,8 @@ Player data for Roblox games that does not lose or duplicate what players own.
 > pesde yet, and the name is a working name. The library will not be called ready
 > until its fault-injection bench and a trial on real servers both pass.
 
+Documentation: <https://rbx-dev-tools.github.io/rbx-playerdata/>
+
 ## Why another data library
 
 Every Roblox data library we studied can still duplicate or lose value in some
