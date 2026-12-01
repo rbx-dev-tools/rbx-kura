@@ -148,6 +148,12 @@ export type BudgetPort = {
     players: () -> number,
 }
 
+-- The writes the library sent from one server over the last window, by the second they left in,
+-- and until when a throttle code holds back the writes that can wait (E3). Kept in the services,
+-- so every instance made over the same services counts against one allowance: the allowance is
+-- the server's, not an instance's. `createBudget` makes it on first use.
+export type WriteWindow = { sent: { [number]: number }, pausedUntil: number }
+
 -- HttpService, as much of it as the core uses.
 export type Json = {
     encode: (value: unknown) -> string,
@@ -162,6 +168,8 @@ export type Services = {
         time: () -> number,
     },
     tasks: Tasks,
+    -- Shared by the instances of the server (`createBudget`); nil until the first one is made.
+    writes: WriteWindow?,
     server: Server,
     -- Jitter only; seeded in the bench.
     random: { next: () -> number },

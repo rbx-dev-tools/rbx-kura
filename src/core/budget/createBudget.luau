@@ -1,4 +1,4 @@
--- The request budget of one instance (requirement E3, design 23.4): what the library allows
+-- The request budget of one server (requirement E3, design 23.4): what the library allows
 -- itself to write, so that it never takes the share the game keeps for its own requests
 -- (`budgetReserve`).
 --
@@ -22,9 +22,12 @@ local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local function createBudget(services: ServiceTypes.Services, reserve: number): BudgetTypes.Budget
     local clocks = services.clocks
     local port = services.budget
+    -- The writes of the server and its pause, shared by every instance made over these services:
+    -- two instances on one server (a kind of record each) must not each take the whole allowance.
+    local shared: ServiceTypes.WriteWindow = services.writes or { sent = {}, pausedUntil = 0 }
+    services.writes = shared
     -- The writes sent in each second of the window, by the second they left in.
-    local sent: { [number]: number } = {}
-    local pausedUntil = 0
+    local sent = shared.sent
 
     local function used(): number
         local oldest = clocks.clock() - BudgetFormat.WINDOW_SECONDS
@@ -94,7 +97,7 @@ local function createBudget(services: ServiceTypes.Services, reserve: number): B
         else
             return exhaustiveMatch(class)
         end
-        local wait = pausedUntil - clocks.clock()
+        local wait = shared.pausedUntil - clocks.clock()
         if wait <= 0 then
             -- A share of a rate is seldom a whole number in binary: 0.1 x 20 is a hair under 2.
             local limit = allowance() * share + BudgetFormat.ROUNDING
@@ -123,7 +126,7 @@ local function createBudget(services: ServiceTypes.Services, reserve: number): B
                 exhaustiveMatch(level)
             end
             local pause = seconds * (1 + jitter * services.random.next())
-            pausedUntil = math.max(pausedUntil, clocks.clock() + pause)
+            shared.pausedUntil = math.max(shared.pausedUntil, clocks.clock() + pause)
             services.report.count(`budget.throttled.{level}`, 1)
         end,
         used = used,

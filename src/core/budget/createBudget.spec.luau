@@ -137,4 +137,28 @@ return function(spec: SpecTypes.Spec)
         expect.equal(wait, BudgetFormat.LEAST_WAIT_SECONDS, "the 40 writes left fit: the least wait")
         expect.equal(budget.used(), 40)
     end)
+
+    spec.test("every instance of a server counts against one allowance", function(expect)
+        local world = createMemoryWorld()
+        local services = world.server("job-a")
+        services.budget = {
+            available = function(_: ServiceTypes.RequestType): number
+                return 1000000
+            end,
+            players = function(): number
+                return 20
+            end,
+        }
+        -- A session instance and an unlocked one (world records), made over the same services.
+        local sessions, worlds = createBudget(services, 0.5), createBudget(services, 0.5)
+        for _ = 1, 180 do
+            sessions.spend()
+        end
+        expect.equal(worlds.used(), 180, "the writes of the other instance are the server's too")
+        expect.truthy(worlds.waitFor("renewal") >= BudgetFormat.LEAST_WAIT_SECONDS, "over 0.85 of 200")
+        sessions.throttled("server")
+        local other = createBudget(world.server("job-b"), 0.5)
+        expect.equal(other.used(), 0, "another server counts its own")
+        expect.equal(other.waitFor("renewal"), 0, "and a throttle code here does not hold it")
+    end)
 end

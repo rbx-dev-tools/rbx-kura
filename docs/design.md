@@ -2797,7 +2797,9 @@ experience.
 **Two limits, because Roblox has two** (requirements, section 0).
 
 - *The experience.* Its budget cannot be read from a server, so the library counts its own
-  writes over the last minute (`createBudget`) against what the players of this server bring,
+  writes over the last minute (`createBudget`, one count per server: every instance made over
+  the same services adds to it, so a session instance and an unlocked one do not each take
+  the whole allowance) against what the players of this server bring,
   20 a minute each, less the reserve. If every full server keeps to that, their sum keeps to it
   for the experience. The 300 a minute every experience has are never added to what the players
   bring: all its servers and every Open Cloud tool share them. They are the least a server
