@@ -37,27 +37,44 @@ local function createSliceHandle<T>(
 ): PlayerDataTypes.Slice<T>
     local key = entry.key
 
-    local function operation<A, R>(
-        definition: PlayerDataTypes.OperationDefinition<T, A, R>
-    ): PlayerDataTypes.Operation<A, R, T>
+    -- Declares an operation with its types erased for the registry (A4, A25), and answers its name.
+    -- `run` and `once` are the game's own functions, checked at run time against the slice.
+    local function declare(definition: unknown, name: string, run: unknown, category: string?, once: unknown): string
         -- Luau lets a misspelt field through a table literal: an unknown name is refused (C2).
-        checkNames("operation", definition, `the operation "{tostring(definition.name)}"`)
+        checkNames("operation", definition, `the operation "{tostring(name)}"`)
         local erased: OperationTypes.Definition = {
-            name = definition.name,
+            name = name,
             slice = key,
             writes = writesOf(definition),
             -- T, A and R are erased for the registry.
-            run = (definition.run :: unknown) :: OperationTypes.Run,
-            category = definition.category,
-            once = (definition.once :: unknown) :: OperationTypes.Once?,
+            run = run :: OperationTypes.Run,
+            category = category,
+            once = once :: OperationTypes.Once?,
             site = callerSite(),
         }
-        local declared = declareOperation(context.operations, context.slices, erased)
+        return declareOperation(context.operations, context.slices, erased).name
+    end
+
+    local function operation<A, R>(
+        definition: PlayerDataTypes.OperationDefinition<T, A, R>
+    ): PlayerDataTypes.Operation<A, R, T>
+        local name = declare(definition, definition.name, definition.run, definition.category, definition.once)
         -- Instantiated through a typed local: the old solver wants a field to match exactly.
         local sample: (args: A) -> R = carryTypes
         local dataSample: () -> T = carryData
         local handle: PlayerDataTypes.Operation<A, R, T> =
-            { name = declared.name, slice = declared.slice, sample = sample, dataSample = dataSample }
+            { name = name, slice = key, sample = sample, dataSample = dataSample }
+        return handle
+    end
+
+    -- An operation with no arguments (A25): its `run` is called with the data alone, and its handle
+    -- takes nil, so `apply(id, action)` is complete under both solvers.
+    local function action<R>(definition: PlayerDataTypes.ActionDefinition<T, R>): PlayerDataTypes.Operation<nil, R, T>
+        local name = declare(definition, definition.name, definition.run, definition.category, definition.once)
+        local sample: (args: nil) -> R = carryTypes
+        local dataSample: () -> T = carryData
+        local handle: PlayerDataTypes.Operation<nil, R, T> =
+            { name = name, slice = key, sample = sample, dataSample = dataSample }
         return handle
     end
 
@@ -94,6 +111,7 @@ local function createSliceHandle<T>(
             declareUniques(entry, erased, context.loads > 0)
         end,
         operation = operation,
+        action = action,
         update = updateSlice,
         changed = function(listener: (id: Id, new: T, old: T, operation: string?, args: unknown) -> ()): Cleanup
             -- The listener is given values of its own slice, which are T.

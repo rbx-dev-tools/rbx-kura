@@ -136,6 +136,19 @@ return function(services: PlayerData.Services, userId: number)
         local _left = spentByMe.data.--[[@forPlayer.data]]balance
     end
     local _earned = playerData.apply(userId, earn, --[[@wrong.args="ten")]]10)
+    -- An operation with no arguments (A25): applied with none, its result and data typed.
+    local claim = coinsSlice.action({
+        name = "Coins.claimDaily",
+        run = function(data)
+            return { balance = data.--[[@action.data]]balance + 100, history = data.history }, 100
+        end,
+    })
+    local claimed = playerData.apply(userId, claim)
+    if claimed.ok then
+        local _gained: number = claimed.value + claimed.data.--[[@action.result]]balance
+    end
+    local _twice = playerData.apply(userId, claim, --[[@action.args=5)]]nil)
+    local _mineToo = me.apply(claim)
     -- Several steps: a refusal names the step that refused, and why, typed by its cause.
     local both = playerData.applyAll({ playerData.step(userId, earn, 1), playerData.step(userId, spend, 2) })
     if not both.ok then

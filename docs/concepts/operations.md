@@ -17,6 +17,27 @@ local result = playerData.apply(userId, earnCoins, 25) -- `apply(userId, earnCoi
 
 `run` takes the current value and the arguments, and returns the new value and a result. Returning `nil` as the new value refuses the operation: nothing changes, and the call answers `{ ok = false, reason = "Refused", detail = <the result> }`. An operation that can refuse states its results, `run = function(data, amount: number): (Coins?, number)`: under LuauSolverV2 the results of a function are taken from its first `return`, and `nil` there is not a `Coins` ([design 9.4](../design.md#94-completion-and-type-errors-under-both-solvers)). `run` must be pure and must not yield; a yield refuses the call with `Yielded`. What it is given depends on the writing mode of its slice (`writes`). In `"copy"`, the default, it gets a private copy it may change in place and return: the library then gives every table it did not change back its old identity, so the copy costs nothing downstream, but the copy itself costs about 60 µs on ordinary slices and milliseconds on an inventory of thousands of items. In `"clone"`, for such a big slice, it gets the frozen value and clones along the path it changes (`table.clone`); a forgotten clone raises. In Studio, a copy over about 1 ms warns, naming the slice. In Studio and in tests each operation also runs twice and must give the same result twice, and each save replays what was applied since the last one (`doubleRun`, `replayCheck`): a clock, a random number or outside state read by `run` is reported.
 
+## Operations with no arguments
+
+A daily claim, a starter pack or a reset of a plot needs no argument. Declare it with `action`: its `run` takes the data alone, and it is applied with no argument.
+
+```luau
+local claimDaily = RewardsSlice.action({
+    name = "Rewards.claimDaily",
+    run = function(data)
+        if data.claimedToday then
+            return nil, "AlreadyClaimed"
+        end
+        return { claimedToday = true, streak = data.streak + 1 }, data.streak + 1
+    end,
+})
+
+local result = playerData.apply(userId, claimDaily) -- `apply(userId, claimDaily, 1)` is a type error
+```
+
+It is an operation in every other way: the same `once`, `category` and `writes`, the same `step(userId, claimDaily)` in `applyAll`, and the same events. An `operation` whose `run` ignores its arguments still works, but the old type solver then does not know its arguments are nil and asks for one at the call.
+
+
 ## Why name them
 
 An `update` is enough for most changes. An operation is what you use when the change matters to the economy, because a name and a pure function let the library do things a free-form edit does not allow:

@@ -63,6 +63,19 @@ export type OperationDefinition<T, A, R> = {
     once: ((args: A) -> string)?,
 }
 
+-- An operation that takes no arguments (A25), on the handle of its slice (`slice.action`): its
+-- handle is an `Operation<nil, R, T>`, so `apply(id, action)` needs no argument under either
+-- solver, where an `operation` whose `run` ignores its arguments leaves their type unknown to the
+-- old solver until a call fixes it.
+export type ActionDefinition<T, R> = {
+    name: string,
+    -- Pure, as an operation's `run`; it is given no arguments.
+    run: (data: T) -> (T?, R),
+    writes: ControlTypes.Writes?,
+    category: string?,
+    once: (() -> string)?,
+}
+
 -- The typed handle of a declared slice (requirement A16). Every call that takes a function of the
 -- slice's data is a method of the handle, where T is already known: Luau then types the
 -- parameters of that function with no annotation, under both solvers. Neither solver infers them
@@ -79,6 +92,8 @@ export type Slice<T> = {
     -- first load, once.
     uniques: (list: (data: T) -> { [string]: boolean }) -> (),
     operation: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R, T>,
+    -- An operation with no arguments: `apply(id, action)` (A25).
+    action: <R>(definition: ActionDefinition<T, R>) -> Operation<nil, R, T>,
     -- `edit` returns the new value, or nil to change nothing. Never yields.
     update: (id: Id, edit: (data: T) -> T?) -> Result<T>,
     -- Every change of the slice, once per write (A5): the new value, the old one, and the name

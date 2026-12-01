@@ -26,10 +26,10 @@ return function(services: PlayerData.Services)
         writes = "clone",
     })
     -- One operation: it copies, although its slice clones.
-    local clear = plots.operation({
+    local clear = plots.action({
         name = "Plots.clear",
         writes = "copy",
-        run = function(data, _: nil)
+        run = function(data)
             table.clear(data.parts)
             return data, nil
         end,
@@ -204,7 +204,7 @@ These fields describe a declaration; they are not trade-offs.
 |---|---|
 | instance | `game` and `dataVersion` (required), `environment`, `place`, `testRun`, `testers`, `acknowledgedReset`, `kinds` |
 | slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `codec`, `kind` |
-| operation | `name` and `run` (required), `category`, `once` |
+| operation, action | `name` and `run` (required), `category`, `once` |
 
 - `game` is a short prefix used in the store names, and `dataVersion` the version of your data: changing it starts every player from empty data, which is for before release.
 - `environment` is `"production"`, `"staging"`, `"test"` or `"studio"`; absent, it is `"studio"` in Studio and `"production"` elsewhere. Asking for `"production"` in Studio raises. The set is closed on purpose: each name is a class the library acts on (Studio never touches `production`, a silent rename of the stores stops the start in `production` only, negative test user ids exist in `studio` only), and a free name would say nothing of its class.

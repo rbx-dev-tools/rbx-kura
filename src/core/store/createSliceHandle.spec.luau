@@ -50,6 +50,55 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(found ~= nil, message)
     end)
 
+    spec.test("an operation with no arguments is applied with none, as a step too", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local fresh = createCoinsGame(createMemoryWorld(), "job-b")
+        local bonus = fresh.coins.action({
+            name = "Coins.bonus",
+            run = function(data)
+                return { balance = data.balance + 1 }, data.balance + 1
+            end,
+        })
+        expect.truthy(fresh.playerData.loadAsync(USER_ID).ok, "loaded")
+        expect.equal(fresh.playerData.apply(USER_ID, bonus), { ok = true, value = 1, data = { balance = 1 } })
+        local given: { number } = {}
+        local claim = game.coins.action({
+            name = "Coins.claimDaily",
+            once = function(): string
+                return "daily"
+            end,
+            run = function(data, ...): ({ balance: number }?, string)
+                table.insert(given, select("#", ...))
+                if data.balance >= 100 then
+                    return nil, "claimed"
+                end
+                return { balance = data.balance + 100 }, "ok"
+            end,
+        })
+        expect.equal(claim.name, "Coins.claimDaily")
+        expect.truthy(game.playerData.loadAsync(USER_ID).ok, "loaded")
+        local onces: { string? } = {}
+        game.playerData.signals.applied.connect(function(event)
+            table.insert(onces, event.once)
+        end)
+        local steps = game.playerData.applyAll({
+            game.playerData.step(USER_ID, claim),
+            game.playerData.step(USER_ID, game.earn, 5),
+        })
+        local results: { unknown } = { "ok", 105 }
+        expect.equal(if steps.ok then steps.value else nil, results)
+        local again = game.playerData.apply(USER_ID, claim)
+        expect.equal(again, { ok = false, reason = "Refused", detail = "claimed" })
+        expect.truthy(game.playerData.forPlayer({ UserId = USER_ID }).apply(claim).ok == false, "a bound call, refused")
+        -- `run` is given the data and the nil of a missing argument, and `once` names each run.
+        for _, count in given do
+            expect.truthy(count <= 1, "no argument but the nil the core passes")
+        end
+        expect.equal(onces, { "daily" }, "the one run that applied")
+        expect.equal(world.failures, {})
+    end)
+
     spec.test("uniques are declared once and before the first load", function(expect)
         local game = createCoinsGame(createMemoryWorld(), "job-a")
         local none: Bag = { items = {} }

@@ -4700,6 +4700,30 @@ would also leave `products()` without a meaning for the filter of `BindReceiptHa
 handler without a list already takes every product no other handler claims (section 0). Replacing
 and removing keeps one handler per product id, which is what both entry points need.
 
+### 31.6 Operations with no arguments (A25)
+
+A daily claim or a starter pack takes no argument, and games wrote a dummy one:
+`run = function(data, _: nil)` and `apply(id, claim, nil)`. Measured with luau-lsp 1.69.0: an
+`operation` whose `run` has one parameter leaves A a free type under the old solver, so
+`apply(id, claim)` fails with "expects 3 arguments" until another call fixes A (to nil, or to
+anything); LuauSolverV2 accepts it, and then also accepts `apply(id, claim, 5)`. Neither is
+right, and no default of a generic can fix it: a generic of a call has no default.
+
+**A second declaration.** `slice.action({ name, run = function(data) ... end })` declares the
+same registry entry as `operation`, through the one helper both use (`declare` in
+`createSliceHandle`), and answers an `Operation<nil, R, T>`. With A fixed to nil, both solvers
+accept `apply(id, action)`, since a missing argument is nil, and refuse an argument that is not
+nil. At run time nothing is new: the core calls `run(data, nil)`, and a function of one
+parameter ignores the second. `once` takes no argument either (`once: (() -> string)?`).
+
+**Why not a change of `operation`.** An optional `args` in `apply` (`args: A?`) would let
+`apply(id, earn)` through for an operation that needs its amount, which is the error A16 exists
+to catch. Overloads of `apply` are intersections of generic functions, which the old solver
+resolves badly. A method of its own keeps every existing call as it was. The examples of the
+documentation that wrote a dummy argument (the starter pack of the receipts page, the clearing
+of a plot on the options page) use it now.
+
+
 ### 31.11 The ports a game's specs write (A8)
 
 A game that wrapped the memory stores to count its writes, or wrote stores of its own for a

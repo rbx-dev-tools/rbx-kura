@@ -74,6 +74,7 @@ local cases: { CompletionTypes.Fixture } = {
                 what = "the calls of a slice handle",
                 expect = {
                     items = {
+                        "action",
                         "allow",
                         "beforeSave",
                         "changed",
@@ -241,6 +242,21 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = { "kind", "level" }, exact = true, hover = "{ kind: string, level: number }" },
             },
             {
+                marker = "action.data",
+                what = "`data` in the `run` of an operation with no arguments (A25)",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "action.result",
+                what = "the value an operation with no arguments left, from `apply(id, action)`",
+                expect = { items = COINS, exact = true, hover = "balance: number" },
+            },
+            {
+                marker = "action.args",
+                what = "an argument given to an operation that takes none is a type error",
+                expect = { error = "Expected this to be 'nil', but got 'number'" },
+            },
+            {
                 marker = "wrong.args",
                 what = "arguments of the wrong type to `apply` are a type error",
                 expect = { error = "Expected this to be 'number', but got 'string'" },
@@ -360,6 +376,13 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { error = "Expected this to be 'number', but got 'string'" },
                 -- The old solver binds no generic through an optional function type.
                 old = { noError = true },
+            },
+            {
+                marker = "free.args",
+                what = "fact: an operation whose `run` takes the data alone, applied with no argument",
+                expect = { noError = true },
+                -- The old solver leaves the arguments a free type until a call fixes them (A25).
+                old = { error = "expects 2 arguments, but only 1 is specified" },
             },
         },
     },

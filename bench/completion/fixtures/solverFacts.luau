@@ -54,3 +54,19 @@ local optional = declare({
     end,
 })
 local _wrong = apply(optional, --[[@optional.sample="ten")]]1)
+
+-- An operation whose `run` takes the data alone: the old solver leaves its arguments a free type,
+-- so a call with none fails there until another call fixes them; LuauSolverV2 accepts it.
+type Required<A, R> = { name: string, sample: (args: A) -> R }
+local function coinsNoArgs<A, R>(_definition: { run: (data: Coins, args: A) -> (Coins?, R) }): Required<A, R>
+    return (nil :: any) :: Required<A, R>
+end
+local function applyRequired<A, R>(_operation: Required<A, R>, _args: A): Result<R>
+    return { ok = false, reason = "NotLoaded" }
+end
+local claim = coinsNoArgs({
+    run = function(data)
+        return data, 1
+    end,
+})
+local _claimed = applyRequired(claim--[[@free.args=)]], nil)

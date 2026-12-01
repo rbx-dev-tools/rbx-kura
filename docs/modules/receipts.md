@@ -39,15 +39,15 @@ return function(playerData: PlayerData.PlayerData)
     -- A product that changes two slices: one `applyAll`, so one change of memory. A grant never
     -- refuses for good: this one gives the gems again to a player who owns the perk already.
     local perks = playerData.slice({ key = "perks", default = { starter = false } })
-    local unlock = perks.operation({
+    local unlock = perks.action({
         name = "Perks.starter",
-        run = function(_data, _: nil)
+        run = function(_data)
             return { starter = true }, nil
         end,
     })
     receipts.handleWith(STARTER_PACK, function(receipt)
         return playerData.applyAll({
-            playerData.step(receipt.PlayerId, unlock, nil),
+            playerData.step(receipt.PlayerId, unlock),
             playerData.step(receipt.PlayerId, grantGems, 200),
         }).ok
     end)

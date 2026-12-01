@@ -19,10 +19,10 @@ return function(services: PlayerData.Services)
         writes = "clone",
     })
     -- One operation: it copies, although its slice clones.
-    local clear = plots.operation({
+    local clear = plots.action({
         name = "Plots.clear",
         writes = "copy",
-        run = function(data, _: nil)
+        run = function(data)
             table.clear(data.parts)
             return data, nil
         end,
