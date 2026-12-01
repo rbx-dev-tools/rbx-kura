@@ -13,13 +13,13 @@ return function(spec: SpecTypes.Spec)
     spec.test("every plan starts, configures, runs declared phases and stops", function(expect)
         for _, scenario in studioScenarios do
             local plan = scenario.plan
-            expect.equal(plan[1].kind, "start", scenario.name)
+            expect.truthy(plan[1].kind == "start" or plan[1].kind == "solo", scenario.name)
             expect.equal(plan[2].kind, "configure", scenario.name)
             local stopped = false
             for _, action in plan do
                 if action.kind == "phase" then
                     expect.truthy(scenario.phases[action.phase], `{scenario.name}/{action.phase}`)
-                elseif action.kind == "stop" then
+                elseif action.kind == "stop" or action.kind == "soloStop" then
                     stopped = true
                 end
             end

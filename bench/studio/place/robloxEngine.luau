@@ -15,6 +15,21 @@ local TeleportService = game:GetService("TeleportService")
 
 local createRobloxServices = require(ServerStorage.src.core.services.createRobloxServices)
 
+-- A data store call retried while the server throttles it: the cleanup of a run lists and
+-- removes many keys in a row, past the list budget of a Studio server.
+local function throttled(call, ...)
+    for _ = 1, 20 do
+        local ok, result = pcall(call, ...)
+        if ok then
+            return result
+        elseif string.find(tostring(result), "Throttled", 1, true) == nil then
+            error(result, 0)
+        end
+        task.wait(3)
+    end
+    return call(...)
+end
+
 local function pagesOf(pages, read)
     local out = {}
     while true do
@@ -24,7 +39,7 @@ local function pagesOf(pages, read)
         if pages.IsFinished then
             return out
         end
-        pages:AdvanceToNextPageAsync()
+        throttled(pages.AdvanceToNextPageAsync, pages)
     end
 end
 
@@ -84,17 +99,26 @@ local function robloxEngine()
             end)
         end,
         listStores = function(prefix)
-            return pagesOf(DataStoreService:ListDataStoresAsync(prefix), function(info)
+            return pagesOf(throttled(DataStoreService.ListDataStoresAsync, DataStoreService, prefix), function(info)
                 return info.DataStoreName
             end)
         end,
         listKeys = function(store)
-            return pagesOf(DataStoreService:GetDataStore(store):ListKeysAsync(), function(key)
+            local data = DataStoreService:GetDataStore(store)
+            return pagesOf(throttled(data.ListKeysAsync, data), function(key)
                 return key.KeyName
             end)
         end,
         removeKey = function(store, key)
-            DataStoreService:GetDataStore(store):RemoveAsync(key)
+            local data = DataStoreService:GetDataStore(store)
+            throttled(data.RemoveAsync, data, key)
+        end,
+        budgets = function()
+            local budgets = {}
+            for _, kind in { "GetAsync", "SetIncrementAsync", "UpdateAsync" } do
+                budgets[kind] = DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType[kind])
+            end
+            return budgets
         end,
         wallMillis = function()
             return DateTime.now().UnixTimestampMillis

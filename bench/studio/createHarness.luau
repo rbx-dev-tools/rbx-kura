@@ -5,6 +5,7 @@ local StudioFormat = require("./StudioFormat")
 local StudioTypes = require("./StudioTypes")
 local createTestGame = require("./createTestGame")
 local encodeVerdict = require("./encodeVerdict")
+local measureVisits = require("./measureVisits")
 local safeRun = require("../../src/libraries/safeRun")
 
 local function createHarness(engine: StudioTypes.Engine, scenarios: { StudioTypes.Scenario }): StudioTypes.Harness
@@ -69,6 +70,16 @@ local function createHarness(engine: StudioTypes.Engine, scenarios: { StudioType
             end)
             if failure ~= nil then
                 verdict = { ok = false, detail = failure.traceback, facts = {} }
+            end
+            -- What every phase measures besides its own facts: load and release times, and the
+            -- data store budgets left (requirements, section 0).
+            for fact, value in measureVisits(current.events) do
+                if verdict.facts[fact] == nil then
+                    verdict.facts[fact] = value
+                end
+            end
+            for kind, budget in engine.budgets() do
+                verdict.facts[`budget{kind}`] = budget
             end
             verdicts[path] = verdict
             running[path] = nil

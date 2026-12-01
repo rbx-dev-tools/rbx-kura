@@ -19,6 +19,22 @@ local function describeAction(action: StudioTypes.Action, scenario: string, runI
                 note = `start a playtest with {action.clients} clients`,
             },
         }
+    elseif action.kind == "solo" then
+        return {
+            {
+                tool = "solo_playtest",
+                arguments = { action = "start", mode = "play" },
+                note = "start a solo playtest: one client, the Studio account itself",
+            },
+        }
+    elseif action.kind == "soloStop" then
+        return {
+            {
+                tool = "solo_playtest",
+                arguments = { action = "stop" },
+                note = "stop the solo playtest, or the arrival place Studio opened in its stead",
+            },
+        }
     elseif action.kind == "configure" then
         local sink = `http://{StudioFormat.SINK_HOST}:{StudioFormat.SINK_PORT}/`
         local code = table.concat({
@@ -44,7 +60,7 @@ local function describeAction(action: StudioTypes.Action, scenario: string, runI
                     wait_until = `{HARNESS}.finished({names})`,
                     timeout_s = action.seconds,
                 },
-                note = `run the phase {action.phase}: answers "started", then waits for its end`,
+                note = `run the phase {action.phase}: answers "started", then waits for its end (a teleport ends the wait with "the server peer is gone": read the sink)`,
             },
             {
                 tool = "eval_server_runtime",

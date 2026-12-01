@@ -32,6 +32,8 @@ export type Engine = {
     listStores: (prefix: string) -> { string },
     listKeys: (store: string) -> { string },
     removeKey: (store: string, key: string) -> (),
+    -- What DataStoreService:GetRequestBudgetForRequestType answers now, by request type.
+    budgets: () -> { [string]: number },
     -- Milliseconds since the Unix epoch on the machine's clock: every server of one Studio test
     -- runs on the same machine, so two of them can compare these.
     wallMillis: () -> number,
@@ -56,7 +58,7 @@ export type Coins = { balance: number }
 
 export type Profile = { visits: number, secret: string }
 
-export type EventKind = "loaded" | "released" | "lost" | "kicked"
+export type EventKind = "joined" | "loaded" | "left" | "released" | "lost" | "kicked"
 
 -- What the game saw happen to a player, with the local clock.
 export type Event = { kind: EventKind, id: number, how: string, at: number }
@@ -120,6 +122,10 @@ export type ScenarioName =
 -- One step of the plan a runner follows, through the tools of the Studio MCP server.
 export type Action =
     { kind: "start", clients: number }
+    -- A solo playtest (Studio's Play): one client, the Studio account itself. Only there does a
+    -- teleport go through.
+    | { kind: "solo" }
+    | { kind: "soloStop" }
     | { kind: "configure" }
     | { kind: "phase", phase: string, seconds: number }
     | { kind: "leave", client: string }

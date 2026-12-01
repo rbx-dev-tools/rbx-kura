@@ -10,6 +10,7 @@
 local PlayerDataTypes = require("../../../src/PlayerDataTypes")
 local StudioFormat = require("../StudioFormat")
 local StudioTypes = require("../StudioTypes")
+local encodeVerdict = require("../encodeVerdict")
 local readStored = require("../readStored")
 local teleportArrival = require("./teleportArrival")
 local waitForPlayers = require("../waitForPlayers")
@@ -106,6 +107,12 @@ local function send(stage: StudioTypes.Stage): StudioTypes.Verdict
     if not setCoins(game, id, StudioFormat.TELEPORT_BALANCE) then
         return { ok = false, detail = "the change before the teleport was refused", facts = {} }
     end
+    local initFailed: string? = nil
+    engine.onTeleportFailed(function(userId: number, message: string)
+        if userId == id then
+            initFailed = message
+        end
+    end)
     local askedAt = engine.wallMillis()
     local started = clock()
     local sentAfter = -1
@@ -123,14 +130,26 @@ local function send(stage: StudioTypes.Stage): StudioTypes.Verdict
     if not result.ok then
         return { ok = false, detail = `the teleport was refused: {result.reason}`, facts = facts }
     end
-    local left = waitUntil(services.tasks.wait, clock, StudioFormat.TELEPORT_LEAVE_SECONDS, 0.25, function()
-        return table.find(engine.playerIds(), id) == nil
+    -- In a solo playtest the server goes away with its only player: the runner reads this line
+    -- from the sink, since the phase may never end.
+    local sent: StudioTypes.Verdict = { ok = true, detail = "saved and released, then sent", facts = facts }
+    engine.report(`{StudioFormat.LOG_PREFIX} {stage.runId} teleport sent {encodeVerdict(services, sent)}`)
+    waitUntil(services.tasks.wait, clock, StudioFormat.TELEPORT_LEAVE_SECONDS, 0.25, function()
+        return initFailed ~= nil or table.find(engine.playerIds(), id) == nil
     end)
     facts.leftSeconds = seconds(started, clock)
+    if initFailed ~= nil or table.find(engine.playerIds(), id) ~= nil then
+        -- Sent, and refused after the release (a multiplayer playtest refuses every teleport): the
+        -- game loads the record again here, which is free (design 23.1).
+        facts.initFailed = initFailed or "none"
+        local reloaded = game.playerData.loadAsync(id)
+        local coins = game.playerData.read(id, game.coins)
+        facts.reload = if reloaded.ok then "loaded" else reloaded.reason
+        facts.heldAgain = reloaded.ok and coins ~= nil and coins.balance == StudioFormat.TELEPORT_BALANCE
+        return { ok = false, detail = "the teleport did not happen; the record was loaded again here", facts = facts }
+    end
     local stored = readStored(game, id)
-    if not left then
-        return { ok = false, detail = "the player was still on this server", facts = facts }
-    elseif stored.balance ~= StudioFormat.TELEPORT_BALANCE then
+    if stored.balance ~= StudioFormat.TELEPORT_BALANCE then
         return { ok = false, detail = "the record does not hold the last change", facts = facts }
     elseif game.playerData.sessionOf(id) ~= nil then
         return { ok = false, detail = "this server still holds a session", facts = facts }
@@ -141,13 +160,16 @@ end
 local scenario: StudioTypes.Scenario = {
     name = "teleport",
     proves = "teleportAsync sends a player only once saved and released, and the arrival place loads every change at once; a teleport that fails leaves the player here with the record held.",
+    -- Solo: a multiplayer playtest refuses every teleport on the client (requirements, section 0).
+    -- The send ends the playtest of this place and Studio opens the arrival place in its stead.
     plan = {
-        { kind = "start", clients = 1 },
+        { kind = "solo" },
         { kind = "configure" },
         { kind = "phase", phase = "refused", seconds = 90 },
         { kind = "phase", phase = "send", seconds = 120 },
+        { kind = "sink", phase = "sent" },
         { kind = "sink", phase = "arrive" },
-        { kind = "stop" },
+        { kind = "soloStop" },
     },
     phases = { refused = refused, send = send, arrive = teleportArrival },
 }

@@ -99,6 +99,9 @@ local function createFakeEngine(world: TestingTypes.MemoryWorld, name: string): 
             return {}
         end,
         removeKey = function() end,
+        budgets = function(): { [string]: number }
+            return {}
+        end,
         wallMillis = function(): number
             return if first ~= nil then first.clocks.clock() * 1000 else 0
         end,

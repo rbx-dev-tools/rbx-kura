@@ -97,6 +97,19 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
     end
     local players = services.players
     if players ~= nil then
+        -- When each visit starts and ends, for the load and release times the verdicts report.
+        local observe = players.observe
+        players.observe = function(joined: (userId: number, left: (onLeft: () -> ()) -> ()) -> ()): () -> ()
+            return observe(function(userId: number, left: (onLeft: () -> ()) -> ())
+                note("joined", userId, "")
+                joined(userId, function(onLeft: () -> ())
+                    left(function()
+                        note("left", userId, "")
+                        onLeft()
+                    end)
+                end)
+            end)
+        end
         local kick = players.kick
         players.kick = function(userId: number, message: string)
             note("kicked", userId, message)
