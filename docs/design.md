@@ -1763,6 +1763,10 @@ parseName: (name: Name) -> (Context, string, Subject?)?
   environment. A name that is not there, when others are, is reported, and in
   production the start fails unless the configuration states the reset
   (`acknowledgedReset = dataVersion`). The new name is then added.
+- **N6.** `erasurePatterns(manifest, testers)` turns the manifest into the key patterns the game
+  declares for automatic erasure: every players' store it lists, in every environment and data
+  version, with the keys `u{UserId}` and `u{UserId}.t<tester>`. The record is the only key that
+  holds one player's data, so no other store has a pattern.
 
 ### 11.8 Leaderboards
 

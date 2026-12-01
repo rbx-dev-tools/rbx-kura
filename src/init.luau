@@ -24,6 +24,7 @@ local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
 local createPlayerData = require("@self/core/store/createPlayerData")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
+local erasurePatterns = require("@self/core/naming/erasurePatterns")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 
@@ -63,6 +64,8 @@ return {
     bindPlayers = bindPlayers,
     buildName = buildName,
     parseName = parseName,
+    -- The key patterns to declare for Roblox's automatic erasure, from the manifest (N6).
+    erasurePatterns = erasurePatterns,
     -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
     perItem = perItem,
 }

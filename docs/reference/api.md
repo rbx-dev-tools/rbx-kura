@@ -11,6 +11,7 @@
 | `createRobloxServices(engine, options?)` | The services over the real engine. The game passes `{ game, task, Instance, warn }`; the library names no Roblox global, so the same code runs in Lune. |
 | `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. Checks the manifest of store names first (N5), and yields while it does. |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
+| `erasurePatterns(manifest, testers?)` | The key patterns to declare for Roblox's automatic erasure (N6): from the value of the manifest key (`<game>.manifest`, key `manifest`), every players' store of every environment and data version, with `u{UserId}` and `u{UserId}.t<tester>` for each tester name given. |
 | `perItem(items, count)` | A total summed over the items of a list, for a slice's `totals`: each frozen item keeps what it adds, so an operation counts only the items it made. |
 | `testing.createMemoryWorld(json?)` | In the same entry: the simulated experience of the library's own specs, with failures on demand (`failNext`), for a game's specs ([getting started](../getting-started.md#test-your-operations)). |
 | `modules.<name>` | Each module is an entry of its own, which the main entry does not load: `require(PlayerData.modules.receipts)` ([modules](../concepts/modules.md#turning-a-module-on)). |
