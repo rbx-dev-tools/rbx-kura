@@ -63,6 +63,9 @@ export type Session = {
     -- The stored form of each slice that has a codec, as the last confirmed write sent it, with
     -- the live value it came from (E10): a renewal with nothing changed writes these again.
     forms: { [string]: SliceTypes.StoredForm },
+    -- The last size measured of a value of each slice that is not a table (a string, a number),
+    -- with that value: such a value has no entry in the sizes kept by table (`recordRefusal`).
+    scalarSizes: { [string]: SliceTypes.ScalarSize },
     -- Keys a record migration of the load moved elsewhere, which the saves remove from the key.
     removed: { string }?,
     -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the

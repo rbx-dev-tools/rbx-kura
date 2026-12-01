@@ -162,4 +162,34 @@ return function(spec: SpecTypes.Spec)
         world.advance(35)
         expect.equal(slices, 1, "three renewals with nothing changed encoded no slice")
     end)
+
+    spec.test("a string slice is measured once, not at every edit of another slice", function(expect)
+        local world = createMemoryWorld(nil)
+        local services = world.server("job-a")
+        services.server.testWorld = nil
+        local playerData = createPlayerData(services, { game = "spec", dataVersion = 1, environment = "test" })
+        local encoded = 0
+        playerData.slice({
+            key = "build",
+            default = string.rep("b", 1000),
+            codec = {
+                encode = function(value: string): unknown
+                    encoded += 1
+                    return value
+                end,
+                decode = function(stored: unknown): string
+                    return if type(stored) == "string" then stored else ""
+                end,
+            },
+        })
+        local coins = playerData.slice({ key = "coins", default = 0 })
+        expect.truthy(playerData.loadAsync(USER_ID).ok)
+        encoded = 0
+        for _ = 1, 10 do
+            expect.truthy(coins.update(USER_ID, function(value: number): number
+                return value + 1
+            end).ok)
+        end
+        expect.equal(encoded, 1, "measured at the first edit, then known")
+    end)
 end

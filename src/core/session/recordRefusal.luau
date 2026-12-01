@@ -15,23 +15,37 @@ local SliceTypes = require("../slices/SliceTypes")
 local callGame = require("../../libraries/callGame")
 local sliceBytes = require("../slices/sliceBytes")
 
--- What the JSON of an object adds around the value of a field: two quotes, a colon and a comma.
-local FIELD_BYTES = 4
-
 -- The size of one value. Only a codec is game code: a size already known, or one of a slice with
--- no codec, costs no coroutine.
-local function measure(detectYields: boolean, entry: SliceTypes.Entry, value: unknown): number?
+-- no codec, costs no coroutine. A value that is not a table is kept by value with the session
+-- (`scalarSizes`), so a large string slice is not encoded again at each edit of another slice.
+local function measure(
+    detectYields: boolean,
+    session: SessionTypes.Session,
+    key: string,
+    entry: SliceTypes.Entry,
+    value: unknown
+): number?
     if value == nil then
         return 0
     end
     local known = entry.sizes[value]
+    local last = session.scalarSizes[key]
     if known ~= nil then
         return known
-    elseif entry.encode == nil then
-        return sliceBytes(entry, value)
+    elseif last ~= nil and last.value == value then
+        return last.bytes
     end
-    local failure, bytes = callGame(detectYields, sliceBytes, entry, value)
-    return if failure == nil then bytes else nil
+    local bytes: number? = nil
+    if entry.encode == nil then
+        bytes = sliceBytes(entry, value)
+    else
+        local failure, measured = callGame(detectYields, sliceBytes, entry, value)
+        bytes = if failure == nil then measured else nil
+    end
+    if bytes ~= nil and type(value) ~= "table" then
+        session.scalarSizes[key] = { value = value, bytes = bytes }
+    end
+    return bytes
 end
 
 local function recordRefusal(
@@ -49,13 +63,13 @@ local function recordRefusal(
             then new
             elseif working ~= nil and working[other] ~= nil then working[other]
             else held
-        local bytes = measure(context.detectYields, entry, value) or 0
+        local bytes = measure(context.detectYields, session, other, entry, value) or 0
         if other == key then
-            local before = measure(context.detectYields, entry, held)
+            local before = measure(context.detectYields, session, other, entry, held)
             grew = before == nil or bytes > before
         end
         if value ~= nil then
-            total += bytes + #other + FIELD_BYTES
+            total += bytes + #other + SliceFormat.FIELD_BYTES
         end
     end
     if grew and total > SliceFormat.RECORD_MAX_BYTES then
