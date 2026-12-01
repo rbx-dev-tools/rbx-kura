@@ -35,7 +35,7 @@ Each scenario runs in a playtest of its own, and on stores of its own: the test 
 
 When Studio may reach the data stores (Studio API access on for the experience), the game writes to them, in stores named `st.<kind>.studio.v1.r<run>-<scenario>`. When it may not, `configure` answers `memory`: the records go to a memory world inside the playtest server (`src/testing/createMemoryWorld.luau`), and everything else stays real: the engine, the players, the threads, `BindToClose`. Studio API access has been on for the test experience since 2026-12-01; the runs of mission 45 used `memory`, every run since uses `real`.
 
-The cleanup, the last call of a plan, removes every key of every store of the run (it retries while the server throttles the listing). A store emptied that way is no longer listed by `ListDataStoresAsync`, but only Open Cloud deletes a store for good, and the Studio runner has no key; a removed key also keeps its old versions for 30 days, as every `RemoveAsync` does.
+The cleanup, the last call of a plan, removes every key of every store of the run (it retries while the server throttles the listing). Every removed key reads back nil at once, but `ListKeysAsync` and `ListDataStoresAsync` still named most of them and their stores about 20 minutes later (they keep their old versions for 30 days, as every `RemoveAsync` does). Only Open Cloud deletes a store for good, and the Studio runner has no key.
 
 ## The arrival place
 
