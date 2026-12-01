@@ -61,6 +61,11 @@ return table.freeze({
     -- Between two looks of the shutdown at the sessions it waits for (E12): the most the close of
     -- a server is late on its last release.
     CLOSE_POLL_SECONDS = 0.1,
+    -- How long before an announced restart the server saves and releases every record (E8). It
+    -- covers a release that is tried until it gives up (`RELEASE_GIVE_UP_SECONDS`), a wall clock
+    -- that disagrees with the platform's by some seconds, and leaves the rest to the players'
+    -- next server; what a player does after it is refused, not saved. The bench fixes it.
+    RESTART_MARGIN_SECONDS = 60,
     -- How long a release waits for a plug-in to free a slice that has collectors, as a
     -- transaction does once it is decided, and how often it looks. The same few seconds a
     -- shutdown gives the plug-ins.

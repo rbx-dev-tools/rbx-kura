@@ -32,6 +32,7 @@ local observe = require("./observe")
 local readEnvironment = require("../control/readEnvironment")
 local resolveContext = require("../naming/resolveContext")
 local resolveOptions = require("../control/resolveOptions")
+local restartSessions = require("../session/restartSessions")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
 local update = require("./update")
@@ -75,6 +76,7 @@ local function createPlayerData(
         loads = 0,
         closing = false,
         closeStart = nil,
+        cancelRestart = nil,
         mode = settings.mode,
         environment = environment,
         settings = settings,
@@ -94,6 +96,12 @@ local function createPlayerData(
     services.server.bindToClose(function()
         closeSessions(context)
     end)
+    local restartScheduled = services.server.restartScheduled
+    if restartScheduled ~= nil then
+        restartScheduled(function(restartAt: number)
+            restartSessions(context, restartAt)
+        end)
+    end
 
     -- The declarations of the slices as the game gave them: an operation's settings are resolved
     -- over its slice's (design 18.1).
