@@ -113,7 +113,7 @@ end
 print(coins.balance)
 ```
 
-`read` never yields. It returns the value in memory, typed by the slice's handle. Values are immutable: in Studio and in tests every value handed out is deep-frozen, so a change in place raises instead of silently not being saved.
+`read` never yields. It returns the value in memory, typed by the slice's handle. Values are immutable: every value handed out is deep-frozen, in Studio, in tests and on live servers alike, so a change in place raises instead of silently not being saved.
 
 ## Update
 

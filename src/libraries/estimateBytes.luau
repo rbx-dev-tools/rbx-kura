@@ -14,6 +14,11 @@
 -- one byte longer, and a frame written only when it is 2 bytes shorter takes no more base64. So a
 -- value never measures more in Roblox than estimated here, as far as the run of docs/values.md
 -- measured JSONEncode.
+--
+-- `known`, when given, keeps the size of each frozen table measured (design 19.4, `checkSlice`):
+-- a frozen table cannot change, so its size is taken from there the next time, and a value that
+-- shares most of its tables with the last one costs only its new tables. The caller gives it only
+-- tables already found storable.
 local LibraryFormat = require("./LibraryFormat")
 local asTable = require("./asTable")
 
@@ -43,19 +48,27 @@ local function numberBytes(number: number): number
     return bytes
 end
 
-local function estimateBytes(value: unknown): number
+local function estimateBytes(value: unknown, known: { [unknown]: number }?): number
     local fields = asTable(value)
     if fields ~= nil then
+        local size = if known ~= nil then known[fields] else nil
+        if size ~= nil then
+            return size
+        end
         local bytes, count = 2, 0
         local isArray = #fields > 0
         for key, item in fields do
             count += 1
-            bytes += estimateBytes(item)
+            bytes += estimateBytes(item, known)
             if not isArray and type(key) == "string" then
                 bytes += stringBytes(key) + 1
             end
         end
-        return bytes + math.max(count - 1, 0)
+        bytes += math.max(count - 1, 0)
+        if known ~= nil and table.isfrozen(fields) then
+            known[fields] = bytes
+        end
+        return bytes
     elseif type(value) == "string" then
         return stringBytes(value)
     elseif type(value) == "number" then

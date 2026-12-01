@@ -164,8 +164,10 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             for _, plugin in context.plugins do
                 local allow = plugin.allow
                 if allow ~= nil then
-                    -- A hook that throws is reported and refuses nothing it did not decide (A14).
+                    -- A hook that throws or yields is reported and refuses nothing it did not decide
+                    -- (A12, A14).
                     local answer = askHook(
+                        context.detectYields,
                         context.raise,
                         `allow of the plug-in "{plugin.name}"`,
                         function(): PlayerDataTypes.Reason?

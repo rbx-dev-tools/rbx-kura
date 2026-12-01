@@ -289,8 +289,68 @@ Two whole-run measures say the same within their noise:
 `freezeValues = false`. The cost is under 2% of what an edit already costs and invisible in whole
 runs, and the gain is that a change in place raises in production instead of corrupting an old
 value, a snapshot or a total. The bench runs the core frozen (`--adapter playerdata`) and keeps
-the old default as `--adapter playerdata-unfrozen`.
+the old default as `--adapter playerdata-unfrozen`. Since requirement C4 forces the freeze in the
+test world, where the bench runs, that adapter is frozen too: its option is ignored with a warning,
+and comparing the two needs a server that is not marked as a test world.
 
-A finding on the side: the check of an edit walks the whole slice, 10 ms per edit on the 178 KB
-veteran profile. That, not the freeze, is the cost to watch on large slices; a slice that large is
-better split, or checked on the changed path only, which is work for later.
+A finding on the side: the check of an edit walked the whole slice, 10 ms per edit on the 178 KB
+veteran profile. That, not the freeze, was the cost to watch on large slices; the check now walks
+only the tables new since the last value (section 5).
+
+## 5. Writing modes and development checks
+
+What version 7 of the core adds around a write (design 19 and 20), measured by `lune run
+devchecks` (`bench/values/measureCallGame.luau`, `measureCheck.luau`, `measureDevChecks.luau`),
+in Lune 0.10.4 on the development machine, CPU shared with other jobs, on 2026-12-01. Lune
+interprets bytecode as a live server does; its absolute times are higher than the live server's of
+the immutability study, so read the ratios.
+
+**One call of game code** (100,000 calls of a function that adds two numbers):
+
+| Call | µs per call |
+|---|---|
+| direct | 0.02 |
+| `safeCall` | 0.49 |
+| `callGame`, yield check off | 0.57 |
+| `callGame`, yield check on | 2.31 |
+
+**The check of one edit** (`checkSlice`, 100 rounds; the edit of section 4, frozen as the library
+freezes it; the encoder is the bench's `JSONEncode`):
+
+| Profile | Bytes | Whole value, µs | New tables only, µs |
+|---|---|---|---|
+| regular (150 items) | 18,231 | 2,011 | 206 |
+| veteran (1,500 items) | 178,462 | 24,696 | 689 |
+
+The check of new tables still looks once at each entry of a new list (the item list here) and
+not inside the entries it knows: 36 times less on the veteran profile.
+
+**One operation on the inventory of 2,000 items** of the immutability study, through a whole
+instance on a live server of the memory world (20 rounds of 20 operations, each round ending
+with a save). The operation wears a tool: cloned along its path in clone mode, changed in place in
+copy mode. The slice declares the materials with `perItem` and the relics as uniques. "Save"
+is the save's time divided by the operations it covers, which is where the replay runs:
+
+| Configuration | `apply`, µs | Save, µs per operation |
+|---|---|---|
+| clone, no check | 1,869 | 1,420 |
+| clone, yield check (the default) | 1,806 | 1,576 |
+| clone, yield check and double run | 4,091 | 1,422 |
+| clone, yield check and replay | 1,796 | 3,957 |
+| clone, every check (Studio and tests) | 4,408 | 3,578 |
+| copy, no check | 21,749 | 1,535 |
+| copy, every check (Studio and tests) | 42,226 | 22,761 |
+
+**Defaults they justify.**
+
+- **Yield detection stays on in production** (requirement A12). It costs about 2 µs per
+  operation, one coroutine for the whole step, which is under the noise of an operation on a big
+  slice and a few percent of one on a small slice; what it prevents is a yield in game code
+  suspending a write half way.
+- **The double run and the replay stay off in production** (A11) and forced in Studio and tests
+  (C4): each one roughly doubles what it covers, the double run the `apply` and the replay the
+  save, and what they find is a defect of the game's code that a test or a play session in Studio
+  meets as well. A game may turn them on for one slice in production, where its data is small.
+- **Clone mode for a big slice.** Copy mode costs a deep copy of the whole slice at every write:
+  22 ms per operation on 2,000 items here, 4.5 to 6.4 ms on a live server. The Studio warning
+  above 1 ms tells the developer which slice to switch.

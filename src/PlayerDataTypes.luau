@@ -86,7 +86,8 @@ export type SliceDefinition<T> = {
     studio: T?,
     -- Inferred from `default` when absent.
     validate: ((value: unknown) -> boolean)?,
-    -- The quantities that are value: lowering one is a value exit (A3).
+    -- The quantities that are value: lowering one is a value exit (A3). A total summed over the
+    -- items of a list is declared with `perItem`, which caches what each frozen item adds (A10).
     totals: { [string]: (data: T) -> number }?,
     -- The ids of the unique items held (I1): dropping one is a value exit.
     uniques: ((data: T) -> { [string]: boolean })?,
@@ -97,6 +98,12 @@ export type SliceDefinition<T> = {
     -- Refuses a buffer in the stored value of the slice. Off by default: a data store keeps the
     -- bytes of a buffer, but a tool that reads the stored JSON then sees base64.
     refuseBuffers: boolean?,
+    -- The options of the instance this slice sets for itself (`ControlFormat`): the freeze of its
+    -- values (production only), its writing mode, the double run and the replay check (A10, A11).
+    freezeValues: boolean?,
+    writes: ControlTypes.Writes?,
+    doubleRun: boolean?,
+    replayCheck: boolean?,
 }
 
 -- The typed handle of a declared slice. `default` only carries the type: the registry of the
@@ -107,8 +114,12 @@ export type OperationDefinition<T, A, R> = {
     -- Unique in the game, "Feature.verb".
     name: string,
     slice: Slice<T>,
-    -- Pure. Nil refuses, and the second result then says why.
+    -- Pure. Nil refuses, and the second result then says why. In the writing mode `copy` (the
+    -- default) `data` is a private copy `run` may change in place and return; in `clone` it is the
+    -- frozen value, cloned along the path `run` changes (A10).
     run: (data: T, args: A) -> (T?, R),
+    -- The writing mode of this operation, over its slice's.
+    writes: ControlTypes.Writes?,
     -- For analytics: "Gameplay", "Shop"...
     category: string?,
     -- An id that names one application of the operation. The core hands it to the listeners of
@@ -192,15 +203,27 @@ export type Config = {
     freshReadBeforeWrite: boolean?,
     -- Deep-freezes every value handed out, so a change in place raises. On by default, in Studio
     -- and in production alike (docs/values.md measures the cost); false turns it off outside
-    -- Studio and the test world, where it is forced.
+    -- Studio and the test world, where it is forced; a slice may set its own.
     freezeValues: boolean?,
     -- Refuses with an error a plain update that lowers a declared total (A3). Off by default: the
     -- update is applied and counted; forced.
     strictUpdates: boolean?,
     -- The largest encoded size of a slice, in bytes, for the slices that set none (E7).
     maxBytes: number?,
+    -- Refuses a buffer in the stored value of every slice that sets nothing itself.
+    refuseBuffers: boolean?,
     -- Emits the `debug` events of every protocol step to `report.log` (X7). Off by default.
     debug: boolean?,
+    -- What `run` and `edit` get (A10): "copy" by default, or "clone"; a slice or an operation may
+    -- set its own. In Studio a copy-mode write over about 1 ms warns once per slice.
+    writes: ControlTypes.Writes?,
+    -- The development checks of A11, off by default in production and forced in Studio and tests:
+    -- each operation and edit run twice and compared, and each save replaying what was applied.
+    doubleRun: boolean?,
+    replayCheck: boolean?,
+    -- Game code the library calls runs in a coroutine made for the call, and a yield refuses the
+    -- call with `Yielded` (A12). On by default; forced.
+    detectYields: boolean?,
 }
 
 export type PlayerDataSignals = {

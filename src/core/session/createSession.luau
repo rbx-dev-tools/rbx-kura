@@ -52,6 +52,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         ended = createEndGate(context.raise),
         endOutcome = "NotOwned",
         cleanups = {},
+        replay = nil,
     }
 end
 

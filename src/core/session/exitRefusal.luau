@@ -24,6 +24,7 @@ local function exitRefusal(
         local blocked = plugin.exitBlocked
         if blocked ~= nil then
             local answer = askHook(
+                context.detectYields,
                 context.raise,
                 `exitBlocked of the plug-in "{plugin.name}"`,
                 function(): PlayerDataTypes.Reason?

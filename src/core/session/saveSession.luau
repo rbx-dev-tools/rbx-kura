@@ -11,8 +11,10 @@ local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local announceExits = require("./announceExits")
+local callGame = require("../../libraries/callGame")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
+local checkReplay = require("./checkReplay")
 local classifyError = require("./classifyError")
 local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
@@ -25,8 +27,8 @@ local nextBackoff = require("../../libraries/nextBackoff")
 local readFresh = require("./readFresh")
 local readStamp = require("../../libraries/readStamp")
 local resolveUnknown = require("./resolveUnknown")
-local safeCall = require("../../libraries/safeCall")
 local scheduleSaves = require("./scheduleSaves")
+local settleReplay = require("./settleReplay")
 local stampWritten = require("../record/stampWritten")
 local startRelease = require("./startRelease")
 local tellSaved = require("./tellSaved")
@@ -110,6 +112,7 @@ local function saveSession(
         collectSlices(context, session)
         session.finalCollected = release
     end
+    checkReplay(context, session)
     session.revision += 1
     local revision = session.revision
     if release then
@@ -135,8 +138,10 @@ local function saveSession(
             session.changed[key] = nil
         end
     end
-    local encoded = safeCall(encodeSlices, context.slices, session.data)
+    -- The codecs are game code (A12): one that raises or yields fails this save, and is reported.
+    local encoded = callGame(context.detectYields, encodeSlices, context.slices, session.data)
     if encoded.ok then
+        local slices = encoded.value
         sent = send(context, session, {
             mergeZones = function(stored: { [string]: unknown }): { [string]: unknown }
                 return mergeZones(plugins, save, stored)
@@ -144,7 +149,7 @@ local function saveSession(
             sessionId = session.sessionId,
             epoch = session.epoch,
             revision = revision,
-            slices = encoded.value,
+            slices = slices,
             changed = changed,
             migrations = session.migrations,
             isUnknownMigration = function(listed: string): boolean
@@ -164,6 +169,7 @@ local function saveSession(
     end
 
     local outcome: SessionTypes.SaveOutcome = sent.outcome
+    settleReplay(session, outcome == "Saved" and sent.committed)
     local seen = sent.seen
     if seen ~= nil then
         resolveUnknown(context, session, seen, sent.committed)

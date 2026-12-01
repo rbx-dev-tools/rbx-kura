@@ -11,13 +11,16 @@ local function safeCall<R, A...>(fn: (A...) -> R, ...: A...): LibraryTypes.Caugh
     local function handle(problem: unknown)
         local message = if type(problem) == "string" then problem else tostring(problem)
         -- Level 2: the frame that raised, above the handler itself.
-        failure = { message = message, traceback = debug.traceback(message, 2) }
+        failure = { kind = "Raised", message = message, traceback = debug.traceback(message, 2) }
     end
     local ok, value = xpcall(fn, handle, ...)
     if ok then
         return { ok = true, value = value }
     end
-    return { ok = false, failure = failure or { message = "unknown error", traceback = "unknown error" } }
+    return {
+        ok = false,
+        failure = failure or { kind = "Raised", message = "unknown error", traceback = "unknown error" },
+    }
 end
 
 return safeCall

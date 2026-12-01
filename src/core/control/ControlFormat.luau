@@ -18,8 +18,16 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
     },
     -- Every value handed out is deep-frozen (A10). On everywhere by default: it costs under 2% of the
     -- check every edit already pays (docs/values.md), and a change in place would otherwise escape
-    -- the totals of A3.
-    freezeValues = { scopes = { "instance" }, kind = "boolean", default = true, development = "forced" },
+    -- the totals of A3. A slice may turn it off in production only.
+    freezeValues = { scopes = { "instance", "slice" }, kind = "boolean", default = true, development = "forced" },
+    -- What `run` and `edit` get (A10, design 19.2): a private deep copy, or the frozen value itself.
+    writes = { scopes = { "instance", "slice", "operation" }, kind = "writes", default = "copy", development = "asSet" },
+    -- Each operation and edit runs twice on the same input, and the two must agree (A11, design 20.1).
+    doubleRun = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "forced" },
+    -- Each save replays what was applied since the last one and compares (A11, design 20.2).
+    replayCheck = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "forced" },
+    -- Game code runs in a coroutine made for the call, so a yield is found (A12, design 20.3).
+    detectYields = { scopes = { "instance" }, kind = "boolean", default = true, development = "forced" },
     -- A plain update that lowers a declared total raises, instead of being applied and counted (A3).
     strictUpdates = { scopes = { "instance" }, kind = "boolean", default = false, development = "forced" },
     -- The largest encoded size of a slice, in bytes (E7).
@@ -29,6 +37,9 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
         default = SliceFormat.SLICE_MAX_BYTES,
         development = "asSet",
     },
+    -- Refuses a buffer in the stored value of a slice (docs/values.md): for a slice whose stored
+    -- JSON must stay readable by tools that do not decode buffers.
+    refuseBuffers = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "asSet" },
     -- The events of every protocol step, at the level `debug` (X7). Also switched live.
     debug = { scopes = { "instance" }, kind = "boolean", default = false, development = "asSet" },
 }
@@ -51,7 +62,6 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         uniques = true,
         migrations = true,
         codec = true,
-        refuseBuffers = true,
     },
     operation = { name = true, slice = true, run = true, category = true, once = true },
 }
@@ -64,14 +74,14 @@ table.freeze(FIELDS)
 local ROWS: { ControlTypes.Row } = {
     { row = "Mode of a kind of record (C3)", kind = "options", options = { "mode" } },
     { row = "Freeze of values handed out (A10)", kind = "options", options = { "freezeValues" } },
-    { row = "Writing mode, `writes` (A10)", kind = "pending", item = "4" },
+    { row = "Writing mode, `writes` (A10)", kind = "options", options = { "writes" } },
     { row = "Codec of a slice (A2, S4)", kind = "elsewhere", where = "the `codec` field of a slice" },
-    { row = "Compact stored form", kind = "elsewhere", where = "the codec `codecs.compact` of a slice" },
     {
-        row = "Buffers in a slice",
+        row = "Compact stored form",
         kind = "elsewhere",
-        where = "the `refuseBuffers` field of a slice, off by default (no instance-wide switch yet)",
+        where = "the codec `codecs.compact` given as the `codec` field of a slice",
     },
+    { row = "Buffers in a slice, refused with `refuseBuffers`", kind = "options", options = { "refuseBuffers" } },
     {
         row = "Store and key naming (N3)",
         kind = "elsewhere",
@@ -95,8 +105,8 @@ local ROWS: { ControlTypes.Row } = {
         kind = "elsewhere",
         where = "the services given to `createPlayerData`",
     },
-    { row = "Replay check, double run (A11)", kind = "pending", item = "7 and 8" },
-    { row = "Yield detection (A12)", kind = "pending", item = "9" },
+    { row = "Replay check, double run (A11)", kind = "options", options = { "replayCheck", "doubleRun" } },
+    { row = "Yield detection (A12)", kind = "options", options = { "detectYields" } },
     {
         row = "Refusal of a plain update that lowers a total (A3)",
         kind = "options",
@@ -109,13 +119,21 @@ table.freeze(ROWS)
 
 -- Scopes the requirements give an option that this build does not take yet, with the item of
 -- design section 27 that adds them.
-local SCOPES_LATER: { [string]: { scope: ControlTypes.Scope, item: string } } = {
-    freezeValues = { scope = "slice", item = "3" },
-}
+local SCOPES_LATER: { [string]: { scope: ControlTypes.Scope, item: string } } = {}
 table.freeze(SCOPES_LATER)
 
 -- What a development environment forces a forced check to.
 local FORCED_VALUE = true
+
+-- Above this time, a copy-mode operation or edit warns in Studio, once per slice, that the slice
+-- would rather be written in clone mode (design 19.2): about 1 ms, where a deep copy starts to
+-- cost more than the frame can spare (docs/immutability.md: under 60 us on ordinary slices, 4.5 to
+-- 6.4 ms on an inventory of 2,000 items).
+local COPY_WARN_SECONDS = 0.001
+
+-- The most entries the replay log of a session keeps between two confirmed saves (design 20.2).
+-- Past it the replay of that save is skipped, with a warning.
+local REPLAY_MAX_ENTRIES = 512
 
 return table.freeze({
     OPTIONS = OPTIONS,
@@ -123,4 +141,6 @@ return table.freeze({
     ROWS = ROWS,
     SCOPES_LATER = SCOPES_LATER,
     FORCED_VALUE = FORCED_VALUE,
+    COPY_WARN_SECONDS = COPY_WARN_SECONDS,
+    REPLAY_MAX_ENTRIES = REPLAY_MAX_ENTRIES,
 })

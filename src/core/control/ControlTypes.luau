@@ -17,15 +17,20 @@ export type Development = "forced" | "asSet"
 -- design), or `unlocked` (no owner, no lease, the last complete state wins).
 export type Mode = "session" | "unlocked"
 
+-- What `run` and `edit` get (A10, design 19.2): `copy`, a private deep copy they may change in place
+-- and return, whose sharing with the old value is restored by origin; `clone`, the frozen value
+-- itself, which they clone along the path they change.
+export type Writes = "copy" | "clone"
+
 -- The kind of value an option takes.
-export type Kind = "boolean" | "number" | "mode"
+export type Kind = "boolean" | "number" | "mode" | "writes"
 
 -- One option, declared once in `ControlFormat`.
 export type Option = {
     scopes: { Scope },
     kind: Kind,
     -- What a game that sets nothing gets (C1).
-    default: boolean | number | Mode,
+    default: boolean | number | Mode | Writes,
     development: Development,
 }
 
@@ -44,7 +49,12 @@ export type Settings = {
     freezeValues: boolean,
     strictUpdates: boolean,
     maxBytes: number,
+    refuseBuffers: boolean,
     debug: boolean,
+    writes: Writes,
+    doubleRun: boolean,
+    replayCheck: boolean,
+    detectYields: boolean,
 }
 
 return nil

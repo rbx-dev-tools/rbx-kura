@@ -11,17 +11,21 @@
 --
 -- `counterpart` is the other record of a transfer, when a module applies the steps: it goes to
 -- the listeners of `applied` with the session, the record and the totals after each step.
+local ControlTypes = require("../control/ControlTypes")
+local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local askAllow = require("./askAllow")
-local checkSlice = require("../slices/checkSlice")
+local callGame = require("../../libraries/callGame")
 local classifyFlow = require("../operations/classifyFlow")
 local commitSlice = require("./commitSlice")
 local exitRefusal = require("../session/exitRefusal")
+local logReplay = require("./logReplay")
 local originOf = require("./originOf")
-local runOperation = require("../operations/runOperation")
-local safeCall = require("../../libraries/safeCall")
+local reportImpure = require("./reportImpure")
+local runStep = require("./runStep")
+local warnSlowCopy = require("./warnSlowCopy")
 
 local function refuse(reason: PlayerDataTypes.Reason, detail: unknown?): StoreTypes.Outcome
     return { ok = false, reason = reason, detail = detail, value = nil }
@@ -49,6 +53,7 @@ local function applySteps(
     local net: { [string]: number } = {}
     local arrived: { [string]: boolean } = {}
     local left: { [string]: boolean } = {}
+    local logged: { SessionTypes.ReplayEntry } = {}
     for index, step in steps do
         local operation = context.operations[step.operation]
         if operation == nil then
@@ -73,24 +78,50 @@ local function applySteps(
         if old == nil then
             old = session.data[operation.slice]
         end
-        -- The game's `run`, totals and uniques: what they raise is a refusal with its stack, never
-        -- an error thrown through the core.
-        local ran = safeCall(runOperation, operation, entry, old, step.args)
-        if not ran.ok then
-            context.raise(`the operation "{operation.name}" raised: {ran.failure.traceback}`)
-            return refuse("Raised", ran.failure), results, applied
+        -- The game's `run`, totals, uniques, validator, codec and `once`, in one coroutine: what they
+        -- raise or a yield is a refusal with its stack, never an error thrown through the core (A12).
+        local writes: ControlTypes.Writes = operation.writes or entry.writes
+        local settings: OperationTypes.WriteSettings =
+            { writes = writes, doubleRun = entry.doubleRun, clock = context.services.clocks.clock }
+        local caught = callGame(context.detectYields, runStep, operation, entry, old, step.args, settings)
+        if not caught.ok then
+            local failure = caught.failure
+            local how = if failure.kind == "Yielded" then "yielded" else "raised"
+            context.raise(`the operation "{operation.name}" {how}: {failure.traceback}`)
+            return refuse(failure.kind, failure), results, applied
         end
-        local outcome = ran.value
+        local ran = caught.value
+        local outcome = ran.outcome
+        local impure = outcome.difference
+        if impure ~= nil then
+            reportImpure(context, `the operation "{operation.name}"`, impure)
+        end
+        warnSlowCopy(context, operation.slice, outcome.seconds)
         if not outcome.applied then
             return refuse("Refused", outcome.result), results, applied
         end
-        local reason: PlayerDataTypes.Reason?, detail = checkSlice(entry, outcome.data)
+        local reason: PlayerDataTypes.Reason? = ran.refusal
         if reason ~= nil then
-            return refuse(reason, detail), results, applied
+            return refuse(reason, ran.detail), results, applied
         end
-        working[operation.slice] = outcome.data
         results[index] = outcome.result
-        table.insert(changes, { slice = operation.slice, old = old, new = outcome.data, operation = operation.name })
+        if outcome.changed then
+            working[operation.slice] = outcome.data
+            table.insert(
+                changes,
+                { slice = operation.slice, old = old, new = outcome.data, operation = operation.name }
+            )
+            local written: SessionTypes.ReplayEntry = {
+                kind = "operation",
+                slice = operation.slice,
+                name = operation.name,
+                run = operation.run,
+                writes = writes,
+                args = step.args,
+                after = outcome.data,
+            }
+            table.insert(logged, written)
+        end
         for name, difference in outcome.deltas do
             net[name] = (net[name] or 0) + difference
         end
@@ -100,7 +131,6 @@ local function applySteps(
         for _, unique in outcome.uniquesOut do
             left[unique] = true
         end
-        local once = operation.once
         table.insert(events, {
             id = session.id,
             operation = operation.name,
@@ -109,7 +139,7 @@ local function applySteps(
             deltas = outcome.deltas,
             uniquesIn = outcome.uniquesIn,
             uniquesOut = outcome.uniquesOut,
-            once = if once then once(step.args) else nil,
+            once = ran.once,
             record = session.handle.record,
             session = session.sessionId,
             counterpart = counterpart,
@@ -137,6 +167,9 @@ local function applySteps(
     end
     for _, change in changes do
         commitSlice(context, session, change.slice, change.new, change.old, change.operation)
+    end
+    for _, written in logged do
+        logReplay(context, session, written)
     end
     for _, event in events do
         context.signals.applied.fire(event)

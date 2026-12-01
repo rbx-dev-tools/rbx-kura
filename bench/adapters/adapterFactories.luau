@@ -8,11 +8,11 @@ local createProfileStoreAdapter = require("./createProfileStoreAdapter")
 local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
     -- The core of this repository, session mode.
     playerdata = function(): AdapterTypes.Adapter
-        return createPlayerDataAdapter("session")
+        return createPlayerDataAdapter("session", nil)
     end,
     -- The same core in the `unlocked` mode, judged on what that mode states (C3).
     ["playerdata-unlocked"] = function(): AdapterTypes.Adapter
-        return createPlayerDataAdapter("unlocked")
+        return createPlayerDataAdapter("unlocked", nil)
     end,
     -- The same with values left unfrozen, the default before docs/values.md measured the freeze.
     ["playerdata-unfrozen"] = function(): AdapterTypes.Adapter

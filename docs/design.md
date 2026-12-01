@@ -1844,7 +1844,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | A2 | `slice`, `inferValidator`, `fillFromDefault`, `saveTransform` keeping unknown slices | spec |
 | A3 | `runOperation`, `classifyFlow`, `exitsOpen`; `update` refusing a lowered total in Studio and tests | spec; `frozenServer` (P2 count) |
 | A4 | `operation`, `runOperation`, audit events | spec; `conservationAudit` |
-| A5 | `signals`, `onChanged`, `observe` | spec |
+| A5 | `signals`, `onChanged`, `observe`; a write that returns its argument changes nothing (20.5) | spec; spec `values` |
 | A6 | `Result`, `Pending`; a transaction's `Pending` settled from `meta.resolved` of the participants | spec; TLC `ReportMatchesKeys` |
 | A7 | `Slice<T>`, `Operation<A, R>` | strict analysis of the examples and of the bench adapter |
 | A8 | `ServiceTypes`, `testing/` | the bench itself runs the core in Lune; spec for `failNext` |
@@ -1889,9 +1889,9 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | N5 | the manifest and `acknowledgedReset` | `nameVersionChanged` |
 | C1, C2, C4 | `ControlFormat`, `resolveOptions` (18.1) | to add: spec of every option at every scope, forced checks in Studio and test modes |
 | C3 | the mode component; `unlocked` (18.2) | to add: spec of the refusals of `unlocked`; the core's scenarios per mode |
-| A10 | `deepFreeze` everywhere, `writes`, `copyWithOrigins`, `restoreSharing`, totals cache, incremental `checkSlice` (19) | bench: frozen and unfrozen summaries identical (mission 17); to add: specs of 27, items 3 to 6 |
-| A11 | double run, `replayLog` (20.1, 20.2) | to add: specs of the impure kinds; a sweep with both checks on |
-| A12 | `callGame` (20.3) | to add: spec per kind of game function; spec bench of its cost |
+| A10 | `deepFreeze` everywhere, `writes`, `copyWithOrigins`, `restoreByOrigin`, `perItem`, incremental `checkSlice` (19) | bench: frozen and unfrozen summaries identical (mission 17); specs `values`, `restoreByOrigin`, `perItem` (random edits), `checkSlice` (property); `lune run devchecks` |
+| A11 | double run, `replayLog` (20.1, 20.2) | specs `doubleRun` (clock, random, captured counter, outside table) and `replay` (outside state, buffer written in place, total kept outside, bound); the sweep runs both, forced in the test world |
+| A12 | `callGame`, `runGame` (20.3) | specs `callGame` and `yields` (each kind of game function); `lune run devchecks` for its cost |
 | A13 | one `Result`, the `Reason` union, `safeCall` (21) | to add: analysis of the matching fixture under both solvers; traceback spec |
 | E9 | `teleportAsync` (23.1) | to add: `teleportSaved`, `teleportSaveFailed`, `teleportSaveUnknown`, `teleportInitFailed` |
 | E10 | stored form reused at renewal (23.2) | to add: spec of zero codec calls; `fullServerRenewals` |
@@ -2252,15 +2252,20 @@ live server: about 90 µs for an operation on an inventory of 2,000 items, 1.3 m
 
 | `writes` | What `run` and `edit` get | What the library does after | For |
 |---|---|---|---|
-| `"copy"` (default) | a private deep copy, which they may change in place and return | `restoreSharing(old, new)`: every table of the new value equal to the table of the old value it was copied from is replaced by the old one (sharing by origin, kept across moves and removals); then the new tables are frozen | small and medium slices: about 60 µs on 50 quests |
+| `"copy"` (default) | a private deep copy, which they may change in place and return | `restoreByOrigin(new, origins)`: every table of the new value equal to the table of the old value it was copied from is replaced by the old one (sharing by origin, kept across moves and removals); then the new tables are frozen | small and medium slices: about 60 µs on 50 quests |
 | `"clone"` | the frozen value itself | nothing to restore: the operation cloned along its path; a forgotten clone raises on the frozen table and changes nothing | big slices: a deep copy of 12,349 tables costs 4.5 to 6.4 ms on a live server |
 
 The copy records, for each table it makes, the table it came from (`copyWithOrigins`), so
-`restoreSharing` compares by origin and not by position: a positional comparison loses sharing for
-every item a removal shifts. In Studio, `runOperation` times each copy-mode run; above
-`ControlFormat.COPY_WARN_SECONDS` (about 1 ms) it warns once per slice, naming the slice and
-`writes = "clone"`. An operation's own `writes` overrides its slice's. `run` keeps its type in
-both modes; `nil` still refuses.
+`restoreByOrigin` compares by origin and not by position: a positional comparison loses sharing
+for every item a removal shifts. Both are in `src/libraries/`, and the immutability study runs the
+same files as its option B-origin. A frozen table in the result is a table of an old value the game
+put back: it is kept as it is and never written into. `runWrite` runs a game function in the mode
+of its slice, or of its operation, whose own `writes` overrides its slice's. It times each
+copy-mode run, copy and restoration included; in Studio, above `ControlFormat.COPY_WARN_SECONDS`
+(1 ms), `warnSlowCopy` warns once per slice, naming the slice and `writes = "clone"`. `run` keeps
+its type in both modes; `nil` still refuses. A new value is frozen as soon as the run returns,
+before it is measured and checked, so its tables join the caches of 19.3 and 19.4 and a later step
+of the same `applyAll` cannot change it in place.
 
 **No draft.** A proxy that records writes cannot make `pairs`, `ipairs`, `next`, `table.find`,
 `table.concat`, `table.unpack` or `table.remove` see it (section 0 of the requirements): those are
@@ -2268,59 +2273,100 @@ exactly what plain Luau uses, and they would be silently wrong.
 
 ### 19.3 Totals cached per item table
 
-`measureTotals` keeps a weak cache from an item table to its contribution to each total. Since a
-table is immutable and an unchanged item keeps its identity, only new tables are measured: 235 µs
-to 36 µs for the full pass on the inventory of 2,000 items. A total declared as a function of the
-whole slice keeps the full pass; a total declared per item (`totals = { coins = { perItem = ...
-} }`) gets the cache.
+A total declared with `perItem(items, count)` keeps a weak cache from each frozen item table to
+what it adds, and from a frozen item list to its sum. Since a table is immutable and an unchanged
+item keeps its identity, only new tables are counted: 235 µs to 36 µs for the full pass on the
+inventory of 2,000 items. The declaration stays a function of the slice, so `measureTotals`, the
+registry and the types are unchanged:
+
+```luau
+totals = {
+    materials = PlayerData.perItem(function(bag: Bag)
+        return bag.items
+    end, function(item: Item)
+        return if item.kind == "material" then item.count else 0
+    end),
+}
+```
+
+A table that is not frozen (a slice whose freeze a live game turned off) is counted every time, so
+the cache is sound whatever the options. A total written as a plain function keeps the full pass,
+and so do `uniques`.
 
 ### 19.4 Checking only new tables
 
-`checkSlice` today walks the whole slice at every edit (10 ms on 178 KB). It now walks only the
-tables that are not shared with the last checked value: a shared table was checked then and
-cannot have changed. The size check keeps a byte count per table in the same weak cache and adds
-the new tables' counts to the shared ones', exact for the plain form and an upper bound for a
-codec; a slice with a codec is measured on its stored form at the save, and at every write in
-Studio (section 22). A property spec runs random edits and checks that the incremental check and
-the full one refuse exactly the same values.
+`checkSlice` walked the whole slice at every edit (10 ms on 178 KB). It now walks only the tables
+that are not in the slice's weak `checked` cache: a frozen table checked whole once cannot have
+changed. `containsBuffer`, `isStorable` and `estimateBytes` take that cache (`known`) and skip what
+it holds; `estimateBytes` fills it with each frozen table's size once the value passed, so the size
+of a value is its new tables' estimates added to the known ones. The estimate is never below what
+`JSONEncode` writes (requirements, section 0); a slice whose estimate passes its limit is measured
+again by the engine's encoder before it is refused, so no refusal is decided on the estimate. A
+slice with a codec is checked whole on its stored form, which the codec makes new at every call.
+The property spec `checkSlice.spec` runs 6,000 random edits (some invalid: a buffer, a string that
+is not UTF-8, NaN, holes, mixed keys, a value too large) and checks that the incremental check
+refuses exactly what the full one refuses. `lune run devchecks` times both
+([`values.md`](values.md), section 5).
 
 ## 20. Development checks
 
 ### 20.1 The double run
 
-With `doubleRun` on, `runOperation` and `update` call the game's function twice on the same
-input: two private copies in copy mode, the same frozen value in clone mode. `deepEqual` compares
-the two new values and the two results; a difference raises in Studio and tests, naming the
-operation and the first path that differs, and is reported in production. The first run's result
-is the one kept. It catches randomness, clocks and state captured and changed by the run (an idea
-from Skilift).
+With `doubleRun` on, `runWrite` calls the game's function twice on the same input: two private
+copies in copy mode, the same frozen value in clone mode. `findDifference` compares the two new
+values, then the two results, and names the first path that differs. In Studio and tests the
+operation or the update raises with that path, before anything is kept; in production it is
+reported through `report.fail` and the first run's value is kept. It catches randomness, clocks and
+state captured and changed by the run (an idea from Skilift).
 
 ### 20.2 The replay check
 
-With `replayCheck` on, a session keeps a log of what it applied since its last confirmed save:
-the operation (or the edit's closure), its arguments, frozen, and its name. At each save,
-`replayLog(lastSaved, log)` runs the entries again in order on the last saved value, in a copy,
-and `deepEqual` compares the outcome with memory. A difference names the first entry whose result
-differs. A `Saved` clears the log. The log is capped at `ControlFormat.REPLAY_MAX_ENTRIES`;
-beyond it the replay of that save is skipped and a warning says so. The replay catches what a
-double run cannot: a function that read state that changed between two calls, a change made
-outside the library (a buffer written in place), a total maintained by game code outside an
-operation.
+With `replayCheck` on, a session keeps a log of what it applied since its last confirmed save, per
+slice with the check on: an operation with its arguments, deep-frozen when logged, and the mode it
+ran in; an edit with its closure; a value a `beforeSave` collector brought in, logged whole, since a
+collector exists to bring state from outside. Each entry keeps the value it left in memory. At
+each save, after the collectors, `replayLog` runs the entries again in order from the slices as
+last saved, and compares each new value with the one the entry left: the first entry that differs
+is named, with the path. Then each slice in memory must be the value its last entry left, or it
+was changed outside the library's writes. The difference goes to `report.fail` in every
+environment, and the save goes on. A confirmed save drops the entries it covered and makes the
+slices it sent the new base; a failed or unknown one keeps the log whole. The log is capped at
+`ControlFormat.REPLAY_MAX_ENTRIES` (512); past it the replay of that save is skipped with a
+warning, and the log starts again from memory at the next confirmed save. The replay catches what
+a double run cannot: a function that read state that changed between the call and the save, an
+argument changed after the call (a buffer written in place), a total maintained by game code
+outside the library.
 
 Both checks need the operation to be pure, which the contract already says (A4); they are how
-the contract is enforced.
+the contract is enforced. Their cost on the inventory of 2,000 items in clone mode
+(`lune run devchecks`, values.md section 5): the double run adds about 2.3 ms to an `apply` of
+1.8 ms, and the replay about 2.4 ms per operation at the next save. That is why both stay off by
+default in production and forced in Studio and tests (C4).
 
 ### 20.3 Yield detection
 
-`callGame(fn, ...)` runs a function of the game in a coroutine made for the call, through
-`safeCall` (section 21). If the coroutine is not dead after the resume, the function yielded:
-`callGame` returns `{ ok = false, reason = "Yielded" }`, the thread is left to whoever resumes it
-and its later result is ignored. Every call the core makes to game code goes through it: `run`,
-`edit`, `validate`, `totals`, `uniques`, codecs, migrations, `beforeSave` collectors, listeners.
-For a listener, a yield is reported and nothing is refused. It needs no engine event, which
-matters because `PostSimulation` does not fire in a Luau Execution task. The cost of one coroutine
-per call is measured by a spec bench before `detectYields` is confirmed on by default in
-production.
+`callGame(detect, fn, ...)` runs a function of the game in a coroutine made for the call, through
+`safeCall` (section 21); `runGame` is the same for a function that returns nothing. If the
+coroutine is not dead after the resume, the function yielded: the answer is a `Failure` of kind
+`Yielded` whose traceback is the suspended thread's stack, the thread is left to whoever resumes it
+and its later result is ignored. `Failure.kind` is `Raised` or `Yielded`, both reasons, so a caller
+refuses with the kind as it is. With `detectYields` off it is `safeCall` alone.
+
+One coroutine covers each step: `runStep` (an operation's `run`, totals, uniques, the slice's
+validator and codec through `checkSlice`, and `once`) and `runEdit` (an edit, its check and its
+totals) run inside one `callGame`, so a yield anywhere in them refuses the step with nothing kept.
+At a load, each codec, migration and validator runs through it and a yield refuses the load with
+`Yielded`; at a save, the codecs of `encodeSlices` do, and a yield fails that save. A `beforeSave`
+collector that yields leaves its slice as it was; a listener of `changed`, an `allow` hook (the
+game's and a plug-in's) and a listener of `applied` that yields are reported and refuse nothing.
+The other signals keep their own thread per listener, as before: a listener of `loaded` may wait.
+It needs no engine event, which matters because `PostSimulation` does not fire in a Luau Execution
+task, and it never yields itself.
+
+The cost, measured by `lune run devchecks` (values.md, section 5): 2.3 µs per call against 0.5 µs
+for `safeCall`, one call per operation; an operation on the inventory of 2,000 items costs 1.8 ms
+with the check or without it, the difference being under the noise of the run. `detectYields`
+stays on by default in production.
 
 ### 20.4 Validation at every write
 
@@ -2331,8 +2377,9 @@ form the service would refuse is found at the edit that caused it (section 22).
 ### 20.5 Changes that change nothing
 
 An edit or an operation that returns the very table it was given leaves the slice as it is: no
-`changed`, no dirty mark, no write ahead of the next renewal. In copy mode, `restoreSharing`
-returning the old root means the same thing.
+`changed`, no replay entry, nothing new for the next save to write. In copy mode, `restoreByOrigin`
+returning the old root means the same thing. An operation still answers its result and still
+fires `applied` with no delta, so a module that counts applications (receipts) sees it.
 
 ## 21. Results and errors
 

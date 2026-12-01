@@ -1,15 +1,16 @@
--- The settings in force for an instance, or for one slice of it (design 18.1, requirements C1, C2,
--- C4): the only reader of options. A slice's setting wins over the instance's where the option
--- takes the slice scope; an option nobody set has its default. In Studio and under the test world a
--- forced check is on whatever the game set, and turning it off warns once per name and instance.
--- A value of the wrong kind raises: a setting is never silently replaced by its default.
+-- The settings in force for an instance, for one slice of it, or for one operation of a slice
+-- (design 18.1, requirements C1, C2, C4): the only reader of options. An operation's setting wins
+-- over its slice's, and a slice's over the instance's, where the option takes that scope; an
+-- option nobody set has its default. In Studio and under the test world a forced check is on
+-- whatever the game set, and turning it off warns once per name and instance. A value of the
+-- wrong kind raises: a setting is never silently replaced by its default.
 local ControlFormat = require("./ControlFormat")
 local ControlTypes = require("./ControlTypes")
 local asTable = require("../../libraries/asTable")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local takesScope = require("./takesScope")
 
-type Value = boolean | number | ControlTypes.Mode
+type Value = boolean | number | ControlTypes.Mode | ControlTypes.Writes
 
 local function checked(name: string, option: ControlTypes.Option, value: unknown): Value
     local kind: ControlTypes.Kind = option.kind
@@ -25,6 +26,10 @@ local function checked(name: string, option: ControlTypes.Option, value: unknown
         if value == "session" or value == "unlocked" then
             return value
         end
+    elseif kind == "writes" then
+        if value == "copy" or value == "clone" then
+            return value
+        end
     else
         return exhaustiveMatch(kind)
     end
@@ -34,16 +39,21 @@ end
 local function resolveOptions(
     instance: unknown,
     slice: unknown?,
+    operation: unknown?,
     environment: ControlTypes.Environment,
     warned: { [string]: boolean },
     warn: (message: string) -> ()
 ): ControlTypes.Settings
     local instanceFields = asTable(instance) or {}
     local sliceFields = asTable(slice)
+    local operationFields = asTable(operation)
     local values: { [string]: Value } = {}
     for name, option in ControlFormat.OPTIONS do
         local given: unknown = nil
-        if sliceFields ~= nil and takesScope(option, "slice") then
+        if operationFields ~= nil and takesScope(option, "operation") then
+            given = operationFields[name]
+        end
+        if given == nil and sliceFields ~= nil and takesScope(option, "slice") then
             given = sliceFields[name]
         end
         if given == nil then
@@ -71,13 +81,19 @@ local function resolveOptions(
         return if type(value) == "number" then value else 0
     end
     local mode: ControlTypes.Mode = if values.mode == "unlocked" then "unlocked" else "session"
+    local writes: ControlTypes.Writes = if values.writes == "clone" then "clone" else "copy"
     return {
         mode = mode,
         freshReadBeforeWrite = flag("freshReadBeforeWrite"),
         freezeValues = flag("freezeValues"),
         strictUpdates = flag("strictUpdates"),
         maxBytes = amount("maxBytes"),
+        refuseBuffers = flag("refuseBuffers"),
         debug = flag("debug"),
+        writes = writes,
+        doubleRun = flag("doubleRun"),
+        replayCheck = flag("replayCheck"),
+        detectYields = flag("detectYields"),
     }
 end
 

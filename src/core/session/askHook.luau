@@ -1,22 +1,24 @@
 -- Asks one hook that answers a reason or nothing (requirement A14): a game's `allow`, a plug-in's
--- `allow` or `exitBlocked`. The answer is the reason it gave, or nil. A hook that raises is
--- reported with its stack to `raise`, and the caller learns it through `raised` to decide what the
--- doubt means; an answer that is not a reason (`true`, a table) refuses nothing, and is reported.
+-- `allow` or `exitBlocked`. The answer is the reason it gave, or nil. A hook that raises, or that
+-- yields when `detect` is on (A12), is reported with its stack to `raise`, and the caller learns it
+-- through `raised` to decide what the doubt means; an answer that is not a reason (`true`, a table) refuses nothing, and is reported.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
-local safeRun = require("../../libraries/safeRun")
+local runGame = require("../../libraries/runGame")
 
 local function askHook(
+    detect: boolean,
     raise: (message: string) -> (),
     label: string,
     ask: () -> PlayerDataTypes.Reason?
 ): SessionTypes.HookAnswer
     local reason: PlayerDataTypes.Reason? = nil
-    local failure = safeRun(function()
+    local failure = runGame(detect, function()
         reason = ask()
     end)
     if failure ~= nil then
-        raise(`{label} raised: {failure.traceback}`)
+        local how = if failure.kind == "Yielded" then "yielded" else "raised"
+        raise(`{label} {how}: {failure.traceback}`)
         return { reason = nil, raised = true }
     end
     local answered: unknown = reason

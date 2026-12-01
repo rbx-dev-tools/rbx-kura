@@ -1,6 +1,6 @@
 -- Asks the game's `allow` hooks about an operation or a plain update, before it runs (requirement
--- A14): the first reason refuses it. A hook that raises is reported and refuses nothing it did not
--- decide. No hook, no cost: the request is only built when one listens.
+-- A14): the first reason refuses it. A hook that raises or yields (A12) is reported and refuses
+-- nothing it did not decide. No hook, no cost: the request is only built when one listens.
 --
 -- A credit or a receipt grant is never asked about: it completes a transfer another record already
 -- debited, or a purchase already paid. A refusal there could only hurt: a transient reason would
@@ -15,7 +15,7 @@ local function askAllow(context: SessionTypes.Context, request: PlayerDataTypes.
         return nil
     end
     for _, hook in table.clone(context.allowHooks) do
-        local answer = askHook(context.raise, "an allow hook", function(): PlayerDataTypes.Reason?
+        local answer = askHook(context.detectYields, context.raise, "an allow hook", function(): PlayerDataTypes.Reason?
             return hook(request)
         end)
         if answer.reason ~= nil then

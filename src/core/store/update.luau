@@ -1,19 +1,24 @@
 -- A plain change of one slice, in memory, written by the next save (requirement A1). Never
--- yields. `edit` returns the new value, or nil to change nothing.
+-- yields. `edit` returns the new value, or nil to change nothing; in the writing mode `copy` it
+-- gets a private copy it may change in place, in `clone` the frozen value (A10, design 19.2). An
+-- edit that returns the value it was given changes nothing: no `changed`, nothing logged (A5).
 --
 -- Value leaves through operations, not through updates (A3): an update that lowers a declared
 -- total or drops a unique item raises with `strictUpdates` (Studio and tests), and elsewhere is
 -- applied and counted, because refusing it in production would turn a missed test into a broken
 -- game.
+local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local askAllow = require("./askAllow")
-local checkSlice = require("../slices/checkSlice")
+local callGame = require("../../libraries/callGame")
 local commitSlice = require("./commitSlice")
-local measureTotals = require("../slices/measureTotals")
+local logReplay = require("./logReplay")
 local originOf = require("./originOf")
-local safeCall = require("../../libraries/safeCall")
+local reportImpure = require("./reportImpure")
+local runEdit = require("./runEdit")
+local warnSlowCopy = require("./warnSlowCopy")
 
 local function refuse(reason: PlayerDataTypes.Reason, detail: unknown?): StoreTypes.Outcome
     return { ok = false, reason = reason, detail = detail, value = nil }
@@ -47,40 +52,41 @@ local function update(
     end
     local entry = context.slices.slices[key]
     local old = session.data[key]
-    local edited = safeCall(edit, old)
-    if not edited.ok then
-        context.raise(`an update of slice "{key}" raised: {edited.failure.traceback}`)
-        return refuse("Raised", edited.failure)
+    local settings: OperationTypes.WriteSettings =
+        { writes = entry.writes, doubleRun = entry.doubleRun, clock = context.services.clocks.clock }
+    local caught = callGame(context.detectYields, runEdit, entry, old, edit, settings)
+    if not caught.ok then
+        local failure = caught.failure
+        local how = if failure.kind == "Yielded" then "yielded" else "raised"
+        context.raise(`an update of slice "{key}" {how}: {failure.traceback}`)
+        return refuse(failure.kind, failure)
     end
-    local new = edited.value
+    local edited = caught.value
+    local written = edited.written
+    local difference = written.difference
+    if difference ~= nil then
+        reportImpure(context, `an update of slice "{key}"`, difference)
+    end
+    warnSlowCopy(context, key, written.seconds)
+    local new = written.new
     if new == nil then
         return refuse("Refused")
+    elseif not edited.changed then
+        return { ok = true, value = old }
     end
-    local reason: PlayerDataTypes.Reason?, detail = checkSlice(entry, new)
+    local reason: PlayerDataTypes.Reason? = edited.refusal
     if reason ~= nil then
-        return refuse(reason, detail)
+        return refuse(reason, edited.detail)
     end
-    if next(entry.totals) ~= nil or entry.uniques ~= nil then
-        local before, after = measureTotals(entry, old), measureTotals(entry, new)
-        local lowered: string? = nil
-        for name, amount in before.totals do
-            if (after.totals[name] or 0) < amount then
-                lowered = `the total "{name}"`
-            end
+    local lowered = edited.lowered
+    if lowered ~= nil then
+        if context.strictUpdates then
+            error(`an update of slice "{key}" lowers {lowered}: value leaves through an operation`, 0)
         end
-        for unique in before.uniques do
-            if not after.uniques[unique] then
-                lowered = `the unique item "{unique}"`
-            end
-        end
-        if lowered ~= nil then
-            if context.strictUpdates then
-                error(`an update of slice "{key}" lowers {lowered}: value leaves through an operation`, 0)
-            end
-            context.services.report.count("update.loweredTotal", 1)
-        end
+        context.services.report.count("update.loweredTotal", 1)
     end
     commitSlice(context, session, key, new, old, nil)
+    logReplay(context, session, { kind = "edit", slice = key, edit = edit, writes = entry.writes, after = new })
     return { ok = true, value = new }
 end
 

@@ -33,7 +33,7 @@ local function readTable(): { Line }
 end
 
 -- What the default cell of the requirements says, compared with the default of the code.
-local function sameDefault(text: string, value: boolean | number | ControlTypes.Mode): boolean
+local function sameDefault(text: string, value: boolean | number | ControlTypes.Mode | ControlTypes.Writes): boolean
     if value == true then
         return text == "on" or string.sub(text, 1, 3) == "on;"
     elseif value == false then
