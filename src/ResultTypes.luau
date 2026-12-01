@@ -77,7 +77,10 @@ export type Pending<R> = {
 -- Why `teleportAsync` did not send the player (requirement E9), by the step that stopped it:
 --   "NotLoaded"     no session is held for the id
 --   "Closing"       the server is shutting down
---   "Releasing"     a release or another teleport of the session is under way
+--   "Releasing"     a release or another teleport of the session is under way, or a release
+--                   was asked for while the teleport was saving: the player is not sent
+--   "Busy"          a plug-in still reserved a slice that has collectors (a transaction not
+--                   decided yet) after a few seconds: nothing was written, the session goes on
 --   "SaveFailed"    the write cannot have landed: the session goes on, and its exits reopen
 --                   after its next confirmed save
 --   "SaveUnknown"   the write may have landed: the profile stays read-only until the next write
@@ -91,6 +94,7 @@ export type TeleportRefusal =
     "NotLoaded"
     | "Closing"
     | "Releasing"
+    | "Busy"
     | "SaveFailed"
     | "SaveUnknown"
     | "NotOwned"

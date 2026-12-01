@@ -2,36 +2,46 @@
 -- Yields. `send` is the game's call to `TeleportService`: the library names no Roblox API.
 --
 --   1. The exits close and the profile becomes read-only, as for a release (P4).
---   2. One write saves and releases the record.
---   3. `Saved`: `send` is called, and only then. If it raises, the record is loaded again on this
+--   2. A slice a plug-in reserves and a collector feeds is waited for, a few seconds
+--      (`awaitCollectable`): the write below is the last call of the collectors, and it is tried
+--      once. A slice still reserved then cancels the teleport (`Busy`), and the session goes on.
+--   3. One write saves and releases the record.
+--   4. `Saved`: `send` is called, and only then. If it raises, the record is loaded again on this
 --      server: it is free, so the load does not wait.
---   4. `Failed`: the write cannot have landed. The teleport is cancelled and the session goes on,
+--   5. `Failed`: the write cannot have landed. The teleport is cancelled and the session goes on,
 --      with its exits closed until its next `Saved`, as after any failed save.
---   5. `Unknown`: the teleport is cancelled, and the next write of the session, sent at once in
+--   6. `Unknown`: the teleport is cancelled, and the next write of the session, sent at once in
 --      the background (`resolveTeleport`), tells whether the release landed. The profile stays
 --      read-only until then, so nothing the player does in between can be lost with a session
 --      that turns out to be over.
+--
+-- A release asked for meanwhile (the game's `releaseAsync` for a player who left, a newer load of
+-- the same record, the shutdown) takes the record: the player is not sent, whatever the write of
+-- the teleport answered, and nothing is loaded again.
 --
 -- Nothing of value travels with the player: the destination loads the record, which it finds
 -- free. `cancelled` says that the player left this server meanwhile; a record is not loaded again
 -- for a player who is gone.
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local announceExits = require("./announceExits")
+local awaitCollectable = require("./awaitCollectable")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local reloadSession = require("./reloadSession")
 local reopenSession = require("./reopenSession")
 local resolveTeleport = require("./resolveTeleport")
 local safeRun = require("../../libraries/safeRun")
 local scheduleSaves = require("./scheduleSaves")
+local stateOf = require("./stateOf")
 
 local function refuse(reason: PlayerDataTypes.TeleportRefusal, detail: string?): PlayerDataTypes.Result<nil>
     return { ok = false, reason = reason, detail = detail }
 end
 
--- The state of a session as it is now. A wait may have changed it, which one solver does not
--- see: it keeps the state a check made before the wait had narrowed it to.
-local function stateOf(session: SessionTypes.Session): SessionTypes.State
-    return session.state
+-- The teleport has no deadline of its own: the wait for a reserved slice is bounded by itself.
+local function unbounded(): number
+    return math.huge
 end
 
 local function teleportSession(
@@ -57,20 +67,41 @@ local function teleportSession(
     announceExits(context, session)
     scheduleSaves(context, session)
 
-    local outcome = lane.ask("teleport").await().outcome
+    local collectable = awaitCollectable(context, session, unbounded)
+    local outcome: SessionTypes.SaveOutcome? = nil
+    if collectable and stateOf(session) == "Teleporting" then
+        outcome = lane.ask("teleport").await().outcome
+    end
     local state = stateOf(session)
     if state == "Teleporting" then
-        if outcome == "Unknown" then
+        if outcome == nil then
+            -- Nothing was sent: the session is held again, and its exits follow its lease.
+            context.services.report.count("teleport.reserved", 1)
+            reopenSession(context, session, "Teleporting")
+            return refuse(
+                "Busy",
+                `a plug-in still reserved a slice with collectors after {SessionFormat.RESERVED_RELEASE_SECONDS} s`
+            )
+        elseif outcome == "Unknown" then
             session.state = "Resolving"
             context.services.tasks.spawn(function()
                 resolveTeleport(context, session, cancelled)
             end)
             return refuse("SaveUnknown")
+        elseif outcome == "Failed" then
+            reopenSession(context, session, "Teleporting")
+            return refuse("SaveFailed")
+        elseif outcome == "Saved" or outcome == "NotOwned" then
+            -- Either ends the session, so neither is answered by one still in its teleport: a
+            -- defect of the library. Nothing is known to be released, so the player stays.
+            context.raise(`the write of a teleport answered {outcome} and left its session in its teleport`)
+            reopenSession(context, session, "Teleporting")
+            return refuse("SaveFailed")
         end
-        reopenSession(context, session, "Teleporting")
-        return refuse("SaveFailed")
-    elseif state ~= "Ended" then
-        -- A release was asked for meanwhile, by the game or by the shutdown: it has the record.
+        return exhaustiveMatch(outcome)
+    elseif session.releaseGate ~= nil or state ~= "Ended" then
+        -- A release was asked for meanwhile, by the game, by a newer load or by the shutdown: it
+        -- has the record, even when the write that released it was the teleport's own.
         return refuse(if context.closing then "Closing" else "Releasing")
     elseif session.endOutcome ~= "Saved" or session.releaseReason ~= "Saved" then
         -- Taken by another server, or handed over to one that asked for it.
