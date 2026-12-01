@@ -4467,3 +4467,50 @@ and world records). The smallest rule that keeps the lists, the numbers and the 
   slice this build does not declare is. A tool that passes no kind looks at every slice.
 - **A new record** is new per kind: a slot record that holds none of the slot's slices runs no
   step, whatever the profile of the same player holds.
+
+### 30.14 Part 3: what is built, and the choices it made
+
+Built on 2026-12-01 (branch `feat/slice-snapshots`): the third row group of 30.10. The testing
+entry gains `snapshot` and `checkMigrations` with the types of 30.8 (`SnapshotFiles`, `Json`,
+`SnapshotOptions`, `CheckMigrationsOptions`), over `declaredRegistry`, `readSnapshotFile`,
+`sliceFiles`, `storedSamples`, `checkCodecFile`, `othersOf`, `assembleRecord`, `checkRoundTrips`,
+`encodeSnapshot` and `decodeSnapshot`, each with its spec where it decides something; the
+libraries gain `encodeBase64` and `decodeBase64`, and `findDifference` gives the two values found
+at the path after it.
+
+Points section 30 left open, each settled by the smallest choice consistent with it:
+
+- **Where the declarations are read.** The game's `declare` runs on an instance of the memory
+  world, so every check of a declaration runs as in the game, and each slice, retired slice and
+  total is declared again on a registry the test owns (`declaredRegistry`): the test seals it and
+  calls `prepareLoad` on it without a session, and the core's store is not touched. The instance
+  declares the kinds `slot` and `member`, since the game's configuration is not an option of 30.8.
+- **The samples** of a slice are, in this order, its default, its studio value when it has one,
+  and `samples[key]`: "sample 1" in a message is the default.
+- **`v<m>.json` files are not compared by `snapshot`.** They are the history `checkMigrations`
+  replays; comparing them would fail every time a codec entry is appended without a step, or a
+  sample is added, for no change of what was stored. A kept `v<m>.json` above the migration list
+  is "a step was removed". An edited or reordered step is found by the replay only (a step that
+  raises, a validator that refuses, a round trip that fails), the same known limit 30.8 states
+  for a codec entry edited in a matching way.
+- **A changed sample, default or studio value fails against the newest `codec<n>.json`**, as 30.8
+  asks of entry n: the message says the sample may have changed. Before release the developer
+  deletes the file in the same commit (decision 30.11, item 5).
+- **`others`** lists every other slice the same kind of record holds (N7), retired ones at their
+  removal number with codec 0, as `prepareLoad` writes them with `rollout = "atOnce"`.
+- **The record of a sample** (`assembleRecord`) takes, for each slice of `others`, the first sample
+  of that slice's own `v<version>.json` with that file's codec number (a pair a build wrote,
+  30.1); with no such file the slice keeps its numbers and no data, as a record of the unlocked
+  mode can. It is loaded with `prepareLoad` for the kind of record that holds the file's slice.
+- **A late move** (30.4) is reported from the files before any replay, naming the file of the
+  receiving slice and the file of the source at the version `others` shows; the samples of that
+  file are not replayed, since the load would refuse them for the same reason.
+- **The round trip** of a loaded slice goes through the newest entry and the game's JSON, buffers
+  in their `$buffer` form, so a value JSON cannot hold fails too. `decodeSnapshot` turns back
+  only a table whose one field is `"$buffer"` with valid base64.
+- **A new player** is `prepareLoad` on a record with no data, with the defaults then the studio
+  values, for each kind of record the game declares slices for (`player`, `slot`, `member`; a
+  world record holds what a profile holds), rather than a visit on the memory world:
+  `checkGameCode` already plays the visit, and `prepareLoad` is what a load of a new record runs.
+- **`write` creates the folders it needs**, which the game's function does (the guide's example
+  calls `fs.writeDir` on the parent): `SnapshotFiles` stays the three functions of 30.8.

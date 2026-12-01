@@ -3,7 +3,8 @@
 -- they have the same keys and equal values under each; NaN equals NaN, so a value is always equal
 -- to itself; anything else is compared with `==`. Keys are visited in a sorted order, so the path
 -- named is the same at every run. A pair of tables already being compared counts as equal, so a
--- value that contains itself ends the walk.
+-- value that contains itself ends the walk. After the path come the two values found there, for a
+-- message that shows them (`spawn[2]: 5 then 5.5`).
 local asTable = require("./asTable")
 
 local function keyOrder(a: unknown, b: unknown): boolean
@@ -26,17 +27,22 @@ local function pathTo(path: string, key: unknown): string
     return `{path}[{tostring(key)}]`
 end
 
-local function walk(a: unknown, b: unknown, path: string, open: { [unknown]: { [unknown]: boolean } }): string?
+local function walk(
+    a: unknown,
+    b: unknown,
+    path: string,
+    open: { [unknown]: { [unknown]: boolean } }
+): (string?, unknown, unknown)
     if rawequal(a, b) or (a ~= a and b ~= b) then
-        return nil
+        return nil, nil, nil
     end
     local left, right = asTable(a), asTable(b)
     if left == nil or right == nil then
-        return if path == "" then "(root)" else path
+        return (if path == "" then "(root)" else path), a, b
     end
     local pairsOpen = open[left]
     if pairsOpen ~= nil and pairsOpen[right] then
-        return nil
+        return nil, nil, nil
     end
     if pairsOpen == nil then
         pairsOpen = {}
@@ -54,16 +60,16 @@ local function walk(a: unknown, b: unknown, path: string, open: { [unknown]: { [
     end
     table.sort(keys, keyOrder)
     for _, key in keys do
-        local found = walk(left[key], right[key], pathTo(path, key), open)
+        local found, here, there = walk(left[key], right[key], pathTo(path, key), open)
         if found ~= nil then
-            return found
+            return found, here, there
         end
     end
     pairsOpen[right] = nil
-    return nil
+    return nil, nil, nil
 end
 
-local function findDifference(a: unknown, b: unknown): string?
+local function findDifference(a: unknown, b: unknown): (string?, unknown, unknown)
     return walk(a, b, "", {})
 end
 

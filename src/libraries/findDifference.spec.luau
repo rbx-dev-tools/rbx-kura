@@ -19,6 +19,16 @@ return function(spec: SpecTypes.Spec)
         expect.equal(findDifference({ a = {} }, { a = 3 }), "a")
     end)
 
+    spec.test("the two values found at the path come after it", function(expect)
+        local path, here, there = findDifference({ spawn = { 1, 5 } }, { spawn = { 1, 5.5 } })
+        expect.equal(path, "spawn[2]")
+        expect.equal(here, 5)
+        expect.equal(there, 5.5)
+        local _, missing, given = findDifference({}, { b = 2 })
+        expect.equal(missing, nil)
+        expect.equal(given, 2)
+    end)
+
     spec.test("the first path in sorted order is named, at every run", function(expect)
         local a = { z = 1, b = 1, [2] = 1 }
         local b = { z = 2, b = 2, [2] = 2 }
