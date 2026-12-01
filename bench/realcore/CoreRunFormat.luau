@@ -27,6 +27,12 @@ table.freeze(RENEWAL_FIRST_ID)
 local DIRECT_ROLES: { [string]: boolean } = { C = true }
 table.freeze(DIRECT_ROLES)
 
+-- The roles whose core is given the budget port of its server (requirement E3). The others play
+-- with no port, as the suite was first measured: on a server with no player the port stretches
+-- every renewal, which their scenarios do not expect.
+local BUDGET_ROLES: { [string]: boolean } = { D = true }
+table.freeze(BUDGET_ROLES)
+
 return table.freeze({
     -- What a printed line starts with when it is an event. The rest of the line is its JSON.
     RECORD_PREFIX = "REALCORE-RECORD ",
@@ -37,6 +43,9 @@ return table.freeze({
     -- The store of the marks the tasks leave for each other.
     SYNC_KIND = "sync",
     ROLES = table.freeze({ "A", "B", "C" }),
+    -- Every task of a run: the roles of the scenarios, then the one of the budget measurement.
+    TASK_ROLES = table.freeze({ "A", "B", "C", "D" }),
+    BUDGET_ROLES = BUDGET_ROLES,
     BARRIER = BARRIER,
     DIRECT_ROLES = DIRECT_ROLES,
     SCENARIOS = table.freeze({
@@ -46,6 +55,7 @@ return table.freeze({
         "leaseUnconfirmed",
         "crashTakeover",
         "renewals",
+        "budgetHold",
     }),
     -- Events that belong to no scenario: the start, the end, what the library reported.
     RUN = "run",
@@ -59,6 +69,14 @@ return table.freeze({
     RENEWAL_RECORDS = 5,
     RENEWAL_HOLD_SECONDS = 40,
     RENEWAL_SAMPLE_SECONDS = 5,
+    -- The measure of requirement E3: records held by a core that reads the budget of its server,
+    -- for most of what a task lasts, with the budgets read meanwhile. Ten records stretched to
+    -- one save every 20 s write 30 times a minute, half the rate of a server with no player.
+    BUDGET_HOLD = "budgetHold",
+    BUDGET_FIRST_ID = 1234567930,
+    BUDGET_RECORDS = 10,
+    BUDGET_HOLD_SECONDS = 220,
+    BUDGET_SAMPLE_SECONDS = 10,
     PLAYERS = PLAYERS,
     -- The second record of the hand-over: a record of the world, named by a string.
     WORLD_ID = "chest",

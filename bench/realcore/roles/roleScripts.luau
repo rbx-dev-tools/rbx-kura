@@ -5,6 +5,7 @@
 -- role skips a script when its task has less left.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
+local budgetHolder = require("./budgetHolder")
 local crashHolder = require("./crashHolder")
 local crashTaker = require("./crashTaker")
 local erroredHolder = require("./erroredHolder")
@@ -39,6 +40,9 @@ local roleScripts: { [string]: { CoreRunTypes.RoleScript } } = {
     C = {
         { scenario = "crashTakeover", needs = 100, run = crashTaker },
         { scenario = CoreRunFormat.RENEWALS, needs = 60, run = renewalsHolder },
+    },
+    D = {
+        { scenario = CoreRunFormat.BUDGET_HOLD, needs = 250, run = budgetHolder },
     },
 }
 

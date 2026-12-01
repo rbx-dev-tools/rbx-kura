@@ -113,10 +113,10 @@ end
 
 if command == "simulate" then
     local started = os.clock()
-    local printed = simulateCoreTasks(seed, runId, CoreRunFormat.ROLES, encodeJson)
+    local printed = simulateCoreTasks(seed, runId, CoreRunFormat.TASK_ROLES, encodeJson)
     local tasks: { CloudTypes.CoreTask } = {}
     local lines: { string } = {}
-    for _, role in CoreRunFormat.ROLES do
+    for _, role in CoreRunFormat.TASK_ROLES do
         table.insert(tasks, { role = role, state = "COMPLETE", error = nil, seconds = os.clock() - started })
         table.move(printed[role], 1, #printed[role], #lines + 1, lines)
     end
@@ -167,11 +167,11 @@ local ok, problem = pcall(function()
     if version == nil then
         error(refusal or "saving the place failed", 0)
     end
-    say(`saved the place as version {version}, not published; starting {#CoreRunFormat.ROLES} tasks`)
+    say(`saved the place as version {version}, not published; starting {#CoreRunFormat.TASK_ROLES} tasks`)
 
     local source = fs.readFile(CloudFormat.CORE_TASK_SOURCE)
     local ended = 0
-    for _, role in CoreRunFormat.ROLES do
+    for _, role in CoreRunFormat.TASK_ROLES do
         task.spawn(function()
             -- Counted as ended whatever happens: a role that raised would otherwise leave the
             -- loop below waiting for ever, and the stores of the run never deleted.
@@ -193,7 +193,7 @@ local ok, problem = pcall(function()
             ended += 1
         end)
     end
-    while ended < #CoreRunFormat.ROLES do
+    while ended < #CoreRunFormat.TASK_ROLES do
         task.wait(0.5)
     end
     table.sort(tasks, function(a: CloudTypes.CoreTask, b: CloudTypes.CoreTask): boolean

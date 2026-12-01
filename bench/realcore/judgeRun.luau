@@ -5,6 +5,7 @@
 -- belongs to no scenario and is listed apart.
 local CoreRunFormat = require("./CoreRunFormat")
 local CoreRunTypes = require("./CoreRunTypes")
+local checkBudgetHold = require("./checks/checkBudgetHold")
 local checkCrashTakeover = require("./checks/checkCrashTakeover")
 local checkErroredSave = require("./checks/checkErroredSave")
 local checkHandoff = require("./checks/checkHandoff")
@@ -27,6 +28,7 @@ local CHECKS: { [string]: Check } = {
     leaseUnconfirmed = checkLeaseUnconfirmed,
     crashTakeover = checkCrashTakeover,
     renewals = checkRenewals,
+    budgetHold = checkBudgetHold,
 }
 
 local function judgeRun(events: { CoreRunTypes.Event }): CoreRunTypes.Judgement
@@ -36,7 +38,7 @@ local function judgeRun(events: { CoreRunTypes.Event }): CoreRunTypes.Judgement
         CHECKS[scenario](events, findings)
         -- In `renewals` each role holds records of its own, which the events name alike: there
         -- is no record two servers share to judge.
-        if scenario ~= CoreRunFormat.RENEWALS then
+        if scenario ~= CoreRunFormat.RENEWALS and scenario ~= CoreRunFormat.BUDGET_HOLD then
             checkOwners(events, scenario, findings)
             checkRecords(events, scenario, findings)
         end
