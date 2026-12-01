@@ -2,7 +2,7 @@
 -- name or turns a user id into a key; `parseName` is its inverse.
 --
 --   store   <game>.<kind>.<env>.v<dataVersion>, then .p<place> and .r<testRun> when set
---   player  u<userId>, then .t<tester> when set
+--   player  u<userId>, then .t<tester> when set; u-<n> for a Studio test player
 --   world   w<id>
 --
 -- It raises on a part that holds a separator, on a name over the 50 characters a data store
@@ -57,7 +57,13 @@ local function buildName(
 
     local key = ""
     if subject ~= nil and subject.kind == "player" then
-        checkCount("user id", subject.userId)
+        -- A local playtest of Studio gives its players the user ids -1, -2... (requirements,
+        -- section 0): accepted in the studio environment only, where no real player ever is.
+        if context.environment == "studio" and subject.userId < 0 then
+            checkCount("user id", -subject.userId)
+        else
+            checkCount("user id", subject.userId)
+        end
         key = NamingFormat.PLAYER_PREFIX .. string.format("%d", subject.userId)
         if context.tester ~= nil then
             checkPart("tester", context.tester)
