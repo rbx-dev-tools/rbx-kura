@@ -66,6 +66,12 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: lune run analyze -- new
 
+      # What a developer sees while typing against the public API (requirement A16): luau-lsp run
+      # as a language server under each solver, on the fixtures and on the example game.
+      - name: Completion and type errors, both solvers
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: lune run completion
+
       - name: Formatting
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: stylua --check src bench .lune
