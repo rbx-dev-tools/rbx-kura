@@ -255,7 +255,7 @@ Anything that moves value is a named operation: a pure function `(data, args) ->
 ```luau
 local paid = playerData.apply(userId, spend, 100)
 if paid.ok then
-    print("new balance", paid.value)
+    print("spent, balance now", paid.data.balance) -- `data`: the slice as the operation left it
 elseif paid.reason == "Refused" then
     print("not enough coins, balance", paid.detail)
 end
@@ -269,15 +269,32 @@ Under LuauSolverV2, an operation that can refuse states its results (`): (Coins?
 
 `bindPlayers` loads each player who arrives, releases each player who leaves, and sends away a player whose data could not be loaded or whose session another server took. A game that wants another policy calls `playerData.loadAsync(userId)` and `playerData.releaseAsync(session)` itself; a release takes the session a load returned, never the player, so the handler of an old visit cannot release a new one.
 
+A script that needs the data of a player who just arrived waits for it with `waitForLoad`, which yields until the record is loaded and never polls. It answers the session, or why not: `Left` (the player left first), `Timeout` (the limit you gave passed), or the reason the load was refused with.
+
+```luau
+Players.PlayerAdded:Connect(function(player)
+    local loaded = playerData.waitForLoad(player.UserId, 30)
+    if not loaded.ok then
+        return -- "Left", "Timeout", or why the load was refused
+    end
+    showBalance(player, playerData.read(player.UserId, coins))
+end)
+```
+
 ```luau
 -- Called for every loaded profile, now and later. What it returns runs when the session ends.
 playerData.observe(function(userId)
     return startPassiveIncome(userId)
 end)
 
--- Once per change of the slice, with the old value and the name of the operation.
-coins.changed(function(userId, new, old, operation)
+-- Once per change of the slice, with the old value and the name and arguments of the operation.
+coins.changed(function(userId, new, old, operation, args)
     CoinsChannel.send(userId, new.balance)
+end)
+
+-- The value of a slice in every record held, then each new one: what a display binds to.
+coins.observe(function(userId, value)
+    CoinsChannel.send(userId, value.balance)
 end)
 
 -- Tell the client when value may not move (an outage, a handover), so it can grey out its shop.

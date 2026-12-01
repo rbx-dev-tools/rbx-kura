@@ -91,6 +91,8 @@ local function explain(result: PlayerDataTypes.Result<number>): string
         return "the trade could not be completed"
     elseif reason == "Held" then
         return "your data is open on another server"
+    elseif reason == "Left" then
+        return "you left before your data was loaded"
     elseif reason == "ReadFailed" then
         return "that profile could not be read, try again later"
     elseif reason == "WrongKind" then

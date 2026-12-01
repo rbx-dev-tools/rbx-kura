@@ -8,7 +8,7 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 
 | Call | Answers |
 |---|---|
-| `apply`, `applyAll`, `slice.update`, `loadAsync`, `teleportAsync`, `viewAsync`, `createRecordAsync`, `deleteRecordAsync` | a `Result` |
+| `apply`, `applyAll`, `slice.update`, `loadAsync`, `waitForLoad`, `teleportAsync`, `viewAsync`, `createRecordAsync`, `deleteRecordAsync` | a `Result` |
 | `drops.drop`, `drops.takeBack`, `playerText.entry` | a `Result` |
 | `inbox.send`, `drops.pickUp`, `transactions.transact` | a `Pending`: `status()` is `"pending"`, `"done"`, `"failed"` (nothing changed) or `"unresolved"` (not known yet), and `result()`, `await()` or `settled(listener)` give the `Result` |
 | `saveAsync`, `releaseAsync` | a save outcome, not a `Result`: `"Saved"`, `"NotOwned"`, `"Failed"` (the write cannot have landed) or `"Unknown"` (it may have) |
@@ -43,7 +43,7 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "tell"
     elseif reason == "NotListed" or reason == "TooMany" then
         return "tell"
-    elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" then
+    elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" or reason == "Left" then
         return "ignore"
     elseif reason == "SaveUnknown" or reason == "NotOwned" or reason == "ReloadFailed" then
         return "ignore"
@@ -126,7 +126,7 @@ The last column starts with the advice of `adviceFor` above:
 | Reason | When | What the game does |
 |---|---|---|
 | `Cancelled` | The load was given up: its caller cancelled it (the player left), or a newer load of the record replaced it. | Ignore. |
-| `Timeout` | The record was not obtained within 90 seconds: the data stores fail, or Studio has no access to them. | Tell the player to rejoin; `bindPlayers` does, with `loadFailed`. |
+| `Timeout` | The record was not obtained within 90 seconds: the data stores fail, or Studio has no access to them. From `waitForLoad`: also its `maxSeconds` passed, and the load may still come. | Tell the player to rejoin; `bindPlayers` does, with `loadFailed`. |
 | `Corrupt` | The record, or a slice of it, cannot be read: a record of an older format, a stored form a data store refuses, one that does not decode, or one its validator refuses. The warning names the slice. | Operator: nothing was reset. |
 | `NewerData` | The record holds a slice at a codec version or a migration version above the lists this build declares: a newer build wrote it. | Tell the player to rejoin, to land on an up-to-date server. |
 | `MigrationFailed` | A migration step raised, or produced a value its validator (or the slice's) refuses. The warning names the slice and the step. | Operator: correct the migration; nothing was written. |
@@ -134,6 +134,7 @@ The last column starts with the advice of `adviceFor` above:
 | `Unresolved` | A module could not settle what the record held (a trade whose decision cannot be read). A trade whose outcome is not known yet answers it too. | Retry later. For a trade, ask `transactions.outcome`; never undo it yourself. |
 | `OtherMode` | An `unlocked` instance met a record of the session mode. | Fix: give each instance its own `game` prefix. |
 | `Held` | A quiet load (`loadAsync(id, nil, "quiet")`) found a server that uses the record. | Retry later: a tool never takes a record from players. |
+| `Left` | `waitForLoad`: the player left this server before their record was loaded. | Ignore: the next server loads it. |
 | `ReadFailed` | `viewAsync`: its one read raised or gave no answer in time. Nothing was kept: the next view reads again. A view also answers the reasons of a load (`NewerData`, `Corrupt`, `Erased`, `MigrationFailed`, `OtherMode`). | Retry later. |
 
 ### A teleport

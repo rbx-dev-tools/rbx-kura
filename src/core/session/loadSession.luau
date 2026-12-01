@@ -16,6 +16,7 @@ local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local acquireRecord = require("./acquireRecord")
 local announceCanMoveValue = require("./announceCanMoveValue")
+local answerLoadWaits = require("./answerLoadWaits")
 local awaitWithin = require("./awaitWithin")
 local callGame = require("../../libraries/callGame")
 local createLane = require("../../libraries/createLane")
@@ -162,6 +163,10 @@ local function loadSession(
                 context.raise(cleanupFailure.traceback)
             end
         end
+    end
+    if context.held[id] == session then
+        -- The callers of `waitForLoad` (A23), once every binder ran.
+        answerLoadWaits(context, id, { ok = true, value = session.handle }, nil)
     end
     return session, nil
 end

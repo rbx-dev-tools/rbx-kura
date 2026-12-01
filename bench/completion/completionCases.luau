@@ -48,6 +48,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "subjectOf",
                         "teleportAsync",
                         "viewAsync",
+                        "waitForLoad",
                     },
                     exact = true,
                 },

@@ -4544,3 +4544,38 @@ the record now (`NotConfirmed`, `Closing`, a plug-in's reason). These are decide
 steps did together, after every step ran, and naming one step would be a guess. `detail` keeps
 what it held, so a game that read it is unchanged. `apply`, one step, answers a `Result` as
 before: its one step is the operation it was given.
+
+### 31.3 Waiting for a player's record (A23)
+
+A script that needs a player's data on arrival either polled `read` in a loop or listened to
+`loaded` and filtered on the id, and then had no way to learn that the load had failed or that
+the player had left. `waitForLoad(id, maxSeconds?)` yields until the record is held and answers
+its session, or why not. It answers at once when the record is held, `Closing` once the shutdown
+began, and `Timeout` for a limit of 0; a negative or non-number limit raises.
+
+**Who wakes a caller, never a poll.** A caller parks its thread in `context.loadWaits[id]` and
+yields. `loadSession` answers every caller of the id with the session once the record is held
+and every binder of `observe` ran (`answerLoadWaits`); a load that ends without a session answers
+with its reason (`answerLoadRefused`), from `loadAsync` and from the reload after a teleport that
+did not happen; the caller's own time limit is a `tasks.delay` that answers `Timeout` to that
+caller alone. Each caller is answered once and woken through `tasks.resume` (E12); the timer is
+cancelled when another answer comes first, and the timer's own callback clears its handle
+before answering, so it never cancels the thread it runs on.
+
+**`Left`, and the loads that answer nothing.** A load that answers `Cancelled` was either given up
+by its caller, whose `cancelled()` answered true, or replaced by a newer load of the same record.
+The first is the player leaving: `bindPlayers` gives up the load of a visit that ended, and
+`loadAsync` documents `cancelled` as the player leaving, so the callers get `Left`, a new reason
+of the union (games that end their match with `exhaustiveMatch` add a case). The second answers
+nothing: the newer load will. `Held` answers nothing either: only the quiet load of a tool gets it,
+and the player's own load may follow.
+
+**Why not watch the players port.** The port knows departures directly, and an earlier draft
+subscribed to it. The port is a single observer in the testing entry and is meant for
+`bindPlayers` alone (`ServiceTypes.PlayersPort`), and a departure before the load starts is the
+only case it would add. Without a time limit, a caller for a player who never comes waits until
+a load of that id answers; the documentation shows the call with a limit.
+
+**What it does not do.** It never starts a load: the game's loader (`bindPlayers` or its own
+`loadAsync`) does. It does not follow a session after it answered: a session lost later is
+`sessionLost`.

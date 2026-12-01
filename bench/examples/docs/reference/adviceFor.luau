@@ -25,7 +25,7 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "tell"
     elseif reason == "NotListed" or reason == "TooMany" then
         return "tell"
-    elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" then
+    elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" or reason == "Left" then
         return "ignore"
     elseif reason == "SaveUnknown" or reason == "NotOwned" or reason == "ReloadFailed" then
         return "ignore"

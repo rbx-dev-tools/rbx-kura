@@ -158,6 +158,15 @@ export type Replay = {
 
 export type Collector = (id: Id, data: unknown) -> unknown
 export type Listener = (id: Id, new: unknown, old: unknown, operation: string?, args: unknown) -> ()
+
+-- One caller of `waitForLoad` (A23): its thread, parked until `answer` is set, and the cancel of
+-- its time limit.
+export type LoadWait = {
+    thread: thread,
+    answer: PlayerDataTypes.Result<PlayerDataTypes.Session>?,
+    cancelTimer: (() -> ())?,
+}
+
 export type Binder = (id: Id) -> (() -> ())?
 
 -- What the pieces of one instance share. Two instances share nothing.
@@ -224,6 +233,8 @@ export type Context = {
     withinWaiters: { thread },
     -- The reloads after a teleport that may be on their way, by id (`markReload`).
     reloads: { [Id]: number },
+    -- The callers of `waitForLoad` still waiting, by id (A23).
+    loadWaits: { [Id]: { LoadWait } },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
     -- The kinds of records the game declares (N7), nil when it declares none: the index and the

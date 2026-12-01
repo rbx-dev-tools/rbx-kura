@@ -242,6 +242,11 @@ export type PlayerData = {
     -- is gone. On `TeleportInitFailed` for a player this call sent, `bindPlayers` loads the record
     -- again; a game that binds its players itself calls `loadAsync` there.
     teleportAsync: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> Result<nil>,
+    -- Yields until this server holds the record of an id, and answers its session (A23), or why
+    -- not: the reason its load was refused with, `Left` (its loader gave it up because the player
+    -- left, as `bindPlayers` does), `Timeout` once `maxSeconds` passed, `Closing`. Never polls.
+    -- Without a time limit, it waits until a load of the id answers.
+    waitForLoad: (id: Id, maxSeconds: number?) -> Result<Session>,
     -- The session this server holds for an id, nil when it holds none.
     sessionOf: (id: Id) -> Session?,
 

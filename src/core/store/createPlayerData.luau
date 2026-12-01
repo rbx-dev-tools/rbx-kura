@@ -15,6 +15,7 @@ local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local addAllowHook = require("./addAllowHook")
+local answerLoadRefused = require("../session/answerLoadRefused")
 local applyAll = require("./applyAll")
 local asTable = require("../../libraries/asTable")
 local buildName = require("../naming/buildName")
@@ -49,6 +50,7 @@ local restartSessions = require("../session/restartSessions")
 local schemaOf = require("../slices/schemaOf")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
+local waitForLoad = require("../session/waitForLoad")
 
 type Id = PlayerDataTypes.Id
 type Slice<T> = PlayerDataTypes.Slice<T>
@@ -126,6 +128,7 @@ local function createPlayerData(
         withins = 0,
         withinWaiters = {},
         reloads = {},
+        loadWaits = {},
         raise = services.report.fail,
     }
     -- The kinds of records beyond the profile and the world (N7): their plug-in owns the index
@@ -259,10 +262,12 @@ local function createPlayerData(
     ): Result<PlayerDataTypes.Session>
         local refused: PlayerDataTypes.Reason? = loadRefusal(context, id, mode or "ask")
         if refused ~= nil then
+            answerLoadRefused(context, id, refused, false)
             return { ok = false, reason = refused }
         end
         local session, reason: PlayerDataTypes.Reason? = loadSession(context, id, cancelled, mode or "ask")
         if session == nil then
+            answerLoadRefused(context, id, reason or "Cancelled", cancelled ~= nil and cancelled())
             return { ok = false, reason = reason or "Cancelled" }
         end
         return { ok = true, value = session.handle }
@@ -322,6 +327,9 @@ local function createPlayerData(
                 return { ok = false, reason = "SaveFailed" }
             end
             return teleportSession(context, id, send, cancelled)
+        end,
+        waitForLoad = function(id: Id, maxSeconds: number?): Result<PlayerDataTypes.Session>
+            return waitForLoad(context, id, maxSeconds)
         end,
         sessionOf = function(id: Id): PlayerDataTypes.Session?
             local session = context.held[id]

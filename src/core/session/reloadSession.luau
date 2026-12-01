@@ -8,6 +8,7 @@
 -- is what that player is to the game, and counted.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
+local answerLoadRefused = require("./answerLoadRefused")
 local loadSession = require("./loadSession")
 local markReload = require("./markReload")
 
@@ -26,6 +27,7 @@ local function reloadSession(
     if session ~= nil then
         return true, nil
     end
+    answerLoadRefused(context, id, reason or "Cancelled", cancelled ~= nil and cancelled())
     if reason ~= "Cancelled" and reason ~= "Closing" then
         local report = context.services.report
         report.count("teleport.reloadFailed", 1)
