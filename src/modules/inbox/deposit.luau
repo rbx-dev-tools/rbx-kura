@@ -11,9 +11,9 @@ local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local NamingTypes = require("../../core/naming/NamingTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
-local attempt = require("../../libraries/attempt")
 local decideDeposit = require("./decideDeposit")
 local depositTransform = require("./depositTransform")
+local safeRun = require("../../libraries/safeRun")
 local stampWritten = require("../../core/record/stampWritten")
 
 local function settled(decision: InboxTypes.DepositDecision): InboxTypes.DepositOutcome
@@ -39,7 +39,7 @@ local function deposit(
         local seen: InboxTypes.DepositSeen = {}
         local transform = depositTransform(entry, limits, written, seen)
         local returned: unknown = nil
-        local raised = attempt(function()
+        local raised = safeRun(function()
             returned = store:UpdateAsync(place.key, transform)
         end)
         if raised ~= nil then
@@ -58,7 +58,7 @@ local function deposit(
         end
 
         local confirmed: InboxTypes.DepositDecision = "Corrupt"
-        local unread = attempt(function()
+        local unread = safeRun(function()
             local fresh = services.dataStores.getFresh(place.store, place.key)
             confirmed = decideDeposit(fresh, entry, limits, written)
         end)

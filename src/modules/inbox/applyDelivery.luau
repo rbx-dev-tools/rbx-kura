@@ -37,6 +37,7 @@ local function applyDelivery(
         parked[entryKey(entry.from, entry.seq)] = entry
         host.setZone(session, InboxFormat.ZONE_PARKED, parked)
         host.services.report.count("inbox.parked", 1)
+        host.log("transfer", session, { outcome = "Parked", operation = entry.operation, counterpart = entry.from })
         host.services.report.warn(
             `inbox: parked {entryKey(entry.from, entry.seq)} for {entry.to}: "{entry.operation}" answered {reason or "nothing"}`
         )
@@ -54,6 +55,7 @@ local function applyDelivery(
             host.services.report.warn(message)
         end
     end
+    host.log("transfer", session, { outcome = "Credited", operation = entry.operation, counterpart = entry.from })
     return "Applied"
 end
 

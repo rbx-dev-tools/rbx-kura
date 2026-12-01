@@ -12,6 +12,8 @@ export type Definition = {
     run: Run,
     category: string?,
     once: Once?,
+    -- Where the game declared it, "source:line" (A15).
+    site: string?,
 }
 
 export type Entry = Definition

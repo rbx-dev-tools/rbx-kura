@@ -46,4 +46,11 @@ export type StorableOptions = { refuseBuffers: boolean? }
 -- A value that isStorable accepts, as a type: what a match over the kinds of a stored value covers.
 export type Storable = number | string | boolean | buffer | { [unknown]: Storable }
 
+-- An error caught by `safeCall`: its message, and the stack of the place it was raised, taken
+-- while that stack still existed. `traceback` starts with the message.
+export type Failure = { message: string, traceback: string }
+
+-- What `safeCall` answers: the value the function returned, or the error it raised.
+export type Caught<R> = { ok: true, value: R } | { ok: false, failure: Failure }
+
 return nil

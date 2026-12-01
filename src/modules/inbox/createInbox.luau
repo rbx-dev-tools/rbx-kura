@@ -37,6 +37,7 @@ local function createInbox(
 
     host.register({
         name = "inbox",
+        movesValue = true,
         zones = {
             InboxFormat.ZONE_SENT,
             InboxFormat.ZONE_APPLIED,

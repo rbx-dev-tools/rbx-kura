@@ -48,8 +48,9 @@ lune run immutability -- cloud                  the same study on real servers (
   program the `LUNE` environment variable names, else the Lune binary rokit installed (never its
   shim), else `lune` on the path. Its report is the one a single process writes, byte for byte.
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
-  60 seconds), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and
-  its variants, see below).
+  60 seconds), `playerdata` and `playerdata-unlocked` (the core of this repository in each of its
+  two modes), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and its
+  variants, see below).
 - `bench-out/` is ignored by git.
 - The specs of `bench/sweep` start worker processes too, found the same way: Lune must be
   installed by rokit, on the path, or named by `LUNE`.
@@ -319,6 +320,23 @@ Adapters today:
   `world.read` report what waits in the outbox, the inbox and the parked entries of a record. It
   has no transaction, no audit, no tool and no limit yet: a trade is still four changes made by
   hand, and the scenarios that need one of those are not applicable to it.
+- `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
+  `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
+  refuses. The game plays on whatever `exitsOpen` says, since the data holds no value the mode
+  protects. The adapter declares in `states` what the mode keeps (E1, E2, E5, S1 to S6): the
+  sweep counts a breach of any other requirement apart, in the column of violations as
+  "outside the mode", and fails only on a breach of a stated one (`isStated`). Ownership and value
+  (P1, P2, T1, I1) are broken by design there, and coins are destroyed when two servers hold one
+  record and the last complete state wins: that is the mode, and the reason it is for settings.
+  **40 seeds** (2026-12-01): no breach of a stated requirement but E5, in 9 runs (`unnoticedDeparture`
+  and `lostReleaseMessage` seed 11, `massDepartures` 6 and 31, `receiptReplay` 37,
+  `shutdownDuringPurchase` 25, `soup` 15 and 17). Each is the checker of E5
+  (`checkTemplateOverwrite`) judging a load by what the key held at its `loaded` event, not at its
+  read: in seed 11 of `unnoticedDeparture` the read succeeded at 177.1 s, the old server, which
+  had not seen the departure, committed at 177.3 s, and the session was announced at 177.4 s with
+  the value it read. No read failed and no template was written: it is the last complete state
+  winning between two holders. Before E5 is claimed for the mode, the checker must compare with
+  the key at the read for a library with no lock in the key.
 
 The receipt scenarios (`receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`) thus
 run the receipts module on the core. The module is also held to T5 and E2 by seeded stories in

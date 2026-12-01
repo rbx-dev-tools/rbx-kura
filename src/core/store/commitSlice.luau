@@ -3,8 +3,8 @@
 -- (requirement A5). Values are immutable: with `freezeValues` the new one is deep-frozen, so a
 -- change in place raises.
 local SessionTypes = require("../session/SessionTypes")
-local attempt = require("../../libraries/attempt")
 local deepFreeze = require("../../libraries/deepFreeze")
+local safeRun = require("../../libraries/safeRun")
 
 local function commitSlice(
     context: SessionTypes.Context,
@@ -21,11 +21,11 @@ local function commitSlice(
     local listeners = context.listeners[key]
     if listeners ~= nil then
         for _, listener in table.clone(listeners) do
-            local problem = attempt(function()
+            local failure = safeRun(function()
                 listener(session.id, new, old, operation)
             end)
-            if problem ~= nil then
-                context.raise(`changed of slice "{key}": {problem}`)
+            if failure ~= nil then
+                context.raise(`changed of slice "{key}": {failure.traceback}`)
             end
         end
     end

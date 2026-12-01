@@ -105,7 +105,7 @@ src/
                                     the numbers %.17g writes shorter than the encoder
     elapsedSince.luau               the two-clock duration of section 7.3
     exhaustiveMatch.luau            ends a match on a union or a tag, typed never: every case checked
-    traceProblem.luau               the handler of xpcall: the error and the stack where it was raised
+    safeCall.luau, safeRun.luau     xpcall with the stack taken in its handler (section 21)
 
   core/
     services/
@@ -889,7 +889,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**.
 export type Id = number | string -- a user id, or the id of another kind of record
 export type Cleanup = () -> ()
 
-export type Result<R> = { ok: true, value: R } | { ok: false, reason: string, detail: unknown? }
+export type Result<R> = { ok: true, value: R } | { ok: false, reason: Reason, detail: unknown? } -- Reason: section 21
 export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
 
 export type Pending<R> = {
@@ -998,6 +998,15 @@ result), `Frozen`, `Busy` (the slice is reserved by a transaction), `Closed` (a 
 `Closing`, `Invalid`, `TooLarge`, `Duplicate` (the `once` id was already applied), `Limited`
 (E6), `SeveralRecords`, `Yielded` (game code yielded, 20.3). They form one `Reason` union
 (section 21).
+
+**Collisions (A15).** A duplicate slice key or operation name raises at its declaration, and the
+message names both places, taken by `callerSite` (the first frame outside the library's own files,
+so a wrapper of `testing/` is skipped). A slice key that is the zone of a registered plug-in is
+refused by `slice`, and a plug-in whose zone is a declared slice key by `register`, so the order
+does not matter. `testing.checkDeclarations(declare)` runs the game's declarations on a test
+instance and also refuses a slice named like a zone of any official module
+(`TestingFormat.MODULE_ZONES`), turned on or not; `checkDeclarations.spec` proves the three
+collisions on `bench/fixtures/declareGames.luau`.
 
 ### 9.2 What changed from the reviewer's shape, and why
 
@@ -1289,6 +1298,17 @@ time and waits for them at most `PLUGIN_CLOSE_SECONDS` (5) before the releases.
 The modules still take the services they need for their own timers as plain functions
 (`report.warn`, `tasks.spawn`...) where they did (switches, audit), so they run on a manual clock
 in their specs; receipts, inbox and drops read `host.services`.
+
+**The public hooks (A14).** A game reaches two of these points without a module.
+`playerData.allow(hook)` adds a hook that `askAllow` runs before every operation (in
+`applySteps`, so `apply`, `applyAll` and a module's `host.apply` alike, with its counterpart) and
+every plain `update`: a `Request` (`id`, `record`, `slice`, `operation`, `args`, `counterpart`)
+in, a `Reason` or nil out. The first reason refuses the call before anything runs; a hook that
+raises goes through `safeRun`, is reported and refuses nothing. No request is built while no
+hook listens. `signals.applied` is the hook after: the `Applied` event of an operation. A plugin
+is a folder of `plugins/` built on these two and nothing else (`plugins/rateLimit`, E6);
+`docs/concepts/writing-a-module.md` says when a rule is a hook, a plugin or a module. The yield
+check of these hooks comes with `callGame` (20.3).
 
 ### 11.2 Receipts (T5, T6)
 
@@ -2137,6 +2157,27 @@ only reader of options. It refuses an unknown name with the list of known ones (
 environment is `"studio"`, `"test"` (the memory world) or `"live"`; in the first two a `"forced"`
 check stays on, and turning it off warns once per name (C4). The table of tunables in the
 requirements is the documentation of this file; a spec compares the two lists.
+**As built** (`src/core/control/`). `ControlFormat.OPTIONS` holds the options this build takes,
+each with its `scopes`, its `kind` (`boolean`, `number`, `mode`), its `default` and its
+`development` rule: `mode`, `freshReadBeforeWrite`, `freezeValues` (forced), `strictUpdates`
+(forced), `maxBytes` (instance and slice) and `debug`. The options of the later items (`writes`,
+`replayCheck`, `doubleRun`, `detectYields`, `validateEveryWrite`, the slice scope of
+`freezeValues`) join the table with the item that builds them; `ControlFormat.ROWS` says, for
+every row of the requirements' table, whether it is options of this file, something set elsewhere
+(a field of a declaration, `SessionFormat`, an argument) or a later item, and
+`ControlFormat.spec` compares rows, order, scopes, defaults and the forced column with
+`docs/requirements.md`. `ControlFormat.FIELDS` lists what a declaration may hold besides options.
+
+- `checkNames(scope, declaration, label)` refuses, at `createPlayerData`, `slice` and
+  `operation`, any name that is neither a field nor an option of that scope, with the names the
+  scope knows: a typo and an option set where it means nothing raise at once (C2).
+- `readEnvironment(server)` gives `"studio"` (`isStudio`), `"test"` (`server.testWorld`, set by
+  the memory world of `testing/` and by every bench server) or `"live"`.
+- `resolveOptions(instance, slice, environment, warned, warn)` is the only reader: the slice's
+  value where the option takes the slice scope, else the instance's, else the default; a value of
+  the wrong kind raises. In Studio and tests a forced check is on whatever was set, and setting it
+  off warns once per name and instance. The instance keeps the result as `context.settings`, a
+  slice resolves its own (`maxBytes`) when it is declared.
 
 ### 18.2 Modes
 
@@ -2155,6 +2196,20 @@ is the component that builds write 1 and write 2 (section 6) and decides `exitsO
 
 No option turns one rule of a mode off (the epoch check, the lease, the release in one write).
 A developer who wants fewer guarantees for some data picks another mode for that kind of record.
+
+**As built.** A kind of record is an instance: `createPlayerData(services, { mode = "unlocked",
+game = ... })`, with its own `game` prefix so its stores are its own. `modeTransforms(mode)` gives
+the two writes of the mode, kept as `context.transforms`, and the load loop and the save call
+them. `acquireUnlocked` reads, refuses what this build cannot hold (erased, unreadable, newer,
+failed migration) and prepares the data, and writes nothing: a load sends no call, and the first
+save comes one renewal period later. `saveUnlocked` writes the complete state with no owner, keeps
+the slices it does not declare (S1), writes nothing for a late copy of a save of this session
+that is already there (E2), and never writes over an erased record or a value that is not a
+record. A save never ends an unlocked session: another server's write is the rule, not a loss.
+`exitsOpen` answers false. `slice` refuses `totals` and `uniques`, and `host.register` refuses a
+plug-in that declares `movesValue` (receipts, inbox, drops; transactions when they land). Spec:
+`modeTransforms.spec` (two servers at once, last state wins, a crash loses only what was not
+saved, modules refused) and `saveUnlocked.spec`.
 
 ## 19. Values in memory
 
@@ -2258,19 +2313,38 @@ returning the old root means the same thing.
 
 ## 21. Results and errors
 
-- **One `Result`** in `PlayerDataTypes.luau`, imported by the modules; `ReceiptTypes` and
-  `InboxTypes` drop their copies.
-- **`Reason`** is a union of string literals in the same file: the core's reasons (`NotLoaded`,
-  `Refused`, `Frozen`, `Busy`, `Closed`, `Closing`, `Releasing`, `Invalid`, `TooLarge`,
-  `Duplicate`, `Limited`, `SeveralRecords`, `Yielded`, `Corrupt`, `NewerData`,
-  `MigrationFailed`) and the modules' (receipts, inbox, transactions). One union, so a game
+- **One `Result`** in `PlayerDataTypes.luau`, imported by every module (the copies of
+  `ReceiptTypes` and `InboxTypes` were already gone when version 7 was built). A spec
+  (`PlayerDataTypes.spec`) fails if another file of `src/` defines a result shape.
+- **`Reason`** is a union of string literals in the same file: the core's reasons on a call
+  (`NotLoaded`, `Releasing`, `Closing`, `Refused`, `Frozen`, `Busy`, `Closed`, `Limited`,
+  `Invalid`, `TooLarge`, `Duplicate`, `SeveralRecords`, `Raised`, `Yielded`,
+  `UnknownOperation`), on a load (`Cancelled`, `Timeout`, `Corrupt`, `NewerData`,
+  `MigrationFailed`, `Erased`, `Unresolved`) and the modules' (inbox: `SameRecord`, `NoTarget`,
+  `OutboxFull`, `SessionEnded`; drops: `AlreadyDropped`, `NotOnGround`; transactions add theirs).
+  `Moved.reason`, the plug-ins' `allow` and `exitBlocked`, and every internal refusal are typed
+  with it, so a reason cannot be added anywhere without being added here. One union, so a game
   matching on `result.reason` ends with `exhaustiveMatch(result.reason)` and both solvers report a
   missing branch. The old solver narrows the tag and not the table, so the match is on
-  `result.reason`, never on `result`.
+  `result.reason`, never on `result`. `bench/fixtures/matchEveryReason.luau` is that match;
+  `lune run analyze` writes it again once per branch with that branch removed and requires each
+  copy to be reported, under both solvers.
+- **The old solver widens literals in two places**, which the code works around: a local
+  narrowed by `~= nil` from an unannotated multiple return (`local reason, detail = f()`) becomes
+  `string`, so such locals are annotated with `Reason?`; and a generic instantiated with a literal
+  union (`safeCall` on a hook returning `Reason?`) widens it, so a hook that returns a reason is
+  called through `safeRun` with the result assigned to an annotated local.
 - **`safeCall(fn, ...)`** in `src/libraries/` replaces `attempt`: it calls `xpcall` with a handler
   that calls `debug.traceback(message, 2)` itself, so the traceback is the error's own stack, and
-  returns `(true, ...)` or `(false, { message, traceback })`. Every call to game code goes through
-  it (inside `callGame`, 20.3). The error goes to `detail` and to `report.fail`.
+  returns `{ ok = true, value }` or `{ ok = false, failure = { message, traceback } }`
+  (`LibraryTypes.Caught`: the libraries know nothing of `Reason`). **`safeRun(fn, ...)`** is the
+  same for a function that returns nothing, and answers the `Failure` or nil. Every listener,
+  cleanup, collector, binder, plug-in hook, codec, migration, `validate` at load, `run` and `edit`
+  the core calls goes through one of them. An `edit` or a `run` that raises is refused with
+  `Raised`, the `Failure` in `detail` and its traceback to `report.fail`; nothing raises through
+  the core. An operation's `totals` and `uniques` run inside the same call as its `run`.
+  `callGame` (20.3) will wrap them all for the yield check; until then `validate` and the totals
+  measured at an `update`, and `once`, are called directly.
 
 ## 22. The stored form
 
@@ -2396,6 +2470,22 @@ A module, `playerText`, since filtering yields:
 - **Shadow mode** in production: an adapter that mirrors each write of the game's old system into
   the library's own stores, a comparison job that reads both and reports differences by slice and
   player, then a switch (X1) that moves the truth a share of players at a time.
+- **Structured logging** (X7, as built). The report port has an optional `log(event)`: a
+  `LogEvent` with a `level` (`debug`, `info`, `warn`, `error`), a `step` (`acquire`, `takeover`,
+  `releaseRequest`, `renew`, `save`, `release`, `freeze`, `transfer`, `transaction`), the fields
+  of the session (`record`, `user`, `session`, `epoch`) and of the step (`outcome`, `operation`,
+  `counterpart`, `durations`), and the one-line `message` `formatLog` builds from them. `logStep`
+  emits the `debug` event of a step while `context.debug` is on: the option `debug` at creation,
+  then `playerData.setDebug(on)` live, which a game wires to a switch, ConfigService or an admin
+  command. Callers that would build costly fields ask `context.debug` first, so nothing is
+  allocated while it is off. The load logs `acquire` (or `takeover` when it took a holder that
+  stopped, `releaseRequest` when it asked), every write 2 logs `renew` (started by the timer),
+  `save` or `release` with the duration of the call, a save that finds a request logs
+  `releaseRequest`, and `announceExits` logs `freeze` when the exits close or open. Modules log
+  through `host.log(step, session, fields)`: the inbox logs a transfer sent, credited or parked;
+  transactions will log their phases the same way. The Roblox sink prints one line per event
+  (`warn` for the two upper levels), which `LogService.MessageOut` sees; the memory world keeps
+  the events in `world.logs`; a game puts its own function in `services.report.log`.
 
 ## 27. Work for version 7
 

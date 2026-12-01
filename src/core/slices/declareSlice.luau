@@ -12,7 +12,10 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
     if type(key) ~= "string" or key == "" then
         error("a slice needs a key: a string that is not empty", 0)
     elseif registry.slices[key] ~= nil then
-        error(`the slice "{key}" is declared twice`, 0)
+        error(
+            `the slice "{key}" is declared twice: at {registry.slices[key].site or "?"} and at {definition.site or "?"}`,
+            0
+        )
     elseif definition.default == nil then
         error(`the slice "{key}" needs a default`, 0)
     end
@@ -27,6 +30,7 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
     local codec = definition.codec
     local entry: SliceTypes.Entry = {
         key = key,
+        site = definition.site,
         default = definition.default,
         studio = definition.studio,
         validate = definition.validate or inferValidator(definition.default),

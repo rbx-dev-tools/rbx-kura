@@ -1,6 +1,5 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local attempt = require("../../libraries/attempt")
 local createPending = require("./createPending")
 local refusedPending = require("./refusedPending")
 
@@ -31,7 +30,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(awaited, nil, "still waiting")
 
         control.settle("done", { ok = true, value = nil })
-        control.settle("failed", { ok = false, reason = "Late" })
+        control.settle("failed", { ok = false, reason = "Erased" })
         expect.equal(pending.status(), "done")
         expect.equal(#heard, 1, "one listener was left")
         expect.truthy(heard[1].ok, "done")
@@ -60,7 +59,8 @@ return function(spec: SpecTypes.Spec)
         end)
         control.settle("unresolved", { ok = false, reason = "SessionEnded" })
         expect.truthy(called, "the second listener")
-        expect.equal(raised, { "boom" })
+        expect.equal(#raised, 1)
+        expect.equal(string.split(raised[1], "\n")[1], "boom", "the message, then its traceback")
         expect.equal(control.pending.status(), "unresolved")
     end)
 
@@ -68,15 +68,5 @@ return function(spec: SpecTypes.Spec)
         local pending = refusedPending("a>b", function() end, "Frozen", "why")
         expect.equal(pending.status(), "failed")
         expect.equal(pending.result(), { ok = false, reason = "Frozen", detail = "why" })
-    end)
-
-    spec.test("attempt gives the error text, or nothing", function(expect)
-        expect.equal(
-            attempt(function()
-                error("no", 0)
-            end),
-            "no"
-        )
-        expect.equal(attempt(function() end), nil)
     end)
 end

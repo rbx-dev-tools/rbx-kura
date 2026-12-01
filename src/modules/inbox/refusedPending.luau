@@ -6,7 +6,7 @@ local createPending = require("./createPending")
 local function refusedPending(
     id: string,
     raise: (message: string) -> (),
-    reason: string,
+    reason: PlayerDataTypes.Reason,
     detail: unknown?
 ): PlayerDataTypes.Pending<nil>
     local control = createPending(id, raise)

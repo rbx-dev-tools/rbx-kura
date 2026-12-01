@@ -136,7 +136,7 @@ local function createSwitches(
         name = SwitchFormat.PLUGIN_NAME,
         zones = {},
         -- `readOnly` closes every value exit; saves continue.
-        exitBlocked = function(_: PlayerDataTypes.Session, _: string?): string?
+        exitBlocked = function(_: PlayerDataTypes.Session, _: string?): PlayerDataTypes.Reason?
             if get(SwitchFormat.READ_ONLY) or (blockWhenUnreadable and not readable()) then
                 return SwitchFormat.CLOSED_REASON
             end
@@ -144,7 +144,7 @@ local function createSwitches(
         end,
         -- A channel is the switch of its name: the shop, gifts, trades, deposits. Closed while
         -- the switch is off or the switches cannot be read.
-        allow = function(_: PlayerDataTypes.Session, channel: string): string?
+        allow = function(_: PlayerDataTypes.Session, channel: string): PlayerDataTypes.Reason?
             return if get(channel) then nil else SwitchFormat.CLOSED_REASON
         end,
     })

@@ -5,6 +5,7 @@
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 
+local safeCall = require("../../libraries/safeCall")
 local function runMigrations(
     entry: SliceTypes.Entry,
     value: unknown,
@@ -15,11 +16,11 @@ local function runMigrations(
     for _, migration in entry.migrations do
         local name = entry.key .. SliceFormat.MIGRATION_SEPARATOR .. migration.name
         if not listed[name] then
-            local ok, result = pcall(migration.up, current)
-            if not ok then
-                return nil, ran, `{name}: {tostring(result)}`
+            local migrated = safeCall(migration.up, current)
+            if not migrated.ok then
+                return nil, ran, `{name}: {migrated.failure.traceback}`
             end
-            current = result
+            current = migrated.value
             table.insert(ran, name)
         end
     end

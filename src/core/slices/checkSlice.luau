@@ -12,7 +12,7 @@ local containsBuffer = require("../../libraries/containsBuffer")
 local isStorable = require("../../libraries/isStorable")
 local measureBytes = require("../../libraries/measureBytes")
 
-local function checkSlice(entry: SliceTypes.Entry, value: unknown): (string?, string?)
+local function checkSlice(entry: SliceTypes.Entry, value: unknown): (SliceTypes.CheckRefusal?, string?)
     if not entry.validate(value) then
         return "Invalid", `the value of slice "{entry.key}" does not pass its validator`
     end

@@ -1,0 +1,78 @@
+-- What a game writes to tell a player why a call failed (requirement A13): one branch per reason
+-- of `PlayerDataTypes.Reason`, ended by `exhaustiveMatch`. It analyses clean under both solvers,
+-- and `lune run analyze` checks that the same file with any one branch removed does not: a
+-- reason added to the union and to no match is an error of the game's analysis, not a blank
+-- message in production.
+--
+-- Each branch is one line `if reason == "..." then` or `elseif reason == "..." then` followed by
+-- its one line of body: the analysis script removes them two lines at a time.
+local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local exhaustiveMatch = require("../../src/libraries/exhaustiveMatch")
+
+local function explain(result: PlayerDataTypes.Result<number>): string
+    if result.ok then
+        return `done: {result.value}`
+    end
+    -- The match is on the reason, never on the table: the old solver narrows a tag only.
+    local reason: PlayerDataTypes.Reason = result.reason
+    if reason == "NotLoaded" then
+        return "your data is not loaded yet"
+    elseif reason == "Releasing" then
+        return "your data is being saved"
+    elseif reason == "Closing" then
+        return "the server is closing"
+    elseif reason == "Refused" then
+        return "not allowed"
+    elseif reason == "Frozen" then
+        return "trading is paused for a moment"
+    elseif reason == "Busy" then
+        return "a trade is in progress"
+    elseif reason == "Closed" then
+        return "this is closed for now"
+    elseif reason == "Limited" then
+        return "slow down"
+    elseif reason == "Invalid" then
+        return "that value is not accepted"
+    elseif reason == "TooLarge" then
+        return "too much to keep"
+    elseif reason == "Duplicate" then
+        return "already done"
+    elseif reason == "SeveralRecords" then
+        return "one player at a time"
+    elseif reason == "Raised" then
+        return "something broke"
+    elseif reason == "Yielded" then
+        return "something waited where it must not"
+    elseif reason == "UnknownOperation" then
+        return "this version does not know that action"
+    elseif reason == "Cancelled" then
+        return "the load was cancelled"
+    elseif reason == "Timeout" then
+        return "the load took too long"
+    elseif reason == "Corrupt" then
+        return "your data cannot be read"
+    elseif reason == "NewerData" then
+        return "your data comes from a newer version"
+    elseif reason == "MigrationFailed" then
+        return "your data could not be updated"
+    elseif reason == "Erased" then
+        return "your data was erased"
+    elseif reason == "Unresolved" then
+        return "your data is not settled yet"
+    elseif reason == "SameRecord" then
+        return "you cannot send to yourself"
+    elseif reason == "NoTarget" then
+        return "nobody to send to"
+    elseif reason == "OutboxFull" then
+        return "too many gifts on their way"
+    elseif reason == "SessionEnded" then
+        return "you left before it arrived"
+    elseif reason == "AlreadyDropped" then
+        return "already on the ground"
+    elseif reason == "NotOnGround" then
+        return "no longer on the ground"
+    end
+    return exhaustiveMatch(reason)
+end
+
+return explain

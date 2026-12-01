@@ -12,7 +12,13 @@ local function violationsOf(summary: SweepTypes.ScenarioSummary): string
     for _, id in sortedKeys(summary.violations) do
         table.insert(parts, `{id} x{summary.violations[id]} ({#summary.failingSeeds[id]} seeds)`)
     end
-    return if #parts == 0 then "none" else table.concat(parts, ", ")
+    local stated = if #parts == 0 then "none" else table.concat(parts, ", ")
+    local outside: { string } = {}
+    for _, id in sortedKeys(summary.outside) do
+        table.insert(outside, `{id} x{summary.outside[id]}`)
+    end
+    -- Breaches of what the mode does not promise (C3): shown, never a failure.
+    return if #outside == 0 then stated else `{stated}; outside the mode: {table.concat(outside, ", ")}`
 end
 
 local function formatSweep(summaries: { SweepTypes.ScenarioSummary }): string

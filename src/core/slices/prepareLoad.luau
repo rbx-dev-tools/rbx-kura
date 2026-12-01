@@ -14,20 +14,12 @@ local SliceTypes = require("./SliceTypes")
 local containsBuffer = require("../../libraries/containsBuffer")
 local deepCopy = require("../../libraries/deepCopy")
 local fillFromDefault = require("./fillFromDefault")
+local isUnknownMigration = require("./isUnknownMigration")
 local runMigrations = require("./runMigrations")
-local traceProblem = require("../../libraries/traceProblem")
+local safeCall = require("../../libraries/safeCall")
 
 local function refuse(reason: SliceTypes.LoadRefusal, detail: string): SliceTypes.Prepared
     return { ok = false, reason = reason, detail = detail, data = {}, migrations = {} }
-end
-
-local function knows(entry: SliceTypes.Entry, migrationName: string): boolean
-    for _, migration in entry.migrations do
-        if migration.name == migrationName then
-            return true
-        end
-    end
-    return false
 end
 
 local function prepareLoad(
@@ -38,12 +30,8 @@ local function prepareLoad(
     local listed: { [string]: boolean } = {}
     for _, name in record.meta.migrations do
         listed[name] = true
-        local at = string.find(name, SliceFormat.MIGRATION_SEPARATOR, 1, true)
-        if at ~= nil then
-            local entry = registry.slices[string.sub(name, 1, at - 1)]
-            if entry ~= nil and not knows(entry, string.sub(name, at + 1)) then
-                return refuse("NewerData", `the record lists the migration "{name}", which this build does not know`)
-            end
+        if isUnknownMigration(registry, name) then
+            return refuse("NewerData", `the record lists the migration "{name}", which this build does not know`)
         end
     end
 
@@ -66,21 +54,21 @@ local function prepareLoad(
             local value = deepCopy(stored)
             local decode = entry.decode
             if decode ~= nil then
-                local decoded, result = xpcall(decode, traceProblem, value)
-                if not decoded then
-                    return refuse("Corrupt", `slice "{key}" does not decode: {tostring(result)}`)
+                local decoded = safeCall(decode, value)
+                if not decoded.ok then
+                    return refuse("Corrupt", `slice "{key}" does not decode: {decoded.failure.traceback}`)
                 end
-                value = result
+                value = decoded.value
             end
             local migrated, names, problem = runMigrations(entry, value, listed)
             if problem ~= nil then
                 return refuse("MigrationFailed", problem)
             end
             value = fillFromDefault(migrated, entry.default)
-            local ran_ok, valid = xpcall(entry.validate, traceProblem, value)
-            if not ran_ok then
-                return refuse("Corrupt", `slice "{key}" raised in its validator: {tostring(valid)}`)
-            elseif valid ~= true then
+            local checked = safeCall(entry.validate, value)
+            if not checked.ok then
+                return refuse("Corrupt", `slice "{key}" raised in its validator: {checked.failure.traceback}`)
+            elseif checked.value ~= true then
                 return refuse("Corrupt", `slice "{key}" does not pass its validator`)
             end
             if containsBuffer(value) then

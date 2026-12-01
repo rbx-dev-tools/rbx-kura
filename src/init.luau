@@ -5,6 +5,7 @@ local PlayerDataTypes = require("@self/PlayerDataTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
 local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
+local checkDeclarations = require("@self/testing/checkDeclarations")
 local createPlayerData = require("@self/core/store/createPlayerData")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
 local parseName = require("@self/core/naming/parseName")
@@ -14,6 +15,8 @@ export type Config = PlayerDataTypes.Config
 export type Id = PlayerDataTypes.Id
 export type Cleanup = PlayerDataTypes.Cleanup
 export type Result<R> = PlayerDataTypes.Result<R>
+export type Reason = PlayerDataTypes.Reason
+export type Failure = PlayerDataTypes.Failure
 export type SaveOutcome = PlayerDataTypes.SaveOutcome
 export type Slice<T> = PlayerDataTypes.Slice<T>
 export type SliceDefinition<T> = PlayerDataTypes.SliceDefinition<T>
@@ -24,6 +27,8 @@ export type Codec<T> = PlayerDataTypes.Codec<T>
 export type Step = PlayerDataTypes.Step
 export type Session = PlayerDataTypes.Session
 export type Applied = PlayerDataTypes.Applied
+export type Request = PlayerDataTypes.Request
+export type AllowHook = PlayerDataTypes.AllowHook
 export type Pending<R> = PlayerDataTypes.Pending<R>
 -- What a module is built on (design 11.1).
 export type Plugin = PlayerDataTypes.Plugin
@@ -39,4 +44,8 @@ return {
     bindPlayers = bindPlayers,
     buildName = buildName,
     parseName = parseName,
+    -- What a game's own Lune specs use (A8, A15).
+    testing = table.freeze({
+        checkDeclarations = checkDeclarations,
+    }),
 }

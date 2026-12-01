@@ -3,7 +3,7 @@
 -- others nor the save: its error goes to the report.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
-local attempt = require("../../libraries/attempt")
+local safeRun = require("../../libraries/safeRun")
 
 local function tellSaved(
     context: SessionTypes.Context,
@@ -15,11 +15,11 @@ local function tellSaved(
     for _, plugin in table.clone(context.plugins) do
         local afterSave = plugin.afterSave
         if afterSave ~= nil then
-            local problem = attempt(function()
+            local failure = safeRun(function()
                 afterSave(session.handle, outcome, seen, save)
             end)
-            if problem ~= nil then
-                context.raise(`afterSave of the plug-in "{plugin.name}": {problem}`)
+            if failure ~= nil then
+                context.raise(`afterSave of the plug-in "{plugin.name}": {failure.traceback}`)
             end
         end
     end

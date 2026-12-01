@@ -14,13 +14,15 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
+local askAllow = require("./askAllow")
 local checkSlice = require("../slices/checkSlice")
 local classifyFlow = require("../operations/classifyFlow")
 local commitSlice = require("./commitSlice")
 local exitRefusal = require("../session/exitRefusal")
 local runOperation = require("../operations/runOperation")
+local safeCall = require("../../libraries/safeCall")
 
-local function refuse(reason: string, detail: unknown?): StoreTypes.Outcome
+local function refuse(reason: PlayerDataTypes.Reason, detail: unknown?): StoreTypes.Outcome
     return { ok = false, reason = reason, detail = detail, value = nil }
 end
 
@@ -49,16 +51,36 @@ local function applySteps(
         if operation == nil then
             error(`the operation "{step.operation}" is not declared on this instance`, 0)
         end
+        if #context.allowHooks > 0 then
+            local refused: PlayerDataTypes.Reason? = askAllow(context, {
+                id = session.id,
+                record = session.handle.record,
+                slice = operation.slice,
+                operation = operation.name,
+                args = step.args,
+                counterpart = counterpart,
+            })
+            if refused ~= nil then
+                return refuse(refused), results, applied
+            end
+        end
         local entry = context.slices.slices[operation.slice]
         local old = working[operation.slice]
         if old == nil then
             old = session.data[operation.slice]
         end
-        local outcome = runOperation(operation, entry, old, step.args)
+        -- The game's `run`, totals and uniques: what they raise is a refusal with its stack, never
+        -- an error thrown through the core.
+        local ran = safeCall(runOperation, operation, entry, old, step.args)
+        if not ran.ok then
+            context.raise(`the operation "{operation.name}" raised: {ran.failure.traceback}`)
+            return refuse("Raised", ran.failure), results, applied
+        end
+        local outcome = ran.value
         if not outcome.applied then
             return refuse("Refused", outcome.result), results, applied
         end
-        local reason, detail = checkSlice(entry, outcome.data)
+        local reason: PlayerDataTypes.Reason?, detail = checkSlice(entry, outcome.data)
         if reason ~= nil then
             return refuse(reason, detail), results, applied
         end
@@ -98,9 +120,12 @@ local function applySteps(
         end
     end
     if classifyFlow(net, gone) then
-        local closed = exitRefusal(context, session, nil)
+        local closed: PlayerDataTypes.Reason? = exitRefusal(context, session, nil)
         for _, change in changes do
-            closed = closed or exitRefusal(context, session, change.slice)
+            if closed ~= nil then
+                break
+            end
+            closed = exitRefusal(context, session, change.slice)
         end
         if closed ~= nil then
             return refuse(closed), results, applied

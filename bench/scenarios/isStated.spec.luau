@@ -1,0 +1,15 @@
+local SpecTypes = require("../spec/SpecTypes")
+local adapterFactories = require("../adapters/adapterFactories")
+local isStated = require("./isStated")
+
+return function(spec: SpecTypes.Spec)
+    spec.test("the session mode claims every requirement, the unlocked mode only what C3 states", function(expect)
+        local session = adapterFactories.playerdata()
+        local unlocked = adapterFactories["playerdata-unlocked"]()
+        expect.truthy(isStated(session, "P1") and isStated(session, "T1"), "session")
+        expect.truthy(isStated(unlocked, "E1") and isStated(unlocked, "E2"), "unlocked keeps complete states")
+        expect.truthy(isStated(unlocked, "E5") and isStated(unlocked, "S4"), "and the schema")
+        expect.equal(isStated(unlocked, "P1"), false, "no owner")
+        expect.equal(isStated(unlocked, "T1"), false, "no value")
+    end)
+end

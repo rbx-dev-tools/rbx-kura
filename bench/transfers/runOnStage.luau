@@ -5,9 +5,9 @@
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
 local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
-local attempt = require("../../src/libraries/attempt")
 local createTransferStage = require("./createTransferStage")
 local runInWorld = require("../spec/runInWorld")
+local safeRun = require("../../src/libraries/safeRun")
 
 local function runOnStage(
     seed: number,
@@ -17,9 +17,10 @@ local function runOnStage(
     local problem: string? = nil
     local world = runInWorld(seed, function(made: WorldTypes.World)
         local stage = createTransferStage(made, limits)
-        problem = attempt(function()
+        local failure = safeRun(function()
             body(stage)
         end)
+        problem = if failure ~= nil then failure.traceback else nil
         for _, server in made.servers do
             server.crash()
         end

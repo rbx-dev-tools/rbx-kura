@@ -30,6 +30,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     local closers: { [string]: { () -> () } } = {}
     local outage = false
     local warnings: { string }, failures: { string } = {}, {}
+    local logs: { ServiceTypes.LogEvent } = {}
     local counts: { [string]: number } = {}
 
     local function start(fn: () -> ())
@@ -165,6 +166,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                 placeId = 1234567890,
                 build = "test",
                 isStudio = false,
+                testWorld = true,
                 bindToClose = function(callback: () -> ())
                     table.insert(closers[jobId], callback)
                 end,
@@ -184,6 +186,9 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                 end,
                 count = function(name: string, amount: number)
                     counts[name] = (counts[name] or 0) + amount
+                end,
+                log = function(event: ServiceTypes.LogEvent)
+                    table.insert(logs, event)
                 end,
             },
             json = json,
@@ -251,6 +256,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
         warnings = warnings,
         failures = failures,
         counts = counts,
+        logs = logs,
     }
 end
 

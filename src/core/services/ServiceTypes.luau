@@ -44,6 +44,9 @@ export type Server = {
     -- The place version, or what the game gives.
     build: string,
     isStudio: boolean,
+    -- True under the test world (the memory world of `testing/`, the bench): the development checks
+    -- are forced on there, as in Studio (requirement C4). Absent on a real server.
+    testWorld: boolean?,
     bindToClose: (callback: () -> ()) -> (),
 }
 
@@ -58,6 +61,54 @@ export type PlayersPort = {
 -- HttpService, as much of it as the core uses.
 export type Json = {
     encode: (value: unknown) -> string,
+}
+
+-- How much a log event matters (requirement X7). `debug` is off unless the game switches it on.
+export type LogLevel = "debug" | "info" | "warn" | "error"
+
+-- The step of the protocol an event tells of (X7): a load that took the record (`acquire`), took
+-- it from a holder that stopped (`takeover`) or asked for it (`releaseRequest`, sent or received),
+-- a periodic save (`renew`), a save asked for (`save`), the save that released (`release`), the
+-- exits closing or opening (`freeze`), a transfer of a module (`transfer`), a phase of a
+-- transaction (`transaction`).
+export type LogStep =
+    "acquire"
+    | "takeover"
+    | "releaseRequest"
+    | "renew"
+    | "save"
+    | "release"
+    | "freeze"
+    | "transfer"
+    | "transaction"
+
+-- What a step adds to the fields of its session (X7).
+export type LogFields = {
+    -- What came of the step, as the step names it: a save outcome, the reason a load stopped, or the
+    -- step's own word ("Sent", "Frozen", "Credited"). Text for the reader of a log, which no code
+    -- matches on: these values belong to unions defined with the API (`SaveOutcome`, `Reason`),
+    -- which this file cannot import without a cycle.
+    outcome: string?,
+    operation: string?,
+    -- The other record of a transfer.
+    counterpart: string?,
+    -- Named durations in seconds: the call, the whole load.
+    durations: { [string]: number }?,
+}
+
+-- One structured event: a level, the step, the fields, and the message built from them, one line.
+export type LogEvent = {
+    level: LogLevel,
+    step: LogStep,
+    message: string,
+    record: string?,
+    user: (number | string)?,
+    session: string?,
+    epoch: number?,
+    outcome: string?,
+    operation: string?,
+    counterpart: string?,
+    durations: { [string]: number }?,
 }
 
 export type Services = {
@@ -79,6 +130,10 @@ export type Services = {
         fail: (message: string) -> (),
         -- Counters for the alerts of X3.
         count: (name: string, amount: number) -> (),
+        -- Structured events (X7): every step of the protocol at `debug` while the game has it on.
+        -- The Roblox sink prints one line per event with the `[playerdata]` prefix; a game may route
+        -- them to its own logger. Nothing is logged when absent.
+        log: ((event: LogEvent) -> ())?,
     },
     -- HttpService:JSONEncode: the size of a value is the length of this text (measureBytes), so
     -- the size the library checks is the size Roblox computes. When absent (a memory world), the

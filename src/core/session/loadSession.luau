@@ -8,17 +8,19 @@
 -- a plug-in refused (design 11.1): between the acquisition and `loaded`, every plug-in resolves
 -- the load with the zones the record held.
 local LibraryTypes = require("../../libraries/LibraryTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local acquireRecord = require("./acquireRecord")
 local announceExits = require("./announceExits")
-local attempt = require("../../libraries/attempt")
 local createLane = require("../../libraries/createLane")
 local createSession = require("./createSession")
 local deepFreeze = require("../../libraries/deepFreeze")
 local endSession = require("./endSession")
 local releaseSession = require("./releaseSession")
 local resolvePlugins = require("./resolvePlugins")
+local safeCall = require("../../libraries/safeCall")
+local safeRun = require("../../libraries/safeRun")
 local saveSession = require("./saveSession")
 local scheduleSaves = require("./scheduleSaves")
 local startRelease = require("./startRelease")
@@ -34,7 +36,7 @@ local function loadSession(
     context: SessionTypes.Context,
     id: SessionTypes.Id,
     cancelled: (() -> boolean)?
-): (SessionTypes.Session?, string?)
+): (SessionTypes.Session?, PlayerDataTypes.Reason?)
     local services = context.services
     if context.closing then
         return nil, "Closing"
@@ -60,7 +62,7 @@ local function loadSession(
     end
     context.sessions[session.path] = session
 
-    local stopped = acquireRecord(context, session, cancelled)
+    local stopped: PlayerDataTypes.Reason? = acquireRecord(context, session, cancelled)
     if stopped ~= nil then
         endSession(context, session, stopped, "NotOwned")
         return nil, stopped
@@ -90,7 +92,7 @@ local function loadSession(
     scheduleSaves(context, session)
 
     -- Why the record is of no use any more, asked before the plug-ins and again after them.
-    local function tooLate(): string?
+    local function tooLate(): PlayerDataTypes.Reason?
         if context.closing then
             return "Closing"
         elseif session.superseded or (cancelled ~= nil and cancelled()) then
@@ -98,11 +100,17 @@ local function loadSession(
         end
         return nil
     end
-    local late = tooLate()
-    if late == nil and not resolvePlugins(context, session, table.clone(session.zones)) then
-        late = "Unresolved"
+    -- The reason to give the record back: too late, or refused by a plug-in.
+    local function lateReason(): PlayerDataTypes.Reason?
+        local early: PlayerDataTypes.Reason? = tooLate()
+        if early ~= nil then
+            return early
+        elseif not resolvePlugins(context, session, table.clone(session.zones)) then
+            return "Unresolved"
+        end
+        return tooLate()
     end
-    late = late or tooLate()
+    local late: PlayerDataTypes.Reason? = lateReason()
     if late ~= nil then
         -- Acquired too late to be of use, or refused by a plug-in: the record is given back
         -- before the load answers. A session that ended meanwhile has nothing to give back.
@@ -117,16 +125,17 @@ local function loadSession(
     context.signals.loaded.fire(id)
     announceExits(context, session)
     for _, bind in table.clone(context.binders) do
-        local ok, cleanup = pcall(bind, id)
-        if not ok then
-            context.raise(tostring(cleanup))
+        local caught = safeCall(bind, id)
+        local cleanup = if caught.ok then caught.value else nil
+        if not caught.ok then
+            context.raise(caught.failure.traceback)
         elseif cleanup ~= nil and session.state ~= "Ended" then
             table.insert(session.cleanups, cleanup)
         elseif cleanup ~= nil then
             -- The session ended while it was being bound: its cleanup runs now.
-            local problem = attempt(cleanup)
-            if problem ~= nil then
-                context.raise(problem)
+            local failure = safeRun(cleanup)
+            if failure ~= nil then
+                context.raise(failure.traceback)
             end
         end
     end

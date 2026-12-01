@@ -5,13 +5,16 @@
 -- total or drops a unique item raises with `strictUpdates` (Studio and tests), and elsewhere is
 -- applied and counted, because refusing it in production would turn a missed test into a broken
 -- game.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
+local askAllow = require("./askAllow")
 local checkSlice = require("../slices/checkSlice")
 local commitSlice = require("./commitSlice")
 local measureTotals = require("../slices/measureTotals")
+local safeCall = require("../../libraries/safeCall")
 
-local function refuse(reason: string, detail: unknown?): StoreTypes.Outcome
+local function refuse(reason: PlayerDataTypes.Reason, detail: unknown?): StoreTypes.Outcome
     return { ok = false, reason = reason, detail = detail, value = nil }
 end
 
@@ -27,13 +30,31 @@ local function update(
     elseif session.state ~= "Held" then
         return refuse("Releasing")
     end
+    if #context.allowHooks > 0 then
+        local refused: PlayerDataTypes.Reason? = askAllow(context, {
+            id = id,
+            record = session.handle.record,
+            slice = key,
+            operation = nil,
+            args = nil,
+            counterpart = nil,
+        })
+        if refused ~= nil then
+            return refuse(refused)
+        end
+    end
     local entry = context.slices.slices[key]
     local old = session.data[key]
-    local new = edit(old)
+    local edited = safeCall(edit, old)
+    if not edited.ok then
+        context.raise(`an update of slice "{key}" raised: {edited.failure.traceback}`)
+        return refuse("Raised", edited.failure)
+    end
+    local new = edited.value
     if new == nil then
         return refuse("Refused")
     end
-    local reason, detail = checkSlice(entry, new)
+    local reason: PlayerDataTypes.Reason?, detail = checkSlice(entry, new)
     if reason ~= nil then
         return refuse(reason, detail)
     end

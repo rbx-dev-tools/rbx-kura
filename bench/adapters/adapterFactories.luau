@@ -8,11 +8,15 @@ local createProfileStoreAdapter = require("./createProfileStoreAdapter")
 local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
     -- The core of this repository, session mode.
     playerdata = function(): AdapterTypes.Adapter
-        return createPlayerDataAdapter()
+        return createPlayerDataAdapter("session", nil)
+    end,
+    -- The same core in the `unlocked` mode, judged on what that mode states (C3).
+    ["playerdata-unlocked"] = function(): AdapterTypes.Adapter
+        return createPlayerDataAdapter("unlocked", nil)
     end,
     -- The same with values left unfrozen, the default before docs/values.md measured the freeze.
     ["playerdata-unfrozen"] = function(): AdapterTypes.Adapter
-        return createPlayerDataAdapter(false)
+        return createPlayerDataAdapter("session", false)
     end,
     -- ProfileStore 1.0.3 as patched by Scribe, with the library's own settings.
     profilestore = function(): AdapterTypes.Adapter

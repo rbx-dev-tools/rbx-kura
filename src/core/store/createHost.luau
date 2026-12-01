@@ -8,11 +8,14 @@
 local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordFormat = require("../record/RecordFormat")
+local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local applyNamed = require("./applyNamed")
 local exitRefusal = require("../session/exitRefusal")
 local locateRecord = require("../naming/locateRecord")
+local logStep = require("../report/logStep")
 local recordName = require("../naming/recordName")
+local safeRun = require("../../libraries/safeRun")
 
 type Handle = PlayerDataTypes.Session
 
@@ -49,6 +52,18 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         end
         if #plugin.zones > 0 and plugin.merge == nil then
             error(`the plug-in "{plugin.name}" owns zones and has no merge`, 0)
+        end
+        if plugin.movesValue == true and context.mode == "unlocked" then
+            error(`the plug-in "{plugin.name}" moves value: an unlocked instance holds none (C3)`, 0)
+        end
+        for _, zone in plugin.zones do
+            if context.slices.slices[zone] ~= nil then
+                error(
+                    `the zone "{zone}" of the plug-in "{plugin.name}" is the key of the slice declared at `
+                        .. `{context.slices.slices[zone].site or "?"} (A15)`,
+                    0
+                )
+            end
         end
         table.insert(context.plugins, plugin)
     end
@@ -125,18 +140,34 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             -- The lane takes the snapshot when the call it starts or queues leaves: after this.
             return lane.ask("save").await().outcome
         end,
-        allow = function(handle: Handle, channel: string): string?
+        allow = function(handle: Handle, channel: string): PlayerDataTypes.Reason?
             for _, plugin in context.plugins do
                 local allow = plugin.allow
-                local reason = if allow ~= nil then allow(handle, channel) else nil
-                if reason ~= nil then
-                    return reason
+                if allow ~= nil then
+                    -- A hook that throws is reported and refuses nothing it did not decide (A14).
+                    local reason: PlayerDataTypes.Reason? = nil
+                    local failure = safeRun(function()
+                        reason = allow(handle, channel)
+                    end)
+                    if failure ~= nil then
+                        context.raise(`allow of the plug-in "{plugin.name}": {failure.traceback}`)
+                    elseif type(reason) == "string" then
+                        return reason
+                    elseif reason ~= nil and reason ~= false then
+                        -- Not a reason: a hook that answers `true` or a table refuses nothing, and says so.
+                        context.raise(`a hook answered {tostring(reason)}, which is not a reason: ignored`)
+                    end
                 end
             end
             return nil
         end,
         closing = function(): boolean
             return context.closing
+        end,
+        log = function(step: ServiceTypes.LogStep, handle: Handle?, fields: ServiceTypes.LogFields)
+            if context.debug then
+                logStep(context, step, if handle ~= nil then sessionBy(handle) else nil, fields)
+            end
         end,
     }
 end
