@@ -24,6 +24,7 @@ local nameVersionChanged = require("./stories/nameVersionChanged")
 local ordinaryActionSpam = require("./stories/ordinaryActionSpam")
 local orphanTransaction = require("./stories/orphanTransaction")
 local placesPublishedApart = require("./stories/placesPublishedApart")
+local quickRejoinEveryStep = require("./stories/quickRejoinEveryStep")
 local rapidRejoinSameServer = require("./stories/rapidRejoinSameServer")
 local receiptGrantImpossible = require("./stories/receiptGrantImpossible")
 local receiptReplay = require("./stories/receiptReplay")
@@ -34,6 +35,8 @@ local releaseWrittenButErrored = require("./stories/releaseWrittenButErrored")
 local renewalFailing = require("./stories/renewalFailing")
 local repeatedSaveFailures = require("./stories/repeatedSaveFailures")
 local replayedDelivery = require("./stories/replayedDelivery")
+local restartAnnounced = require("./stories/restartAnnounced")
+local restartAnnouncedSlowStore = require("./stories/restartAnnouncedSlowStore")
 local rollbackAfterPartialMigration = require("./stories/rollbackAfterPartialMigration")
 local sameItemTwoTrades = require("./stories/sameItemTwoTrades")
 local scopedIdPlayer = require("./stories/scopedIdPlayer")
@@ -60,6 +63,7 @@ local valueCreatingBug = require("./stories/valueCreatingBug")
 local scenarios: { ScenarioTypes.Scenario } = {
     changeOfServer,
     rapidRejoinSameServer,
+    quickRejoinEveryStep,
     rejoinOldPlayerReferenced,
     releaseWrittenButErrored,
     gameUpdate,
@@ -79,6 +83,8 @@ local scenarios: { ScenarioTypes.Scenario } = {
     dataStoreOutage1Hour,
     failedRead,
     shutdownFiftyPlayers,
+    restartAnnounced,
+    restartAnnouncedSlowStore,
     fullServerRenewals,
     teleportSaved,
     teleportSaveFailed,

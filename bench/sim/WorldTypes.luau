@@ -70,6 +70,13 @@ export type Server = {
     -- Runs the BindToClose callbacks, and kills the server when they are done or after 30 seconds.
     -- Yields until then. Returns the seconds it took and whether the callbacks finished in time.
     shutdown: () -> (number, boolean),
+    -- `game.ServerRestartScheduled`: the platform announces that this server restarts no earlier
+    -- than `seconds` from now. Each listener is called, in a thread of the server, with that time
+    -- in seconds since the Unix epoch on the platform's clock, which no server's offset moves.
+    announceRestart: (seconds: number) -> (),
+    restartScheduled: (announced: (restartAt: number) -> ()) -> (),
+    -- Whether a restart of this server was announced.
+    restartAnnounced: () -> boolean,
 }
 
 export type WorldOptions = {

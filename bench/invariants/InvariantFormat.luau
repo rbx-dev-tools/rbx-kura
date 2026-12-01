@@ -73,4 +73,7 @@ return table.freeze({
     -- The most the renewals of a full server may take of the write budget of the experience
     -- (E10): the share the library states, `SessionFormat.RENEW_BUDGET_SHARE`.
     RENEW_BUDGET_SHARE = SessionFormat.RENEW_BUDGET_SHARE,
+    -- How long before an announced restart a server must have released its records (E8): the
+    -- margin the library states.
+    RESTART_MARGIN_SECONDS = SessionFormat.RESTART_MARGIN_SECONDS,
 })
