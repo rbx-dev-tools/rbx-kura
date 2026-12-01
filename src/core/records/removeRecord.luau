@@ -15,6 +15,7 @@ local finishDeletion = require("./finishDeletion")
 local heldSession = require("./heldSession")
 local ownedRecord = require("./ownedRecord")
 local readIndex = require("./readIndex")
+local safeRun = require("../../libraries/safeRun")
 local saveStep = require("./saveStep")
 local writeIndexEntry = require("./writeIndexEntry")
 
@@ -51,8 +52,16 @@ local function removeRecord(context: SessionTypes.Context, id: PlayerDataTypes.I
         end
         return finishDeletion(context, profile, owned, id)
     end
-    local reason: PlayerDataTypes.Reason? = steps()
+    -- The mark is cleared whatever happens, and an error is reported with its stack.
+    local reason: PlayerDataTypes.Reason? = nil
+    local failure = safeRun(function()
+        reason = steps()
+    end)
     busy[id] = nil
+    if failure ~= nil then
+        context.raise(`the deletion of {id} raised: {failure.traceback}`)
+        return "Raised"
+    end
     return reason
 end
 

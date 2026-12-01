@@ -22,6 +22,7 @@ local loadSession = require("../session/loadSession")
 local ownedRecord = require("./ownedRecord")
 local readIndex = require("./readIndex")
 local readMembers = require("./readMembers")
+local safeRun = require("../../libraries/safeRun")
 local saveStep = require("./saveStep")
 local writeIndexEntry = require("./writeIndexEntry")
 local writeMember = require("./writeMember")
@@ -116,9 +117,18 @@ local function addRecord(
         end
         return session, nil
     end
-    local session: SessionTypes.Session?, reason: PlayerDataTypes.Reason? = steps()
+    -- The mark is cleared whatever happens, and an error is reported with its stack.
+    local made: SessionTypes.Session? = nil
+    local refusal: PlayerDataTypes.Reason? = nil
+    local failure = safeRun(function()
+        made, refusal = steps()
+    end)
     busy[id] = nil
-    return session, reason
+    if failure ~= nil then
+        context.raise(`the creation of {id} raised: {failure.traceback}`)
+        return nil, "Raised"
+    end
+    return made, refusal
 end
 
 return addRecord

@@ -21,6 +21,7 @@ local ownedRecord = require("./ownedRecord")
 local parseOwnKey = require("../naming/parseOwnKey")
 local readFresh = require("../session/readFresh")
 local readIndex = require("./readIndex")
+local safeRun = require("../../libraries/safeRun")
 local writeIndexEntry = require("./writeIndexEntry")
 
 local function completeIndex(context: SessionTypes.Context, profile: SessionTypes.Session, index: unknown)
@@ -40,32 +41,42 @@ local function completeIndex(context: SessionTypes.Context, profile: SessionType
             continue
         end
         busy[id] = true
-        if entry.state == "creating" then
-            local name = nameRecord(context.naming, id, context.services.server.isStudio)
-            local fresh = readFresh(context, name, SessionFormat.CALL_TIMEOUT_SECONDS)
-            local now = readIndex(profile.zones[RecordsFormat.INDEX_ZONE])[key]
-            if fresh ~= nil and heldSession(context, userId) == profile and now ~= nil and now.state == "creating" then
-                writeIndexEntry(
-                    profile,
-                    key,
-                    if fresh.value ~= nil then { state = "ready", order = now.order } else nil
-                )
-            end
-        else
-            for try = 1, RecordsFormat.COMPLETE_TRIES do
-                if heldSession(context, userId) ~= profile or context.closing then
-                    break
+        local failure = safeRun(function()
+            if entry.state == "creating" then
+                local name = nameRecord(context.naming, id, context.services.server.isStudio)
+                local fresh = readFresh(context, name, SessionFormat.CALL_TIMEOUT_SECONDS)
+                local now = readIndex(profile.zones[RecordsFormat.INDEX_ZONE])[key]
+                if
+                    fresh ~= nil
+                    and heldSession(context, userId) == profile
+                    and now ~= nil
+                    and now.state == "creating"
+                then
+                    writeIndexEntry(
+                        profile,
+                        key,
+                        if fresh.value ~= nil then { state = "ready", order = now.order } else nil
+                    )
                 end
-                local reason: PlayerDataTypes.Reason? = finishDeletion(context, profile, owned, id)
-                if reason == nil or reason == "Busy" then
-                    -- Done, or value on its way: the next load of the profile tries again.
-                    break
-                elseif try < RecordsFormat.COMPLETE_TRIES then
-                    context.services.tasks.wait(RecordsFormat.COMPLETE_RETRY_SECONDS)
+            else
+                for try = 1, RecordsFormat.COMPLETE_TRIES do
+                    if heldSession(context, userId) ~= profile or context.closing then
+                        break
+                    end
+                    local reason: PlayerDataTypes.Reason? = finishDeletion(context, profile, owned, id)
+                    if reason == nil or reason == "Busy" then
+                        -- Done, or value on its way: the next load of the profile tries again.
+                        break
+                    elseif try < RecordsFormat.COMPLETE_TRIES then
+                        context.services.tasks.wait(RecordsFormat.COMPLETE_RETRY_SECONDS)
+                    end
                 end
             end
-        end
+        end)
         busy[id] = nil
+        if failure ~= nil then
+            context.raise(`the completion of {id} raised: {failure.traceback}`)
+        end
     end
 end
 
