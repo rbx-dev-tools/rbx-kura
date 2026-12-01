@@ -117,6 +117,7 @@ nav:
       - Studio and testing: guides/studio-and-testing.md
       - Troubleshooting: guides/troubleshooting.md
   - Concepts:
+      - Order of execution: concepts/order-of-execution.md
       - Sessions and the lease: concepts/sessions.md
       - When value can move: concepts/moving-value.md
       - Named operations: concepts/operations.md
