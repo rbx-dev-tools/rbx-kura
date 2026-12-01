@@ -238,6 +238,16 @@ Testing.checkDeclarations(function(playerData)
 end)
 ```
 
+## Before you release: Roblox's own alerts
+
+Set up Roblox's native alerts before anything else that watches the game (requirement X3). They need no code, and they see what the game's own reports cannot: a server that crashed or never reports, a store whose requests fail everywhere at once.
+
+1. In the Creator Hub, open the experience, then **Configure > Alerts** ([Roblox's documentation](https://create.roblox.com/docs/production/analytics/alerts)).
+2. Add a webhook: its URL, a name, and a secret, so your endpoint can tell that a request came from Roblox. **Test Response** checks that the endpoint answers.
+3. Create alerts on the data store metrics the page offers (the requests and their errors, the storage used) and on the performance metrics you watch. An experience has at most 20 alerts, and creating them takes the permission "Create and configure alerts".
+
+The counters the library reports through `report.count` (the option `count` of `createRobloxServices`) come next, sent to a collector of your own; they say which part failed, where the native alerts only say that something did. A forum thread reports that the data store dashboard and the error report do not count errors alike: set the thresholds of an alert from what its own chart shows.
+
 ## Next
 
 - [Sessions and the lease](concepts/sessions.md): what happens when a player changes server.

@@ -1,10 +1,11 @@
--- What a stored value of the core means to the invariant checker: the game's slice as its data, the
--- job id of `owner.sessionId` as the holder, the epoch, the last session (its revision as text),
--- the transfers waiting in its zones (in transit), and what the checks of the schema read. A slice
--- the test game does not declare is a slice of the record other than the game's, or a field of the
--- game's slice the game does not know.
+-- What a stored value of the core means to the invariant checker: the game's slice as its data,
+-- under either key a build keeps it (`coreSliceOf`), the job id of `owner.sessionId` as the holder,
+-- the epoch, the last session (its revision as text), the transfers waiting in its zones (in
+-- transit), and what the checks of the schema read. A slice the test game does not declare is a
+-- slice of the record other than the game's, or a field of the game's slice the game does not know.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
+local coreSliceOf = require("./coreSliceOf")
 local inspectGameData = require("../game/inspectGameData")
 local parseSessionId = require("../../src/core/naming/parseSessionId")
 local readCoreTransit = require("./readCoreTransit")
@@ -21,11 +22,11 @@ local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
     if owner.sessionId ~= nil then
         holder = parseSessionId(owner.sessionId)
     end
-    local stored = record.data[CoreAdapterFormat.SLICE_KEY]
+    local stored, twice = coreSliceOf(record.data)
     local inspection = inspectGameData(stored)
     local unknown = table.clone(inspection.unknown)
     for key in record.data do
-        if key ~= CoreAdapterFormat.SLICE_KEY then
+        if key ~= CoreAdapterFormat.SLICE_KEY and key ~= CoreAdapterFormat.RENAMED_SLICE_KEY then
             table.insert(unknown, key)
         end
     end
@@ -38,7 +39,8 @@ local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
         inTransit = readCoreTransit(record.zones),
         migrations = inspection.migrations,
         unknown = unknown,
-        corrupt = inspection.corrupt,
+        -- The game's slice under both keys doubles the player's value: no build can read that.
+        corrupt = inspection.corrupt or twice,
     }
 end
 

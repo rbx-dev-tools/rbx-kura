@@ -166,6 +166,7 @@ local function saveSession(
             isUnknownMigration = function(listed: string): boolean
                 return isUnknownMigration(context.slices, listed)
             end,
+            removed = session.removed,
             release = release,
             releaseRevisions = session.releaseRevisions,
             savedRevision = session.savedRevision,

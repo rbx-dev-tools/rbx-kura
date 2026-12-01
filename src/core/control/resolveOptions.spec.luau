@@ -55,6 +55,7 @@ return function(spec: SpecTypes.Spec)
             doubleRun = true,
             replayCheck = true,
             detectYields = false,
+            validateEveryWrite = false,
         })
         local slice = resolve({ maxBytes = 1000 }, { maxBytes = 50 }, "live")
         expect.equal(slice.maxBytes, 50, "the slice's own limit")

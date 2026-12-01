@@ -46,7 +46,14 @@ export type Clocks = {
 -- How strict `isStorable` is. `refuseBuffers` refuses a buffer anywhere in the value, for a slice
 -- whose stored form must stay readable as JSON by tools that do not decode buffers.
 -- `known` holds frozen tables already checked whole, which the walk skips (design 19.4).
-export type StorableOptions = { refuseBuffers: boolean?, known: { [unknown]: number }? }
+-- `maxDepth` refuses a value nested deeper than that many tables, and `located` puts the path of
+-- what is wrong in front of the reason (requirement I6).
+export type StorableOptions = {
+    refuseBuffers: boolean?,
+    known: { [unknown]: number }?,
+    maxDepth: number?,
+    located: boolean?,
+}
 
 -- A value that isStorable accepts, as a type: what a match over the kinds of a stored value covers.
 export type Storable = number | string | boolean | buffer | { [unknown]: Storable }

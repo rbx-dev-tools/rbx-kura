@@ -59,7 +59,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(first, { position = "3;-4", bag = { apples = 2 }, level = "L7" })
             expect.equal(calls, { position = 1, level = 1 })
             expect.truthy(rawequal(first.bag, bag), "a slice with no codec is stored as it is")
-            expect.equal(forms.bag, nil, "and has no form to keep")
+            expect.truthy(rawequal(forms.bag.stored, bag), "and is its own form, not validated again while it stays")
 
             local second, kept = encodeSlices(registry, data, forms)
             expect.equal(second, first, "the same stored slices")

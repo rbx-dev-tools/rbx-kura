@@ -65,6 +65,14 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
     end
     -- The stored data, with each slice this session changed replaced. Unknown slices stay (S1).
     local data = table.clone(record.data)
+    -- A slice a record migration of the load moved elsewhere leaves the key with the write that
+    -- stores where it went (S6): the load listed it as changed, like the slices it wrote.
+    local removed: { string } = input.removed or {}
+    for _, key in removed do
+        if input.changed[key] then
+            data[key] = nil
+        end
+    end
     for key, slice in input.slices do
         if input.changed[key] then
             data[key] = slice

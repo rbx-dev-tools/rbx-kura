@@ -45,6 +45,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**.
 |---|---|---|
 | `slice(definition)` | no | Declares a slice and returns its typed handle. `key` and `default` are required; `studio`, `validate`, `totals`, `uniques`, `migrations`, `codec`, and the options a slice may set, are optional. A total summed over a list of items is declared with `perItem(items, count)`, which counts only the items new since the last value. |
 | `operation(definition)` | no | Declares a named operation: `name`, `slice`, `run`, and optionally `category`, `once` and `writes`. |
+| `recordMigration(definition)` | no | Declares a migration that moves data between slices (rename, merge, split), after the slices it writes: `name`, `reads`, `writes`, `up`, and optionally `down`, `totals` and `loses` ([migrations](../design.md#242-record-migrations-s6)). Each migration of a slice may also declare a `validate`, run on its output before the next step. |
 | `read(id, slice)` | no | The value in memory, or `nil` when no session is held. |
 | `update(id, slice, edit)` | no | Replaces the value with what `edit` returns. An edit that returns the value it was given changes nothing and fires nothing. |
 | `apply(id, operation, args)` | no | Runs an operation. |

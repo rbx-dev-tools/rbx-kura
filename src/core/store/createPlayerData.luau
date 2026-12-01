@@ -22,6 +22,7 @@ local closeSessions = require("../session/closeSessions")
 local createHost = require("./createHost")
 local createSignals = require("./createSignals")
 local declareOperation = require("../operations/declareOperation")
+local declareRecordMigration = require("../slices/declareRecordMigration")
 local declareSlice = require("../slices/declareSlice")
 local exitRefusal = require("../session/exitRefusal")
 local loadSession = require("../session/loadSession")
@@ -128,6 +129,7 @@ local function createPlayerData(
         erased.writes = own.writes
         erased.doubleRun = own.doubleRun
         erased.replayCheck = own.replayCheck
+        erased.validateEveryWrite = own.validateEveryWrite
         erased.site = callerSite()
         local entry = declareSlice(context.slices, erased)
         sliceDefinitions[entry.key] = definition
@@ -159,6 +161,10 @@ local function createPlayerData(
         local entry = declareOperation(context.operations, context.slices, erased)
         local handle: Operation<A, R> = { name = entry.name, slice = entry.slice }
         return handle
+    end
+
+    local function recordMigration(definition: PlayerDataTypes.RecordMigration)
+        declareRecordMigration(context.slices, definition)
     end
 
     local function read<T>(id: Id, handle: Slice<T>): T?
@@ -249,6 +255,7 @@ local function createPlayerData(
     return {
         slice = slice,
         operation = operation,
+        recordMigration = recordMigration,
         read = read,
         update = updateSlice,
         apply = apply,

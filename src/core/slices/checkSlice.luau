@@ -14,23 +14,36 @@
 -- writes) summed over new and known tables; only an estimate over the limit is measured again
 -- with the engine's own encoder, so a refusal is never decided on the estimate alone. A slice
 -- with a codec is checked whole on its stored form, which the codec makes new at every call.
+--
+-- With `whole`, or the option `validateEveryWrite` of the slice (always on in Studio and in tests),
+-- the stored form is checked whole whatever the cache holds, as a load validates what it reads
+-- (I6, design 20.4): its depth too, and the refusal gives the path of what is wrong, so a codec
+-- that writes a form the service refuses is found at the edit that caused it rather than at the
+-- save.
+local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local containsBuffer = require("../../libraries/containsBuffer")
 local estimateBytes = require("../../libraries/estimateBytes")
 local isStorable = require("../../libraries/isStorable")
 local measureBytes = require("../../libraries/measureBytes")
 
-local function checkSlice(entry: SliceTypes.Entry, value: unknown): (SliceTypes.CheckRefusal?, string?)
+local function checkSlice(entry: SliceTypes.Entry, value: unknown, whole: boolean?): (SliceTypes.CheckRefusal?, string?)
     if not entry.validate(value) then
         return "Invalid", `the value of slice "{entry.key}" does not pass its validator`
     end
     local encode = entry.encode
-    local known = if encode == nil then entry.checked else nil
+    local validateStored = whole == true or entry.validateEveryWrite
+    local known = if encode == nil and not validateStored then entry.checked else nil
     if containsBuffer(value, known) then
         return "Invalid", `slice "{entry.key}" holds a buffer in its live value, which cannot be frozen`
     end
     local stored = if encode ~= nil then encode(value) else value
-    local storable, problem = isStorable(stored, { refuseBuffers = entry.refuseBuffers, known = known })
+    local storable, problem = isStorable(stored, {
+        refuseBuffers = entry.refuseBuffers,
+        known = known,
+        located = validateStored,
+        maxDepth = if validateStored then SliceFormat.MAX_DEPTH else nil,
+    })
     if not storable then
         return "Invalid", `slice "{entry.key}" holds {problem or "a value a data store refuses"}`
     end

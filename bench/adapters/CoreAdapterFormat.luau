@@ -21,6 +21,10 @@ local CoreAdapterFormat = {
     DATA_VERSION = 1,
     -- The one slice the test game's data lives in.
     SLICE_KEY = "game",
+    -- Where a build that renames the slice keeps it, and the record migration that moves it there
+    -- (requirement S6, the scenario `sliceRenamedDuringRollout`).
+    RENAMED_SLICE_KEY = "progress",
+    RENAME_MIGRATION = "renameGame",
     -- The one developer product the adapter hands the receipts module: the grant is the operation
     -- the game names with each receipt, so one product stands for all.
     PRODUCT = 501,

@@ -94,6 +94,7 @@ local function resolveOptions(
         doubleRun = flag("doubleRun"),
         replayCheck = flag("replayCheck"),
         detectYields = flag("detectYields"),
+        validateEveryWrite = flag("validateEveryWrite"),
     }
 end
 

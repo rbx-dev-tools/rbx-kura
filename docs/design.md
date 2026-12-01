@@ -2392,7 +2392,10 @@ stays on by default in production.
 
 With `validateEveryWrite` on (forced in Studio and tests), `commitSlice` encodes the slice with its
 codec and runs `validateSerialized` on the stored form after every edit, so a codec that writes a
-form the service would refuse is found at the edit that caused it (section 22).
+form the service would refuse is found at the edit that caused it (section 22). Until
+`resolveOptions` exists (item 1 of 27), the option is `Config.validateEveryWrite`, forced on when
+the services say `isStudio` (turning it off there warns once); the memory world says it is not
+Studio, so a test turns it on by option. Spec: `checkSlice.spec`.
 
 ### 20.5 Changes that change nothing
 
@@ -2443,12 +2446,15 @@ What a slice is between `JSONDecode` and its codec, and between its codec and `J
 - **`validateSerialized(stored)`**, pure, runs on each slice of the decoded record in
   `prepareLoad`, before the codec: only nil, booleans, finite numbers, strings that are valid
   UTF-8, buffers, arrays with no holes and maps with string keys, nested under
-  `SliceFormat.MAX_DEPTH`. A refusal is `Corrupt` with the slice and the path (I4).
+  `SliceFormat.MAX_DEPTH` (100 tables). A table that contains itself is refused by the depth. A
+  refusal is `Corrupt` with the slice and the path (I4). It runs on the slices the build declares
+  and those its record migrations read, before the record migrations.
 - **After the codec**, the live value goes through the same `isStorable` as an edit. This is not
   redundant: `JSONDecode` keeps bytes that are not UTF-8, so a value read back can hold a string
   `JSONEncode` will refuse, and its save would fail while the other side of a transfer saves.
-- **At the save**, the stored form is validated before the transform is sent; in Studio and tests
-  at every write (20.4).
+- **At the save**, `encodeSlices` validates the stored form before the transform is sent: a
+  refusal raises there, with the slice and the path, and the save is `Failed` with nothing sent;
+  in Studio and tests at every write (20.4).
 - **Sizes** come from the engine's own `JSONEncode` through the `json` port (`measureBytes`),
   never from a fixed rule: Studio and live servers were seen to write buffers differently
   (requirements, section 0).
@@ -2570,32 +2576,66 @@ export type RecordMigration = {
     writes: { string },
     up: (slices: { [string]: unknown }) -> { [string]: unknown },
     down: ((slices: { [string]: unknown }) -> { [string]: unknown })?,
+    -- each called with the slices touched, by key, before and after: the same value in both shapes
+    totals: { [string]: (slices: { [string]: unknown }) -> number }?,
     loses: { [string]: boolean }?, -- totals this migration may lower, by name
 }
 ```
 
-Declared on the instance (`playerData.recordMigration`), they run in `prepareLoad` on the copy,
-before the per-slice migrations, in declaration order. A key in `reads` and not in `writes` is
-removed in the same write: a rename is `reads = { "pets" }, writes = { "companions" }`. The totals
-of every slice involved are measured before and after; a lowered total not listed in `loses`
-refuses the load with `MigrationFailed`. Record migrations are listed in `meta.migrations` like
-the others, so an older server refuses the record before taking the lock (S3), and the two-step
-deployment of 10 applies to those with a `down`.
+Declared on the instance (`playerData.recordMigration`), after the slices they write, they run in
+`prepareLoad` on the copy, on the **stored form** of the slices (after `validateSerialized`,
+before any codec and before the per-slice migrations), in declaration order
+(`runRecordMigrations`). A key in `reads` and not in `writes` is removed by the save that stores
+the result (`Prepared.removed`, carried by the session to `saveTransform`): a rename is
+`reads = { "pets" }, writes = { "companions" }`. What `up` writes is validated as a stored form,
+and must be a key of `writes`.
+
+- **Totals.** The slices of a build may not declare the old shape any more, so the migration
+  measures value itself: each function of `totals` is given the slices it touches before the
+  migration and after it. Any change refuses the load with `MigrationFailed`, except a lowered
+  total listed in `loses`: a record migration moves value and never creates it, so a split that
+  copies an item is refused as surely as one that drops it. The declaration is refused when a slice
+  it writes declares totals and the migration declares none.
+- **Listing.** A migration that ran is listed as `"<slice>/<name>"` under every slice it touches,
+  so a build that declares any of them and not the migration refuses the record with `NewerData`
+  before the lock (S3). A record that holds none of the slices it reads (a new player) lists it as
+  done.
+- **History.** A written slice that was not read takes over the history of the slices read: a
+  migration it declares runs only when none of them lists it, so a rename does not run again what
+  ran under the old key.
+- **Declaration.** Refused: a name with a slash or used twice, a name a migration of a touched
+  slice uses, a written slice not declared yet, a read slice the build still declares but does not
+  write (it would be removed and reset).
+- **Two steps.** The two-step deployment of 10 is not built in version 7 of the core: every
+  migration, record or slice, applies at once, and `down` is kept for when it is.
+- **Proofs.** Specs `runRecordMigrations.spec` (rename, merge, split, a split that drops or
+  doubles an item, history) and `declareRecordMigration.spec` (through an instance: the rename and
+  the removal in one write, a second load that runs nothing, an older server that refuses without
+  writing); scenario `sliceRenamedDuringRollout`, where a record holding the game's data under
+  both keys counts as corrupt.
 
 ## 25. Player text (E11)
 
-A module, `playerText`, since filtering yields:
+A module, `playerText` (`src/modules/playerText`), since filtering yields. It registers no
+plug-in: it reads no zone and moves no value.
 
-- The stored value is `{ text: string, author: number }`, checked by `isStorable` and by the
-  slice's `maxBytes`. The slice never holds filtered text.
-- `playerText.show(entry, viewer?)` returns the filtered string, or nil while it is pending or
-  after a failure. It calls `TextService:FilterStringAsync(text, author, context)` once per text
-  and author, then `GetNonChatStringForBroadcastAsync`, or `GetNonChatStringForUserAsync(viewer)`
-  per viewer, and caches the result per server, bounded, with an expiry so a change of the filter
-  reaches long-lived servers.
+- The stored value is `{ text: string, author: number }`, made by `playerText.entry(text, author)`
+  (valid UTF-8, at most `maxLength` characters, a user id) and checked by `isEntry`, the slice's
+  `validate`. The slice never holds filtered text.
+- `playerText.showAsync(entry, viewer?)` returns the filtered string, or nil after a failure; it
+  calls `FilterStringAsync(text, author, context)` once per text and author (`filterOnce`), then
+  `GetNonChatStringForBroadcastAsync`, or `GetNonChatStringForUserAsync(viewer)` once per viewer.
+  Calls in flight are shared through a gate. `playerText.show` never yields: it answers from the
+  cache and starts the filter in a thread of its own.
+- The cache is per server, at most `MAX_ENTRIES` texts, the oldest dropped first, each kept
+  `CACHE_SECONDS` so a change of the filter reaches long-lived servers. A failure is kept
+  `FAILURE_RETRY_SECONDS`, during which nothing is shown and the filter is not asked again.
 - On a failure the caller shows nothing (or a placeholder of its own), never the raw text.
+- The engine comes in through a port, `TextFilter` (`createRobloxTextFilter` over `TextService`).
 - Which `TextFilterContext`, and whether an author who is not in the server can be passed, are
-  settled by the conformance case `filterAbsentAuthor` before the module is written.
+  measured by the conformance measurement `filterAbsentAuthor` (a Luau execution task has no
+  player, so its authors are all absent). Until a run of it is recorded in section 0 of the
+  requirements, the module defaults to `PublicChat`.
 
 ## 26. Alerts and test layers
 

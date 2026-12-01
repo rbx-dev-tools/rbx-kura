@@ -10,7 +10,9 @@ local DataStoreService = game:GetService("DataStoreService")
 local EncodingService = game:GetService("EncodingService")
 local HttpService = game:GetService("HttpService")
 local ServerStorage = game:GetService("ServerStorage")
+local TextService = game:GetService("TextService")
 
+local createRobloxTextFilter = require(ServerStorage.src.modules.playerText.createRobloxTextFilter)
 local runOnServer = require(ServerStorage.bench.conformance.real.runOnServer)
 
 local uncached = Instance.new("DataStoreGetOptions")
@@ -78,6 +80,7 @@ local engine = {
         return EncodingService:CompressBuffer(bytes, Enum.CompressionAlgorithm.Zstd, level)
     end,
     zstdLevels = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 },
+    textFilter = createRobloxTextFilter(TextService, Enum.TextFilterContext),
     print = print,
 }
 

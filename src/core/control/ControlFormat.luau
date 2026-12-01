@@ -28,6 +28,14 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
     replayCheck = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "forced" },
     -- Game code runs in a coroutine made for the call, so a yield is found (A12, design 20.3).
     detectYields = { scopes = { "instance" }, kind = "boolean", default = true, development = "forced" },
+    -- Each new value of a slice is checked whole on its stored form, with its depth and the path of
+    -- what is wrong, instead of on its new tables only (I6, design 20.4).
+    validateEveryWrite = {
+        scopes = { "instance", "slice" },
+        kind = "boolean",
+        default = false,
+        development = "forced",
+    },
     -- A plain update that lowers a declared total raises, instead of being applied and counted (A3).
     strictUpdates = { scopes = { "instance" }, kind = "boolean", default = false, development = "forced" },
     -- The largest encoded size of a slice, in bytes (E7).
@@ -112,7 +120,11 @@ local ROWS: { ControlTypes.Row } = {
         kind = "options",
         options = { "strictUpdates" },
     },
-    { row = "Validation of the stored form at every write (I6)", kind = "pending", item = "12" },
+    {
+        row = "Validation of the stored form at every write (I6)",
+        kind = "options",
+        options = { "validateEveryWrite" },
+    },
     { row = "Debug events of the log (X7)", kind = "options", options = { "debug" } },
 }
 table.freeze(ROWS)

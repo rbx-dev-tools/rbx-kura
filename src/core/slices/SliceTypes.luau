@@ -25,6 +25,7 @@ export type Definition = {
     writes: ControlTypes.Writes?,
     doubleRun: boolean?,
     replayCheck: boolean?,
+    validateEveryWrite: boolean?,
 }
 
 -- A declared slice, every optional part resolved.
@@ -51,6 +52,9 @@ export type Entry = {
     -- The development checks of A11 (design 20.1, 20.2).
     doubleRun: boolean,
     replayCheck: boolean,
+    -- Each new value is checked whole on its stored form, with its depth and the path of what is
+    -- wrong (I6, design 20.4), instead of on its new tables only.
+    validateEveryWrite: boolean,
     -- The frozen tables of this slice's values already checked, with their estimated size in
     -- bytes (design 19.4): weak, so a table no value holds any more is forgotten.
     checked: { [unknown]: number },
@@ -64,6 +68,9 @@ export type Registry = {
     encodeJson: ((value: unknown) -> string)?,
     -- Whether the game code of the slices runs through the yield check (A12): on when nil.
     detectYields: boolean?,
+    -- The migrations that move data between slices (S6), in the order they were declared. Absent
+    -- until the first is declared.
+    recordMigrations: { PlayerDataTypes.RecordMigration }?,
 }
 
 -- Why a load refuses a record it read: written by a newer format, a migration that threw, or a
@@ -84,6 +91,9 @@ export type Prepared = {
     data: { [string]: unknown },
     -- "<slice key>/<migration name>" of the migrations this load ran, for the next save to list.
     migrations: { string },
+    -- The keys of slices a record migration of this load moved elsewhere: the next save removes
+    -- them from the key (S6).
+    removed: { string }?,
 }
 
 -- What a slice became in a write: the live value that was encoded, and the stored form its codec

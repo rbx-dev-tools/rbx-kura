@@ -41,6 +41,7 @@ local serverCrash = require("./stories/serverCrash")
 local serverLosesDataStore = require("./stories/serverLosesDataStore")
 local shutdownDuringPurchase = require("./stories/shutdownDuringPurchase")
 local shutdownFiftyPlayers = require("./stories/shutdownFiftyPlayers")
+local sliceRenamedDuringRollout = require("./stories/sliceRenamedDuringRollout")
 local soup = require("./stories/soup")
 local stolenReleasedThenOldWrites = require("./stories/stolenReleasedThenOldWrites")
 local switchOffDuringTrade = require("./stories/switchOffDuringTrade")
@@ -106,6 +107,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     unknownSliceKept,
     failingMigration,
     rollbackAfterPartialMigration,
+    sliceRenamedDuringRollout,
     placesPublishedApart,
     erasureWhileConnected,
     scopedIdPlayer,

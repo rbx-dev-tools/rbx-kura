@@ -55,6 +55,7 @@ export type Settings = {
     doubleRun: boolean,
     replayCheck: boolean,
     detectYields: boolean,
+    validateEveryWrite: boolean,
 }
 
 return nil

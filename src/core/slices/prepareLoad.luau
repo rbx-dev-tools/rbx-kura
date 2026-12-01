@@ -2,13 +2,21 @@
 -- inside write 1, on copies, and on a refusal nothing is written and no lock is taken.
 --
 -- A record that lists a migration this build does not know, for a slice this build declares, is
--- refused first, as "NewerData" (S3). Then, for each declared slice in order: decode, run the
--- migrations the record does not list, fill from the default, validate. One failed migration
--- refuses the load with "MigrationFailed" (S2); a slice that does not decode or validate refuses
--- it with "Corrupt" (I4), as does one whose live value would hold a buffer (checkSlice). A slice is
--- never reset to its default. Slices this build does not declare are not looked at, nor are the
--- migrations the record lists for them. A codec, a migration or a validator that yields refuses
--- the load with "Yielded" (A12).
+-- refused first, as "NewerData" (S3). The stored form of every slice the build reads is then
+-- checked before any codec runs (`validateSerialized`, I6): a data store never wrote a form it
+-- refuses, so such a slice is "Corrupt". The record migrations run next, on the stored form
+-- (S6). Then, for each declared slice in order: decode, run the migrations the record does not
+-- list, fill from the default, validate, and check what the next save would write, the value
+-- through its codec, as an edit is checked (`isStorable`), because `JSONDecode` keeps bytes that
+-- are not UTF-8.
+--
+-- One failed migration refuses the load with "MigrationFailed" (S2), and so does a slice that a
+-- migration of this load produced and that its validator refuses (S5); a slice that does not decode
+-- or validate otherwise refuses it with "Corrupt" (I4), as does one whose live value would hold a
+-- buffer (checkSlice). A slice is never reset to its default. Slices this build neither declares
+-- nor migrates are not looked at, nor are the migrations the record lists for them. A codec, a
+-- migration or a validator that yields refuses the load with "Yielded" (A12).
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
@@ -16,11 +24,30 @@ local callGame = require("../../libraries/callGame")
 local containsBuffer = require("../../libraries/containsBuffer")
 local deepCopy = require("../../libraries/deepCopy")
 local fillFromDefault = require("./fillFromDefault")
+local isStorable = require("../../libraries/isStorable")
 local isUnknownMigration = require("./isUnknownMigration")
 local runMigrations = require("./runMigrations")
+local runRecordMigrations = require("./runRecordMigrations")
+local validateSerialized = require("./validateSerialized")
 
 local function refuse(reason: SliceTypes.LoadRefusal, detail: string): SliceTypes.Prepared
     return { ok = false, reason = reason, detail = detail, data = {}, migrations = {} }
+end
+
+-- The keys whose stored form this build reads: the slices it declares and those its record
+-- migrations read.
+local function readKeys(registry: SliceTypes.Registry): { [string]: boolean }
+    local keys: { [string]: boolean } = {}
+    for key in registry.slices do
+        keys[key] = true
+    end
+    local moves: { PlayerDataTypes.RecordMigration } = registry.recordMigrations or {}
+    for _, migration in moves do
+        for _, key in migration.reads do
+            keys[key] = true
+        end
+    end
+    return keys
 end
 
 local function prepareLoad(
@@ -36,13 +63,28 @@ local function prepareLoad(
         end
     end
 
+    local slices: { [string]: unknown } = {}
+    for key in readKeys(registry) do
+        local stored = record.data[key]
+        local problem = validateSerialized(stored)
+        if problem ~= nil then
+            return refuse("Corrupt", `slice "{key}" holds a stored form a data store refuses: {problem}`)
+        end
+        slices[key] = deepCopy(stored)
+    end
+
     local detect = registry.detectYields ~= false
-    local data: { [string]: unknown } = {}
     local ran: { string } = {}
+    local removed, writtenBy, failed, moveYielded = runRecordMigrations(registry, slices, listed, ran, detect)
+    if failed ~= nil then
+        return refuse(if moveYielded then "Yielded" else "MigrationFailed", failed)
+    end
+
+    local data: { [string]: unknown } = {}
     for _, key in registry.order do
         local entry = registry.slices[key]
-        local stored = record.data[key]
-        if stored == nil then
+        local value = slices[key]
+        if value == nil then
             -- A slice the record never had starts from the default, already in the newest shape.
             local start = if isStudio and entry.studio ~= nil then entry.studio else entry.default
             data[key] = deepCopy(start)
@@ -53,7 +95,6 @@ local function prepareLoad(
                 end
             end
         else
-            local value = deepCopy(stored)
             local decode = entry.decode
             if decode ~= nil then
                 local decoded = callGame(detect, decode, value)
@@ -71,16 +112,42 @@ local function prepareLoad(
             end
             value = fillFromDefault(migrated, entry.default)
             local checked = callGame(detect, entry.validate, value)
-            if not checked.ok then
-                local reason: SliceTypes.LoadRefusal = if checked.failure.kind == "Yielded"
-                    then "Yielded"
-                    else "Corrupt"
-                return refuse(
-                    reason,
-                    `slice "{key}" {string.lower(checked.failure.kind)} in its validator: {checked.failure.traceback}`
-                )
-            elseif checked.value ~= true then
+            if not checked.ok and checked.failure.kind == "Yielded" then
+                return refuse("Yielded", `slice "{key}" yielded in its validator: {checked.failure.traceback}`)
+            elseif not checked.ok or checked.value ~= true then
+                -- The validator of the slice checks the last step of the migrations (S5).
+                local last = names[#names] or writtenBy[key]
+                local why = if checked.ok then "" else `: it raised {checked.failure.traceback}`
+                if last ~= nil then
+                    return refuse(
+                        "MigrationFailed",
+                        `slice "{key}": its validator refuses what the migration "{last}" produced{why}`
+                    )
+                elseif not checked.ok then
+                    return refuse("Corrupt", `slice "{key}" raised in its validator{why}`)
+                end
                 return refuse("Corrupt", `slice "{key}" does not pass its validator`)
+            end
+            -- What the next save would write: the value through its codec, as an edit is checked.
+            local again: unknown = value
+            local encode = entry.encode
+            if encode ~= nil then
+                local encoded = callGame(detect, encode, value)
+                if not encoded.ok then
+                    local encodeYielded = encoded.failure.kind == "Yielded"
+                    return refuse(
+                        if encodeYielded then "Yielded" else "Corrupt",
+                        `slice "{key}" does not encode again once decoded: {encoded.failure.traceback}`
+                    )
+                end
+                again = encoded.value
+            end
+            local storable, notStorable = isStorable(again)
+            if not storable then
+                return refuse(
+                    "Corrupt",
+                    `slice "{key}" holds, once decoded, {notStorable or "a value a data store refuses"}`
+                )
             end
             if containsBuffer(value) then
                 -- A live value holds no buffer (checkSlice): a migration of the game turns one into
@@ -91,7 +158,7 @@ local function prepareLoad(
             table.move(names, 1, #names, #ran + 1, ran)
         end
     end
-    return { ok = true, data = data, migrations = ran }
+    return { ok = true, data = data, migrations = ran, removed = if #removed > 0 then removed else nil }
 end
 
 return prepareLoad

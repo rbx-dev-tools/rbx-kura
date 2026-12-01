@@ -71,6 +71,8 @@ export type Session = {
     -- The stored form of each slice that has a codec, as the last confirmed write sent it, with
     -- the live value it came from (E10): a renewal with nothing changed writes these again.
     forms: { [string]: SliceTypes.StoredForm },
+    -- Keys a record migration of the load moved elsewhere, which the saves remove from the key.
+    removed: { string }?,
     -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the
     -- load, then as the plug-ins replace them. A zone is replaced as a whole, never changed in
     -- place, so a shallow copy of this table is the snapshot of a save.
@@ -239,6 +241,8 @@ export type SaveInput = {
     -- Whether a migration a stored record lists is unknown to this build: a newer build wrote it.
     -- The unlocked mode, which has no owner to keep an older build out, writes nothing then (S3).
     isUnknownMigration: (listed: string) -> boolean,
+    -- Keys to remove from the key: slices a record migration of the load moved elsewhere (S6).
+    removed: { string }?,
     -- Whether this save releases the record: saving and releasing are one write (P4).
     release: boolean,
     -- The revisions of the releases this session sent, this one included.

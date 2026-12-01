@@ -5,16 +5,30 @@
 -- measureBytes), unless `options.refuseBuffers` is set. Returns false with the reason.
 --
 -- `options.known` holds frozen tables already checked whole (design 19.4, `checkSlice`): a frozen
--- table cannot have changed since, so the walk skips it.
+-- table cannot have changed since, so the walk skips it. `options.maxDepth` refuses a value nested
+-- deeper than that many tables. With `options.located` the reason starts with the path of what is
+-- wrong, from the root of the value (`items[3].name: a string that is not valid UTF-8`); the path
+-- is built only on the way back from a refusal, so a value that passes pays nothing for it.
 local LibraryTypes = require("./LibraryTypes")
 local asTable = require("./asTable")
 local isFiniteNumber = require("./isFiniteNumber")
 
-type Walk = { open: { [unknown]: boolean }, refuseBuffers: boolean, known: { [unknown]: number }? }
+type Walk = {
+    open: { [unknown]: boolean },
+    refuseBuffers: boolean,
+    known: { [unknown]: number }?,
+    maxDepth: number?,
+    -- The keys from what is wrong up to the root, deepest first; nil when no path is asked for.
+    trail: { unknown }?,
+}
 
-local check: (value: unknown, walk: Walk) -> string?
+local check: (value: unknown, walk: Walk, depth: number) -> string?
 
-local function checkTable(fields: { [unknown]: unknown }, walk: Walk): string?
+local function checkTable(fields: { [unknown]: unknown }, walk: Walk, depth: number): string?
+    local maxDepth = walk.maxDepth
+    if maxDepth ~= nil and depth > maxDepth then
+        return `a table nested deeper than {maxDepth} levels`
+    end
     local known = walk.known
     if known ~= nil and known[fields] ~= nil then
         return nil
@@ -38,8 +52,12 @@ local function checkTable(fields: { [unknown]: unknown }, walk: Walk): string?
         elseif key % 1 ~= 0 or key < 1 or key > length then
             return "an array with holes"
         end
-        local problem = check(item, walk)
+        local problem = check(item, walk, depth + 1)
         if problem ~= nil then
+            local trail = walk.trail
+            if trail ~= nil then
+                table.insert(trail, key)
+            end
             return problem
         end
     end
@@ -53,10 +71,10 @@ local function checkTable(fields: { [unknown]: unknown }, walk: Walk): string?
     return nil
 end
 
-function check(value: unknown, walk: Walk): string?
+function check(value: unknown, walk: Walk, depth: number): string?
     local fields = asTable(value)
     if fields ~= nil then
-        return checkTable(fields, walk)
+        return checkTable(fields, walk, depth)
     elseif type(value) == "number" then
         return if isFiniteNumber(value) then nil else "a number that is not finite"
     elseif type(value) == "string" then
@@ -73,11 +91,26 @@ local function isStorable(value: unknown, options: LibraryTypes.StorableOptions?
     if value == nil then
         return false, "nil"
     end
+    local trail: { unknown }? = if options ~= nil and options.located then {} else nil
     local problem = check(value, {
         open = {},
         refuseBuffers = options ~= nil and options.refuseBuffers == true,
         known = if options ~= nil then options.known else nil,
-    })
+        maxDepth = if options ~= nil then options.maxDepth else nil,
+        trail = trail,
+    }, 1)
+    if problem ~= nil and trail ~= nil and #trail > 0 then
+        local path = ""
+        for index = #trail, 1, -1 do
+            local key = trail[index]
+            if type(key) == "number" then
+                path ..= `[{key}]`
+            else
+                path ..= if path == "" then tostring(key) else `.{tostring(key)}`
+            end
+        end
+        problem = `{path}: {problem}`
+    end
     return problem == nil, problem
 end
 
