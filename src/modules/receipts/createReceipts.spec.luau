@@ -197,13 +197,35 @@ return function(spec: SpecTypes.Spec)
         end)
     end)
 
-    spec.test("a product has one handler", function(expect)
-        local a = createReceiptBench().sellCoins("a")
-        expect.fails(function()
-            a.receipts.handleWith(COINS, function(_: ReceiptTypes.ReceiptInfo): boolean
-                return true
-            end)
+    spec.test("a second handler replaces the first with a warning, and a cleanup removes only its own", function(expect)
+        local bench = createReceiptBench()
+        local a = bench.sellCoins("a")
+        a.load(USER)
+        expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted", "the first handler")
+        local warnings = #bench.world.warnings
+        local calls = 0
+        local removeSecond = a.receipts.handleWith(COINS, function(receipt: ReceiptTypes.ReceiptInfo): boolean
+            calls += 1
+            return a.playerData.apply(receipt.PlayerId, a.grantCoins, { purchaseId = receipt.PurchaseId, coins = 1 }).ok
         end)
+        expect.equal(#bench.world.warnings, warnings + 1, "replacing warns")
+        expect.equal(a.receipts.products(), { COINS }, "one handler for the product")
+        expect.equal(a.receipts.process(bench.receipt("r2")), "PurchaseGranted")
+        expect.equal(calls, 1, "the second handler granted it")
+        local removeThird = a.receipts.handleWith(COINS, function(_: ReceiptTypes.ReceiptInfo): boolean
+            calls += 1
+            return false
+        end)
+        removeSecond()
+        expect.equal(a.receipts.products(), { COINS }, "the cleanup of a replaced handler removes nothing")
+        removeThird()
+        expect.equal(a.receipts.products(), {}, "its own cleanup removes it")
+        expect.equal(a.receipts.process(bench.receipt("r3")), "NotProcessedYet", "an unknown product is not granted")
+        expect.equal(bench.granted("r3"), 0)
+        expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted", "a granted purchase still answers")
+        expect.equal(a.receipts.process(bench.receipt("r2")), "PurchaseGranted")
+        expect.equal(bench.granted("r1") + bench.granted("r2"), 2, "each granted once")
+        expect.equal(calls, 1)
     end)
 
     spec.test("a grant the game writes itself is recorded with its receipt", function(expect)

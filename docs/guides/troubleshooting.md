@@ -211,6 +211,5 @@ Nothing was written over the player's data: a failed load never creates or reset
 | `the operation "Coins.earn" is declared twice` | Operation names are unique in the game. |
 | `the total "late" of slice "coins" is declared after the first load` | Declare totals and uniques with the slice. |
 | `the slice "coins" was not declared on this instance` | A handle of another instance: pass the handle this instance returned. |
-| `receipts: the product 1234567890 already has a handler` | One handler per product. |
 | `Studio never touches the production stores` | Give another `environment`, or none. |
 | `the user id must be a whole number that is not negative, got -1` | A Studio test with several players: [play solo](studio-and-testing.md#test-players-in-studio). |

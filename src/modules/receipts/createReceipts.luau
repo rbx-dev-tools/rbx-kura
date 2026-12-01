@@ -87,19 +87,32 @@ local function createReceipts(
         states[session.sessionId] = nil
     end)
 
-    local function handleWith(productId: number, grant: ReceiptTypes.Grant)
+    -- The binding in force for each product, a table of its own per call, so the cleanup of a
+    -- binding that was replaced since removes nothing (design 31.5).
+    local bindings: { [number]: {} } = {}
+
+    local function handleWith(productId: number, grant: ReceiptTypes.Grant): () -> ()
         if grants[productId] ~= nil then
-            error(`receipts: the product {productId} already has a handler`, 2)
+            -- A game that reads its product ids from place attributes binds again when they change.
+            host.services.report.warn(`receipts: the product {productId} had a handler, which this one replaces`)
         end
+        local binding = {}
+        bindings[productId] = binding
         grants[productId] = grant
+        return function()
+            if bindings[productId] == binding then
+                bindings[productId] = nil
+                grants[productId] = nil
+            end
+        end
     end
 
     local function handle<A, R>(
         productId: number,
         operation: PlayerDataTypes.Operation<A, R>,
         argsOf: (receipt: ReceiptTypes.ReceiptInfo) -> A
-    )
-        handleWith(productId, function(receipt: ReceiptTypes.ReceiptInfo): boolean
+    ): () -> ()
+        return handleWith(productId, function(receipt: ReceiptTypes.ReceiptInfo): boolean
             return playerData.apply(receipt.PlayerId, operation, argsOf(receipt)).ok
         end)
     end

@@ -83,8 +83,8 @@ end
 
 | Call | Yields | What it does |
 |---|---|---|
-| `handle(productId, operation, argsOf)` | no | Grants the product by applying `operation` to the buyer, with the arguments `argsOf(receipt)` returns. |
-| `handleWith(productId, grant)` | no | Grants it with a function of yours, `grant(receipt)`, which returns whether it granted. For a purchase that is not one operation on the buyer. |
+| `handle(productId, operation, argsOf)` | no | Grants the product by applying `operation` to the buyer, with the arguments `argsOf(receipt)` returns. Returns the function that removes this handler. |
+| `handleWith(productId, grant)` | no | Grants it with a function of yours, `grant(receipt)`, which returns whether it granted. For a purchase that is not one operation on the buyer. Returns the function that removes this handler. |
 | `process(receipt)` | yes | What you give to `ProcessReceipt`. Answers the name of the decision, `"PurchaseGranted"` or `"NotProcessedYet"`, since the library names no Roblox global. |
 | `processBound(receipt)` | yes | What you give to the per-product handlers of `BindReceiptHandler`. Answers in the terms of `Enum.ReceiptDecision`, `"Processed"` or `"NotProcessedYet"`. |
 | `products()` | no | The products that have a handler, for the filter of `BindReceiptHandler`. |
@@ -100,7 +100,7 @@ end, receipts.products())
 
 A gift bought for someone else is a `handleWith` grant that calls `inbox.send` of the [transfers](transfers.md) module with an empty debit. `send` asks a save at once; that save waits until the purchase id is in memory too, so the gift and its purchase id always leave in the same write.
 
-A second handler for one product raises `receipts: the product 1234567890 already has a handler`.
+A product has one handler at a time. Binding it again replaces its handler, with the warning `receipts: the product 1234567890 had a handler, which this one replaces`, so a game that reads its product ids from place attributes binds again when they change. The function a binding returns removes that binding only: once another replaced it, it does nothing. A product with no handler is never granted: its receipt answers `NotProcessedYet`, and the platform asks again until a handler exists. A purchase already granted still answers `PurchaseGranted` after its handler was removed or replaced, because the purchase ids are checked before any handler is looked up. After a change of the products, call `BindReceiptHandler` again with the new `products()`.
 
 ## What is guaranteed
 

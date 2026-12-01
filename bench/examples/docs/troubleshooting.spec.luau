@@ -200,14 +200,6 @@ return function(spec: SpecTypes.Spec)
         end
         declareEarn()
         expectQuoted(expect, declaredTwice(declareEarn))
-        local receipts = PlayerData.createReceipts(playerData)
-        local function handle()
-            receipts.handleWith(1234567890, function(_): boolean
-                return true
-            end)
-        end
-        handle()
-        expectQuoted(expect, quoted(expect.fails(handle)))
         local elsewhere = PlayerData.createPlayerData(world.server("b"), { game = "docs", dataVersion = 1 })
         local foreign = expect.fails(function()
             elsewhere.read(USER, coins)

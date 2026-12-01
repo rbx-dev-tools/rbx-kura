@@ -57,14 +57,17 @@ export type Context = {
 }
 
 export type Receipts = {
-    -- Binds a product to the operation that grants it to the buyer.
+    -- Binds a product to the operation that grants it to the buyer. A product bound already is
+    -- bound again, with a warning. Returns the function that removes this binding, which does
+    -- nothing once another replaced it (design 31.5).
     handle: <A, R>(
         productId: number,
         operation: PlayerDataTypes.Operation<A, R>,
         argsOf: (receipt: ReceiptInfo) -> A
-    ) -> (),
+    ) -> () -> (),
     -- Binds a product to a grant the game writes itself: for someone else, or outside the profile.
-    handleWith: (productId: number, grant: Grant) -> (),
+    -- Replaces and removes as `handle` does.
+    handleWith: (productId: number, grant: Grant) -> () -> (),
     -- What the game gives to ProcessReceipt. Yields.
     process: (receipt: ReceiptInfo) -> Answer,
     -- What the game gives to `BindReceiptHandler` for developer products. Yields. The same

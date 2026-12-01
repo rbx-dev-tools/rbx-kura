@@ -1515,7 +1515,8 @@ hook, a plugin or a module. The yield check of these hooks comes with `callGame`
 `receipts.process(receiptInfo)` is what the game gives to `ProcessReceipt`: it answers the name of
 the item of `Enum.ProductPurchaseDecision`, since the library names no Roblox global.
 `receipts.handleWith(productId, grant)` binds a product to a grant the game writes itself, which
-is where a purchase for someone else plugs in (below).
+is where a purchase for someone else plugs in (below). Both return the function that removes the
+binding; binding a product again replaces its handler with a warning (31.5).
 
 **What the module knows to be saved.** The purchase ids the load saw in the key, and those of
 every write of the session that answered `Saved`: what its transform saw in the key together
@@ -4604,3 +4605,34 @@ record through it.
 **Not cached.** A handle is a small table of closures over the instance and the id; it holds no
 session, so one kept across a departure and a return still works, and answers as the instance
 would (`nil`, `NotLoaded`).
+
+### 31.5 Receipt handlers that change (T5)
+
+`handleWith` refused a second handler for a product and nothing removed one, while the games read
+their product ids from place attributes that change while a server runs. Two shapes were
+possible: a handler that can be replaced and removed, or one more call, `handleAny(fn)`, called
+with the product id when no specific handler exists. The first is built.
+
+**What changes.** `handle` and `handleWith` return the function that removes the binding they
+made. Binding a product that has a handler replaces it, with the warning `receipts: the product
+<id> had a handler, which this one replaces`: a game that rebinds after an attribute changed is
+told, and a game that binds twice by mistake sees it in its output. Each binding is a table of its
+own (`bindings[productId]`), so the remover of a binding that was replaced since does nothing: a
+game that removes the handler of the old product id cannot remove the new one by accident.
+`products()` answers the products bound now, for `BindReceiptHandler` to be called again.
+
+**Why the receipt guarantees hold.** A purchase is granted once because the purchase ids of the
+record decide it, never the handler: `processReceipt` answers from the ids known saved and from
+the ids in memory before it looks a handler up, so a purchase granted under a handler that was
+replaced or removed is answered `PurchaseGranted` on replay and never granted again. The handler
+is read once, synchronously, right before `host.within` runs it, so no replacement can come
+between the lookup and the grant. A product with no handler answers `NotProcessedYet` and grants
+nothing, as before: the platform asks again until a handler exists, so a removal between two
+deliveries loses no purchase.
+
+**Why not `handleAny`.** A fallback handler takes every product the game has no handler for,
+which makes "an unknown product is not granted" a property of the game's fallback instead of the
+library's: a fallback that grants by a lookup in attributes would grant a product it misreads. It
+would also leave `products()` without a meaning for the filter of `BindReceiptHandler`, whose
+handler without a list already takes every product no other handler claims (section 0). Replacing
+and removing keeps one handler per product id, which is what both entry points need.
