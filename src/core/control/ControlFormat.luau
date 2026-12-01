@@ -109,7 +109,11 @@ local ROWS: { ControlTypes.Row } = {
         kind = "elsewhere",
         where = "SessionFormat",
     },
-    { row = "Retries and back-off after a throttle code (E3)", kind = "elsewhere", where = "SessionFormat" },
+    {
+        row = "Retries and back-off after a throttle code (E3)",
+        kind = "elsewhere",
+        where = "SessionFormat and BudgetFormat",
+    },
     {
         row = "Share of the request budget left to the game, `budgetReserve` (E3)",
         kind = "options",
