@@ -4,7 +4,7 @@ local joinMany = require("../joinMany")
 local scenario: ScenarioTypes.Scenario = {
     name = "failedSaveThenTransfer",
     summary = "The writes of a server start failing, a purchase makes one player's save fail at once, and "
-        .. "that player then gives, drops and deposits: value is frozen until a save succeeds.",
+        .. "that player then gives, drops and deposits: value cannot move until a save succeeds.",
     proves = { "P2" },
     needs = {},
     lossless = false,

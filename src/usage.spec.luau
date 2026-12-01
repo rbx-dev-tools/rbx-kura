@@ -26,55 +26,47 @@ return function(spec: SpecTypes.Spec)
 
         -- A feature declares its slice: a key and a default are enough.
         local noCoins: Coins = { balance = 0 }
-        local coinsSlice = playerData.slice({
-            key = "coins",
-            default = noCoins,
-            totals = {
-                coins = function(data: Coins): number
-                    return data.balance
-                end,
-            },
-        })
+        local coinsSlice = playerData.slice({ key = "coins", default = noCoins })
+        -- Its totals and its uniques go on the handle, which types `data` with no annotation.
+        coinsSlice.total("coins", function(data)
+            return data.balance
+        end)
         local noItems: Inventory = { items = {} }
-        local inventorySlice = playerData.slice({
-            key = "inventory",
-            default = noItems,
-            uniques = function(data: Inventory): { [string]: boolean }
-                local held: { [string]: boolean } = {}
-                for id in data.items do
-                    held[id] = true
-                end
-                return held
-            end,
-        })
+        local inventorySlice = playerData.slice({ key = "inventory", default = noItems })
+        inventorySlice.uniques(function(data)
+            local held: { [string]: boolean } = {}
+            for id in data.items do
+                held[id] = true
+            end
+            return held
+        end)
         local firstSettings: Settings = { music = true, language = "en" }
         local settingsSlice = playerData.slice({ key = "settings", default = firstSettings })
 
-        -- And its operations: pure functions of the data and of their arguments.
-        local earnCoins = playerData.operation({
+        -- And its operations: pure functions of the data and of their arguments. The arguments are
+        -- annotated, since nothing else says what they are, and so are the results of an operation
+        -- that can refuse: LuauSolverV2 types them from the first `return` (design 9.4).
+        local earnCoins = coinsSlice.operation({
             name = "Coins.earn",
-            slice = coinsSlice,
             category = "Gameplay",
-            run = function(data: Coins, amount: number): (Coins?, number)
+            run = function(data, amount: number)
                 local balance = data.balance + amount
                 return { balance = balance }, balance
             end,
         })
-        local spendCoins = playerData.operation({
+        local spendCoins = coinsSlice.operation({
             name = "Coins.spend",
-            slice = coinsSlice,
             category = "Shop",
-            run = function(data: Coins, amount: number): (Coins?, number)
+            run = function(data, amount: number): (Coins?, number)
                 if data.balance < amount then
                     return nil, data.balance
                 end
                 return { balance = data.balance - amount }, data.balance - amount
             end,
         })
-        local addItem = playerData.operation({
+        local addItem = inventorySlice.operation({
             name = "Inventory.add",
-            slice = inventorySlice,
-            run = function(data: Inventory, item: NewItem): (Inventory?, boolean)
+            run = function(data, item: NewItem): (Inventory?, boolean)
                 if data.items[item.id] ~= nil then
                     return nil, false
                 end
@@ -95,7 +87,7 @@ return function(spec: SpecTypes.Spec)
         end)
         local seen: { number } = {}
         local operations: { string } = {}
-        local stopListening = playerData.changed(coinsSlice, function(_, new: Coins, old: Coins, operation: string?)
+        local stopListening = coinsSlice.changed(function(_, new, old, operation)
             table.insert(seen, new.balance - old.balance)
             table.insert(operations, operation or "update")
         end)
@@ -108,7 +100,7 @@ return function(spec: SpecTypes.Spec)
         local loaded = playerData.loadAsync(USER_ID)
         expect.truthy(loaded.ok, "the load of a new player")
         expect.equal(#bound, 1, "the session was bound")
-        expect.truthy(playerData.exitsOpen(USER_ID), "value may leave a session just acquired")
+        expect.truthy(playerData.canMoveValue(USER_ID), "value may leave a session just acquired")
 
         local earned = playerData.apply(USER_ID, earnCoins, 25)
         if earned.ok then
@@ -152,7 +144,7 @@ return function(spec: SpecTypes.Spec)
         end
 
         -- A plain update, for what is not value.
-        local quiet = playerData.update(USER_ID, settingsSlice, function(data: Settings): Settings?
+        local quiet = settingsSlice.update(USER_ID, function(data)
             return { music = false, language = data.language }
         end)
         if quiet.ok then
@@ -160,7 +152,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(music, false)
         end
         expect.fails(function()
-            playerData.update(USER_ID, coinsSlice, function(data: Coins): Coins?
+            coinsSlice.update(USER_ID, function(data)
                 return { balance = data.balance - 1 }
             end)
         end, "an update that lowers a total")

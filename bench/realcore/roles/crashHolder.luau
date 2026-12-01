@@ -1,6 +1,6 @@
 -- `crashTakeover`, the holder: load a record, save it, then be cut off from the data stores
 -- without a release. For the service this server has crashed; here its threads live on, which
--- lets the run check both fences: its exits must close by themselves before anyone takes the
+-- lets the run check both fences: value must stop moving on it by itself before anyone takes the
 -- record, and once the wire is back its save must be refused and its stale data never written.
 --
 -- The task could not simply end instead: nothing says a server stops with its task, and its
@@ -24,7 +24,7 @@ local function crashHolder(stage: CoreRunTypes.Stage)
     stage.snapshot(SCENARIO, "held", player)
 
     stage.wire.cut(name.store, name.key, true)
-    stage.emit(SCENARIO, "cut", { exitsOpen = stage.playerData.exitsOpen(player) })
+    stage.emit(SCENARIO, "cut", { canMoveValue = stage.playerData.canMoveValue(player) })
     stage.sync.mark("crash.cut")
     -- What this server goes on believing: it must never reach the key.
     stage.add(player, CoreRunFormat.STALE_COINS, "stale")

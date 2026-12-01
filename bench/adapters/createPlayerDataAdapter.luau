@@ -6,9 +6,9 @@
 -- saves, the lease, the handover and every change of the data are the library's. A `beforeSave`
 -- collector that changes nothing notes the value each save takes, which is what `onSave` reports.
 --
--- `isActive` is `exitsOpen`: the game asks it before value leaves, which is what the answer is
+-- `isActive` is `canMoveValue`: the game asks it before value leaves, which is what the answer is
 -- for. The game also uses it to decide whether a player goes on playing, so a session whose value
--- is frozen for a moment (a failed save) stops acting in this bench, where a real game would only
+-- cannot move for a moment (a failed save) stops acting in this bench, where a real game would only
 -- close its shop. Receipts go through the receipts module of the library (`src/modules/receipts`):
 -- the purchase id in the zone of the record and the grant in the same write, and
 -- `PurchaseGranted` only once that write is `Saved`.
@@ -92,7 +92,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             freezeValues = freezeValues,
         })
         local gameSlice = declareCoreSlice(playerData, options.build)
-        local operations = declareCoreOperations(playerData, gameSlice)
+        local operations = declareCoreOperations(gameSlice)
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The hooks of the last load of each player, and the loads the game asked for that are
@@ -124,7 +124,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         end
 
         -- The core never changes a value it handed out, so the value itself is the snapshot.
-        playerData.beforeSave(gameSlice, function(id: PlayerDataTypes.Id, data: GameTypes.GameData): GameTypes.GameData?
+        gameSlice.beforeSave(function(id: PlayerDataTypes.Id, data: GameTypes.GameData): GameTypes.GameData?
             local held = heldOf(id)
             if held ~= nil then
                 held.collected = data
@@ -132,7 +132,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             end
             return nil
         end)
-        playerData.changed(gameSlice, function(id: PlayerDataTypes.Id)
+        gameSlice.changed(function(id: PlayerDataTypes.Id)
             local held = heldOf(id)
             if held ~= nil then
                 held.changes += 1
@@ -250,9 +250,9 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                     return applied.ok
                 end,
                 isActive = function(): boolean
-                    -- Unlocked data has no value to freeze: the player plays on, and the exits the
-                    -- core keeps closed only matter to value, which the mode does not promise.
-                    return not held.ended and (unlocked or playerData.exitsOpen(userId))
+                    -- Unlocked data has no lease: the player plays on, and the moves of value the
+                    -- core blocks only matter to value, which the mode does not promise.
+                    return not held.ended and (unlocked or playerData.canMoveValue(userId))
                 end,
                 save = function(): AdapterTypes.SaveResult
                     if held.ended then

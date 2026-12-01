@@ -1,6 +1,6 @@
--- `leaseUnconfirmed`: the exits are closed while the lease of the server is not confirmed. After
+-- `leaseUnconfirmed`: value cannot move while the lease of the server is not confirmed. After
 -- an acquisition that landed and raised, the adopted session has no lease: every look at the
--- exits must find them closed until its first save is confirmed, and open after. A save that
+-- `canMoveValue` must answer false until its first save is confirmed, and true after. A save that
 -- fails must close them again, and the next one that lands open them.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
@@ -25,21 +25,21 @@ local function checkLeaseUnconfirmed(events: { CoreRunTypes.Event }, findings: C
     if numberOf(adopted.fields, "raised") ~= 1 then
         findings.doubt("the acquisition did not raise after landing: the session was not adopted")
     end
-    if adopted.fields.exitsOpen == true then
-        findings.fail("the exits were open right after an adopted acquisition, before any save confirmed the lease")
+    if adopted.fields.canMoveValue == true then
+        findings.fail("value could move right after an adopted acquisition, before any save confirmed the lease")
     end
     local open, closed = numberOf(confirmed.fields, "looksOpen") or 0, numberOf(confirmed.fields, "looksClosed") or 0
     findings.measure("looksClosed", closed)
     findings.measure("unconfirmedSeconds", closed * CoreRunFormat.SAMPLE_SECONDS)
     if open > 0 then
-        findings.fail(`the exits were found open {open} time(s) before the lease was confirmed`)
+        findings.fail(`value was found free to move {open} time(s) before the lease was confirmed`)
     elseif closed == 0 then
-        findings.doubt("the exits were never looked at before the lease was confirmed")
+        findings.doubt("`canMoveValue` was never asked before the lease was confirmed")
     end
     if confirmed.fields.saved ~= true then
         findings.doubt("the save that confirms the lease never answered Saved")
-    elseif confirmed.fields.exitsOpen ~= true then
-        findings.fail("the exits stayed closed after the save that confirmed the lease")
+    elseif confirmed.fields.canMoveValue ~= true then
+        findings.fail("value still could not move after the save that confirmed the lease")
     end
 
     local saves = pickEvents(events, SCENARIO, "A", "save", nil)
@@ -47,15 +47,15 @@ local function checkLeaseUnconfirmed(events: { CoreRunTypes.Event }, findings: C
     if failed ~= nil then
         if failed.fields.outcome == "Saved" then
             findings.doubt("the save of the cut-off server answered Saved: the cut was not injected")
-        elseif failed.fields.exitsOpen == true then
-            findings.fail(`the exits were open after a save that answered {textOf(failed.fields, "outcome")}`)
+        elseif failed.fields.canMoveValue == true then
+            findings.fail(`value could move after a save that answered {textOf(failed.fields, "outcome")}`)
         end
     end
     if landed ~= nil then
         if landed.fields.outcome ~= "Saved" then
             findings.fail(`the save after the cut answered {textOf(landed.fields, "outcome")}`)
-        elseif landed.fields.exitsOpen ~= true then
-            findings.fail("the exits stayed closed after a save that landed")
+        elseif landed.fields.canMoveValue ~= true then
+            findings.fail("value still could not move after a save that landed")
         end
     end
 end

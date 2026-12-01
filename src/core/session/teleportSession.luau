@@ -1,12 +1,12 @@
 -- Sends a player to another place or server through the library (requirement E9, design 23.1).
 -- Yields. `send` is the game's call to `TeleportService`: the library names no Roblox API.
 --
---   1. The exits close and the profile becomes read-only, as for a release (P4).
+--   1. Value stops moving and the profile becomes read-only, as for a release (P4).
 --   2. One write saves and releases the record.
 --   3. `Saved`: `send` is called, and only then. If it raises, the record is loaded again on this
 --      server: it is free, so the load does not wait.
 --   4. `Failed`: the write cannot have landed. The teleport is cancelled and the session goes on,
---      with its exits closed until its next `Saved`, as after any failed save.
+--      with value unable to move until its next `Saved`, as after any failed save.
 --   5. `Unknown`: the teleport is cancelled, and the next write of the session, sent at once in
 --      the background (`resolveTeleport`), tells whether the release landed. The profile stays
 --      read-only until then, so nothing the player does in between can be lost with a session
@@ -17,7 +17,7 @@
 -- for a player who is gone.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
-local announceExits = require("./announceExits")
+local announceCanMoveValue = require("./announceCanMoveValue")
 local reloadSession = require("./reloadSession")
 local reopenSession = require("./reopenSession")
 local resolveTeleport = require("./resolveTeleport")
@@ -54,7 +54,7 @@ local function teleportSession(
     -- what the destination will load. The teleport drives the writes of the session until it is
     -- settled, so the periodic save is disarmed.
     session.state = "Teleporting"
-    announceExits(context, session)
+    announceCanMoveValue(context, session)
     scheduleSaves(context, session)
 
     local outcome = lane.ask("teleport").await().outcome

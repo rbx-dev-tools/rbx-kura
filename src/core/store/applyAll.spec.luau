@@ -12,7 +12,7 @@ local USER_ID = 1234567890
 local KEY = "u1234567890"
 
 return function(spec: SpecTypes.Spec)
-    spec.test("an operation that lowers a total needs the exits open; one that raises it does not", function(expect)
+    spec.test("an operation that lowers a total needs value free to move; one that raises it does not", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
         game.playerData.loadAsync(USER_ID)
@@ -25,7 +25,7 @@ return function(spec: SpecTypes.Spec)
         game.playerData.saveAsync(USER_ID)
 
         local spent = game.playerData.apply(USER_ID, game.spend, 5)
-        expect.equal(if spent.ok then "ok" else spent.reason, "Frozen")
+        expect.equal(if spent.ok then "ok" else spent.reason, "NotConfirmed")
         expect.equal(game.balance(USER_ID), 20, "nothing changed")
         expect.truthy(game.playerData.apply(USER_ID, game.earn, 1).ok)
         expect.equal(#events, 1, "a refused operation produces no event")
@@ -40,8 +40,10 @@ return function(spec: SpecTypes.Spec)
             return data.items
         end
         local none: Bag = { items = {} }
-        local bag = game.playerData.slice({ key = "bag", default = none, uniques = held })
-        local bank = game.playerData.slice({ key = "bank", default = none, uniques = held })
+        local bag = game.playerData.slice({ key = "bag", default = none })
+        bag.uniques(held)
+        local bank = game.playerData.slice({ key = "bank", default = none })
+        bank.uniques(held)
         local function put(data: Bag, id: string): (Bag?, boolean)
             if data.items[id] then
                 return nil, false
@@ -58,18 +60,18 @@ return function(spec: SpecTypes.Spec)
             items[id] = nil
             return { items = items }, true
         end
-        local putInBag = game.playerData.operation({ name = "Bag.put", slice = bag, run = put })
-        local takeFromBag = game.playerData.operation({ name = "Bag.take", slice = bag, run = take })
-        local putInBank = game.playerData.operation({ name = "Bank.put", slice = bank, run = put })
+        local putInBag = bag.operation({ name = "Bag.put", run = put })
+        local takeFromBag = bag.operation({ name = "Bag.take", run = take })
+        local putInBank = bank.operation({ name = "Bank.put", run = put })
         local playerData = game.playerData
         playerData.loadAsync(USER_ID)
         playerData.apply(USER_ID, putInBag, "sword-1")
 
-        -- Value is frozen: the save failed.
+        -- Value cannot move: the save failed.
         world.failNext("UpdateAsync", KEY, "before")
         playerData.saveAsync(USER_ID)
         local dropped = playerData.apply(USER_ID, takeFromBag, "sword-1")
-        expect.equal(if dropped.ok then "ok" else dropped.reason, "Frozen", "dropping a unique item is an exit")
+        expect.equal(if dropped.ok then "ok" else dropped.reason, "NotConfirmed", "dropping a unique item moves value")
         local moved = playerData.applyAll({
             playerData.step(USER_ID, takeFromBag, "sword-1"),
             playerData.step(USER_ID, putInBank, "sword-1"),
@@ -105,9 +107,8 @@ return function(spec: SpecTypes.Spec)
         local function priceOf(amount: number): number
             return checkAmount(amount) * 2
         end
-        local double = game.playerData.operation({
+        local double = game.coins.operation({
             name = "Coins.double",
-            slice = game.coins,
             run = function(data: { balance: number }, amount: number): ({ balance: number }?, number)
                 local price = priceOf(amount)
                 return { balance = data.balance + price }, price

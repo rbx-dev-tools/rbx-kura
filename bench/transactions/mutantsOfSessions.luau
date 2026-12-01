@@ -124,7 +124,7 @@ local mutants: { TradeTypes.Mutant } = {
         new = "elseif false then",
     },
     { file = "commitRefusal", old = "if not isServing(state, hold.session) then", new = "if false then" },
-    { file = "commitRefusal", old = "elseif not host.exitsOpen(hold.session) then", new = "elseif false then" },
+    { file = "commitRefusal", old = "elseif not host.canMoveValue(hold.session) then", new = "elseif false then" },
     { file = "commitRefusal", old = "if closed ~= nil then", new = "if false then" },
     { file = "awaitDecision", old = "if not run.reported then", new = "if false then" },
     { file = "awaitDecision", old = "if not held then", new = "if false then" },
@@ -178,7 +178,7 @@ local mutants: { TradeTypes.Mutant } = {
         new = "false then",
     },
     { file = "startTransaction", old = "if closed ~= nil then", new = "if false then" },
-    { file = "startTransaction", old = "elseif not host.exitsOpen(session) then", new = "elseif false then" },
+    { file = "startTransaction", old = "elseif not host.canMoveValue(session) then", new = "elseif false then" },
     { file = "startTransaction", old = BUSY, new = "elseif stored.pending ~= nil or stored.foreign ~= nil then" },
     {
         file = "startTransaction",

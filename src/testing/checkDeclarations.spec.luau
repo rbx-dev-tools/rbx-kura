@@ -49,7 +49,7 @@ return function(spec: SpecTypes.Spec)
         end)
         expect.truthy(string.find(message, 'the operation "Coins.earn" is declared twice', 1, true) ~= nil, message)
         -- The first line is the game that declares well; the next two are the collision.
-        local lines = linesOf('playerData.operation({ name = "Coins.earn"')
+        local lines = linesOf('coins.operation({ name = "Coins.earn"')
         expect.equal(sites(message), { lines[2], lines[3] }, message)
     end)
 

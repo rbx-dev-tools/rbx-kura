@@ -48,26 +48,26 @@ local function measureOne(name: string, options: { [string]: unknown }, rounds: 
         validate = function(_: unknown): boolean
             return true
         end,
-        totals = {
-            materials = perItem(function(data: Inventory): { ImmutTypes.Item }
-                return data.items
-            end, function(item: ImmutTypes.Item): number
-                return if string.sub(item.kind, 1, 9) == "material-" then item.count else 0
-            end),
-        },
-        uniques = function(data: Inventory): { [string]: boolean }
-            local relics: { [string]: boolean } = {}
-            for _, item in data.items do
-                if string.sub(item.kind, 1, 6) == "relic-" then
-                    relics[item.id] = true
-                end
-            end
-            return relics
-        end,
     })
-    local wear = playerData.operation({
+    slice.total(
+        "materials",
+        perItem(function(data: Inventory): { ImmutTypes.Item }
+            return data.items
+        end, function(item: ImmutTypes.Item): number
+            return if string.sub(item.kind, 1, 9) == "material-" then item.count else 0
+        end)
+    )
+    slice.uniques(function(data: Inventory): { [string]: boolean }
+        local relics: { [string]: boolean } = {}
+        for _, item in data.items do
+            if string.sub(item.kind, 1, 6) == "relic-" then
+                relics[item.id] = true
+            end
+        end
+        return relics
+    end)
+    local wear = slice.operation({
         name = "Inventory.wear",
-        slice = slice,
         run = function(data: Inventory, _: nil): (Inventory?, nil)
             if options.writes == "clone" then
                 return manualOps.wear(data, targets), nil

@@ -1,0 +1,167 @@
+-- A complete small game on rbx-playerdata: coins, an inventory of unique items, a shop, a
+-- developer product and a gift. It is the example of `docs/getting-started.md`, copied there word
+-- for word; its spec runs it on the memory world and `lune run completion` analyses it under both
+-- type solvers, so the page never shows code that does not work.
+--
+-- In a game this file is a ModuleScript on the server, and `services` comes from
+-- `PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })`.
+local PlayerData = require("../../src")
+
+export type Coins = { balance: number }
+export type Item = { kind: string, level: number }
+export type Inventory = { items: { [string]: Item } }
+
+local NO_COINS: Coins = { balance = 0 }
+local NO_ITEMS: Inventory = { items = {} }
+local SWORD_PRICE = 100
+-- The id of the developer product "500 coins" (a made-up id).
+local COINS_PRODUCT = 1234567890
+local COINS_PER_PURCHASE = 500
+
+local function createExampleGame(services: PlayerData.Services)
+    local playerData = PlayerData.createPlayerData(services, {
+        game = "example", -- a short prefix for the store names
+        dataVersion = 1, -- change it to start from empty data, before release
+    })
+    -- The modules this game uses, created before any player is loaded.
+    local receipts = PlayerData.createReceipts(playerData)
+    local inbox = PlayerData.createInbox(playerData)
+
+    -- Coins: a slice is a key and a default. The balance is value, so it is declared as a total:
+    -- the library then knows when coins leave a record.
+    local coins = playerData.slice({
+        key = "coins",
+        default = NO_COINS,
+        studio = { balance = 10000 }, -- what a new profile starts with in Studio
+    })
+    coins.total("coins", function(data)
+        return data.balance
+    end)
+
+    -- The inventory: each item has an id of its own, declared as unique, so an item can never be
+    -- in two records at once.
+    local inventory = playerData.slice({ key = "inventory", default = NO_ITEMS })
+    inventory.uniques(function(data)
+        local held: { [string]: boolean } = {}
+        for id in data.items do
+            held[id] = true
+        end
+        return held
+    end)
+
+    -- Operations: pure functions of the data and of their arguments. `data` needs no annotation;
+    -- the arguments do, and so do the results of an operation that can refuse (nil refuses).
+    local earn = coins.operation({
+        name = "Coins.earn",
+        category = "Gameplay",
+        run = function(data, amount: number)
+            return { balance = data.balance + amount }, data.balance + amount
+        end,
+    })
+    local spend = coins.operation({
+        name = "Coins.spend",
+        category = "Shop",
+        run = function(data, amount: number): (Coins?, number)
+            if amount <= 0 or data.balance < amount then
+                return nil, data.balance
+            end
+            return { balance = data.balance - amount }, data.balance - amount
+        end,
+    })
+    local addItem = inventory.operation({
+        name = "Inventory.add",
+        category = "Shop",
+        run = function(data, item: { id: string, kind: string }): (Inventory?, string)
+            if data.items[item.id] ~= nil then
+                return nil, "AlreadyOwned"
+            end
+            local items = table.clone(data.items)
+            items[item.id] = { kind = item.kind, level = 1 }
+            return { items = items }, item.id
+        end,
+    })
+
+    -- The shop: coins down and the item in, in one call, all or nothing. Never yields.
+    local function buySword(userId: number, itemId: string): PlayerData.Result<{ unknown }>
+        return playerData.applyAll({
+            playerData.step(userId, spend, SWORD_PRICE),
+            playerData.step(userId, addItem, { id = itemId, kind = "sword" }),
+        })
+    end
+
+    -- A developer product: the grant is an operation, and the purchase id is saved with it in
+    -- the same write. `processReceipt` is what the game gives to MarketplaceService.ProcessReceipt.
+    local purchase = coins.operation({
+        name = "Coins.purchase",
+        category = "Purchase",
+        run = function(data, amount: number)
+            return { balance = data.balance + amount }, data.balance + amount
+        end,
+    })
+    receipts.handle(COINS_PRODUCT, purchase, function(_receipt)
+        return COINS_PER_PURCHASE
+    end)
+
+    -- A gift: a debit on the sender and a credit on the receiver, who may be on this server, on
+    -- another one, or offline. Both operations are given the same arguments.
+    local give = coins.operation({
+        name = "Coins.give",
+        category = "Gift",
+        run = function(data, gift: { amount: number }): (Coins?, string?)
+            if gift.amount <= 0 or data.balance < gift.amount then
+                return nil, "NotEnough"
+            end
+            return { balance = data.balance - gift.amount }, nil
+        end,
+    })
+    local receive = coins.operation({
+        name = "Coins.receive",
+        category = "Gift",
+        run = function(data, gift: { amount: number })
+            return { balance = data.balance + gift.amount }, nil
+        end,
+    })
+    local giftCoins = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })
+    local function sendGift(fromUserId: number, toUserId: number, amount: number): PlayerData.Pending<nil>
+        return inbox.send(fromUserId, toUserId, giftCoins, { amount = amount })
+    end
+
+    -- What the interface shows: read never yields, and nil means the player is not loaded.
+    local function balanceOf(userId: number): number?
+        local held = playerData.read(userId, coins)
+        return if held ~= nil then held.balance else nil
+    end
+
+    -- What to tell a player whose purchase in the shop did not go through.
+    local function explain(reason: PlayerData.Reason): string
+        if reason == "Refused" then
+            return "You cannot afford this."
+        elseif reason == "NotConfirmed" or reason == "Closed" or reason == "Busy" then
+            return "The shop is closed for a moment. Try again."
+        elseif reason == "NotLoaded" or reason == "Releasing" or reason == "Closing" then
+            return "Your data is not available right now."
+        end
+        return `Something went wrong ({reason}).`
+    end
+
+    return {
+        playerData = playerData,
+        coins = coins,
+        inventory = inventory,
+        earn = earn,
+        buySword = buySword,
+        sendGift = sendGift,
+        balanceOf = balanceOf,
+        explain = explain,
+        processReceipt = receipts.process,
+        -- Loads each player who arrives and releases each player who leaves.
+        start = function(): PlayerData.Cleanup
+            return PlayerData.bindPlayers(playerData, services, {
+                loadFailed = "Your data could not be loaded. Please rejoin.",
+                sessionLost = "You joined another server.",
+            })
+        end,
+    }
+end
+
+return createExampleGame

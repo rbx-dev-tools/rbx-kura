@@ -27,7 +27,7 @@ return function(spec: SpecTypes.Spec)
         })
         local notes = playerData.slice({ key = "notes", default = { text = "" } })
         local collected = 0
-        playerData.beforeSave(game.coins, function(_: PlayerDataTypes.Id, data: Coins): Coins?
+        game.coins.beforeSave(function(_: PlayerDataTypes.Id, data: Coins): Coins?
             collected += 1
             return { balance = data.balance + 1 }
         end)
@@ -37,7 +37,7 @@ return function(spec: SpecTypes.Spec)
 
         reserved = "coins"
         local edits = 0
-        local update = playerData.update(USER, game.coins, function(data: Coins): Coins?
+        local update = game.coins.update(USER, function(data: Coins): Coins?
             edits += 1
             return { balance = data.balance + 5 }
         end)
@@ -60,7 +60,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(collected, 0, "a collector of the slice is not called while it is reserved")
         expect.equal(world.counts["collect.reserved"], 1)
         expect.equal(game.balance(USER), 10)
-        local other = playerData.update(USER, notes, function(_: { text: string }): { text: string }?
+        local other = notes.update(USER, function(_: { text: string }): { text: string }?
             return { text = "hello" }
         end)
         expect.equal(other.ok, true, "the other slices keep working")
@@ -85,7 +85,7 @@ return function(spec: SpecTypes.Spec)
                 end,
             })
             game.playerData.loadAsync(USER)
-            -- A reason of its own: "Frozen" passes by itself, a broken plug-in does not.
+            -- A reason of its own: "NotConfirmed" passes by itself, a broken plug-in does not.
             expect.equal(game.playerData.apply(USER, game.earn, 1), { ok = false, reason = "PluginFailed" })
             expect.equal(world.counts["plugin.changeBlockedFailed"], 1, "counted")
             expect.equal(#world.failures, 1)
@@ -94,7 +94,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(reported, 1, "the error goes to the report, with its stack")
             expect.truthy(string.find(world.failures[1], "reservationOf", 1, true), "the stack")
             expect.equal(host.supports("changeBlocked"), true)
-            expect.equal(host.supports("exitBlocked"), true)
+            expect.equal(host.supports("moveBlocked"), true)
             expect.equal(host.supports("somethingLater"), false)
         end
     )

@@ -16,7 +16,7 @@ return function(spec: SpecTypes.Spec)
         local playerData = game.playerData
         local told: { { new: number, old: number, held: number? } } = {}
         local answering = false
-        playerData.changed(game.coins, function(_: PlayerDataTypes.Id, new: Coins, old: Coins, operation: string?)
+        game.coins.changed(function(_: PlayerDataTypes.Id, new: Coins, old: Coins, operation: string?)
             if operation == nil then
                 -- The update this very listener makes.
                 return
@@ -25,7 +25,7 @@ return function(spec: SpecTypes.Spec)
             if not answering then
                 answering = true
                 -- A bonus given on the first change the listener hears of.
-                playerData.update(USER, game.coins, function(data: Coins): Coins?
+                game.coins.update(USER, function(data: Coins): Coins?
                     return { balance = data.balance + 100 }
                 end)
             end

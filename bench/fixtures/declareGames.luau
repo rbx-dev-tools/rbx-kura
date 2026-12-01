@@ -24,7 +24,7 @@ end
 local games: { [string]: Declare } = {
     fine = function(playerData: PlayerDataTypes.PlayerData)
         local coins = wallet(playerData)
-        playerData.operation({ name = "Coins.earn", slice = coins, run = earn })
+        coins.operation({ name = "Coins.earn", run = earn })
     end,
     sliceTwice = function(playerData: PlayerDataTypes.PlayerData)
         wallet(playerData)
@@ -32,8 +32,8 @@ local games: { [string]: Declare } = {
     end,
     operationTwice = function(playerData: PlayerDataTypes.PlayerData)
         local coins = wallet(playerData)
-        playerData.operation({ name = "Coins.earn", slice = coins, run = earn })
-        playerData.operation({ name = "Coins.earn", slice = coins, run = earn })
+        coins.operation({ name = "Coins.earn", run = earn })
+        coins.operation({ name = "Coins.earn", run = earn })
     end,
     zoneName = function(playerData: PlayerDataTypes.PlayerData)
         playerData.slice({ key = "inbox", default = EMPTY })

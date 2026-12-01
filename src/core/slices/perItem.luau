@@ -1,10 +1,10 @@
 -- A total declared per item, with its cache (requirement A10, design 19.3): `items` gives the item
 -- table of a value of the slice, `count` what one item adds to the total. The result is the
--- function a slice declares in `totals`:
+-- function a slice declares as a total, on its handle:
 --
---   totals = { materials = perItem(function(bag: Bag) return bag.items end, function(item: Item)
+--   bag.total("materials", perItem(function(data: Bag) return data.items end, function(item: Item)
 --       return if item.kind == "material" then item.count else 0
---   end) }
+--   end))
 --
 -- Each frozen item keeps its count in a weak cache, and a frozen item table its sum: a value is
 -- immutable and an item a change did not touch keeps its identity (copy mode restores it), so only

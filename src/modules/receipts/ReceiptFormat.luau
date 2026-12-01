@@ -12,8 +12,11 @@ return table.freeze({
     COUNT_GRANTED = "receipts.granted",
     COUNT_REPLAYED = "receipts.replayed",
     COUNT_CLOSED = "receipts.refused.closed",
-    COUNT_FROZEN = "receipts.refused.frozen",
+    COUNT_NOT_CONFIRMED = "receipts.refused.notConfirmed",
     COUNT_NO_HANDLER = "receipts.refused.unknownProduct",
     COUNT_GRANT_REFUSED = "receipts.refused.grant",
+    -- A grant that raised, and one that yielded and was stopped (A12): bugs of the game.
+    COUNT_GRANT_RAISED = "receipts.grant.raised",
+    COUNT_GRANT_YIELDED = "receipts.grant.yielded",
     COUNT_NOT_SAVED = "receipts.refused.notSaved",
 })

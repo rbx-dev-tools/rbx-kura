@@ -11,12 +11,8 @@ type Coins = { balance: number }
 
 local USER = 1234567890
 
-local function totals(): { [string]: (data: Coins) -> number }
-    return {
-        coins = function(data: Coins): number
-            return data.balance
-        end,
-    }
+local function balanceOf(data: Coins): number
+    return data.balance
 end
 
 return function(spec: SpecTypes.Spec)
@@ -35,10 +31,10 @@ return function(spec: SpecTypes.Spec)
                 strictUpdates = false,
             })
             local empty: Coins = { balance = 0 }
-            local coins = playerData.slice({ key = "coins", default = empty, totals = totals() })
-            local earn = playerData.operation({
+            local coins = playerData.slice({ key = "coins", default = empty })
+            coins.total("coins", balanceOf)
+            local earn = coins.operation({
                 name = "Coins.earn",
-                slice = coins,
                 run = function(data: Coins, amount: number): (Coins?, number)
                     return { balance = data.balance + amount }, amount
                 end,
@@ -51,7 +47,7 @@ return function(spec: SpecTypes.Spec)
                     held.balance = 99
                 end
             end)
-            local lowered = pcall(playerData.update, USER, coins, function(_: Coins): Coins?
+            local lowered = pcall(coins.update, USER, function(_: Coins): Coins?
                 return { balance = 1 }
             end)
             local checked = environment ~= "live"
@@ -77,15 +73,22 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(string.find(refused, '"maxbytes"', 1, true) ~= nil, refused)
     end)
 
-    spec.test("an unlocked instance refuses a slice that declares totals or uniques", function(expect)
+    spec.test("an unlocked instance refuses a total or uniques declared on a slice", function(expect)
         local world = createMemoryWorld()
         local playerData =
             createPlayerData(world.server("job-a"), { game = "spec", dataVersion = 1, mode = "unlocked" })
         local empty: Coins = { balance = 0 }
+        local coins = playerData.slice({ key = "coins", default = empty })
         local message = expect.fails(function()
-            playerData.slice({ key = "coins", default = empty, totals = totals() })
+            coins.total("coins", balanceOf)
         end)
         expect.truthy(string.find(message, "unlocked", 1, true) ~= nil, message)
+        local unique = expect.fails(function()
+            coins.uniques(function(_)
+                return {}
+            end)
+        end)
+        expect.truthy(string.find(unique, "unlocked", 1, true) ~= nil, unique)
         local settings = playerData.slice({ key = "settings", default = { music = true } })
         expect.equal(settings.key, "settings", "a slice with no value is accepted")
     end)

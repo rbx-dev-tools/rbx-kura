@@ -1,8 +1,8 @@
--- `leaseUnconfirmed`: the exits stay closed while the lease of this server is not confirmed.
+-- `leaseUnconfirmed`: value cannot move while the lease of this server is not confirmed.
 --
 -- First, an acquisition that lands and raises: the load tries again, finds the record its own and
 -- adopts it, with no lease (design 7.3). The write that confirms it is held back for a few
--- seconds, and the exits are looked at all that time: they must be closed at every look, and open
+-- seconds, and `canMoveValue` is asked all that time: it must answer false at every look, and true
 -- once that write is saved. Then a save that fails closes them at once, and the next save that
 -- lands opens them again.
 local CoreRunFormat = require("../CoreRunFormat")
@@ -31,7 +31,7 @@ local function leaseHolder(stage: CoreRunTypes.Stage)
     )
     stage.engine.services.tasks.spawn(function()
         while watching and not confirmed do
-            if playerData.exitsOpen(player) then
+            if playerData.canMoveValue(player) then
                 open += 1
             else
                 closed += 1
@@ -47,7 +47,7 @@ local function leaseHolder(stage: CoreRunTypes.Stage)
         return
     end
     stage.emit(SCENARIO, "adopted", {
-        exitsOpen = playerData.exitsOpen(player),
+        canMoveValue = playerData.canMoveValue(player),
         raised = stage.wire.raised(name.store, name.key),
     })
     local saved = stage.awaitSignal("saved", player, CoreRunFormat.STEP_WAIT_SECONDS, "Saved")
@@ -55,7 +55,7 @@ local function leaseHolder(stage: CoreRunTypes.Stage)
     stop()
     stage.emit(SCENARIO, "confirmed", {
         saved = saved,
-        exitsOpen = playerData.exitsOpen(player),
+        canMoveValue = playerData.canMoveValue(player),
         looksOpen = open,
         looksClosed = closed,
     })

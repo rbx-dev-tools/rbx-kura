@@ -1,16 +1,16 @@
--- Why value may not leave a record now, or nil when it may (requirements P2, A9): the server is
--- closing or the local lease is not open (`leaseRefusal`), or a plug-in closes the exits for its
--- own reason: a switch, a pending transaction, a support freeze (design 7.3). `slice` asks for
--- one slice; nil asks for the record as a whole.
+-- Why value may not move out of a record now, or nil when it may (requirements P2, A9): the server
+-- is closing or the local lease is not confirmed (`leaseRefusal`), or a plug-in blocks moves for
+-- its own reason (`moveBlocked`): a switch, a pending transaction, a support hold (design 7.3).
+-- `slice` asks for one slice; nil asks for the record as a whole.
 --
--- Computed at the call, like the lease. A plug-in that throws or yields here closes the exits: the
+-- Computed at the call, like the lease. A plug-in that throws or yields here blocks the move: the
 -- doubt goes to the safe side, and the error to the report with its stack.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
 local askHook = require("./askHook")
 local leaseRefusal = require("./leaseRefusal")
 
-local function exitRefusal(
+local function moveRefusal(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     slice: string?
@@ -20,18 +20,18 @@ local function exitRefusal(
         return closed
     end
     for _, plugin in context.plugins do
-        local blocked = plugin.exitBlocked
+        local blocked = plugin.moveBlocked
         if blocked ~= nil then
             local answer = askHook(
                 context.detectYields,
                 context.raise,
-                `exitBlocked of the plug-in "{plugin.name}"`,
+                `moveBlocked of the plug-in "{plugin.name}"`,
                 function(): PlayerDataTypes.Reason?
                     return blocked(session.handle, slice)
                 end
             )
             if answer.raised then
-                return "Frozen"
+                return "NotConfirmed"
             elseif answer.reason ~= nil then
                 return answer.reason
             end
@@ -40,4 +40,4 @@ local function exitRefusal(
     return nil
 end
 
-return exitRefusal
+return moveRefusal

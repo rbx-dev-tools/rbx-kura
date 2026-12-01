@@ -14,7 +14,7 @@
 -- the service runs late from putting older data back (E2).
 --
 -- A release request for this session is reported, not obeyed: the write is an ordinary save and
--- the request stays in the key. The holder closes its exits, then sends the save that releases.
+-- the request stays in the key. The holder stops value moving, then sends the save that releases.
 -- A write that released by itself would leave the holder serving value from a record with no
 -- owner until the reply came back.
 local RecordTypes = require("../record/RecordTypes")

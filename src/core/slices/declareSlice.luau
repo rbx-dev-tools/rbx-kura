@@ -1,6 +1,7 @@
 -- Declares a slice in the registry of an instance (requirement A2): `key` and `default` are
 -- enough, every other part has a default. Raises on a declaration that cannot work: a key used
--- twice, a default its own validator refuses or a data store would not take.
+-- twice, a default its own validator refuses or a data store would not take. Its totals and its
+-- uniques are declared afterwards, on its handle (`declareTotal`, `declareUniques`).
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
@@ -45,8 +46,7 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         default = definition.default,
         studio = definition.studio,
         validate = definition.validate or inferValidator(definition.default),
-        totals = definition.totals or {},
-        uniques = definition.uniques,
+        totals = {},
         migrations = migrations,
         encode = if codec then codec.encode else nil,
         decode = if codec then codec.decode else nil,

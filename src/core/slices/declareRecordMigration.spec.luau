@@ -13,10 +13,14 @@ local STORE, KEY = "spec.player.test.v1", "u1234567890"
 
 type Pets = { string }
 
-local function instance(world: TestingTypes.MemoryWorld, jobId: string, renamed: boolean): PlayerDataTypes.PlayerData
+local function instance(
+    world: TestingTypes.MemoryWorld,
+    jobId: string,
+    renamed: boolean
+): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<Pets>)
     local playerData = createPlayerData(world.server(jobId), { game = "spec", dataVersion = 1, environment = "test" })
     local none: Pets = {}
-    playerData.slice({ key = if renamed then "companions" else "pets", default = none })
+    local pets = playerData.slice({ key = if renamed then "companions" else "pets", default = none })
     if renamed then
         playerData.recordMigration({
             name = "rename-pets",
@@ -27,7 +31,7 @@ local function instance(world: TestingTypes.MemoryWorld, jobId: string, renamed:
             end,
         })
     end
-    return playerData
+    return playerData, pets
 end
 
 local function storedField(world: TestingTypes.MemoryWorld, part: string): { [unknown]: unknown }
@@ -68,10 +72,9 @@ return function(spec: SpecTypes.Spec)
             expect.equal(renamed.releaseAsync(loaded.value), "Saved")
         end
 
-        local again = instance(world, "job-c", true)
+        local again, companions = instance(world, "job-c", true)
         expect.truthy(again.loadAsync(USER_ID).ok)
-        local none: Pets = {}
-        expect.equal(again.read(USER_ID, { key = "companions", default = none }), { "cat", "dog" })
+        expect.equal(again.read(USER_ID, companions), { "cat", "dog" })
     end)
 
     spec.test("a server of the older build refuses the renamed record and writes nothing", function(expect)

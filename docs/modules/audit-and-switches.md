@@ -1,7 +1,7 @@
 # Audit and switches
 
-!!! warning "In progress"
-    Both modules are written with their specs; their wiring to the core is under way. This page describes them from the [design](../design.md#11-modules), without promising exact signatures.
+!!! warning "Still hardening"
+    Both modules are written with their specs and plug into the core (`PlayerData.createAudit`, `PlayerData.createSwitches`); no game runs on them yet, and their signatures may still move.
 
 Two modules for every game in production: one to see the economy, one to turn a feature off while it is live.
 
@@ -27,7 +27,7 @@ A global store holds `{ [name]: boolean }`, written by a tool, never by a game s
 | Switch | Effect when off |
 |---|---|
 | `shop` | Purchases answer `NotProcessedYet`. |
-| `readOnly` | Every value exit is refused; saves continue. |
+| `readOnly` | Every move of value is refused; saves continue. |
 | `gifts`, `trades`, `deposits` | The channel of the transfers module is closed. |
 
 The switches **fail closed**: until the first successful read, and after two minutes without one, every switch is off. That age is computed at each call, so a server that wakes from a freeze is closed before any of its threads acts. The delay before a change takes effect is at most the poll period plus a round trip.

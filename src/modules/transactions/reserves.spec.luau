@@ -43,7 +43,7 @@ type Leaving = {
 local function leaving(): Leaving
     local bench = createTransactionBench()
     local held, calls = 0, 0
-    bench.playerData.beforeSave(bench.coins, function(id: PlayerDataTypes.Id, data: Coins): Coins?
+    bench.coins.beforeSave(function(id: PlayerDataTypes.Id, data: Coins): Coins?
         if id ~= PAYER then
             return nil
         end

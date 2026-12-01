@@ -75,18 +75,12 @@ local function createReceiptBench(): Bench
         }))
         naming = naming or playerData
         local empty: Wallet = { coins = 0, grants = {} }
-        local wallet = playerData.slice({
-            key = "wallet",
-            default = empty,
-            totals = {
-                coins = function(data: Wallet): number
-                    return data.coins
-                end,
-            },
-        })
-        local grantCoins = playerData.operation({
+        local wallet = playerData.slice({ key = "wallet", default = empty })
+        wallet.total("coins", function(data: Wallet): number
+            return data.coins
+        end)
+        local grantCoins = wallet.operation({
             name = "Shop.grantCoins",
-            slice = wallet,
             run = function(data: Wallet, args: GrantArgs): (Wallet?, number)
                 if args.coins <= 0 then
                     return nil, data.coins

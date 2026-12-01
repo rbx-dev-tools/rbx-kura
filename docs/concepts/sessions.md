@@ -32,7 +32,7 @@ Every save says what happened to it, with one of four outcomes:
 
 The storage fence stops a stale server from *writing*. It does not stop it from *handing out value from memory*: answering a purchase, giving an item to another player, until it hears it lost the record. That is what the **lease** is for.
 
-The lease is a duration on the holder's own clock. It starts from a time read **before** a save is sent, and only if that save answers `Saved`. The holder stops letting value out a margin before the lease ends (25 seconds after its last confirmed save, with the starting values). The check is made at the moment of each call that would let value out, never by a timer, so a server that wakes from a freeze is already closed before any of its threads acts.
+The lease is a duration on the holder's own clock. It starts from a time read **before** a save is sent, and only if that save answers `Saved`. The holder stops letting value out a margin before the lease ends (25 seconds after its last confirmed save, with the starting values). The check is made at the moment of each call that would let value out, never by a timer, so a server that wakes from a pause cannot move value before any of its threads acts.
 
 Durations are measured with two local clocks (`os.clock` and `os.time`), and the holder takes the larger of the two: if one stopped while the server was frozen, the other still shows the gap. No date written by one server is ever compared with the clock of another.
 
@@ -41,7 +41,7 @@ Durations are measured with two local clocks (`os.clock` and `os.time`), and the
 When a player joins server B while server A still holds their record:
 
 1. B writes a **release request** in the key, naming A's session.
-2. A's next write sees the request. A closes its exits at once, then saves and releases in one write.
+2. A's next write sees the request. A stops value moving at once, then saves and releases in one write.
 3. B, polling with reads that bypass the read cache, sees a free record and acquires it with a new epoch.
 
 If A is dead (crashed, or frozen for good), B waits until the renewal counter stayed unchanged for the lease plus a margin (35 seconds with the starting values), measured on **B's own clock**, from the moment its observation returned. B then takes the record only if the stored owner is still exactly the one it observed. A live holder renews every 10 seconds and stops letting value out at 25 seconds, so it is never taken: the counter moves before B's wait ends.
@@ -52,7 +52,7 @@ Rejoining the **same** server is handled locally: a new load waits for the relea
 
 ## Outages
 
-When DataStore calls fail, sessions stay held: nobody is kicked and updates continue in memory. Saves are retried with jitter. Value is frozen until a save lands again (see [Freeze of value](freeze.md)). When the service returns, the first `Saved` reopens exits; if another server took the record meanwhile, the answer is `NotOwned`, the session ends, and the progress made on the cut-off server is the only thing lost.
+When DataStore calls fail, sessions stay held: nobody is kicked and updates continue in memory. Saves are retried with jitter. Value cannot move until a save lands again (see [When value can move](moving-value.md)). When the service returns, the first `Saved` lets value move again; if another server took the record meanwhile, the answer is `NotOwned`, the session ends, and the progress made on the cut-off server is the only thing lost.
 
 No record is ever treated as dead because nothing was written for a long time. After an outage of an hour, a taker still has to watch the holder stay still, so a release that was pending cannot be overtaken by a load starting from older data.
 

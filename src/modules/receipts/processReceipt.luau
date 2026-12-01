@@ -1,11 +1,13 @@
 -- Answers one call of ProcessReceipt (design 11.2, requirement T5). Yields while the save runs.
 --
---   1. The server is closing, the buyer has no session here, value is frozen or the shop is off:
+--   1. The server is closing, the buyer has no session here, value cannot move or the shop is off:
 --      NotProcessedYet. Nothing is granted on a record this server may not hold any more.
 --   2. The purchase id is in the receipts known to be in the key: PurchaseGranted, no grant.
 --   3. The purchase id is in memory and not known saved: no second grant, go to 5.
 --   4. Grant in memory and record the purchase id in the zone, with no yield between the two:
---      they are one change of memory, so one snapshot and one write carry both.
+--      they are one change of memory, so one snapshot and one write carry both. A grant that
+--      yields is stopped where it stands (`runGrant`), and one that raises is caught: either
+--      way NotProcessedYet, and no purchase id is recorded.
 --   5. Save. `Saved`, by a write that carried the purchase id: PurchaseGranted. Anything else:
 --      NotProcessedYet, and the platform asks again.
 --
@@ -16,7 +18,7 @@
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local readReceipts = require("./readReceipts")
-local safeCall = require("../../libraries/safeCall")
+local runGrant = require("./runGrant")
 local trimReceipts = require("./trimReceipts")
 
 local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
@@ -30,8 +32,8 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
     end
     local session = host.sessionOf(host.recordOf(receipt.PlayerId))
     local state = if session ~= nil then context.states[session.sessionId] else nil
-    if session == nil or state == nil or not host.exitsOpen(session) then
-        report.count(ReceiptFormat.COUNT_FROZEN, 1)
+    if session == nil or state == nil or not host.canMoveValue(session) then
+        report.count(ReceiptFormat.COUNT_NOT_CONFIRMED, 1)
         return "NotProcessedYet"
     elseif host.allow(session, ReceiptFormat.CHANNEL) ~= nil then
         report.count(ReceiptFormat.COUNT_CLOSED, 1)
@@ -50,16 +52,17 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
             report.count(ReceiptFormat.COUNT_NO_HANDLER, 1)
             return "NotProcessedYet"
         end
-        -- A grant is a `receipt` for the core: no `allow` hook refuses a purchase already paid (A14).
-        local granted = safeCall(function(): boolean
-            local given = false
-            host.within("receipt", function()
-                given = grant(receipt)
-            end)
-            return given
-        end)
+        -- A grant that raises or yields gave nothing the module can count on: nothing is recorded.
+        local granted = runGrant(host, grant, receipt)
         if not granted.ok then
-            report.warn(`receipts: the grant of the product {receipt.ProductId} raised: {granted.failure.traceback}`)
+            local how = if granted.failure.kind == "Yielded" then "yielded" else "raised"
+            report.warn(`receipts: the grant of the product {receipt.ProductId} {how}: {granted.failure.traceback}`)
+            report.count(
+                if granted.failure.kind == "Yielded"
+                    then ReceiptFormat.COUNT_GRANT_YIELDED
+                    else ReceiptFormat.COUNT_GRANT_RAISED,
+                1
+            )
         end
         if not granted.ok or granted.value ~= true then
             report.count(ReceiptFormat.COUNT_GRANT_REFUSED, 1)

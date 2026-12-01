@@ -16,25 +16,18 @@ local EMPTY: Coins = { balance = 0 }
 
 local function coinsGame(services: ServiceTypes.Services, debug: boolean)
     local playerData = createPlayerData(services, { game = "spec", dataVersion = 1, debug = debug })
-    local coins = playerData.slice({
-        key = "coins",
-        default = EMPTY,
-        totals = {
-            coins = function(data: Coins): number
-                return data.balance
-            end,
-        },
-    })
-    local earn = playerData.operation({
+    local coins = playerData.slice({ key = "coins", default = EMPTY })
+    coins.total("coins", function(data: Coins): number
+        return data.balance
+    end)
+    local earn = coins.operation({
         name = "Coins.earn",
-        slice = coins,
         run = function(data: Coins, amount: number): (Coins?, number)
             return { balance = data.balance + amount }, amount
         end,
     })
-    local spend = playerData.operation({
+    local spend = coins.operation({
         name = "Coins.spend",
-        slice = coins,
         run = function(data: Coins, amount: number): (Coins?, number)
             if data.balance < amount then
                 return nil, data.balance
@@ -89,14 +82,14 @@ return function(spec: SpecTypes.Spec)
         expect.equal(requests[2].outcome, "Received")
         expect.equal(requests[2].session, "a#1")
         expect.equal(eventsOf(world.logs, "release")[1].outcome, "Saved")
-        expect.equal(eventsOf(world.logs, "freeze")[1].outcome, "Open", "exits opened at the load")
+        expect.equal(eventsOf(world.logs, "canMoveValue")[1].outcome, "Yes", "value can move from the load")
         local ofA: { ServiceTypes.LogEvent } = {}
-        for _, event in eventsOf(world.logs, "freeze") do
+        for _, event in eventsOf(world.logs, "canMoveValue") do
             if event.session == "a#1" then
                 table.insert(ofA, event)
             end
         end
-        expect.equal(ofA[#ofA].outcome, "Frozen", "and closed for the release")
+        expect.equal(ofA[#ofA].outcome, "No", "and not from the release")
         local taken = eventsOf(world.logs, "acquire")
         expect.equal(taken[#taken].session, "b#1")
         expect.equal(taken[#taken].epoch, 2)
@@ -165,7 +158,7 @@ return function(spec: SpecTypes.Spec)
         if session.ok then
             playerData.releaseAsync(session.value)
         end
-        expect.equal(received, { "acquire", "freeze", "save", "freeze", "release" })
+        expect.equal(received, { "acquire", "canMoveValue", "save", "canMoveValue", "release" })
         expect.equal(#world.logs, 0, "the world's own sink was replaced")
     end)
 

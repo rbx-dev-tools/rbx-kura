@@ -9,9 +9,9 @@
 -- save that carried the entry is `Saved`.
 --
 -- Every check comes before the debit, so a refusal changes nothing and settles the `Pending` at
--- once: "SameRecord", "NotLoaded", "NoTarget", "Frozen", what `allow` answers (a closed switch,
--- the rate limit), "OutboxFull", "Invalid" (arguments a data store would refuse, or that hold a
--- buffer), or what the debit itself answered.
+-- once: "SameRecord", "NotLoaded", "NoTarget", "NotConfirmed", what `allow` answers (a closed
+-- switch, the rate limit), "OutboxFull", "Invalid" (arguments a data store would refuse, or that
+-- hold a buffer), or what the debit itself answered.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
@@ -55,8 +55,8 @@ local function send(
         return refused(state, label, "NotLoaded")
     elseif host.locate(to) == nil then
         return refused(state, label, "NoTarget")
-    elseif not host.exitsOpen(session) then
-        return refused(state, label, "Frozen")
+    elseif not host.canMoveValue(session) then
+        return refused(state, label, "NotConfirmed")
     end
     local closed: PlayerDataTypes.Reason? = host.allow(session, transfer.channel)
     if closed ~= nil then

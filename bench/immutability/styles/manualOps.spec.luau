@@ -27,7 +27,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(old.coins.balance, 100, "old balance")
     end)
 
-    spec.test("unfrozen values: the old value changes and the totals see no exit", function(expect)
+    spec.test("unfrozen values: the old value changes and the totals see no move of value", function(expect)
         local old: Wallet = { coins = { balance = 100 }, history = {} }
         local before = total(old)
         local new = forgetfulSpend(old, 30)

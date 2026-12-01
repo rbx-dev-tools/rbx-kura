@@ -33,7 +33,7 @@ return function(spec: SpecTypes.Spec)
         end
         expect.truthy(game.playerData.apply(ALICE, game.spend, 1).ok, "an operation not named passes")
         expect.truthy(
-            game.playerData.update(ALICE, game.coins, function(data: Coins): Coins?
+            game.coins.update(ALICE, function(data: Coins): Coins?
                 return { balance = data.balance + 1 }
             end).ok,
             "a plain update passes"
@@ -80,7 +80,7 @@ return function(spec: SpecTypes.Spec)
         createRateLimit(game.playerData, { operations = { "Coins.spend", "Coins.earn" }, perMinute = 1, burst = 2 })
         game.playerData.loadAsync(ALICE)
         game.playerData.loadAsync(BOB)
-        game.playerData.update(ALICE, game.coins, function(_: Coins): Coins?
+        game.coins.update(ALICE, function(_: Coins): Coins?
             return { balance = 10 }
         end)
         expect.truthy(game.playerData.apply(BOB, game.earn, 1).ok)

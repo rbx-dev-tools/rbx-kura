@@ -7,7 +7,7 @@
 -- ends its session tells the plug-ins of the save there, so they hear of the write first and of
 -- the end second, and find the session no longer held in both.
 local SessionTypes = require("./SessionTypes")
-local announceExits = require("./announceExits")
+local announceCanMoveValue = require("./announceCanMoveValue")
 local safeRun = require("../../libraries/safeRun")
 
 local function endSession(
@@ -33,7 +33,7 @@ local function endSession(
     if wasAcquired then
         context.acquired[session.sessionId] = nil
     end
-    announceExits(context, session)
+    announceCanMoveValue(context, session)
     local cancelSave = session.cancelSaveTimer
     if cancelSave ~= nil then
         session.cancelSaveTimer = nil

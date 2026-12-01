@@ -65,11 +65,6 @@ export type SliceDefinition<T> = {
     studio: T?,
     -- Inferred from `default` when absent.
     validate: ((value: unknown) -> boolean)?,
-    -- The quantities that are value: lowering one is a value exit (A3). A total summed over the
-    -- items of a list is declared with `perItem`, which caches what each frozen item adds (A10).
-    totals: { [string]: (data: T) -> number }?,
-    -- The ids of the unique items held (I1): dropping one is a value exit.
-    uniques: ((data: T) -> { [string]: boolean })?,
     migrations: { Migration }?,
     codec: Codec<T>?,
     -- The largest encoded size of the slice, in bytes (E7).
@@ -87,14 +82,10 @@ export type SliceDefinition<T> = {
     validateEveryWrite: boolean?,
 }
 
--- The typed handle of a declared slice. `default` only carries the type: the registry of the
--- instance holds the declaration.
-export type Slice<T> = { key: string, default: T }
-
+-- What an operation is declared with, on the handle of its slice (`slice.operation`).
 export type OperationDefinition<T, A, R> = {
     -- Unique in the game, "Feature.verb".
     name: string,
-    slice: Slice<T>,
     -- Pure. Nil refuses, and the second result then says why. In the writing mode `copy` (the
     -- default) `data` is a private copy `run` may change in place and return; in `clone` it is the
     -- frozen value, cloned along the path `run` changes (A10).
@@ -109,9 +100,33 @@ export type OperationDefinition<T, A, R> = {
     once: ((args: A) -> string)?,
 }
 
--- The typed handle of a declared operation. `sample` is never set: it only carries the types of
--- the arguments and of the result.
-export type Operation<A, R> = { name: string, slice: string, sample: ((args: A) -> R)? }
+-- The typed handle of a declared slice (requirement A16). Every call that takes a function of the
+-- slice's data is a method of the handle, where T is already known: Luau then types the
+-- parameters of that function with no annotation, under both solvers. Neither solver infers them
+-- when T is a generic of the same call (design 9.4). `default` only carries the type: the
+-- registry of the instance holds the declaration.
+export type Slice<T> = {
+    key: string,
+    default: T,
+    -- A quantity that is value: lowering it moves value (A3). Declared before the first load.
+    -- A total summed over the items of a list is measured with `perItem`, which caches what each
+    -- frozen item adds (A10). Refused by an `unlocked` instance, which holds no value (C3).
+    total: (name: string, measure: (data: T) -> number) -> (),
+    -- The ids of the unique items held (I1): dropping one is a move of value. Declared before the
+    -- first load, once.
+    uniques: (list: (data: T) -> { [string]: boolean }) -> (),
+    operation: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R>,
+    -- `edit` returns the new value, or nil to change nothing. Never yields.
+    update: (id: Id, edit: (data: T) -> T?) -> Result<T>,
+    changed: (listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
+    -- `collect` is called when a save takes its snapshot; what it returns replaces the slice.
+    beforeSave: (collect: (id: Id, data: T) -> T?) -> Cleanup,
+}
+
+-- The typed handle of a declared operation. `sample` is never called: it only carries the types of
+-- the arguments and of the result, and is required because the old solver infers no generic
+-- through an optional function type (`carryTypes`).
+export type Operation<A, R> = { name: string, slice: string, sample: (args: A) -> R }
 
 -- One operation to apply with others, all or nothing (`applyAll`).
 export type Step = { id: Id, operation: string, args: unknown }
@@ -219,8 +234,8 @@ export type PlayerDataSignals = {
     -- very revision was there, `Failed` when it can no longer land, and `Unknown` for good when
     -- a later revision replaced it before anyone could tell.
     saveResolved: Signal<Id, number, SaveOutcome>,
-    -- The answer of `exitsOpen` changed (A9).
-    exitsChanged: Signal<Id, boolean>,
+    -- The answer of `canMoveValue` changed (A9).
+    canMoveValueChanged: Signal<Id, boolean>,
     sessionLost: Signal<Id>,
     -- "Saved", "Requested" (another server asked for the record), "NotOwned" or "Unknown".
     released: Signal<Id, string>,
@@ -229,20 +244,17 @@ export type PlayerDataSignals = {
 
 export type PlayerData = {
     slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
-    operation: <T, A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R>,
     -- Declares a migration that moves data between slices (S6), after the slices it writes.
     recordMigration: (definition: RecordMigration) -> (),
 
     -- Nil when no session is held. Never yields.
     read: <T>(id: Id, slice: Slice<T>) -> T?,
-    -- `edit` returns the new value, or nil to change nothing. Never yields.
-    update: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Result<T>,
     apply: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Result<R>,
     step: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step,
     -- One record, all or nothing, synchronous. The results of the steps, in order.
     applyAll: (steps: { Step }) -> Result<{ unknown }>,
     -- Whether value may leave the record now (A9).
-    exitsOpen: (id: Id) -> boolean,
+    canMoveValue: (id: Id) -> boolean,
 
     -- These three yield.
     saveAsync: (id: Id) -> SaveOutcome,
@@ -262,9 +274,6 @@ export type PlayerData = {
     -- `bind` is called for every session held and every session loaded later; what it returns is
     -- called when that session ends, for any reason.
     observe: (bind: (id: Id) -> Cleanup?) -> Cleanup,
-    changed: <T>(slice: Slice<T>, listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
-    -- `collect` is called when a save takes its snapshot; what it returns replaces the slice.
-    beforeSave: <T>(slice: Slice<T>, collect: (id: Id, data: T) -> T?) -> Cleanup,
     -- Asks `hook` before every operation and every plain update; the first reason refuses it and
     -- nothing changes. What it returns removes the hook. `signals.applied` is the hook after.
     allow: (hook: AllowHook) -> Cleanup,
@@ -308,7 +317,7 @@ export type Moved = {
 export type NamedStep = { operation: string, args: unknown }
 
 -- What `host.steps` does with accepted steps. "trial": nothing is kept, nobody is told.
--- "decided": kept, and no plug-in is asked whether value may leave, an exit a prepare decided
+-- "decided": kept, and no plug-in is asked whether value may leave, a move a prepare decided
 -- earlier and a write made durable. Decided steps are run for one registered plug-in and only on
 -- slices that plug-in reserves itself (its `changeBlocked` answers a reason for each): anything
 -- else is refused with "NotReserved", so nothing moves value past a closed switch by asking for
@@ -362,8 +371,8 @@ export type Plugin = {
     -- During a load, after write 1 and before `loaded`, with the zones the record held. May
     -- yield. False fails the load: the record is released as it was.
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
-    -- A reason to refuse value exits, for the whole record (`slice` nil) or for one slice.
-    exitBlocked: ((session: Session, slice: string?) -> Reason?)?,
+    -- A reason to refuse moves of value, for the whole record (`slice` nil) or for one slice.
+    moveBlocked: ((session: Session, slice: string?) -> Reason?)?,
     -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
     -- Asked by every update, every operation and every `beforeSave` collector. A release waits
     -- a few seconds for a reserved slice that has collectors, so a reservation must end by
@@ -395,7 +404,7 @@ export type Host = {
     sessionOf: (record: string) -> Session?,
     -- Whether that very session still holds its record: from `resolveOnLoad` until its end.
     isHeld: (session: Session) -> boolean,
-    exitsOpen: (session: Session) -> boolean,
+    canMoveValue: (session: Session) -> boolean,
     -- Calls `listener` when a session a plug-in may have met ends, however it ends.
     ended: (listener: (session: Session) -> ()) -> Cleanup,
     -- The zones of a session in memory. A zone starts as the record held it at the load, is a

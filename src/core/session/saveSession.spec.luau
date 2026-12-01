@@ -62,7 +62,7 @@ return function(spec: SpecTypes.Spec)
             table.insert(outcomes, outcome)
         end)
         expect.truthy(playerData.loadAsync(USER_ID).ok)
-        playerData.update(USER_ID, position, function(_: Point): Point?
+        position.update(USER_ID, function(_: Point): Point?
             return { x = 3, y = -4 }
         end)
         expect.equal(playerData.saveAsync(USER_ID), "Saved")
@@ -82,7 +82,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(checks, checked, "no slice was checked again")
 
         -- A change is encoded once, by the next write, and then reused in turn.
-        playerData.update(USER_ID, position, function(point: Point): Point?
+        position.update(USER_ID, function(point: Point): Point?
             return { x = point.x + 1, y = point.y }
         end)
         world.advance(22)
@@ -113,7 +113,7 @@ return function(spec: SpecTypes.Spec)
             },
         })
         expect.truthy(playerData.loadAsync(USER_ID).ok)
-        playerData.update(USER_ID, level, function(_): { reached: number }?
+        level.update(USER_ID, function(_): { reached: number }?
             return { reached = 2 }
         end)
         local before = encodes
@@ -126,27 +126,27 @@ return function(spec: SpecTypes.Spec)
         expect.equal(encodes, before + 2, "and from then on it is reused")
     end)
 
-    spec.test("a failed save freezes value until a save lands, and the player keeps playing", function(expect)
+    spec.test("a failed save stops value moving until a save lands, and the player keeps playing", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
         game.playerData.loadAsync(USER_ID)
         game.playerData.apply(USER_ID, game.earn, 30)
-        local exits: { boolean } = {}
-        game.playerData.signals.exitsChanged.connect(function(_, open: boolean)
-            table.insert(exits, open)
+        local answers: { boolean } = {}
+        game.playerData.signals.canMoveValueChanged.connect(function(_, open: boolean)
+            table.insert(answers, open)
         end)
 
         world.failNext("UpdateAsync", KEY, "before")
         expect.equal(game.playerData.saveAsync(USER_ID), "Unknown", "an internal error may follow a commit")
-        expect.equal(game.playerData.exitsOpen(USER_ID), false)
+        expect.equal(game.playerData.canMoveValue(USER_ID), false)
         local spent = game.playerData.apply(USER_ID, game.spend, 5)
-        expect.equal(if spent.ok then "ok" else spent.reason, "Frozen", "value does not leave")
+        expect.equal(if spent.ok then "ok" else spent.reason, "NotConfirmed", "value does not leave")
         local earned = game.playerData.apply(USER_ID, game.earn, 5)
         expect.truthy(earned.ok, "value still comes in")
 
         world.advance(2)
-        expect.equal(game.playerData.exitsOpen(USER_ID), true, "the retry landed one second later")
-        expect.equal(exits, { false, true })
+        expect.equal(game.playerData.canMoveValue(USER_ID), true, "the retry landed one second later")
+        expect.equal(answers, { false, true })
         expect.truthy(game.playerData.apply(USER_ID, game.spend, 5).ok)
     end)
 
@@ -185,12 +185,12 @@ return function(spec: SpecTypes.Spec)
         -- No thread of this server runs: only the clock moves.
         world.freeze("job-a")
         world.advance(24)
-        expect.equal(game.playerData.exitsOpen(USER_ID), true)
+        expect.equal(game.playerData.canMoveValue(USER_ID), true)
         world.advance(2)
-        expect.equal(game.playerData.exitsOpen(USER_ID), false, "5 s before the 30 s of the lease")
+        expect.equal(game.playerData.canMoveValue(USER_ID), false, "5 s before the 30 s of the lease")
     end)
 
-    spec.test("an outage freezes value and kicks nobody; the first save after it reopens", function(expect)
+    spec.test("an outage stops value moving and kicks nobody; the first save after it lets it move", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
         game.playerData.loadAsync(USER_ID)
@@ -200,12 +200,12 @@ return function(spec: SpecTypes.Spec)
         end)
         world.setOutage(true)
         world.advance(300)
-        expect.equal(game.playerData.exitsOpen(USER_ID), false)
+        expect.equal(game.playerData.canMoveValue(USER_ID), false)
         expect.truthy(game.playerData.apply(USER_ID, game.earn, 9).ok, "the player keeps playing")
         expect.equal(lost, 0)
         world.setOutage(false)
         world.advance(11)
-        expect.equal(game.playerData.exitsOpen(USER_ID), true)
+        expect.equal(game.playerData.canMoveValue(USER_ID), true)
         local record = asTable(world.stored(STORE, KEY))
         expect.equal(if record then record.data else nil, { coins = { balance = 9 } })
     end)
@@ -227,7 +227,7 @@ return function(spec: SpecTypes.Spec)
             end
         end)
         expect.equal(outcome.value, nil, "the first try raised")
-        expect.equal(game.playerData.exitsOpen(USER_ID), false, "exits are closed while releasing")
+        expect.equal(game.playerData.canMoveValue(USER_ID), false, "value cannot move while releasing")
         world.advance(2)
         expect.equal(outcome.value, "Saved")
         expect.equal(released, { "Saved" })

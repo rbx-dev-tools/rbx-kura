@@ -38,7 +38,7 @@ return function(spec: SpecTypes.Spec)
             local started = startInstance("test", nil)
             local playerData = started.playerData
             local slice = playerData.slice({ key = "stats", default = { value = 0 } })
-            local operation = playerData.operation({ name = `Stats.{name}`, slice = slice, run = run })
+            local operation = slice.operation({ name = `Stats.{name}`, run = run })
             playerData.loadAsync(USER)
             local message = expect.fails(function()
                 playerData.apply(USER, operation, nil)
@@ -55,7 +55,7 @@ return function(spec: SpecTypes.Spec)
         local slice = playerData.slice({ key = "stats", default = { value = 0 } })
         playerData.loadAsync(USER)
         local message = expect.fails(function()
-            playerData.update(USER, slice, function(_: { value: number }): { value: number }?
+            slice.update(USER, function(_: { value: number }): { value: number }?
                 return { value = math.random() }
             end)
         end)
@@ -66,9 +66,8 @@ return function(spec: SpecTypes.Spec)
         local started = startInstance("test", nil)
         local playerData = started.playerData
         local slice = playerData.slice({ key = "stats", default = { value = 0 } })
-        local roll = playerData.operation({
+        local roll = slice.operation({
             name = "Stats.roll",
-            slice = slice,
             run = function(data: Stats, _: nil): (Stats?, number)
                 return data, math.random()
             end,
@@ -87,9 +86,8 @@ return function(spec: SpecTypes.Spec)
             local playerData = started.playerData
             local slice = playerData.slice({ key = "stats", default = { value = 0 } })
             local calls = 0
-            local count = playerData.operation({
+            local count = slice.operation({
                 name = "Stats.count",
-                slice = slice,
                 run = function(_: Stats, _: nil): (Stats?, nil)
                     calls += 1
                     return { value = calls }, nil
@@ -109,9 +107,8 @@ return function(spec: SpecTypes.Spec)
             local started = startInstance("test", options)
             local playerData = started.playerData
             local slice = playerData.slice({ key = "stats", default = { value = 0 } })
-            local add = playerData.operation({
+            local add = slice.operation({
                 name = "Stats.add",
-                slice = slice,
                 run = function(data: Stats, amount: number): (Stats?, number)
                     return { value = data.value + amount }, data.value + amount
                 end,

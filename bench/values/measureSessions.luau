@@ -25,14 +25,22 @@ local function runOnce(profile: ValuesTypes.Profile, players: number, updates: n
     for player = 1, players do
         local id: PlayerDataTypes.Id = FIRST_USER_ID + player
         assert(playerData.loadAsync(id).ok, "a load failed")
-        playerData.update(id, slice, function()
-            return table.clone(asTable(profile.value) or {})
+        slice.update(id, function(): { [string]: unknown }?
+            -- The handle knows the type of the slice: the profile is copied field by field into it.
+            local copy: { [string]: unknown } = {}
+            local fields: { [unknown]: unknown } = asTable(profile.value) or {}
+            for key, value in fields do
+                if type(key) == "string" then
+                    copy[key] = value
+                end
+            end
+            return copy
         end)
         for edit = 1, updates do
             local current = playerData.read(id, slice)
             assert(current ~= nil, "no value")
             local items = asTable(current.items)
-            playerData.update(id, slice, function(old: { [string]: unknown }): { [string]: unknown }?
+            slice.update(id, function(old: { [string]: unknown }): { [string]: unknown }?
                 local new: { [string]: unknown } = table.clone(old)
                 if items ~= nil and #items > 0 then
                     local list = table.clone(items)

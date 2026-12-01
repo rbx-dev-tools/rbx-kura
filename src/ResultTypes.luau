@@ -13,9 +13,9 @@ export type Reason =
     | "Releasing" -- the record is being released
     | "Closing" -- the server is shutting down
     | "Refused" -- the edit or the operation returned nil; `detail` is its result
-    | "Frozen" -- value may not leave: the lease is not confirmed (A9)
+    | "NotConfirmed" -- value may not leave: the lease is not confirmed (A9)
     | "Busy" -- a transaction reserves the slice
-    | "Closed" -- a switch or a plug-in closes the exits or the channel
+    | "Closed" -- a switch or a plug-in blocks moves of value or the channel
     | "Limited" -- a rate limit (E6)
     | "Invalid" -- the value is not one the slice or the store accepts
     | "TooLarge" -- the value passes its size limit (E7)
@@ -78,7 +78,7 @@ export type Pending<R> = {
 --   "NotLoaded"     no session is held for the id
 --   "Closing"       the server is shutting down
 --   "Releasing"     a release or another teleport of the session is under way
---   "SaveFailed"    the write cannot have landed: the session goes on, and its exits reopen
+--   "SaveFailed"    the write cannot have landed: the session goes on, and value can move again
 --                   after its next confirmed save
 --   "SaveUnknown"   the write may have landed: the profile stays read-only until the next write
 --                   tells, then the session goes on, or the record is loaded again here

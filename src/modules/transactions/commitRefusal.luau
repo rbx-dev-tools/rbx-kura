@@ -15,8 +15,8 @@ local function commitRefusal(state: TransactionTypes.State, run: TransactionType
     for _, hold in run.holds do
         if not isServing(state, hold.session) then
             return "NotLoaded"
-        elseif not host.exitsOpen(hold.session) then
-            return "Frozen"
+        elseif not host.canMoveValue(hold.session) then
+            return "NotConfirmed"
         end
         local closed = host.allow(hold.session, state.limits.channel)
         if closed ~= nil then

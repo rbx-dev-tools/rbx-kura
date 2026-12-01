@@ -1,5 +1,5 @@
 -- `releaseRequest`: a second server asks for a record the first holds. The holder must report
--- the request at its next renewal, close its exits, save and release ("Requested"); the taker
+-- the request at its next renewal, stop value moving, save and release ("Requested"); the taker
 -- must then acquire within a renewal period, a poll and some slack, with everything the holder
 -- had in memory, including what it changed after its last save.
 local CoreRunFormat = require("../CoreRunFormat")
@@ -33,20 +33,20 @@ local function checkReleaseRequest(events: { CoreRunTypes.Event }, findings: Cor
             findings.fail(`the holder released for "{textOf(released.fields, "value")}", not because it was asked`)
         end
         local closedBefore = false
-        for _, change in pickEvents(events, SCENARIO, "A", "signal.exitsChanged", nil) do
+        for _, change in pickEvents(events, SCENARIO, "A", "signal.canMoveValueChanged", nil) do
             if change.fields.value == "closed" and change.n < released.n then
                 closedBefore = true
-                findings.measure("exitsClosedToReleasedSeconds", released.t - change.t)
+                findings.measure("movesClosedToReleasedSeconds", released.t - change.t)
             end
         end
         if not closedBefore then
-            findings.fail("the holder released without closing its exits first")
+            findings.fail("the holder released before value stopped moving")
         end
     elseif complete then
         findings.fail("the holder never said it released")
     end
-    if holderEnd ~= nil and holderEnd.fields.released == true and holderEnd.fields.exitsOpen == true then
-        findings.fail("the exits of the holder were open after it released")
+    if holderEnd ~= nil and holderEnd.fields.released == true and holderEnd.fields.canMoveValue == true then
+        findings.fail("value could move on the holder after it released")
     end
 
     if loaded == nil then

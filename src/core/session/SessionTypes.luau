@@ -12,9 +12,9 @@ local SliceTypes = require("../slices/SliceTypes")
 export type Id = PlayerDataTypes.Id
 export type SaveOutcome = PlayerDataTypes.SaveOutcome
 
--- "Held" has two faces, open and frozen, and the difference is not a state: it is what
--- `exitsOpen` computes from the clocks at every call. A teleport (design 23.1) has two states of
--- its own, both read-only with the exits closed, as "Releasing" is: "Teleporting" while its one
+-- "Held" has two faces, value can move or cannot, and the difference is not a state: it is
+-- what `canMoveValue` computes from the clocks at every call. A teleport (design 23.1) has two states of
+-- its own, both read-only with value unable to move, as "Releasing" is: "Teleporting" while its one
 -- write that saves and releases is asked for or in flight, and "Resolving" once that write
 -- answered `Unknown`, until a later write tells whether the release landed.
 export type State =
@@ -107,9 +107,9 @@ export type Session = {
     uncollected: { string },
     -- A newer load of the same record, or its caller, gave this load up.
     superseded: boolean,
-    -- What the session answered last to `exitsOpen`, as announced, and the timer of its change.
-    exitsAnnounced: boolean,
-    cancelExitsTimer: (() -> ())?,
+    -- What the session answered last to `canMoveValue`, as announced, and the timer of its change.
+    canMoveValueAnnounced: boolean,
+    cancelMoveTimer: (() -> ())?,
     -- The timer of the next periodic save or retry.
     cancelSaveTimer: (() -> ())?,
     -- Opens when the session ends, with how: "lost", "Saved", "Requested", "NotOwned",
@@ -175,7 +175,7 @@ export type Context = {
     endListeners: { (session: PlayerDataTypes.Session) -> () },
     -- Counts the loads of this server, for the session ids.
     loads: number,
-    -- Set by the shutdown and never cleared: loads and value exits are refused (E4).
+    -- Set by the shutdown and never cleared: loads and moves of value are refused (E4).
     closing: boolean,
     closeStart: LibraryTypes.Stamp?,
     -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).

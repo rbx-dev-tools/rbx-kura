@@ -2,7 +2,7 @@
 -- bench starts; none is final before version 1.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 
--- The reason a value exit is refused with while a switch closes it (design 9.1).
+-- The reason a move of value is refused with while a switch closes it (design 9.1).
 local CLOSED_REASON: PlayerDataTypes.Reason = "Closed"
 
 return table.freeze({

@@ -61,7 +61,7 @@ local function createTransactions(
         changeBlocked = function(session: PlayerDataTypes.Session, slice: string): PlayerDataTypes.Reason?
             -- The slices a transaction touches are reserved until its steps are in memory or it
             -- is aborted (`reserves`): nothing else changes them meanwhile. Value cannot leave a
-            -- slice nothing may change, so the module needs no `exitBlocked`. The record as a
+            -- slice nothing may change, so the module needs no `moveBlocked`. The record as a
             -- whole stays open: its other slices keep working.
             return if reserves(state.holds[session.sessionId], slice) then "Busy" else nil
         end,

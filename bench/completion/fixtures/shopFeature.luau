@@ -1,0 +1,141 @@
+-- A game feature written the way a developer writes it against the public API, with no annotation
+-- on anything the library hands out (requirement A16). `lune run completion` asks luau-lsp, under
+-- both type solvers, what a developer sees at each mark: a block comment holding `@` and a name
+-- asks for completion there, with the word after it not typed yet; one holding `@name=text` makes
+-- a version of its line that must or must not be a type error. The expectations are in
+-- `completionCases.luau`. Analysed, never run; stylua leaves this folder alone, since it would
+-- move the marks.
+local PlayerData = require("../../../src")
+
+export type Coins = { balance: number, history: { number } }
+type Item = { kind: string, level: number }
+
+local NO_COINS: Coins = { balance = 0, history = {} }
+
+return function(services: PlayerData.Services, userId: number)
+    local playerData = PlayerData.createPlayerData(services, {
+        game = "mygame",
+        dataVersion = 1,
+        --[[@config.options]]strictUpdates = true,
+    })
+    local _signals = playerData.--[[@playerData]]signals
+
+    -- A slice: a key and a default. Its total is declared on its handle.
+    local coinsSlice = playerData.slice({
+        key = "coins",
+        default = NO_COINS,
+        --[[@slice.options]]maxBytes = 4000,
+    })
+    coinsSlice.total("coins", function(data)
+        return data.--[[@total.data]]balance
+    end)
+    local _key = coinsSlice.--[[@slice.handle]]key
+
+    -- A slice typed by its default alone, and its unique items.
+    local inventorySlice = playerData.slice({ key = "inventory", default = { items = {} :: { [string]: Item } } })
+    inventorySlice.uniques(function(data)
+        local held: { [string]: boolean } = {}
+        for id in data.--[[@uniques.data]]items do
+            held[id] = true
+        end
+        return held
+    end)
+
+    -- Operations: only the arguments are annotated, since nothing else says what they are.
+    local earn = coinsSlice.operation({
+        name = "Coins.earn",
+        --[[@operation.options]]category = "Gameplay",
+        run = function(data, amount: number)
+            local history = table.clone(data.--[[@earn.data]]history)
+            table.insert(history, amount)
+            return { balance = data.balance + amount, history = history }, data.balance + amount
+        end,
+    })
+    -- An operation that can refuse also states its results: LuauSolverV2 types the results of a
+    -- function from its first `return`, and `nil` there is not a `Coins` (design 9.4).
+    local spend = coinsSlice.operation({
+        name = "Coins.spend",
+        category = "Shop",
+        run = function(data, amount: number)--[[@spend.bare=]]: (Coins?, number)
+            local _first = data.history--[[@history]][1]
+            local _typo = data.--[[@typo.data=balanse]]balance
+            if data.--[[@spend.data]]balance < amount then
+                return nil, data.balance
+            end
+            return { balance = data.balance - amount, history = data.history }, data.balance - amount
+        end,
+    })
+    local addItem = inventorySlice.operation({
+        name = "Inventory.add",
+        run = function(data, args: { id: string, kind: string })
+            local items = table.clone(data.--[[@addItem.data]]items)
+            local item: Item = { kind = args.kind, level = 1 }
+            items[args.id] = item
+            return { items = items }, item
+        end,
+    })
+
+    -- A slice stored through a codec built from its default.
+    local DEFAULT_HOME = { spawn = { x = 0, y = 0, z = 0 }, lamps = 0 }
+    local homeSlice = playerData.slice({
+        key = "home",
+        default = DEFAULT_HOME,
+        codec = PlayerData.codecs.record(DEFAULT_HOME, {}),
+    })
+
+    -- Using them.
+    local coins = playerData.read(userId, coinsSlice)
+    if coins ~= nil then
+        local _balance = coins.--[[@read]]balance
+        local _wrong = coins.--[[@typo.read=balanse]]balance
+    end
+    local home = playerData.read(userId, homeSlice)
+    if home ~= nil then
+        local _spawn = home.--[[@home.read]]spawn
+    end
+    local paid = playerData.apply(userId, spend, 10)
+    local _ok = paid.--[[@result]]ok
+    if paid.ok then
+        local _left = paid.--[[@result.ok]]value
+    else
+        local _why = paid.--[[@result.refused]]reason
+        local _notConfirmed = paid.reason == --[[@reason.typo="NotConfirmd"]]"NotConfirmed"
+        local _known: PlayerData.Reason = --[[@reason.unknown="NotConfirmd"]]paid.reason
+    end
+    local added = playerData.apply(userId, addItem, { id = "sword-00f3", kind = "sword" })
+    if added.ok then
+        local _kind = added.value.--[[@result.value]]kind
+    end
+    local _earned = playerData.apply(userId, earn, --[[@wrong.args="ten")]]10)
+    local raised = coinsSlice.update(userId, function(data)
+        return { balance = data.--[[@update.data]]balance + 1, history = data.history }
+    end)
+    if raised.ok then
+        local _history = raised.value.--[[@update.value]]history
+    end
+    -- A teleport through the library: the refusal is a reason of the same union.
+    local sent = playerData.teleportAsync(userId, function() end)
+    if not sent.ok then
+        local _stopped = sent.--[[@teleport.refused]]reason
+    end
+    local _teleport = playerData.teleportAsync(userId, --[[@teleport.wrong="place")]]function() end)
+
+    -- The receipts module, from the same entry: the grant of a product is an operation.
+    local receipts = PlayerData.createReceipts(playerData)
+    receipts.handle(1234567890, earn, function(receipt)
+        return receipt.--[[@receipt.info]]CurrencySpent or 10
+    end)
+    receipts.handle(1234567891, earn, function(_)
+        return --[[@receipt.wrong="ten"]]10
+    end)
+    local _process = receipts.--[[@receipts]]process
+
+    local stopListening = coinsSlice.changed(function(_, new, old, operation)
+        local _moved = new.--[[@changed.new]]balance - old.balance
+        local _by = operation
+    end)
+    local stopCollecting = coinsSlice.beforeSave(function(_, data)
+        return { balance = data.--[[@beforeSave.data]]balance, history = {} }
+    end)
+    return stopListening, stopCollecting
+end

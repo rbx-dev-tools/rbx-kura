@@ -69,9 +69,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("in copy mode an operation changes its copy in place, and sharing is kept", function(expect)
         local playerData = start("live")
         local slice = playerData.slice({ key = "bag", default = bag() })
-        local drop = playerData.operation({
+        local drop = slice.operation({
             name = "Bag.dropFirst",
-            slice = slice,
             run = function(data: Bag, _: nil): (Bag?, nil)
                 table.remove(data.items, 1)
                 return data, nil
@@ -93,17 +92,15 @@ return function(spec: SpecTypes.Spec)
     spec.test("in clone mode a forgotten clone raises and changes nothing", function(expect)
         local playerData = start("live")
         local slice = playerData.slice({ key = "bag", default = bag(), writes = "clone" })
-        local forgot = playerData.operation({
+        local forgot = slice.operation({
             name = "Bag.forgot",
-            slice = slice,
             run = function(data: Bag, _: nil): (Bag?, nil)
                 data.items[1].count += 1
                 return data, nil
             end,
         })
-        local cloned = playerData.operation({
+        local cloned = slice.operation({
             name = "Bag.cloned",
-            slice = slice,
             run = function(data: Bag, _: nil): (Bag?, nil)
                 local items = table.clone(data.items)
                 items[1] = { id = items[1].id, count = items[1].count + 1 }
@@ -127,9 +124,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("an operation's writing mode overrides its slice's", function(expect)
         local playerData = start("live")
         local slice = playerData.slice({ key = "bag", default = bag(), writes = "clone" })
-        local inPlace = playerData.operation({
+        local inPlace = slice.operation({
             name = "Bag.inPlace",
-            slice = slice,
             writes = "copy",
             run = function(data: Bag, _: nil): (Bag?, nil)
                 data.items[1].count += 1
@@ -148,18 +144,16 @@ return function(spec: SpecTypes.Spec)
             local where: ControlTypes.Environment = if environment == "studio" then "studio" else "live"
             local playerData, world, time = start(where)
             local slice = playerData.slice({ key = "bag", default = bag() })
-            local slow = playerData.operation({
+            local slow = slice.operation({
                 name = "Bag.slow",
-                slice = slice,
                 run = function(data: Bag, _: nil): (Bag?, nil)
                     time.now += 0.002
                     data.items[1].count += 1
                     return data, nil
                 end,
             })
-            local quick = playerData.operation({
+            local quick = slice.operation({
                 name = "Bag.quick",
-                slice = slice,
                 run = function(data: Bag, _: nil): (Bag?, nil)
                     time.now += 0.0002
                     data.items[2].count += 1
@@ -189,20 +183,19 @@ return function(spec: SpecTypes.Spec)
     spec.test("an update or an operation that returns its argument fires nothing", function(expect)
         local playerData, world = start("test")
         local slice = playerData.slice({ key = "bag", default = bag(), writes = "clone" })
-        local same = playerData.operation({
+        local same = slice.operation({
             name = "Bag.same",
-            slice = slice,
             run = function(data: Bag, _: nil): (Bag?, string)
                 return data, "nothing to do"
             end,
         })
         local heard = 0
-        playerData.changed(slice, function()
+        slice.changed(function()
             heard += 1
         end)
         playerData.loadAsync(USER)
         local before = playerData.read(USER, slice)
-        local updated = playerData.update(USER, slice, function(data: Bag): Bag?
+        local updated = slice.update(USER, function(data: Bag): Bag?
             return data
         end)
         expect.truthy(updated.ok)
@@ -217,12 +210,12 @@ return function(spec: SpecTypes.Spec)
         local playerData = start("test")
         local slice = playerData.slice({ key = "bag", default = bag() })
         local heard = 0
-        playerData.changed(slice, function()
+        slice.changed(function()
             heard += 1
         end)
         playerData.loadAsync(USER)
         local before = playerData.read(USER, slice)
-        local updated = playerData.update(USER, slice, function(data: Bag): Bag?
+        local updated = slice.update(USER, function(data: Bag): Bag?
             data.items[1].count += 1
             data.items[1].count -= 1
             return data

@@ -31,26 +31,19 @@ local function createCoinsGame(
         freshReadBeforeWrite = freshReadBeforeWrite,
     })
     local empty: Coins = { balance = 0 }
-    local coins = playerData.slice({
-        key = "coins",
-        default = empty,
-        totals = {
-            coins = function(data: Coins): number
-                return data.balance
-            end,
-        },
-    })
-    local earn = playerData.operation({
+    local coins = playerData.slice({ key = "coins", default = empty })
+    coins.total("coins", function(data)
+        return data.balance
+    end)
+    local earn = coins.operation({
         name = "Coins.earn",
-        slice = coins,
-        run = function(data: Coins, amount: number): (Coins?, number)
+        run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,
     })
-    local spend = playerData.operation({
+    local spend = coins.operation({
         name = "Coins.spend",
-        slice = coins,
-        run = function(data: Coins, amount: number): (Coins?, number)
+        run = function(data, amount: number): (Coins?, number)
             if data.balance < amount then
                 return nil, data.balance
             end

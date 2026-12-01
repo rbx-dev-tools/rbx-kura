@@ -1,13 +1,39 @@
--- rbx-playerdata: the public table, re-exports only. A game builds one instance with
--- `createPlayerData(services, config)` and declares its slices and operations on it.
--- What its specs use is the entry `testing/` (`init.luau` there), which this file does not load.
+-- rbx-playerdata: the one entry a game requires, re-exports only. A game builds one instance with
+-- `createPlayerData(services, config)`, declares its slices and operations on it, and turns on the
+-- modules it needs with their `create<Module>` function, each given that instance:
+--
+--   local PlayerData = require(ServerStorage.PlayerData)
+--   local playerData = PlayerData.createPlayerData(PlayerData.createRobloxServices({ ... }), { ... })
+--   local receipts = PlayerData.createReceipts(playerData)
+--
+-- A module a game never creates costs nothing: it registers no plug-in and its zone never appears
+-- in a record. What a game's specs use (the memory world with failure injection, the check of
+-- the declarations) is the entry `testing/` (`init.luau` there), which this file does not load.
+local AuditTypes = require("@self/modules/audit/AuditTypes")
+local DropTypes = require("@self/modules/drops/DropTypes")
+local InboxTypes = require("@self/modules/inbox/InboxTypes")
 local NamingTypes = require("@self/core/naming/NamingTypes")
 local PlayerDataTypes = require("@self/PlayerDataTypes")
+local PlayerTextTypes = require("@self/modules/playerText/PlayerTextTypes")
+local ReceiptTypes = require("@self/modules/receipts/ReceiptTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
+local SwitchTypes = require("@self/modules/switches/SwitchTypes")
+local TransactionTypes = require("@self/modules/transactions/TransactionTypes")
 local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
+local codecs = require("@self/modules/codecs/codecs")
+local createAnalyticsSink = require("@self/modules/audit/createAnalyticsSink")
+local createAudit = require("@self/modules/audit/createAudit")
+local createDrops = require("@self/modules/drops/createDrops")
+local createInbox = require("@self/modules/inbox/createInbox")
 local createPlayerData = require("@self/core/store/createPlayerData")
+local createPlayerText = require("@self/modules/playerText/createPlayerText")
+local createReceipts = require("@self/modules/receipts/createReceipts")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
+local createRobloxTextFilter = require("@self/modules/playerText/createRobloxTextFilter")
+local createSwitches = require("@self/modules/switches/createSwitches")
+local createTransactions = require("@self/modules/transactions/createTransactions")
+local exhaustiveMatch = require("@self/libraries/exhaustiveMatch")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 
@@ -33,6 +59,7 @@ export type Applied = PlayerDataTypes.Applied
 export type Request = PlayerDataTypes.Request
 export type AllowHook = PlayerDataTypes.AllowHook
 export type Pending<R> = PlayerDataTypes.Pending<R>
+export type PendingStatus = PlayerDataTypes.PendingStatus
 -- What a module is built on (design 11.1).
 export type Plugin = PlayerDataTypes.Plugin
 export type Host = PlayerDataTypes.Host
@@ -40,8 +67,23 @@ export type SaveContext = PlayerDataTypes.SaveContext
 export type Moved = PlayerDataTypes.Moved
 export type Services = ServiceTypes.Services
 export type Name = NamingTypes.Name
+-- The modules: what each `create<Module>` returns, and what the game hands to it or gets from it.
+export type Receipts = ReceiptTypes.Receipts
+export type ReceiptInfo = ReceiptTypes.ReceiptInfo
+export type ReceiptAnswer = ReceiptTypes.Answer
+export type Inbox = InboxTypes.Inbox
+export type Transfer = InboxTypes.Transfer
+export type Delivery = InboxTypes.Delivery
+export type Transactions = TransactionTypes.Transactions
+export type Switches = SwitchTypes.Switches
+export type Drops = DropTypes.Drops
+export type PlayerText = PlayerTextTypes.PlayerText
+export type TextEntry = PlayerTextTypes.Entry
+export type Audit = AuditTypes.Audit
+export type AuditSink = AuditTypes.Sink
 
 return {
+    -- The core.
     createPlayerData = createPlayerData,
     createRobloxServices = createRobloxServices,
     bindPlayers = bindPlayers,
@@ -49,4 +91,24 @@ return {
     parseName = parseName,
     -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
     perItem = perItem,
+    -- Ends a match on `result.reason`: a reason the match forgot is an error of the analysis (A13).
+    exhaustiveMatch = exhaustiveMatch,
+    -- Developer products: the purchase id and the grant in one write (T5).
+    createReceipts = createReceipts,
+    -- Gifts and every other transfer from one record to another, through the inbox (T3).
+    createInbox = createInbox,
+    -- Trades between records this server holds, all or nothing (T2).
+    createTransactions = createTransactions,
+    -- Features a game turns off live (X1).
+    createSwitches = createSwitches,
+    -- Items dropped on the ground and picked up by someone else (T1); built on the inbox.
+    createDrops = createDrops,
+    -- Text a player wrote, stored raw and filtered at display (E11).
+    createPlayerText = createPlayerText,
+    createRobloxTextFilter = createRobloxTextFilter,
+    -- One event per operation applied, handed to a sink in batches (I2, I5).
+    createAudit = createAudit,
+    createAnalyticsSink = createAnalyticsSink,
+    -- Codecs of Roblox datatypes and their combinators, for the `codec` of a slice (S4).
+    codecs = codecs,
 }

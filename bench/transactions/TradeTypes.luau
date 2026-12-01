@@ -17,11 +17,11 @@ export type Library = "ours" | "naive"
 export type Pending = PlayerDataTypes.Pending<nil>
 
 -- What a spec changes about one server: a plug-in beside the module that closes a channel
--- (`allow`) or the value exits (`exitBlocked`) as the switches do, the members of the host the
+-- (`allow`) or the moves of value (`moveBlocked`) as the switches do, the members of the host the
 -- module is given (`host` replaces them in place), and the limits of the module.
 export type NodeOptions = {
     allow: ((session: PlayerDataTypes.Session, channel: string) -> PlayerDataTypes.Reason?)?,
-    exitBlocked: ((session: PlayerDataTypes.Session, slice: string?) -> PlayerDataTypes.Reason?)?,
+    moveBlocked: ((session: PlayerDataTypes.Session, slice: string?) -> PlayerDataTypes.Reason?)?,
     host: ((host: PlayerDataTypes.Host) -> ())?,
     maxParticipants: number?,
     abortSeconds: number?,

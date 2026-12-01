@@ -33,8 +33,8 @@ local function checkErroredSave(events: { CoreRunTypes.Event }, findings: CoreRu
     elseif errored.fields.outcome ~= "Unknown" then
         findings.fail(`the save that landed and raised answered {textOf(errored.fields, "outcome")}, not Unknown`)
     end
-    if errored.fields.exitsOpen == true then
-        findings.fail("the exits were open right after a save of unknown outcome")
+    if errored.fields.canMoveValue == true then
+        findings.fail("value could move right after a save of unknown outcome")
     end
 
     local unknown: number? = nil

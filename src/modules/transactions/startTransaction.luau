@@ -1,5 +1,5 @@
 -- Step 0 of a transaction (design 11.4): everything that can be refused with nothing written.
--- Never yields. Every participant must be a record this server holds, with its exits open, with
+-- Never yields. Every participant must be a record this server holds, value free to move, with
 -- no other transaction, and its steps must be accepted on its memory as it is now. The steps are
 -- run as a trial: memory is not changed, the current state stays beside the future one until the
 -- decision. On success the slices the steps touch are reserved, and the coordinator starts in a
@@ -46,8 +46,8 @@ local function startTransaction(
         local stored = readZone(host.zone(session, TransactionFormat.ZONE))
         if closed ~= nil then
             return refuse(closed, record)
-        elseif not host.exitsOpen(session) then
-            return refuse("Frozen", record)
+        elseif not host.canMoveValue(session) then
+            return refuse("NotConfirmed", record)
         elseif state.holds[session.sessionId] ~= nil or stored.pending ~= nil or stored.foreign ~= nil then
             -- One transaction at a time per record.
             return refuse("Busy", record)

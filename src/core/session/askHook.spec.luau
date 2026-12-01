@@ -28,9 +28,9 @@ return function(spec: SpecTypes.Spec)
         local raised: { string } = {}
         local answer = askHook(false, function(message: string)
             table.insert(raised, message)
-        end, 'exitBlocked of the plug-in "p"', brokenRule)
+        end, 'moveBlocked of the plug-in "p"', brokenRule)
         expect.equal(answer, { reason = nil, raised = true })
-        expect.truthy(string.find(raised[1], 'exitBlocked of the plug-in "p" raised: ', 1, true) == 1, raised[1])
+        expect.truthy(string.find(raised[1], 'moveBlocked of the plug-in "p" raised: ', 1, true) == 1, raised[1])
         expect.truthy(string.find(raised[1], "broken rule", 1, true) ~= nil, raised[1])
         expect.truthy(string.find(raised[1], "brokenRule", 1, true) ~= nil, "the stack of the raise")
     end)
@@ -77,9 +77,9 @@ return function(spec: SpecTypes.Spec)
             coroutine.yield()
             return "Limited"
         end
-        local answer = askHook(true, raise, 'exitBlocked of the plug-in "p"', yieldingRule)
+        local answer = askHook(true, raise, 'moveBlocked of the plug-in "p"', yieldingRule)
         expect.equal(answer, { reason = nil, raised = true })
-        expect.truthy(string.find(raised[1], 'exitBlocked of the plug-in "p" yielded: ', 1, true) == 1, raised[1])
+        expect.truthy(string.find(raised[1], 'moveBlocked of the plug-in "p" yielded: ', 1, true) == 1, raised[1])
         local plain = askHook(true, raise, "a hook", function(): PlayerDataTypes.Reason?
             return "Limited"
         end)

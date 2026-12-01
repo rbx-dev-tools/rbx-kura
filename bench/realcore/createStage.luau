@@ -128,8 +128,8 @@ local function createStage(
     signals.saveResolved.connect(function(id: Id, revision: number, outcome: PlayerDataTypes.SaveOutcome)
         hear("saveResolved", id, outcome, revision)
     end)
-    signals.exitsChanged.connect(function(id: Id, open: boolean)
-        hear("exitsChanged", id, if open then "open" else "closed", nil)
+    signals.canMoveValueChanged.connect(function(id: Id, open: boolean)
+        hear("canMoveValueChanged", id, if open then "open" else "closed", nil)
     end)
     signals.sessionLost.connect(function(id: Id)
         hear("sessionLost", id, "lost", nil)
@@ -157,7 +157,7 @@ local function createStage(
             seconds = seconds,
             coins = if data then data.coins else nil,
             visits = if data then data.visits else nil,
-            exitsOpen = playerData.exitsOpen(id),
+            canMoveValue = playerData.canMoveValue(id),
         })
         return result.value
     end
@@ -169,7 +169,7 @@ local function createStage(
             record = recordOf(id),
             outcome = outcome,
             seconds = round(clocks.clock() - before),
-            exitsOpen = playerData.exitsOpen(id),
+            canMoveValue = playerData.canMoveValue(id),
         })
         return outcome
     end
@@ -198,7 +198,7 @@ local function createStage(
     end
 
     local function add(id: Id, coins: number, visit: string?): boolean
-        local result = playerData.update(id, progress, function(data: CoreRunTypes.Progress): CoreRunTypes.Progress?
+        local result = progress.update(id, function(data: CoreRunTypes.Progress): CoreRunTypes.Progress?
             local visits = table.clone(data.visits)
             if visit ~= nil then
                 table.insert(visits, visit)

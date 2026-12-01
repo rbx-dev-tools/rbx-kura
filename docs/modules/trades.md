@@ -1,6 +1,6 @@
 # Trades
 
-!!! warning "In progress"
+!!! warning "Still hardening"
     The transactions module is written and proved on the bench, on the core of the library (`src/modules/transactions`, see [the proof](../transactions.md)). It takes its decision store from the game for now: the data store port of the core has no removal yet.
 
 For what must change in several records or not at all: a trade between two players, or between a player and a world record. The promise is T2: **a trade is all or nothing.**
@@ -24,7 +24,7 @@ trade.settled(function(result)
 end)
 ```
 
-`transact` never yields. What can be refused with nothing written is refused at once: a record that is not held (`NotLoaded`), a frozen one (`Frozen`), one already in a trade (`Busy`), a closed switch, an operation that refuses its step.
+`transact` never yields. What can be refused with nothing written is refused at once: a record that is not held (`NotLoaded`), one whose value cannot move (`NotConfirmed`), one already in a trade (`Busy`), a closed switch, an operation that refuses its step.
 
 ## How it keeps the promise
 

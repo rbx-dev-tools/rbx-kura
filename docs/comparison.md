@@ -22,8 +22,8 @@ The library keeps every one of these and takes several ideas from ProfileStore d
 
 | What happens | ProfileStore, 300 s | 60 s | This library, by design |
 |---|---|---|---|
-| A server that lost the record without knowing it keeps serving it (`lostReleaseMessage`) | up to 236 s, in 34 seeds of 40 | up to 11 s, in 6 seeds | Exits close 25 s after the last confirmed save, checked at each call. The stale-serving window must be zero. |
-| A frozen server resumes and lets value out (`frozenServer`) | value leaked in 24 seeds of 40 | 19 seeds | The lease is computed at the call, from two local clocks: a woken server is frozen before any thread acts. |
+| A server that lost the record without knowing it keeps serving it (`lostReleaseMessage`) | up to 236 s, in 34 seeds of 40 | up to 11 s, in 6 seeds | Value stops moving 25 s after the last confirmed save, checked at each call. The stale-serving window must be zero. |
+| A frozen server resumes and lets value out (`frozenServer`) | value leaked in 24 seeds of 40 | 19 seeds | The lease is computed at the call, from two local clocks: a woken server cannot move value before any thread acts. |
 | A live server that cannot write loses its players (`serverLosesDataStore`) | up to 397 s of progress lost | 239 s | A record is only taken from a holder whose renewal counter stayed still for 35 s on the taker's own clock. A live holder keeps its players, frozen. |
 | Clocks of two servers far apart (`clockSkew`) | a live holder's record taken at once in 9 seeds of 40 | 8 seeds | No date is ever compared between servers. |
 | A crash (`serverCrash`) | up to 270 s of play lost | 62 s | Saves and renewals are one write every 10 s (starting value): a crash loses at most one period. |

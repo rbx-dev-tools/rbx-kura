@@ -1,13 +1,13 @@
--- P2, the freeze of value: a server whose save failed, or whose save has an unknown outcome, no
+-- P2, when value can move: a server whose save failed, or whose save has an unknown outcome, no
 -- longer lets value leave the record until a save succeeds (scenario `failedSaveThenTransfer`).
 --
--- For each session, the last result its library reported for a save tells whether value is
--- frozen: anything but `Saved` freezes it. Every gift, trade, drop or deposit the game let through
+-- For each session, the last result its library reported for a save tells whether value can
+-- move: anything but `Saved` stops it. Every gift, trade, drop or deposit the game let through
 -- meanwhile is a breach. A transaction that ended abandoned moved nothing and is not counted.
 local InvariantFormat = require("./InvariantFormat")
 local InvariantTypes = require("./InvariantTypes")
 
-local checkFrozenValue: InvariantTypes.Check = function(facts, report)
+local checkValueMoves: InvariantTypes.Check = function(facts, report)
     -- The last save result of each live session, by "server/user".
     local last: { [string]: string } = {}
     for _, event in facts.events do
@@ -37,4 +37,4 @@ local checkFrozenValue: InvariantTypes.Check = function(facts, report)
     end
 end
 
-return checkFrozenValue
+return checkValueMoves

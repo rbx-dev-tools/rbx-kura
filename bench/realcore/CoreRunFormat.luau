@@ -79,7 +79,7 @@ return table.freeze({
     -- How long the holder of `releaseRequest` waits to be asked for its record.
     REQUEST_WAIT_SECONDS = 35,
     -- How long the write that confirms a lease is held back in `leaseUnconfirmed`, and how often
-    -- the exits are looked at meanwhile.
+    -- `canMoveValue` is asked meanwhile.
     HOLD_SECONDS = 3,
     SAMPLE_SECONDS = 0.25,
     -- How long the cut-off holder of `crashTakeover` waits for the takers to be done, at most.
@@ -115,7 +115,7 @@ return table.freeze({
     CLOCK_TOLERANCE_MS = 2000,
     -- How long a taker that loads then releases keeps the record first: past the tolerance of two
     -- clocks, with a margin. The overlap of two owners can never be longer than the taker's own
-    -- span, so a taker that released at once would hide a holder that closed its exits late.
+    -- span, so a taker that released at once would hide a holder where value stopped moving late.
     TAKER_HOLD_SECONDS = 3,
     -- Seconds of calls and polls allowed on top of a bound the protocol gives.
     HANDOVER_SLACK_SECONDS = 10,
