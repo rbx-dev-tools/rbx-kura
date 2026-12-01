@@ -32,25 +32,9 @@ A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing
 
 ## Configuration
 
-| Field | Meaning |
-|---|---|
-| `game` | A short prefix chosen by the game, used in store names. |
-| `dataVersion` | The version of the data. Before release, changing it starts every player from empty data (a reset, stated). |
-| `environment` | `"production"`, `"staging"`, `"test"` or `"studio"`; decided from the context when absent. Studio never touches production. |
-| `mode` | `"session"` (the default: an owner, a lease, value protected) or `"unlocked"`, for data with no value such as settings: no owner and no lease; a save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. Value never leaves (`canMoveValue` is false); a total or uniques declared on a slice, the modules that move value and a record of the session mode (`OtherMode`) are refused. |
-| `freezeValues` | Deep-freeze every value handed out. On by default; always on in Studio and tests. A slice may turn it off for itself, in production only. |
-| `writes` | What `run` and `edit` get: `"copy"` (the default), a private deep copy they may change in place and return, whose untouched tables keep their identity; or `"clone"`, the frozen value, cloned along the path that changes. A slice or an operation may set its own. In Studio a copy-mode write over about 1 ms warns once per slice. |
-| `doubleRun` | Run each operation and edit twice on the same input and compare; a difference names the function and the first path. Off by default; always on in Studio and tests, where a difference raises. A slice may set its own. |
-| `replayCheck` | At each save, run again what was applied since the last one, on the value saved then, and report the first write that differs. Off by default; always on in Studio and tests. A slice may set its own. |
-| `detectYields` | Run game code in a coroutine made for the call: a yield refuses the call with `Yielded`. On by default; always on in Studio and tests. |
-| `strictUpdates` | Refuse a plain update that lowers a total, with an error. Off by default; always on in Studio and tests. |
-| `validateEveryWrite` | Check each new value of a slice whole on its stored form, with its depth and the path of what is wrong, instead of on its new tables only: a codec that writes a form a data store refuses is found at the edit that caused it. Off by default; always on in Studio and tests. A slice may set its own. The load and the save validate the stored form whatever this says. |
-| `freshReadBeforeWrite` | Read the key without the cache before every write that may commit. Off by default. |
-| `maxBytes` | The size limit of a slice that sets none. A slice may set its own. |
-| `refuseBuffers` | Refuse a buffer in the stored value of a slice. Off by default. A slice may set its own. |
-| `debug` | Log every step of the protocol at the level `debug` through `report.log`. Off by default; `setDebug` switches it live. |
+`createPlayerData` takes `game` and `dataVersion`, and optionally `environment`, `place`, `testRun` and the options. Every option, with the scopes it can be set at, its default and what Studio does with it, is in [Options](options.md).
 
-An unknown name, in the configuration or in a declaration, raises with the names that are known, so a typo never keeps a default silently. In Studio and under the test world, an option that turns a development check off is ignored, with one warning.
+An unknown name, in the configuration or in a declaration, raises with the names that are known, so a typo never keeps a default silently.
 
 ## The instance
 
@@ -90,50 +74,9 @@ What `slice` returns carries every call that takes a function of the slice's dat
 
 ## Results
 
-Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`. The reasons:
+Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. `Reason` is one closed union of all of them (`PlayerData.Reason`): when each one happens, and what a game does about it, is in [Reasons](reasons.md).
 
-| Reason | When |
-|---|---|
-| `NotLoaded` | No session of this server holds the record. |
-| `Releasing` | The session is being released, or a teleport of it is under way. |
-| `Closing` | The server is shutting down. |
-| `Refused` | The edit or the operation returned `nil`; `detail` is its result. |
-| `NotConfirmed` | Value would move, and this server's ownership is not confirmed ([When value can move](../concepts/moving-value.md)). |
-| `Busy` | A transaction reserves the slice: nothing changes it until the transaction is decided. Try again. |
-| `Closed` | A switch or a plug-in blocks moves of value or the channel. |
-| `Limited` | A rate limit (the `rateLimit` plug-in, or an `allow` hook of the game). |
-| `Invalid` | The new value does not pass the validator of the slice, or is not one a data store accepts. |
-| `TooLarge` | The slice would exceed its `maxBytes`. |
-| `Duplicate` | The `once` id of the operation was applied already. |
-| `SeveralRecords` | `applyAll` was given steps of more than one record. |
-| `Raised` | Game code raised (an operation, an edit); `detail` is the `Failure`: `kind`, `message`, `traceback`. |
-| `Yielded` | Game code yielded where it must not (an operation, an edit, a validator, a codec, a total, a migration); nothing changed, and `detail` names the function by its stack. |
-| `UnknownOperation` | A module was asked to apply a name this build does not declare (`host.apply`, `host.steps`). |
-| `PluginFailed` | The `changeBlocked` of a plug-in raised or yielded: the change is refused, and the error reported. |
-| `NotReserved` | `host.steps` was asked for decided steps on a slice their plug-in does not reserve. |
-| `Cancelled` | The load was given up: its caller cancelled it, or a newer load of the record replaced it. |
-| `Timeout` | The load did not get the record in time. |
-| `Corrupt` | The record, or a slice of it, cannot be read: its stored form is one a data store refuses, it does not decode, or it does not pass its validator. The slice is named; nothing is reset. |
-| `NewerData` | The record lists a migration this build does not know: a newer build wrote it. |
-| `MigrationFailed` | A migration of a slice or of the record raised, or produced a value its validator refuses, or changed a total it did not declare. |
-| `Erased` | The record was erased. |
-| `Unresolved` | A plug-in could not settle what the record held (a transaction whose decision cannot be read); also the answer of a transaction whose outcome is not known yet. |
-| `OtherMode` | The record belongs to an instance of another mode: an `unlocked` instance never takes a record of the session mode. |
-| `Held` | A quiet load found a holder that lives, or a session of this server on the record. |
-| `SaveFailed` | Teleport: the write that saves and releases did not land. The session goes on. |
-| `SaveUnknown` | Teleport: that write may have landed. The profile is read-only until the next write tells. |
-| `NotOwned` | Teleport: another server took the record meanwhile. The session is over. |
-| `SendFailed` | Teleport: saved and released, then `send` raised (`detail` is its error); the record was loaded again here. |
-| `ReloadFailed` | Teleport: the same, and the record could not be loaded again; `sessionLost` announced it. |
-| `SameRecord` | Transfers: the sender and the target are one record. |
-| `NoTarget` | Transfers: the target cannot be named or placed. |
-| `OutboxFull` | Transfers: too many entries wait in the outbox of the sender. |
-| `SessionEnded` | Transfers and drops: the session ended before the entry was durable. |
-| `AlreadyDropped` | Drops: the item is on the ground already. |
-| `NotOnGround` | Drops: the item is no longer on the ground. |
-| `Aborted` | Transactions: the transaction was aborted and nothing changed; `detail` says why. |
-
-`Reason` is one closed union of every reason of the core and the modules (`PlayerDataTypes.Reason`): a match on `result.reason` ends with `exhaustiveMatch`, so a reason added to the library is an error of the game's analysis, not a blank message in production. Match on `result.reason`, never on the table: the old solver narrows a tag only.
+A match on `result.reason` ends with `exhaustiveMatch`, so a reason added to the library is an error of the game's analysis, not a blank message in production. Match on `result.reason`, never on the table: the old solver narrows a tag only.
 
 ## Save outcomes
 
@@ -155,4 +98,4 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 
 ## Testing in Lune
 
-The library ships its simulated services to games, so a game tests its own operations under failures: the entry `testing` above, shown in [Getting started](../getting-started.md#13-test-your-game-in-lune).
+The library ships its simulated services to games, so a game tests its own operations under failures: the entry `testing` above, shown in [Studio and testing](../guides/studio-and-testing.md#test-your-game-in-lune).
