@@ -1,51 +1,28 @@
 -- Declares a slice in the registry of an instance (requirement A2): `key` and `default` are
 -- enough, every other part has a default. Raises on a declaration that cannot work: a key used
--- twice, a default its own validator refuses or a data store would not take, a codec that is
--- neither one codec nor a list of them, a migration step with no `up` or with a label used twice
--- or reserved (design 30.6). Its totals and its uniques are declared afterwards, on
--- its handle (`declareTotal`, `declareUniques`).
+-- twice (also as a retired slice), a default its own validator refuses or a data store would not
+-- take, a codec that is neither one codec nor a list of them, a migration list that fails the
+-- checks of one declaration (`checkSteps`, design 30.6), a slice declared once the declarations
+-- are sealed. Its totals and its uniques are declared afterwards, on its handle (`declareTotal`,
+-- `declareUniques`).
 local LibraryFormat = require("../../libraries/LibraryFormat")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local callGame = require("../../libraries/callGame")
+local checkNewKey = require("./checkNewKey")
 local checkSlice = require("./checkSlice")
+local checkSteps = require("./checkSteps")
 local codecList = require("./codecList")
 local failureVerb = require("../../libraries/failureVerb")
 local inferValidator = require("./inferValidator")
 
 local function declareSlice(registry: SliceTypes.Registry, definition: SliceTypes.Definition): SliceTypes.Entry
     local key = definition.key
-    if type(key) ~= "string" or key == "" then
-        error("a slice needs a key: a string that is not empty", 0)
-    elseif registry.slices[key] ~= nil then
-        error(
-            `the slice "{key}" is declared twice: at {registry.slices[key].site or "?"} and at {definition.site or "?"}`,
-            0
-        )
-    elseif definition.default == nil then
+    checkNewKey(registry, key, definition.site)
+    if definition.default == nil then
         error(`the slice "{key}" needs a default`, 0)
     end
-    local labels: { [string]: boolean } = {}
-    local migrations: { PlayerDataTypes.Migration } = definition.migrations or {}
-    for version, step in migrations do
-        local label = step.label
-        if type(step.up) ~= "function" then
-            error(`slice "{key}" step {version} needs an up function`, 0)
-        elseif label ~= nil and (type(label) ~= "string" or label == "") then
-            error(`slice "{key}" step {version} has a label that is not a string with text in it`, 0)
-        elseif label ~= nil and labels[label] then
-            error(`slice "{key}" step {version} uses the label "{label}", which an earlier step uses`, 0)
-        elseif label == SliceFormat.RETIRED_LABEL then
-            error(
-                `slice "{key}" step {version} uses the label "{label}", kept for the step of a slice that left the game`,
-                0
-            )
-        end
-        if label ~= nil then
-            labels[label] = true
-        end
-    end
+    local migrations = checkSteps(key, definition.migrations)
     local codecs = codecList(key, definition.codec)
     local last = codecs[#codecs]
     local inferred, explain = inferValidator(definition.default)

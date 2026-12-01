@@ -61,4 +61,30 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(string.find(message, "the module inbox (src/modules/inbox)", 1, true) ~= nil, message)
         expect.equal(sites(message), linesOf('key = "inbox"'), message)
     end)
+
+    spec.test("a move that reads an unknown label fails, with the step and its place named", function(expect)
+        local message = expect.fails(function()
+            checkDeclarations(function(playerData)
+                playerData.retiredSlice({ key = "pets" })
+                playerData.slice({
+                    key = "companions",
+                    default = {},
+                    migrations = {
+                        {
+                            reads = { pets = "retird" },
+                            move = function(_: unknown, sources: { [string]: unknown }): unknown
+                                return sources.pets
+                            end,
+                        },
+                    },
+                })
+            end)
+        end)
+        expect.truthy(
+            string.find(message, 'companions step 1 reads pets after "retird", which is not a label of pets', 1, true)
+                ~= nil,
+            message
+        )
+        expect.truthy(string.find(message, "(declared at ", 1, true) ~= nil, message)
+    end)
 end

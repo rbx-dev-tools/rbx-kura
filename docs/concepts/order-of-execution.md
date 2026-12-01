@@ -83,6 +83,8 @@ local home = playerData.slice({ key = "home", default = DEFAULT_HOME, codec = { 
 
 The shape of a slice changes the same way, through its `migrations`: an append-only list of steps whose position is the slice's **migration version** (`meta.versions`). A load runs, on a copy, every step above the stored version, and saves the result at the last one; a new player starts from the default at the last version and runs none.
 
+**Moving data between slices.** A step may be a move: `reads = { inventory = "coinsRenamed" }` and `move(old, sources)` in place of `up`, declared in the slice that receives the data. The load runs the inventory up to its step labelled `"coinsRenamed"`, then the move, then the inventory's next step, which drops what moved, then the rest of both lists: every step of every slice runs in one order computed from the declarations, the same for every record. A slice that left the game is declared with `retiredSlice({ key = "pets" })` and read with the label `"retired"`; the next save removes its data. These checks run at the first load: a source or a label that does not exist, a label on the last step of its slice, or moves that would each have to run before the other, raise in Studio and tests and refuse every load on a live server. Declare every slice before the first load.
+
 #### Making it smaller: a table packed into a buffer
 
 A slice that grows large (a long inventory, a list of quests) can be stored packed instead of as plain JSON. `codecs.compact` turns the slice into one `buffer` with its own compact format: each key written once, small numbers in one byte. Roblox then compresses that buffer with zstd on its own when it is shorter that way. At the next load the buffer is decoded back into the table your game uses: your code never sees the buffer.
@@ -218,7 +220,7 @@ sequenceDiagram
     L->>D: fresh read of the key
     D-->>L: record, or nothing (new player)
     L->>D: UpdateAsync (write 1): take the record
-    Note over L,D: in the transform: versions above the lists refused, then for each slice: decode with its stored codec entry, run the steps above its stored version, fill from the default, validate
+    Note over L,D: in the transform: versions above the lists refused, each slice decoded with its stored codec entry, the steps of every slice above its stored version in one order (moves between slices included), then each slice filled from the default and validated
     D-->>L: record owned by this session
     Note over L: freeze the values, arm the periodic save, modules resolve the load
     L->>G: signals.loaded(id)
@@ -229,7 +231,7 @@ sequenceDiagram
 
 **What happens.** The library reads the key without the cache, then sends write 1. Write 1 only changes the header of the record (the owner and the epoch); the migrated, filled and validated data stays in memory and reaches the key with the first save, so a load can never put a default over existing data. When another server holds the record, write 1 writes a release request instead, and the library polls the key until the record is free, or until the holder stayed still long enough to be taken over ([Changing server](sessions.md#changing-server)). A load gives up after 90 seconds.
 
-The migrations and the validators run inside the transform, and the transform may run more than once for one load: that is why they must be pure. A slice the record never had starts from its `default` (its `studio` value in Studio), already at the last version of its lists. A slice that does not decode, does not validate, or whose migration fails refuses the whole load (`Corrupt`, `MigrationFailed`, `NewerData`, `Erased`, `Yielded`): nothing is reset, and `bindPlayers` sends the player away with your `loadFailed` message.
+The migrations and the validators run inside the transform, and the transform may run more than once for one load: that is why they must be pure. A slice the record never had starts from its `default` (its `studio` value in Studio), already at the last version of its lists. A slice the record never had but that receives a move starts just before that move instead, so it still gets what moves into it.  A slice that does not decode, does not validate, or whose migration fails refuses the whole load (`Corrupt`, `MigrationFailed`, `NewerData`, `Erased`, `Yielded`): nothing is reset, and `bindPlayers` sends the player away with your `loadFailed` message.
 
 Then the values are deep-frozen, the session's periodic save is armed, and each module resolves the load (a gift waiting in the inbox, a trade left undecided). Only after all of that does your game see the session: `read` answers, `loaded` fires, `canMoveValueChanged` says value can move, and your `observe` binders run, in that order.
 
@@ -460,7 +462,7 @@ Every function you give the library, when it runs, and its rule. **No yield** me
 | `default`, `studio` | `slice` | at a load, for a slice the record never had (copied) | a plain value |
 | `validate` | `slice` | at a load, and at every write of the slice (also on a collector's value) | pure, no yield, returns `true` to accept |
 | `codec` (`encode`, `decode`), or each entry of a codec list | `slice` | `decode` of the entry that wrote the stored form at a load, `encode` of the last entry at every write check and every save | pure, no yield |
-| `migrations` of a slice (each step's `up` and `validate`) | `slice` | at a load, the steps above the stored version, inside the transform of write 1, possibly more than once | pure, no yield |
+| `migrations` of a slice (each step's `up` or `move`, its `validate` and `totals`) | `slice`, `retiredSlice` | at a load, the steps above the stored version, inside the transform of write 1, possibly more than once | pure, no yield |
 | `measure` | `slice.total` | before and after every write of the slice | pure, no yield |
 | `list` | `slice.uniques` | before and after every write of the slice | pure, no yield |
 | `run` | `slice.operation` | at each `apply`, `applyAll` step and module transfer; twice in Studio and tests | pure, no yield; returns the new value (or `nil`) and a result |

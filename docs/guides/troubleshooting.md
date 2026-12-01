@@ -64,7 +64,36 @@ end
 
 **No message.** A key the library does not know yet is a new slice: every player starts from its default. The data under the old key is not lost, since slices a build does not declare are kept untouched. Put the key back as it was.
 
-To rename a slice on purpose, the new slice will receive the old one's data through a move, a migration step that reads another slice ([design 30.2](../design.md#302-declaring)). Moves are not built yet in this version: until they are, keep the old key.
+To rename a slice on purpose, retire the old key and give the new slice a move, a first migration step that reads the old one:
+
+<!-- example: troubleshooting/renameSlice -->
+```luau
+return function(playerData: PlayerData.PlayerData)
+    -- The slice was declared with `key = "setting"` before: it is now retired.
+    playerData.retiredSlice({ key = "setting" })
+    -- The first step of the new slice moves the old data in, on every record that holds it.
+    return playerData.slice({
+        key = "settings",
+        default = { music = true },
+        migrations = {
+            {
+                reads = { setting = "retired" },
+                move = function(_, sources)
+                    return sources.setting
+                end,
+            },
+        },
+    })
+end
+```
+
+The save that stores the result removes `setting` from the record and keeps its migration version one above its list, so a server still running the old build refuses the record (`NewerData`) instead of writing it back under the old key. A new player runs no move. A slice that declares [totals](../reference/api.md#the-slice-handle) needs its move to declare `totals` too, so the load can check that no value appears or vanishes.
+
+A move that cannot work is refused before any record is read, at the first load (an error in Studio and in `checkDeclarations`):
+
+```text
+settings step 1 reads "settng", which is not a declared slice
+```
 
 ## 4. An unknown option or field
 

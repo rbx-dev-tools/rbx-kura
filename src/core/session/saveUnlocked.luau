@@ -62,16 +62,19 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
     end
     -- The stored data, with each slice this session changed replaced. Unknown slices stay (S1).
     local data = table.clone(record.data)
-    -- A slice the load removed leaves the key with this write (S6), once it counts as changed.
+    -- The numbers go with the slice they describe: a slice left as stored keeps its own (S1).
+    local versions: { [string]: number } = table.clone(meta.versions or {})
+    local codecs: { [string]: number } = table.clone(meta.codecs or {})
+    -- A retired slice leaves the key with this write, its number one above its list (S6), once
+    -- it counts as changed.
     local removed: { string } = input.removed or {}
     for _, key in removed do
         if input.changed[key] then
             data[key] = nil
+            versions[key] = input.versions[key]
+            codecs[key] = input.codecs[key]
         end
     end
-    -- The numbers go with the slice they describe: a slice left as stored keeps its own (S1).
-    local versions: { [string]: number } = table.clone(meta.versions or {})
-    local codecs: { [string]: number } = table.clone(meta.codecs or {})
     for key, slice in input.slices do
         if input.changed[key] then
             data[key] = slice

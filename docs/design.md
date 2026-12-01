@@ -3557,10 +3557,9 @@ imported twice, none imported over data, no purchase id granted again.
 ## 30. Codec and migration lists
 
 Version 9 of the requirements (S2 to S6, S8, S9), decided by the owner on 2026-12-01: the owner
-reviewed this proposal on 2026-12-01 and accepted it with the answers of 30.11. **Part 1 of 30.10 is
-built** (the record meta, the lists and the load without moves, 30.12); parts 2 and 3 are not. Once
-built, it
-replaces the codec and migration bullets of section 10, section 24.2 (record migrations) and the
+reviewed this proposal on 2026-12-01 and accepted it with the answers of 30.11. **Parts 1 and 2 of 30.10
+are built** (the record meta, the lists and the load, 30.12; moves, their order, the seal and
+retired slices, 30.13); part 3 is not. Once built, it replaces the codec and migration bullets of section 10, section 24.2 (record migrations) and the
 codecs of Roblox datatypes in `modules/codecs`. What the owner decided, in short:
 
 1. The library ships no codec of a Roblox datatype. The ten (`vector2`, `vector3`, `cframe`,
@@ -4227,3 +4226,68 @@ Points section 30 left open, each settled by the smallest choice consistent with
   still runs on the core but moves nothing until part 2. The troubleshooting example
   `renameSlice` and the spec `createSliceHandle` "a total declared after a record migration" are
   removed with record migrations, and come back with moves.
+
+### 30.13 Part 2: what is built, and the choices it made
+
+Built on 2026-12-01 (branch `feat/slice-moves`): the second row group of 30.10. `Migration` gains
+`reads`, `move`, `totals` and `loses`; `checkSteps` makes the checks of one declaration (both or
+neither of `up` and `move`, `reads` without `move`, `totals` or `loses` off a move, a `loses` that
+names no total, a `down` on a move, the labels of part 1); `declareRetired` and
+`playerData.retiredSlice` declare a retired slice; `sealDeclarations` makes the checks of 30.6 that
+need every slice and `orderSteps` the graph of 30.4; `runSteps` walks that order with moves and
+their totals; `prepareLoad` decodes and steps retired slices and lists them in `removed`;
+`playerData.schema()` answers the pairs of 30.5. The troubleshooting example `renameSlice` and the
+spec "a total declared on a slice a move without totals writes" are back in their move form.
+
+Points section 30 left open, each settled by the smallest choice consistent with it:
+
+- **One order for every load.** The seal computes the topological order of the graph of every
+  step of every slice once; a load runs the part of it above its stored versions. A sub-order of
+  one topological order is a topological order of the subgraph, and the steps are pure, so any
+  order the edges allow gives the same result; only which failure is named first could differ.
+  Ties: the retired slices first, in the order they were declared, then the live ones, then by
+  step.
+- **Where the seal runs.** At the top of `loadSession`, before any read (the core has no view
+  yet), and in `prepareLoad`, which seals a registry built by hand (specs, the bench) and refuses
+  with `MigrationFailed` on a failed seal. `checkDeclarations` loads one made-up player on its test
+  instance, which seals. In Studio and the test world (`environment ~= "live"`) the seal raises;
+  live, it calls `report.fail` once, counts `slices.unsealed` and every load answers
+  `MigrationFailed`. A message names the place the receiving slice was declared, `(declared at
+  <site>)`. A slice or a retired slice declared after the seal raises, as a total does.
+- **A retired source is read after its last step** with the label `"retired"`, or after one of its
+  own labels; the label check refuses `"retired"` on a live source. A retired slice may itself hold
+  moves: they run like any other step.
+- **A slice the record does not hold** starts before its first move only when that move has no
+  source the record holds past its label. Otherwise it starts from its default at its last version
+  and runs nothing, instead of refusing the record as a late move: in the unlocked mode a slice
+  never changed is never written, so a record of a build that already had the move holds the
+  source past its label and no data of the receiving slice. A late move with the receiving slice
+  held below the move is refused, as 30.4 says.
+- **A new player** is a record that holds no data of any declared slice, live or retired: every
+  live slice from its default at its last version, no step and no move run. A move that gives nil
+  leaves its slice at its default.
+- **A retired slice stored at its removal number** (one above its list) is taken as not held:
+  its data, if a write ever left some, is not decoded and leaves the key with the next save.
+- **`removed` is every retired slice**, held or not, with its number in `versions` (one above its
+  list) and 0 in `codecs`: every save of the session writes the number, so a record a new player
+  started under this build is refused by an older build that declares the slice, and a value an
+  older build created there is never moved twice. The unlocked mode writes a removal with its
+  first save when the stored number is not yet the removal number (`migrated` lists it).
+- **Totals of a move** are measured before it runs (the sources at their label, the slice before
+  the step), and after: the slice right after the move, each live source after the step following
+  its label, a retired source read after its last step as nil, a source the record did not hold as
+  it stands. A measure that raises, yields or gives no number refuses with `MigrationFailed`
+  (`Yielded`); a total that changes refuses with both numbers, unless it went down and `loses`
+  names it.
+- **A pending transaction that names a renamed slice** (the bench defect of
+  `sliceRenamedDuringRollout`). The seal keeps, for each live slice, the retired slices its moves
+  read (`Seal.renamedFrom`), and `reservationOf` asks a plug-in about the slice and about each of
+  those old names. A transaction an older build prepared on `game` therefore reserves `progress`
+  once the move ran: its committed steps, which the new build declares on `progress`, are applied
+  there (`NotReserved` before), and nothing else changes the slice until they are. The core reads
+  no module zone and the transactions module is unchanged; resolving the transaction before
+  migrating would have needed the operations of the old build.
+- **`schema()`** lists the live slices only: a retired slice is never written, so it has no pair to
+  switch on.
+- **The bench**: `declareCoreSlice` declares `game` retired, with the steps before `renameGame`,
+  and `progress` with the move (counted by the coins and the items) and the steps after it.

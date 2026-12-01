@@ -60,6 +60,35 @@ return function(spec: SpecTypes.Spec)
         end, "uniques declared after the first load")
     end)
 
+    spec.test("a total declared on a slice a move without totals writes is refused at the first load", function(expect)
+        local game = createCoinsGame(createMemoryWorld(), "job-a")
+        local none: Bag = { items = {} }
+        game.playerData.retiredSlice({ key = "oldBag" })
+        local bag = game.playerData.slice({
+            key = "bag",
+            default = none,
+            migrations = {
+                {
+                    label = "renameBag",
+                    reads = { oldBag = "retired" },
+                    move = function(_: unknown, sources: { [string]: unknown }): unknown
+                        return sources.oldBag
+                    end,
+                },
+            },
+        })
+        bag.total("items", function(_)
+            return 0
+        end)
+        local message = expect.fails(function()
+            game.playerData.loadAsync(USER_ID)
+        end, "the move would move value uncounted")
+        expect.truthy(
+            string.find(message, "bag step 1 moves into a slice that declares totals, and declares none", 1, true),
+            message
+        )
+    end)
+
     spec.test("a definition that still holds totals or uniques is refused", function(expect)
         local game = createCoinsGame(createMemoryWorld(), "job-a")
         local none: Bag = { items = {} }

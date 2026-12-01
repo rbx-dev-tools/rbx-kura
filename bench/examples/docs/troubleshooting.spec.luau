@@ -4,6 +4,7 @@ local PlayerData = require("../../../src")
 local SpecTypes = require("../../spec/SpecTypes")
 local Testing = require("../../../src/testing")
 local fs = require("@lune/fs")
+local renameSlice = require("./troubleshooting/renameSlice")
 
 local PAGE = "docs/guides/troubleshooting.md"
 local USER = 1234567890
@@ -46,7 +47,6 @@ return function(spec: SpecTypes.Spec)
             end
         end)
         expectQuoted(expect, quoted(frozen))
-        playerData.slice({ key = "other", default = {} })
         coins.update(USER, function()
             return { balance = 5 }
         end)
@@ -56,6 +56,44 @@ return function(spec: SpecTypes.Spec)
             end)
         end)
         expectQuoted(expect, quoted(lowered))
+    end)
+
+    spec.test("3: a renamed slice keeps its data, and a new player starts from the default", function(expect)
+        local world = Testing.createMemoryWorld()
+        local before = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local setting = before.slice({ key = "setting", default = { music = true } })
+        local session = before.loadAsync(USER)
+        setting.update(USER, function()
+            return { music = false }
+        end)
+        if session.ok then
+            before.releaseAsync(session.value)
+        end
+        local after = PlayerData.createPlayerData(world.server("b"), { game = "docs", dataVersion = 1 })
+        local settings = renameSlice(after)
+        expect.truthy(after.loadAsync(USER).ok)
+        expect.equal(after.read(USER, settings), { music = false })
+        expect.truthy(after.loadAsync(USER + 1).ok)
+        expect.equal(after.read(USER + 1, settings), { music = true })
+        expect.equal(world.failures, {})
+
+        local misspelt = PlayerData.createPlayerData(world.server("c"), { game = "docs", dataVersion = 1 })
+        misspelt.slice({
+            key = "settings",
+            default = { music = true },
+            migrations = {
+                {
+                    reads = { settng = "retired" },
+                    move = function(_, sources)
+                        return sources.settng
+                    end,
+                },
+            },
+        })
+        local refused = expect.fails(function()
+            misspelt.loadAsync(USER + 2)
+        end)
+        expectQuoted(expect, string.match(quoted(refused), "^(.-) %(declared at") or quoted(refused))
     end)
 
     spec.test("2, 8: an operation that waits, and one that is not pure", function(expect)

@@ -24,6 +24,7 @@ local createBudget = require("../budget/createBudget")
 local createHost = require("./createHost")
 local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
+local declareRetired = require("../slices/declareRetired")
 local declareSlice = require("../slices/declareSlice")
 local forcedSaveRefused = require("../session/forcedSaveRefused")
 local loadSession = require("../session/loadSession")
@@ -35,6 +36,7 @@ local readEnvironment = require("../control/readEnvironment")
 local resolveContext = require("../naming/resolveContext")
 local resolveOptions = require("../control/resolveOptions")
 local restartSessions = require("../session/restartSessions")
+local schemaOf = require("../slices/schemaOf")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
 
@@ -237,6 +239,12 @@ local function createPlayerData(
 
     return {
         slice = slice,
+        retiredSlice = function(definition: PlayerDataTypes.RetiredSliceDefinition)
+            declareRetired(context.slices, definition, callerSite())
+        end,
+        schema = function(): PlayerDataTypes.Schema
+            return schemaOf(context.slices)
+        end,
         read = read,
         apply = apply,
         step = step,

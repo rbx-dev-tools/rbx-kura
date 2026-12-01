@@ -8,6 +8,7 @@ local asTable = require("../../libraries/asTable")
 local declareSlice = require("./declareSlice")
 local prepareLoad = require("./prepareLoad")
 local runSteps = require("./runSteps")
+local sealDeclarations = require("./sealDeclarations")
 
 local function hasNumber(field: string): (value: unknown) -> boolean
     return function(value: unknown): boolean
@@ -59,6 +60,23 @@ local function registry(broken: boolean, validated: boolean, ran: { string }): S
     return slices
 end
 
+-- Runs the steps of one slice from a stored version, as a load does: the value at the end, how
+-- many steps ran, and why the walk stopped.
+local function walkOne(
+    slices: SliceTypes.Registry,
+    key: string,
+    value: unknown,
+    from: number
+): (unknown, number, string?)
+    sealDeclarations(slices)
+    local seal = slices.seal
+    assert(seal ~= nil, "sealed")
+    local walk: SliceTypes.Walk =
+        { values = { [key] = value }, positions = { [key] = from }, held = { [key] = true }, ran = {} }
+    local problem = runSteps(slices, seal, walk, true)
+    return walk.values[key], walk.ran[key] or 0, problem
+end
+
 local function recordWith(data: { [string]: unknown }): RecordTypes.Record
     return { format = 2, data = data, meta = { owner = { epoch = 1, renewCount = 0 } }, zones = {} }
 end
@@ -66,7 +84,7 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("a chain whose steps all pass their validators runs to the end", function(expect)
         local ran: { string } = {}
-        local value, count, problem = runSteps(registry(false, true, ran).slices.coins, 12, 0, true)
+        local value, count, problem = walkOne(registry(false, true, ran), "coins", 12, 0)
         expect.equal(problem, nil)
         expect.equal(value, { balance = 12, gems = 0, spent = 0 })
         expect.equal(count, 3)
@@ -74,11 +92,11 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a value stored at a version runs only the steps above it", function(expect)
         local ran: { string } = {}
-        local value, count = runSteps(registry(false, true, ran).slices.coins, { balance = 4 }, 1, true)
+        local value, count = walkOne(registry(false, true, ran), "coins", { balance = 4 }, 1)
         expect.equal(ran, { "add-gems", "add-spent" })
         expect.equal(count, 2)
         expect.equal(value, { balance = 4, gems = 0, spent = 0 })
-        local _, none = runSteps(registry(false, true, ran).slices.coins, { balance = 4, gems = 0, spent = 0 }, 3, true)
+        local _, none = walkOne(registry(false, true, ran), "coins", { balance = 4, gems = 0, spent = 0 }, 3)
         expect.equal(none, 0, "a value at the last version runs nothing")
     end)
 
@@ -97,7 +115,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a step with no validator is checked by the next one that has one", function(expect)
         local ran: { string } = {}
-        local _, count, problem = runSteps(registry(true, false, ran).slices.coins, 12, 0, true)
+        local _, count, problem = walkOne(registry(true, false, ran), "coins", 12, 0)
         expect.equal(ran, { "to-table", "add-gems", "add-spent" })
         expect.equal(count, 3)
         -- The third step copies the text balance and adds `spent`, which its own validator checks:
@@ -135,7 +153,7 @@ return function(spec: SpecTypes.Spec)
                 },
             },
         })
-        local _, _, problem = runSteps(slices.slices.level, 3, 0, true)
+        local _, _, problem = walkOne(slices, "level", 3, 0)
         local detail = problem or ""
         expect.truthy(string.find(detail, 'slice "level" step 3 ("check")', 1, true) ~= nil, detail)
         expect.truthy(string.find(detail, "no validator: step 1, step 2", 1, true) ~= nil, detail)
@@ -157,7 +175,7 @@ return function(spec: SpecTypes.Spec)
                 },
             },
         })
-        local _, _, problem = runSteps(slices.slices.level, 3, 0, true)
+        local _, _, problem = walkOne(slices, "level", 3, 0)
         expect.truthy(string.find(problem or "", "the validator broke", 1, true) ~= nil)
     end)
 end

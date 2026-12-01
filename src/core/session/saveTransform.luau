@@ -68,14 +68,16 @@ local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?
     local seen = saw("Saved", true, stored, record.zones)
     -- The stored data, with each slice this build declares replaced. Unknown slices stay (S1).
     local data = table.clone(record.data)
-    -- A slice the load removed leaves the key with this write (S6).
-    local removed: { string } = input.removed or {}
-    for _, key in removed do
-        data[key] = nil
-    end
     -- Each slice written carries its numbers; a slice this build does not write keeps its own (S1).
     local versions: { [string]: number } = table.clone(meta.versions or {})
     local codecs: { [string]: number } = table.clone(meta.codecs or {})
+    -- A retired slice leaves the key with this write, its number one above its list (S6).
+    local removed: { string } = input.removed or {}
+    for _, key in removed do
+        data[key] = nil
+        versions[key] = input.versions[key]
+        codecs[key] = input.codecs[key]
+    end
     for key, slice in input.slices do
         data[key] = slice
         versions[key] = input.versions[key]

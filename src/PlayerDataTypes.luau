@@ -24,18 +24,31 @@ export type SaveOutcome = ResultTypes.SaveOutcome
 
 -- One step of a slice's migration list (S2, design 30.2). Its position in the list is its version,
 -- and the record keeps the version each slice is at: a step is never edited, removed or reordered.
--- `up` takes the value at the version before and returns the value at this version; pure, and
--- given a copy. `label` is optional and unique in its slice; it names the step in errors (S5).
--- `validate` checks the output of `up` before the next step runs (S5): a step with none is checked
--- by the next one that has one, and the last by the slice's own `validate`. `down` is the way back
--- of the two-step deployment (S3), which the core does not run yet (`rollout = "atOnce"`).
--- `up` is optional because a move between slices (S6, not built yet) will take its place; a step
--- with no `up` is refused at declaration until then.
+-- A step has exactly one of `up` and `move`, checked at declaration. `up` takes the value at the
+-- version before and returns the value at this version; pure, and given a copy. `label` is
+-- optional and unique in its slice; it names the step in errors (S5), and a move of another slice
+-- reads this slice right after it. `validate` checks the output of the step before the next step
+-- runs (S5): a step with none is checked by the next one that has one, and the last by the slice's
+-- own `validate`. `down` is the way back of the two-step deployment (S3), which the core does not
+-- run yet (`rollout = "atOnce"`); a move cannot declare one.
+--
+-- A move (S6) takes data from other slices into this one. `reads` names, for each source slice, a
+-- label of that slice (`"retired"` for a slice declared with `retiredSlice`), and `move` is given
+-- this slice's value before the step (nil when the record did not hold the slice) and a copy of
+-- each source exactly after its labelled step (nil when the record did not hold it). The source's
+-- next step drops what moved. `totals`, on a move only, are measured on the sources and this
+-- slice, by key, before the move and after the steps that drop what moved, and must give the same
+-- numbers; `loses` names a total that may go down. A move into a slice that declares totals must
+-- declare its own.
 export type Migration = {
     label: string?,
     up: ((old: unknown) -> unknown)?,
+    reads: { [string]: string }?,
+    move: ((old: unknown, sources: { [string]: unknown }) -> unknown)?,
     down: ((new: unknown) -> unknown)?,
     validate: ((value: unknown) -> boolean)?,
+    totals: { [string]: (slices: { [string]: unknown }) -> number }?,
+    loses: { [string]: boolean }?,
 }
 
 -- Two pure functions with no Roblox API, so the same file decodes the slice in a Lune tool (S4).
@@ -46,6 +59,21 @@ export type Codec<T> = { encode: (value: T) -> unknown, decode: (stored: unknown
 -- all. The old solver also takes the type of the first entry for an inline list of different
 -- shapes (requirements, section 0): each entry is annotated `AnyCodec` where it is written.
 export type AnyCodec = Codec<any> -- any: a Luau list cannot give each of its entries its own type
+
+-- A slice that left the game (S6, design 30.2): no default and no handle. It keeps its codecs and
+-- its steps, which bring its stored value to where the moves that read it take it, the label
+-- `"retired"`, after its last step. The save that stores their result removes its data and
+-- stores its migration version one above its list, so an older build that still declares the
+-- slice refuses the record (S3).
+export type RetiredSliceDefinition = {
+    key: string,
+    codec: (AnyCodec | { AnyCodec })?,
+    migrations: { Migration }?,
+}
+
+-- The newest pair of versions of each slice of a build, by key (design 30.5): the length of its
+-- codec list and of its migration list. A retired slice has none: it is never written.
+export type Schema = { [string]: { codec: number, version: number } }
 
 export type SliceDefinition<T> = {
     key: string,
@@ -255,6 +283,10 @@ export type PlayerDataSignals = {
 
 export type PlayerData = {
     slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
+    -- Declares a slice that left the game, which moves still read (S6). Before the first load.
+    retiredSlice: (definition: RetiredSliceDefinition) -> (),
+    -- The newest pair of versions of every slice this build declares (design 30.5).
+    schema: () -> Schema,
 
     -- Nil when no session is held. Never yields.
     read: <T>(id: Id, slice: Slice<T>) -> T?,
