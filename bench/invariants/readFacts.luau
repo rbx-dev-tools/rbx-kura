@@ -130,6 +130,7 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
                     stored = stored,
                     dataText = if stored.data then stableEncode(stored.data) else "",
                     holder = if stored.holder then serverOfJob[stored.holder] else nil,
+                    calledAt = event.calledAt or event.t,
                 }
                 if not resting then
                     local list = commits[event.key] or {}

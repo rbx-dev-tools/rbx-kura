@@ -1,9 +1,10 @@
 -- E8: a restart announced ahead of time loses nothing, and closes nothing before it comes. For a
 -- server told of its restart:
 --
---   1. every record it holds at the announcement is written within `RESTART_SAVE_SECONDS`;
+--   1. every record it holds at the announcement is written by a call made within
+--      `RESTART_CALL_SECONDS` of it, which lands within `RESTART_SAVE_SECONDS`;
 --   2. every record it holds `RESTART_SAVE_LEAD_SECONDS` before the announced time is written
---      again within `RESTART_SAVE_SECONDS`, unless a later announcement replaced the first;
+--      again the same way, unless a later announcement replaced the first;
 --   3. a record it held at the announcement, whose player stayed, is still held at that second
 --      save: a restart may come well after the time announced, and a server that released its
 --      records early would leave the players who stayed with nothing saved until then.
@@ -73,11 +74,19 @@ local checkRestart: InvariantTypes.Check = function(facts, report)
         local closing, ended = closingAt[server], facts.endedAt[server]
         return (closing == nil or closing > t) and (ended == nil or ended > t) and facts.restAt >= t
     end
-    -- Whether a write of the server to the record of `user` landed between `from` and `from + window`.
+    -- Whether the server wrote the record of `user` by a call made between `from` and
+    -- `from + RESTART_CALL_SECONDS`, landed by `from + window`. A write called before `from` (a
+    -- periodic save in flight at the announcement) is not a save for the restart.
     local function written(server: string, user: number, from: number): boolean
         local commits: { InvariantTypes.ProfileCommit } = facts.commits[facts.adapter.keyOf(user)] or {}
         for _, commit in commits do
-            if commit.server == server and commit.t >= from and commit.t <= from + window then
+            local called = commit.calledAt
+            if
+                commit.server == server
+                and called >= from
+                and called <= from + InvariantFormat.RESTART_CALL_SECONDS
+                and commit.t <= from + window
+            then
                 return true
             end
         end

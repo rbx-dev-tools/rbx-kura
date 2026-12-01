@@ -26,6 +26,8 @@ export type ProfileCommit = {
     dataText: string,
     -- The server that holds the lock after this write, when the lock lives in the key.
     holder: string?,
+    -- When the call that made the write was made, when the store knows it; else when it landed.
+    calledAt: number,
 }
 
 export type Interval = { from: number, to: number }

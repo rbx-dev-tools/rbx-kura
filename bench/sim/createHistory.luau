@@ -23,6 +23,7 @@ local function createHistory(scheduler: SimTypes.Scheduler): SimTypes.History
                 detail = fields.detail,
                 ghost = fields.ghost,
                 value = fields.value,
+                calledAt = fields.calledAt,
             })
         end,
     }

@@ -81,9 +81,13 @@ return table.freeze({
     -- How long before the time of an announced restart a server saves its records again (E8): the
     -- lead the library states.
     RESTART_SAVE_LEAD_SECONDS = SessionFormat.RESTART_SAVE_LEAD_SECONDS,
-    -- How long a save asked for at the announcement, or as the restart nears, may take to land:
-    -- a save behind one already in flight, each at the slowest latency of the restart scenarios
-    -- (three seconds), and two seconds of margin. Shorter than a renewal period, so the periodic
-    -- saves alone do not pass.
+    -- How long after the announcement, or after the second moment as the restart nears, the call
+    -- of the save may be made: at once, or once a save already in flight is back, at the slowest
+    -- latency of the restart scenarios (three seconds), with half a second of margin. A save
+    -- called later is not that save. A renewal period is 8 to 10 s (`RENEW_PERIOD_SECONDS` with
+    -- `RENEW_JITTER`), so a periodic save is called in this span about 3.5 times in 9 for one
+    -- record, and a library that ignores the announcement fails on any run that holds a few.
+    RESTART_CALL_SECONDS = 3.5,
+    -- How long that save may take to land: the call, then the slowest latency, with margin.
     RESTART_SAVE_SECONDS = 8,
 })

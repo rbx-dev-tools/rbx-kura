@@ -74,7 +74,8 @@ local function createBackend(
         writer: string,
         op: string,
         metadata: { [string]: unknown }?,
-        known: number?
+        known: number?,
+        calledAt: number?
     ): DataStoreTypes.KeyInfo
         -- `known` is the size the data store measured already (`storedSize`), so a write encodes
         -- its value once.
@@ -130,7 +131,7 @@ local function createBackend(
         -- A write that names no user ids or no metadata clears them.
         record.userIds = if userIds then table.clone(userIds) else {}
         record.metadata = if metadata then table.clone(metadata) else {}
-        onCommit({ store = store, key = key, writer = writer, op = op, value = deepCopy(value) })
+        onCommit({ store = store, key = key, writer = writer, op = op, value = deepCopy(value), calledAt = calledAt })
         return infoOf(record)
     end
 

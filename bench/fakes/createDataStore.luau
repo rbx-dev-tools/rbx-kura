@@ -176,6 +176,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         userIds: { number }?,
         options: DataStoreTypes.SetOptions?
     ): string
+        local calledAt = scheduler.now()
         local bytes = checkStorable("SetAsync", key, value)
         checkKey(key)
         -- Serialised at the call: later changes to the caller's table do not reach the service.
@@ -186,7 +187,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         local half = faults.sampleLatency() / 2
         travelOut("SetAsync", key, half)
         local info = atService("SetAsync", key, half, function(): DataStoreTypes.KeyInfo
-            return backend.write(store, key, sent, userIds, server, "SetAsync", metadata, bytes)
+            return backend.write(store, key, sent, userIds, server, "SetAsync", metadata, bytes, calledAt)
         end)
         local writes = backend.writeCount(store, key)
         travelBack("SetAsync", key, half, true)
@@ -199,6 +200,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         key: string,
         transform: DataStoreTypes.Transform
     ): (unknown, DataStoreTypes.KeyInfo?)
+        local calledAt = scheduler.now()
         checkKey(key)
         local half = faults.sampleLatency() / 4
         local entry = recall(key)
@@ -247,7 +249,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
             atTheService, travelled = true, true
             if backend.writeCount(store, key) == writes then
                 local written = atService("UpdateAsync", key, half, function(): DataStoreTypes.KeyInfo
-                    return backend.write(store, key, sent, userIds, server, "UpdateAsync", metadata, bytes)
+                    return backend.write(store, key, sent, userIds, server, "UpdateAsync", metadata, bytes, calledAt)
                 end)
                 local count = backend.writeCount(store, key)
                 travelBack("UpdateAsync", key, half, true)
