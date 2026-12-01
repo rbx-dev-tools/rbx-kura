@@ -15,6 +15,9 @@
         "realcore": {
           "$path": "bench/realcore"
         },
+        "sim": {
+          "$path": "bench/sim"
+        },
         "spec": {
           "$path": "bench/spec"
         }
