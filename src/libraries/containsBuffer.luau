@@ -3,8 +3,8 @@
 -- out (docs/values.md, section 1). Each table is visited once, so a value that contains itself
 -- ends the walk instead of overflowing the stack: the caller refuses the cycle (isStorable).
 --
--- `known` holds frozen tables already checked whole (design 19.4, `checkSlice`): none of them holds
--- a buffer, and a frozen table cannot have changed since, so the walk skips them.
+-- `known` holds tables frozen whole (`deepFrozen`) and already checked (design 19.4, `checkSlice`):
+-- none of them holds a buffer, and none can have changed since, so the walk skips them.
 local asTable = require("./asTable")
 
 local function walk(value: unknown, seen: { [unknown]: boolean }, known: { [unknown]: number }?): boolean
