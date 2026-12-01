@@ -79,7 +79,11 @@ if not result.ok then
 end
 ```
 
-The library saves and releases the record in one write and calls the function only when that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`loaded` fires, and `bindPlayers` follows it). On `TeleportService.TeleportInitFailed` for a player it had sent, the game calls `loadAsync(userId)` again. Nothing of value goes in `TeleportData`.
+The library saves and releases the record in one write and calls the function only when that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`loaded` fires, and `bindPlayers` follows it). `bindPlayers` listens to `TeleportService.TeleportInitFailed` and loads the record again for a player who was sent and never left; a game with its own policy calls `loadAsync(userId)` there. A reason of `Busy` means a transaction of the player was still undecided after a few seconds: nothing was written, try again. Nothing of value goes in `TeleportData`.
+
+## A restart announced ahead of time
+
+Nothing to write: when `game.ServerRestartScheduled` fires, the library saves every record at once, and one minute before the announced time it saves and releases them all, as it does when the server closes. The next server of each player finds the record free. From that minute on this server loads nothing (`Closing`) and holds no session, so move your players before it: teleport them when the event fires, as the Roblox sample does.
 
 ## Declare a slice
 

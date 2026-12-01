@@ -284,7 +284,7 @@ run records it when it happens (`takenFromLive`, `bench/scenarios/watchTakeovers
 
 | Member | What it is |
 |---|---|
-| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `audit`, `limits`, and those of its tools (`erasure`, `refunds`, `switches`, `naming`, `sweep`) |
+| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `audit`, `limits`, `teleport`, `restart` (it acts on an announced restart), and those of its tools (`erasure`, `refunds`, `switches`, `naming`, `sweep`) |
 | `boot(server, { build, audit })` | Starts the library on one simulated server, with the build of the game and the sink of its audit, and returns the functions below |
 | `load(userId, hooks)` | Loads a profile and takes the session; nil when it failed, was refused or the player left, with the reason of a refusal (`NewerData`, `MigrationFailed`, `Corrupt`) |
 | `session.read()` | The data as it is in memory. The game only reads it |
@@ -463,6 +463,7 @@ the amount.
 | E5 | A failed load destroys nothing | A session that loaded less than the key held never writes the key |
 | A1, E6 | An ordinary action is free | A run of earns bracketed by a scenario neither moves the clock (it never yields) nor sends a data store request. A burst of actions that write at once leaves at least one request in the budgets of the server |
 | E7 | A record does not grow until it breaks | The data store never refuses a value of the profile store (too large, or not valid UTF-8) |
+| E8 | An announced restart finds every record released | A server whose restart was announced more than `RESTART_MARGIN_SECONDS` ahead holds no record when it starts to close. A shorter notice is judged as a shutdown (E4) |
 | E9 | A teleported player is sent only once released, and finds a session | The call to TeleportService comes while the source no longer holds the record, and never in a teleport the library answered as cancelled. The destination loads within 5 s (the record was free). A player who was not sent after all (the call raised, `TeleportInitFailed`) gets a session on the source again within 60 s. What the player had is judged by the loss measure (`checkTeleports`) |
 | E10 | The renewals of a full server stay within their share of the write budget | In a span a scenario brackets (`budgetStart`, `budgetEnd`), the writes of the server to the profile keys stay under 35 % of what the experience may write with that many players, no request of the server meets a throttle code (the fake records them), and every record is still held at the end. Measures: the share of the experience's writes and of the server's own budget (`checkRenewalBudget`) |
 | S1 | Unknown slices are kept | Once a key holds a slice the game does not declare, every later write of a game server still holds it |
@@ -496,6 +497,7 @@ capabilities without which it is not run.
 |---|---|---|---|
 | `changeOfServer` | P4 |  | Players hop between three servers (teleports), arriving up to five seconds after they left. |
 | `rapidRejoinSameServer` | P4 |  | A player leaves and rejoins the same server within two seconds, five times over. |
+| `quickRejoinEveryStep` | P4, P1, E9 | teleport | With every data store call taking up to a second and a half, players leave and rejoin the same server at once while a load, a release or a teleport that fails in every way is at any of its steps. |
 | `rejoinOldPlayerReferenced` | P4 |  | A player rejoins the same server before it handled the departure of the previous Player object, which is still referenced: two visits of one user overlap. |
 | `releaseWrittenButErrored` | P4, E1 |  | A player leaves; the write that releases the record lands, but the call raises. The player joins another server at once. |
 | `gameUpdate` | P4 |  | A game update: the two servers of the old build shut down one after the other, and their players reconnect within seconds to servers of the new build. |
@@ -515,6 +517,8 @@ capabilities without which it is not run.
 | `dataStoreOutage1Hour` | P5, E5 |  | Every data store call of the experience fails for an hour. |
 | `failedRead` | E5 |  | A player arrives on a server that can neither read nor write that player's key for a while: nothing may be written over the data it could not read. |
 | `shutdownFiftyPlayers` | E4 |  | A server with fifty players shuts down while every data store call takes one to three seconds; eight players had just left, so their releases are still in flight. |
+| `restartAnnounced` | E8, P4 | restart | The platform announces the restart of a server with fifty players: every record is saved at once, then saved and released before the restart, and the players find it free on the next server. |
+| `restartAnnouncedSlowStore` | E8, E4 | restart | The same announced restart while every data store call takes one to three seconds: the releases still land before the restart. |
 | `fullServerRenewals` | E10, E3 |  | A server holds the records of fifty players for an hour and nobody plays: every write is a renewal, under the request budgets of a full server. |
 | `teleportSaved` | E9, P4 | teleport | Players are teleported between three servers through the library: each is sent once their record is saved and released, and the destination loads it with no wait. |
 | `teleportSaveFailed` | E9, E1 | teleport | The write that saves and releases a teleported player is dropped before it leaves (a full throttle queue): the teleport is cancelled, the player plays on, and is sent later. |

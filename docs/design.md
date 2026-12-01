@@ -164,6 +164,9 @@ src/
       classifyError.luau            Failed or Unknown, from an error text
       resolveUnknown.luau           Unknown to Saved or Failed, from lastSession
       closeSessions.luau            BindToClose (E4)
+      restartSessions.luau          an announced restart: save at once, release before it (E8, 23.4)
+      teleportSession.luau          the teleport of 23.1 (E9)
+      mergeSaveKinds.luau           the more urgent of two requests of a lane
       createBreaker.luau            stops loads above a failure rate (I4)
       mergeZones.luau               the zones of the plug-ins, inside write 2 (11.1)
       tellSaved.luau                afterSave of every plug-in
@@ -255,13 +258,16 @@ export type Services = {
         build: string, -- place version, or what the game gives
         isStudio: boolean,
         bindToClose: (callback: () -> ()) -> (),
+        -- game.ServerRestartScheduled (E8): the earliest time of the restart, in Unix seconds.
+        restartScheduled: ((announced: (restartAt: number) -> ()) -> ())?,
     },
     random: { next: () -> number }, -- jitter only; seeded in the bench
     report: {
         warn: (message: string) -> (),
         count: (name: string, amount: number) -> (), -- counters for X3
     },
-    -- Only bindPlayers uses it. Nothing in the core is keyed by a Player.
+    -- Only bindPlayers uses it. Nothing in the core is keyed by a Player. Its optional
+    -- `teleportFailed` is TeleportService.TeleportInitFailed (E9).
     players: PlayersPort?,
     -- HttpService:JSONEncode. The size of a value is the length of its text (E7), so the size
     -- checked is the size Roblox computes; without it (a memory world) the size is estimated.
@@ -468,6 +474,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `FRESH_READ_BEFORE_WRITE` | false | A fresh read before every write that may commit. Off since run 2 on the real service showed a commit from a cached read to be refused and rerun (Q8, atomic in 3 of 3 rounds); kept as a named option (6.5). |
 | `LOAD_TIMEOUT_SECONDS` | 90 | More than the 30 s of `BindToClose` plus a takeover (35 s) plus retries (P4). |
 | `REJOIN_WAIT_SECONDS` | 30 | How long a load waits for this server's own release in flight. |
+| `RESTART_MARGIN_SECONDS` | 60 | How long before an announced restart every record is saved and released (E8, 23.4). It covers a release tried until it gives up (25 s) and a wall clock that disagrees with the platform's, and what a player does after it is refused, not saved. To fix on the bench. |
 | `RELEASE_GIVE_UP_SECONDS` | 25 | A release that cannot land is abandoned; the lease then ends by itself. |
 | `CLOSE_BUDGET_SECONDS` | 25 | Of the 30 s of `BindToClose`. |
 | `CLOSE_POLL_SECONDS` | 0.1 | Between two looks of the shutdown at the sessions it waits for (23.3): the most the close of a server is late on its last release. |
@@ -1986,7 +1993,8 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | A11 | double run, `replayLog` (20.1, 20.2) | specs `doubleRun` (clock, random, captured counter, outside table) and `replay` (outside state, buffer written in place, total kept outside, bound); the sweep runs both, forced in the test world |
 | A12 | `callGame`, `runGame` (20.3) | specs `callGame` and `yields` (each kind of game function); `lune run devchecks` for its cost |
 | A13 | one `Result`, the `Reason` union, `safeCall` (21) | to add: analysis of the matching fixture under both solvers; traceback spec |
-| E9 | `teleportAsync` (23.1) | to add: `teleportSaved`, `teleportSaveFailed`, `teleportSaveUnknown`, `teleportInitFailed` |
+| E8 | `restartSessions`, the `restartScheduled` port (23.4) | spec `restartSessions`; `restartAnnounced`, `restartAnnouncedSlowStore`, invariant E8 (`checkRestart`); `serverCrash` for a close with no `BindToClose` |
+| E9 | `teleportAsync` (23.1), `bindPlayers` for `TeleportInitFailed` | specs `teleportSession`, `teleportEdges`, `bindPlayers`, `quickRejoin`; `teleportSaved`, `teleportSaveFailed`, `teleportSaveUnknown`, `teleportInitFailed`, `quickRejoinEveryStep` |
 | E10 | stored form reused at renewal (23.2) | to add: spec of zero codec calls; `fullServerRenewals` |
 | E11 | `playerText` module (25) | to add: case `filterAbsentAuthor`; module specs |
 | E12 | `createGate` through `tasks.spawn`, `closeSessions` (23.3) | to add: spec on the fake engine; the core suite without `runApart` |
@@ -2502,7 +2510,7 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
   `UnknownOperation`, `PluginFailed`, `NotReserved`), on a load (`Cancelled`, `Timeout`, `Corrupt`,
   `NewerData`, `MigrationFailed`, `Erased`, `Unresolved`, `OtherMode`, `Held`), on a teleport
   (`SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`; `TeleportRefusal` names
-  the ones `teleportAsync` answers) and the modules' (inbox: `SameRecord`, `NoTarget`,
+  the ones `teleportAsync` answers, `Busy` among them) and the modules' (inbox: `SameRecord`, `NoTarget`,
   `OutboxFull`, `SessionEnded`; drops: `AlreadyDropped`, `NotOnGround`; transactions: `Aborted`).
   The list with what each means is in `docs/reference/api.md`. `Moved.reason`, `Tried.reason`, the
   plug-ins' `allow`, `exitBlocked` and `changeBlocked`, and every internal refusal are typed
@@ -2570,14 +2578,20 @@ says which step stopped:
 
 1. Close the exits and make the profile read-only (`update` and `apply` answer `Releasing`, the
    reason of a session that releases). The session is `Teleporting`.
-2. Save and release in one write (6.2), as P4 does on a request, tried **once**: the lane carries
-   it as its own kind, `teleport`, behind a save in flight and merged with a queued one.
-3. On `Saved`, call `send`. If it raises, load the record again on this server: it is free, so
+2. Wait for a slice a plug-in reserves and a `beforeSave` collector feeds, as a release does
+   (`awaitCollectable`, 7.2), for `RESERVED_RELEASE_SECONDS` at most: the write of step 3 is the
+   last call of the collectors and is tried once, so a slice it had to skip would lose what they
+   held. A slice still reserved then cancels the teleport with `Busy`: nothing was written and
+   the session is `Held` again.
+3. Save and release in one write (6.2), as P4 does on a request, tried **once**: the lane carries
+   it as its own kind, `teleport`, behind a save in flight and merged with a queued one
+   (`mergeSaveKinds`).
+4. On `Saved`, call `send`. If it raises, load the record again on this server: it is free, so
    the load does not wait. The answer is `SendFailed`, or `ReloadFailed` when that load failed;
    the player then has no session here, which `sessionLost` announces.
-4. On `Failed`, cancel (`SaveFailed`): the write cannot have landed, the session is `Held` again
+5. On `Failed`, cancel (`SaveFailed`): the write cannot have landed, the session is `Held` again
    at once and reopens its exits after its next `Saved`, as after any failed save.
-5. On `Unknown`, cancel (`SaveUnknown`), and settle in the background (`resolveTeleport`): the
+6. On `Unknown`, cancel (`SaveUnknown`), and settle in the background (`resolveTeleport`): the
    session is `Resolving` and sends ordinary saves at the pace of the retries of a failed save.
    One that commits proves the release had not landed, and the revision check keeps it from
    landing later: the session is `Held` again. One that finds its own release in the key (8.2)
@@ -2587,10 +2601,29 @@ says which step stopped:
    teleport therefore keeps that one profile read-only until the service answers.
 
 The game learns of a record loaded again through `loaded`, and reads the new session with
-`sessionOf(id)`; `bindPlayers` does so for the visit it follows. On `TeleportInitFailed` for a
-player a teleport had sent, the game calls `loadAsync` again. A release asked for while a
-teleport is not settled (the player leaves, the server closes) takes the record like any release,
-and nothing is loaded again after it. Nothing of value goes in `TeleportData`.
+`sessionOf(id)`; `bindPlayers` does so for the visit it follows. A release asked for while a
+teleport is not settled (the player leaves, a newer load of the same record starts, the server
+closes) takes the record like any release: the answer is `Releasing` or `Closing`, **`send` is
+not called even when the write that released the record was the teleport's own** (it is told
+by `releaseGate`, since both releases end with the same `Saved`), and nothing is loaded again
+after it. Nothing of value goes in `TeleportData`.
+
+Two edges need to know who is present, which only `bindPlayers` does (a game with its own policy
+does the same from its own handlers):
+
+- **`TeleportInitFailed`.** The players port has `teleportFailed`, the event of
+  `TeleportService` (its listener is given the player first). For a player of a live visit who
+  holds no session and has no load running, `bindPlayers` loads the record again; a player who
+  still holds a session keeps it.
+- **A reload nobody waits for.** A player who leaves while the library loads their record again
+  (after `SendFailed`, or after an unknown write that had landed) has no session to release yet,
+  and a game that gave no `cancelled` cannot stop that load. `bindPlayers` remembers a visit that
+  ended with its session already over, for `LOAD_TIMEOUT_SECONDS`, and releases at once the
+  session `loaded` announces for it. Without this the record was renewed until the shutdown.
+
+The spec `quickRejoin` plays a load, a release and every way a teleport fails, and makes the
+player leave, or leave and rejoin at once, before and after each data store call of the story:
+no session and no renewal for a player who is away, never two sessions, nothing lost.
 
 **In the model** (17). A release that can be cancelled is a step the session protocol did not
 have, so `Session.tla` has it: `Teleport`, the reply that is known not to have left, and the
@@ -2651,6 +2684,40 @@ engine, also when its wait ran out; one woken by `coroutine.resume` does not), b
 `closeSessions.spec` (the callback comes back from `tasks.wait`, and a thread parked in
 `releaseAsync` is woken through the port), and on real servers by role C of the core suite, which
 ends on `releaseAsync` with no thread apart.
+
+### 23.4 Announced restart (E8)
+
+`game.ServerRestartScheduled` reaches the core through the port `server.restartScheduled`, which
+gives the earliest time of the restart in seconds since the Unix epoch (the `UnixTimestamp` of
+the event's `DateTime`; requirements, section 0). `restartSessions` then does two things:
+
+1. **At the announcement, every held record is saved**, each through its lane, at once. Whatever
+   follows, a player loses at most what they did since.
+2. **`RESTART_MARGIN_SECONDS` before the restart, the server closes its sessions** exactly as
+   `BindToClose` does (`closeSessions`, 7.7): the plug-ins hand over, value is frozen, and every
+   record is saved and released in one write. The next server of each player finds the record
+   free, and `BindToClose` finds nothing left to write.
+
+The time left is read on `os.time`, the only clock that shares an origin with the announced
+time. It is no safety rule: a clock that is off moves the early close, and `BindToClose` still
+releases what is held when the server really stops. A restart announced with less notice than the
+margin closes at once; a later announcement replaces the timer of an earlier one.
+
+**After the early close the server is closing for good**, as after `BindToClose`: a load answers
+`Closing`, and a change answers `NotLoaded`, since the sessions are over. Nothing is silently
+unsaved: `released` fires with `Saved` for each record, and a game is expected to have moved its
+players by then (the platform's own sample teleports them on the event). This is the cost of E8
+as written, and it has one open edge: the platform says a maintenance restart may happen well
+after the time it announced, and the server then stays closed until it does. Whether to reopen,
+or to keep the sessions and only save more often, is a question for the next version of the
+requirement; the margin is one constant.
+
+Proved by the spec `restartSessions` on the memory world (`announceRestart`): saved at the
+announcement, released at the margin with the last changes, `BindToClose` sending no request
+after it, a short notice, a second announcement, a store that fails at the early release. On the
+bench, `restartAnnounced` and `restartAnnouncedSlowStore` run it with fifty players and the
+invariant E8 (`checkRestart`): a server whose restart was announced in time holds no record when
+it starts to close.
 
 ## 24. Migrations per step and across slices
 
