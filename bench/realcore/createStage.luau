@@ -87,6 +87,7 @@ local function createStage(
         dataVersion = CoreRunFormat.DATA_VERSION,
         environment = "test",
         testRun = options.runId,
+        budgetReserve = if CoreRunFormat.BUDGET_ROLES[options.role] then CoreRunFormat.BUDGET_RESERVE else nil,
     })
     local default: CoreRunTypes.Progress = { coins = 0, visits = {} }
     local progress = playerData.slice({ key = CoreRunFormat.SLICE_KEY, default = default })

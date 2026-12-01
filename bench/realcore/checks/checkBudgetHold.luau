@@ -1,6 +1,7 @@
 -- `budgetHold` (requirement E3): one role holds records for the length of a task with the budget
--- port of its server given to the core. A task has no player, so the library allows itself no
--- write that can wait: every renewal must be stretched, none may be lost, and no budget of the
+-- port of its server given to the core and a reserve of `BUDGET_RESERVE`. A task has no player,
+-- so the allowance is a tenth of the base of the experience, under what the renewals of its
+-- records take: every renewal must be stretched, none may be lost, and no budget of the
 -- server may run empty. What is measured goes to section 0 of the requirements: the saves per
 -- record and per minute, the longest time between two saves of a record against the stretch, the
 -- lowest reading of each budget, and how many times a save waited.
@@ -84,7 +85,9 @@ local function checkBudgetHold(events: { CoreRunTypes.Event }, findings: CoreRun
         end
         findings.measure("savesThatWaited", waits)
         if waits == 0 then
-            findings.fail(`no save of {role} waited: the core did not read the budget of a server with no player`)
+            findings.fail(
+                `no save of {role} waited: the core did not hold its renewals to the allowance its reserve leaves`
+            )
         end
         if next(lowest) == nil then
             findings.note(`{role} could not read its request budgets`)

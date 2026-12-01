@@ -103,15 +103,20 @@ The developer keeps control of everything that is a trade-off. The library picks
 | Size limit, `maxBytes` (E7) | instance, slice | a default under the 4 MiB of a key | as set |
 | Modules (receipts, inbox, transactions, audit, switches) | instance | off | as set |
 | Storage port (the injected services, A8) | instance | Roblox's services | the memory world in tests |
-| Storage in Studio, `storage` (A18) | instance | `auto`: Roblox's data stores, and memory stores when Studio has no access to them | as set; never anything but Roblox's data stores on a live server |
-| Views: how long one is kept, how many, their share of the read budget (A17) | instance | 30 seconds, 200 records, measured by the bench | as set |
-| Unknown slices and unknown fields at load, `unknownSlices`, `unknownFields` (A21) | instance; slice for the fields | `keep` | as set |
-| Renewal period and lease of a kind of record (N7, E10) | instance, kind of record | the profile's for every kind, until the bench measures the share of several records | as set |
 | Replay check, double run (A11) | instance, slice | off | forced on |
 | Yield detection (A12) | instance | on | forced on |
 | Refusal of a plain update that lowers a total (A3) | instance | off: applied and counted | forced on |
 | Validation of the stored form at every write (I6) | instance, slice | off; at load and at the save it is always on | forced on |
 | Debug events of the log (X7) | instance | off | as set; switched on live per server |
+
+Planned by version 8 and not built yet, so no option of the code stands behind these rows:
+
+| Tunable | Scope | Default | Studio and tests |
+|---|---|---|---|
+| Storage in Studio, `storage` (A18) | instance | `auto`: Roblox's data stores, and memory stores when Studio has no access to them | as set; never anything but Roblox's data stores on a live server |
+| Views: how long one is kept, how many, their share of the read budget (A17) | instance | 30 seconds, 200 records, measured by the bench | as set |
+| Unknown slices and unknown fields at load, `unknownSlices`, `unknownFields` (A21) | instance; slice for the fields | `keep` | as set |
+| Renewal period and lease of a kind of record (N7, E10) | instance, kind of record | the profile's for every kind, until the bench measures the share of several records | as set |
 
 ## 0. Platform constraints
 

@@ -1,7 +1,8 @@
 -- The `budgetHold` measurement (requirement E3), played by a role of its own whose core is given
 -- the budget port of its server: load some records, hold them for as long as a task lasts with
--- nothing changed, and send what the request budgets read meanwhile. A task has no player, so the
--- allowance of the library is empty and every periodic save waits as long as the lease allows:
+-- nothing changed, and send what the request budgets read meanwhile. A task has no player and the
+-- role sets a reserve of `BUDGET_RESERVE`, so the allowance of the library is under what its
+-- renewals take and every periodic save waits as long as the lease allows:
 -- the judge measures the stretch on a real server, counts the waits, and fails the run on a save
 -- that did not land. Ten minutes are two runs: Open Cloud stops a task at 300 seconds.
 local CoreRunFormat = require("../CoreRunFormat")

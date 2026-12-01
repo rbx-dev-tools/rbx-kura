@@ -41,7 +41,7 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
-    spec.test("the core that reads the budget of a server with no player stretches every renewal", function(expect)
+    spec.test("the core that reads the budget and keeps a large reserve stretches every renewal", function(expect)
         local judgement = judgeRun((run(1, CoreRunFormat.TASK_ROLES)))
         local held = judgement.reports[#judgement.reports]
         expect.equal(held.scenario, "budgetHold")

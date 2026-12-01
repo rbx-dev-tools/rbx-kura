@@ -75,6 +75,10 @@ return table.freeze({
     BUDGET_HOLD = "budgetHold",
     BUDGET_FIRST_ID = 1234567930,
     BUDGET_RECORDS = 10,
+    -- The reserve the role sets. A task has no player, so its allowance is the library's share of
+    -- the base of the experience (300 a minute): a tenth of it, 30 writes a minute, is under the
+    -- 60 the renewals of ten records take, so every renewal is stretched.
+    BUDGET_RESERVE = 0.9,
     BUDGET_HOLD_SECONDS = 220,
     BUDGET_SAMPLE_SECONDS = 10,
     PLAYERS = PLAYERS,
