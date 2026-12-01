@@ -1,72 +1,318 @@
 # Getting started
 
-From nothing to a coins balance that is saved, read, updated and spent through a named operation. Every call on this page exists in the code today; the [API reference](reference/api.md) says which parts may still change.
+From nothing to a game that saves coins and an inventory, sells a sword for coins, sells coins for Robux and lets a player gift coins to another. Ten minutes, one file. Every call on this page is the API of version 0.1.0: the example below is run by the specs of the library and analysed under both Luau type solvers at every change, so it cannot drift from the code.
 
-!!! warning "Experimental"
-    The library has not run in Roblox yet: it runs in Lune, on the bench, and on a fake engine. Try it in a test place, not in a game with players.
+!!! warning "Before 1.0"
+    The core, the receipts and the gifts pass the fault-injection bench and their specs, and the core's protocol ran on live Roblox servers through Open Cloud. No game with players has run on the library yet. Start with a game in development; the [status table](https://github.com/rbx-dev-tools/rbx-playerdata#status) says what is ready and what is still hardening.
 
-## Install
+## 1. Install
 
-Nothing is published to Wally or pesde yet. To try the library, take the `src/` folder of the repository and put it in your game as a server-side module, for example as `ServerStorage.PlayerData`.
+Nothing is published to Wally or pesde yet. Until a package exists, take the repository as a git submodule and mount its `src/` folder with Rojo, in a place only the server sees:
 
-=== "Rojo, with a git submodule"
-
-    ```sh
-    git submodule add https://github.com/rbx-dev-tools/rbx-playerdata vendor/rbx-playerdata
-    ```
-
-    ```json
-    {
-      "ServerStorage": {
-        "PlayerData": { "$path": "vendor/rbx-playerdata/src" }
-      }
-    }
-    ```
-
-=== "By hand"
-
-    Download the repository and copy `src/` into your project under the name `PlayerData`, in a place only the server sees (`ServerStorage` or `ServerScriptService`).
-
-The library is server-only. A client never writes its own data: every write goes through a server, which is what makes the guarantees possible.
-
-## Create the instance
-
-A game creates one instance, in one module, and every feature requires that module. The library names no Roblox global: the game hands over the engine it runs with, which is also how the same code runs in Lune tests and in the bench.
-
-```luau
--- ServerStorage/Data/PlayerData.luau
-local ServerStorage = game:GetService("ServerStorage")
-local PlayerData = require(ServerStorage.PlayerData)
-
-local services = PlayerData.createRobloxServices({
-    game = game,
-    task = task,
-    Instance = Instance,
-    warn = warn,
-})
-
-local playerData = PlayerData.createPlayerData(services, {
-    game = "mygame", -- a short prefix for the store names
-    dataVersion = 1, -- change it to start from empty data, before release
-})
-
--- Load a player who arrives, release a player who leaves, and send away a player whose data
--- could not be loaded or whose session another server took.
-PlayerData.bindPlayers(playerData, services, {
-    loadFailed = "Your data could not be loaded. Please rejoin.",
-    sessionLost = "You joined another server.",
-})
-
-return playerData
+```sh
+git submodule add https://github.com/rbx-dev-tools/rbx-playerdata vendor/rbx-playerdata
 ```
 
-Shutdown is handled by the instance itself: it binds to `BindToClose`, stops value from leaving, and releases every profile in parallel.
+```json
+{
+  "ServerStorage": {
+    "PlayerData": { "$path": "vendor/rbx-playerdata/src" }
+  }
+}
+```
 
-A game that wants another policy than `bindPlayers` calls `loadAsync(userId)` and `releaseAsync(session)` itself. A release takes the session a load returned, not the player, so the handler of an old visit can never release a new one.
+`require(ServerStorage.PlayerData)` is then the one entry a game needs: the core, every module and the types. The library is server-only: a client never writes its own data, which is what makes the guarantees possible.
 
-## Teleport a player
+## 2. The whole game, in one file
 
-A game that sends players to another place or server teleports through the library, so a player is never sent while their data is unsaved, and the destination finds the record free:
+Read it once from top to bottom; the sections after it explain each part.
+
+```luau
+-- A complete small game on rbx-playerdata: coins, an inventory of unique items, a shop, a
+-- developer product and a gift. It is the example of `docs/getting-started.md`, copied there word
+-- for word; its spec runs it on the memory world and `lune run completion` analyses it under both
+-- type solvers, so the page never shows code that does not work.
+--
+-- In a game this file is a ModuleScript on the server, and `services` comes from
+-- `PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })`.
+local PlayerData = require("../../src")
+
+export type Coins = { balance: number }
+export type Item = { kind: string, level: number }
+export type Inventory = { items: { [string]: Item } }
+
+local NO_COINS: Coins = { balance = 0 }
+local NO_ITEMS: Inventory = { items = {} }
+local SWORD_PRICE = 100
+-- The id of the developer product "500 coins" (a made-up id).
+local COINS_PRODUCT = 1234567890
+local COINS_PER_PURCHASE = 500
+
+local function createExampleGame(services: PlayerData.Services)
+    local playerData = PlayerData.createPlayerData(services, {
+        game = "example", -- a short prefix for the store names
+        dataVersion = 1, -- change it to start from empty data, before release
+    })
+    -- The modules this game uses, created before any player is loaded.
+    local receipts = PlayerData.createReceipts(playerData)
+    local inbox = PlayerData.createInbox(playerData)
+
+    -- Coins: a slice is a key and a default. The balance is value, so it is declared as a total:
+    -- the library then knows when coins leave a record.
+    local coins = playerData.slice({
+        key = "coins",
+        default = NO_COINS,
+        studio = { balance = 10000 }, -- what a new profile starts with in Studio
+    })
+    coins.total("coins", function(data)
+        return data.balance
+    end)
+
+    -- The inventory: each item has an id of its own, declared as unique, so an item can never be
+    -- in two records at once.
+    local inventory = playerData.slice({ key = "inventory", default = NO_ITEMS })
+    inventory.uniques(function(data)
+        local held: { [string]: boolean } = {}
+        for id in data.items do
+            held[id] = true
+        end
+        return held
+    end)
+
+    -- Operations: pure functions of the data and of their arguments. `data` needs no annotation;
+    -- the arguments do, and so do the results of an operation that can refuse (nil refuses).
+    local earn = coins.operation({
+        name = "Coins.earn",
+        category = "Gameplay",
+        run = function(data, amount: number)
+            return { balance = data.balance + amount }, data.balance + amount
+        end,
+    })
+    local spend = coins.operation({
+        name = "Coins.spend",
+        category = "Shop",
+        run = function(data, amount: number): (Coins?, number)
+            if amount <= 0 or data.balance < amount then
+                return nil, data.balance
+            end
+            return { balance = data.balance - amount }, data.balance - amount
+        end,
+    })
+    local addItem = inventory.operation({
+        name = "Inventory.add",
+        category = "Shop",
+        run = function(data, item: { id: string, kind: string }): (Inventory?, string)
+            if data.items[item.id] ~= nil then
+                return nil, "AlreadyOwned"
+            end
+            local items = table.clone(data.items)
+            items[item.id] = { kind = item.kind, level = 1 }
+            return { items = items }, item.id
+        end,
+    })
+
+    -- The shop: coins down and the item in, in one call, all or nothing. Never yields.
+    local function buySword(userId: number, itemId: string): PlayerData.Result<{ unknown }>
+        return playerData.applyAll({
+            playerData.step(userId, spend, SWORD_PRICE),
+            playerData.step(userId, addItem, { id = itemId, kind = "sword" }),
+        })
+    end
+
+    -- A developer product: the grant is an operation, and the purchase id is saved with it in
+    -- the same write. `processReceipt` is what the game gives to MarketplaceService.ProcessReceipt.
+    local purchase = coins.operation({
+        name = "Coins.purchase",
+        category = "Purchase",
+        run = function(data, amount: number)
+            return { balance = data.balance + amount }, data.balance + amount
+        end,
+    })
+    receipts.handle(COINS_PRODUCT, purchase, function(_receipt)
+        return COINS_PER_PURCHASE
+    end)
+
+    -- A gift: a debit on the sender and a credit on the receiver, who may be on this server, on
+    -- another one, or offline. Both operations are given the same arguments.
+    local give = coins.operation({
+        name = "Coins.give",
+        category = "Gift",
+        run = function(data, gift: { amount: number }): (Coins?, string?)
+            if gift.amount <= 0 or data.balance < gift.amount then
+                return nil, "NotEnough"
+            end
+            return { balance = data.balance - gift.amount }, nil
+        end,
+    })
+    local receive = coins.operation({
+        name = "Coins.receive",
+        category = "Gift",
+        run = function(data, gift: { amount: number })
+            return { balance = data.balance + gift.amount }, nil
+        end,
+    })
+    local giftCoins = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })
+    local function sendGift(fromUserId: number, toUserId: number, amount: number): PlayerData.Pending<nil>
+        return inbox.send(fromUserId, toUserId, giftCoins, { amount = amount })
+    end
+
+    -- What the interface shows: read never yields, and nil means the player is not loaded.
+    local function balanceOf(userId: number): number?
+        local held = playerData.read(userId, coins)
+        return if held ~= nil then held.balance else nil
+    end
+
+    -- What to tell a player whose purchase in the shop did not go through.
+    local function explain(reason: PlayerData.Reason): string
+        if reason == "Refused" then
+            return "You cannot afford this."
+        elseif reason == "Frozen" or reason == "Closed" or reason == "Busy" then
+            return "The shop is closed for a moment. Try again."
+        elseif reason == "NotLoaded" or reason == "Releasing" or reason == "Closing" then
+            return "Your data is not available right now."
+        end
+        return `Something went wrong ({reason}).`
+    end
+
+    return {
+        playerData = playerData,
+        coins = coins,
+        inventory = inventory,
+        earn = earn,
+        buySword = buySword,
+        sendGift = sendGift,
+        balanceOf = balanceOf,
+        explain = explain,
+        processReceipt = receipts.process,
+        -- Loads each player who arrives and releases each player who leaves.
+        start = function(): PlayerData.Cleanup
+            return PlayerData.bindPlayers(playerData, services, {
+                loadFailed = "Your data could not be loaded. Please rejoin.",
+                sessionLost = "You joined another server.",
+            })
+        end,
+    }
+end
+
+return createExampleGame
+```
+
+The library names no Roblox global: the game hands over the engine it runs with. That is the only difference between this file on a server and in a test, and it is one script:
+
+```luau
+-- ServerScriptService/Main.server.luau
+local MarketplaceService = game:GetService("MarketplaceService")
+local ServerStorage = game:GetService("ServerStorage")
+local PlayerData = require(ServerStorage.PlayerData)
+local createExampleGame = require(ServerStorage.Game.exampleGame)
+
+local services = PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })
+local exampleGame = createExampleGame(services)
+
+exampleGame.start()
+MarketplaceService.ProcessReceipt = function(receipt)
+    return Enum.ProductPurchaseDecision[exampleGame.processReceipt(receipt)]
+end
+```
+
+Shutdown needs no code: the instance binds to `BindToClose`, stops value from leaving and releases every profile in parallel.
+
+## 3. Slices
+
+A slice is the part of a player's record that one feature owns. All the slices of a player live in one key. `key` and `default` are enough:
+
+```luau
+local settings = playerData.slice({ key = "settings", default = { music = true, language = "en" } })
+```
+
+- The type of the slice is the type of its default: annotate the default (`local NO_COINS: Coins = ...`) when you want a name for it.
+- The validator is inferred from the default when you give none. Fields the stored value lacks are filled from the default at load, and fields the default lacks are kept.
+- Slices this build does not declare (a removed feature, another place of the universe) are kept untouched in the record.
+- What is **value** is declared on the handle: `coins.total(name, measure)` for a quantity, `inventory.uniques(list)` for items that exist once. The library measures them before and after every change, so it knows when value leaves a record. A slice with nothing of value declares neither.
+- `PlayerData.perItem(items, count)` measures a total summed over a list of items and counts only the items that changed.
+
+Everything that takes a function of the data is a method of the slice handle (`total`, `uniques`, `operation`, `update`, `changed`, `beforeSave`): there `data` is typed with no annotation, and your editor completes its fields.
+
+## 4. Read and update
+
+```luau
+local held = playerData.read(userId, settings)
+if held == nil then
+    return -- no session for this player: not loaded yet, or gone
+end
+
+local result = settings.update(userId, function(data)
+    return { music = false, language = data.language }
+end)
+```
+
+Neither yields. A change is made in memory and written by the next save; two changes with no wait between them go out in the same save. Values are immutable: every value handed out is deep-frozen, so a change in place raises instead of silently not being saved. `update` gets a private copy it may change and return, or returns a new table; returning `nil` changes nothing.
+
+A plain `update` that lowers a declared total is refused with an error in Studio and in tests: spending is an operation. In production it is applied, counted and reported.
+
+## 5. Operations and results
+
+Anything that moves value is a named operation: a pure function `(data, args) -> (new data or nil, result)`. Returning `nil` refuses it, and the second value says why.
+
+```luau
+local paid = playerData.apply(userId, spend, 100)
+if paid.ok then
+    print("new balance", paid.value)
+elseif paid.reason == "Refused" then
+    print("not enough coins, balance", paid.detail)
+end
+```
+
+Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. `apply` never yields. `applyAll` runs several steps on one player all or nothing, which is the shop of the example: the coins go down and the sword comes in, or nothing happens.
+
+Under LuauSolverV2, an operation that can refuse states its results (`): (Coins?, number)`), because that solver types the results from the first `return`. An operation must be pure and must not yield: in Studio and in tests each one runs twice and must agree with itself, and a yield refuses the call with `Yielded`.
+
+## 6. Players
+
+`bindPlayers` loads each player who arrives, releases each player who leaves, and sends away a player whose data could not be loaded or whose session another server took. A game that wants another policy calls `playerData.loadAsync(userId)` and `playerData.releaseAsync(session)` itself; a release takes the session a load returned, never the player, so the handler of an old visit cannot release a new one.
+
+```luau
+-- Called for every loaded profile, now and later. What it returns runs when the session ends.
+playerData.observe(function(userId)
+    return startPassiveIncome(userId)
+end)
+
+-- Once per change of the slice, with the old value and the name of the operation.
+coins.changed(function(userId, new, old, operation)
+    CoinsChannel.send(userId, new.balance)
+end)
+
+-- Grey out the shop while value may not leave the record (an outage, a handover).
+shopButton.Active = playerData.exitsOpen(userId)
+playerData.signals.exitsChanged.connect(function(id, open) end)
+```
+
+The other signals (`loaded`, `saved`, `saveResolved`, `sessionLost`, `released`, `applied`) are on `playerData.signals`.
+
+## 7. Developer products
+
+`createReceipts` keeps one promise: **a purchase is never lost and never granted twice.** The grant and the purchase id go out in the same write, and `PurchaseGranted` is answered only once that write is saved; anything else answers `NotProcessedYet`, and Roblox asks again, on this server or another.
+
+- `receipts.handle(productId, operation, argsOf)` binds a product to the operation that grants it.
+- `receipts.handleWith(productId, grant)` takes a function of your own, for a purchase that is not one operation on the buyer. It must put the purchase in memory at once: a grant that yields is stopped where it stands, one that raises is caught, and both answer `NotProcessedYet` with nothing recorded.
+- The shop is closed while value is frozen, during a shutdown, and for a buyer who has no session here.
+
+## 8. Gifts
+
+`createInbox` moves value from one record to another: the debit and an outgoing entry leave the sender in one write, and the credit is applied exactly once by whichever server next holds the receiver, online or not.
+
+```luau
+local gift = exampleGame.sendGift(fromUserId, toUserId, 50)
+gift.settled(function(result)
+    -- { ok = true } once the gift is durably in the receiver's record
+end)
+```
+
+`send` never yields: the debit is in memory at once, and the `Pending` it returns settles later (`status`, `result`, `await`, `settled`). A refusal settles it at once, with the reason.
+
+## 9. Teleports
+
+Teleport through the library, so a player is never sent while their data is unsaved and the destination finds the record free:
 
 ```luau
 local result = playerData.teleportAsync(player.UserId, function()
@@ -79,181 +325,82 @@ if not result.ok then
 end
 ```
 
-The library saves and releases the record in one write and calls the function only when that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`loaded` fires, and `bindPlayers` follows it). On `TeleportService.TeleportInitFailed` for a player it had sent, the game calls `loadAsync(userId)` again. Nothing of value goes in `TeleportData`.
+The record is saved and released in one write, and the function runs only when that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`bindPlayers` follows it). On `TeleportService.TeleportInitFailed` for a player it had sent, the game calls `loadAsync(userId)` again. Nothing of value goes in `TeleportData`.
 
-## Declare a slice
+## 10. Studio
 
-A slice is the part of the player's record that one feature owns. All the slices of a player live in one key; a slice is declared with a key and a default, and the rest is optional.
+- **Studio never touches production data.** In Studio the stores are named for the environment `studio`, and asking for `production` there raises. A new profile starts with the `studio` value of each slice that gives one.
+- **Every development check is on**, whatever the options say: values frozen, each operation run twice, each save replaying what was applied, yields refused, a plain update that lowers a total raised. A bug of the game shows in Studio, not in production.
+- **Data stores need a universe.** A place file built by Rojo and opened locally has none. Publish the place once, or, in the edit flow before you press Play, give the session the ids of a published experience in the command bar: `game:SetUniverseId(1234567890)` then `game:SetPlaceId(1234567890)` (your own ids). The experience must also allow it: Game Settings, Security, *Enable Studio Access to API Services*.
+- **Without API access** every data store call raises, and the library has no silent fallback: a store that quietly forgot everything would hide the very bugs Studio is for. The load retries, gives up after the load timeout (90 seconds), and `bindPlayers` sends the player away with `loadFailed`. The output shows the error of the data store.
 
-```luau
--- Coins/CoinsSlice.luau
-local playerData = require("../Data/PlayerData")
+## 11. The options worth knowing
 
-export type Coins = { balance: number }
+Every option has a safe default, and an unknown name raises when the instance, the slice or the operation is declared, so a typo never keeps a default silently. The full list is in the [API reference](reference/api.md#configuration).
 
-local noCoins: Coins = { balance = 0 }
+| Option | Where | Default | What it does |
+|---|---|---|---|
+| `game`, `dataVersion` | instance | required | The prefix of the store names, and the version of the data: changing it starts from empty data, before release. |
+| `mode` | instance | `"session"` | `"unlocked"` is for data with no value (settings): no owner, no lease, the last write wins per slice. |
+| `writes` | instance, slice, operation | `"copy"` | What `run` and `edit` get: a private copy to change in place, or with `"clone"` the frozen value, for a big slice (thousands of items) where a copy costs milliseconds. |
+| `maxBytes` | instance, slice | 262,144 | The largest encoded size of a slice. |
+| `freezeValues` | instance, slice | on | The deep freeze of every value handed out. Always on in Studio and tests. |
+| `strictUpdates` | instance | off | Raise on a plain update that lowers a total. Always on in Studio and tests. |
+| `doubleRun`, `replayCheck`, `validateEveryWrite` | instance, slice | off | The development checks, in production. Always on in Studio and tests. |
+| `detectYields` | instance | on | A yield in game code the library calls refuses the call with `Yielded`. |
+| `debug` | instance | off | Logs every step of the protocol; `playerData.setDebug(on)` switches it live. |
 
-local CoinsSlice = playerData.slice({
-    key = "coins",
-    default = noCoins,
-    -- What a new profile starts with in Studio, so testing a shop needs no grinding.
-    studio = { balance = 10000 },
-})
+**The renewal period.** A session renews its hold on the record with its periodic save, every 10 seconds in version 0.1.0. It is a constant today, not an option yet (`SessionFormat.RENEW_PERIOD_SECONDS`, with a lease of three periods). The trade-off it sets, for the day it becomes one:
 
--- The quantities that are value. The library measures them before and after every change, so it
--- can tell when value leaves the record. Declared on the handle, before the first load: there
--- `data` is typed with no annotation.
-CoinsSlice.total("coins", function(data)
-    return data.balance
-end)
+| Renewal every | Requests per player per minute | Lost at worst by a crash | A dead server's record is taken after |
+|---|---|---|---|
+| **10 s** (today) | 6 | about 10 s | about 35 s |
+| 30 s | 2 | about 30 s | about 1 min 45 |
+| 60 s | 1 | about 1 min | about 3 min 30 |
 
-return CoinsSlice
-```
+A player brings 20 writes a minute to the budget of the experience. A normal handover (a teleport, a server change) does not wait for any of this: the holder is asked for the record and gives it, in 1.2 to 1.6 seconds as measured between live servers.
 
-What the library does with a declaration:
+## 12. The reasons a call can return
 
-- the validator is inferred from the default when the slice gives none: the same type for each field, recursively;
-- fields the stored value lacks are filled from the default at load, and fields the default lacks are kept;
-- slices the game does not declare (a feature that was removed, a place of the universe that does not know them) are kept untouched in the record;
-- a field of the definition that is not an option (`maxBytse`) is refused with an error, since Luau lets an extra field through a table.
+`Reason` is one closed union for the core and every module. Match on `result.reason` and end with `PlayerData.exhaustiveMatch(result.reason)` when you want the analysis to tell you about a reason you do not handle. The ones a game meets day to day:
 
-A slice with nothing of value, settings for example, is just a key and a default:
+| Reason | Meaning | What the game does |
+|---|---|---|
+| `NotLoaded` | No session for this player on this server. | Wait for the load; show nothing. |
+| `Refused` | The operation or the edit returned `nil`; `detail` is its result. | Tell the player (not enough coins). |
+| `Frozen` | Value may not leave the record now: a save is unconfirmed or a handover is under way. | Try again in a moment; grey out the shop with `exitsOpen`. |
+| `Closed`, `Limited` | A switch, a plug-in or an `allow` hook refuses. | Tell the player the feature is closed. |
+| `Busy` | A trade reserves the slice. | Try again once it is decided. |
+| `Invalid`, `TooLarge` | The new value is not one the slice accepts. | A bug of the game: fix the operation. |
+| `Raised`, `Yielded` | Game code raised or yielded; `detail` holds the stack. | A bug of the game: nothing was changed. |
+| `Releasing`, `Closing` | The session is ending, or the server is. | Nothing; the player is leaving. |
 
-```luau
-local settings = playerData.slice({ key = "settings", default = { music = true, language = "en" } })
-```
+A load can also answer `Cancelled`, `Timeout`, `Corrupt`, `NewerData`, `MigrationFailed`, `Erased`, `Unresolved`, `OtherMode` or `Held`; a teleport `SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed` or `ReloadFailed`; a gift `SameRecord`, `NoTarget`, `OutboxFull` or `SessionEnded`. Each is described in the [API reference](reference/api.md#results).
 
-## Read
+## 13. Test your game in Lune
 
-```luau
-local coins = playerData.read(userId, CoinsSlice)
-if coins == nil then
-    return -- no session is held for this player: not loaded yet, or gone
-end
-print(coins.balance)
-```
-
-`read` never yields. It returns the value in memory, typed by the slice's handle. Values are immutable: every value handed out is deep-frozen, in Studio, in tests and on live servers alike, so a change in place raises instead of silently not being saved.
-
-## Update
-
-```luau
-local result = settings.update(userId, function(data)
-    return { music = false, language = data.language }
-end)
-if not result.ok then
-    warn(result.reason) -- "NotLoaded", "Invalid", "TooLarge"...
-end
-```
-
-`update`, a call of the slice's handle, takes a function that returns the new value (or `nil` to change nothing). It never yields: the change is made in memory and goes out with the next save. Two updates with no wait between them go out in the same save, so an ordinary action costs no DataStore request at all.
-
-Every result of the library has the same shape: `{ ok = true, value = ... }` or `{ ok = false, reason = "...", detail = ... }`.
-
-!!! note "An update that lowers a total"
-    A plain `update` that makes a declared total go down is refused with an error in Studio and in tests: spending coins is a [named operation](concepts/operations.md). In production the update is applied, counted and reported, so a test you missed does not break the game.
-
-## A named operation
-
-Anything that moves value out of a record, such as spending coins, is a named operation: a pure function of the data and its arguments, declared once with a unique name.
-
-```luau
--- Coins/spendCoins.luau
-local CoinsSlice = require("./CoinsSlice")
-
-return CoinsSlice.operation({
-    name = "Coins.spend",
-    category = "Shop",
-    -- `data` needs no annotation: the slice's handle gives its type. The arguments do, since
-    -- nothing else says what they are. An operation that can refuse also states its results:
-    -- LuauSolverV2 would otherwise take them from the first `return`, the `nil` one.
-    run = function(data, amount: number): (CoinsSlice.Coins?, number)
-        if data.balance < amount then
-            return nil, data.balance -- nil refuses, and the second value says why
-        end
-        return { balance = data.balance - amount }, data.balance - amount
-    end,
-})
-```
-
-```luau
-local paid = playerData.apply(userId, spendCoins, 100)
-if not paid.ok then
-    if paid.reason == "Refused" then
-        -- not enough coins: paid.detail is the balance the operation returned
-    elseif paid.reason == "Frozen" then
-        -- value cannot leave this profile right now; try again in a moment
-    end
-    return
-end
-print("new balance", paid.value)
-```
-
-`apply` never yields either. Because `Coins.spend` lowers the declared total `coins`, the library treats it as value leaving the record and checks, at the moment of the call, that this server may still let value out. You declare nothing for that: the machine measures it. See [Freeze of value](concepts/freeze.md).
-
-To change several slices of one player at once, all or nothing (coins down, item in), give the steps to `applyAll`:
-
-```luau
-local bought = playerData.applyAll({
-    playerData.step(userId, spendCoins, 100),
-    playerData.step(userId, addSword, { id = "sword-00f3" }),
-})
-```
-
-## Grey out the shop when value is frozen
-
-```luau
-shopButton.Active = playerData.exitsOpen(userId)
-
-playerData.signals.exitsChanged.connect(function(id, open)
-    if id == userId then
-        shopButton.Active = open
-    end
-end)
-```
-
-## React to changes
-
-```luau
--- Called for every loaded profile, now and later. What it returns runs when the session ends.
-playerData.observe(function(userId)
-    local stop = startPassiveIncome(userId)
-    return stop
-end)
-
--- Fired once per change of the slice, with the old value and the operation's name.
-CoinsSlice.changed(function(userId, new, old, operation)
-    CoinsChannel.send(userId, new.balance)
-end)
-```
-
-The other signals (`loaded`, `saved`, `saveResolved`, `sessionLost`, `released`, `applied`) are on `playerData.signals`.
-
-## Check the declarations before Studio opens
-
-Two features that declare the same slice key or the same operation name, or a slice named like the zone of a module (`receipts`, `inbox`...), are refused when the instance is built. One line in a Lune spec of the game finds it before any server starts, and the error names both declarations with their file and line. It lives in the entry `testing`, which the game's own code never loads:
+The library ships its simulated services, in an entry the game's own code never loads. A spec runs the same game file on a memory world: several servers over one set of stores and one clock, with failures on demand.
 
 ```luau
 local Testing = require("../vendor/rbx-playerdata/src/testing")
 
-Testing.checkDeclarations(function(playerData)
-    Inventory.declare(playerData)
-    Shop.declare(playerData)
-end)
+local world = Testing.createMemoryWorld()
+local exampleGame = createExampleGame(world.server("server-a"))
+exampleGame.playerData.loadAsync(1234567890)
+world.failNext("UpdateAsync", key, "after") -- the next write lands, then its call raises
+world.advance(30) -- the clocks move; what was waiting runs
+world.stop("server-a") -- a crash
 ```
 
-## Before you release: Roblox's own alerts
+`Testing.checkDeclarations(declare)` runs the declarations of the whole game on a test instance and raises on a collision (two slices with one key, two operations with one name, a slice named like the zone of a module), naming both declarations with their file and line.
 
-Set up Roblox's native alerts before anything else that watches the game (requirement X3). They need no code, and they see what the game's own reports cannot: a server that crashed or never reports, a store whose requests fail everywhere at once.
+## Before you release
 
-1. In the Creator Hub, open the experience, then **Configure > Alerts** ([Roblox's documentation](https://create.roblox.com/docs/production/analytics/alerts)).
-2. Add a webhook: its URL, a name, and a secret, so your endpoint can tell that a request came from Roblox. **Test Response** checks that the endpoint answers.
-3. Create alerts on the data store metrics the page offers (the requests and their errors, the storage used) and on the performance metrics you watch. An experience has at most 20 alerts, and creating them takes the permission "Create and configure alerts".
-
-The counters the library reports through `report.count` (the option `count` of `createRobloxServices`) come next, sent to a collector of your own; they say which part failed, where the native alerts only say that something did. A forum thread reports that the data store dashboard and the error report do not count errors alike: set the thresholds of an alert from what its own chart shows.
+Set up Roblox's native alerts first ([documentation](https://create.roblox.com/docs/production/analytics/alerts)): in the Creator Hub, **Configure > Alerts**, with a webhook, on the data store metrics (requests, errors, storage). They need no code and see what the game's own reports cannot: a server that crashed, a store whose requests fail everywhere at once. The counters the library reports (the option `count` of `createRobloxServices`) come next.
 
 ## Next
 
+- [Named operations](concepts/operations.md) and [Freeze of value](concepts/freeze.md).
 - [Sessions and the lease](concepts/sessions.md): what happens when a player changes server.
-- [Guarantees](guarantees.md): what the library promises, and what no Roblox library can.
-- [Modules](concepts/modules.md): receipts, gifts, trades, audit and switches, when your game needs them.
+- [Modules](concepts/modules.md): receipts, gifts, trades, audit, switches, player text.
+- [API reference](reference/api.md) and [Guarantees](guarantees.md).
