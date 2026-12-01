@@ -9,7 +9,9 @@ Version 1 of the core, session mode, is built in `src/` from sections 3 to 10, w
 interface of 11.1. Receipts, the inbox with the dropped items, the audit and the switches (11.2,
 11.3, 11.5, 11.6) are built on it in `src/modules`; transactions (11.4), leaderboards and the
 tools are not. Sections 18 to 26 carry version 7 of the requirements and are not built yet;
-their work is listed in section 27. Where this design departs from the requirements or adds to
+their work is listed in section 27. Section 29 carries version 8 (what games need: views, Studio
+without API access, several records per player, update steps, times, unknown keys, import), with
+its work in 27.1. Where this design departs from the requirements or adds to
 them, the change
 is listed in [Deviations and additions](#15-deviations-and-additions), and it is a proposal for
 `requirements.md`, which stays the source of truth. What the implementation changed or left out
@@ -45,6 +47,7 @@ is at the end of that list.
 26. [Alerts and test layers](#26-alerts-and-test-layers)
 27. [Work for version 7](#27-work-for-version-7)
 28. [Credits](#28-credits)
+29. [Version 8: what games need](#29-version-8-what-games-need)
 
 ## 1. Principles
 
@@ -2810,6 +2813,27 @@ service; "layer" a test layer of requirements section 8.
 | 26 | A `plugins/` folder for small game plugins on the public hooks, each publishable as its own package; the official modules stay beside the core, tested and released with it | A14 | 11.1 | layout and one plugin (rate limit) with its spec |
 | 27 | A Claude skill `rbx-playerdata` for the owner's games: declare a slice, write a named operation, turn a module on, add the declaration check | 8 | 26 | written at adoption in the first game |
 
+### 27.1 Work for version 8
+
+None of it is built. The numbers go on from the table above, and each item can be a mission of
+its own; the order follows what depends on what (36 and 37 need 35, 38 needs 37).
+
+| # | Work | Requirement | Design | Proved by |
+|---|---|---|---|---|
+| 28 | `viewAsync`: `viewRecord` (one read, decode on a copy, freeze), the view cache and its gate per record, the per-server share of the read budget | A16 | 29.1 | specs: held record marked held, no `UpdateAsync`, one request for two calls in flight, none within the cache time, memory when held here, the four refusals; scenario `viewWhileHeld` with its three invariants, 40 seeds; a role of the core suite on real servers |
+| 29 | `createMemoryStores` in `core/services`, `chooseStorage` with its probe, the option `storage`, `storage()`, the warning and the log event | A17 | 29.2 | specs on the fake engine: the five cases of A17; `entryGraph.spec` still finds no file of `testing/` behind the main entry; layer 3 on an experience with API access off; case `studioWithoutAccess` |
+| 30 | Update steps: `edit`, the tagged `Step` union, `applySteps` running both kinds on one trial state | A18, A1 | 29.4 | specs of A18; analysis under both solvers of a match on `step.kind` ended by `exhaustiveMatch`; the sweep with mixed steps |
+| 31 | `meta.clock`, the flag `written.owner`, the fold in the three transforms, `timesOf`, the bench invariant on the time away | A19 | 29.5 | specs of A19; scenario `awayTimeSkewedClocks`, 40 seeds; case `keyInfoInTransform` on the real service before a game relies on it; mutation: a fold that copies the stamp of a third-party write is caught |
+| 32 | `unknownSlices`, `unknownFields`, `findUnknownKeys`, the reason `UnknownKeys`, the refusal before the lock | A20 | 29.6 | specs of A20; a fixture game matching every reason still passes analysis under both solvers |
+| 33 | Conformance cases `storePerPlayer` (stores by the hundred, `ListKeysAsync` cost and delay) and `erasureTemplates` (dummy account on the test experience); their answers go to section 0 of the requirements | N6, N7 | 29.3 | the run ids in section 0; a refusal there selects the fallback naming of 29.3 before item 35 is built |
+| 34 | `generateErasureTemplates`: key template of the profile, data store template of the player's store, per environment and data version of the manifest, counted against 100; the check of a game's declaration | N6 | 29.3 | generation spec: every key the bench writes for a player matches a template; over 100 refused; a key with a random part refused |
+| 35 | The kinds `slot` and `member`: `Subject`, `buildName`, `parseName`, `nameRecord`, `recordName`, `locateRecord`, `idOf`, `subjectOf`, the declaration of kinds in the configuration, a period per kind | N7 | 29.3 | round trip of every subject; specs of N7; the scenarios of the core on a slot and on a member record; `fullServerRenewals` with two records per player |
+| 36 | The index: the zone `meta.index`, `createRecordAsync`, `listRecords`, the completion of `creating` entries at the load of the profile | N8 | 29.3 | specs: creation stopped after each step; the bound; scenario `slotLifecycle`, 40 seeds |
+| 37 | `deleteRecordAsync`: the `deleted` mark that fences, the removal, the completion of `deleting` entries; the repair tool over `ListKeysAsync`; erasure of a player with several records, by template and by webhook | N8, X5 | 29.3 | specs: deletion stopped after each step; refused with value in flight; a session that still held the record gets `NotOwned`; the erasure scenario with two slots and a member record |
+| 38 | Transfers and transactions between the records of one player and with a world, by record name | N7, T1 to T4 | 29.3 | the transfer and transaction sweeps run again with a slot and a member record as participants |
+| 39 | The `import` module: the adapter interface, the adapters of ProfileStore, DocumentService and Lapis (each read in its code first, and credited), the import marker, purchase ids and times carried | S7 | 29.8 | specs per adapter on a stored fixture; scenario `importDuringRollout`, 40 seeds |
+| 40 | `docs/reference/api.md`: the planned calls lose their mark as each lands; a recipe page for offline earnings, for a slot menu and for a visit | A16 to A20, N7, N8 | 29 | the docs build in strict mode |
+
 ## 28. Credits
 
 Ideas only; no code of these projects is in this repository unless `THIRD-PARTY.md` says so. The
@@ -2835,3 +2859,385 @@ credits table of [`requirements.md`](requirements.md#credits) has the links and 
 | Zombie Strike, HuskSync | | Teleport only once the save landed (23.1). |
 | Immer | Michel Weststrate | Freezing in production; its drafts are what 19.2 turns down (19). |
 | ree | Anime-Vanguards | The Studio probes of `JSONEncode` and `JSONDecode` behind 22 (read only, never run). |
+
+## 29. Version 8: what games need
+
+Version 8 of the requirements adds what games do and no risk had asked for. Nothing of this
+section is built; its work is in [27.1](#271-work-for-version-8). Each part says what is added to
+the record, to the protocol and to the API, what happens to the records that exist, and what the
+bench and the real suite gain.
+
+### 29.1 The view: reading a record with no session (A16)
+
+```luau
+export type View = {
+    exists: boolean, -- false: the key is absent; `read` then answers nil, never a default
+    held: boolean, -- another server holds the record: this is its last saved state
+    read: <T>(slice: Slice<T>) -> T?, -- frozen
+    times: Times?, -- 29.5, without the time away
+}
+
+viewAsync: (id: Id) -> Result<View> -- yields, unless this server holds the record
+```
+
+- **Protocol.** `viewRecord` makes one `GetAsync` through the services and nothing else. It then
+  follows the load of section 10 on a copy: `readRecord`, the refusal of an unknown migration
+  (`NewerData`), `validateSerialized`, the record and slice migrations, the codecs, the check
+  after decoding, the options of 29.6, `deepFreeze`. No step of it calls `UpdateAsync`, so a view
+  can neither take a record, nor leave a release request, nor save a migration. `Erased` and
+  `Corrupt` are answered as a load answers them; a corrupt view is not quarantined and does not
+  count for the breaker (it wrote nothing and sent nobody away).
+- **A held record.** `held` is `meta.owner.sessionId ~= nil`. The value is what the holder last
+  saved: its memory is ahead by at most `RENEW_PERIOD_SECONDS` plus a call, and the read may come
+  from the cache, `CACHE_WINDOW_SECONDS` more (6.5). The inbox, the orders and a prepared
+  transaction are not applied: a view shows the owned data as stored.
+- **A record held here.** `context.held[id]` is answered first, from memory, with `held = false`
+  and no request.
+- **Why a view decides nothing.** It is the cancel side of P7 with no fresh read behind it: an
+  opinion about the cache. `View` therefore has no way to write, and `host` gives modules no view
+  either; a module that needs the truth of another record deposits in its inbox (11.3).
+- **Cache.** `context.views`, by record name: the `Result` and the local time it was read
+  (`elapsedSince`). An entry younger than `VIEW_CACHE_SECONDS` is answered with no request; the
+  oldest entry leaves when `VIEW_CACHE_ENTRIES` is passed; calls in flight for one record wait on
+  one gate (`createGate`, woken through the scheduler, E12). A failed read is not kept.
+- **Budget.** A view costs one `GetAsync` request and no write (section 0 of the requirements).
+  Before it sends, `viewRecord` reads the `GetAsync` budget through the services: under
+  `VIEW_BUDGET_FLOOR` requests left, or past `VIEW_READS_PER_MINUTE` on this server, it answers
+  `Limited` at once. The floor is what the polls of a waiting load need (7.5), so views give way
+  to loads and never the reverse.
+
+| Constant (`ViewFormat`) | Start | Why |
+|---|---|---|
+| `VIEW_CACHE_SECONDS` | 30 | A visit or a profile card reads the same record several times in a row; three renewal periods of staleness at most. |
+| `VIEW_CACHE_ENTRIES` | 200 | A few views per player of a full server. |
+| `VIEW_READS_PER_MINUTE` | 60 | Half of the 120 requests a server with no player starts with; the bench sets it. |
+| `VIEW_BUDGET_FLOOR` | 30 | About the fresh reads of two loads waiting for a takeover (7.5). |
+
+**Existing records**: nothing changes in them. **Bench**: the adapter gains `view(server, id)`;
+scenario `viewWhileHeld` (servers that hold, change and release records while others view them,
+under the failures of the core) with three invariants: no write request on a key by a server
+that only viewed it; every view equals a state the key held at most
+`RENEW_PERIOD_SECONDS + CACHE_WINDOW_SECONDS + VIEW_CACHE_SECONDS` before; no load ends later
+than in the same seed without views. **Real suite**: one role of the core suite views a record
+another task holds, and reads `held = true` and the value of the last `Saved`.
+
+### 29.2 Studio without API access (A17)
+
+Mission 45 ran the Studio layer on memory stores built inside its test place, because the CI
+experience refuses API access in Studio. The library takes that over, so every game gets it.
+
+- **`createMemoryStores`**, in `core/services`: the data store port of section 3 over tables,
+  with the compare-and-set of `UpdateAsync`, key info stamped from the injected clock, and
+  nothing else: no cache, no throttle, no fault. The memory world of `testing/` keeps its own
+  fake with the faults; `entryGraph.spec` keeps proving the main entry loads no file of it.
+- **`chooseStorage`**, called once by `createPlayerData` before the manifest check (11.7):
+
+```luau
+export type StorageChoice = "roblox" | "memory"
+export type StorageOption = "auto" | "roblox" | "memory"
+
+chooseStorage: (services: Services, option: StorageOption) -> StorageChoice -- yields once
+```
+
+  With `auto` on a server where `server.isStudio` is false it answers `roblox` without a
+  request. In Studio it reads one fixed key of the manifest store; the read raising one of the
+  texts of `StorageFormat.NO_ACCESS_PATTERNS` selects `memory`; a success, a throttle code, a
+  timeout or any other error selects `roblox` (an outage in Studio is still an outage, P5). The
+  patterns are filled from the conformance case `studioWithoutAccess`, never guessed: until its
+  first run the list is empty and only `storage = "memory"` selects the fallback.
+- **One choice for the server.** The instance wraps the data store port once with the choice;
+  nothing looks at it again, so a record is never read from one storage and written to the other.
+  `storage = "memory"` on a live server raises at creation.
+- **Announced.** One `report.warn` (the cause, and that the data lasts until this server stops),
+  a `LogEvent` of the new step `storage` at the level `info`, and `playerData.storage()`, which a
+  game can show in its own debug overlay. Names are built as usual, with the environment
+  `studio`, so N3 holds whatever the storage.
+
+**Existing records**: untouched; the memory stores start empty at every server start. **Bench**:
+specs only, on `createFakeEngine`. **Real suite**: layer 3 runs the Studio scenarios on an
+experience with API access off and expects the announcement; the case records the error texts
+in section 0 of the requirements.
+
+### 29.3 Several records per player: slots and member records (N7, N8, N6)
+
+**The question.** A save slot is "player × slot name"; a player's record inside a world is
+"player × world id". Both are a second record of a player, so they get one design. What decides
+it is erasure (section 0 of the requirements): a key template is a static string around
+`{UserId}`, an experience has 100 templates, and no template has a wildcard. A key
+`u<userId>.w<worldId>` in one store could never be named, since world ids are open. A **data
+store template** can: it names every store whose name follows a pattern holding `{UserId}`.
+
+**Naming.** One store per player for everything of the player that is not the profile.
+
+| Record | Subject | Store | Key | Name between records |
+|---|---|---|---|---|
+| Profile (unchanged) | `{ kind = "player", userId }` | `<game>.player.<env>.v<n>` | `u<userId>` | `player/u<userId>` |
+| World (unchanged) | `{ kind = "world", id }` | `<game>.world.<env>.v<n>` | `w<id>` | `world/w<id>` |
+| Slot | `{ kind = "slot", userId, slot }` | `<game>.own.<env>.v<n>.u<userId>` | `s<slot>` | `slot/u<userId>.s<slot>` |
+| Member | `{ kind = "member", userId, world }` | `<game>.own.<env>.v<n>.u<userId>` | `w<world>` | `member/u<userId>.w<world>` |
+
+- `.r<testRun>` and `.t<tester>` come before `.u<userId>` in the store name, which keeps the
+  user id last; the 50 characters of a store name are checked as today, and a game whose prefix
+  leaves no room is refused at creation, not at the first slot.
+- `slot` and `world` follow `PART_PATTERN`. A slot name is the game's (`"1"`, `"creative"`).
+- `Subject` gains the two members; `buildName` and `parseName` stay the only code that writes
+  or reads a user id in a name (N1). `Id` stays `number | string`: a number is a profile, a
+  plain string a world, as today, and **a string holding `/` is a name between records**, which
+  `PART_PATTERN` forbids in a world id, so no existing id changes meaning.
+  `idOf(subject)` and `subjectOf(id)` are the public pair; `nameRecord` goes through
+  `locateRecord` for such an id.
+- **Erasure templates** (`generateErasureTemplates`): per environment and data version of the
+  manifest (N5), one key template `{ data_store_name = "<game>.player.<env>.v<n>", key_pattern =
+  "u{UserId}" }` and one data store template `{ data_store_pattern = "<game>.own.<env>.v<n>.u{UserId}" }`,
+  plus the key templates of the modules that keep a key per player. Two per name of the
+  manifest: fifty names fit in the limit.
+- **Fallback, if the conformance cases of item 33 refuse a store per player** (a limit on the
+  number of stores, a listing too slow to repair with, a data store template that does not match
+  this shape): slots move to keys `u<userId>.s<slot>` of one store `<game>.slot.<env>.v<n>`, with
+  one key template per slot of a declared closed list, and member records to keys
+  `u<userId>.w<world>` of one store, erased through the index on the webhook path only. The
+  subjects, the ids and the API do not change, which is why the store is decided in `buildName`
+  alone.
+
+**Kinds are declared.** The configuration lists the kinds a game uses; an id of another kind is
+refused at the call.
+
+```luau
+kinds = {
+    slot = { maxSlots = 5, renewPeriodSeconds = 10 },
+    member = { maxRecords = 50 },
+}
+```
+
+A kind takes the slices the game declares for it: `slice({ key, default, kind = "slot" })`, the
+profile when `kind` is absent. One instance, one registry; `read`, `update` and `apply` answer
+the reason `WrongKind` for a slice of another kind than the record's.
+
+**A session per record.** `context.held` is already indexed by id, and a session knows nothing
+of what its record is: a slot or a member record goes through `loadSession`, the three writes of
+section 6 and the protocol of section 7 unchanged, with `userIds = { userId }` in its key info.
+What changes:
+
+- **Choosing at load.** `bindPlayers` loads the profile, as today. The game then calls
+  `loadAsync(idOf({ kind = "slot", userId, slot }))` when the player has chosen, and
+  `releaseAsync` when the player leaves that slot. `loadAsync` of a slot or member record
+  answers `NotLoaded` when this server does not hold the profile of its player, and `NotListed`
+  when the index has no `ready` entry for it; the load mode `quiet` (a tool) skips both checks.
+- **Leaving.** The release of a profile first releases the player's other records held here,
+  in parallel, inside the same bound (7.7); `teleportAsync` saves and releases all of them and
+  sends only when every write is `Saved` (23.1).
+- **Budget.** Each record held renews at its period. `RENEW_BUDGET_SHARE` is checked against the
+  sum for a player: with the profile at 10 s, a second record at 10 s doubles the 6.7 writes a
+  minute and passes a third of the 20 a player brings. The start value for the other kinds is
+  therefore **30 s, with a lease of 90 s** for those kinds (the same ratios as 5.1), 2.2 writes
+  a minute more per record; a crash then loses up to 30 s of what the slot holds. A game whose
+  slot holds its value sets the period back to 10 and accepts the share. The bench decides.
+
+**The index (N8).** An owner zone of the profile, absent when the game declares no kind:
+
+```luau
+export type IndexEntry = { state: "creating" | "ready" | "deleting", order: number }
+-- meta.index: { [string]: IndexEntry }, by key in the player's store: "s2", "wplot-17"
+```
+
+| Call | Steps, each of which can be made again |
+|---|---|
+| `createRecordAsync(id)` | 1. In the profile: entry `creating`, refused past the bound of the kind (`TooMany`), then a save that must answer `Saved`. 2. `loadSession` of the record: write 1 creates the key. 3. Entry `ready`, written by the next save of the profile. Answers the session. |
+| `listRecords(userId)` | No request: the entries of the index of the profile held here, with their subject and state. |
+| `deleteRecordAsync(id)` | 0. Refused (`Busy`) when the record has an outbox entry or a transaction. 1. Entry `deleting`, saved. 2. The record's session (held here, or taken by a quiet load; `Held` when another server lives on it) writes `meta.deleted` and releases in one write 2: `acquireTransform` and `saveTransform` refuse a deleted record as they refuse an erased one. 3. `RemoveAsync` of the key. 4. The entry leaves at the next save. |
+
+- **After a crash.** The load of the profile reads the index. A `creating` entry: the key is
+  read once; present, the entry becomes `ready`; absent, the entry is dropped (the game asks
+  again). A `deleting` entry: steps 2 to 4 are run again by a task of the session; a key already
+  absent is a success.
+- **Why the entry first.** With the record first, a crash leaves a key no index names: found
+  only by a listing. With the entry first, the worst is an entry with no key, which the load
+  repairs with one read.
+- **Repair tool.** `reconcileRecords` (a Lune tool, and a call for support): `ListKeysAsync` of
+  the player's store against the index; a key with no entry is listed, never removed by itself.
+- **Erasure (X5).** By templates: the profile and the store go, nothing is left. By the webhook:
+  the tool marks and removes the profile as in 11.9, then lists the player's store and removes
+  every key. A member record names its world, and the world record may name the player in its
+  own slices: that is the game's data, reached by the extended erasure of X5.
+
+**Transfers.** `Delivery.from` and `to` hold names between records, which now include the two
+kinds; `locateRecord` places them. Moving coins from the profile to a slot is a transfer (T1) or,
+both being held by one server, a transaction (T2).
+
+**Existing records**: none moves. A game that turns a kind on gets an absent index, read as
+empty. A game that already keeps a second record per player under its own key imports it with
+the module of 29.8. **Bench**: the adapter's ids accept the new kinds; `slotLifecycle` with the
+two invariants of N8; the core's scenarios run with a slot and with a member record in place of
+the profile; `fullServerRenewals` with two records per player. **Real suite**: the conformance
+cases `storePerPlayer` and `erasureTemplates`, and a role that creates, releases, lists and
+deletes a slot across two servers.
+
+### 29.4 Plain updates in `applyAll` (A18)
+
+```luau
+export type OperationStep = { kind: "operation", id: Id, operation: string, args: unknown }
+export type UpdateStep = { kind: "update", id: Id, slice: string, edit: (data: unknown) -> unknown }
+export type Step = OperationStep | UpdateStep
+
+edit: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Step
+```
+
+`step` builds the first member and `edit` the second, so a game never writes the tag; the two
+members have distinct shapes, which both solvers need to keep `kind` a literal. `applySteps`
+already runs its steps on one trial state and commits it whole (`trySteps`, `commitSlice`); it
+gains a branch on `step.kind`, ended by `exhaustiveMatch(step.kind)`: an update step calls
+`runEdit` on the trial value of its slice, with `changeRefusal`, `askAllow`, `checkSlice` and the
+total check of `update`. The results array holds, at each position, the operation's result or
+the new value. `NamedStep` (transactions, `host.steps`) stays operations only.
+
+The owner's voxel engine keeps an `editProfile` facade over its 70 to 215 call sites per game
+that change several fields in place: it becomes one `applyAll` of update steps, one per slice
+touched, with no operation to name before the game is ready to name them.
+
+**Existing records**: no change. **Bench**: the `playerdata` adapter draws a share of its
+changes as mixed steps.
+
+### 29.5 Times on the service's clock (A19)
+
+```luau
+-- RecordTypes
+export type Clock = {
+    created: number?, -- seconds; set by an import (29.8), otherwise read from CreatedTime
+    ownerWrite: number?, -- seconds; the service's stamp of the last owner write folded
+    epoch: number, -- the epoch of the session that made that write
+    sessions: number,
+}
+export type Written = { build: string, server: string, place: number, at: number, owner: boolean? }
+
+-- PlayerDataTypes
+export type Times = {
+    created: number, -- seconds since the epoch, by the service
+    lastOwnerWrite: number?,
+    loaded: number?, -- the stamp of this session's acquiring write
+    awaySeconds: number?, -- nil when the record cannot say
+    sessions: number,
+}
+
+timesOf: (id: Id) -> Times? -- no yield; nil when no session is held
+```
+
+- **The fold.** A transform is given the key info of the value it works on: `UpdatedTime` is the
+  service's stamp of the write that produced that value. Every transform of the library (the
+  three writes of section 6, and the tools) starts with `foldClock`: when the stored
+  `written.owner` is true, `clock.ownerWrite = info.UpdatedTime / 1000` and `clock.epoch =
+  owner.epoch`; otherwise the clock is carried. Write 2 then stamps `written.owner = true`,
+  every other write `false`. The stamp of an owner write thus enters the record at the next
+  write, whoever makes it, and a write of a third party (a deposit while the player is away)
+  never passes for the owner's.
+- **Sessions.** `acquireTransform` adds one to `clock.sessions` when the load is not `quiet`.
+  It is part of the complete state of write 1, so a copy of that write changes nothing (E2), and
+  an acquisition adopted through `lastSession` (8.2) writes nothing more.
+- **The time away.** After write 1, the session has two numbers of the service: `ownerWrite`
+  as its own transform folded it, and the `UpdatedTime` of the key info write 1 returned.
+  `awaySeconds` is their difference, floored at 0, and nil when `clock` is absent, when
+  `ownerWrite` is nil, or when `clock.epoch` is not the epoch the record had before this
+  acquisition: the last session was then made by a build that does not fold, and its stamp is
+  missing.
+- **How wrong it can be.** A build older than version 8 carries `meta.clock` unchanged as an
+  unknown zone (4.1) and stamps `written` with no `owner`: its third-party write hides the
+  stamp of the release before it, and `ownerWrite` stays at the owner write before that one,
+  at most one renewal period earlier. A crash does the same by itself: the last renewal that
+  landed is the last owner write. The time away is therefore over by one renewal period at
+  most, and never under, except where a foreign tool stamps `written.owner = true`, which only
+  shortens it.
+- **Never a server's clock.** `written.at` stays what it was, a date for people. The bench
+  checks that nothing reads it.
+
+**Existing records** have no `clock`: `created` is answered from `CreatedTime`, `sessions` counts
+from the first load under version 8, and the first time away is nil; the game's code for "no time
+away" is the code of a first visit. `RecordFormat.FORMAT` stays 1: an older build keeps the zone
+it does not know. **Bench**: the fake stamps `CreatedTime` and `UpdatedTime` from its own clock,
+apart from every server's; scenario `awayTimeSkewedClocks` (servers an hour apart, crashes,
+deposits while away) with the invariant: a time away is never under the true gap between the
+last owner write and the acquisition, and over it by one renewal period at most. **Real suite**:
+the case `keyInfoInTransform`, three rounds as `staleCacheCommit`; a round where the key info
+does not match the value closes the feature until 6.5 has an answer for it.
+
+### 29.6 Refusing unknown keys (A20)
+
+`findUnknownKeys(record, registry, options) -> { slice: string, path: string }?` is pure. It
+runs in `prepareLoad` after `runRecordMigrations` and `runMigrations`, on the copy:
+
+- with `unknownSlices = "refuse"`, a key of `record.data` that no declared slice of the record's
+  kind has;
+- with `unknownFields = "refuse"` (the instance's, or the slice's own), a field of a stored table
+  that the default lacks, wherever `inferValidator` treats the default's table as a record (it
+  has named fields); a map (an empty default, or one whose keys the validator takes as data)
+  and an array are skipped, since their keys are the data.
+
+`prepareLoad` already runs before write 1 on the value read by `refuseAcquire`, which is where an
+unknown migration refuses (10): the new refusal sits beside it, with the reason `UnknownKeys`
+and `detail = { slice, path }`. Nothing is written, not even a release request. `bindPlayers`
+sends the player away with its message for a failed load; the breaker of I4 counts it. A view
+(29.1) runs the same check.
+
+**Existing records**: untouched; `keep` is today's behaviour. A game that turns `refuse` on while
+its records hold fields from an old build must first drop them by a migration, and the page of
+the option says it. **Bench**: specs only.
+
+### 29.7 The `shared` mode after version 8 (P6)
+
+Still deferred. What version 8 settles for it:
+
+- **World state** is not `shared`: a world record is a `session` record of the server that runs
+  the world. What several servers needed to write into a world key was the per-player part, and
+  that is now the member record, owned by the session of its player (29.3).
+- **A guild** is `shared`: members on many servers change it at once. It would be a new subject
+  kind with its mode (18.2 lets a kind state its mode), named in its own store with no user id,
+  so outside the erasure templates and on the webhook path. Its member list would be written as
+  the index is (29.3): the intent in the player's own record first, then the shared key.
+- **Reading** a guild member's data, or the farm of an absent player, is a view (29.1) and
+  needs no shared key.
+- Nothing of version 8 writes a key without an owner; the two halves of P6 (convergent data,
+  data of value under a lease) are unchanged.
+
+### 29.8 Import from another library (S7)
+
+A module, `modules/import`, a plug-in of the load (11.1):
+
+```luau
+export type Imported = {
+    library: "ProfileStore" | "DocumentService" | "Lapis",
+    data: unknown, -- the old data, as that library stored it
+    fromVersion: number?, -- its schema version; nil when the library stores none
+    created: number?, -- seconds, when the old record says
+    sessions: number?,
+    purchaseIds: { string }, -- granted there already
+}
+export type ImportAdapter = {
+    library: string,
+    locate: (userId: number) -> Name, -- the old store and key
+    read: (stored: unknown, info: KeyInfo?) -> Result<Imported?>, -- pure; nil: nothing to import
+    held: (stored: unknown) -> boolean, -- a live session of the old library
+}
+
+createImport: (playerData, { adapter: ImportAdapter, fromVersion: number?, import: (old: Imported) -> { [string]: unknown } })
+```
+
+- **When.** In `prepareLoad` of a profile whose key is absent, before write 1: one `GetAsync` of
+  the old key. `held` true: the load polls as in 7.5 and gives up at `LOAD_TIMEOUT_SECONDS`; the
+  old lock is never written. A failed read refuses the load (`Unresolved`), so write 1 never
+  creates a record of defaults where old data exists.
+- **The version.** DocumentService stores `dataSchemaVersion` beside its data and Lapis
+  `migrationVersion`; the adapter reads it into `fromVersion`. ProfileStore stores none: the
+  adapter answers nil and the `fromVersion` given to `createImport` is used, which the game sets
+  to the version its old code wrote. The game's `import` function gets it and returns the slices
+  by key; they go through the validators and the size checks of a load, and a refusal is
+  `MigrationFailed` with nothing written.
+- **One write.** Write 1 creates the record with those slices, `meta.imported = { library,
+  fromVersion, key, at }`, `meta.receipts` seeded with the purchase ids (11.2), and `meta.clock`
+  with `created` and `sessions` (29.5). A record that exists is never imported over: the import
+  only runs on an absent key, and a second server that raced loses the conditional write and
+  reads the record the first one made.
+- **The old key stays**, read only, for the shadow mode of 26 and for a way back.
+- Each field name above is read in the code of its library before its adapter is written, and
+  the library is credited in `requirements.md`; none of their code is copied.
+
+**Bench**: stored fixtures of the three formats under `bench/fixtures/`, a spec per adapter, and
+`importDuringRollout` (old and new servers live, players hopping) with the invariants: no record
+imported twice, none imported over data, no purchase id granted again.
