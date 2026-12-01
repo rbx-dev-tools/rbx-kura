@@ -23,10 +23,11 @@ Every branch is reviewed against this list before it is merged; a green report i
 
 ## How work is done here
 
-- **Prove before building.** The fault-injection bench (deterministic simulation in Lune) comes first; a feature is done when its scenario and invariants pass, not when it compiles.
+- **Iterate fast, verify heavy in the background.** A change ships with its unit specs (`lune run spec`, analysis under both solvers, lints: minutes), gets one read of its diff, and merges. The heavy checks (40-seed sweeps, mutation testing, real-server suites, TLA+ models, multi-reviewer reviews) never block a merge: they run in the background, on GitHub Actions where possible, and what they find is fixed in the next iteration.
+- **Full verification before production.** Before a published game with real players moves to a new version of the library, that version gets the full heavy pass: sweeps, real-server suite, review of what changed since the last verified version. Data lost in production cannot be recovered.
 - **Never run untrusted code.** Third-party repositories studied for ideas are cloned outside this tree and only read.
 - **Third-party code** that lands here keeps its license notice, and gets its section in `THIRD-PARTY.md` (what was taken, what changed, the full license text) in the same commit. DataStore2's license forbids reuse on our terms: take ideas from it, never code.
-- **Heavy runs** (long simulation sweeps, mutation testing, Studio, real-server trials) go to the owner's second PC through the global `pc2` skill, never on the coordinator's PC.
+- **Heavy runs** that cannot go to GitHub Actions (Studio, long local runs) go to the owner's second PC through the global `pc2` skill, never on the coordinator's PC.
 
 ## Public repository rules
 

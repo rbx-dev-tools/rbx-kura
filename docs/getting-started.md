@@ -282,10 +282,16 @@ coins.changed(function(userId, new, old, operation)
     CoinsChannel.send(userId, new.balance)
 end)
 
--- Grey out the shop while value may not leave the record (an outage, a handover).
-shopButton.Active = playerData.canMoveValue(userId)
-playerData.signals.canMoveValueChanged.connect(function(id, open) end)
+-- Tell the client when value may not move (an outage, a handover), so it can grey out its shop.
+-- The library runs on the server only: the client learns it through the game's own channel.
+playerData.signals.canMoveValueChanged.connect(function(userId, canMove)
+    ShopChannel.send(userId, canMove)
+end)
+-- At any moment: playerData.canMoveValue(userId). The server refuses the operation anyway
+-- (reason "NotConfirmed"), so greying out the button only spares the player a refusal.
 ```
+
+Unchanged parts of a value keep their identity: in `changed`, `old.items[id] == new.items[id]` means that item did not change, so a big inventory replicates as a patch with a comparison by reference.
 
 The other signals (`loaded`, `saved`, `saveResolved`, `sessionLost`, `released`, `applied`) are on `playerData.signals`.
 
@@ -334,11 +340,14 @@ The record is saved and released in one write, and the function runs only when t
 - **Studio never touches production data.** In Studio the stores are named for the environment `studio`, and asking for `production` there raises. A new profile starts with the `studio` value of each slice that gives one.
 - **Every development check is on**, whatever the options say: values frozen, each operation run twice, each save replaying what was applied, yields refused, a plain update that lowers a total raised. A bug of the game shows in Studio, not in production.
 - **Data stores need a universe.** A place file built by Rojo and opened locally has none. Publish the place once, or, in the edit flow before you press Play, give the session the ids of a published experience in the command bar: `game:SetUniverseId(1234567890)` then `game:SetPlaceId(1234567890)` (your own ids). The experience must also allow it: Game Settings, Security, *Enable Studio Access to API Services*.
-- **Without API access** every data store call raises, and the library has no silent fallback: a store that quietly forgot everything would hide the very bugs Studio is for. The load retries, gives up after the load timeout (90 seconds), and `bindPlayers` sends the player away with `loadFailed`. The output shows the error of the data store.
+- **Without API access** every data store call raises, and the library has no silent fallback: a store that quietly forgot everything would hide the very bugs Studio is for. The load retries, gives up after the load timeout (90 seconds), and `bindPlayers` sends the player away with `loadFailed`. The library prints nothing about it in this version.
+- **Several players work too.** A local server test names its players with negative user ids (-1, -2, ...); the library keeps their data under keys of the `studio` environment only: see [Test players in Studio](guides/studio-and-testing.md#test-players-in-studio).
+
+[Studio and testing](guides/studio-and-testing.md) has the rest: each forced check and what it catches, and tests in Lune with failures.
 
 ## 11. The options worth knowing
 
-Every option has a safe default, and an unknown name raises when the instance, the slice or the operation is declared, so a typo never keeps a default silently. The full list is in the [API reference](reference/api.md#configuration).
+Every option has a safe default, and an unknown name raises when the instance, the slice or the operation is declared, so a typo never keeps a default silently. The full list is in [Options](reference/options.md).
 
 | Option | Where | Default | What it does |
 |---|---|---|---|
@@ -379,7 +388,7 @@ A player brings 20 writes a minute to the budget of the experience. The library 
 | `Raised`, `Yielded` | Game code raised or yielded; `detail` holds the stack. | A bug of the game: nothing was changed. |
 | `Releasing`, `Closing` | The session is ending, or the server is. | Nothing; the player is leaving. |
 
-A load can also answer `Cancelled`, `Timeout`, `Corrupt`, `NewerData`, `MigrationFailed`, `Erased`, `Unresolved`, `OtherMode` or `Held`; a teleport `SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed` or `ReloadFailed`; a gift `SameRecord`, `NoTarget`, `OutboxFull` or `SessionEnded`. Each is described in the [API reference](reference/api.md#results).
+A load can also answer `Cancelled`, `Timeout`, `Corrupt`, `NewerData`, `MigrationFailed`, `Erased`, `Unresolved`, `OtherMode` or `Held`; a teleport `SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed` or `ReloadFailed`; a gift `SameRecord`, `NoTarget`, `OutboxFull` or `SessionEnded`. Each is described in [Reasons](reference/reasons.md).
 
 ## 13. Test your game in Lune
 
@@ -438,6 +447,7 @@ Set up Roblox's native alerts first ([documentation](https://create.roblox.com/d
 
 ## Next
 
+- [Recipes](guides/recipes.md): what games do every day, and [Troubleshooting](guides/troubleshooting.md).
 - [Named operations](concepts/operations.md) and [When value can move](concepts/moving-value.md).
 - [Sessions and the lease](concepts/sessions.md): what happens when a player changes server.
 - [Modules](concepts/modules.md): receipts, gifts, trades, audit, switches, player text.

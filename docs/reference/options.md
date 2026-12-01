@@ -1,0 +1,175 @@
+# Options
+
+Every option has a safe default: a game that sets nothing is protected. An option is a trade-off you may tune, never a guarantee you can switch off.
+
+## Where an option is set
+
+An option is written next to the other fields, at one of three **scopes**: the instance (`createPlayerData`), a slice (`slice`) or an operation (`slice.operation`). The narrowest one wins: an operation over its slice, a slice over the instance.
+
+<!-- example: reference/optionScopes -->
+```luau
+local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+
+return function(services: PlayerData.Services)
+    -- The instance: for every slice that sets nothing itself.
+    local playerData = PlayerData.createPlayerData(services, {
+        game = "mygame",
+        dataVersion = 1,
+        maxBytes = 100000,
+        debug = false, -- switched live with `playerData.setDebug(true)`
+    })
+    -- One slice: a big one, with a limit of its own, cloned instead of copied.
+    local plots = playerData.slice({
+        key = "plots",
+        default = { parts = {} :: { [string]: number } },
+        maxBytes = 500000,
+        writes = "clone",
+    })
+    -- One operation: it copies, although its slice clones.
+    local clear = plots.operation({
+        name = "Plots.clear",
+        writes = "copy",
+        run = function(data, _: nil)
+            table.clear(data.parts)
+            return data, nil
+        end,
+    })
+    local place = plots.operation({
+        name = "Plots.place",
+        run = function(data, part: { id: string, kind: number })
+            local parts = table.clone(data.parts) -- clone mode: clone along the path you change
+            parts[part.id] = part.kind
+            return { parts = parts }, nil
+        end,
+    })
+    return { playerData = playerData, plots = plots, place = place, clear = clear }
+end
+```
+
+Two mistakes raise at the declaration, so a typo never keeps a default silently:
+
+```text
+createPlayerData: "freezeValue" is not an option; known here: dataVersion, debug, detectYields, ...
+the option "writes" takes a writes, not cloned
+```
+
+## Forced in Studio and tests
+
+Some options are **development checks**: they catch a bug of the game before a player meets it. In Studio and under the test world (`createMemoryWorld`) they are **forced** on, whatever you wrote. Turning one off there is ignored, with one warning for each option of an instance:
+
+```text
+the option freezeValues = false is ignored in studio: this check stays on there (C4)
+```
+
+On a live server your value is used. What decides is where the code runs, as the services say it, not the field `environment`, which only names the stores. "As set" in the table means Studio uses your value like a live server.
+
+## Every option
+
+| Option | Scopes | Default | Studio and tests |
+|---|---|---|---|
+| [`mode`](#mode) | instance | `"session"` | as set |
+| [`writes`](#writes) | instance, slice, operation | `"copy"` | as set |
+| [`maxBytes`](#maxbytes) | instance, slice | 262,144 | as set |
+| [`refuseBuffers`](#refusebuffers) | instance, slice | off | as set |
+| [`debug`](#debug) | instance | off | as set |
+| [`freshReadBeforeWrite`](#freshreadbeforewrite) | instance | off | as set |
+| [`freezeValues`](#freezevalues) | instance, slice | on | forced |
+| [`detectYields`](#detectyields) | instance | on | forced |
+| [`strictUpdates`](#strictupdates) | instance | off | forced |
+| [`doubleRun`](#doublerun) | instance, slice | off | forced |
+| [`replayCheck`](#replaycheck) | instance, slice | off | forced |
+| [`validateEveryWrite`](#validateeverywrite) | instance, slice | off | forced |
+
+### `mode`
+
+The rules the records of this instance follow.
+
+- `"session"`: one server owns a record at a time, and value is protected. **Keep it** for anything a player owns.
+- `"unlocked"`: no owner and no lease, for data with no value, such as settings. A save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. `canMoveValue` is always false, and a total, uniques or a module that moves value is refused.
+
+An `unlocked` instance never takes a record a `session` instance wrote (the load answers `OtherMode`): a game that uses both gives each instance its own `game` prefix.
+
+### `writes`
+
+What `run` and `edit` are given.
+
+- `"copy"`: a private deep copy, which the function may change in place and return. The library keeps the identity of every table that did not change.
+- `"clone"`: the frozen value itself; the function clones along the path it changes (`table.clone`), and a forgotten clone raises.
+
+**Change it** to `"clone"` for a big slice. On a live server a copy of an inventory of 2,000 items cost 4.5 to 6.4 ms per operation, against a few microseconds for manual clones; on ordinary slices it costs under 60 µs. Studio tells you which slice: a copy over about 1 ms warns once.
+
+```text
+a write of slice "bag" took 4.80 ms in copy mode: declare it with writes = "clone" and clone along the path each operation changes (A10)
+```
+
+A plain `update` follows its slice's setting; an operation may set its own.
+
+### `maxBytes`
+
+The largest encoded size of one slice, in bytes of JSON. A change that passes it is refused with `TooLarge` and nothing changes. **Raise it** for a slice that holds a build or a long list. A key holds 4 MiB for all the slices together, and this version checks each slice, not their sum.
+
+### `refuseBuffers`
+
+Refuses a buffer in the stored value of a slice. A data store keeps the bytes of a buffer, but a tool that reads the stored JSON sees base64. **Turn it on** for a slice your tools must read.
+
+### `debug`
+
+Logs every step of the protocol (acquire, renewal, save, release, transfers) at the level `debug` through `report.log`, one line each, prefixed `[playerdata]`. **Turn it on** to see why a load waits or a save fails. `playerData.setDebug(on)` switches it live on one server.
+
+### `freshReadBeforeWrite`
+
+Reads the key without the cache before every write that may commit, which adds one read per save. It is off because a commit made from a cached value is refused and run again by the service, as measured on live servers. **Leave it off** unless you have a reason to distrust that.
+
+### `freezeValues`
+
+Every value the library hands out is deep-frozen, so a change in place raises `attempt to modify a readonly table` instead of being lost silently. It costs under 2% of the check every edit already pays. **Turn it off** for one slice, in production only, after measuring that it matters.
+
+### `detectYields`
+
+Runs each function of the game (operations, edits, validators, codecs, totals, migrations, listeners) in a coroutine made for the call, so a yield refuses the call with `Yielded`. **Leave it on**: without it, a yield inside an operation lets other code run in the middle of a change. The grant of a purchase is checked whatever this option says.
+
+### `strictUpdates`
+
+A plain `update` that lowers a declared total, or drops a unique item, **raises** in the caller. Off, in production, it is applied, counted (`update.loweredTotal`) and not refused, because refusing it there would turn a missed test into a broken game. **Turn it on** if your game would rather fail the call. It also makes the defects a module finds (a gift whose credit differs from its debit, a drop that moves value) errors in the report.
+
+### `doubleRun`
+
+Runs each operation and edit twice on the same input and compares. A difference (a clock, a random number, state from outside) raises in Studio and tests, and is reported on a live server, where the first run is kept. **Turn it on** in production to find an impurity that only shows with real players; it doubles the cost of every write.
+
+### `replayCheck`
+
+At each save, runs again what was applied since the last one, on the value saved then, and reports the first write that differs. It reports and never stops the save, in Studio too. After 512 writes between two saves the check of that save is skipped, with a warning. **Turn it on** in production together with `doubleRun`.
+
+### `validateEveryWrite`
+
+Checks each new value of a slice whole on its stored form, with its depth and the path of what is wrong, instead of on its new tables only. A codec that writes a form a data store refuses is then found at the edit that caused it. The load and the save validate the stored form whatever this says. **Turn it on** in production while a new codec is young.
+
+## The renewal period
+
+A session renews its hold on a record with its periodic save, **every 10 seconds** in version 0.1.0. It is a constant today, not an option (`SessionFormat.RENEW_PERIOD_SECONDS`, with a lease of three periods). The trade-off it sets, for the day it becomes one:
+
+| Renewal every | Requests per player per minute | Lost at worst by a crash | A dead server's record is taken after |
+|---|---|---|---|
+| **10 s** (today) | 6 | about 10 s | about 35 s |
+| 30 s | 2 | about 30 s | about 1 min 45 |
+| 60 s | 1 | about 1 min | about 3 min 30 |
+
+A player brings 20 writes a minute to the budget of the experience. A normal handover (a teleport, a server change) waits for none of this: the holder is asked for the record and gives it, in 1.2 to 1.6 seconds as measured between live servers.
+
+## What is not an option
+
+These fields describe a declaration; they are not trade-offs.
+
+| Where | Fields |
+|---|---|
+| instance | `game` and `dataVersion` (required), `environment`, `place`, `testRun`, `testers`, `acknowledgedReset` |
+| slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `codec` |
+| operation | `name` and `run` (required), `category`, `once` |
+
+- `game` is a short prefix used in the store names, and `dataVersion` the version of your data: changing it starts every player from empty data, which is for before release.
+- `environment` is `"production"`, `"staging"`, `"test"` or `"studio"`; absent, it is `"studio"` in Studio and `"production"` elsewhere. Asking for `"production"` in Studio raises.
+- `place` names the stores of one place, for data a game keeps per place; `testRun` the stores of one integration run.
+- `testers` isolates players by configuration (N4), by user id: `{ [1234567890] = { tester = "fresh" } }` gives that player another profile under the same id, `{ dataVersion = 2 }` a fresh data version, both together both. No code change.
+- `acknowledgedReset` states a reset in production (N5): the data version whose new store names the manifest may list while it lists others. Without it, `bindPlayers` fails the start when the names changed.
+
+Each module takes its own settings in its `create` call: see [receipts](../modules/receipts.md), [transfers](../modules/transfers.md), [trades](../modules/trades.md), [audit and switches](../modules/audit-and-switches.md) and [player text](../modules/player-text.md).
