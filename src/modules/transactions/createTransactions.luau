@@ -67,7 +67,8 @@ local function createTransactions(
         end,
         beforeClose = function()
             -- The transactions in flight get a moment to decide. One that does not is left as its
-            -- keys hold it: a release never drops a pending state, and the next owner resolves.
+            -- keys hold it: a release drops a pending state only for the outcome this server
+            -- decided, and the next owner resolves the rest.
             local services = host.services
             local waited = 0
             while state.active > 0 and waited < TransactionFormat.CLOSE_SECONDS do

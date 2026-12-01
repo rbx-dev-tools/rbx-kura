@@ -97,8 +97,9 @@ export type Memory = {
 --   "asked"     the resolution is in memory, and the next write is asked to record it: the
 --               reservation is over, since nothing is left to apply
 --   "resolved"  a saved write of the session found or recorded the outcome: the hold is over
--- A participant whose release began before the decision is asked nothing more: it goes to
--- "decided" with the decision, stays there, and its next owner resolves the record.
+-- A participant whose release began before the decision gets it in memory all the same, for the
+-- release to carry (it waits for the reservation), and no write of its own. Once its session
+-- ended it goes to "decided" with the decision, and its next owner resolves the record.
 export type Phase = "reserved" | "prepared" | "decided" | "applying" | "asked" | "resolved"
 
 -- One participant of a transaction this server is working on: the reservation of its slices.

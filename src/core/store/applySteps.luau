@@ -18,7 +18,8 @@
 -- reserved by it, or they are refused ("NotReserved"). Its own reservation does not stop them,
 -- and neither a plug-in nor an `allow` hook of the game is asked whether they may run: they
 -- complete what a prepare accepted and a write made durable. The reservation of any other plug-in
--- still refuses them. The lease of the core is asked in every mode.
+-- still refuses them. The lease of the core is asked in every mode; decided steps ask only its
+-- time (`leaseRunning`), not whether the session releases or the server closes.
 --
 -- Every slice is kept before any listener is told: a listener that changes a slice a later step
 -- also changed is not written over, and finds the record as all the steps left it.
@@ -37,6 +38,7 @@ local classifyFlow = require("../operations/classifyFlow")
 local failureVerb = require("../../libraries/failureVerb")
 local keepSlice = require("./keepSlice")
 local leaseRefusal = require("../session/leaseRefusal")
+local leaseRunning = require("../session/leaseRunning")
 local logReplay = require("./logReplay")
 local moveRefusal = require("../session/moveRefusal")
 local originOf = require("./originOf")
@@ -62,9 +64,14 @@ local function applySteps(
 ): (StoreTypes.Outcome, { unknown }, { PlayerDataTypes.Applied })
     local results: { unknown } = {}
     local applied: { PlayerDataTypes.Applied } = {}
+    local decided: boolean = mode == "decided"
     if session.state == "Ended" or session.state == "Loading" then
         return refuse("NotLoaded"), results, applied
-    elseif session.state ~= "Held" then
+    elseif session.state ~= "Held" and not (decided and session.state == "Releasing") then
+        -- A release waits for the decided steps of a reservation (`awaitCollectable`), so that
+        -- its write carries them with their outcome. Steps that come after its snapshot left are
+        -- in no write, and neither is the outcome a module asks with them: the key keeps the
+        -- pending state, for the next owner.
         return refuse("Releasing"), results, applied
     end
 
@@ -193,8 +200,15 @@ local function applySteps(
         end
     end
     if classifyFlow(net, gone) then
+        -- Decided steps ask the time of the lease and nothing else: a session that releases, or a
+        -- server that closes, still puts them in memory, since its release is the last write
+        -- that can carry them with their outcome (design 11.4). Nothing lets value out of the
+        -- record meanwhile: every other move is refused there.
         local closed: PlayerDataTypes.Reason? = leaseRefusal(context, session)
-        if mode ~= "decided" then
+        if decided then
+            local running: PlayerDataTypes.Reason? = if leaseRunning(context, session) then nil else "NotConfirmed"
+            closed = running
+        else
             if closed == nil then
                 closed = moveRefusal(context, session, nil)
             end

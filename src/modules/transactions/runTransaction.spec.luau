@@ -151,14 +151,15 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test(
-        "nothing is asked of a record whose release is under way, and its key is not counted resolved",
+        "a release that waits for the decision carries the abort, and the decision key goes after it",
         function(expect)
             runOnTradeStage(17, function(stage)
                 local a = stage.node("A")
                 local item = start(stage, a)
                 -- The prepare of the buyer takes its time. Once the seller is prepared its player
-                -- leaves, and the release lands while its call raises: from then on every save of
-                -- that session answers `Saved` without writing anything.
+                -- leaves: the release waits for the reserved slices, the abort comes (the seller
+                -- may not let value out any more), and the release lands while its call raises.
+                -- From then on every save of that session answers `Saved` without writing.
                 stage.world.faults.add({
                     kind = "delay",
                     op = "UpdateAsync",
@@ -188,16 +189,82 @@ return function(spec: SpecTypes.Spec)
                 stage.sleep(12)
                 local _, sellerHas, sellerZone = stored(stage.world, SELLER, item)
                 expect.equal(sellerHas, true)
-                expect.truthy(sellerZone.pending, "the key of the seller still holds the future state")
-                expect.equal(trade.pending.status(), "unresolved", "the seller could not say")
-                local decided = decision(stage.world, trade.pending.id)
-                assert(decided ~= nil, "the decision key was removed while a record was still prepared")
-                expect.equal(decided.state, "aborted")
-                expect.equal(decided.acknowledged, { ["player/u1002"] = true })
+                expect.equal(sellerZone.pending, nil, "the release wrote the abort it waited for")
+                local recorded = sellerZone.resolved[trade.pending.id]
+                expect.equal(if recorded ~= nil then recorded.outcome else nil, "aborted")
+                expect.equal(trade.pending.status(), "unresolved", "the release had not landed at the report")
+                expect.equal(decision(stage.world, trade.pending.id), nil, "both records are clean: the key goes")
                 expect.equal(balance(a, BUYER), 100)
             end)
         end
     )
+
+    spec.test("a commit decided while the release of a participant waits is applied by that release", function(expect)
+        runOnTradeStage(20, function(stage)
+            local a = stage.node("A")
+            local item = start(stage, a)
+            -- Once both prepares are in, the commit takes two seconds to reach the service, and
+            -- the seller leaves meanwhile: past the last check, before the decision is known.
+            atWrite(stage, "A", PLAYERS, 2, function()
+                stage.world.faults.add({
+                    kind = "delay",
+                    op = "UpdateAsync",
+                    server = "A",
+                    store = DECISIONS,
+                    seconds = 2,
+                    count = 1,
+                })
+                a.server.spawn(function()
+                    a.server.sleep(0.5)
+                    stage.leave(a, SELLER)
+                end)
+            end)
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            stage.sleep(12)
+            local sellerCoins, sellerHas, sellerZone = stored(stage.world, SELLER, item)
+            expect.equal(sellerHas, false, "the release carried the steps")
+            expect.equal(sellerCoins, 30)
+            expect.equal(sellerZone.pending, nil)
+            local recorded = sellerZone.resolved[trade.pending.id]
+            expect.equal(if recorded ~= nil then recorded.outcome else nil, "applied")
+            local _, buyerHas = stored(stage.world, BUYER, item)
+            expect.equal(buyerHas, true)
+            expect.equal(decision(stage.world, trade.pending.id), nil)
+        end)
+    end)
+
+    spec.test("a commit that lands while the server closes is applied by the releases", function(expect)
+        runOnTradeStage(21, function(stage)
+            local a = stage.node("A")
+            local item = start(stage, a)
+            atWrite(stage, "A", PLAYERS, 2, function()
+                stage.world.faults.add({
+                    kind = "delay",
+                    op = "UpdateAsync",
+                    server = "A",
+                    store = DECISIONS,
+                    seconds = 1,
+                    count = 1,
+                })
+            end)
+            atWrite(stage, "A", DECISIONS, 1, function()
+                a.server.spawn(function()
+                    a.server.shutdown()
+                end)
+            end)
+            local trade = stage.trade(a, SELLER, BUYER, item, 30)
+            assert(trade ~= nil, "no trade")
+            stage.sleep(12)
+            local sellerCoins, sellerHas, sellerZone = stored(stage.world, SELLER, item)
+            expect.equal(sellerHas, false, "the steps refused while closing would stay prepared")
+            expect.equal(sellerCoins, 30)
+            expect.equal(sellerZone.pending, nil)
+            local _, buyerHas, buyerZone = stored(stage.world, BUYER, item)
+            expect.equal(buyerHas, true)
+            expect.equal(buyerZone.pending, nil)
+        end)
+    end)
 
     spec.test("a resolution asked while a save is on its way goes out with the next one", function(expect)
         runOnTradeStage(18, function(stage)

@@ -127,6 +127,12 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - Game passes: `argsOf` runs through the yield check, and a grant the library refused is tried
   again while the player stays.
 - The same restart announced again saves nothing again.
+- Transactions: a participant whose release waits for its reserved slices while the decision
+  comes is released with the outcome. An abort is recorded and its pending state dropped; the
+  steps of a commit are applied, also on a server that closes. No record leaves its server still
+  prepared for a transaction that server decided, so its decision key can be removed.
+  `host.steps` in mode `"decided"` now asks only the time of the lease, not whether the session
+  releases or the server closes.
 
 ### Changed in the stored format
 
