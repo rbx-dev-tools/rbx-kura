@@ -40,23 +40,52 @@ A player's data belongs to one server at a time. Every save checks that this ser
 | **operation** | a named change your game declares, such as "buy an item", run by `apply` |
 | **release** | the last save, after which another server may load the record |
 
-## Modules and plug-ins
+## Rules and modules
 
-The core of the library only knows how to hold, change and save a player's data safely. Everything else is an add-on that your game turns on only if it needs it. There are three levels, from the lightest to the deepest:
+The core of the library only knows how to hold, change and save a player's data safely. You add to it in two ways, and the question that picks one is: **must something be saved together with the change?**
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 60}}}%%
 flowchart LR
-    L1["Level 1: your own rule<br/>(anti-cheat, logs)"] --> H["The two hooks:<br/>allow, before a change<br/>applied, after a change"]
-    L2["Level 2: a plug-in<br/>(rateLimit)"] --> H
-    L3["Level 3: a module<br/>(Receipts, Game passes,<br/>Transfers, Trades, Audit)"] --> P["The plug-in points:<br/>load, save, after a save,<br/>value moving, shutdown"]
+    R["A rule<br/>(anti-cheat, rate limit, logs)"] --> H["The hooks:<br/>allow, before a change<br/>applied, after a change"]
+    M["A module<br/>(Receipts, Game passes,<br/>Transfers, Trades, Audit)"] --> P["The plug-in points:<br/>load, save, after a save,<br/>value moving, shutdown"]
     H --> C["The core:<br/>holds and saves<br/>the player's data"]
     P --> C
 ```
 
-- **Level 1, the hooks.** `allow` is asked before every change and may refuse it; `applied` hears every change after it happened. Enough for a rate limit, an anti-cheat rule or analytics.
-- **Level 2, a plug-in.** The same hooks, packaged with a name and its own tests (`plugins/rateLimit`). It keeps nothing in the record.
-- **Level 3, a module.** When something must be saved in the same write as the change it guards (the purchase id beside the item it granted), the module owns a zone of the record and the core calls it at fixed points. A module your game never turns on costs nothing and leaves no field in the record.
+- **A rule** refuses or watches a change, and saves nothing. `allow` is asked before a change and may refuse it; `applied` hears every change after it happened. You write a rule in your game in a few lines. A rule you want in several games can be put in a folder of its own with its tests, a **plug-in**, like `plugins/rateLimit`: that is only where the code lives, it works the same way.
+- **A module** is needed when something must be saved **in the same write** as the change: the purchase id beside the coins it granted, so a crash between two writes can never grant a purchase twice. The module owns a zone of the record and the core calls it at fixed points. The official modules cover purchases, game passes, gifts and trades; a module your game never turns on costs nothing and leaves no field in the record.
+
+| | A rule | A module |
+|---|---|---|
+| **Example** | a frozen account cannot offer a trade; at most 6 trades a minute | a purchase with Robux is never granted twice |
+| **Can refuse a change** | yes | yes |
+| **Saves data of its own** | no | yes, in the same write as the change |
+| **Where the code lives** | in your game, or shared as a plug-in | beside the core, tested with it |
+| **Effort** | a few lines | a component of its own |
+
+### For the whole game, or for one slice
+
+| When | For the whole game | For one slice |
+|---|---|---|
+| after a change | `playerData.signals.applied` | `coins.changed(function(id, new, old) ... end)` |
+| before a change, to refuse it | `playerData.allow`, which sees every slice: check `request.slice` to keep one | not yet: filter `request.slice` in `playerData.allow` |
+| the shape of the data | | the `validate` of the slice |
+| one gesture of the game | | the operation itself: its `run` returns nil to refuse |
+
+A rule about one slice, today:
+
+```luau
+playerData.allow(function(request)
+    if request.slice ~= "coins" then
+        return nil -- another slice: let it through
+    end
+    if frozenAccounts[request.id] then
+        return "Closed" -- refused: the coins do not change
+    end
+    return nil
+end)
+```
 
 ### When the core calls a module
 
@@ -70,7 +99,7 @@ flowchart TB
     E --> F["The server shuts down: the module finishes<br/>or hands over its work"]
 ```
 
-For example, a purchase: Roblox asks the receipts module to grant a product, the module changes the player's data, and the purchase id is saved in the same write as the item. Only after that save succeeds does the module tell Roblox the purchase is done, so a purchase is never granted twice and never lost. [Modules as plug-ins](modules.md) lists every point, and [Writing a small module](writing-a-module.md) shows the three levels in code.
+For example, a purchase: Roblox asks the receipts module to grant a product, the module changes the player's data, and the purchase id is saved in the same write as the item. Only after that save succeeds does the module tell Roblox the purchase is done, so a purchase is never granted twice and never lost. [Modules as plug-ins](modules.md) lists every point, and [Writing a small module](writing-a-module.md) shows both in code.
 
 ## In detail
 
