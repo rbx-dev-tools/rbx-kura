@@ -75,7 +75,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `apply(id, operation, args)` | no | Runs an operation. |
 | `step(id, operation, args)` and `applyAll(steps)` | no | Several operations on one record, all or nothing. |
 | `canMoveValue(id)` | no | Whether value can move out of the record now: a state of this server's ownership (lease confirmed, last save `Saved`, not closing, no plug-in blocking), not a permission. Gameplay gains never need it. |
-| `saveAsync(id)` | yes | Saves now, and answers the outcome. |
+| `saveAsync(id)` | yes | Saves now, and answers the outcome. A save asked too often for one record (more than `FORCED_SAVES_PER_MINUTE` a minute) or while the request budget has no room for it (E6) is refused with nothing sent and answers `Failed`, counted as `save.limited`: the next periodic save carries the changes, so a game never loops on `saveAsync` until `Saved`. |
 | `loadAsync(id, cancelled?, mode?)` | yes | Loads a record and answers its session. `mode` is `"ask"` (the default: a holder is asked for the record) or `"quiet"`, the load of a tool: nothing is asked of a holder, the record is taken only when nobody holds it or its holder stayed still for a whole lease, and a holder that lives answers `Held`. |
 | `teleportAsync(id, send, cancelled?)` | yes | Saves and releases the record in one write, then calls `send`, the game's call to `TeleportService`, only when that write is `Saved`. When the teleport does not happen the reason says why (`Releasing`, `Busy`, `SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`) and the player keeps a session here, the same one or the record loaded again. |
 | `sessionOf(id)` | no | The session this server holds for an id, or `nil`. |
