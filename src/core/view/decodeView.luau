@@ -6,7 +6,11 @@
 --
 -- An absent key is `absent`, never the defaults passed off as data. `held` is whether a session
 -- owns the record, read from the stored owner: the value is then what that session last saved.
+--
+-- `kind` is the kind of the record the id names (N7): only the slices that kind holds are decoded,
+-- as its load does.
 local ControlTypes = require("../control/ControlTypes")
+local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
 local SliceTypes = require("../slices/SliceTypes")
@@ -24,7 +28,8 @@ local function decodeView(
     registry: SliceTypes.Registry,
     mode: ControlTypes.Mode,
     value: unknown,
-    isStudio: boolean
+    isStudio: boolean,
+    kind: NamingTypes.RecordKind?
 ): ViewTypes.Decoded
     if value == nil then
         return { kind = "absent" }
@@ -37,7 +42,7 @@ local function decodeView(
     elseif record.meta.erased ~= nil then
         return refuse("Erased", nil)
     end
-    local prepared = prepareLoad(registry, record, isStudio)
+    local prepared = prepareLoad(registry, record, isStudio, kind)
     if not prepared.ok then
         return refuse(prepared.reason or "Corrupt", prepared.detail)
     end

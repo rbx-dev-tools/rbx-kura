@@ -11,6 +11,7 @@ local SessionTypes = require("../session/SessionTypes")
 local ViewTypes = require("./ViewTypes")
 local createGate = require("../../libraries/createGate")
 local elapsedSince = require("../../libraries/elapsedSince")
+local kindOf = require("../naming/kindOf")
 local nameRecord = require("../naming/nameRecord")
 local readStamp = require("../../libraries/readStamp")
 local readView = require("./readView")
@@ -65,7 +66,7 @@ local function createViews(context: SessionTypes.Context): (id: PlayerDataTypes.
         views.inFlight[path] = gate
         local at = readStamp(clocks)
         -- The gate must open whatever happens, or the callers waiting on it would wait for ever.
-        local failure, result, answered = safeCall(readView, context, views, name)
+        local failure, result, answered = safeCall(readView, context, views, name, kindOf(id))
         views.inFlight[path] = nil
         local answer: Result
         if failure ~= nil then

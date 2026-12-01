@@ -28,9 +28,9 @@ local function failed(reason: PlayerDataTypes.Reason, detail: unknown): Result
 end
 
 -- The answer a read that answered gives: the view, or the refusal a load would give.
-local function answerOf(context: SessionTypes.Context, value: unknown): Result
+local function answerOf(context: SessionTypes.Context, value: unknown, kind: NamingTypes.RecordKind?): Result
     local registry = context.slices
-    local decoded = decodeView(registry, context.mode, value, context.services.server.isStudio)
+    local decoded = decodeView(registry, context.mode, value, context.services.server.isStudio, kind)
     if decoded.kind == "absent" then
         return { ok = true, value = buildView(registry, false, false, {}) }
     elseif decoded.kind == "found" then
@@ -44,7 +44,8 @@ end
 local function readView(
     context: SessionTypes.Context,
     views: ViewTypes.Views,
-    name: NamingTypes.Name
+    name: NamingTypes.Name,
+    kind: NamingTypes.RecordKind?
 ): (Result, boolean)
     local refused: PlayerDataTypes.Reason? = viewRefusal(context, views)
     if refused ~= nil then
@@ -65,7 +66,7 @@ local function readView(
         end
     )
     if answer.status == "returned" then
-        return answerOf(context, answer.value.value), true
+        return answerOf(context, answer.value.value, kind), true
     elseif answer.status == "raised" then
         local level = classifyThrottle(answer.failure.message)
         if level ~= nil then
