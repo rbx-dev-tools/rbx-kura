@@ -20,7 +20,7 @@ git submodule ([Getting started](docs/getting-started.md)).
   `createDrops`, `createTransactions`, `createSwitches`, `createAudit` with `createAnalyticsSink`
   and `mapEconomyEvents`, `createPlayerText` with `createRobloxTextFilter`, and `codecs`. For
   tools: `sweepOutbox` and `sweepTransactions`. The entry is the only way to load a module.
-- **Types**: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `Reason`,
+- **Types**: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `Result<R>`, `Reason`,
   `Pending<R>`, `SaveOutcome`, `Session`, the definitions, and what each module returns.
 
 `require(PlayerData.testing)` is a second entry, for a game's own Lune specs:
@@ -123,6 +123,21 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   cause and logs an event `storage`. `playerData.storage()` answers `"roblox"`, `"memory"` or
   `"probing"`. `"roblox"` refuses the fallback, `"memory"` asks for it; a live server never uses
   memory stores. Types `StorageState` and `StorageOption`.
+- **What a change answers** (A22): `apply` answers `data`, the value it left in its slice, frozen
+  and typed; `applyAll` answers `data`, the value of each step's slice. `Operation<A, R, T>`
+  carries its slice's type (T defaults to `any`, so `Operation<A, R>` still names any operation).
+  A listener of `changed` gets the operation's arguments after its name, and an `applied` event
+  carries `args` and `data`. `slice.observe(watch)` gives the slice's value in every record held,
+  then each new value.
+- **Which step refused** (A19): a refusal of `applyAll` carries `step`, with its index, its
+  operation, its slice and a `cause` typed by what refused it. Types `StepsResult`,
+  `StepRefusal`, `StepCause`, `ApplyResult<R, T>`.
+- **Waiting for a record** (A23): `waitForLoad(id, maxSeconds?)` yields until the record is held,
+  or answers why not; the reason `Left`, which a match ended by `exhaustiveMatch` must now handle.
+- **Calls bound to a player** (A24): `forPlayer(player)` gives `read`, `apply`, `step`, `edit`,
+  `applyAll` and `waitForLoad` for that player's profile. Type `PlayerHandle`.
+- **Receipt handlers** (T5): `handle` and `handleWith` return the function that removes the
+  handler, and binding a product again replaces its handler with a warning, where it raised.
 
 ### Fixed
 
