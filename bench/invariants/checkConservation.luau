@@ -8,7 +8,11 @@
 -- nothing), one the library carried as a transfer as T3 (exactly once), one the game did by hand
 -- as T1, a deposit into a world chest as T4. Destroyed value is a breach only where the library
 -- promised the move whole (T2, T3, and a deposit it carried). A unique item must end in at most
--- one container (I1); an item in none is counted as lost, not as a breach.
+-- one container (I1). An item in none is counted as lost, and breaches T1 once a record held it:
+-- it then vanished from the keys. An item dropped and never picked up is excused only on a library
+-- that keeps dropped items in server memory; one that keeps them in their record (`drops`) holds
+-- them in a key at every instant. Judged on the settled state, once every player came back
+-- (`restPass`), as T6 is.
 local GameFormat = require("../game/GameFormat")
 local GameTypes = require("../game/GameTypes")
 local InvariantTypes = require("./InvariantTypes")
@@ -37,7 +41,27 @@ type Move = {
 }
 
 local checkConservation: InvariantTypes.Check = function(facts, report)
-    local profiles, chest, metrics = facts.finalProfiles, facts.finalChest, report.metrics
+    local settled, metrics = facts.settled, report.metrics
+    local profiles, chest = settled.profiles, settled.chest
+    -- A library that keeps a dropped item in its record (`drops`) holds it in a key until a pick-up:
+    -- its last drop excuses nothing.
+    local keepsDrops = facts.adapter.capabilities.drops == true
+    -- The items some key held at some point before rest, which then belonged to a record.
+    local durable: { [string]: boolean } = {}
+    for _, list in facts.commits do
+        for _, commit in list do
+            local data = commit.stored.data
+            if data ~= nil then
+                for id in data.items do
+                    durable[id] = true
+                end
+                local ground: { [string]: boolean } = data.ground or {}
+                for id in ground do
+                    durable[id] = true
+                end
+            end
+        end
+    end
     local transacted: { [string]: boolean } = {}
     local buggy: { [number]: boolean } = {}
     -- An item dropped and never picked up lies on the ground of a server: gone with it, by the
@@ -68,7 +92,7 @@ local checkConservation: InvariantTypes.Check = function(facts, report)
             metrics.coinsDuplicated += move.amount
             violate(move, "credit durable without its debit (value duplicated)")
         elseif move.debit and move.credited == 0 then
-            if facts.finalTransit[move.key] then
+            if settled.transit[move.key] then
                 metrics.coinsInTransit += move.amount
                 return
             end
@@ -136,8 +160,17 @@ local checkConservation: InvariantTypes.Check = function(facts, report)
                         user = user,
                         detail = `{id} is held by {table.concat(holders, " and ")}`,
                     })
-                elseif #holders == 0 and not onGround[id] and not facts.finalTransit[id] then
+                elseif #holders == 0 and (keepsDrops or not onGround[id]) and not settled.transit[id] then
                     metrics.itemsLost += 1
+                    if durable[id] then
+                        table.insert(report.violations, {
+                            id = "T1",
+                            rule = "a unique item a record held is in no container at rest (value destroyed)",
+                            t = event.t,
+                            user = user,
+                            detail = id,
+                        })
+                    end
                 end
             end
         end
@@ -153,7 +186,7 @@ local checkConservation: InvariantTypes.Check = function(facts, report)
             + sum(data.received)
             - sum(data.sent)
             - sum(data.deposits)
-        local stored = facts.finalStored[user]
+        local stored = settled.stored[user]
         local corrupt = stored ~= nil and stored.corrupt == true
         if data.coins ~= expected and not buggy[user] and not corrupt then
             table.insert(report.violations, {

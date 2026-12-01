@@ -23,8 +23,9 @@
 -- one transaction of the transactions module (`createCoreTransact`, capability `transactions`),
 -- and a dropped item stays in its owner's record until a pick-up, a transfer of the same inbox,
 -- moves it (`createCoreDrops`, capability `drops`): the game moves no value by hand on this
--- adapter. Not mapped yet (design 12): the audit, the tools (so no sweep of orphan transactions),
--- the limits, and the data version of the build in the naming context.
+-- adapter. Of the tools, only the sweep of orphan transactions is mapped (`sweepCore`, capability
+-- `sweep`). Not mapped yet (design 12): the audit, the other tools, the limits, and the data
+-- version of the build in the naming context.
 local AdapterTypes = require("./AdapterTypes")
 local ControlTypes = require("../../src/core/control/ControlTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
@@ -36,6 +37,7 @@ local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
 local createBenchServices = require("./createBenchServices")
+local createBuild = require("../game/createBuild")
 local createCoreModules = require("./createCoreModules")
 local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
@@ -45,6 +47,7 @@ local nameRecord = require("../../src/core/naming/nameRecord")
 local parseName = require("../../src/core/naming/parseName")
 local readCoreStored = require("./readCoreStored")
 local readCoreWorld = require("./readCoreWorld")
+local sweepCore = require("./sweepCore")
 local tamperCoreRecord = require("./tamperCoreRecord")
 
 -- One loaded profile, as the adapter follows it.
@@ -82,7 +85,8 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
     }
     local store = buildName(naming, NamingFormat.PLAYER_KIND, nil, false).store
 
-    local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
+    -- The core on one server, with the slice and the operations of the build.
+    local function start(server: WorldTypes.Server, options: AdapterTypes.BootOptions)
         local services = createBenchServices(server)
         if freezeValues == false then
             services.server.testWorld = nil
@@ -96,7 +100,11 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             budgetReserve = options.budgetReserve,
         })
         local gameSlice = declareCoreSlice(playerData, options.build)
-        local operations = declareCoreOperations(gameSlice)
+        return services, playerData, gameSlice, declareCoreOperations(gameSlice)
+    end
+
+    local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
+        local _, playerData, gameSlice, operations = start(server, options)
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The hooks of the last load of each player, and the loads the game asked for that are
@@ -362,6 +370,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 restart = true,
                 transactions = true,
                 drops = true,
+                sweep = true,
             },
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
@@ -377,7 +386,15 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         readStored = readCoreStored,
         tamper = tamperCoreRecord,
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
-        tools = {},
+        decisions = if unlocked then nil else CoreAdapterFormat.DECISION_STORE,
+        tools = if unlocked
+            then {}
+            else {
+                sweep = function(server: WorldTypes.Server, ids: { string }): boolean
+                    local services, playerData = start(server, { build = createBuild() })
+                    return sweepCore(server, playerData, services, ids)
+                end,
+            },
         boot = boot,
     }
 end

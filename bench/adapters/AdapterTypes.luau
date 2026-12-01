@@ -168,8 +168,9 @@ export type Tools = {
     -- Capability `naming`: gives the player a fresh, separate profile, or takes it away (N4).
     isolate: ((server: WorldTypes.Server, userId: number, on: boolean) -> boolean)?,
     -- Capability `sweep`: finishes what records nobody holds left hanging, undelivered transfers
-    -- and undecided transactions (requirements T3, T6).
-    sweep: ((server: WorldTypes.Server) -> boolean)?,
+    -- and undecided transactions (requirements T3, T6). `ids` are the keys of the store
+    -- `decisions` of the adapter, what the tool would list there; none for a library without it.
+    sweep: ((server: WorldTypes.Server, ids: { string }) -> boolean)?,
 }
 
 export type Adapter = {
@@ -197,6 +198,9 @@ export type Adapter = {
     -- Set when the library writes world records itself: their store and how to read them. Without
     -- it the game writes the chests by hand.
     world: { store: string, read: (value: unknown) -> StoredWorld }?,
+    -- The data store a library keeps the decisions of its transactions in, one key each, when it
+    -- has one: a key left there at rest is a transaction nobody finished (T6).
+    decisions: string?,
     tools: Tools,
     -- Starts the library on one server. It runs in a thread of that server.
     boot: (server: WorldTypes.Server, options: BootOptions) -> Library,

@@ -9,6 +9,8 @@ type Fake = {
     className: string,
     attributes: { [string]: unknown },
     children: { Fake },
+    -- Reading its attributes raises, as some instances of a client do.
+    locked: boolean?,
 }
 
 local function node(name: string, className: string, children: { Fake }?): Fake
@@ -51,6 +53,9 @@ local function wrap(fake: Fake): any
                 return descendants
             elseif key == "GetAttributes" then
                 return function()
+                    if fake.locked then
+                        error("The current thread cannot read this instance", 0)
+                    end
                     return fake.attributes
                 end
             elseif key == "GetFullName" then
@@ -102,5 +107,15 @@ return function(spec: SpecTypes.Spec)
         local module = node("createPlayerData", "ModuleScript")
         expect.equal(scanClientView(wrap(clientTree(10000, module)), "secret-run1", 10000).ok, false, "module")
         expect.equal(scanClientView(wrap(clientTree(0)), "secret-run1", 10000).ok, false, "no coins")
+    end)
+
+    spec.test("an instance that cannot be read hides nothing after it", function(expect)
+        local locked = node("Locked", "Folder")
+        locked.locked = true
+        local leaked = node("Settings", "Configuration")
+        leaked.attributes.note = "secret-run1-2"
+        local both = node("Both", "Folder", { locked, leaked })
+        local verdict = scanClientView(wrap(clientTree(10000, both)), "secret-run1", 10000)
+        expect.equal(verdict.ok, false, "the leak after the locked instance is found")
     end)
 end

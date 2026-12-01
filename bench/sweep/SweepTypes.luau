@@ -36,6 +36,8 @@ export type ScenarioSummary = {
     coinsDestroyed: number,
     -- Coins of transfers still waiting in an outbox or an inbox at rest: neither lost nor doubled.
     coinsInTransit: number,
+    -- Records still prepared for a transaction at rest, before the rest pass resolves them.
+    preparedAtRest: number,
     loads: number,
     loadFailures: number,
     kicks: number,

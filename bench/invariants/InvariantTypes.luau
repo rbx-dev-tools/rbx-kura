@@ -26,6 +26,8 @@ export type ProfileCommit = {
     dataText: string,
     -- The server that holds the lock after this write, when the lock lives in the key.
     holder: string?,
+    -- When the call that made the write was made, when the store knows it; else when it landed.
+    calledAt: number,
 }
 
 export type Interval = { from: number, to: number }
@@ -38,6 +40,18 @@ export type ServerBuild = {
     migrations: { [string]: boolean },
     seq: number,
 }
+
+-- What the stores hold at one moment: the profiles and the chest, each profile key as the adapter
+-- reads it, and the ids of the transfers and orders that wait in a record (value in transit).
+export type FinalState = {
+    profiles: { [number]: GameTypes.GameData },
+    chest: GameTypes.ChestData,
+    stored: { [number]: AdapterTypes.StoredProfile },
+    transit: { [string]: boolean },
+}
+
+-- The first write of a decision key: when, and by which server.
+export type Decided = { seq: number, server: string }
 
 export type Facts = {
     adapter: AdapterTypes.Adapter,
@@ -60,6 +74,14 @@ export type Facts = {
     finalStored: { [number]: AdapterTypes.StoredProfile },
     -- Ids of the transfers and orders that wait, at rest, in a record: value in transit.
     finalTransit: { [string]: boolean },
+    -- What the stores hold once the rest pass (`restPass`) is over: every player came back once and
+    -- the sweep ran. The same as at rest for an adapter without a sweep. Only T6 and the
+    -- conservation of value judge it.
+    settled: FinalState,
+    -- The keys of the adapter's decision store that hold a decision once the rest pass is over, and
+    -- the first write of each decision key before rest.
+    decisionsLeft: { [string]: boolean },
+    decidedAt: { [string]: Decided },
     -- Ids of the gifts and trades whose transaction ended abandoned: nothing left a profile.
     abandoned: { [string]: boolean },
     -- Every commit to a profile key, by the sequence number of its event.
@@ -86,6 +108,8 @@ export type Metrics = {
     coinsDestroyed: number,
     -- Coins debited whose credit still waits in an outbox or an inbox at rest.
     coinsInTransit: number,
+    -- Records still prepared for a transaction at rest, before the rest pass resolves them.
+    preparedAtRest: number,
     loads: number,
     loadFailures: number,
     maxLoadSeconds: number,

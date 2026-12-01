@@ -12,6 +12,12 @@ return table.freeze({
     DIRECTOR_OWNER = "director",
     -- Name of the machine the tools of a library run on: not a game server.
     TOOLS_OWNER = "Tools",
+    -- The servers of the rest pass (`restPass`): the one every player comes back to once, and the
+    -- machine the sweep then runs on. Neither is part of the run that is judged.
+    REST_OWNER = "Rest",
+    REST_TOOLS_OWNER = "RestTools",
+    -- What the rest pass leaves the loads and the releases, and then the sweep, before it stops.
+    REST_SECONDS = 600,
     -- Owner reported when no simulated thread is running.
     NO_OWNER = "none",
     -- What `BindToClose` leaves a server before it is killed.

@@ -110,6 +110,9 @@ export type Game = {
 export type Platform = {
     -- The game of a server, started with `build` the first time it is asked for.
     gameOf: (server: string, build: Build?) -> Game,
+    -- The newest build a game started with (the highest data version, then the most migrations):
+    -- what a player coming back finds.
+    newestBuild: () -> Build,
     -- Where the real player is, or nil.
     whereIs: (userId: number) -> string?,
     -- The player connects to a server. Returns at once; the load runs on the server.

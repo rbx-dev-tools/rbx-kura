@@ -17,6 +17,9 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
     local unnoticed: { [string]: { [number]: string } } = {}
     local owed: { [number]: { string } } = {}
     local answerLoss = 0
+    -- The newest build a game started with: the highest data version, then the most migrations,
+    -- then the later one.
+    local newest: GameTypes.Build? = nil
     local platform = {}
 
     function platform.gameOf(name: string, build: GameTypes.Build?): GameTypes.Game
@@ -24,10 +27,23 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
         if game == nil then
             local server = world.findServer(name)
             assert(server, `no server named {name}`)
-            game = createGame(world, server, adapter, platform, build or createBuild())
+            local started = build or createBuild()
+            local known = newest
+            if
+                known == nil
+                or started.dataVersion > known.dataVersion
+                or (started.dataVersion == known.dataVersion and #started.migrations >= #known.migrations)
+            then
+                newest = started
+            end
+            game = createGame(world, server, adapter, platform, started)
             games[name] = game
         end
         return game
+    end
+
+    function platform.newestBuild(): GameTypes.Build
+        return newest or createBuild()
     end
 
     function platform.whereIs(userId: number): string?

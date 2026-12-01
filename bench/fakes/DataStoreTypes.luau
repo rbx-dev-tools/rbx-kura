@@ -54,6 +54,9 @@ export type Commit = {
     op: string,
     -- A private copy of what the key holds after the write; nil after a removal.
     value: unknown,
+    -- When the call that wrote it was made on its server (`SetAsync`, `UpdateAsync`), when known:
+    -- the write may land a whole latency later.
+    calledAt: number?,
 }
 
 -- The service side: one atomic operation per call, no latency, no budget.
@@ -71,7 +74,8 @@ export type Backend = {
         writer: string,
         op: string,
         metadata: { [string]: unknown }?,
-        bytes: number?
+        bytes: number?,
+        calledAt: number?
     ) -> KeyInfo,
     remove: (store: string, key: string, writer: string) -> (unknown, KeyInfo?),
     writeCount: (store: string, key: string) -> number,

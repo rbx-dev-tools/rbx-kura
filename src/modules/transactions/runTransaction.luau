@@ -51,12 +51,15 @@ local function runTransaction(state: TransactionTypes.State, run: TransactionTyp
             if state.holds[hold.session.sessionId] == hold then
                 state.holds[hold.session.sessionId] = nil
             end
-        elseif isServing(state, hold.session) then
+        elseif isServing(state, hold.session) or host.isHeld(hold.session) then
+            -- A session whose release began is still resolved in memory while it is acquired:
+            -- the release waits for the reservation (`awaitCollectable`), so its write carries
+            -- the outcome and no record leaves this server prepared for a decided transaction.
+            -- Nothing more is sent for it (`resolveParticipant`); a release that left before
+            -- this is answered without writing, and the next owner resolves the record.
             resolveInMemory(state, hold, decision)
         elseif hold.phase == "prepared" then
-            -- Its release began before the decision: nothing more is asked of this session, and
-            -- the next owner of the record resolves it. The decision is known all the same, and
-            -- an abort frees the slices (`reserves`), so the release collects them.
+            -- Its session ended: the next owner of the record resolves it.
             hold.phase, hold.decision = "decided", decision
         end
     end

@@ -13,6 +13,7 @@ local function emptyMetrics(): InvariantTypes.Metrics
         coinsDuplicated = 0,
         coinsDestroyed = 0,
         coinsInTransit = 0,
+        preparedAtRest = 0,
         loads = 0,
         loadFailures = 0,
         maxLoadSeconds = 0,

@@ -41,6 +41,7 @@ local function createWorld(seed: number, options: WorldTypes.WorldOptions?): Wor
             key = commit.key,
             detail = commit.op,
             value = commit.value,
+            calledAt = commit.calledAt,
         })
         for _, observer in table.clone(observers) do
             observer(commit)

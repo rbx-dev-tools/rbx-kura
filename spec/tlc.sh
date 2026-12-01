@@ -5,7 +5,7 @@
 #
 # <what> is a config relative to spec/ (Session.cfg, broken/Transfer_SanityGift.cfg), or one of
 # `pass` (every config that must pass), `broken` (every config of broken/, which must each report
-# a violation), `all`. The module is the part of the config name before the first `_` or `.`.
+# the violation of the invariant its first line names), `all`. The module is the part of the config name before the first `_` or `.`.
 #
 # Environment: TLA2TOOLS (required), JAVA (default `java`), TLC_WORKERS (default `auto`),
 # TLC_JAVA_OPTS (default `-XX:+UseParallelGC`; add `-Xmx4g` on a machine shared with other jobs),
@@ -27,6 +27,18 @@ if [ -z "$TLA2TOOLS" ]; then
 fi
 mkdir -p "$out"
 cd "$spec" || exit 2
+
+# The invariant a config of broken/ must break: the one its first line names ("TLC must report
+# that <name> is violated"), or, for a sanity check ("must FAIL"), the one invariant it lists.
+# Empty when the config names none, which fails it: any other violation, a deadlock or a broken
+# TypeOK would otherwise pass for the bug the variant is there to show.
+expected_of() {
+    named=$(head -1 "$1" | sed -nE 's/.*report that ([A-Za-z]+) is violated.*/\1/p')
+    if [ -z "$named" ] && head -1 "$1" | grep -q "must FAIL"; then
+        named=$(awk '/^INVARIANTS?/ { if (NF > 1) print $2; else { getline; print $1 }; exit }' "$1")
+    fi
+    echo "$named"
+}
 
 run_one() {
     cfg=$1
@@ -56,6 +68,12 @@ run_one() {
         extra="depth $(grep -E 'depth of the complete state graph' "$log" | sed -E 's/[^0-9]//g')"
     elif [ -n "$violated" ]; then
         verdict="violates $violated"
+        case "$cfg" in
+            broken/*)
+                expected=$(expected_of "$cfg")
+                [ "$violated" = "$expected" ] || verdict="$verdict, not ${expected:-the invariant its first line must name}"
+                ;;
+        esac
         extra="trace $(grep -c '^State [0-9]*:' "$log")"
     else
         verdict="ERROR (see $log)"
@@ -63,7 +81,7 @@ run_one() {
     fi
     echo "$cfg | $verdict | ${states:-?} | $extra | ${took:-?}"
     case "$cfg" in
-        broken/*) [ -n "$violated" ] ;;
+        broken/*) [ -n "$violated" ] && [ "$violated" = "$(expected_of "$cfg")" ] ;;
         *) [ "$verdict" = pass ] ;;
     esac
 }

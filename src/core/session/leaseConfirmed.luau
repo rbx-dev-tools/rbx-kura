@@ -4,23 +4,17 @@
 -- cannot move value in whatever order its threads resume.
 --
 -- The lease is confirmed while the session is held (not releasing), the server is not closing,
--- the last save that spoke was saved, and the lease, counted from a time read before that save was
--- sent, has more than its margin left. The duration is the larger of two local measures.
-local SessionFormat = require("./SessionFormat")
+-- and its time still runs (`leaseRunning`): the last save that spoke was saved, and the lease,
+-- counted from a time read before that save was sent, has more than its margin left. The
+-- duration is the larger of two local measures.
 local SessionTypes = require("./SessionTypes")
-local elapsedSince = require("../../libraries/elapsedSince")
+local leaseRunning = require("./leaseRunning")
 
 local function leaseConfirmed(context: SessionTypes.Context, session: SessionTypes.Session): boolean
-    if context.mode == "unlocked" then
-        -- No owner, no lease: two servers may hold the record at once, so value never leaves (C3).
+    if session.state ~= "Held" or context.closing then
         return false
     end
-    local leaseStart = session.leaseStart
-    if session.state ~= "Held" or context.closing or session.lastOutcome ~= "Saved" or leaseStart == nil then
-        return false
-    end
-    local elapsed = elapsedSince(leaseStart, context.services.clocks)
-    return elapsed < SessionFormat.LEASE_SECONDS - SessionFormat.MOVE_MARGIN_SECONDS
+    return leaseRunning(context, session)
 end
 
 return leaseConfirmed

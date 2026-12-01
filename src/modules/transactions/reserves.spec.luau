@@ -146,7 +146,7 @@ return function(spec: SpecTypes.Spec)
         end
     )
 
-    spec.test("a participant that leaves before the decision is collected once the abort is known", function(expect)
+    spec.test("a participant that leaves before the decision is collected and released with the abort", function(expect)
         local made = leaving()
         local bench = made.bench
         -- The prepare of the payee fails, so the coordinator asks for the abort, which is slow.
@@ -163,31 +163,30 @@ return function(spec: SpecTypes.Spec)
         expect.equal(made.collected(), 1)
         expect.equal(bench.world.counts["release.heldForReserved"], 1)
         bench.world.advance(10)
-        expect.equal(trade.result(), { ok = false, reason = "Unresolved" }, "the payer's key was not resolved here")
+        expect.equal(trade.result(), { ok = false, reason = "Unresolved" }, "the release landed after the report")
         bench.load(PAYER)
-        expect.equal(bench.world.counts["transactions.loadResolved"], 1, "its next load drops the pending state")
+        expect.equal(bench.world.counts["transactions.loadResolved"], nil, "the release wrote the abort it waited for")
         expect.equal(bench.balance(PAYER), 57, "nothing of the trade, and the 7 the counter held")
         expect.equal(bench.balance(PAYEE), 0)
         expect.equal(bench.transactions.outcome(trade.id, { PAYER, PAYEE }), "aborted")
     end)
 
-    spec.test("a participant that leaves while the commit is on its way keeps the trade whole", function(expect)
+    spec.test("a participant that leaves while the commit is on its way is released with the trade", function(expect)
         local made = leaving()
         local bench = made.bench
         made.slowDecision()
         local trade = bench.transactions.transact({ bench.spend(PAYER, 20), bench.earn(PAYEE, 20) })
         local left = made.leave()
         bench.world.advance(2.5)
-        -- Committed, and the payer is releasing: its steps cannot enter a record that is read
-        -- only, so the slice stays reserved and the release goes without its collector.
+        -- Committed, and the payer is releasing: its release waited for the decision, so the
+        -- steps enter its memory, the slice is free, and the release collects and carries both.
         expect.equal(bench.balance(PAYEE), 20)
-        expect.equal(left(), nil, "the release still waits")
-        bench.world.advance(3)
-        expect.equal(left(), "Saved", "the wait is bounded")
-        expect.equal(made.collected(), 0, "a value computed before the steps is not written under them")
+        expect.equal(left(), "Saved", "the commit freed the slice, well before the wait ran out")
+        expect.equal(made.collected(), 1, "the collector runs once the steps are in memory")
         bench.world.advance(10)
         bench.load(PAYER)
-        expect.equal(bench.balance(PAYER), 30, "the next load applies the committed steps")
+        expect.equal(bench.world.counts["transactions.loadResolved"], nil, "the release wrote the commit")
+        expect.equal(bench.balance(PAYER), 37, "50, less the 20 of the trade, plus the 7 the counter held")
         expect.equal(bench.transactions.outcome(trade.id, { PAYER, PAYEE }), "applied")
         expect.equal(bench.world.counts["transactions.stuck"], nil)
     end)

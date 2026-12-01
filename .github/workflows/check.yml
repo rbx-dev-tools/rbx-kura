@@ -119,10 +119,10 @@ jobs:
           cache: true
 
       # 5 seeds of the scenarios of `SweepFormat.QUICK_SCENARIOS`, on 4 workers (the cores of the
-      # runner), on each adapter this branch has. A breach (exit 1) does not fail the job: the test
-      # game moves trades and dropped items by hand, so every adapter, the baselines and the core,
-      # breaches some guarantee by design, and the reports kept below say which (docs/bench.md).
-      # A run that crashed or hung (3) or a refused command (2) fails it. Before the quick tier is
+      # runner), on each adapter this branch has, with `--expected`: a breach the list of expected
+      # breaches holds for the adapter (`bench/sweep/ExpectedBreachFormat.luau`, the baselines
+      # only) is reported and lets the sweep exit 0. Any other exit fails the job: a breach outside
+      # the list (1), a run that crashed or hung (3), a refused command (2). Before the quick tier is
       # on the branch, an unknown `--quick` would start a full sweep: the step is skipped instead.
       - name: Quick sweep
         run: |
@@ -131,14 +131,14 @@ jobs:
             exit 0
           fi
           failed=0
-          for adapter in playerdata profilestore naive-modules; do
+          for adapter in playerdata playerdata-unlocked profilestore naive-modules; do
             if ! grep -Eq "^\s+(\[\"$adapter\"\]|$adapter) = function" bench/adapters/adapterFactories.luau; then
               echo "::notice::no adapter $adapter on this branch: skipped"
               continue
             fi
             code=0
-            lune run bench -- sweep --quick --jobs 4 --adapter "$adapter" || code=$?
-            if [ "$code" -gt 1 ]; then
+            lune run bench -- sweep --quick --expected --jobs 4 --adapter "$adapter" || code=$?
+            if [ "$code" -ne 0 ]; then
               echo "::error::quick sweep of $adapter exited with $code"
               failed=1
             fi

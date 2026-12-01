@@ -39,13 +39,13 @@ local function scanClientView(root: any, secret: string, coins: number): Verdict
         end
     end
     for _, service in root:GetChildren() do
-        -- Some services of a client refuse to be read; what cannot be read cannot leak either.
-        pcall(function()
-            look(service)
-            for _, instance in service:GetDescendants() do
-                look(instance)
-            end
-        end)
+        -- Some services of a client refuse to be read, and so may one instance among readable
+        -- ones: what cannot be read cannot leak either, and the rest is still looked at.
+        pcall(look, service)
+        local ok, descendants = pcall(service.GetDescendants, service)
+        for _, instance in if ok then descendants else {} do
+            pcall(look, instance)
+        end
     end
     for _, name in SERVER_ONLY do
         local ok, service = pcall(root.GetService, root, name)

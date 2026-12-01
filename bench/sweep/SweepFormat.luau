@@ -33,6 +33,11 @@ return table.freeze({
         "replayedDelivery",
         "corruptSlice",
         "failingMigration",
+        -- E8 with the slow store (the cheaper of the two restart scenarios), the reserve of the
+        -- budget (E3), and a rejoin at every step of a release.
+        "restartAnnouncedSlowStore",
+        "reserveKept50",
+        "quickRejoinEveryStep",
         "soup",
     }),
     -- Workers started when `--jobs` is not given: one per core, at most this many.

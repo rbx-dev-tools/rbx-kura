@@ -58,9 +58,9 @@ local function formatSweep(summaries: { SweepTypes.ScenarioSummary }): string
         lines,
         "| Scenario | Slowest shutdown (s) | Shutdowns killed at 30 s | Writes landed but errored "
             .. "| Recognised later as its own | Releases landed but not reported saved | Kicks | Thread errors "
-            .. "| Coins in transit |"
+            .. "| Coins in transit | Records prepared at rest |"
     )
-    table.insert(lines, "|---|---|---|---|---|---|---|---|---|")
+    table.insert(lines, "|---|---|---|---|---|---|---|---|---|---|")
     for _, summary in summaries do
         if summary.applicable then
             local recognised = if summary.recognisesOwnWrite
@@ -68,7 +68,7 @@ local function formatSweep(summaries: { SweepTypes.ScenarioSummary }): string
                 else "n/a (no lastSession in the record)"
             table.insert(
                 lines,
-                `| {summary.scenario} | {seconds(summary.maxShutdownSeconds)} | {summary.shutdownsKilled} | {summary.erroredWrites} | {recognised} | {summary.releasesMisreported} of {summary.releases} | {summary.kicks} | {summary.threadErrors} | {summary.coinsInTransit} |`
+                `| {summary.scenario} | {seconds(summary.maxShutdownSeconds)} | {summary.shutdownsKilled} | {summary.erroredWrites} | {recognised} | {summary.releasesMisreported} of {summary.releases} | {summary.kicks} | {summary.threadErrors} | {summary.coinsInTransit} | {summary.preparedAtRest} |`
             )
         end
     end

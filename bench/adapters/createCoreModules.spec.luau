@@ -1,26 +1,43 @@
 -- With the modules that move value, the core breaches nothing by design: the test game moves no
--- trade and no dropped item by hand on this adapter. The seeds below are runs where the game did
--- (a trade as four changes in memory, a dropped item held by the memory of the server) and a
--- crash, a freeze or a lost lease left one side durable without the other: T1 and I1 on every one
--- of them before the trades went through the transactions module and the drops through the drops
--- module.
+-- trade and no dropped item by hand on this adapter. The stories below are the ones where, when the
+-- game did (a trade as four changes in memory, a dropped item held by the memory of the server), a
+-- crash, a freeze or a lost lease left one side durable without the other: T1 and I1 on every
+-- such run before the trades went through the transactions module and the drops through the drops
+-- module (serverCrash 24, frozenServerBuffered 2, receiptGrantImpossible 19, frozenServer 23 then).
+--
+-- A fixed seed stops crossing the crash as soon as anything draws differently on the random
+-- streams, so each test takes the first seed of 1 to `SEEDS` whose server stopped with a move not
+-- yet written (`movedAcrossStop`), and fails when none does.
 local SpecTypes = require("../spec/SpecTypes")
 local adapterFactories = require("./adapterFactories")
 local checkHistory = require("../invariants/checkHistory")
+local movedAcrossStop = require("../spec/movedAcrossStop")
 local runScenario = require("../scenarios/runScenario")
 local scenarioNamed = require("../scenarios/scenarioNamed")
 
--- The requirements breached by one seed of one scenario on the core in the session mode.
-local function breached(name: string, seed: number): { string }
+local SEEDS = 8
+
+-- The T1 and I1 breaches of the first seed of `name` that crosses a stop with a move unwritten,
+-- and that seed (nil when none of them does).
+local function crossing(name: string): ({ string }, number?)
     local scenario = scenarioNamed(name)
     if scenario == nil then
         error(`no scenario named {name}`)
     end
-    local ids: { string } = {}
-    for _, violation in checkHistory(runScenario(scenario, adapterFactories.playerdata(), seed)).violations do
-        table.insert(ids, `{violation.id}: {violation.rule}; {violation.detail}`)
+    local adapter = adapterFactories.playerdata()
+    for seed = 1, SEEDS do
+        local result = runScenario(scenario, adapter, seed)
+        if movedAcrossStop(result.world.history.events, adapter) then
+            local ids: { string } = {}
+            for _, violation in checkHistory(result).violations do
+                if violation.id == "T1" or violation.id == "I1" then
+                    table.insert(ids, `{violation.id}: {violation.rule}; {violation.detail}`)
+                end
+            end
+            return ids, seed
+        end
     end
-    return ids
+    return {}, nil
 end
 
 return function(spec: SpecTypes.Spec)
@@ -34,22 +51,27 @@ return function(spec: SpecTypes.Spec)
         expect.equal(unlocked.drops, nil, "no drops unlocked")
     end)
 
-    spec.test("a crash after a trade leaves it whole or absent (serverCrash 24, once T1)", function(expect)
-        expect.equal(breached("serverCrash", 24), {})
+    spec.test("a crash after a trade leaves it whole or absent (once T1)", function(expect)
+        local breaches, seed = crossing("serverCrash")
+        expect.truthy(seed ~= nil, "no seed crossed a stop with a move unwritten")
+        expect.equal(breaches, {})
     end)
 
-    spec.test("a frozen server's trade is whole or absent (frozenServerBuffered 2, once T1)", function(expect)
-        expect.equal(breached("frozenServerBuffered", 2), {})
+    spec.test("a frozen server's trade is whole or absent (once T1)", function(expect)
+        local breaches, seed = crossing("frozenServerBuffered")
+        expect.truthy(seed ~= nil, "no seed crossed a stop with a move unwritten")
+        expect.equal(breaches, {})
     end)
 
-    spec.test(
-        "a receipt that cannot be granted leaves trades whole (receiptGrantImpossible 19, once T1)",
-        function(expect)
-            expect.equal(breached("receiptGrantImpossible", 19), {})
-        end
-    )
+    spec.test("a receipt that cannot be granted leaves trades whole (once T1)", function(expect)
+        local breaches, seed = crossing("receiptGrantImpossible")
+        expect.truthy(seed ~= nil, "no seed crossed a stop with a move unwritten")
+        expect.equal(breaches, {})
+    end)
 
-    spec.test("a dropped item ends in one record when a server freezes (frozenServer 23, once I1)", function(expect)
-        expect.equal(breached("frozenServer", 23), {})
+    spec.test("a dropped item ends in one record when a server freezes (once I1)", function(expect)
+        local breaches, seed = crossing("frozenServer")
+        expect.truthy(seed ~= nil, "no seed crossed a stop with a move unwritten")
+        expect.equal(breaches, {})
     end)
 end

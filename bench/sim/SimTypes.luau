@@ -84,6 +84,8 @@ export type EventFields = {
     detail: string?,
     ghost: boolean?,
     value: unknown?,
+    -- A commit: when the call that wrote it was made on its server. Not printed by `formatHistory`.
+    calledAt: number?,
 }
 
 -- One line of the recorded history: the fields, numbered and dated by the true (virtual) time.

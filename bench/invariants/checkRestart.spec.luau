@@ -101,6 +101,42 @@ return function(spec: SpecTypes.Spec)
         expect.equal(countViolations(unsaved, "E8", "not saved when the restart was announced"), 1)
     end)
 
+    -- One record on A, whose only write near the announcement is called `offset` seconds after it
+    -- (before it when negative) and lands two seconds after its call.
+    local function savedAround(offset: number)
+        return checkSynthetic(naive, false, function(world)
+            world.faults.latency.min, world.faults.latency.max = 2, 2
+            local server = world.addServer("A")
+            local store = server.getDataStore(naive.store)
+            world.history.record(event("loaded", "A"))
+            world.sleep(60)
+            if offset < 0 then
+                server.spawn(function()
+                    store:SetAsync(naive.keyOf(USER), { rev = 1 })
+                end)
+                world.sleep(-offset)
+                world.history.record(event("restartAnnounced", "A", LEAD / 2))
+            else
+                world.history.record(event("restartAnnounced", "A", LEAD / 2))
+                world.sleep(offset)
+                server.spawn(function()
+                    store:SetAsync(naive.keyOf(USER), { rev = 1 })
+                end)
+            end
+            world.sleep(LEAD + 60)
+            world.history.record(event("shutdownStart", "A"))
+        end)
+    end
+
+    spec.test("a periodic save in flight at the announcement is not the save of the restart", function(expect)
+        expect.equal(countViolations(savedAround(-0.5), "E8", "not saved when the restart was announced"), 1)
+    end)
+
+    spec.test("a save called once the one in flight is back is the save of the restart", function(expect)
+        expect.equal(countViolations(savedAround(3), "E8"), 0, "called 3 s after")
+        expect.equal(countViolations(savedAround(5), "E8"), 1, "called 5 s after")
+    end)
+
     spec.test("a close nobody announced is not judged by E8", function(expect)
         expect.equal(
             countViolations(restart({ notice = nil, first = false, second = false, between = "stays" }), "E8"),
