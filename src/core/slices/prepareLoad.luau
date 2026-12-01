@@ -97,50 +97,55 @@ local function prepareLoad(
         else
             local decode = entry.decode
             if decode ~= nil then
-                local decoded = callGame(detect, decode, value)
-                if not decoded.ok then
-                    if decoded.failure.kind == "Yielded" then
-                        return refuse("Yielded", `slice "{key}" yielded in its codec: {decoded.failure.traceback}`)
+                local failure, decoded = callGame(detect, decode, value)
+                if failure ~= nil then
+                    if failure.kind == "Yielded" then
+                        return refuse("Yielded", `slice "{key}" yielded in its codec: {failure.traceback}`)
                     end
-                    return refuse("Corrupt", `slice "{key}" does not decode: {decoded.failure.traceback}`)
+                    return refuse("Corrupt", `slice "{key}" does not decode: {failure.traceback}`)
                 end
-                value = decoded.value
+                value = decoded
             end
             local migrated, names, problem, yielded = runMigrations(entry, value, listed, detect)
             if problem ~= nil then
                 return refuse(if yielded then "Yielded" else "MigrationFailed", problem)
             end
             value = fillFromDefault(migrated, entry.default)
-            local checked = callGame(detect, entry.validate, value)
-            if not checked.ok and checked.failure.kind == "Yielded" then
-                return refuse("Yielded", `slice "{key}" yielded in its validator: {checked.failure.traceback}`)
-            elseif not checked.ok or checked.value ~= true then
+            local refused, passed = callGame(detect, entry.validate, value)
+            if refused ~= nil and refused.kind == "Yielded" then
+                return refuse("Yielded", `slice "{key}" yielded in its validator: {refused.traceback}`)
+            elseif refused ~= nil or passed ~= true then
                 -- The validator of the slice checks the last step of the migrations (S5).
                 local last = names[#names] or writtenBy[key]
-                local why = if checked.ok then "" else `: it raised {checked.failure.traceback}`
+                local explain = entry.explain
+                local mismatch = if refused == nil and explain ~= nil then explain(value) else nil
+                local because = if refused ~= nil
+                    then `: it raised {refused.traceback}`
+                    elseif mismatch ~= nil then ` ({mismatch})`
+                    else ""
                 if last ~= nil then
                     return refuse(
                         "MigrationFailed",
-                        `slice "{key}": its validator refuses what the migration "{last}" produced{why}`
+                        `slice "{key}": its validator refuses what the migration "{last}" produced{because}`
                     )
-                elseif not checked.ok then
-                    return refuse("Corrupt", `slice "{key}" raised in its validator{why}`)
+                elseif refused ~= nil then
+                    return refuse("Corrupt", `slice "{key}" raised in its validator{because}`)
                 end
-                return refuse("Corrupt", `slice "{key}" does not pass its validator`)
+                return refuse("Corrupt", `slice "{key}" does not pass its validator{because}`)
             end
             -- What the next save would write: the value through its codec, as an edit is checked.
             local again: unknown = value
             local encode = entry.encode
             if encode ~= nil then
-                local encoded = callGame(detect, encode, value)
-                if not encoded.ok then
-                    local encodeYielded = encoded.failure.kind == "Yielded"
+                local encodeFailure, encoded = callGame(detect, encode, value)
+                if encodeFailure ~= nil then
+                    local encodeYielded = encodeFailure.kind == "Yielded"
                     return refuse(
                         if encodeYielded then "Yielded" else "Corrupt",
-                        `slice "{key}" does not encode again once decoded: {encoded.failure.traceback}`
+                        `slice "{key}" does not encode again once decoded: {encodeFailure.traceback}`
                     )
                 end
-                again = encoded.value
+                again = encoded
             end
             local storable, notStorable = isStorable(again)
             if not storable then

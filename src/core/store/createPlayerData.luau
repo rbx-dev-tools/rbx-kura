@@ -89,6 +89,7 @@ local function createPlayerData(
         binders = {},
         allowHooks = {},
         origins = {},
+        moved = {},
         raise = services.report.fail,
     }
     services.server.bindToClose(function()

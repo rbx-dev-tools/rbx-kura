@@ -14,9 +14,11 @@
 -- long as reads succeed. `readOnly` closes every value exit of every record (`exitBlocked`), and
 -- each other switch is the channel of its name for the modules that ask the core (`allow`): the
 -- shop, gifts, trades, deposits.
+local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SwitchFormat = require("./SwitchFormat")
 local SwitchTypes = require("./SwitchTypes")
+local createSignal = require("../../libraries/createSignal")
 local readSwitches = require("./readSwitches")
 
 type Stamp = { clock: number, time: number }
@@ -38,7 +40,10 @@ local function createSwitches(
     local stopped = false
     -- What `get` last answered to the listeners, by name.
     local announced: { [string]: boolean } = {}
-    local listeners: { (name: string, on: boolean) -> () } = {}
+    -- A listener that raises stops neither the others nor the polling.
+    local changed: LibraryTypes.Signal<string, boolean> = createSignal(function(message: string)
+        ports.warn(`switches: a listener raised: {message}`)
+    end, nil)
     local wasReadable = false
 
     local function age(): number?
@@ -82,12 +87,7 @@ local function createSwitches(
             local on = get(name)
             if (announced[name] == true) ~= on then
                 announced[name] = on
-                for _, listener in table.clone(listeners) do
-                    -- A listener that raises stops neither the others nor the polling.
-                    xpcall(listener, function(problem: unknown)
-                        ports.warn(`switches: a listener raised: {tostring(problem)}`)
-                    end, name, on)
-                end
+                changed.fire(name, on)
             elseif announced[name] == nil then
                 announced[name] = on
             end
@@ -153,15 +153,7 @@ local function createSwitches(
         get = get,
         readable = readable,
         age = age,
-        onChanged = function(listener: (name: string, on: boolean) -> ()): SwitchTypes.Cleanup
-            table.insert(listeners, listener)
-            return function()
-                local index = table.find(listeners, listener)
-                if index ~= nil then
-                    table.remove(listeners, index)
-                end
-            end
-        end,
+        onChanged = changed.connect,
         refresh = refresh,
         stop = function()
             stopped = true

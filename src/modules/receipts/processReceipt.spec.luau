@@ -4,6 +4,7 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local ReceiptBenchFormat = require("./ReceiptBenchFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local anyHasText = require("../../../bench/libraries/anyHasText")
 local createReceiptBench = require("./createReceiptBench")
 
 local USER = ReceiptBenchFormat.USER
@@ -61,5 +62,35 @@ return function(spec: SpecTypes.Spec)
         expect.equal(a.playerData.saveAsync(USER), "Saved")
         local _, receipts = bench.stored(USER)
         expect.equal(receipts, nil)
+    end)
+
+    spec.test("a grant that yields is stopped there, and one that changed the data keeps its receipt", function(expect)
+        local bench = createReceiptBench()
+        local a = bench.sellCoins("a")
+        local resumed = { before = false, after = false }
+        -- Yields before it grants: nothing changed, nothing recorded, the platform asks again.
+        a.receipts.handleWith(505, function(_: ReceiptTypes.ReceiptInfo): boolean
+            coroutine.yield()
+            resumed.before = true
+            return true
+        end)
+        -- Grants, then yields: a save meanwhile would carry the coins without the purchase id.
+        a.receipts.handleWith(506, function(receipt: ReceiptTypes.ReceiptInfo): boolean
+            a.playerData.apply(USER, a.grantCoins, { purchaseId = receipt.PurchaseId, coins = 10 })
+            coroutine.yield()
+            resumed.after = true
+            return true
+        end)
+        a.load(USER)
+        expect.equal(a.receipts.process(bench.receipt("r1", 505)), "NotProcessedYet")
+        expect.equal(a.saves(), 0, "no save for a grant that changed nothing")
+        local held = a.wallet(USER)
+        expect.equal(held and held.coins, 0)
+
+        expect.equal(a.receipts.process(bench.receipt("r2", 506)), "PurchaseGranted", "kept with what it changed")
+        expect.equal(a.receipts.process(bench.receipt("r2", 506)), "PurchaseGranted")
+        expect.equal(bench.granted("r2"), 1, "granted once, never again on a replay")
+        expect.equal(resumed, { before = false, after = false }, "the rest of a yielding grant never runs")
+        expect.truthy(anyHasText(bench.world.warnings, "yielded"), "the yield is reported")
     end)
 end

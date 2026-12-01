@@ -198,6 +198,9 @@ export type Context = {
     allowHooks: { PlayerDataTypes.AllowHook },
     -- The origin `host.within` gives the operations of a thread while it runs (A14), by thread.
     origins: { [thread]: PlayerDataTypes.Origin },
+    -- Whether a change was kept in the memory of a session while that thread of `host.within` ran:
+    -- a grant that fails after it changed memory still keeps its receipt (design 11.2).
+    moved: { [thread]: boolean },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
 }

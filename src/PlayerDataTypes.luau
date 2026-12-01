@@ -410,9 +410,11 @@ export type Host = {
     apply: (session: Session, operation: string, args: unknown, counterpart: string?, origin: Origin) -> Moved,
     -- Runs `run`, and counts every operation and update it applies, in this thread, as coming from
     -- `origin`: the receipts module grants a purchase through it, so whatever the game's grant
-    -- calls is a `receipt`, which no `allow` hook refuses. What `run` raises is raised again, with
-    -- its stack.
-    within: (origin: Origin, run: () -> ()) -> (),
+    -- calls is a `receipt`, which no `allow` hook refuses. `run` must not yield (A12): it runs in
+    -- a coroutine of its own, closed if it yields. Answers how it failed, raised or yielded, with
+    -- the stack (nil when it ran to its end), and whether it kept a change in the memory of a
+    -- session before it ended or failed.
+    within: (origin: Origin, run: () -> ()) -> (string?, boolean),
     -- Runs named operations on the memory of a session, all or nothing. Never yields, never
     -- raises. The answer says whether the steps were accepted and which slices they touch. `by`
     -- is the plug-in the steps are run for, the very table it registered: "decided" needs it.

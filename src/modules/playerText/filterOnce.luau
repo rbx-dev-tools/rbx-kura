@@ -25,13 +25,13 @@ local function filterOnce(
     end
     local gate = createFiltering(state.resume)
     state.filtering[key] = gate
-    local answered = safeCall(state.filter.filter, entry.text, entry.author, state.context)
+    local failure, answered = safeCall(state.filter.filter, entry.text, entry.author, state.context)
     local filtered: PlayerTextTypes.Filtered = { at = state.clock(), result = nil, shown = {}, refused = {} }
-    if answered.ok then
-        filtered.result = answered.value
+    if failure == nil then
+        filtered.result = answered
     else
         state.report.count("playerText.filterFailed", 1)
-        state.report.warn(`the filter failed on a text of {entry.author}: {answered.failure.traceback}`)
+        state.report.warn(`the filter failed on a text of {entry.author}: {failure.traceback}`)
     end
     state.cache[key] = filtered
     table.insert(state.order, key)

@@ -18,16 +18,18 @@ local createReleasedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.S
 local createAppliedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<PlayerDataTypes.Applied> =
     createSignal
 
--- `detectYields` (A12): a listener of `applied`, a public hook (A14), that yields is reported.
+-- `detectYields` (A12): the library fires every signal synchronously with what it tells, so a
+-- listener that yields is reported and stopped there, whichever signal it listens to.
 local function createSignals(raise: Raise, detectYields: boolean): PlayerDataTypes.PlayerDataSignals
+    local yielded: Raise? = if detectYields then raise else nil
     return {
-        loaded = createIdSignal(raise, nil),
-        saved = createSavedSignal(raise, nil),
-        saveResolved = createResolvedSignal(raise, nil),
-        exitsChanged = createExitsSignal(raise, nil),
-        sessionLost = createIdSignal(raise, nil),
-        released = createReleasedSignal(raise, nil),
-        applied = createAppliedSignal(raise, if detectYields then raise else nil),
+        loaded = createIdSignal(raise, yielded),
+        saved = createSavedSignal(raise, yielded),
+        saveResolved = createResolvedSignal(raise, yielded),
+        exitsChanged = createExitsSignal(raise, yielded),
+        sessionLost = createIdSignal(raise, yielded),
+        released = createReleasedSignal(raise, yielded),
+        applied = createAppliedSignal(raise, yielded),
     }
 end
 

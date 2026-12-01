@@ -16,13 +16,14 @@ local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local acquireRecord = require("./acquireRecord")
 local announceExits = require("./announceExits")
+local callGame = require("../../libraries/callGame")
 local createLane = require("../../libraries/createLane")
 local createSession = require("./createSession")
 local deepFreeze = require("../../libraries/deepFreeze")
 local endSession = require("./endSession")
+local failureVerb = require("../../libraries/failureVerb")
 local releaseSession = require("./releaseSession")
 local resolvePlugins = require("./resolvePlugins")
-local safeCall = require("../../libraries/safeCall")
 local safeRun = require("../../libraries/safeRun")
 local saveSession = require("./saveSession")
 local scheduleSaves = require("./scheduleSaves")
@@ -155,17 +156,17 @@ local function loadSession(
     context.signals.loaded.fire(id)
     announceExits(context, session)
     for _, bind in table.clone(context.binders) do
-        local caught = safeCall(bind, id)
-        local cleanup = if caught.ok then caught.value else nil
-        if not caught.ok then
-            context.raise(caught.failure.traceback)
+        -- Game code (A12): a binder that yields is reported and stopped there.
+        local failure, cleanup = callGame(context.detectYields, bind, id)
+        if failure ~= nil then
+            context.raise(`a binder of observe {failureVerb(failure.kind)}: {failure.traceback}`)
         elseif cleanup ~= nil and session.state ~= "Ended" then
             table.insert(session.cleanups, cleanup)
         elseif cleanup ~= nil then
             -- The session ended while it was being bound: its cleanup runs now.
-            local failure = safeRun(cleanup)
-            if failure ~= nil then
-                context.raise(failure.traceback)
+            local cleanupFailure = safeRun(cleanup)
+            if cleanupFailure ~= nil then
+                context.raise(cleanupFailure.traceback)
             end
         end
     end

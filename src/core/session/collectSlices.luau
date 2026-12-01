@@ -17,6 +17,7 @@ local callGame = require("../../libraries/callGame")
 local changeRefusal = require("./changeRefusal")
 local checkSlice = require("../slices/checkSlice")
 local deepFreeze = require("../../libraries/deepFreeze")
+local failureVerb = require("../../libraries/failureVerb")
 local logReplay = require("../store/logReplay")
 
 type Collected = { value: unknown, refusal: SliceTypes.CheckRefusal?, detail: string? }
@@ -55,12 +56,11 @@ local function collectSlices(
         end
         local entry = context.slices.slices[key]
         for _, collector in table.clone(collectors) do
-            local caught = callGame(context.detectYields, collect, collector, entry, session.id, session.data[key])
-            if not caught.ok then
-                local how = if caught.failure.kind == "Yielded" then "yielded" else "raised"
-                context.raise(`beforeSave of slice "{key}" {how}: {caught.failure.traceback}`)
+            local failure, collected =
+                callGame(context.detectYields, collect, collector, entry, session.id, session.data[key])
+            if failure ~= nil then
+                context.raise(`beforeSave of slice "{key}" {failureVerb(failure.kind)}: {failure.traceback}`)
             else
-                local collected = caught.value
                 if collected.refusal ~= nil then
                     context.services.report.count("collect.refused", 1)
                     context.services.report.warn(

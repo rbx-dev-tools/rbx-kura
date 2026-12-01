@@ -12,6 +12,10 @@ local function keepSlice(context: SessionTypes.Context, session: SessionTypes.Se
     end
     session.data[key] = new
     session.changed[key] = session.revision
+    local thread = coroutine.running()
+    if context.moved[thread] ~= nil then
+        context.moved[thread] = true
+    end
 end
 
 return keepSlice

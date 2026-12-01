@@ -3,7 +3,8 @@
 -- (requirement A5). A listener runs through the yield check (A12): one that raises or yields is
 -- reported, and stops neither the others nor the caller, since the change has happened.
 local SessionTypes = require("../session/SessionTypes")
-local runGame = require("../../libraries/runGame")
+local callGame = require("../../libraries/callGame")
+local failureVerb = require("../../libraries/failureVerb")
 
 local function tellChanged(
     context: SessionTypes.Context,
@@ -16,10 +17,9 @@ local function tellChanged(
     local listeners = context.listeners[key]
     if listeners ~= nil then
         for _, listener in table.clone(listeners) do
-            local failure = runGame(context.detectYields, listener, session.id, new, old, operation)
+            local failure = callGame(context.detectYields, listener, session.id, new, old, operation)
             if failure ~= nil then
-                local how = if failure.kind == "Yielded" then "yielded" else "raised"
-                context.raise(`a listener of changed of slice "{key}" {how}: {failure.traceback}`)
+                context.raise(`a listener of changed of slice "{key}" {failureVerb(failure.kind)}: {failure.traceback}`)
             end
         end
     end

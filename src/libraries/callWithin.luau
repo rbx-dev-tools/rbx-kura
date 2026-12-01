@@ -3,6 +3,7 @@
 -- is unknown and not failed (design 5.1, `CALL_TIMEOUT_SECONDS`).
 local LibraryTypes = require("./LibraryTypes")
 local createGate = require("./createGate")
+local safeCall = require("./safeCall")
 
 export type Answer<R> = { status: "returned", value: R } | { status: "raised", message: string } | { status: "timeout" }
 
@@ -20,11 +21,11 @@ local function callWithin<R>(
     local answered = createFlag(resume)
     local answer: Answer<R> = { status = "timeout" }
     spawn(function()
-        local ok, result = pcall(call)
-        if ok then
+        local failure, result = safeCall(call)
+        if failure == nil then
             answer = { status = "returned", value = result }
         else
-            answer = { status = "raised", message = tostring(result) }
+            answer = { status = "raised", message = failure.message }
         end
         answered.open(true)
     end)

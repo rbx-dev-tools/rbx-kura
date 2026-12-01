@@ -4,6 +4,7 @@
 -- the defect it finds is in the game's code, and the data in memory is what the game sees.
 local SessionTypes = require("./SessionTypes")
 local callGame = require("../../libraries/callGame")
+local failureVerb = require("../../libraries/failureVerb")
 local replayLog = require("./replayLog")
 
 local function checkReplay(context: SessionTypes.Context, session: SessionTypes.Session)
@@ -16,12 +17,11 @@ local function checkReplay(context: SessionTypes.Context, session: SessionTypes.
             `the replay check of {session.name.key} is skipped for this save: over {#replay.entries} writes since the last one`
         )
     else
-        local caught = callGame(context.detectYields, replayLog, context, replay, session.data)
-        if not caught.ok then
-            local how = if caught.failure.kind == "Yielded" then "yielded" else "raised"
-            context.raise(`the replay check of {session.name.key} {how}: {caught.failure.traceback}`)
-        elseif caught.value ~= nil then
-            context.raise(`{caught.value}, in {session.name.key}`)
+        local failure, difference = callGame(context.detectYields, replayLog, context, replay, session.data)
+        if failure ~= nil then
+            context.raise(`the replay check of {session.name.key} {failureVerb(failure.kind)}: {failure.traceback}`)
+        elseif difference ~= nil then
+            context.raise(`{difference}, in {session.name.key}`)
         end
     end
     replay.cut = { count = #replay.entries, data = table.clone(session.data) }

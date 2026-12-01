@@ -9,6 +9,7 @@
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local callGame = require("../../libraries/callGame")
+local failureVerb = require("../../libraries/failureVerb")
 
 local function runMigrations(
     entry: SliceTypes.Entry,
@@ -22,30 +23,28 @@ local function runMigrations(
     for _, migration in entry.migrations do
         local name = entry.key .. SliceFormat.MIGRATION_SEPARATOR .. migration.name
         if not listed[name] then
-            local migrated = callGame(detectYields, migration.up, current)
-            if not migrated.ok then
-                return nil, ran, `{name}: {migrated.failure.traceback}`, migrated.failure.kind == "Yielded"
+            local failure, migrated = callGame(detectYields, migration.up, current)
+            if failure ~= nil then
+                return nil, ran, `{name}: {failure.traceback}`, failure.kind == "Yielded"
             end
-            current = migrated.value
+            current = migrated
             table.insert(ran, name)
             local validate = migration.validate
             if validate == nil then
                 table.insert(unchecked, migration.name)
             else
-                local checked = callGame(detectYields, validate, current)
-                if not checked.ok or checked.value ~= true then
+                local refused, passed = callGame(detectYields, validate, current)
+                if refused ~= nil or passed ~= true then
                     local before = if #unchecked > 0
                         then ` (it also checks the steps before it with no validator: {table.concat(unchecked, ", ")})`
                         else ""
-                    local raised = ""
-                    if not checked.ok then
-                        local how = if checked.failure.kind == "Yielded" then "yielded" else "raised"
-                        raised = `: its validator {how} {checked.failure.traceback}`
-                    end
+                    local raised = if refused ~= nil
+                        then `: its validator {failureVerb(refused.kind)} {refused.traceback}`
+                        else ""
                     return nil,
                         ran,
                         `{name}: slice "{entry.key}", step "{migration.name}" produced a value its validator refuses{before}{raised}`,
-                        not checked.ok and checked.failure.kind == "Yielded"
+                        refused ~= nil and refused.kind == "Yielded"
                 end
                 table.clear(unchecked)
             end

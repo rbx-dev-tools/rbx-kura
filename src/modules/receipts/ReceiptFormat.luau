@@ -15,5 +15,7 @@ return table.freeze({
     COUNT_FROZEN = "receipts.refused.frozen",
     COUNT_NO_HANDLER = "receipts.refused.unknownProduct",
     COUNT_GRANT_REFUSED = "receipts.refused.grant",
+    -- A grant that raised, yielded or refused after it changed the data: its receipt is kept.
+    COUNT_PARTIAL_GRANT = "receipts.partialGrant",
     COUNT_NOT_SAVED = "receipts.refused.notSaved",
 })

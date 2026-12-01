@@ -35,6 +35,7 @@ local callGame = require("../../libraries/callGame")
 local changeRefusal = require("../session/changeRefusal")
 local classifyFlow = require("../operations/classifyFlow")
 local exitRefusal = require("../session/exitRefusal")
+local failureVerb = require("../../libraries/failureVerb")
 local keepSlice = require("./keepSlice")
 local leaseRefusal = require("../session/leaseRefusal")
 local logReplay = require("./logReplay")
@@ -103,14 +104,11 @@ local function applySteps(
         local writes: ControlTypes.Writes = operation.writes or entry.writes
         local settings: OperationTypes.WriteSettings =
             { writes = writes, doubleRun = entry.doubleRun, clock = context.services.clocks.clock }
-        local caught = callGame(context.detectYields, runStep, operation, entry, old, step.args, settings)
-        if not caught.ok then
-            local failure = caught.failure
-            local how = if failure.kind == "Yielded" then "yielded" else "raised"
-            context.raise(`the operation "{operation.name}" {how}: {failure.traceback}`)
+        local failure, ran = callGame(context.detectYields, runStep, operation, entry, old, step.args, settings)
+        if failure ~= nil then
+            context.raise(`the operation "{operation.name}" {failureVerb(failure.kind)}: {failure.traceback}`)
             return refuse(failure.kind, failure), results, applied
         end
-        local ran = caught.value
         local outcome = ran.outcome
         local impure = outcome.difference
         if impure ~= nil then
