@@ -4,6 +4,7 @@
 --   store   <game>.<kind>.<env>.v<dataVersion>, then .p<place> and .r<testRun> when set
 --   player  u<userId>, then .t<tester> when set
 --   world   w<id>
+--   manifest  <game>.manifest, key "manifest" (N5)
 --
 -- It raises on a part that holds a separator, on a name over the 50 characters a data store
 -- accepts, and when `isStudio` is true for a production context: Studio never touches production,
@@ -34,6 +35,11 @@ local function buildName(
     end
     local separator = NamingFormat.SEPARATOR
     checkPart("game", context.game)
+    if storeKind == NamingFormat.MANIFEST_KIND then
+        -- One fixed store per game, whatever the environment and the version (N5): it lists the
+        -- names of every environment, and holds no player data.
+        return { store = context.game .. separator .. storeKind, key = NamingFormat.MANIFEST_KEY }
+    end
     checkPart("store kind", storeKind)
     checkCount("data version", context.dataVersion)
     local parts: { string } = {

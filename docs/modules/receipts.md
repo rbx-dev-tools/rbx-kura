@@ -22,6 +22,21 @@ end
 
 `handle` binds a product to an operation on the buyer. `handleWith(productId, grant)` takes a function of the game instead, for a purchase that is not one operation on the buyer; it returns whether it granted. **A grant never yields**: it must put the purchase in memory at once, because the purchase id is recorded right after it and the two must leave in one write. A grant that yields is stopped where it stands (its thread is closed, so what came after the yield never runs), one that raises is caught with its stack, and both answer `NotProcessedYet` with nothing recorded and a warning that names the grant.
 
+A game that uses the per-product handlers of `BindReceiptHandler` instead gives them `processBound`, which answers in the terms of `Enum.ReceiptDecision` (`"Processed"` or `"NotProcessedYet"`). Both entry points read and write the same received purchase ids of the record, so a purchase delivered through one and then the other is granted once, and a game can move from `ProcessReceipt` to bound handlers, or use both, without a double grant:
+
+```luau
+MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receiptInfo)
+    return Enum.ReceiptDecision[receipts.processBound(receiptInfo)]
+end, receipts.products())
+```
+
+`receipts.products()` lists the products that have a handler, for the filter; bind after every `handle`. Without the filter, the handler catches every developer product no other handler claims.
+
+| Option | Default | What it does |
+|---|---|---|
+| `kept` | 500 | purchase ids remembered per record |
+| `retrySaves` | 0 | when the save of a granted purchase fails, how many times the same call saves again, 10 seconds apart, while this server holds the record and is not closing. 0 answers `NotProcessedYet` at once and leaves the retry to the platform. A retry only saves: the grant is already in memory with its purchase id, so it can never grant twice. |
+
 ## How it keeps the promise
 
 - The purchase id and the grant are **one change of memory**, so they go out in the same write. The purchase id is the grant's `once` id.

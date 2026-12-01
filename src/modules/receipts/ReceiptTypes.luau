@@ -15,6 +15,10 @@ export type ReceiptInfo = {
 -- The name of the item of Enum.ProductPurchaseDecision to answer with.
 export type Answer = "PurchaseGranted" | "NotProcessedYet"
 
+-- The name of the item of Enum.ReceiptDecision a handler bound with `BindReceiptHandler` answers
+-- with (section 0 of the requirements).
+export type Decision = "Processed" | "NotProcessedYet"
+
 -- Puts the purchase in the memory of the buyer's record, at once and without yielding. False
 -- when it could not: the receipt is then not recorded, and the platform asks again.
 export type Grant = (receipt: ReceiptInfo) -> boolean
@@ -22,6 +26,10 @@ export type Grant = (receipt: ReceiptInfo) -> boolean
 export type Config = {
     -- Purchase ids remembered per record; ReceiptFormat.RECEIPTS_KEPT when absent.
     kept: number?,
+    -- How many times a purchase granted in memory whose save failed is saved again inside the
+    -- same call, `ReceiptFormat.RETRY_SECONDS` apart, while this server holds the record. 0 by
+    -- default: the answer is then `NotProcessedYet` at once and the platform asks again later.
+    retrySaves: number?,
 }
 
 -- What the module keeps for one session of this server, beside the zone `receipts` of that
@@ -41,6 +49,7 @@ export type Context = {
     states: { [string]: SessionState },
     grants: { [number]: Grant },
     kept: number,
+    retrySaves: number,
 }
 
 export type Receipts = {
@@ -54,6 +63,12 @@ export type Receipts = {
     handleWith: (productId: number, grant: Grant) -> (),
     -- What the game gives to ProcessReceipt. Yields.
     process: (receipt: ReceiptInfo) -> Answer,
+    -- What the game gives to `BindReceiptHandler` for developer products. Yields. The same
+    -- handling as `process`, over the same received ids of the record: a purchase delivered
+    -- through both entry points is granted once.
+    processBound: (receipt: ReceiptInfo) -> Decision,
+    -- The products that have a handler, for the filter of `BindReceiptHandler`.
+    products: () -> { number },
 }
 
 return nil

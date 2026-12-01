@@ -5,12 +5,38 @@ The core knows ownership, conditional writes, slices and operations, and nothing
 | Module | For which games | Requirements |
 |---|---|---|
 | [Receipts](../modules/receipts.md) | Any game that sells developer products | T5, T6 |
+| [Game passes](../modules/game-passes.md) | Games that sell game passes | T7 |
 | [Transfers and dropped items](../modules/transfers.md) | Games with gifts, items another player can pick up, deposits into another key | T1, T3, T4, I1 |
 | [Trades](../modules/trades.md) | Games where two players exchange items, all or nothing | T2, T6 |
 | [Audit events](../modules/audit-and-switches.md#audit-events) | Every game in production, to see its economy | A4, I2, I5 |
 | [Switches](../modules/audit-and-switches.md#switches) | Every game in production, to turn a feature off live | X1 |
 
 Every module is created from the one entry of the library, on the instance: `PlayerData.createReceipts(playerData)`, `PlayerData.createInbox(playerData)`. Receipts and transfers are ready to use; trades, dropped items, audit, switches and player text are written, tested on the core, and still hardening.
+
+## Turning a module on
+
+A game requires one entry, `PlayerData`, and turns a module on by calling its `create<Module>` function on the instance. There is no other way to load a module. A module a game never creates costs nothing at run time: it registers no plug-in, and its zone never appears in a record.
+
+```luau
+local PlayerData = require(ServerStorage.PlayerData)
+
+local playerData = PlayerData.createPlayerData(services, config)
+local receipts = PlayerData.createReceipts(playerData)
+```
+
+| Module | What the entry gives |
+|---|---|
+| receipts | `createReceipts` |
+| game passes | `createGamePasses` |
+| inbox | `createInbox`, and `sweepOutbox` for a tool |
+| drops | `createDrops` |
+| transactions | `createTransactions`, and `sweepTransactions` for a tool |
+| audit | `createAudit`, `createAnalyticsSink`, `mapEconomyEvents` |
+| switches | `createSwitches` |
+| player text | `createPlayerText`, `createRobloxTextFilter` |
+| codecs | `codecs`: the codecs of Roblox datatypes and their combinators |
+
+The entry also exports the types of the modules (`PlayerData.Receipts`, `PlayerData.GamePasses`...). What a game's specs use, `createMemoryWorld`, `checkDeclarations` and `checkGameCode`, is the separate entry `testing`, which the main entry does not load. A file inside a module folder is not an entry: its path may change from one version to the next. The plug-in `rateLimit` is a package of its own, outside the library (`plugins/`).
 
 ## How a module plugs in
 

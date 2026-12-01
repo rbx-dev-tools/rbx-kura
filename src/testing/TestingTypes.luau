@@ -25,8 +25,12 @@ export type PlayersStage = {
     failTeleport: (userId: number) -> (),
 }
 
+-- The calls of a data store the memory world can fail on demand: a name it does not know would
+-- never fail, so the name is checked by the analysis.
+export type FailOp = "UpdateAsync" | "GetAsync" | "SetAsync"
+
 -- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`).
-export type ModuleName = "receipts" | "inbox" | "drops"
+export type ModuleName = "receipts" | "inbox" | "drops" | "gamePasses"
 
 -- What a seeded story does to the next write of a key: nothing special, or one of the faults above.
 export type StoryFault = FailWhen | "none"
@@ -41,10 +45,10 @@ export type MemoryWorld = {
     stored: (store: string, key: string) -> unknown,
     -- Writes a key from outside any server, as a tool would.
     put: (store: string, key: string, value: unknown) -> (),
-    -- The next call of `op` ("UpdateAsync" or "GetAsync") on `key` fails once: "before" fails it
+    -- The next call of `op` on `key` fails once: "before" fails it
     -- with nothing written, "after" lets the write land and then fails the call. Asked twice, the
     -- two calls after this one fail, in the order asked.
-    failNext: (op: string, key: string, when: FailWhen) -> (),
+    failNext: (op: FailOp, key: string, when: FailWhen) -> (),
     -- The server stops where it stands, for good: nothing of it that waits runs again (a crash).
     stop: (jobId: string) -> (),
     -- Everything of the server that waits is held until `thaw`, while the clocks go on. When it

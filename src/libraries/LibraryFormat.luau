@@ -20,4 +20,9 @@ return table.freeze({
     INTEGER_DIGITS_BELOW = 1e21,
     FIXED_SMALL_FROM = 1e-5,
     FIXED_SMALL_BELOW = 1e-4,
+    -- Between two tries of one page of a listing (`readPages`), in seconds, then the last delay
+    -- for each try after those; the jitter spreads servers that list at the same time.
+    PAGE_RETRY_SECONDS = table.freeze({ 1, 2, 4, 8 }),
+    PAGE_RETRY_LAST_SECONDS = 8,
+    PAGE_RETRY_JITTER = 0.25,
 })

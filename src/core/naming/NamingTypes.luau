@@ -13,6 +13,9 @@ export type Context = {
     tester: string?,
     -- Stores of one integration run.
     testRun: string?,
+    -- The players the configuration isolates (N4), by user id: `nameRecord` names their records
+    -- with `applyOverride`. Only on the context of a server, never on one `parseName` read.
+    testers: { [number]: Override }?,
 }
 
 export type Subject = { kind: "player", userId: number } | { kind: "world", id: string }
@@ -30,6 +33,7 @@ export type ContextConfig = {
     environment: Environment?,
     place: number?,
     testRun: string?,
+    testers: { [number]: Override }?,
 }
 
 -- The manifest: the store names a game has used, by environment (N5).
@@ -37,10 +41,20 @@ export type Manifest = { format: number, names: { [string]: { [string]: boolean 
 
 export type ManifestSeen = {
     -- "Known": the name is listed. "Added": it was not, and this write lists it. "Refused": it
-    -- was not while others were, in production, and the reset was not acknowledged.
-    outcome: "Known" | "Added" | "Refused",
+    -- was not while others were, in production, and the reset was not acknowledged. "Unchecked":
+    -- the manifest could not be read after every try.
+    outcome: "Known" | "Added" | "Refused" | "Unchecked",
     -- True when the name is new while other names of the environment exist.
     changed: boolean,
+}
+
+-- What the check of the manifest compares (N5): the store names this instance uses, in its
+-- environment, and whether the configuration states a reset (`acknowledgedReset` equals the data
+-- version).
+export type ManifestInput = {
+    environment: Environment,
+    stores: { string },
+    acknowledged: boolean,
 }
 
 return nil

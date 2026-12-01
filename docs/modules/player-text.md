@@ -8,11 +8,8 @@ For any game that saves text a player wrote: a name, a sign, a message left for 
 ## What a game writes
 
 ```luau
-local createPlayerText = require(ServerStorage.PlayerData.modules.playerText.createPlayerText)
-local createRobloxTextFilter = require(ServerStorage.PlayerData.modules.playerText.createRobloxTextFilter)
-
-local playerText = createPlayerText(playerData, {
-    filter = createRobloxTextFilter(game:GetService("TextService"), Enum.TextFilterContext),
+local playerText = PlayerData.createPlayerText(playerData, {
+    filter = PlayerData.createRobloxTextFilter(game:GetService("TextService"), Enum.TextFilterContext),
 })
 
 -- The slice stores the raw text and its author.

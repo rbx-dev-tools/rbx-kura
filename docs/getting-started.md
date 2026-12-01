@@ -396,6 +396,18 @@ world.advance(30) -- the clocks move; what was waiting runs
 world.stop("server-a") -- a crash
 ```
 
+What the memory world gives a spec:
+
+| Member | What it does |
+|---|---|
+| `server(jobId)` | the services of one more server, to give to `createPlayerData` |
+| `advance(seconds)` | moves the clock and runs what became due: retries, periodic saves, leases |
+| `failNext(op, key, when)` | the next `"UpdateAsync"`, `"GetAsync"` or `"SetAsync"` on `key` fails once, `"before"` with nothing written or `"after"` the write landed |
+| `setOutage(down)` | every call of every server fails while it is set |
+| `stop(jobId)`, `freeze(jobId)`, `thaw(jobId)`, `close(jobId)` | a crash, a server that hangs then wakes, a shutdown |
+| `stored(store, key)`, `put(store, key, value)` | what a key holds, and a write from outside, as a tool would make |
+| `warnings`, `failures`, `counts`, `logs` | what the servers reported |
+
 `Testing.checkDeclarations(declare)` runs the declarations of the whole game on a test instance and raises on a collision (two slices with one key, two operations with one name, a slice named like the zone of a module), naming both declarations with their file and line.
 
 ## 14. Game code must not yield

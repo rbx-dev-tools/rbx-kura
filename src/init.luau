@@ -11,6 +11,7 @@
 -- the declarations) is the entry `testing/` (`init.luau` there), which this file does not load.
 local AuditTypes = require("@self/modules/audit/AuditTypes")
 local DropTypes = require("@self/modules/drops/DropTypes")
+local GamePassTypes = require("@self/modules/gamePasses/GamePassTypes")
 local InboxTypes = require("@self/modules/inbox/InboxTypes")
 local NamingTypes = require("@self/core/naming/NamingTypes")
 local PlayerDataTypes = require("@self/PlayerDataTypes")
@@ -26,6 +27,7 @@ local codecs = require("@self/modules/codecs/codecs")
 local createAnalyticsSink = require("@self/modules/audit/createAnalyticsSink")
 local createAudit = require("@self/modules/audit/createAudit")
 local createDrops = require("@self/modules/drops/createDrops")
+local createGamePasses = require("@self/modules/gamePasses/createGamePasses")
 local createInbox = require("@self/modules/inbox/createInbox")
 local createPlayerData = require("@self/core/store/createPlayerData")
 local createPlayerText = require("@self/modules/playerText/createPlayerText")
@@ -34,10 +36,15 @@ local createRobloxServices = require("@self/core/services/createRobloxServices")
 local createRobloxTextFilter = require("@self/modules/playerText/createRobloxTextFilter")
 local createSwitches = require("@self/modules/switches/createSwitches")
 local createTransactions = require("@self/modules/transactions/createTransactions")
+local erasurePatterns = require("@self/core/naming/erasurePatterns")
 local exhaustiveMatch = require("@self/libraries/exhaustiveMatch")
+local mapEconomyEvents = require("@self/modules/audit/mapEconomyEvents")
 local noYield = require("@self/libraries/noYield")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
+local readPages = require("@self/libraries/readPages")
+local sweepOutbox = require("@self/modules/inbox/sweepOutbox")
+local sweepTransactions = require("@self/modules/transactions/sweepTransactions")
 
 export type PlayerData = PlayerDataTypes.PlayerData
 export type Config = PlayerDataTypes.Config
@@ -73,6 +80,10 @@ export type Name = NamingTypes.Name
 export type Receipts = ReceiptTypes.Receipts
 export type ReceiptInfo = ReceiptTypes.ReceiptInfo
 export type ReceiptAnswer = ReceiptTypes.Answer
+export type ReceiptDecision = ReceiptTypes.Decision
+export type GamePasses = GamePassTypes.GamePasses
+export type PassOwnership = GamePassTypes.Ownership
+export type PassStatus = GamePassTypes.Status
 export type Inbox = InboxTypes.Inbox
 export type Transfer = InboxTypes.Transfer
 export type Delivery = InboxTypes.Delivery
@@ -91,16 +102,24 @@ return {
     bindPlayers = bindPlayers,
     buildName = buildName,
     parseName = parseName,
+    -- The key patterns to declare for Roblox's automatic erasure, from the manifest (N6).
+    erasurePatterns = erasurePatterns,
     -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
     perItem = perItem,
     -- Ends a match on `result.reason`: a reason the match forgot is an error of the analysis (A13).
     exhaustiveMatch = exhaustiveMatch,
     -- Developer products: the purchase id and the grant in one write (T5).
     createReceipts = createReceipts,
+    -- Game passes: a permanent good granted once, only on a pass that was bought (T7).
+    createGamePasses = createGamePasses,
     -- Gifts and every other transfer from one record to another, through the inbox (T3).
     createInbox = createInbox,
+    -- For a tool: delivers what an outbox left behind (T3).
+    sweepOutbox = sweepOutbox,
     -- Trades between records this server holds, all or nothing (T2).
     createTransactions = createTransactions,
+    -- For a tool: clears orphan transactions (T6).
+    sweepTransactions = sweepTransactions,
     -- Features a game turns off live (X1).
     createSwitches = createSwitches,
     -- Items dropped on the ground and picked up by someone else (T1); built on the inbox.
@@ -111,6 +130,8 @@ return {
     -- One event per operation applied, handed to a sink in batches (I2, I5).
     createAudit = createAudit,
     createAnalyticsSink = createAnalyticsSink,
+    -- The economy events of AnalyticsService one audit event stands for (I5); pure.
+    mapEconomyEvents = mapEconomyEvents,
     -- Codecs of Roblox datatypes and their combinators, for the `codec` of a slice (S4).
     codecs = codecs,
     -- Runs a function that must not yield (A12): `noYield` raises "Yielding is not allowed"
@@ -118,4 +139,6 @@ return {
     -- the failure first instead, as the library does for every function of the game it calls.
     noYield = noYield,
     callGame = callGame,
+    -- Every page of a data store listing, with a retry per page (ListKeysAsync, ListVersionsAsync).
+    readPages = readPages,
 }

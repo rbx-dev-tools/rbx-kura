@@ -124,6 +124,7 @@ nav:
   - Reference:
       - API: reference/api.md
       - Receipts: modules/receipts.md
+      - Game passes: modules/game-passes.md
       - Transfers and dropped items: modules/transfers.md
       - Trades (hardening): modules/trades.md
       - Audit and switches (hardening): modules/audit-and-switches.md

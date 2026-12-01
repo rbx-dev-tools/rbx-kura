@@ -37,6 +37,22 @@ export type Lane<K, R> = {
     busy: () -> boolean,
 }
 
+-- What `ListKeysAsync`, `ListVersionsAsync` and the other listings of a data store return: one page
+-- at a time, the next one asked of the service. The methods take the pages object itself.
+export type Pages<T> = {
+    IsFinished: boolean,
+    GetCurrentPage: (self: Pages<T>) -> { T },
+    AdvanceToNextPageAsync: (self: Pages<T>) -> (),
+}
+
+-- What `readPages` gives: every item of the pages it could read, in order, and why it stopped
+-- early, if it did. `failure` is the error of the last try of the page that could not be had.
+export type PagesRead<T> = {
+    items: { T },
+    complete: boolean,
+    failure: Failure?,
+}
+
 -- One reading of the two local clocks of a server.
 export type Stamp = { clock: number, time: number }
 

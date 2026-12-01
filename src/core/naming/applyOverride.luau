@@ -13,6 +13,8 @@ local function applyOverride(context: NamingTypes.Context, override: NamingTypes
         place = context.place,
         tester = override.tester or context.tester,
         testRun = context.testRun,
+        -- The context of one player: it isolates nobody else.
+        testers = nil,
     }
 end
 

@@ -1783,8 +1783,7 @@ environment: `{ [name]: boolean }`. Written by a tool, never by a game server.
 **Protocol.** Each server reads it every `SWITCH_POLL_SECONDS`, with a fresh read (6.5): a cached
 value would add the cache window to the delay. A read that failed is tried again after
 `SWITCH_RETRY_SECONDS` (5). `switches.get(name)` is synchronous, from the last read. Base names: `shop`, `readOnly`. With transfers: `gifts`,
-`trades`, `deposits`. Pending migrations use `migration.<slice>/<name>`. Tester overrides (N4) live
-in the same value.
+`trades`, `deposits`. Pending migrations use `migration.<slice>/<name>`.
 
 **Failure behaviour.** Until the first successful read, and after `SWITCH_STALE_SECONDS` without
 one, every switch is closed. That age is not a timer: it is computed at each call, from the
@@ -1830,18 +1829,26 @@ parseName: (name: Name) -> (Context, string, Subject?)?
 - **N3.** `resolveContext` decides the environment once at start. `buildName` raises when
   `server.isStudio` and the environment is `production`: Studio never touches production, whatever
   the configuration says. Both names are checked against the 50 character limits.
-- **N4.** `tester` and a fresh `dataVersion` for one player come from the overrides in the switches
-  store, so isolating a tester is a change of configuration.
-- **N5.** At start the instance reads the key `manifest` of a fixed store: the store names this
-  game has used per environment. A name that is not there, when others are, is reported, and in
+- **N4.** `tester` and a fresh `dataVersion` for one player come from the option `testers` of the
+  instance (`{ [userId] = { tester = "fresh" } }`), so isolating a tester is a change of
+  configuration. `nameRecord` applies the override and `locateRecord` finds the record in its
+  store. Not from the switches store: a name read live could change during a session.
+- **N5.** At start (`checkManifestAsync`, which `bindPlayers` calls first) the instance reads the
+  key `manifest` of the fixed store `<game>.manifest`: the store names this game has used per
+  environment. A name that is not there, when others are, is reported, and in
   production the start fails unless the configuration states the reset
   (`acknowledgedReset = dataVersion`). The new name is then added.
+- **N6.** `erasurePatterns(manifest, testers)` turns the manifest into the key patterns the game
+  declares for automatic erasure: every players' store it lists, in every environment and data
+  version, with the keys `u{UserId}` and `u{UserId}.t<tester>`. The record is the only key that
+  holds one player's data, so no other store has a pattern.
 
 ### 11.8 Leaderboards
 
-Not in version 1 of the core: custom leaderboards are shared data (P6). The hook exists:
-`createLeaderboards` listens to `saved` and writes a declared total to an ordered store. It is
-derived data that the next save repairs, so it is the one place where `SetAsync` is acceptable.
+No module (requirement A4, decided 2026-12-01): custom leaderboards are shared data (P6), and a
+game feeds its own from `applied`, which carries the totals of the slice after each operation. An
+ordered store entry is derived data that the next write repairs, so it is the one place where
+`SetAsync` is acceptable.
 
 ### 11.9 Tools: support, restore, erasure (X2, X4, X5)
 

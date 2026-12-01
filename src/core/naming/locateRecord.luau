@@ -1,9 +1,11 @@
 -- Where the record named "<kind>/<key>" is stored, in the stores of this server's context: the
 -- inverse of `recordName`. Nil for a name this game cannot place: another kind than a player or
--- a world record, or a key `buildName` could not have made.
+-- a world record, or a key `buildName` could not have made. A tester's record (N4) is found in the
+-- store of its override.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 local buildName = require("./buildName")
+local nameRecord = require("./nameRecord")
 local parseName = require("./parseName")
 
 local function locateRecord(context: NamingTypes.Context, record: string, isStudio: boolean): NamingTypes.Name?
@@ -19,6 +21,14 @@ local function locateRecord(context: NamingTypes.Context, record: string, isStud
     local _, _, subject = parseName(name)
     if subject == nil or subject.kind ~= kind then
         return nil
+    end
+    -- A player the configuration isolates (N4) may have a store of their own: the one their
+    -- record is named with, when this is that record.
+    if subject.kind == "player" then
+        local own = nameRecord(context, subject.userId, isStudio)
+        if own.key == key then
+            return own
+        end
     end
     return name
 end

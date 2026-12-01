@@ -16,6 +16,7 @@ local createMemoryWorld = require("@self/createMemoryWorld")
 
 export type MemoryWorld = TestingTypes.MemoryWorld
 export type FailWhen = TestingTypes.FailWhen
+export type FailOp = TestingTypes.FailOp
 local checkGameCode = require("@self/checkGameCode")
 
 return table.freeze({

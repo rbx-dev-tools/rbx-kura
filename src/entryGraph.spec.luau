@@ -6,9 +6,14 @@ local SpecTypes = require("../bench/spec/SpecTypes")
 local requireGraph = require("../bench/libraries/requireGraph")
 local testing = require("./testing")
 
+local MODULES =
+    { "audit", "codecs", "drops", "gamePasses", "inbox", "playerText", "receipts", "switches", "transactions" }
+
 local function graphOf(entry: string): { [string]: boolean }
     return requireGraph({ entry }).files
 end
+
+type Coins = { balance: number }
 
 return function(spec: SpecTypes.Spec)
     spec.test("the main entry loads the core and none of testing/", function(expect)
@@ -35,13 +40,20 @@ return function(spec: SpecTypes.Spec)
             createRobloxTextFilter = PlayerData.createRobloxTextFilter,
             createAudit = PlayerData.createAudit,
             createAnalyticsSink = PlayerData.createAnalyticsSink,
+            mapEconomyEvents = PlayerData.mapEconomyEvents,
+            createGamePasses = PlayerData.createGamePasses,
+            sweepOutbox = PlayerData.sweepOutbox,
+            sweepTransactions = PlayerData.sweepTransactions,
+            erasurePatterns = PlayerData.erasurePatterns,
+            readPages = PlayerData.readPages,
         }
         for name, value in given do
             expect.equal(type(value), "function", name)
         end
         expect.equal(type(PlayerData.codecs.record), "function", "the codecs")
         local graph = graphOf("src/init.luau")
-        for _, module in { "receipts", "inbox", "transactions", "switches", "drops", "playerText", "audit", "codecs" } do
+        -- One way to load a module: the main entry, which holds them all.
+        for _, module in MODULES do
             local found = false
             for file in graph do
                 found = found or string.find(file, `^src/modules/{module}/`) ~= nil
@@ -59,5 +71,27 @@ return function(spec: SpecTypes.Spec)
         local notes = playerData.slice({ key = "notes", default = { text = "" } })
         expect.truthy(playerData.loadAsync(1234567890).ok, "a game's spec loads a record in the memory world")
         expect.equal(playerData.read(1234567890, notes), { text = "" })
+    end)
+
+    spec.test("a game's spec injects a failed write through the entry testing/ alone", function(expect)
+        local world = testing.createMemoryWorld()
+        local playerData = PlayerData.createPlayerData(world.server("server-a"), {
+            game = "mygame",
+            dataVersion = 1,
+            environment = "test",
+        })
+        local noCoins: Coins = { balance = 0 }
+        local coins = playerData.slice({ key = "coins", default = noCoins })
+        local loaded = playerData.loadAsync(1234567890)
+        expect.truthy(loaded.ok, "loaded")
+        coins.update(1234567890, function(data: Coins): Coins
+            return { balance = data.balance + 5 }
+        end)
+        local key = playerData.nameOf(1234567890).key
+        world.failNext("UpdateAsync", key, "after")
+        expect.equal(playerData.saveAsync(1234567890), "Unknown", "the write landed, the call failed")
+        expect.equal(playerData.saveAsync(1234567890), "Saved")
+        world.failNext("UpdateAsync", key, "before")
+        expect.equal(playerData.saveAsync(1234567890), "Unknown", "nothing was written, the call failed")
     end)
 end

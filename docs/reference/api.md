@@ -8,11 +8,12 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 |---|---|
 | `createPlayerData(services, config)` | Builds an instance: the registry of slices and operations, the sessions of this server, the plug-ins. A game makes one. |
 | `createRobloxServices(engine, options?)` | The services over the real engine. The game passes `{ game, task, Instance, Enum, warn }` (`Enum` is what lets the library read the request budget); the library names no Roblox global, so the same code runs in Lune. |
-| `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. It also loads the record again on `TeleportInitFailed`, and releases a record the library loaded again for a player who left meanwhile. |
+| `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. It also loads the record again on `TeleportInitFailed`, and releases a record the library loaded again for a player who left meanwhile. Checks the manifest of store names first (N5), and yields while it does. |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
 | `perItem(items, count)` | The measure of a total summed over the items of a list, for `slice.total`: each frozen item keeps what it adds, so an operation counts only the items it made. |
 | `exhaustiveMatch(reason)` | Ends a match on `result.reason`: a reason the match does not handle is an error of the analysis, under both solvers. |
 | `createReceipts(playerData, config?)` | [Receipts](../modules/receipts.md): developer products, the purchase id and the grant in one write. |
+| `createGamePasses(playerData, config)` | [Game passes](../modules/game-passes.md): a permanent good granted once, only on a pass that was bought; a free trial unlocks for its session only. |
 | `createInbox(playerData, config?)` | [Transfers](../modules/transfers.md): gifts and every other move of value from one record to another. |
 | `createDrops(playerData, inbox, config?)` | [Dropped items](../modules/transfers.md#dropped-items), built on the inbox. |
 | `createTransactions(playerData.host, config)` | [Trades](../modules/trades.md) between records this server holds, all or nothing. |
@@ -20,6 +21,9 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | `createAudit(playerData, ports, sink, config?)`, `createAnalyticsSink(analytics, config?)` | [Audit events](../modules/audit-and-switches.md#audit-events): one event per operation applied, handed to a sink in batches. |
 | `createPlayerText(playerData, config)`, `createRobloxTextFilter(textService, contexts)` | [Player text](../modules/player-text.md): stored raw, filtered at display. |
 | `codecs` | Codecs of Roblox datatypes and their combinators (`record`, `array`, `map`, `compact`), for the `codec` of a slice ([values](../values.md)). |
+| `readPages(list, wait, draw)` | Every page of a data store listing (`ListKeysAsync`, `ListVersionsAsync`), with a retry per page: `list` makes the first request, `wait` and `draw` are `services.tasks.wait` and `services.random.next`. Answers `{ items, complete, failure? }`: what was read, and the error of a page that failed every try. Yields. |
+| `erasurePatterns(manifest, testers?)` | The key patterns to declare for Roblox's automatic erasure (N6): from the value of the manifest key (`<game>.manifest`, key `manifest`), every players' store of every environment and data version, with `u{UserId}` and `u{UserId}.t<tester>` for each tester name given. |
+| `sweepOutbox`, `sweepTransactions`, `mapEconomyEvents` | For tools: what an outbox left behind delivered (T3), orphan transactions cleared (T6), and the economy events one audit event stands for (I5). |
 
 Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, the definitions, and what each module returns (`Receipts`, `ReceiptInfo`, `Inbox`, `Transfer`, `Transactions`, `Switches`, `Drops`, `PlayerText`, `Audit`).
 
@@ -37,6 +41,9 @@ A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing
 | `game` | A short prefix chosen by the game, used in store names. |
 | `dataVersion` | The version of the data. Before release, changing it starts every player from empty data (a reset, stated). |
 | `environment` | `"production"`, `"staging"`, `"test"` or `"studio"`; decided from the context when absent. Studio never touches production. |
+| `place`, `testRun` | Data kept per place, and the stores of one integration run: each adds a part to the store names. |
+| `testers` | Players isolated by configuration (N4), by user id: `{ [1234567890] = { tester = "fresh" } }` gives that player another profile under the same id, `{ dataVersion = 2 }` a fresh data version, both together both. No code change. |
+| `acknowledgedReset` | States a reset in production (N5): the data version whose new store names the manifest may list while it lists others. Without it, `bindPlayers` fails the start when the names changed. |
 | `mode` | `"session"` (the default: an owner, a lease, value protected) or `"unlocked"`, for data with no value such as settings: no owner and no lease; a save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. Value never leaves (`canMoveValue` is false); a total or uniques declared on a slice, the modules that move value and a record of the session mode (`OtherMode`) are refused. |
 | `freezeValues` | Deep-freeze every value handed out. On by default; always on in Studio and tests. A slice may turn it off for itself, in production only. |
 | `writes` | What `run` and `edit` get: `"copy"` (the default), a private deep copy they may change in place and return, whose untouched tables keep their identity; or `"clone"`, the frozen value, cloned along the path that changes. A slice or an operation may set its own. In Studio a copy-mode write over about 1 ms warns once per slice. |
@@ -71,6 +78,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `releaseAsync(session)` | yes | Saves and releases a session. |
 | `observe(bind)` | no | Calls `bind` for every held session, now and later; what it returns runs when the session ends. |
 | `nameOf(id)` | no | The store and key of a record. |
+| `checkManifestAsync()` | yes | Lists the store names of the instance in the manifest of the game (`<game>.manifest`) and answers `{ outcome, changed }`: `"Known"`, `"Added"`, `"Refused"` (production, names changed, no `acknowledgedReset`) or `"Unchecked"` (the store could not be reached). `bindPlayers` calls it first and fails on `"Refused"`. |
 | `allow(hook)` | no | Asks `hook` before every operation and plain update of the game, and before the debits and restores of the modules (`request.origin`); a reason it returns refuses the call. Never asked about a credit or a purchase grant, which the core applies whatever the hooks say. Returns the function that removes it ([Writing a small module](../concepts/writing-a-module.md)). |
 | `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
 
