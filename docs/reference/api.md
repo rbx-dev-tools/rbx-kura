@@ -23,6 +23,8 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | `codecs` | Codecs of Roblox datatypes and their combinators (`record`, `array`, `map`, `compact`), for the `codec` of a slice ([values](../values.md)). |
 | `readPages(list, wait, draw)` | Every page of a data store listing (`ListKeysAsync`, `ListVersionsAsync`), with a retry per page: `list` makes the first request, `wait` and `draw` are `services.tasks.wait` and `services.random.next`. Answers `{ items, complete, failure? }`: what was read, and the error of a page that failed every try. Yields. |
 | `erasurePatterns(manifest, testers?)` | The key patterns to declare for Roblox's automatic erasure (N6): from the value of the manifest key (`<game>.manifest`, key `manifest`), every players' store of every environment and data version, with `u{UserId}` and `u{UserId}.t<tester>` for each tester name given. |
+| `generateErasureTemplates(manifest, testers?)` | Every template to declare for Roblox's automatic erasure (N6): the key templates of `erasurePatterns`, and one data store template per store of players, `<game>.own.<env>.v<n>.u{UserId}` (and `.t<tester>` before the user id for each tester name), which names the store of every slot and member record of a player. Raises past the 100 templates an experience may declare. |
+| `reconcileRecords(index, keys)` | The repair tool of N8: the keys a listing of a player's own store found (`readPages` over `ListKeysAsync`) against the index of the profile as stored. Answers `{ unlisted, missing }`: keys no entry names, and `ready` entries with no key. Writes nothing. |
 | `sweepOutbox`, `sweepTransactions`, `mapEconomyEvents` | For tools: what an outbox left behind delivered (T3), orphan transactions cleared (T6), and the economy events one audit event stands for (I5). |
 
 Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, the definitions, and what each module returns (`Receipts`, `ReceiptInfo`, `Inbox`, `Transfer`, `Transactions`, `Switches`, `Drops`, `PlayerText`, `Audit`).
@@ -44,6 +46,7 @@ A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing
 | `place`, `testRun` | Data kept per place, and the stores of one integration run: each adds a part to the store names. |
 | `testers` | Players isolated by configuration (N4), by user id: `{ [1234567890] = { tester = "fresh" } }` gives that player another profile under the same id, `{ dataVersion = 2 }` a fresh data version, both together both. No code change. |
 | `acknowledgedReset` | States a reset in production (N5): the data version whose new store names the manifest may list while it lists others. Without it, `bindPlayers` fails the start when the names changed. |
+| `kinds` | The kinds of records a player has beside the profile (N7): `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. Absent: none, and no index nor members zone exists. Every record renews at the period of the profile ([Several records per player](#several-records-per-player)). A slice declares the kind that holds it with `kind`. |
 | `mode` | `"session"` (the default: an owner, a lease, value protected) or `"unlocked"`, for data with no value such as settings: no owner and no lease; a save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. Value never leaves (`canMoveValue` is false); a total or uniques declared on a slice, the modules that move value and a record of the session mode (`OtherMode`) are refused. |
 | `freezeValues` | Deep-freeze every value handed out. On by default; always on in Studio and tests. A slice may turn it off for itself, in production only. |
 | `writes` | What `run` and `edit` get: `"copy"` (the default), a private deep copy they may change in place and return, whose untouched tables keep their identity; or `"clone"`, the frozen value, cloned along the path that changes. A slice or an operation may set its own. In Studio a copy-mode write over about 1 ms warns once per slice. |
@@ -65,7 +68,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 
 | Call | Yields | What it does |
 |---|---|---|
-| `slice(definition)` | no | Declares a slice and returns its typed handle. `key` and `default` are required; `studio`, `validate`, `migrations`, `codec`, and the options a slice may set, are optional. Totals and uniques are declared on the handle; left in the definition, they are refused. |
+| `slice(definition)` | no | Declares a slice and returns its typed handle. `key` and `default` are required; `kind`, `studio`, `validate`, `migrations`, `codec`, and the options a slice may set, are optional. Totals and uniques are declared on the handle; left in the definition, they are refused. |
 | `recordMigration(definition)` | no | Declares a migration that moves data between slices (rename, merge, split), after the slices it writes: `name`, `reads`, `writes`, `up`, and optionally `down`, `totals` and `loses` ([migrations](../design.md#242-record-migrations-s6)). Each migration of a slice may also declare a `validate`, run on its output before the next step. |
 | `read(id, slice)` | no | The value in memory, or `nil` when no session is held. |
 | `apply(id, operation, args)` | no | Runs an operation. |
@@ -81,6 +84,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `checkManifestAsync()` | yes | Lists the store names of the instance in the manifest of the game (`<game>.manifest`) and answers `{ outcome, changed }`: `"Known"`, `"Added"`, `"Refused"` (production, names changed, no `acknowledgedReset`) or `"Unchecked"` (the store could not be reached). `bindPlayers` calls it first and fails on `"Refused"`. |
 | `allow(hook)` | no | Asks `hook` before every operation and plain update of the game, and before the debits and restores of the modules (`request.origin`); a reason it returns refuses the call. Never asked about a credit or a purchase grant, which the core applies whatever the hooks say. Returns the function that removes it ([Writing a small module](../concepts/writing-a-module.md)). |
 | `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
+| `createRecordAsync(id)`, `deleteRecordAsync(id)`, `listRecords(userId)`, `listMembers(worldId)`, `idOf`, `subjectOf` | | The records of a player beyond the profile: [Several records per player](#several-records-per-player). |
 
 ## The slice handle
 
@@ -95,6 +99,17 @@ What `slice` returns carries every call that takes a function of the slice's dat
 | `changed(listener)` | no | Every change of the slice, with the new and old value and the operation's name. |
 | `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot. |
 | `key`, `default` | | The slice's key and default. |
+
+## Several records per player
+
+A game that sells save slots, or whose worlds keep something per player, declares the kinds it uses in `kinds` and the slices each kind holds (`slice({ key, default, kind = "slot" })`; a slice with no `kind` is held by profiles and world records, as before). A slot and a member record are records of their own, with their own session, lock and saves, stored in the player's own store `<game>.own.<env>.v<n>.u<userId>` under the key `s<slot>` or `w<world>`, which one data store template erases (`generateErasureTemplates`).
+
+| Call | Yields | What it does |
+|---|---|---|
+| `listMembers(worldId)` | no | Every player with a record in a world held here, from its members: `{ userId, state }`, sorted by user id. A member is written before the record exists, so a player with a record is never missing; a `creating` member whose record never came leaves at a later load of the world. |
+| `idOf(subject)`, `subjectOf(id)` | no | Between a subject and its id (see [the package](#the-package)). |
+
+A crash at any step leaves an entry that says what was under way: the next load of the profile finishes it (a `creating` entry whose key exists becomes `ready`, one whose key does not leaves; a `deleting` entry is deleted again), and the next load of the world does the same for its members. Each record held renews at the period of the profile, 10 seconds: the lease is not written in the record, so a longer period for one kind would need every server to agree on it. With a profile and a slot per player, the renewals of a full server take 36.6 % of the write budget of the experience instead of 26 %, and the budget port lengthens each period to about 12.6 seconds to keep within it (scenario `fullServerSlotRenewals`).
 
 ## Results
 
@@ -128,6 +143,9 @@ Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, 
 | `Unresolved` | A plug-in could not settle what the record held (a transaction whose decision cannot be read); also the answer of a transaction whose outcome is not known yet. |
 | `OtherMode` | The record belongs to an instance of another mode: an `unlocked` instance never takes a record of the session mode. |
 | `Held` | A quiet load found a holder that lives, or a session of this server on the record. |
+| `WrongKind` | The slice belongs to another kind of record than the record's, or the id names a kind the instance does not declare. |
+| `NotListed` | A slot or a member record the index of the profile does not list as `ready`. |
+| `TooMany` | The player has as many records of that kind as `kinds` allows. |
 | `SaveFailed` | Teleport: the write that saves and releases did not land. The session goes on. |
 | `SaveUnknown` | Teleport: that write may have landed. The profile is read-only until the next write tells. |
 | `NotOwned` | Teleport: another server took the record meanwhile. The session is over. |
@@ -173,7 +191,6 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 | `edit(id, slice, edit)` | no | Builds an update step for `applyAll` (A19), beside `step`: plain updates and operations on several slices of one record, all or nothing. `Step` becomes a union tagged by `kind`: `"operation"` or `"update"`. |
 | `timesOf(id)` | no | The times of a held record by the clock of the data store service (A20): `created`, `lastOwnerWrite`, `loaded`, `sessions` and `awaySeconds`, which is `nil` when the record cannot say (a first session, a last session by an older build). Over by one renewal period at most after a crash. |
 | `unknownSlices`, `unknownFields` (configuration; a slice may set `unknownFields`) | | `"keep"` (the default) or `"refuse"` (A21): a record that holds a slice or a field this build does not declare refuses the load with `UnknownKeys`, before anything is written. |
-| `kinds` (configuration), `slice({ kind = ... })` | no | Declares the kinds of records a player has beside the profile (N7): `slot` (a save slot) and `member` (the player's record inside a world), each with its bound and its renewal period. |
 | `idOf(subject)`, `subjectOf(id)` | no | The id of a record from its subject, and back: `{ kind = "player", userId }`, `{ kind = "world", id }`, `{ kind = "slot", userId, slot }`, `{ kind = "member", userId, world }`. A number stays a player and a plain string a world. |
 | `createRecordAsync(id)` | yes | Creates a slot or a member record in two steps (N8): the entry in the index of the profile is saved first, then the record is created and loaded. Answers its session. |
 | `listRecords(userId)` | no | The slots and worlds of a player whose profile is held here, from the index, each with its state: `creating`, `ready` or `deleting`. |
@@ -181,7 +198,7 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 | `loadAsync(id)` on a slot or a member record | yes | As today, with a session of its own per record. Needs the profile of its player held on this server and a `ready` entry in the index. |
 | `createImport(playerData, options)` (module `import`) | | Imports a player's data from ProfileStore, DocumentService or Lapis at the first load (S7), once, handing the game's function the old data and its schema version, `fromVersion`. |
 
-Planned reasons: `UnknownKeys` (A21), `WrongKind` (a slice of another kind than the record's), `NotListed` (a slot or a member record the index does not list as ready), `TooMany` (the bound of a kind).
+Planned reason: `UnknownKeys` (A21).
 
 ## Testing in Lune
 

@@ -3098,8 +3098,11 @@ service; "layer" a test layer of requirements section 8.
 
 ### 27.1 Work for version 8
 
-None of it is built. The numbers go on from the table above, and each item can be a mission of
-its own; the order follows what depends on what (36 and 37 need 35, 38 needs 37).
+The numbers go on from the table above, and each item can be a mission of its own; the order
+follows what depends on what (36 and 37 need 35, 38 needs 37). Items 34 to 37 are built, as
+[29.3.1](#2931-as-built-and-the-members-of-a-world) says, with the members of a world beside them;
+of item 33 the case `storePerPlayer` is written and not yet run on the real service, and
+`erasureTemplates` is not written; item 38 is not built.
 
 | # | Work | Requirement | Design | Proved by |
 |---|---|---|---|---|
@@ -3354,6 +3357,59 @@ two invariants of N8; the core's scenarios run with a slot and with a member rec
 the profile; `fullServerRenewals` with two records per player. **Real suite**: the conformance
 cases `storePerPlayer` and `erasureTemplates`, and a role that creates, releases, lists and
 deletes a slot across two servers.
+
+#### 29.3.1 As built, and the members of a world
+
+The code is in `src/core/naming` and `src/core/records`. What it adds to the plan above, and
+where it differs:
+
+- **The members of a world (the reverse index).** A game needs the list of every player who has
+  data in a world, which the index of each profile cannot answer. The world record keeps it, in
+  the owner zone `meta.members`: `{ [userId]: { state: "creating" | "ready", since } }`.
+  `createRecordAsync` of a member record writes the player there **first**, as `creating`, and
+  that save of the world must land before the profile's index is touched; the world must be held
+  by this server (the server that runs it, T4), or the creation answers `NotLoaded`. A crash can
+  then leave a member with no record, never a record its world does not list.
+  `listMembers(worldId)` reads the zone with no request. The next load of the world finishes the
+  `creating` members: a key present makes them `ready`; a key absent leaves them listed while a
+  creation may still be on its way, and drops them once `MEMBER_STALE_SECONDS` (600) passed since
+  `since`, the clock of the server that wrote it. A creation gives up before its load when
+  `CREATE_DEADLINE_SECONDS` (60) passed since its first save, and a load ends within 90 s, so no
+  key is written that late. A deletion removes the member when this server holds the world; a
+  deletion run elsewhere, and an erasure by template, leave a member whose key is gone: the list
+  is a superset of the players with a record, never a subset. A world-side prune (a read of each
+  member's key) is left for later.
+- **Both zones belong to a plug-in of the core**, `records`, registered when `kinds` is declared,
+  so a game slice named `index` or `members` is refused there (A15). Only the holder writes them,
+  so its merge keeps memory. The completion of a profile or a world starts in a task once the
+  load has ended (`delay(0)`), so it never delays a load and finds the record held.
+- **The deletion mark is the erasure mark of X5.** A deletion releases the record (or takes it
+  from a holder that is gone with a quiet load, and answers `Held` when the holder lives), then
+  writes `meta.erased` in one conditional write that cancels on a holder (`fenceRecord`), then
+  removes the key. That is two writes where the plan had one, and the transforms of the session
+  stay as they are: a fenced record refuses a load with `Erased` and a stale holder's save with
+  `NotOwned`, as an erased one does.
+- **Value on its way is read in the zones.** The plug-ins of the modules give no answer for "may
+  this record go": a deletion refuses with `Busy` when a held record's slice is reserved
+  (`changeRefusal`), or when its zones in memory or in the key hold an entry of
+  `RecordsFormat.IN_FLIGHT_ZONES` (the outbox, the deposits, the parked ones, a transaction).
+  The fence checks the key, so a record nobody holds is never loaded to be checked.
+- **The period stays the profile's.** The lease is not written in the record: a taker reads its
+  own `LEASE_SECONDS`, so a kind with a 30 s period and a 90 s lease would need every server of
+  the game to agree on it, through a rollout too. Every record renews at 10 s. The cost, measured
+  by `fullServerSlotRenewals` (seed 1): with a profile and a slot per player, the renewals of a
+  full server take 36.6 % of the write budget of the experience instead of 26.0 %, past the 35 %
+  of E10; the budget port keeps within the reserve by stretching each renewal to about 12.6 s
+  (no throttle code), so a crash loses up to that much of a slot. A period per kind waits for
+  the lease to be written in the record.
+- **Slices per kind.** A slice with no `kind` is held by profiles and world records, as every
+  slice was before version 8, so no world record changes; one with a kind only by that kind.
+  `prepareLoad` fills only the slices of the record's kind; `update` and `apply` answer
+  `WrongKind` for another.
+- **Not built**: transfers and transactions with a slot or a member record as a participant run
+  through the same names but are not swept yet (item 38); the webhook erasure of a player with
+  several records (X5) still has no tool, only `reconcileRecords` to compare a listing with the
+  index; the conformance case `erasureTemplates` is not written.
 
 ### 29.4 Plain updates in `applyAll` (A19)
 

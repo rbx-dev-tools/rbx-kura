@@ -93,6 +93,13 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   a record that would pass the limit of a key is not sent, and a record over 1 MiB is reported.
 - **Naming**: testers isolated by configuration, the manifest of store names checked at start,
   and the key patterns for automatic erasure.
+- **Several records per player** (version 8): `kinds` declares save slots and member records, and
+  `slice({ kind })` the slices each holds. `createRecordAsync`, `deleteRecordAsync`, `listRecords`,
+  `listMembers`, `idOf` and `subjectOf`; `loadAsync` of a slot needs its profile here and a ready
+  entry in the index. They live in the player's own store, `<game>.own.<env>.v<n>.u<userId>`,
+  erased by one data store template (`generateErasureTemplates`); `reconcileRecords` compares a
+  listing with the index. New reasons: `WrongKind`, `NotListed`, `TooMany`. A data store port may
+  offer `RemoveAsync`, which a deletion needs.
 
 ### Fixed
 
