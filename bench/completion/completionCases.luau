@@ -3,6 +3,8 @@
 -- gap of that solver that the library cannot close; the docs say what the developer writes there
 -- (design 9.4). When Luau closes one, its case fails, and the docs can drop the workaround.
 local CompletionTypes = require("./CompletionTypes")
+local DocsFormat = require("../examples/docs/DocsFormat")
+local listFixtures = require("../examples/docs/listFixtures")
 
 local COINS = { "balance", "history" }
 local COINS_TYPE = "{ balance: number, history: {number} }"
@@ -263,5 +265,12 @@ local cases: { CompletionTypes.Fixture } = {
         },
     },
 }
+
+-- Every example of the user documentation (`bench/examples/docs`): no mark, each must analyse
+-- clean as it is, so a change of the API is seen where the pages show it.
+for _, name in listFixtures() do
+    local fixture: CompletionTypes.Fixture = { path = `{DocsFormat.FOLDER}/{name}.luau`, cases = {} }
+    table.insert(cases, fixture)
+end
 
 return cases
