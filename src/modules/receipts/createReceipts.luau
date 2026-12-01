@@ -8,6 +8,13 @@
 --       return Enum.ProductPurchaseDecision[receipts.process(receipt)]
 --   end
 --
+-- or, with the per-product handlers of the platform (requirement T5, section 0), the same handling
+-- over the same received ids, so a game that moves from one to the other grants nothing twice:
+--
+--   MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receipt)
+--       return Enum.ReceiptDecision[receipts.processBound(receipt)]
+--   end, receipts.products())
+--
 -- The purchase id and the grant go in the same write, and the answer is PurchaseGranted only
 -- after that write is `Saved`: the pattern is ProfileStore's (MadStudio), made safe by an awaited
 -- save as in Scribe (ericplane). The shop closes with the channel `shop` of the core's `allow`,
@@ -15,8 +22,9 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
+local answerReceipt = require("./answerReceipt")
+local decisionOf = require("./decisionOf")
 local mergeReceipts = require("./mergeReceipts")
-local processReceipt = require("./processReceipt")
 local readReceipts = require("./readReceipts")
 
 type Session = PlayerDataTypes.Session
@@ -29,7 +37,12 @@ local function createReceipts(
     local kept = (config and config.kept) or ReceiptFormat.RECEIPTS_KEPT
     local states: { [string]: ReceiptTypes.SessionState } = {}
     local grants: { [number]: ReceiptTypes.Grant } = {}
-    local context: ReceiptTypes.Context = { host = host, states = states, grants = grants, kept = kept }
+    local retrySaves = (config and config.retrySaves) or 0
+    if retrySaves < 0 or retrySaves % 1 ~= 0 then
+        error(`receipts: retrySaves must be a whole number that is not negative, got {retrySaves}`, 2)
+    end
+    local context: ReceiptTypes.Context =
+        { host = host, states = states, grants = grants, kept = kept, retrySaves = retrySaves }
 
     host.register({
         name = ReceiptFormat.PLUGIN_NAME,
@@ -99,7 +112,18 @@ local function createReceipts(
         -- the delivery then follows T3.
         handleWith = handleWith,
         process = function(receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
-            return processReceipt(context, receipt)
+            return answerReceipt(context, receipt)
+        end,
+        processBound = function(receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Decision
+            return decisionOf(answerReceipt(context, receipt))
+        end,
+        products = function(): { number }
+            local list: { number } = {}
+            for productId in grants do
+                table.insert(list, productId)
+            end
+            table.sort(list)
+            return list
         end,
     }
 end

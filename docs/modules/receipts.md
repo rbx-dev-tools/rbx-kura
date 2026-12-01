@@ -1,8 +1,5 @@
 # Receipts
 
-!!! warning "In progress"
-    The receipts module is written and tested against a stand-in for the core; its wiring to the core is under way. This page describes it from the [design](../design.md#112-receipts-t5-t6), without promising exact signatures.
-
 For any game that sells developer products. It keeps the promise of requirement T5: **a purchase is never lost and never granted twice.**
 
 ## What a game writes
@@ -10,7 +7,8 @@ For any game that sells developer products. It keeps the promise of requirement 
 The game binds each product to a grant, which is a [named operation](../concepts/operations.md), and hands the module's answer to `ProcessReceipt`:
 
 ```luau
-local receipts = createReceipts(playerData, config)
+local Receipts = require(ServerStorage.PlayerData.modules.receipts)
+local receipts = Receipts.createReceipts(playerData, config)
 
 receipts.handle(GEMS_100, grantGems, function(receiptInfo)
     return 100
@@ -22,6 +20,21 @@ end
 ```
 
 `process` answers the name of the decision (`"PurchaseGranted"` or `"NotProcessedYet"`), since the library names no Roblox global.
+
+A game that uses the per-product handlers of `BindReceiptHandler` instead gives them `processBound`, which answers in the terms of `Enum.ReceiptDecision` (`"Processed"` or `"NotProcessedYet"`). Both entry points read and write the same received purchase ids of the record, so a purchase delivered through one and then the other is granted once, and a game can move from `ProcessReceipt` to bound handlers, or use both, without a double grant:
+
+```luau
+MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receiptInfo)
+    return Enum.ReceiptDecision[receipts.processBound(receiptInfo)]
+end, receipts.products())
+```
+
+`receipts.products()` lists the products that have a handler, for the filter; bind after every `handle`. Without the filter, the handler catches every developer product no other handler claims.
+
+| Option | Default | What it does |
+|---|---|---|
+| `kept` | 500 | purchase ids remembered per record |
+| `retrySaves` | 0 | when the save of a granted purchase fails, how many times the same call saves again, 10 seconds apart, while this server holds the record and is not closing. 0 answers `NotProcessedYet` at once and leaves the retry to the platform. A retry only saves: the grant is already in memory with its purchase id, so it can never grant twice. |
 
 ## How it keeps the promise
 

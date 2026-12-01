@@ -16,4 +16,8 @@ return table.freeze({
     COUNT_NO_HANDLER = "receipts.refused.unknownProduct",
     COUNT_GRANT_REFUSED = "receipts.refused.grant",
     COUNT_NOT_SAVED = "receipts.refused.notSaved",
+    -- A save of a granted purchase tried again inside the same call (`retrySaves`).
+    COUNT_RETRIED = "receipts.retried",
+    -- Between two of those tries, in seconds: the pace a game used around ProcessReceipt.
+    RETRY_SECONDS = 10,
 })
