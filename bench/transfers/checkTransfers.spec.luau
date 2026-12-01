@@ -29,12 +29,12 @@ end
 -- Writes a record nobody holds, with the given slices and zones.
 -- The slices and the zones are whatever a test wants the key to hold, so they come as `unknown`.
 local function write(world: WorldTypes.World, key: string, data: unknown, zones: unknown)
-    local meta: { [unknown]: unknown } = { owner = { epoch = 1, renewCount = 1 }, migrations = {} }
+    local meta: { [unknown]: unknown } = { owner = { epoch = 1, renewCount = 1 } }
     local given: { [unknown]: unknown } = asTable(zones) or {}
     for name, zone in given do
         meta[name] = zone
     end
-    local value = { format = 1, data = data, meta = meta }
+    local value = { format = 2, data = data, meta = meta }
     world.backend.write(TransferFormat.PLAYER_STORE, key, value, nil, "spec", "SetAsync")
 end
 

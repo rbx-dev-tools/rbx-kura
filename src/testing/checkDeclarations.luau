@@ -2,7 +2,9 @@
 -- function that declares every slice and operation of the game on a test instance, so a collision
 -- fails the game's checks before Studio opens, not at a server's start. Raises at the first
 -- collision, naming both declarations: two slices with one key, two operations with one name (each
--- with the place it was declared), or a slice named like the zone of an official module.
+-- with the place it was declared), a slice named like the zone of an official module, or a move
+-- between slices that cannot work (S6): a source or a label that does not exist, a label on the
+-- last step of its slice, a cycle, a move with no totals into a slice that declares some.
 --
 --   checkDeclarations(function(playerData)
 --       Inventory.declare(playerData)
@@ -35,6 +37,13 @@ local function checkDeclarations(declare: (playerData: PlayerDataTypes.PlayerDat
         return realSlice(definition)
     end
     declare(checked)
+    -- The checks that need every slice (S6, design 30.6): the first load seals the declarations,
+    -- and raises on this test instance when the moves between slices cannot work.
+    local loaded = playerData.loadAsync(TestingFormat.CHECK_USER)
+    if not loaded.ok then
+        error(`the declarations load no player: {loaded.reason}`, 0)
+    end
+    playerData.releaseAsync(loaded.value)
 end
 
 return checkDeclarations

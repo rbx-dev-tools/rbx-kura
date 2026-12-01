@@ -47,12 +47,11 @@ local function measureSavePath(
 ): { [string]: number }
     local inventory = buildInventory(bytes)
     local record: { [string]: unknown } = {
-        format = 1,
+        format = 2,
         data = { inventory = inventory, coins = { balance = 1234 } },
         meta = {
             owner = { sessionId = "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20#12", epoch = 3, renewCount = 41 },
             lastSession = { session = "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20#12", revision = 41 },
-            migrations = {},
         },
     }
     local known: { [string]: SliceTypes.StoredForm } = { inventory = { live = inventory, stored = inventory } }

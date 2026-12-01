@@ -31,8 +31,13 @@ calls every function of the game once and fails on a yield or an error.
 ### The instance
 
 - `slice(definition)`: `key`, `default`, and optionally `studio`, `validate`, `migrations`, `codec`
-  and the options a slice may set.
-- `recordMigration(definition)`.
+  and the options a slice may set. `kind` names the kind of record that holds it (N7).
+  `migrations` is an append-only list of steps (`{ label?, up, validate?, down? }`, or a move
+  between slices `{ label?, reads, move, totals?, loses? }`, inside one kind of record), and
+  `codec` one codec or an append-only list of them.
+- `retiredSlice({ key, kind?, codec?, migrations? })`: a slice that left the game, read by the
+  moves with the label `"retired"`; its data leaves the record with the next save. `schema()`: the
+  newest pair of versions of every slice.
 - `read(id, slice)`, `apply(id, operation, args)`, `step(id, operation, args)`,
   `edit(id, slice, edit)`, `applyAll(steps)`, `canMoveValue(id)`: never yield.
 - `loadAsync(id, cancelled?, mode?)`, `releaseAsync(session)`, `saveAsync(id)`,
@@ -61,7 +66,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - Options at three scopes (instance, slice, operation), each with a safe default: `mode`,
   `writes`, `freezeValues`, `maxBytes`, `refuseBuffers`, `strictUpdates`, `doubleRun`,
   `replayCheck`, `detectYields`, `validateEveryWrite`, `freshReadBeforeWrite`, `debug`,
-  `budgetReserve`, `testers`, `acknowledgedReset`. An unknown name is refused when declared. The development checks are always on in Studio and in tests.
+  `budgetReserve`, `rollout`, `testers`, `acknowledgedReset`. An unknown name is refused when declared. The development checks are always on in Studio and in tests.
 
 ### Changed from the earlier drafts
 
@@ -162,9 +167,35 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 ### Changed in the stored format
 
-- A record migration is now listed as `<slice>/@<name>` for each slice it touches (it was
-  `<slice>/<name>`). A record a build of `main` migrated is read as written by a newer build and
-  refused; no game has stored records yet, so nothing was converted.
+- **Record format 2** (requirements version 9, design 30): the record keeps one migration version
+  and one codec version per slice, `meta.versions` and `meta.codecs`, each omitted at 0, instead of
+  the list of migration names. A record of format 1 is refused as `Corrupt`: before release the
+  rule is that outdated data is wiped, so change the data version (`dataVersion`) of a game in
+  development. Nothing is converted.
+- **Migrations are a list per slice**: a step has no `name` any more, its position is its version,
+  and its optional `label` names it in errors (`slice "inventory" step 2 ("coinsRenamed")`). A load
+  runs the steps above the stored version, on a copy, all or none; a version above the list
+  answers `NewerData` before the lock. A new player starts at the last version and runs no step.
+- **A codec may be a list**: one codec is version 1; a list is append only, saves write with its
+  last entry, and a load decodes with the entry of the stored version. `PlayerData.AnyCodec` is the
+  type of an entry; annotate each entry with it (the old solver takes the type of the first entry
+  for a list written inline).
+- **`rollout`**, an option of the instance: `"atOnce"`, the default and the only value taken yet,
+  writes every slice at the end of both its lists.
+- **Removed: `recordMigration` and the type `RecordMigration`.** Moves of data between slices are
+  steps of the slice that receives them.
+- **Moves between slices** (part 2): a step `{ reads = { <slice> = "<label>" }, move = ... }` of
+  the receiving slice gets each source right after its labelled step; the source's next step drops
+  what moved. Every step of every slice runs in one order computed from the declarations, checked
+  once every slice is declared, at the first load or in `checkDeclarations`: an unknown slice or
+  label, a label on the last step of its slice, a move of its own slice, a cycle, or a move with no
+  `totals` into a slice that declares totals is an error in Studio and tests, and refuses every
+  load with `MigrationFailed` on a live server. A slice declared after the first load raises.
+- **`retiredSlice`** renames and merges: the retired slice is read with the label `"retired"`, its
+  data leaves the record with the next save, and its migration version is kept one above its list
+  so an older build refuses the record. A transaction an older build prepared on the old key
+  still applies on the slice that received it.
+- **`schema()`**: the newest pair of versions of every slice.
 
 ### Known limits
 

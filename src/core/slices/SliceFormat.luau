@@ -14,12 +14,9 @@ return table.freeze({
     -- 4,194,303 bytes are accepted and 4,194,304 refused (requirements, section 0). A save whose
     -- record would reach it is not sent.
     VALUE_LIMIT_BYTES = 4194304,
-    -- What separates the slice key from the migration name in the list a record keeps.
-    MIGRATION_SEPARATOR = "/",
-    -- What a record migration puts in front of its name in that list, "<slice>/@<name>": a
-    -- namespace of its own, so a step of a slice with the same name, declared or left in a record
-    -- by an older build, is never taken for it. No migration of a slice may start with it.
-    RECORD_MIGRATION_PREFIX = "@",
+    -- The label a move reads a slice that left the game after (design 30.11, item 4): no step of a
+    -- slice may use it.
+    RETIRED_LABEL = "retired",
     -- How many tables deep the stored form of a slice may nest (I6, E7): far under the 400 levels a
     -- data store accepts (requirements, section 0), so a slice is refused by the library long
     -- before the service would refuse its record.

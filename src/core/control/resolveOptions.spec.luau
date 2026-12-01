@@ -47,6 +47,7 @@ return function(spec: SpecTypes.Spec)
             viewEntries = 50,
             viewReadsPerMinute = 20,
             storage = "roblox",
+            rollout = "atOnce",
         }, nil, "live")
         expect.equal(settings, {
             mode = "unlocked",
@@ -61,6 +62,7 @@ return function(spec: SpecTypes.Spec)
             doubleRun = true,
             replayCheck = true,
             detectYields = false,
+            rollout = "atOnce",
             validateEveryWrite = false,
             viewSeconds = 10,
             viewEntries = 50,
@@ -99,6 +101,8 @@ return function(spec: SpecTypes.Spec)
             { maxBytes = -1 },
             { mode = "shared" },
             { writes = "draft" },
+            -- The two-step deployment is not built yet (design 30.10).
+            { rollout = "twoStep" },
             { budgetReserve = 1 },
         }
         for _, instance in wrong do

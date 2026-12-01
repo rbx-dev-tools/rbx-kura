@@ -64,32 +64,41 @@ end
 
 **No message.** A key the library does not know yet is a new slice: every player starts from its default. The data under the old key is not lost, since slices a build does not declare are kept untouched. Put the key back as it was.
 
-To rename a slice on purpose, declare a record migration, which moves the stored data in the same load:
+To rename a slice on purpose, retire the old key and give the new slice a move, a first migration step that reads the old one:
 
 <!-- example: troubleshooting/renameSlice -->
 ```luau
 return function(playerData: PlayerData.PlayerData)
-    -- The slice was declared with `key = "setting"` before.
-    local settings = playerData.slice({ key = "settings", default = { music = true } })
-    -- Declared after the slices it writes. It runs on the records that hold "setting".
-    playerData.recordMigration({
-        name = "renameSettings",
-        reads = { "setting" },
-        writes = { "settings" },
-        up = function(slices)
-            return { settings = slices.setting }
-        end,
+    -- The slice was declared with `key = "setting"` before: it is now retired.
+    playerData.retiredSlice({ key = "setting" })
+    -- The first step of the new slice moves the old data in, on every record that holds it.
+    return playerData.slice({
+        key = "settings",
+        default = { music = true },
+        migrations = {
+            {
+                reads = { setting = "retired" },
+                move = function(_, sources)
+                    return sources.setting
+                end,
+            },
+        },
     })
-    return settings
 end
 ```
 
-A slice that declares [totals](../reference/api.md#the-slice-handle) needs the migration to give `totals` too, so it can check that no value appears or vanishes.
+The save that stores the result removes `setting` from the record and keeps its migration version one above its list, so a server still running the old build refuses the record (`NewerData`) instead of writing it back under the old key. A new player runs no move. A slice that declares [totals](../reference/api.md#the-slice-handle) needs its move to declare `totals` too, so the load can check that no value appears or vanishes.
+
+A move that cannot work is refused before any record is read, at the first load (an error in Studio and in `checkDeclarations`):
+
+```text
+settings step 1 reads "settng", which is not a declared slice
+```
 
 ## 4. An unknown option or field
 
 ```text
-createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, replayCheck, storage, strictUpdates, testRun, testers, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
+createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, replayCheck, rollout, storage, strictUpdates, testRun, testers, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:

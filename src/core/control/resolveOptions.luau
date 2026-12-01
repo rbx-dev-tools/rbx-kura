@@ -10,7 +10,13 @@ local asTable = require("../../libraries/asTable")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local takesScope = require("./takesScope")
 
-type Value = boolean | number | ControlTypes.Mode | ControlTypes.Writes | ControlTypes.StorageOption
+type Value =
+    boolean
+    | number
+    | ControlTypes.Mode
+    | ControlTypes.Writes
+    | ControlTypes.StorageOption
+    | ControlTypes.Rollout
 
 local function checked(name: string, option: ControlTypes.Option, value: unknown): Value
     local kind: ControlTypes.Kind = option.kind
@@ -36,6 +42,10 @@ local function checked(name: string, option: ControlTypes.Option, value: unknown
         end
     elseif kind == "storage" then
         if value == "auto" or value == "roblox" or value == "memory" then
+            return value
+        end
+    elseif kind == "rollout" then
+        if value == "atOnce" then
             return value
         end
     else
@@ -94,6 +104,7 @@ local function resolveOptions(
         then "roblox"
         elseif values.storage == "memory" then "memory"
         else "auto"
+    local rollout: ControlTypes.Rollout = "atOnce"
     return {
         mode = mode,
         freshReadBeforeWrite = flag("freshReadBeforeWrite"),
@@ -104,6 +115,7 @@ local function resolveOptions(
         refuseBuffers = flag("refuseBuffers"),
         debug = flag("debug"),
         writes = writes,
+        rollout = rollout,
         doubleRun = flag("doubleRun"),
         replayCheck = flag("replayCheck"),
         detectYields = flag("detectYields"),

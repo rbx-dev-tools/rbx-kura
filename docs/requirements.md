@@ -4,7 +4,7 @@ What the library must guarantee, prevent, detect and repair, for every game that
 
 Each requirement states a guarantee, the means that keeps it, the test that proves it, and **for whom** it applies. A simple game must get a simple library: the heavy protections switch on only where a game needs them. Nothing counts as done until its test exists.
 
-**Revision:** version 8, 2026-12-01 (what games do and no risk had asked for: the read of a record with no session, Studio without API access, several records per player with one naming for save slots and for a player's record inside a world, plain updates in `applyAll`, the times of a record on the service's clock, the opt-in refusal of unknown keys, and the import from another library). Version 9, 2026-12-01, decided and not built yet: codecs and migrations as append-only lists per slice, with one version number per slice in the record, and moves between slices declared by the slice that receives them (section 6, design 30). What changed in each version is in the [changelog](#changelog).
+**Revision:** version 8, 2026-12-01 (what games do and no risk had asked for: the read of a record with no session, Studio without API access, several records per player with one naming for save slots and for a player's record inside a world, plain updates in `applyAll`, the times of a record on the service's clock, the opt-in refusal of unknown keys, and the import from another library). Version 9, 2026-12-01, decided, its first part built (the record format 2, the lists and the load without moves; design 30.12): codecs and migrations as append-only lists per slice, with one version number per slice in the record, and moves between slices declared by the slice that receives them (section 6, design 30). What changed in each version is in the [changelog](#changelog).
 
 ## Contents
 
@@ -114,6 +114,7 @@ The developer keeps control of everything that is a trade-off. The library picks
 | Reads of the views per minute, `viewReadsPerMinute` (A17) | instance | 60: half of what a server with no player starts with | as set |
 | Kinds of records and their bounds, `kinds` (N7, N8) | instance; slice for the kind that holds it | none: profiles and world records only; `maxSlots` 5, `maxRecords` 50 when a kind is declared | as set |
 | Storage in Studio, `storage` (A18) | instance | `auto`: Roblox's data stores, and memory stores when Studio has no access to them | as set; never anything but Roblox's data stores on a live server |
+| How new codec entries and migration steps reach the stored data, `rollout` (S3, version 9) | instance | `atOnce`: the form for a game before release; `twoStep` is not built yet | as set |
 
 Planned by version 8 and not built yet, so no option of the code stands behind these rows:
 
@@ -121,7 +122,6 @@ Planned by version 8 and not built yet, so no option of the code stands behind t
 |---|---|---|---|
 | Unknown slices and unknown fields at load, `unknownSlices`, `unknownFields` (A21) | instance; slice for the fields | `keep` | as set |
 | Renewal period and lease of a kind of record (N7, E10) | instance, kind of record | the profile's for every kind: the lease is not written in the record, so a period of its own waits until it is; with a slot per player the renewals of a full server take 36.6 % of the write budget (`fullServerSlotRenewals`) | as set |
-| How new codec entries and migration steps reach the stored data, `rollout` (S3, version 9) | instance | `atOnce`: the form for a game before release | as set |
 
 ## 0. Platform constraints
 
@@ -542,7 +542,7 @@ Ids are never renumbered. A new requirement takes the next free id of its sectio
   - **E8** (changed, decided 2026-12-01). An announced restart saves every record at the announcement and again shortly before the announced time, and closes nothing: a restart may come well after the time announced, and the players who stay must keep saving. The real shutdown is `BindToClose`.
   - **E3, E6** (the request budget, design 23.4). The library keeps its writes within a share of what the players of a server bring (`budgetReserve`), holds its periodic saves back up to 20 seconds while that share, a server budget or a throttle code says so, and limits `saveAsync` per record. A server of fewer than fifteen players measures itself against the base of 300 of the experience, so its renewals are stretched only under a pressure it can see.
 - **A14** (2026-12-01, core). `slice.allow(hook)`: the `allow` hook on a slice handle, filtered on its slice, asked in the order it was added among the hooks of the instance.
-- **Version 9** (2026-12-01, decided by the owner, not built yet). Codecs and migrations as append-only lists per slice. The design, with the load order, the conversion of the records of version 8 and the size of the work, is [`design.md`, section 30](design.md#30-codec-and-migration-lists).
+- **Version 9** (2026-12-01, decided by the owner; part 1 of 3 built the same day: the record format 2, the codec and migration lists, the load without moves and `rollout = "atOnce"`, design 30.12). Codecs and migrations as append-only lists per slice. The design, with the load order, the conversion of the records of version 8 and the size of the work, is [`design.md`, section 30](design.md#30-codec-and-migration-lists).
   - **S4.** A slice's codec is one codec or an append-only list; the record keeps the codec version of each slice and a load decodes with the entry that wrote it. The ten codecs of Roblox datatypes (`vector2`, `vector3`, `cframe`, `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange`, `brickColor`) leave the library for a recipe page; `record`, `array`, `map`, `bytes` and `compact` stay. No game that adopted the library uses the removed codecs.
   - **S2.** Migrations are one append-only list of steps per slice; the record keeps one number per slice instead of the list of migration names.
   - **S3.** `NewerData` compares the stored numbers with the lists. The two-step deployment covers both lists, through a switch per slice and pair of versions; `rollout` chooses it, `atOnce` by default.
@@ -550,3 +550,4 @@ Ids are never renumbered. A new requirement takes the next free id of its sectio
   - **S6.** Record migrations are removed: a move is a step of the receiving slice that reads its sources after a labelled step, ordered with every other step, checked before the first load. `retiredSlice` for a slice that leaves the game.
   - **S8** (new, core): the snapshot test of every codec entry. **S9** (new, from release): `checkMigrations` replays every past sample.
   - **A2, A15, A21, terms, control, scope table.** Follow the above. **Section 0** gains a fact of the old solver on list literals.
+  - **N7, S6** (merged with version 8 the same day, design 30.13). Each kind of record holds its own slices, and a retired slice declares its kind as its live slice did; a move stays inside one kind, and a load or a view of a record looks at the numbers and the steps of its own kind only. `viewAsync` decodes a record of format 2 as a load does, sealed before the first view.

@@ -29,6 +29,7 @@ local resolvePlugins = require("./resolvePlugins")
 local safeRun = require("../../libraries/safeRun")
 local saveSession = require("./saveSession")
 local scheduleSaves = require("./scheduleSaves")
+local sealOrRefuse = require("./sealOrRefuse")
 local startRelease = require("./startRelease")
 
 type Lane = LibraryTypes.Lane<SessionTypes.SaveKind, SessionTypes.Answer>
@@ -42,6 +43,8 @@ local function loadSession(
     local services = context.services
     if context.closing then
         return nil, "Closing"
+    elseif sealOrRefuse(context) then
+        return nil, "MigrationFailed"
     end
     local session = createSession(context, id)
     if mode == "quiet" and context.sessions[session.path] ~= nil then

@@ -1,12 +1,15 @@
 -- Declares the game's one slice on an instance of the core, with the validation and the migrations
 -- of the build the server runs (design 12, the `boot` options), so the core validates and migrates
--- a record inside the load (capability `schema`): a record it refuses is never held. A migration
--- `<name>` runs the operation `migration.<name>` of `gameOperations` on a copy of the slice, and its
--- output is checked by the game's validation before the next step runs (S5).
+-- a record inside the load (capability `schema`): a record it refuses is never held. Each migration
+-- `<name>` of the build is one step of the slice's list, labelled `<name>`: it runs the operation
+-- `migration.<name>` of `gameOperations` on a copy of the slice, and its output is checked by the
+-- game's validation before the next step runs (S5).
 --
--- The migration `renameGame` is a record migration instead (S6): the build keeps the slice under
--- `RENAMED_SLICE_KEY`, and the record migration moves the stored slice there, marked as a
--- profile `renameGame` ran on, with the coins and the items counted before and after.
+-- The migration `renameGame` is a move instead (S6): the build declares the slice under
+-- `SLICE_KEY` as retired, with the steps before the rename, and keeps the game's data under
+-- `RENAMED_SLICE_KEY`, whose first step moves the stored slice there, marked as a profile
+-- `renameGame` ran on, with the coins and the items counted before and after. The steps after the
+-- rename are steps of the new slice.
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local GameTypes = require("../game/GameTypes")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
@@ -38,9 +41,14 @@ local function itemCount(data: GameTypes.GameData): number
     return items
 end
 
--- Moves the stored slice as it is, unknown fields included (S1), marked as migrated.
-local function renameGame(slices: Slices): Slices
-    local moved = asTable(slices[CoreAdapterFormat.SLICE_KEY])
+-- Moves the stored slice as it is, unknown fields included (S1), marked as migrated. A record that
+-- holds no game slice gives nothing, and the new slice starts from its default.
+local function renameGame(_: unknown, sources: Slices): unknown
+    local source = sources[CoreAdapterFormat.SLICE_KEY]
+    if source == nil then
+        return nil
+    end
+    local moved = asTable(source)
     local stamps = if moved then asTable(moved.migrations) else nil
     local rev = if moved then moved.rev else nil
     if moved == nil or stamps == nil or type(rev) ~= "number" then
@@ -48,7 +56,22 @@ local function renameGame(slices: Slices): Slices
     end
     stamps[CoreAdapterFormat.RENAME_MIGRATION] = true
     moved.rev = rev + 1
-    return { [CoreAdapterFormat.RENAMED_SLICE_KEY] = moved }
+    return moved
+end
+
+local function step(name: string): PlayerDataTypes.Migration
+    local operation = gameOperations[`migration.{name}`]
+    return {
+        label = name,
+        up = function(old: unknown): unknown
+            local copy = readGameData(old)
+            if copy == nil or operation == nil or not operation(copy, {}) then
+                error(`the migration {name} cannot run on this value`, 0)
+            end
+            return copy
+        end,
+        validate = validateGameData,
+    }
 end
 
 local function declareCoreSlice(
@@ -58,25 +81,28 @@ local function declareCoreSlice(
     local migrations: { PlayerDataTypes.Migration } = {}
     local renames = false
     for _, name in build.migrations do
-        if name == CoreAdapterFormat.RENAME_MIGRATION then
-            renames = true
+        if name ~= CoreAdapterFormat.RENAME_MIGRATION then
+            table.insert(migrations, step(name))
             continue
         end
-        local operation = gameOperations[`migration.{name}`]
-        table.insert(migrations, {
-            name = name,
-            up = function(old: unknown): unknown
-                local copy = readGameData(old)
-                if copy == nil or operation == nil or not operation(copy, {}) then
-                    error(`the migration {name} cannot run on this value`, 0)
-                end
-                return copy
-            end,
+        renames = true
+        playerData.retiredSlice({ key = CoreAdapterFormat.SLICE_KEY, migrations = migrations })
+        local rename: PlayerDataTypes.Migration = {
+            label = name,
+            reads = { [CoreAdapterFormat.SLICE_KEY] = "retired" },
+            move = renameGame,
             validate = validateGameData,
-        })
+            totals = {
+                coins = counted(function(data: GameTypes.GameData): number
+                    return data.coins
+                end),
+                items = counted(itemCount),
+            },
+        }
+        migrations = { rename }
     end
     local default = createTemplate()
-    local slice = playerData.slice({
+    return playerData.slice({
         key = if renames then CoreAdapterFormat.RENAMED_SLICE_KEY else CoreAdapterFormat.SLICE_KEY,
         default = default,
         validate = function(value: unknown): boolean
@@ -89,21 +115,6 @@ local function declareCoreSlice(
         end,
         migrations = migrations,
     })
-    if renames then
-        playerData.recordMigration({
-            name = CoreAdapterFormat.RENAME_MIGRATION,
-            reads = { CoreAdapterFormat.SLICE_KEY },
-            writes = { CoreAdapterFormat.RENAMED_SLICE_KEY },
-            up = renameGame,
-            totals = {
-                coins = counted(function(data: GameTypes.GameData): number
-                    return data.coins
-                end),
-                items = counted(itemCount),
-            },
-        })
-    end
-    return slice
 end
 
 return declareCoreSlice

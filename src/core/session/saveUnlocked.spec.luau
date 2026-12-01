@@ -2,6 +2,7 @@
 local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local asTable = require("../../libraries/asTable")
 local saveUnlocked = require("./saveUnlocked")
 local writeRecord = require("../record/writeRecord")
 
@@ -15,9 +16,12 @@ local function input(revision: number, changed: { [string]: boolean }?): Session
         revision = revision,
         slices = { settings = { volume = revision }, keybinds = { jump = "W" } },
         changed = changed or { settings = true },
-        migrations = { "settings/louder" },
-        isUnknownMigration = function(listed: string): boolean
-            return listed == "settings/quieter"
+        versions = { settings = 2, keybinds = 0 },
+        codecs = { settings = 0, keybinds = 1 },
+        -- This build declares two steps of settings: a record at a third is newer.
+        isNewerData = function(meta: RecordTypes.Meta): boolean
+            local versions: { [string]: number } = meta.versions or {}
+            return (versions.settings or 0) > 2
         end,
         release = false,
         releaseRevisions = {},
@@ -29,14 +33,18 @@ local function input(revision: number, changed: { [string]: boolean }?): Session
     }
 end
 
-local function stored(last: RecordTypes.LastSession?, erased: number?, migrations: { string }?): { [string]: unknown }
+local function stored(
+    last: RecordTypes.LastSession?,
+    erased: number?,
+    versions: { [string]: number }?
+): { [string]: unknown }
     return writeRecord({
-        format = 1,
+        format = 2,
         data = { settings = { volume = 0 }, keybinds = { jump = "Space" } },
         meta = {
             owner = { sessionId = nil, epoch = 0, renewCount = 0 },
             lastSession = last,
-            migrations = migrations or {},
+            versions = versions,
             written = WRITTEN,
             erased = erased,
         },
@@ -54,7 +62,9 @@ return function(spec: SpecTypes.Spec)
         expect.equal(record.data, { settings = { volume = 2 }, keybinds = { jump = "Space" } })
         expect.equal(record.meta.lastSession, { session = MINE, revision = 2 })
         expect.equal(record.meta.owner.sessionId, nil, "no owner, ever")
-        expect.equal(record.meta.migrations, { "settings/louder" })
+        local written: { [unknown]: unknown } = asTable(writeRecord(record).meta) or {}
+        expect.equal(written.versions, { settings = 2 }, "the numbers of the slice it writes, none at 0")
+        expect.equal(written.codecs, nil)
     end)
 
     spec.test("an absent key is written; a late copy of an older save writes nothing", function(expect)
@@ -75,38 +85,42 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a record a newer build migrated is never written over with an older shape", function(expect)
-        local newer, seen = saveUnlocked(input(2), stored(nil, nil, { "settings/quieter" }))
+        local newer, seen = saveUnlocked(input(2), stored(nil, nil, { settings = 3 }))
         expect.equal(newer, nil)
         expect.equal(seen.outcome, "NotOwned", "the session ends instead")
-        local known = saveUnlocked(input(2), stored(nil, nil, { "settings/louder", "keybinds/other" }))
-        expect.truthy(known ~= nil, "known migrations, and those of slices this build does not declare, pass")
+        local known = saveUnlocked(input(2), stored(nil, nil, { settings = 2, seasonPass = 9 }))
+        expect.truthy(known ~= nil, "known versions, and those of slices this build does not declare, pass")
     end)
     spec.test("only the slices this session changed are written; the others keep the key's value", function(expect)
-        local record = saveUnlocked(input(2, { keybinds = true }), stored(nil, nil, { "settings/old" }))
+        local record = saveUnlocked(input(2, { keybinds = true }), stored(nil, nil, { settings = 1, seasonPass = 9 }))
         if record == nil then
             error("nothing written")
         end
         expect.equal(record.data.settings, { volume = 0 }, "a slice only read is never written over another's change")
         expect.equal(record.data.keybinds, { jump = "W" })
-        expect.equal(record.meta.migrations, { "settings/old" }, "a migration is listed with the slice it shaped")
+        expect.equal(
+            record.meta.versions,
+            { settings = 1, seasonPass = 9, keybinds = 0 },
+            "a slice left as stored keeps its numbers, and a written one carries its own"
+        )
+        expect.equal(record.meta.codecs, { keybinds = 1 }, "the numbers go with the slice they describe")
         local first = saveUnlocked(input(1, {}), nil)
         if first == nil then
             error("nothing written")
         end
         expect.equal(first.data, {}, "a first visit with nothing changed writes no template")
         local shaped = saveUnlocked(input(1), nil)
-        expect.equal(shaped and shaped.meta.migrations, { "settings/louder" })
+        expect.equal(shaped and shaped.meta.versions, { settings = 2 })
     end)
 
     spec.test("a record of the session mode is never written", function(expect)
         local function sessionRecord(owner: string?, epoch: number, release: boolean): { [string]: unknown }
             return writeRecord({
-                format = 1,
+                format = 2,
                 data = { settings = { volume = 0 } },
                 meta = {
                     owner = { sessionId = owner, epoch = epoch, renewCount = 0 },
                     release = if release then { target = "job-c#1", targetEpoch = epoch, by = "job-d#1" } else nil,
-                    migrations = {},
                     written = WRITTEN,
                 },
                 zones = {},

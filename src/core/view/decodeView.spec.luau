@@ -1,6 +1,8 @@
 -- What a view makes of the stored record (requirement A17, design 29.1), through `viewAsync`: the
--- refusals of a load, an absent key that is not passed off as defaults, migrations run on a copy
--- and never saved, and values that are frozen and typed by their slice.
+-- refusals of a load, an absent key that is not passed off as defaults, steps run on a copy and
+-- never saved, and values that are frozen and typed by their slice. A view decodes a record of
+-- format 2 exactly as a load does (design 30.3): `NewerData` from the stored numbers, the codec
+-- entry the record names, the steps above the stored version, the seal before the first view.
 local ControlTypes = require("../control/ControlTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordFormat = require("../record/RecordFormat")
@@ -15,16 +17,26 @@ type Coins = { balance: number }
 local USER = 1234567890
 local STORE, KEY = "spec.player.test.v1", "u1234567890"
 
--- A record of the session mode as a save leaves it.
-local function storedRecord(coins: unknown, migrations: { string }, holder: string?): { [string]: unknown }
-    return {
-        format = RecordFormat.FORMAT,
-        data = { coins = coins },
-        meta = { owner = { sessionId = holder, epoch = 3, renewCount = 2 }, migrations = migrations },
-    }
+-- A record of the session mode as a save leaves it, `coins` stored at migration version `version`
+-- and codec version `codec` (0 omitted, as a save omits it).
+local function storedRecord(coins: unknown, version: number, holder: string?, codec: number?): { [string]: unknown }
+    local meta: { [string]: unknown } = { owner = { sessionId = holder, epoch = 3, renewCount = 2 } }
+    if version > 0 then
+        meta.versions = { coins = version }
+    end
+    if codec ~= nil and codec > 0 then
+        meta.codecs = { coins = codec }
+    end
+    return { format = RecordFormat.FORMAT, data = { coins = coins }, meta = meta }
 end
 
--- An instance that only views, with a coins slice whose one migration doubles the balance.
+local function double(old: unknown): unknown
+    local fields = asTable(old)
+    local before = if fields ~= nil then fields.balance else nil
+    return { balance = if type(before) == "number" then before * 2 else 0 }
+end
+
+-- An instance that only views, with a coins slice whose one step doubles the balance.
 local function startViewer(
     world: TestingTypes.MemoryWorld,
     mode: ControlTypes.Mode?
@@ -35,20 +47,10 @@ local function startViewer(
         environment = "test",
         mode = mode,
     })
-    local empty: Coins = { balance = 0 }
-    local coins = playerData.slice({
+    local coins = playerData.slice<<Coins>>({
         key = "coins",
-        default = empty,
-        migrations = {
-            {
-                name = "double",
-                up = function(old: unknown): unknown
-                    local fields = asTable(old)
-                    local before = if fields ~= nil then fields.balance else nil
-                    return { balance = if type(before) == "number" then before * 2 else 0 }
-                end,
-            },
-        },
+        default = { balance = 0 },
+        migrations = { { label = "double", up = double } },
     })
     return playerData, coins
 end
@@ -71,16 +73,16 @@ return function(spec: SpecTypes.Spec)
         expect.equal(world.stored(STORE, KEY), nil, "and nothing was created")
     end)
 
-    spec.test("migrations run on a copy: the view is migrated, the key is not", function(expect)
+    spec.test("a record at an older migration version: the steps run on a copy, never saved", function(expect)
         local world = createMemoryWorld()
-        world.put(STORE, KEY, storedRecord({ balance = 4 }, {}, nil))
+        world.put(STORE, KEY, storedRecord({ balance = 4 }, 0, nil))
         local before = world.stored(STORE, KEY)
         local viewer, coins = startViewer(world)
         local viewed = viewer.viewAsync(USER)
         expect.truthy(viewed.ok)
         if viewed.ok then
             local value = viewed.value.read(coins)
-            expect.equal(value, { balance = 8 }, "decoded and migrated as a load would")
+            expect.equal(value, { balance = 8 }, "decoded and stepped as a load would")
             expect.truthy(value ~= nil and table.isfrozen(value), "frozen")
             expect.fails(function()
                 if value ~= nil then
@@ -88,29 +90,92 @@ return function(spec: SpecTypes.Spec)
                 end
             end, "a change in place raises")
         end
-        expect.equal(world.stored(STORE, KEY), before, "the migration is never saved")
-        local listed = storedRecord({ balance = 4 }, { "coins/double" }, "job-a#1")
-        world.put("spec.player.test.v1", "u1", listed)
+        expect.equal(world.stored(STORE, KEY), before, "the step is never saved, nor the numbers")
+        world.put(STORE, "u1", storedRecord({ balance = 4 }, 1, "job-a#1"))
         local done = viewer.viewAsync(1)
         local value = if done.ok then done.value.read(coins) else nil
-        expect.equal(value, { balance = 4 }, "a migration the record lists is not run again")
+        expect.equal(value, { balance = 4 }, "a slice stored at its last version runs no step")
         expect.equal(if done.ok then done.value.held else nil, true, "held by the session it names")
+    end)
+
+    spec.test("a record at a newer migration or codec version is NewerData, as a load answers", function(expect)
+        local world = createMemoryWorld()
+        local viewer = startViewer(world)
+        world.put(STORE, "u1", storedRecord({ balance = 1 }, 2, nil))
+        expect.equal(reasonOf(viewer.viewAsync(1)), "NewerData", "a step this build does not declare")
+        world.put(STORE, "u2", storedRecord({ balance = 1 }, 1, nil, 2))
+        expect.equal(reasonOf(viewer.viewAsync(2)), "NewerData", "a codec this build does not declare")
+        local loader =
+            createPlayerData(world.server("job-load"), { game = "spec", dataVersion = 1, environment = "test" })
+        loader.slice<<Coins>>({ key = "coins", default = { balance = 0 }, migrations = { { up = double } } })
+        local loaded = loader.loadAsync(1)
+        expect.equal(if loaded.ok then "ok" else loaded.reason, "NewerData", "the load answers the same")
+    end)
+
+    spec.test("a view decodes each slice with the codec entry its record names", function(expect)
+        local world = createMemoryWorld()
+        local viewer =
+            createPlayerData(world.server("job-view"), { game = "spec", dataVersion = 1, environment = "test" })
+        local first: PlayerDataTypes.AnyCodec = {
+            encode = function(value: Coins): unknown
+                return value.balance
+            end,
+            decode = function(stored: unknown): Coins
+                return { balance = if type(stored) == "number" then stored else -1 }
+            end,
+        }
+        local second: PlayerDataTypes.AnyCodec = {
+            encode = function(value: Coins): unknown
+                return tostring(value.balance)
+            end,
+            decode = function(stored: unknown): Coins
+                return { balance = if type(stored) == "string" then tonumber(stored) or -1 else -1 }
+            end,
+        }
+        local coins = viewer.slice<<Coins>>({ key = "coins", default = { balance = 0 }, codec = { first, second } })
+        world.put(STORE, "u1", storedRecord(7, 0, nil, 1))
+        world.put(STORE, "u2", storedRecord("9", 0, nil, 2))
+        local one, two = viewer.viewAsync(1), viewer.viewAsync(2)
+        expect.equal(if one.ok then one.value.read(coins) else nil, { balance = 7 }, "codec 1")
+        expect.equal(if two.ok then two.value.read(coins) else nil, { balance = 9 }, "codec 2")
+    end)
+
+    spec.test("the declarations are sealed before the first view, as before the first load", function(expect)
+        local world = createMemoryWorld()
+        local viewer =
+            createPlayerData(world.server("job-view"), { game = "spec", dataVersion = 1, environment = "test" })
+        viewer.slice<<Coins>>({
+            key = "coins",
+            default = { balance = 0 },
+            migrations = {
+                {
+                    reads = { gems = "never" },
+                    move = function(old: unknown, _sources: { [string]: unknown }): unknown
+                        return old
+                    end,
+                },
+            },
+        })
+        expect.fails(function()
+            viewer.viewAsync(1)
+        end, "a move that reads an undeclared slice raises in tests, before any read")
+        expect.fails(function()
+            viewer.slice<<Coins>>({ key = "late", default = { balance = 0 } })
+        end, "and no slice is declared after the seal")
     end)
 
     spec.test("a view refuses what a load refuses, with the same reasons", function(expect)
         local world = createMemoryWorld()
         local viewer = startViewer(world)
-        world.put(STORE, "u1", storedRecord({ balance = 1 }, { "coins/fromNewerBuild" }, nil))
-        expect.equal(reasonOf(viewer.viewAsync(1)), "NewerData", "a migration this build does not know")
-        local newer = storedRecord({ balance = 1 }, {}, nil)
+        local newer = storedRecord({ balance = 1 }, 0, nil)
         newer.format = RecordFormat.FORMAT + 1
         world.put(STORE, "u2", newer)
         expect.equal(reasonOf(viewer.viewAsync(2)), "NewerData", "a newer format")
         world.put(STORE, "u3", "not a record")
         expect.equal(reasonOf(viewer.viewAsync(3)), "Corrupt")
-        world.put(STORE, "u4", storedRecord({ balance = "many" }, { "coins/double" }, nil))
+        world.put(STORE, "u4", storedRecord({ balance = "many" }, 1, nil))
         expect.equal(reasonOf(viewer.viewAsync(4)), "Corrupt", "a slice its validator refuses")
-        local erased = storedRecord({ balance = 1 }, {}, nil)
+        local erased = storedRecord({ balance = 1 }, 0, nil)
         local meta = asTable(erased.meta)
         if meta ~= nil then
             meta.erased = 1800000000
@@ -122,17 +187,17 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("an unlocked instance refuses a record of the session mode, as its load does", function(expect)
         local world = createMemoryWorld()
-        world.put(STORE, KEY, storedRecord({ balance = 2 }, {}, "job-a#1"))
+        world.put(STORE, KEY, storedRecord({ balance = 2 }, 0, "job-a#1"))
         local viewer = startViewer(world, "unlocked")
         expect.equal(reasonOf(viewer.viewAsync(USER)), "OtherMode")
     end)
 
     spec.test("a slice another instance declares cannot be read from a view", function(expect)
         local world = createMemoryWorld()
-        world.put(STORE, KEY, storedRecord({ balance = 2 }, { "coins/double" }, nil))
+        world.put(STORE, KEY, storedRecord({ balance = 2 }, 1, nil))
         local viewer = startViewer(world)
         local other = createPlayerData(createMemoryWorld().server("job-other"), { game = "spec", dataVersion = 1 })
-        local gems = other.slice({ key = "gems", default = { count = 0 } })
+        local gems = other.slice<<{ count: number }>>({ key = "gems", default = { count = 0 } })
         local viewed = viewer.viewAsync(USER)
         expect.truthy(viewed.ok)
         if viewed.ok then

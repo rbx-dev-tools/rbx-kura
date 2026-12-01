@@ -27,16 +27,22 @@ export type Writes = "copy" | "clone"
 -- data stores whatever the probe would say; `memory`, memory stores, in Studio and tests only.
 export type StorageOption = "auto" | "roblox" | "memory"
 
+-- How new codec entries and migration steps reach the stored data (S3, design 30.5). `atOnce`
+-- writes each slice at the end of both its lists at once. The two-step form, which writes the
+-- pair of versions the previous build wrote until a switch says every server runs the new build,
+-- comes with the switches module after the moves between slices (design 30.10).
+export type Rollout = "atOnce"
+
 -- The kind of value an option takes.
 -- A `share` is a number from 0 to under 1.
-export type Kind = "boolean" | "number" | "share" | "mode" | "writes" | "storage"
+export type Kind = "boolean" | "number" | "share" | "mode" | "writes" | "storage" | "rollout"
 
 -- One option, declared once in `ControlFormat`.
 export type Option = {
     scopes: { Scope },
     kind: Kind,
     -- What a game that sets nothing gets (C1).
-    default: boolean | number | Mode | Writes | StorageOption,
+    default: boolean | number | Mode | Writes | StorageOption | Rollout,
     development: Development,
 }
 
@@ -59,6 +65,7 @@ export type Settings = {
     refuseBuffers: boolean,
     debug: boolean,
     writes: Writes,
+    rollout: Rollout,
     doubleRun: boolean,
     replayCheck: boolean,
     detectYields: boolean,

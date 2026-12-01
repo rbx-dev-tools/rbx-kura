@@ -35,7 +35,7 @@ end
 -- What the default cell of the requirements says, compared with the default of the code.
 local function sameDefault(
     text: string,
-    value: boolean | number | ControlTypes.Mode | ControlTypes.Writes | ControlTypes.StorageOption
+    value: boolean | number | ControlTypes.Mode | ControlTypes.Writes | ControlTypes.StorageOption | ControlTypes.Rollout
 ): boolean
     if value == true then
         return text == "on" or string.sub(text, 1, 3) == "on;"
@@ -47,9 +47,9 @@ local function sameDefault(
         return string.sub(text, 1, #written + 1) == written .. ":"
             or (value < MAX_KEY_BYTES and string.find(text, "under the 4 MiB", 1, true) ~= nil)
     end
-    -- A word, alone or in front of what it means.
-    local written = `\`{value}\``
-    return text == written or string.sub(text, 1, #written + 1) == written .. ":"
+    -- A name, alone or in front of what it means.
+    local quoted = `\`{value}\``
+    return text == quoted or string.sub(text, 1, #quoted + 1) == quoted .. ":"
 end
 
 return function(spec: SpecTypes.Spec)

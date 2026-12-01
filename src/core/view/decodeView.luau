@@ -1,8 +1,9 @@
 -- What a view makes of one stored value (requirement A17, design 29.1). Pure, like the load it
--- follows (design 10), and on a copy: `readRecord`, the refusals of a load (an erased record, one
--- of the other mode, `prepareLoad` with its unknown migrations, `validateSerialized`, the record
--- and slice migrations, the codecs and the check after decoding), then `deepFreeze`. Nothing it
--- produces is ever written: the migrations it ran are forgotten with the view (S2).
+-- follows (design 10, 30.3), and on a copy: `readRecord`, the refusals of a load (an erased record,
+-- one of the other mode), then `prepareLoad` as a load runs it: "NewerData" from the stored
+-- numbers, `validateSerialized`, each slice decoded with its stored codec entry, the steps and
+-- moves in the sealed order, the check after decoding; then `deepFreeze`. Nothing it produces is
+-- ever written: the steps it ran are forgotten with the view (S2).
 --
 -- An absent key is `absent`, never the defaults passed off as data. `held` is whether a session
 -- owns the record, read from the stored owner: the value is then what that session last saved.

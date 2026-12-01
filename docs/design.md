@@ -1284,7 +1284,9 @@ fails the check.
 
 Version 9 of the requirements changes the codecs and migrations of this section: a codec list and
 a migration list per slice, one version number of each per slice in the record, and moves between
-slices in the receiving slice ([section 30](#30-codec-and-migration-lists), not built yet).
+slices in the receiving slice ([section 30](#30-codec-and-migration-lists)). The lists, the numbers and
+the load without moves are built (30.12); where this section names migration names or record
+migrations, section 30 is what the code does.
 
 `prepareLoad(record, registry)` is a pure function that runs **inside write 1**, on a copy. It
 either returns the data the session will hold or a refusal, and on a refusal the transform returns
@@ -2986,7 +2988,8 @@ step; the record is untouched (10).
 
 Decided for removal (version 9 of the requirements): moves become steps of the receiving slice,
 and the record keeps a number per slice instead of names ([section 30](#30-codec-and-migration-lists)).
-This section describes the code of main until that is built.
+Removed from the code by part 1 of section 30 (30.12); the moves that replace them come with part
+2. This section is kept as the record of what they did.
 
 ```luau
 export type RecordMigration = {
@@ -3200,10 +3203,13 @@ viewAsync: (id: Id) -> Result<View> -- yields, unless this server holds the reco
 ```
 
 - **Protocol.** `viewRecord` makes one `GetAsync` through the services and nothing else. It then
-  follows the load of section 10 on a copy: `readRecord`, the refusal of an unknown migration
-  (`NewerData`), `validateSerialized`, the record and slice migrations, the codecs, the check
-  after decoding, the options of 29.6, `deepFreeze`. No step of it calls `UpdateAsync`, so a view
-  can neither take a record, nor leave a release request, nor save a migration. `Erased` and
+  follows the load of sections 10 and 30.3 on a copy, through the same `prepareLoad`: `readRecord`,
+  `NewerData` from the stored numbers (`meta.versions`, `meta.codecs`), `validateSerialized`, each
+  slice decoded with the codec entry its record names, the steps and moves above the stored
+  versions in the sealed order, the check after decoding, the options of 29.6, `deepFreeze`. The
+  declarations are sealed before the first view as before the first load (`sealOrRefuse` in
+  `createViews`, outside the call that catches a raise). No step of it calls `UpdateAsync`, so a
+  view can neither take a record, nor leave a release request, nor save a step. `Erased` and
   `Corrupt` are answered as a load answers them; a corrupt view is not quarantined and does not
   count for the breaker (it wrote nothing and sent nobody away).
 - **A held record.** `held` is `meta.owner.sessionId ~= nil`. The value is what the holder last
@@ -3705,10 +3711,10 @@ imported twice, none imported over data, no purchase id granted again.
 
 ## 30. Codec and migration lists
 
-Version 9 of the requirements (S2 to S6, S8, S9), decided by the owner on 2026-12-01 and **not
-built yet**: the owner reviewed this proposal on 2026-12-01 and accepted it with the answers of
-30.11. Once built, it
-replaces the codec and migration bullets of section 10, section 24.2 (record migrations) and the
+Version 9 of the requirements (S2 to S6, S8, S9), decided by the owner on 2026-12-01: the owner
+reviewed this proposal on 2026-12-01 and accepted it with the answers of 30.11. **Parts 1 and 2 of 30.10
+are built** (the record meta, the lists and the load, 30.12; moves, their order, the seal and
+retired slices, 30.13); part 3 is not. Once built, it replaces the codec and migration bullets of section 10, section 24.2 (record migrations) and the
 codecs of Roblox datatypes in `modules/codecs`. What the owner decided, in short:
 
 1. The library ships no codec of a Roblox datatype. The ten (`vector2`, `vector3`, `cframe`,
@@ -3858,7 +3864,8 @@ return { v1, v2, v3 }
 ```
 
 ```luau
-local home = playerData.slice({
+type Home = { spawn: Vector3 }
+local home = playerData.slice<<Home>>({
     key = "home",
     default = { spawn = Vector3.zero },
     codec = require(script.homeCodecs),
@@ -3866,9 +3873,8 @@ local home = playerData.slice({
 ```
 
 A record written with entry 1 is decoded by `v1.decode` and written back by `v3.encode`, with
-`codecs.home = 3`. With the `slice<<T>>` form of the branch `chore/toolchain`, only the line
-`local home = playerData.slice({` changes, to `local home = playerData.slice<<Home>>({`; the same
-holds for every example below.
+`codecs.home = 3`. The slice names its type at the call (`slice<<Home>>`): the entries are
+`AnyCodec`, so the default alone would not type it.
 
 **A slice with three migration steps.** `asTable` is the game's narrowing helper; a step takes
 `unknown`, as today.
@@ -4331,3 +4337,133 @@ The owner took every recommendation below on 2026-12-01.
 5. **Snapshot files are never overwritten.** Decided as written: a deliberate change before
    release deletes the file in the same commit; an option that rewrites files would make the
    test pass on exactly the edit it exists to stop.
+
+### 30.12 Part 1: what is built, and the choices it made
+
+Built on 2026-12-01 (branch `feat/slice-lists`): the first row group of 30.10. Record format 2
+(`RecordTypes`, `RecordFormat`, `readRecord`, `writeRecord`, `createRecord`), a format 1 record
+refused as `Corrupt` (30.11, item 2); the codec list (`codecList`, `Entry.codecs`, `AnyCodec` in
+`PlayerDataTypes`); the migration list per slice (`runSteps`, `stepName`); `findNewerData`, which
+both `prepareLoad` and the unlocked save ask; `prepareLoad` as 30.3 without its steps 4 (moves), 5
+and 7; the `rollout` option with `atOnce` only. Record migrations are removed with their specs
+(`declareRecordMigration`, `runRecordMigrations`, `isUnknownMigration`, `migrationSlice`,
+`migrationNamespace.spec`): keeping them on format 2 would have meant a second numbering for them.
+
+Points section 30 left open, each settled by the smallest choice consistent with it:
+
+- **`Prepared.migrated`**, the keys of the slices whose steps the load ran, besides `versions` and
+  `codecs`: the unlocked mode (C3) writes only the slices a session changed, and a slice the steps
+  reshaped counts as changed before the first save, as a slice a migration reshaped did before.
+- **The numbers go with the data they describe.** A save writes the numbers of each slice it
+  writes, from `Prepared`, and keeps the stored numbers of every other slice (S1), in both modes.
+  Zeros are dropped by `writeRecord`, and an empty map is not written. The numbers of a slice in
+  `Prepared.removed` are left as they are: nothing sets `removed` until retired slices (part 2)
+  decide what their number becomes.
+- **A step with no `up` is refused at declaration** while moves are not built: `up` stays optional
+  in `Migration`, as 30.2 types it, so part 2 adds `reads` and `move` without changing it. The
+  checks of one declaration built now: a label that is not a non-empty string, a label used twice,
+  the reserved label `"retired"`. An empty codec list is "neither one codec nor a list of them":
+  a slice with no codec omits the field.
+- **`NewerData` looks at every declared slice**, whether or not the record holds its data, and at
+  no other: a number of an undeclared slice is never read (S1).
+- **A slice stored at codec version 0 is taken as stored** by a build that declares codecs for it:
+  absent means "stored as it is" (30.1), so no entry decodes it, and the next save writes it with
+  the last entry.
+- **The slice's validator after steps** names the last step of the list (`slice "coins" step 3
+  ("addSpent"): the slice's validator refuses what it produced`), as it named the last migration
+  before.
+- **`rollout`** is the type `"atOnce"` alone; `"twoStep"` is refused as a value of the wrong kind
+  until the write pair of 30.5 is built, which needs the switches module.
+- **`checkGameCode`** runs the last codec entry only: its samples are of the newest shape, which
+  only the last entry writes. The older entries are the snapshot test's (30.8, part 3).
+- **The bench**: `declareCoreSlice` labels each step with the migration name of the build, and runs
+  `renameGame` as a plain step, as the libraries with no slices do, so `sliceRenamedDuringRollout`
+  still runs on the core but moves nothing until part 2. The troubleshooting example
+  `renameSlice` and the spec `createSliceHandle` "a total declared after a record migration" are
+  removed with record migrations, and come back with moves.
+
+### 30.13 Part 2: what is built, and the choices it made
+
+Built on 2026-12-01 (branch `feat/slice-moves`): the second row group of 30.10. `Migration` gains
+`reads`, `move`, `totals` and `loses`; `checkSteps` makes the checks of one declaration (both or
+neither of `up` and `move`, `reads` without `move`, `totals` or `loses` off a move, a `loses` that
+names no total, a `down` on a move, the labels of part 1); `declareRetired` and
+`playerData.retiredSlice` declare a retired slice; `sealDeclarations` makes the checks of 30.6 that
+need every slice and `orderSteps` the graph of 30.4; `runSteps` walks that order with moves and
+their totals; `prepareLoad` decodes and steps retired slices and lists them in `removed`;
+`playerData.schema()` answers the pairs of 30.5. The troubleshooting example `renameSlice` and the
+spec "a total declared on a slice a move without totals writes" are back in their move form.
+
+Points section 30 left open, each settled by the smallest choice consistent with it:
+
+- **One order for every load.** The seal computes the topological order of the graph of every
+  step of every slice once; a load runs the part of it above its stored versions. A sub-order of
+  one topological order is a topological order of the subgraph, and the steps are pure, so any
+  order the edges allow gives the same result; only which failure is named first could differ.
+  Ties: the retired slices first, in the order they were declared, then the live ones, then by
+  step.
+- **Where the seal runs.** At the top of `loadSession`, before any read (and, since the merge
+  with version 8, of a view in `createViews`), and in `prepareLoad`, which seals a registry built by hand (specs, the bench) and refuses
+  with `MigrationFailed` on a failed seal. `checkDeclarations` loads one made-up player on its test
+  instance, which seals. In Studio and the test world (`environment ~= "live"`) the seal raises;
+  live, it calls `report.fail` once, counts `slices.unsealed` and every load answers
+  `MigrationFailed`. A message names the place the receiving slice was declared, `(declared at
+  <site>)`. A slice or a retired slice declared after the seal raises, as a total does.
+- **A retired source is read after its last step** with the label `"retired"`, or after one of its
+  own labels; the label check refuses `"retired"` on a live source. A retired slice may itself hold
+  moves: they run like any other step.
+- **A slice the record does not hold** starts before its first move only when that move has no
+  source the record holds past its label. Otherwise it starts from its default at its last version
+  and runs nothing, instead of refusing the record as a late move: in the unlocked mode a slice
+  never changed is never written, so a record of a build that already had the move holds the
+  source past its label and no data of the receiving slice. A late move with the receiving slice
+  held below the move is refused, as 30.4 says.
+- **A new player** is a record that holds no data of any declared slice, live or retired: every
+  live slice from its default at its last version, no step and no move run. A move that gives nil
+  leaves its slice at its default.
+- **A retired slice stored at its removal number** (one above its list) is taken as not held:
+  its data, if a write ever left some, is not decoded and leaves the key with the next save.
+- **`removed` is every retired slice**, held or not, with its number in `versions` (one above its
+  list) and 0 in `codecs`: every save of the session writes the number, so a record a new player
+  started under this build is refused by an older build that declares the slice, and a value an
+  older build created there is never moved twice. The unlocked mode writes a removal with its
+  first save when the stored number is not yet the removal number (`migrated` lists it).
+- **Totals of a move** are measured before it runs (the sources at their label, the slice before
+  the step), and after: the slice right after the move, each live source after the step following
+  its label, a retired source read after its last step as nil, a source the record did not hold as
+  it stands. A measure that raises, yields or gives no number refuses with `MigrationFailed`
+  (`Yielded`); a total that changes refuses with both numbers, unless it went down and `loses`
+  names it.
+- **A pending transaction that names a renamed slice** (the bench defect of
+  `sliceRenamedDuringRollout`). The seal keeps, for each live slice, the retired slices its moves
+  read (`Seal.renamedFrom`), and `reservationOf` asks a plug-in about the slice and about each of
+  those old names. A transaction an older build prepared on `game` therefore reserves `progress`
+  once the move ran: its committed steps, which the new build declares on `progress`, are applied
+  there (`NotReserved` before), and nothing else changes the slice until they are. The core reads
+  no module zone and the transactions module is unchanged; resolving the transaction before
+  migrating would have needed the operations of the old build.
+- **`schema()`** lists the live slices only: a retired slice is never written, so it has no pair to
+  switch on.
+- **The bench**: `declareCoreSlice` declares `game` retired, with the steps before `renameGame`,
+  and `progress` with the move (counted by the coins and the items) and the steps after it.
+
+**With the kinds of records of version 8** (29.3; merged on 2026-12-01, branch `chore/v8-merge`).
+Each kind of record holds its own slices (`holdsSlice`: a slice with no `kind` is held by profiles
+and world records). The smallest rule that keeps the lists, the numbers and the seal consistent:
+
+- **A retired slice has a kind**, as its live declaration had: `retiredSlice({ key, kind?, ... })`,
+  checked against `kinds` like a slice (`checkSliceKind`). Without it a slot slice could never be
+  renamed.
+- **A move stays inside one kind.** The seal refuses a step whose source declares another `kind`
+  (compared as declared, so a slice with no kind and one of kind `"player"` are two kinds):
+  `wallet step 1 reads inventory, a slice of another kind of record: a move stays inside one kind`.
+- **One seal and one order for the registry**, computed at the first load or view of any kind.
+  The graph has no edge between kinds, so the order restricted to one kind is an order of that
+  kind; `runSteps` skips the steps of a slice the walk gives no position to.
+- **A load or a view of a record of kind `k`** (`prepareLoad`, `findNewerData`, and the unlocked
+  save's `isNewerData`) looks only at the slices, live and retired, that `k` holds: their numbers
+  decide `NewerData`, only they are decoded, stepped, filled and given numbers, and `removed` lists
+  only the retired slices of `k`. A number of another kind's slice in the meta is ignored, as a
+  slice this build does not declare is. A tool that passes no kind looks at every slice.
+- **A new record** is new per kind: a slot record that holds none of the slot's slices runs no
+  step, whatever the profile of the same player holds.

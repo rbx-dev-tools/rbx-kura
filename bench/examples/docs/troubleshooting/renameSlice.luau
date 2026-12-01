@@ -3,16 +3,19 @@ local PlayerData = require("../../../../src")
 
 --- page
 return function(playerData: PlayerData.PlayerData)
-    -- The slice was declared with `key = "setting"` before.
-    local settings = playerData.slice({ key = "settings", default = { music = true } })
-    -- Declared after the slices it writes. It runs on the records that hold "setting".
-    playerData.recordMigration({
-        name = "renameSettings",
-        reads = { "setting" },
-        writes = { "settings" },
-        up = function(slices)
-            return { settings = slices.setting }
-        end,
+    -- The slice was declared with `key = "setting"` before: it is now retired.
+    playerData.retiredSlice({ key = "setting" })
+    -- The first step of the new slice moves the old data in, on every record that holds it.
+    return playerData.slice({
+        key = "settings",
+        default = { music = true },
+        migrations = {
+            {
+                reads = { setting = "retired" },
+                move = function(_, sources)
+                    return sources.setting
+                end,
+            },
+        },
     })
-    return settings
 end

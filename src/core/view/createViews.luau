@@ -4,7 +4,8 @@
 -- read is in flight wait on that one read (`createGate`, woken through the tasks port, E12), and
 -- only then is the key read (`readView`). The answer of a read that answered is kept, a refusal of
 -- the record included; the oldest leaves once `viewEntries` are kept. A read that failed and a
--- view refused before its read are not kept.
+-- view refused before its read are not kept. The declarations are sealed before the first view, as
+-- before the first load (`sealOrRefuse`).
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
@@ -16,6 +17,7 @@ local nameRecord = require("../naming/nameRecord")
 local readStamp = require("../../libraries/readStamp")
 local readView = require("./readView")
 local safeCall = require("../../libraries/safeCall")
+local sealOrRefuse = require("../session/sealOrRefuse")
 local viewHeld = require("./viewHeld")
 
 type Result = PlayerDataTypes.Result<PlayerDataTypes.View>
@@ -51,6 +53,15 @@ local function createViews(context: SessionTypes.Context): (id: PlayerDataTypes.
         local session = context.held[id]
         if session ~= nil then
             return { ok = true, value = viewHeld(context, session) }
+        elseif sealOrRefuse(context) then
+            -- Sealed before the first view as before the first load (design 30.6): declarations that
+            -- cannot work together raise in Studio and in tests, and refuse every view on a live
+            -- server before any read.
+            return {
+                ok = false,
+                reason = "MigrationFailed",
+                detail = "the declarations of the slices cannot work together",
+            }
         end
         local name = nameRecord(context.naming, id, services.server.isStudio)
         local path = name.store .. "/" .. name.key

@@ -15,7 +15,8 @@ export type Definition = {
     studio: unknown?,
     validate: ((value: unknown) -> boolean)?,
     migrations: { PlayerDataTypes.Migration }?,
-    codec: { encode: (value: unknown) -> unknown, decode: (stored: unknown) -> unknown }?,
+    -- One codec or a list of them (`PlayerDataTypes.SliceDefinition`), checked by `codecList`.
+    codec: unknown?,
     maxBytes: number?,
     refuseBuffers: boolean?,
     -- The settings of the slice (design 18.1), resolved by `createPlayerData`; a registry built by
@@ -45,9 +46,12 @@ export type Entry = {
     -- Declared on the handle after the slice, before the first load (`declareTotal`, `declareUniques`).
     totals: { [string]: (data: unknown) -> number },
     uniques: ((data: unknown) -> { [string]: boolean })?,
+    -- The steps of the slice, in order: the position of a step is its version (S2).
     migrations: { PlayerDataTypes.Migration },
+    -- Every codec entry, oldest first: a load decodes with the entry of the stored codec version,
+    -- and `encode` is the last one's, what saves write (S4). Empty for a slice stored as it is.
+    codecs: { Codec },
     encode: ((value: unknown) -> unknown)?,
-    decode: ((stored: unknown) -> unknown)?,
     maxBytes: number,
     -- Refuses a buffer in the stored form (isStorable).
     refuseBuffers: boolean,
@@ -74,17 +78,76 @@ export type Entry = {
     sizes: { [unknown]: number },
 }
 
+-- A codec entry with its type erased.
+export type Codec = { encode: (value: unknown) -> unknown, decode: (stored: unknown) -> unknown }
+
+-- A slice that left the game (S6, `declareRetired`): what brings its stored value to where its
+-- moves read it. It is never created, never handed out, and its data leaves the key with the save
+-- that stores the result of its moves, its migration version one above its list.
+export type Retired = {
+    key: string,
+    kind: NamingTypes.RecordKind?,
+    site: string?,
+    migrations: { PlayerDataTypes.Migration },
+    codecs: { Codec },
+}
+
+-- What a load needs of a declared slice, live or retired: its two lists, and the kind of record
+-- that holds it (N7, `holdsSlice`).
+export type Lists = {
+    key: string,
+    kind: NamingTypes.RecordKind?,
+    migrations: { PlayerDataTypes.Migration },
+    codecs: { Codec },
+}
+
+-- One step of one slice: the `version`-th step of the slice `key`.
+export type StepRef = { key: string, version: number }
+
+-- The declarations once every slice is declared (design 30.4, 30.6, `sealDeclarations`).
+export type Seal = {
+    -- Why the declarations cannot work together, or nil: the first check that failed.
+    problem: string?,
+    -- Whether a live server reported `problem` already: it does so once.
+    reported: boolean,
+    -- Every step of every slice, in the one order a load runs them in (`orderSteps`).
+    order: { StepRef },
+    -- The version of the step each move reads its sources after: by slice, by version of the
+    -- move, by source. A retired source is read after its last step.
+    reads: { [string]: { [number]: { [string]: number } } },
+    -- The retired slices whose data a live slice receives by a move, by the live slice: a
+    -- reservation of a plug-in stored under the old name still holds on the new one.
+    renamedFrom: { [string]: { string } },
+}
+
+-- Where the steps of one load stand (`runSteps`), on the copy of every declared slice, live or
+-- retired.
+export type Walk = {
+    -- The value of each slice, nil for a slice the record did not hold until a move gave it one.
+    values: { [string]: unknown },
+    -- The version each slice is at: its stored version, or where it starts when the record did
+    -- not hold it (design 30.3, step 4).
+    positions: { [string]: number },
+    -- Whether the record held the slice's data.
+    held: { [string]: boolean },
+    -- How many steps of each slice this load ran.
+    ran: { [string]: number },
+}
+
 export type Registry = {
     slices: { [string]: Entry },
     -- The keys in the order the slices were declared: loads and saves walk them in that order.
     order: { string },
+    -- The slices that left the game, by key, and their keys in the order they were declared
+    -- (`declareRetired`): nil while there is none.
+    retired: { [string]: Retired }?,
+    retiredOrder: { string }?,
+    -- Set once, at the first load or check (`sealDeclarations`); no slice is declared after it.
+    seal: Seal?,
     -- The JSON encoder of the services, handed to every slice declared here.
     encodeJson: ((value: unknown) -> string)?,
     -- Whether the game code of the slices runs through the yield check (A12): on when nil.
     detectYields: boolean?,
-    -- The migrations that move data between slices (S6), in the order they were declared. Absent
-    -- until the first is declared.
-    recordMigrations: { PlayerDataTypes.RecordMigration }?,
 }
 
 -- Why a load refuses a record it read: written by a newer format, a migration that threw, or a
@@ -103,10 +166,16 @@ export type Prepared = {
     detail: string?,
     -- Every declared slice by its key, decoded, migrated and filled.
     data: { [string]: unknown },
-    -- "<slice key>/<migration name>" of the migrations this load ran, for the next save to list.
-    migrations: { string },
-    -- The keys of slices a record migration of this load moved elsewhere: the next save removes
-    -- them from the key (S6).
+    -- The migration version and the codec version of each declared slice, by key, as the session
+    -- will write them (design 30.3): the length of its lists, with `rollout = "atOnce"`.
+    versions: { [string]: number },
+    codecs: { [string]: number },
+    -- The keys of the slices whose steps this load ran, and of the retired slices whose stored
+    -- number is not yet one above their list: the unlocked mode writes them with its first save
+    -- (C3).
+    migrated: { string },
+    -- The keys the next save removes from the key, with their numbers from `versions` and `codecs`:
+    -- every retired slice (design 30.3, step 7), whether or not the record held its data.
     removed: { string }?,
 }
 

@@ -6,7 +6,8 @@ local CORE_FIELDS: { [string]: boolean } = {
     owner = true,
     lastSession = true,
     release = true,
-    migrations = true,
+    versions = true,
+    codecs = true,
     written = true,
     erased = true,
 }
@@ -14,8 +15,10 @@ table.freeze(CORE_FIELDS)
 
 return table.freeze({
     -- The format number every record carries. A record with a higher one was written by a newer
-    -- library and is refused before the lock.
-    FORMAT = 1,
+    -- library and is refused before the lock. Format 2 (design 30.1) keeps one migration version
+    -- and one codec version per slice; a record of format 1, which listed migration names, is
+    -- refused as corrupt: stores are wiped before release, with no conversion (design 30.9).
+    FORMAT = 2,
     CORE_FIELDS = CORE_FIELDS,
     -- How long the value of a slice from before a migration is kept (S3). Not used by the core
     -- yet: the two-step activation waits for the switches module.

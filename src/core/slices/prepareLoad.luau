@@ -1,60 +1,64 @@
--- What a session will hold if it takes this record, or why it must not (design 10). Pure: it runs
--- inside write 1, on copies, and on a refusal nothing is written and no lock is taken.
+-- What a session will hold if it takes this record, or why it must not (design 10, 30.3). It runs
+-- inside write 1, on copies, and on a refusal nothing is written and no lock is taken. Pure but
+-- for the seal of the registry (`sealDeclarations`), computed once and kept.
 --
--- A record that lists a migration this build does not know, for a slice this build declares, is
--- refused first, as "NewerData" (S3). The stored form of every slice the build reads is then
--- checked before any codec runs (`validateSerialized`, I6): a data store never wrote a form it
--- refuses, so such a slice is "Corrupt". The record migrations run next, on the stored form
--- (S6). Then, for each declared slice in order: decode, run the migrations the record does not
--- list, fill from the default, validate, and check what the next save would write, the value
--- through its codec, as an edit is checked (`isStorable`), because `JSONDecode` keeps bytes that
--- are not UTF-8.
+--   1. Declarations that cannot work together refuse every load ("MigrationFailed").
+--   2. A slice this build declares, live or retired, stored at a codec version or a migration
+--      version above its lists is refused first, as "NewerData" (S3, `findNewerData`).
+--   3. The stored form of every declared slice is checked before any codec runs
+--      (`validateSerialized`, I6): a data store never wrote a form it refuses, so it is "Corrupt".
+--   4. Each slice the record holds is decoded with the codec entry of its stored codec version
+--      (none at 0); a decoder that raises is "Corrupt".
+--   5. The steps run, every slice above its version, in the sealed order (`runSteps`), with the
+--      moves between slices and their totals (S6). A slice the record does not hold starts before
+--      its first move, with nil, so a slice added to the game still receives what moves into it;
+--      a slice with no move, or whose first move has a source the record holds past its label,
+--      starts from its default (or its studio value) at its last version and runs nothing (S2).
+--      A record that holds no data of any declared slice, a new player, runs no step at all.
+--   6. Each live slice is filled, validated and checked as the next save would write it
+--      (`finishSlice`).
+--   7. Every retired slice is in `removed`, at one above its list: the next save removes its data.
 --
--- One failed migration refuses the load with "MigrationFailed" (S2), and so does a slice that a
--- migration of this load produced and that its validator refuses (S5); a slice that does not decode
--- or validate otherwise refuses it with "Corrupt" (I4), as does one whose live value would hold a
--- buffer (checkSlice). A slice is never reset to its default. Slices this build neither declares
--- nor migrates are not looked at, nor are the migrations the record lists for them. A codec, a
--- migration or a validator that yields refuses the load with "Yielded" (A12).
+-- One failed step refuses the load with "MigrationFailed" (S2, S5, S6). A slice is never reset
+-- to its default. Slices this build does not declare are not looked at, nor are their numbers. A
+-- codec, a step, a total or a validator that yields refuses the load with "Yielded" (A12).
 --
--- `kind` is the kind of the record (N7): only the slices that kind holds are read and filled; nil
--- reads every slice, as a tool does.
+-- `kind` is the kind of the record (N7): every step above runs on the slices, live and retired,
+-- that records of that kind hold (`holdsSlice`), and on no other; nil takes every slice, as a
+-- tool does. A move never crosses kinds (the seal refuses it), so the sealed order restricted to
+-- one kind is an order of that kind (design 30.13).
 local NamingTypes = require("../naming/NamingTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
-local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local callGame = require("../../libraries/callGame")
-local containsBuffer = require("../../libraries/containsBuffer")
 local deepCopy = require("../../libraries/deepCopy")
-local fillFromDefault = require("./fillFromDefault")
+local findNewerData = require("./findNewerData")
+local finishSlice = require("./finishSlice")
 local holdsSlice = require("./holdsSlice")
-local isStorable = require("../../libraries/isStorable")
-local isUnknownMigration = require("./isUnknownMigration")
-local runMigrations = require("./runMigrations")
-local runRecordMigrations = require("./runRecordMigrations")
+local listsOf = require("./listsOf")
+local runSteps = require("./runSteps")
+local sealDeclarations = require("./sealDeclarations")
 local validateSerialized = require("./validateSerialized")
 
 local function refuse(reason: SliceTypes.LoadRefusal, detail: string): SliceTypes.Prepared
-    return { ok = false, reason = reason, detail = detail, data = {}, migrations = {} }
+    return { ok = false, reason = reason, detail = detail, data = {}, versions = {}, codecs = {}, migrated = {} }
 end
 
--- The keys whose stored form this build reads: the slices it declares and those its record
--- migrations read.
-local function readKeys(registry: SliceTypes.Registry, kind: NamingTypes.RecordKind?): { [string]: boolean }
-    local keys: { [string]: boolean } = {}
-    for key, entry in registry.slices do
-        if kind == nil or holdsSlice(entry.kind, kind) then
-            keys[key] = true
+-- Where a live slice the record does not hold starts: before its first move, unless that move
+-- reads a source the record holds past its label, or it has none.
+local function startOf(entry: SliceTypes.Entry, seal: SliceTypes.Seal, walk: SliceTypes.Walk): number
+    for version, step in entry.migrations do
+        if step.move ~= nil then
+            local reads: { [string]: number } = seal.reads[entry.key][version] or {}
+            for source, after in reads do
+                if walk.held[source] and walk.positions[source] > after then
+                    return #entry.migrations
+                end
+            end
+            return version - 1
         end
     end
-    local moves: { PlayerDataTypes.RecordMigration } = registry.recordMigrations or {}
-    for _, migration in moves do
-        for _, key in migration.reads do
-            keys[key] = true
-        end
-    end
-    return keys
+    return #entry.migrations
 end
 
 local function prepareLoad(
@@ -63,119 +67,139 @@ local function prepareLoad(
     isStudio: boolean,
     kind: NamingTypes.RecordKind?
 ): SliceTypes.Prepared
-    local listed: { [string]: boolean } = {}
-    for _, name in record.meta.migrations do
-        listed[name] = true
-        if isUnknownMigration(registry, name) then
-            return refuse("NewerData", `the record lists the migration "{name}", which this build does not know`)
-        end
+    local unsealed = sealDeclarations(registry)
+    local seal = registry.seal
+    if unsealed ~= nil or seal == nil then
+        return refuse("MigrationFailed", `the declarations of the slices cannot work together: {unsealed or "?"}`)
+    end
+    local newer = findNewerData(registry, record.meta, kind)
+    if newer ~= nil then
+        return refuse("NewerData", newer)
     end
 
-    local slices: { [string]: unknown } = {}
-    for key in readKeys(registry, kind) do
+    -- The slices of this kind of record, retired ones first as the seal orders them.
+    local function ofKind(key: string): boolean
+        local lists = listsOf(registry, key)
+        return lists ~= nil and (kind == nil or holdsSlice(lists.kind, kind))
+    end
+    local retiredKeys: { string } = {}
+    local declaredRetired: { string } = registry.retiredOrder or {}
+    for _, key in declaredRetired do
+        if ofKind(key) then
+            table.insert(retiredKeys, key)
+        end
+    end
+    local liveKeys: { string } = {}
+    for _, key in registry.order do
+        if ofKind(key) then
+            table.insert(liveKeys, key)
+        end
+    end
+    local keys: { string } = table.clone(retiredKeys)
+    table.move(liveKeys, 1, #liveKeys, #keys + 1, keys)
+    local detect = registry.detectYields ~= false
+    local storedVersions, storedCodecs = record.meta.versions or {}, record.meta.codecs or {}
+    local walk: SliceTypes.Walk = { values = {}, positions = {}, held = {}, ran = {} }
+    local versions: { [string]: number } = {}
+    local codecs: { [string]: number } = {}
+    local holdsAny = false
+    for _, key in keys do
+        local lists = listsOf(registry, key)
+        if lists == nil then
+            continue
+        end
+        local retired = registry.slices[key] == nil
+        local version = storedVersions[key] or 0
+        -- With `rollout = "atOnce"`, a live slice is written at the end of both its lists, and a
+        -- retired one is stored as its number alone, one above its list.
+        versions[key] = #lists.migrations + (if retired then 1 else 0)
+        codecs[key] = if retired then 0 else #lists.codecs
         local stored = record.data[key]
         local problem = validateSerialized(stored)
         if problem ~= nil then
             return refuse("Corrupt", `slice "{key}" holds a stored form a data store refuses: {problem}`)
+        elseif stored == nil or (retired and version > #lists.migrations) then
+            continue
         end
-        slices[key] = deepCopy(stored)
+        local value: unknown = deepCopy(stored)
+        local codecVersion = storedCodecs[key] or 0
+        local codec = lists.codecs[codecVersion]
+        if codec ~= nil then
+            local failure, decoded = callGame(detect, codec.decode, value)
+            if failure ~= nil then
+                if failure.kind == "Yielded" then
+                    return refuse("Yielded", `slice "{key}" yielded in its codec {codecVersion}: {failure.traceback}`)
+                end
+                return refuse(
+                    "Corrupt",
+                    `slice "{key}" does not decode with its codec {codecVersion}: {failure.traceback}`
+                )
+            end
+            value = decoded
+        end
+        walk.values[key] = value
+        walk.positions[key] = version
+        walk.held[key] = true
+        holdsAny = true
+    end
+    -- Where each slice the record does not hold starts.
+    for _, key in keys do
+        if walk.held[key] then
+            continue
+        end
+        local entry = registry.slices[key]
+        local lists = listsOf(registry, key)
+        local start = if lists ~= nil then #lists.migrations else 0
+        if entry ~= nil and holdsAny then
+            start = startOf(entry, seal, walk)
+        end
+        walk.positions[key] = start
+        walk.held[key] = false
+        if entry ~= nil and start == #entry.migrations then
+            -- Already at its last version: the default, or the studio value.
+            walk.values[key] = deepCopy(if isStudio and entry.studio ~= nil then entry.studio else entry.default)
+        end
     end
 
-    local detect = registry.detectYields ~= false
-    local ran: { string } = {}
-    local removed, writtenBy, failed, moveYielded = runRecordMigrations(registry, slices, listed, ran, detect)
-    if failed ~= nil then
-        return refuse(if moveYielded then "Yielded" else "MigrationFailed", failed)
+    local problem, yielded = runSteps(registry, seal, walk, detect)
+    if problem ~= nil then
+        return refuse(if yielded then "Yielded" else "MigrationFailed", problem)
     end
 
     local data: { [string]: unknown } = {}
-    for _, key in registry.order do
+    local migrated: { string } = {}
+    for _, key in liveKeys do
         local entry = registry.slices[key]
-        if kind ~= nil and not holdsSlice(entry.kind, kind) then
-            -- A slice of another kind of record (N7): this record neither holds nor reads it.
-            continue
+        local stepped = walk.values[key]
+        local ran = walk.ran[key] or 0
+        if stepped == nil then
+            -- A move into a slice the record did not hold gave it nothing: its default.
+            stepped = deepCopy(if isStudio and entry.studio ~= nil then entry.studio else entry.default)
         end
-        local value = slices[key]
-        if value == nil then
-            -- A slice the record never had starts from the default, already in the newest shape.
-            local start = if isStudio and entry.studio ~= nil then entry.studio else entry.default
-            data[key] = deepCopy(start)
-            for _, migration in entry.migrations do
-                local name = key .. SliceFormat.MIGRATION_SEPARATOR .. migration.name
-                if not listed[name] then
-                    table.insert(ran, name)
-                end
-            end
-        else
-            local decode = entry.decode
-            if decode ~= nil then
-                local failure, decoded = callGame(detect, decode, value)
-                if failure ~= nil then
-                    if failure.kind == "Yielded" then
-                        return refuse("Yielded", `slice "{key}" yielded in its codec: {failure.traceback}`)
-                    end
-                    return refuse("Corrupt", `slice "{key}" does not decode: {failure.traceback}`)
-                end
-                value = decoded
-            end
-            local migrated, names, problem, yielded = runMigrations(entry, value, listed, detect)
-            if problem ~= nil then
-                return refuse(if yielded then "Yielded" else "MigrationFailed", problem)
-            end
-            value = fillFromDefault(migrated, entry.default)
-            local refused, passed = callGame(detect, entry.validate, value)
-            if refused ~= nil and refused.kind == "Yielded" then
-                return refuse("Yielded", `slice "{key}" yielded in its validator: {refused.traceback}`)
-            elseif refused ~= nil or passed ~= true then
-                -- The validator of the slice checks the last step of the migrations (S5).
-                local last = names[#names] or writtenBy[key]
-                local explain = entry.explain
-                local mismatch = if refused == nil and explain ~= nil then explain(value) else nil
-                local because = if refused ~= nil
-                    then `: it raised {refused.traceback}`
-                    elseif mismatch ~= nil then ` ({mismatch})`
-                    else ""
-                if last ~= nil then
-                    return refuse(
-                        "MigrationFailed",
-                        `slice "{key}": its validator refuses what the migration "{last}" produced{because}`
-                    )
-                elseif refused ~= nil then
-                    return refuse("Corrupt", `slice "{key}" raised in its validator{because}`)
-                end
-                return refuse("Corrupt", `slice "{key}" does not pass its validator{because}`)
-            end
-            -- What the next save would write: the value through its codec, as an edit is checked.
-            local again: unknown = value
-            local encode = entry.encode
-            if encode ~= nil then
-                local encodeFailure, encoded = callGame(detect, encode, value)
-                if encodeFailure ~= nil then
-                    local encodeYielded = encodeFailure.kind == "Yielded"
-                    return refuse(
-                        if encodeYielded then "Yielded" else "Corrupt",
-                        `slice "{key}" does not encode again once decoded: {encodeFailure.traceback}`
-                    )
-                end
-                again = encoded
-            end
-            local storable, notStorable = isStorable(again)
-            if not storable then
-                return refuse(
-                    "Corrupt",
-                    `slice "{key}" holds, once decoded, {notStorable or "a value a data store refuses"}`
-                )
-            end
-            if containsBuffer(value) then
-                -- A live value holds no buffer (checkSlice): a migration of the game turns one into
-                -- what the slice holds now, such as a string for codecs.bytes.
-                return refuse("Corrupt", `slice "{key}" holds a buffer in its live value`)
-            end
-            data[key] = value
-            table.move(names, 1, #names, #ran + 1, ran)
+        local value: unknown, reason: SliceTypes.LoadRefusal?, detail: string? =
+            finishSlice(entry, stepped, ran, detect)
+        if reason ~= nil then
+            return refuse(reason, detail or "")
+        end
+        data[key] = value
+        if ran > 0 then
+            table.insert(migrated, key)
         end
     end
-    return { ok = true, data = data, migrations = ran, removed = if #removed > 0 then removed else nil }
+    for _, key in retiredKeys do
+        if (storedVersions[key] or 0) ~= versions[key] or record.data[key] ~= nil then
+            -- The unlocked mode writes its removal with its first save (C3).
+            table.insert(migrated, key)
+        end
+    end
+    return {
+        ok = true,
+        data = data,
+        versions = versions,
+        codecs = codecs,
+        migrated = migrated,
+        removed = if #retiredKeys > 0 then table.clone(retiredKeys) else nil,
+    }
 end
 
 return prepareLoad

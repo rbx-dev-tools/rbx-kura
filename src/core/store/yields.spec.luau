@@ -111,7 +111,8 @@ return function(spec: SpecTypes.Spec)
         for _, part in { "decode", "migration", "validate" } do
             local world = createMemoryWorld()
             local first = createPlayerData(world.server("job-a"), { game = "spec", dataVersion = 1 })
-            local plain = first.slice({ key = "wallet", default = EMPTY })
+            -- The same codec, never armed here: the record is stored at codec version 1.
+            local plain = first.slice(yieldingSlice({ on = false, part = part }))
             local loaded = first.loadAsync(USER)
             plain.update(USER, function(_: Wallet): Wallet?
                 return { balance = 7 }
@@ -124,7 +125,7 @@ return function(spec: SpecTypes.Spec)
             local definition = yieldingSlice(armed)
             definition.migrations = {
                 {
-                    name = "rename",
+                    label = "rename",
                     up = function(old: unknown): unknown
                         if armed.on and part == "migration" then
                             coroutine.yield()

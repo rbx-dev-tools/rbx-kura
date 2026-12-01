@@ -59,6 +59,26 @@ local function readWritten(value: unknown): RecordTypes.Written?
     return nil
 end
 
+-- A map of slice keys to versions (design 30.1): a whole number from 0 up for each key. Absent
+-- gives nil and true; a value that is not such a map gives false: not a record this library wrote.
+local function readVersions(value: unknown): ({ [string]: number }?, boolean)
+    if value == nil then
+        return nil, true
+    end
+    local fields = asTable(value)
+    if fields == nil then
+        return nil, false
+    end
+    local versions: { [string]: number } = {}
+    for key, version in fields do
+        if type(key) ~= "string" or type(version) ~= "number" or version < 0 or version % 1 ~= 0 then
+            return nil, false
+        end
+        versions[key] = version
+    end
+    return versions, true
+end
+
 local function readRecord(value: unknown): (RecordTypes.Record?, RecordTypes.Problem?)
     local fields = asTable(value)
     if fields == nil then
@@ -88,13 +108,10 @@ local function readRecord(value: unknown): (RecordTypes.Record?, RecordTypes.Pro
         end
         data[key] = slice
     end
-    local migrations: { string } = {}
-    local listed: { [unknown]: unknown } = asTable(storedMeta.migrations) or {}
-    for _, name in listed do
-        if type(name) ~= "string" then
-            return nil, "Corrupt"
-        end
-        table.insert(migrations, name)
+    local versions, versionsRead = readVersions(storedMeta.versions)
+    local codecs, codecsRead = readVersions(storedMeta.codecs)
+    if not versionsRead or not codecsRead then
+        return nil, "Corrupt"
     end
     local zones: { [string]: unknown } = {}
     for name, zone in storedMeta do
@@ -110,7 +127,8 @@ local function readRecord(value: unknown): (RecordTypes.Record?, RecordTypes.Pro
             owner = owner,
             lastSession = readLastSession(storedMeta.lastSession),
             release = readRelease(storedMeta.release),
-            migrations = migrations,
+            versions = versions,
+            codecs = codecs,
             written = readWritten(storedMeta.written),
             erased = if type(erased) == "number" then erased else nil,
         },

@@ -6,7 +6,7 @@
 --
 --   not a record, erased                         nothing     NotOwned
 --   a record of the session mode                 nothing     NotOwned (isSessionRecord)
---   lists a migration this build does not know   nothing     NotOwned (a newer build wrote it)
+--   a slice above this build's lists             nothing     NotOwned (a newer build wrote it)
 --   this session's revision is there already    nothing     Saved (a late copy of an older save, E2)
 --   anything else, absent included               the record  Saved
 --
@@ -16,7 +16,6 @@ local RecordFormat = require("../record/RecordFormat")
 local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
 local isSessionRecord = require("../record/isSessionRecord")
-local migrationSlice = require("../slices/migrationSlice")
 local readRecord = require("../record/readRecord")
 
 type Seen = SessionTypes.SaveSeen
@@ -37,7 +36,7 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
     local record: RecordTypes.Record = {
         format = RecordFormat.FORMAT,
         data = {},
-        meta = { owner = { sessionId = nil, epoch = 0, renewCount = 0 }, migrations = {} },
+        meta = { owner = { sessionId = nil, epoch = 0, renewCount = 0 } },
         zones = {},
     }
     if value ~= nil then
@@ -51,12 +50,10 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
         record = read
     end
     local meta = record.meta
-    for _, listed in meta.migrations do
-        if input.isUnknownMigration(listed) then
-            -- A newer build migrated the record since this session read it: its data is never
-            -- written over with an older shape (S3). The session ends, as a lost one.
-            return nil, saw("NotOwned", nil, record.zones)
-        end
+    if input.isNewerData(meta) then
+        -- A newer build migrated the record since this session read it: its data is never
+        -- written over with an older shape (S3). The session ends, as a lost one.
+        return nil, saw("NotOwned", nil, record.zones)
     end
     local last = meta.lastSession
     local stored: number? = if last ~= nil and last.session == input.sessionId then last.revision else nil
@@ -65,25 +62,24 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
     end
     -- The stored data, with each slice this session changed replaced. Unknown slices stay (S1).
     local data = table.clone(record.data)
-    -- A slice a record migration of the load moved elsewhere leaves the key with the write that
-    -- stores where it went (S6): the load listed it as changed, like the slices it wrote.
+    -- The numbers go with the slice they describe: a slice left as stored keeps its own (S1).
+    local versions: { [string]: number } = table.clone(meta.versions or {})
+    local codecs: { [string]: number } = table.clone(meta.codecs or {})
+    -- A retired slice leaves the key with this write, its number one above its list (S6), once
+    -- it counts as changed.
     local removed: { string } = input.removed or {}
     for _, key in removed do
         if input.changed[key] then
             data[key] = nil
+            versions[key] = input.versions[key]
+            codecs[key] = input.codecs[key]
         end
     end
     for key, slice in input.slices do
         if input.changed[key] then
             data[key] = slice
-        end
-    end
-    -- A migration is listed with the slice it shaped: a slice left as stored keeps its own list.
-    local migrations = table.clone(meta.migrations)
-    for _, name in input.migrations do
-        local key = migrationSlice(name)
-        if key ~= nil and input.changed[key] and table.find(migrations, name) == nil then
-            table.insert(migrations, name)
+            versions[key] = input.versions[key]
+            codecs[key] = input.codecs[key]
         end
     end
     local written: RecordTypes.Record = {
@@ -93,7 +89,8 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
             owner = meta.owner,
             lastSession = { session = input.sessionId, revision = input.revision },
             release = nil,
-            migrations = migrations,
+            versions = versions,
+            codecs = codecs,
             written = input.written,
             erased = nil,
         },

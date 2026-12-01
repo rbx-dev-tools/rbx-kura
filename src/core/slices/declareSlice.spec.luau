@@ -1,6 +1,7 @@
 -- Declaring a slice (requirement A2), the validator inferred from its default, and the checks a
 -- new value goes through (E7).
 local CodecTypes = require("../../modules/codecs/CodecTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
@@ -13,6 +14,12 @@ local fillFromDefault = require("./fillFromDefault")
 local inferValidator = require("./inferValidator")
 local plainCodec = require("../../modules/codecs/compact/plainCodec")
 local recordCodec = require("../../modules/codecs/recordCodec")
+
+-- One step, typed where it is written: the old solver takes the shape of the first entry for a
+-- whole list written inline.
+local function step(migration: PlayerDataTypes.Migration): PlayerDataTypes.Migration
+    return migration
+end
 
 local function empty(): SliceTypes.Registry
     return { slices = {}, order = {} }
@@ -95,8 +102,116 @@ return function(spec: SpecTypes.Spec)
         local entry = registry.slices.position
         local encoded = encodeSlices(registry, { position = { x = 3, y = -4 } }, {})
         expect.equal(encoded, { position = "3;-4" })
-        local decode = entry.decode
-        expect.equal(if decode then decode(encoded.position) else nil, { x = 3, y = -4 })
+        expect.equal(#entry.codecs, 1, "one codec is version 1")
+        expect.equal(entry.codecs[1].decode(encoded.position), { x = 3, y = -4 })
+    end)
+
+    spec.test("a codec list keeps its order and saves with its last entry; anything else is refused", function(expect)
+        local function tagged(tag: string): SliceTypes.Codec
+            return {
+                encode = function(value: unknown): unknown
+                    return { tag = tag, value = value }
+                end,
+                decode = function(stored: unknown): unknown
+                    local fields: { [unknown]: unknown } = asTable(stored) or {}
+                    return fields.value
+                end,
+            }
+        end
+        local registry = empty()
+        local entry = declareSlice(registry, { key = "home", default = 1, codec = { tagged("a"), tagged("b") } })
+        expect.equal(#entry.codecs, 2)
+        expect.equal(encodeSlices(registry, { home = 4 }, {}), { home = { tag = "b", value = 4 } })
+        local noDecode: unknown = { encode = tostring }
+        local refused: { [string]: unknown } = {
+            ["an empty list"] = {},
+            ["a list with a hole"] = { [1] = tagged("a"), [3] = tagged("c") },
+            ["an entry with no decode"] = { tagged("a") :: unknown, noDecode },
+            ["a codec with no decode"] = noDecode,
+            ["a function"] = tostring,
+        }
+        for name, codec in refused do
+            local message = expect.fails(function()
+                declareSlice(empty(), { key = "home", default = 1, codec = codec })
+            end, name)
+            expect.truthy(string.find(message, "neither one codec nor a list", 1, true) ~= nil, message)
+        end
+    end)
+
+    spec.test("a step is an up or a move, and a label is unique in its slice and not reserved", function(expect)
+        local function same(value: unknown): unknown
+            return value
+        end
+        local function take(_: unknown, sources: { [string]: unknown }): unknown
+            return sources.box
+        end
+        local function count(_: { [string]: unknown }): number
+            return 0
+        end
+        local entry = declareSlice(empty(), {
+            key = "bag",
+            default = 0,
+            migrations = {
+                step({ up = same }),
+                step({ label = "renamed", up = same }),
+                step({ reads = { box = "retired" }, move = take, totals = { items = count }, loses = { items = true } }),
+            },
+        })
+        expect.equal(#entry.migrations, 3)
+        local refused: { [string]: { steps: { PlayerDataTypes.Migration }, says: string } } = {
+            ["neither up nor move"] = {
+                steps = { { up = same }, { label = "later" } },
+                says = 'slice "bag" step 2 ("later") needs an up function, or a move function',
+            },
+            ["both up and move"] = {
+                steps = { { up = same, reads = { box = "retired" }, move = take } },
+                says = "has both up and move",
+            },
+            ["reads without move"] = {
+                steps = { { up = same, reads = { box = "retired" } } },
+                says = "has reads but no move",
+            },
+            ["a move without reads"] = { steps = { { move = take } }, says = "a move with no slice in its reads" },
+            ["reads that are not labels"] = {
+                steps = { { move = take, reads = { box = "" } } },
+                says = "reads that are not",
+            },
+            ["totals on a plain step"] = {
+                steps = { step({ up = same, totals = { items = count } }) },
+                says = "declares totals but is not a move",
+            },
+            ["loses on a plain step"] = {
+                steps = { { up = same, loses = { items = true } } },
+                says = "declares loses but is not a move",
+            },
+            ["loses a total it does not declare"] = {
+                steps = {
+                    step({
+                        move = take,
+                        reads = { box = "retired" },
+                        totals = { items = count },
+                        loses = { coins = true },
+                    }),
+                },
+                says = 'loses "coins", which is not one of its totals',
+            },
+            ["a way back on a move"] = {
+                steps = { { move = take, reads = { box = "retired" }, down = same } },
+                says = "is a move and cannot declare a way back",
+            },
+            ["a label twice"] = {
+                steps = { { label = "once", up = same }, { label = "once", up = same } },
+                says = 'uses the label "once", which an earlier step uses',
+            },
+            ["the reserved label"] = { steps = { { label = "retired", up = same } }, says = 'the label "retired"' },
+            ["an empty label"] = { steps = { { label = "", up = same } }, says = "a label that is not a string" },
+        }
+        for name, case in refused do
+            local message = expect.fails(function()
+                declareSlice(empty(), { key = "bag", default = 0, migrations = case.steps })
+            end, name)
+            expect.truthy(string.find(message, case.says, 1, true) ~= nil, message)
+        end
     end)
 
     spec.test("a live value holds no buffer; a codec stores bytes as one unless the slice refuses", function(expect)

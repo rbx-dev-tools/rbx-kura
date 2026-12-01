@@ -350,7 +350,7 @@ local name = PlayerData.buildName(
     true
 )
 local record = game:GetService("DataStoreService"):GetDataStore(name.store):GetAsync(name.key)
--- { format = 1, data = { coins = ..., ... }, meta = { owner = ..., ... } }, or nil
+-- { format = 2, data = { coins = ..., ... }, meta = { owner = ..., ... } }, or nil
 print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))
 ```
 

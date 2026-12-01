@@ -57,10 +57,12 @@ export type Session = {
     data: { [string]: unknown },
     -- Each slice this session changed, by key, with the last revision sent when it changed: the
     -- `unlocked` mode writes these and no other (C3), until a save sent after the change is
-    -- confirmed. Migrations the load ran count as changes before the first save.
+    -- confirmed. A slice whose migration steps the load ran counts as a change before the first save.
     changed: { [string]: number },
-    -- Migrations the load ran, which the saves list in the record.
-    migrations: { string },
+    -- The migration version and the codec version of each declared slice, as the load prepared
+    -- them (design 30.3): what the saves write with each slice.
+    versions: { [string]: number },
+    codecs: { [string]: number },
     -- The stored form of each slice that has a codec, as the last confirmed write sent it, with
     -- the live value it came from (E10): a renewal with nothing changed writes these again.
     forms: { [string]: SliceTypes.StoredForm },
@@ -275,11 +277,14 @@ export type SaveInput = {
     -- `unlocked` mode writes. The session mode writes every declared slice.
     slices: { [string]: unknown },
     changed: { [string]: boolean },
-    -- Migrations the load ran, to list in the record.
-    migrations: { string },
-    -- Whether a migration a stored record lists is unknown to this build: a newer build wrote it.
-    -- The unlocked mode, which has no owner to keep an older build out, writes nothing then (S3).
-    isUnknownMigration: (listed: string) -> boolean,
+    -- The migration version and the codec version of each declared slice, written with each slice
+    -- the save writes (design 30.1).
+    versions: { [string]: number },
+    codecs: { [string]: number },
+    -- Whether a stored record holds a slice this build declares at a version above its lists: a
+    -- newer build wrote it. The unlocked mode, which has no owner to keep an older build out,
+    -- writes nothing then (S3).
+    isNewerData: (meta: RecordTypes.Meta) -> boolean,
     -- Keys to remove from the key: slices a record migration of the load moved elsewhere (S6).
     removed: { string }?,
     -- Whether this save releases the record: saving and releasing are one write (P4).

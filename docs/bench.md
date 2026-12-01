@@ -460,7 +460,9 @@ the library's, not the bench's:
   workers), and `ordinaryActionSpam` 3 has no violation. The 40-seed sweep was not run again.
 - **T6, T2 and I1 on `sliceRenamedDuringRollout` 3 and 17**: the transaction prepared on the old
   build names the slice `game`, the migration `renameGame` of the new build moves the data to
-  `progress`, and no load can apply its steps any more.
+  `progress`, and no load can apply its steps any more. Fixed by the moves of version 9 (design 30.13): a
+  reservation under the old name holds on the slice that received it, so the committed steps
+  apply there; seeds 3 and 17 replay with no violation (2026-12-01).
 
 `playerdata-unlocked` (1346 s): no breach of a stated requirement; T1 now counts outside the
 mode, where the last write of the slice wins.
@@ -652,7 +654,7 @@ capabilities without which it is not run.
 | `failingMigration` | S2, S5 |  | A new build runs two migrations, and the second throws half way; two players meet it, are sent away, and go back to a server of the old build. Another build has a step that leaves the refunds as text and says it succeeded; two more players meet it. On the core, each step of the game's migrations has the game's validation as its validator, so the load is refused at that step. |
 | `rollbackAfterPartialMigration` | S3 |  | A build with a migration reaches one server, one player in ten loads there, and the deployment is rolled back: that server shuts down and everyone is on the old build again. |
 | `placesPublishedApart` | S3 |  | Two places of the universe run at once, one published with a migration and one without; players teleport between them. |
-| `sliceRenamedDuringRollout` | S6, S3 |  | Two builds are live during a rollout, and the new one renames the slice of the game's data with a record migration (the core) or marks the profile (a library with no slices). Players play, give and move between the builds; the old build meets records the new one moved and must refuse them. A record that holds the game's data under both names counts as corrupt, so a rename that copies instead of moving is a violation. |
+| `sliceRenamedDuringRollout` | S6, S3 |  | Two builds are live during a rollout, and the new one renames the slice of the game's data or marks the profile (a library with no slices). The core moves it, from the retired slice `game` to `progress`, counted by its coins and items (design 30.13). Players play, give and move between the builds; the old build meets records the new one moved and must refuse them. A record that holds the game's data under both names counts as corrupt, so a rename that copies instead of moving is a violation. |
 | `erasureWhileConnected` | X5 | erasure | A player's record is erased while the player is connected; the server keeps saving, the player leaves, and the same person comes back later as a new player. |
 | `scopedIdPlayer` | N1, N2 |  | A player with a ten digit id and one with a thirteen digit id, as a scoped id may be, hop between three servers: each key reads back as its player, and nothing is lost. |
 | `isolatedTester` | N4 | naming | A player is made an isolated tester by configuration, plays, and is put back: the tester starts from a fresh profile and the production profile is not touched meanwhile. |

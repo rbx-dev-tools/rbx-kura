@@ -23,19 +23,25 @@ local function input(
         request = quiet ~= true,
         written = WRITTEN,
         prepare = function(_: RecordTypes.Record): SliceTypes.Prepared
-            return { ok = refuse == nil, reason = refuse, data = { coins = { balance = 1 } }, migrations = {} }
+            return {
+                ok = refuse == nil,
+                reason = refuse,
+                data = { coins = { balance = 1 } },
+                versions = {},
+                codecs = {},
+                migrated = {},
+            }
         end,
     }
 end
 
 local function stored(sessionId: string?, release: RecordTypes.ReleaseRequest?): { [string]: unknown }
     return writeRecord({
-        format = 1,
+        format = 2,
         data = { coins = { balance = 12 } },
         meta = {
             owner = { sessionId = sessionId, epoch = 3, renewCount = 7 },
             release = release,
-            migrations = {},
             written = WRITTEN,
         },
         zones = {},

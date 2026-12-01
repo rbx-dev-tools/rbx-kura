@@ -21,6 +21,7 @@ local buildName = require("../naming/buildName")
 local callerSite = require("../../libraries/callerSite")
 local checkManifest = require("../naming/checkManifest")
 local checkNames = require("../control/checkNames")
+local checkSliceKind = require("./checkSliceKind")
 local closeSessions = require("../session/closeSessions")
 local createBudget = require("../budget/createBudget")
 local createHost = require("./createHost")
@@ -30,7 +31,7 @@ local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
 local createStoragePort = require("../services/createStoragePort")
 local createViews = require("../view/createViews")
-local declareRecordMigration = require("../slices/declareRecordMigration")
+local declareRetired = require("../slices/declareRetired")
 local declareSlice = require("../slices/declareSlice")
 local forcedSaveRefused = require("../session/forcedSaveRefused")
 local loadRefusal = require("../records/loadRefusal")
@@ -45,6 +46,7 @@ local resolveContext = require("../naming/resolveContext")
 local resolveKinds = require("../records/resolveKinds")
 local resolveOptions = require("../control/resolveOptions")
 local restartSessions = require("../session/restartSessions")
+local schemaOf = require("../slices/schemaOf")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
 
@@ -164,19 +166,7 @@ local function createPlayerData(
             error(`{label} declares totals or uniques in its definition: declare them on its handle (A16)`, 0)
         end
         checkNames("slice", definition, label)
-        local kind = definition.kind
-        local kinds = context.kinds
-        local declaredKind = kind == nil
-            or kind == "player"
-            or kind == "world"
-            or (kind == "slot" and kinds ~= nil and kinds.slot ~= nil)
-            or (kind == "member" and kinds ~= nil and kinds.member ~= nil)
-        if not declaredKind then
-            error(
-                `{label} is declared for the kind "{tostring(kind)}", which the instance does not declare in kinds (N7)`,
-                0
-            )
-        end
+        checkSliceKind(context.kinds, definition.kind, label)
         for _, plugin in context.plugins do
             if table.find(plugin.zones, definition.key) ~= nil then
                 error(
@@ -209,10 +199,6 @@ local function createPlayerData(
             ).writes
         end
         return createSliceHandle(context, entry, definition.default, writesOf)
-    end
-
-    local function recordMigration(definition: PlayerDataTypes.RecordMigration)
-        declareRecordMigration(context.slices, definition)
     end
 
     local function read<T>(id: Id, handle: Slice<T>): T?
@@ -304,7 +290,13 @@ local function createPlayerData(
 
     return {
         slice = slice,
-        recordMigration = recordMigration,
+        retiredSlice = function(definition: PlayerDataTypes.RetiredSliceDefinition)
+            checkSliceKind(context.kinds, definition.kind, `the retired slice "{tostring(definition.key)}"`)
+            declareRetired(context.slices, definition, callerSite())
+        end,
+        schema = function(): PlayerDataTypes.Schema
+            return schemaOf(context.slices)
+        end,
         read = read,
         apply = apply,
         step = step,
