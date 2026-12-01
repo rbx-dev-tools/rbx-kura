@@ -8,6 +8,10 @@ local TransactionTypes = require("../modules/transactions/TransactionTypes")
 
 export type FailWhen = "before" | "after"
 
+-- What `interceptCalls` tells a test of one data store call: "before" it reaches the store, or
+-- "after" it answered, with the name of the call ("UpdateAsync", "GetAsync") and its key.
+export type CallStep = (when: FailWhen, op: string, key: string) -> ()
+
 -- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`).
 export type ModuleName = "receipts" | "inbox" | "drops"
 
@@ -38,6 +42,8 @@ export type MemoryWorld = {
     setOutage: (down: boolean) -> (),
     -- Runs the BindToClose callbacks of one server.
     close: (jobId: string) -> (),
+    -- `ServerRestartScheduled` on one server: a restart no earlier than `seconds` from now (E8).
+    announceRestart: (jobId: string, seconds: number) -> (),
     -- What the servers reported, in order.
     warnings: { string },
     failures: { string },

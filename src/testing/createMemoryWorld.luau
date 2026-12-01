@@ -29,6 +29,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     local stopped: { [string]: boolean } = {}
     local frozen: { [string]: boolean } = {}
     local closers: { [string]: { () -> () } } = {}
+    local restartListeners: { [string]: { (restartAt: number) -> () } } = {}
     local outage = false
     local warnings: { string }, failures: { string } = {}, {}
     local logs: { ServiceTypes.LogEvent } = {}
@@ -118,6 +119,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
 
     local function server(jobId: string): ServiceTypes.Services
         closers[jobId] = {}
+        restartListeners[jobId] = {}
         return {
             dataStores = {
                 get = dataStore,
@@ -175,6 +177,9 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                 testWorld = true,
                 bindToClose = function(callback: () -> ())
                     table.insert(closers[jobId], callback)
+                end,
+                restartScheduled = function(announced: (restartAt: number) -> ())
+                    table.insert(restartListeners[jobId], announced)
                 end,
             },
             -- No jitter in a test: every draw is the middle of the range.
@@ -257,6 +262,14 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
             local callbacks: { () -> () } = closers[jobId] or {}
             for _, callback in callbacks do
                 start(callback)
+            end
+        end,
+        announceRestart = function(jobId: string, seconds: number)
+            local listeners: { (restartAt: number) -> () } = restartListeners[jobId] or {}
+            for _, announced in listeners do
+                start(function()
+                    announced(EPOCH_SECONDS + now + seconds)
+                end)
             end
         end,
         warnings = warnings,
