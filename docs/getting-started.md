@@ -282,10 +282,16 @@ coins.changed(function(userId, new, old, operation)
     CoinsChannel.send(userId, new.balance)
 end)
 
--- Grey out the shop while value may not leave the record (an outage, a handover).
-shopButton.Active = playerData.canMoveValue(userId)
-playerData.signals.canMoveValueChanged.connect(function(id, open) end)
+-- Tell the client when value may not move (an outage, a handover), so it can grey out its shop.
+-- The library runs on the server only: the client learns it through the game's own channel.
+playerData.signals.canMoveValueChanged.connect(function(userId, canMove)
+    ShopChannel.send(userId, canMove)
+end)
+-- At any moment: playerData.canMoveValue(userId). The server refuses the operation anyway
+-- (reason "NotConfirmed"), so greying out the button only spares the player a refusal.
 ```
+
+Unchanged parts of a value keep their identity: in `changed`, `old.items[id] == new.items[id]` means that item did not change, so a big inventory replicates as a patch with a comparison by reference.
 
 The other signals (`loaded`, `saved`, `saveResolved`, `sessionLost`, `released`, `applied`) are on `playerData.signals`.
 
