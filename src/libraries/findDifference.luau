@@ -38,6 +38,10 @@ local function walk(
     end
     local left, right = asTable(a), asTable(b)
     if left == nil or right == nil then
+        -- `==` for what is not a table: two equal datatypes (Vector3 values) are two objects.
+        if left == nil and right == nil and a == b then
+            return nil, nil, nil
+        end
         return (if path == "" then "(root)" else path), a, b
     end
     local pairsOpen = open[left]

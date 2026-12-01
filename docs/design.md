@@ -222,7 +222,7 @@ src/
     audit/                          AuditTypes, AuditFormat, createAudit, buildEvent,
                                     createAnalyticsSink, mapEconomyEvents
     switches/                       SwitchTypes, SwitchFormat, createSwitches, readSwitches
-    codecs/                         CodecTypes, codecs, one builder per Roblox datatype, bytesCodec, recordCodec,
+    codecs/                         CodecTypes, codecs, bytesCodec, recordCodec, withPath, arrayLength,
                                     arrayCodec, mapCodec; compact/: compactCodec, plainCodec,
                                     packValue, unpackValue (docs/values.md)
     leaderboards/                   createLeaderboards (derived data, after version 1 of the core)
@@ -3712,10 +3712,11 @@ imported twice, none imported over data, no purchase id granted again.
 ## 30. Codec and migration lists
 
 Version 9 of the requirements (S2 to S6, S8, S9), decided by the owner on 2026-12-01: the owner
-reviewed this proposal on 2026-12-01 and accepted it with the answers of 30.11. **Parts 1 and 2 of 30.10
-are built** (the record meta, the lists and the load, 30.12; moves, their order, the seal and
-retired slices, 30.13); part 3 is not. Once built, it replaces the codec and migration bullets of section 10, section 24.2 (record migrations) and the
-codecs of Roblox datatypes in `modules/codecs`. What the owner decided, in short:
+reviewed this proposal on 2026-12-01 and accepted it with the answers of 30.11. **The three parts of
+30.10 are built** (the record meta, the lists and the load, 30.12; moves, their order, the seal and
+retired slices, 30.13; the testing API and the recipe page, 30.14). It replaces the codec and
+migration bullets of section 10, section 24.2 (record migrations) and the codecs of Roblox
+datatypes in `modules/codecs`. What the owner decided, in short:
 
 1. The library ships no codec of a Roblox datatype. The ten (`vector2`, `vector3`, `cframe`,
    `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange`, `brickColor`) leave the public
@@ -4514,3 +4515,14 @@ Points section 30 left open, each settled by the smallest choice consistent with
   `checkGameCode` already plays the visit, and `prepareLoad` is what a load of a new record runs.
 - **`write` creates the folders it needs**, which the game's function does (the guide's example
   calls `fs.writeDir` on the parent): `SnapshotFiles` stays the three functions of 30.8.
+- **The recipe page** is `docs/guides/roblox-codecs.md`, built from three fixtures of
+  `bench/examples/docs/codecs`: `robloxCodecs`, the ten builders and their helpers in one module a
+  game copies (one file to copy, rather than fifteen), `homeCodecs`, a codec list that uses it, and
+  `outsideSerializer`, the adapter of a serializer. Their specs keep the round trips and refusals of
+  the removed specs, and run the snapshot test and `checkMigrations` on the codec list. The specs of
+  `record`, `array`, `map` and the codecs entry take their datatype codecs from that fixture. The
+  helpers only those builders used (`checkDatatype`, `readField`, `readNumbers`, `storedNumbers`,
+  `readComponents`) and `CodecFormat` (its constants were the CFrame's) leave with them.
+- **`findDifference` compares with `==` what is not a table**, as its header said: two equal
+  datatypes are two objects, and a round trip of a slice that holds a Vector3 compared them with
+  `rawequal`. The double run and the replay of A11 benefit too.

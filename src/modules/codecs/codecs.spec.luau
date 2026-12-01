@@ -1,9 +1,11 @@
--- The codecs table as a game uses it: a record holding every datatype, arrays and maps of them,
--- and a nested record, goes to a storable form and back equal.
+-- The codecs table as a game uses it: a record holding every Roblox datatype through the codecs of
+-- the recipe page (docs/guides/roblox-codecs.md), arrays and maps of them, and a nested record,
+-- goes to a storable form and back equal.
 local CodecTypes = require("./CodecTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local codecs = require("./codecs")
 local isStorable = require("../../libraries/isStorable")
+local robloxCodecs = require("../../../bench/examples/docs/codecs/robloxCodecs")
 
 -- The typings Lune ships for `@lune/roblox` declare none of its datatypes, so the module is read
 -- as `any`; the codecs under test then infer their value type as `any` too.
@@ -50,19 +52,19 @@ end
 return function(spec: SpecTypes.Spec)
     local r = roblox
     -- No annotation: each codec is typed by its shape, a list of rooms as a list of them.
-    local roomCodec = codecs.record(DEFAULT_ROOM, { door = codecs.cframe(r.CFrame.new) })
+    local roomCodec = codecs.record(DEFAULT_ROOM, { door = robloxCodecs.cframe(r.CFrame.new) })
     local roomsCodec: CodecTypes.Codec<{ Room }> = codecs.array(roomCodec)
     local plotCodec = codecs.record(DEFAULT_PLOT, {
-        origin = codecs.cframe(r.CFrame.new),
-        size = codecs.vector2(r.Vector2.new),
-        lamps = codecs.array(codecs.vector3(r.Vector3.new)),
-        paints = codecs.map(codecs.color3(r.Color3.new)),
-        floor = codecs.enum(r.Enum.Material:GetEnumItems()),
-        built = codecs.dateTime(fromUnixTimestampMillis),
-        glow = codecs.numberRange(r.NumberRange.new),
-        brick = codecs.brickColor(r.BrickColor.new),
-        panel = codecs.udim2(r.UDim2.new),
-        margin = codecs.udim(r.UDim.new),
+        origin = robloxCodecs.cframe(r.CFrame.new),
+        size = robloxCodecs.vector2(r.Vector2.new),
+        lamps = codecs.array(robloxCodecs.vector3(r.Vector3.new)),
+        paints = codecs.map(robloxCodecs.color3(r.Color3.new)),
+        floor = robloxCodecs.enum(r.Enum.Material:GetEnumItems()),
+        built = robloxCodecs.dateTime(fromUnixTimestampMillis),
+        glow = robloxCodecs.numberRange(r.NumberRange.new),
+        brick = robloxCodecs.brickColor(r.BrickColor.new),
+        panel = robloxCodecs.udim2(r.UDim2.new),
+        margin = robloxCodecs.udim(r.UDim.new),
         rooms = roomsCodec,
     })
 

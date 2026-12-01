@@ -19,6 +19,12 @@ return function(spec: SpecTypes.Spec)
         expect.equal(findDifference({ a = {} }, { a = 3 }), "a")
     end)
 
+    spec.test("two equal datatypes are equal, though two objects", function(expect)
+        local Vector3 = (require("@lune/roblox") :: any).Vector3 -- its typings declare no datatype
+        expect.equal(findDifference({ spawn = Vector3.new(1, 2, 3) }, { spawn = Vector3.new(1, 2, 3) }), nil)
+        expect.equal(findDifference({ spawn = Vector3.new(1, 2, 3) }, { spawn = Vector3.new(1, 2, 4) }), "spawn")
+    end)
+
     spec.test("the two values found at the path come after it", function(expect)
         local path, here, there = findDifference({ spawn = { 1, 5 } }, { spawn = { 1, 5.5 } })
         expect.equal(path, "spawn[2]")

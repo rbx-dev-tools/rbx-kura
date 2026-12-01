@@ -57,7 +57,7 @@ play solo.
 | Typed API | `data` typed with no annotation and completion on every value, under both Luau solvers | `lune run completion` (luau-lsp as a language server) |
 | Receipts | developer products: a purchase never lost, never granted twice; a grant that yields or raises is refused | specs and seeded stories on the core |
 | Gifts (the inbox) | value from one record to another, delivered exactly once | specs and scenarios on the core ([`docs/transfers.md`](docs/transfers.md)) |
-| Values and codecs | values frozen by default, buffers, codecs of Roblox datatypes, an opt-in compact codec | [`docs/values.md`](docs/values.md) |
+| Values and codecs | values frozen by default, buffers, the codec combinators, an opt-in compact codec; codecs of Roblox types as a [recipe page](docs/guides/roblox-codecs.md) | [`docs/values.md`](docs/values.md) |
 | Testing entry | the memory world with failure injection and `checkDeclarations`, for a game's own Lune specs | the example game's spec runs on it |
 | User documentation | every option and reason, each module, recipes, troubleshooting | each code block is a fixture the specs run or `lune run analyze` checks ([`bench/examples/docs`](bench/examples/docs)) |
 
