@@ -11,23 +11,8 @@ local countTables = require("./countTables")
 local declareSlice = require("../../src/core/slices/declareSlice")
 local deepCopy = require("../../src/libraries/deepCopy")
 local deepFreeze = require("../../src/libraries/deepFreeze")
+local levelUp = require("./levelUp")
 local timePerCall = require("./timePerCall")
-
--- The edit: a new root, a new item list and a new item, the rest shared.
-local function levelUp(old: { [unknown]: unknown }, at: number): { [unknown]: unknown }
-    local new = table.clone(old)
-    local items = asTable(old.items)
-    if items ~= nil and #items > 0 then
-        local list = table.clone(items)
-        local index = at % #list + 1
-        local item: { [unknown]: unknown } = table.clone(asTable(list[index]) or {})
-        item.level = (tonumber(item.level) or 0) + 1
-        list[index] = item
-        new.items = list
-    end
-    new.xp = (tonumber(old.xp) or 0) + 1
-    return new
-end
 
 local function measureFreeze(profiles: { ValuesTypes.Profile }, rounds: number): { ValuesTypes.FreezeRow }
     local rows: { ValuesTypes.FreezeRow } = {}

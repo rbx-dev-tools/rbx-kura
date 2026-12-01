@@ -21,6 +21,18 @@ export type SizeRow = {
 -- edit itself (the clones the game makes).
 export type FreezeRow = { name: string, tables: number, load: number, update: number, check: number, edit: number }
 
+-- One configuration of the development checks and writing mode (docs/values.md, section 6), and
+-- what an operation of the realistic inventory costs under it: microseconds per `apply`, and per
+-- operation of the save that replays them.
+export type DevCheckRow = { name: string, apply: number, save: number }
+
+-- The check of one edit of a profile (design 19.4), in microseconds: the whole value walked and
+-- measured by the encoder, as before, and only the tables new since the last value.
+export type CheckRow = { name: string, bytes: number, full: number, incremental: number }
+
+-- What one way of calling a function of the game costs, in microseconds per call (design 20.3).
+export type CallRow = { name: string, micros: number }
+
 -- Whole sessions of a simulated server with freezing off and on: seconds of CPU for the same work.
 export type SessionRow = { name: string, updates: number, off: number, on: number }
 
