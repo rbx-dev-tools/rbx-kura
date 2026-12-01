@@ -2111,8 +2111,8 @@ the requirements; the others make T2 and T3 exact.
     on the standard platform, which knows no Roblox global, and the library must load in Lune.
     Its spec runs it on a fake engine. It has not run in Roblox.
 41. **Not built yet**: the manifest check at start (N5; its transform exists), `createBreaker`
-    and the quarantine copy (I4), `createTokenBucket` (E6), the Studio warning above a few writes
-    per second (A5), the age credit of 7.5 (off by design).
+    and the quarantine copy (I4), `createTokenBucket` (E6), the age credit of 7.5 (off by design). The Studio warning above a few
+    writes per second (A5) is built: `warnFastWrites`, `ControlFormat.FAST_WRITES`.
 
 **Changes made while giving the core its plug-in interface** (11.1), with the modules moved onto
 it. None changes a guarantee of the requirements.
@@ -2449,20 +2449,27 @@ default in production and forced in Studio and tests (C4).
 ### 20.3 Yield detection
 
 `callGame(detect, fn, ...)` runs a function of the game in a coroutine made for the call, through
-`safeCall` (section 21); `runGame` is the same for a function that returns nothing. If the
-coroutine is not dead after the resume, the function yielded: the answer is a `Failure` of kind
-`Yielded` whose traceback is the suspended thread's stack, the thread is left to whoever resumes it
-and its later result is ignored. `Failure.kind` is `Raised` or `Yielded`, both reasons, so a caller
-refuses with the kind as it is. With `detectYields` off it is `safeCall` alone.
+`safeCall` (section 21), and answers like `pcall` with the failure first: nil and every value the
+function returned, or the `Failure`. Both are typed `<T..., A...>`, so a function that returns
+several values, or none, needs no closure around it. If the coroutine is not dead after the
+resume, the function yielded: the answer is a `Failure` of kind `Yielded` whose traceback is the
+suspended thread's stack, and the thread is closed with `coroutine.close`, as the owner's `noYield`
+does, so the rest of the function never runs whoever resumes the thread later (Lune does nothing
+when it resumes a closed thread; the engine is the measurement `closedThreadResumed`).
+`Failure.kind` is `Raised` or `Yielded`, both reasons, so a caller refuses with the kind as it is,
+and `failureVerb` names it in a report. With `detectYields` off it is `safeCall` alone. Games get
+the same check as `noYield(fn, ...)`, which raises, and `checkGameCode` in the testing entry.
 
 One coroutine covers each step: `runStep` (an operation's `run`, totals, uniques, the slice's
 validator and codec through `checkSlice`, and `once`) and `runEdit` (an edit, its check and its
 totals) run inside one `callGame`, so a yield anywhere in them refuses the step with nothing kept.
 At a load, each codec, migration and validator runs through it and a yield refuses the load with
 `Yielded`; at a save, the codecs of `encodeSlices` do, and a yield fails that save. A `beforeSave`
-collector that yields leaves its slice as it was; a listener of `changed`, an `allow` hook (the
-game's and a plug-in's) and a listener of `applied` that yields are reported and refuse nothing.
-The other signals keep their own thread per listener, as before: a listener of `loaded` may wait.
+collector that yields leaves its slice as it was; a listener of `changed` or of any signal of the
+instance, an `allow` hook (the game's and a plug-in's), a binder of `observe` and a plug-in's
+`afterSave` that yields are reported and refuse nothing. The grant of a receipt runs through
+`host.within`, which always checks: a grant that yields is stopped, and one that changed the data
+before it failed keeps its purchase id with that change, so a replay never grants it twice.
 It needs no engine event, which matters because `PostSimulation` does not fire in a Luau Execution
 task, and it never yields itself.
 
