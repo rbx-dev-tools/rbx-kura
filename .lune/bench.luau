@@ -2,9 +2,9 @@
 --
 --   lune run bench -- list
 --   lune run bench -- replay <scenario> <seed> [--adapter <name>]
---   lune run bench -- sweep [--quick] [--seeds <count>] [--jobs <count>] [--adapter <name>]
---                           [--scenario <name>] [--cache off] [--lune <program>]
---                           [--run-seconds <seconds>] [--run-mb <megabytes>]
+--   lune run bench -- sweep [--quick] [--expected] [--seeds <count>] [--jobs <count>]
+--                           [--adapter <name>] [--scenario <name>] [--cache off]
+--                           [--lune <program>] [--run-seconds <seconds>] [--run-mb <megabytes>]
 --   lune run bench -- fingerprint [--seeds <count>] [--adapter <name>] [--scenario <name>]
 --
 -- `replay` runs one scenario for one seed, prints the violations and the measures, and writes the
@@ -15,11 +15,15 @@
 -- them in this process), started with `--lune` (else `$LUNE`, else the binary rokit installed,
 -- else `lune` on the path), and capped to what the free memory holds at `--run-mb` each; the
 -- report is the same byte for byte. Each run may take `--run-seconds` of real time and `--run-mb`
--- of heap before it is abandoned. The adapters are `profilestore` (the default),
--- `profilestore-60`, `naive`, `naive-transact` and `naive-modules`. `--cache off` runs without
--- the read cache of the servers, to tell what the cache changes; its files are named `-nocache`.
+-- of heap before it is abandoned. The adapters are those of `adapterFactories`: `profilestore`
+-- (the default), `profilestore-60`, `naive`, `naive-transact`, `naive-modules`, and the core,
+-- `playerdata`, `playerdata-unlocked` and `playerdata-unfrozen`. `--cache off` runs without the
+-- read cache of the servers, to tell what the cache changes; its files are named `-nocache`.
 -- Exits with 1 on a breach, 3 when a run failed (it is listed, and left out of the summaries) or
--- when the bench itself raised an error, and 2 when the command is refused.
+-- when the bench itself raised an error, and 2 when the command is refused. With `--expected`, a
+-- breach that `bench/sweep/ExpectedBreachFormat.luau` lists for the adapter (the baselines only)
+-- is reported and exits with 0: only a breach outside that list exits with 1, which is what CI
+-- fails on.
 -- `fingerprint` prints, for each run, the digests of its history and of its report
 -- (`bench/sweep/fingerprintRun`), to tell that a change kept every run as it was. `worker` is
 -- what a sweep starts: `bench/sweep/runWorker`.
@@ -47,10 +51,11 @@ local scenarioNamed = require("../bench/scenarios/scenarioNamed")
 local scenarios = require("../bench/scenarios/scenarios")
 local sortedKeys = require("../bench/game/sortedKeys")
 local stdio = require("@lune/stdio")
+local unexpectedBreaches = require("../bench/sweep/unexpectedBreaches")
 
 local OUT = "bench-out"
 -- The options that take no value.
-local FLAGS: { [string]: boolean } = { ["--quick"] = true }
+local FLAGS: { [string]: boolean } = { ["--quick"] = true, ["--expected"] = true }
 
 local positional: { string } = {}
 local options: { [string]: string } = {}
@@ -201,6 +206,17 @@ local function main()
         local tier = if quick then " of the quick tier" else ""
         local text =
             `Adapter: {adapter.name}. Seeds 1 to {seeds} of each scenario{tier}.{cache}\n\n{formatSweep(summaries)}`
+        if options.expected ~= nil then
+            -- Only a breach the list of the baselines does not hold fails the sweep.
+            local unexpected = unexpectedBreaches(adapterName, summaries)
+            breached = #unexpected > 0
+            local lines = { `\n{#unexpected} breaches outside bench/sweep/ExpectedBreachFormat.luau:\n` }
+            for _, breach in unexpected do
+                local seedList = table.concat(breach.seeds, " ")
+                table.insert(lines, `- {breach.scenario}, {breach.requirement}, seeds {seedList}`)
+            end
+            text ..= table.concat(lines, "\n") .. "\n"
+        end
         if #failures > 0 then
             local lines = { `\n{#failures} runs failed and are in no summary above:\n` }
             for _, failure in failures do
