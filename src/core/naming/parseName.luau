@@ -37,12 +37,17 @@ local function textAfter(part: string, prefix: string): string?
     return if string.match(text, NamingFormat.PART_PATTERN) ~= nil then text else nil
 end
 
-local function parseKey(key: string): (boolean, NamingTypes.Subject?, string?)
+local function parseKey(key: string, environment: NamingTypes.Environment): (boolean, NamingTypes.Subject?, string?)
     if key == "" then
         return true, nil, nil
     end
     local parts = string.split(key, NamingFormat.SEPARATOR)
     local userId = countAfter(parts[1], NamingFormat.PLAYER_PREFIX)
+    if userId == nil and environment == "studio" then
+        -- A Studio test player, u-1 (buildName).
+        local count = countAfter(parts[1], NamingFormat.PLAYER_PREFIX .. "-")
+        userId = if count ~= nil and count > 0 then -count else nil
+    end
     if userId ~= nil and #parts <= 2 then
         local tester: string? = nil
         if #parts == 2 then
@@ -95,7 +100,7 @@ local function parseName(name: NamingTypes.Name): (NamingTypes.Context?, string?
     if parts[index] ~= nil then
         return nil, nil, nil
     end
-    local ok, subject, tester = parseKey(name.key)
+    local ok, subject, tester = parseKey(name.key, environment)
     if not ok then
         return nil, nil, nil
     end

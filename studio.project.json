@@ -1,0 +1,39 @@
+{
+  "name": "studio",
+  "globIgnorePaths": ["**/*.spec.luau"],
+  "tree": {
+    "$className": "DataModel",
+    "HttpService": {
+      "$properties": {
+        "HttpEnabled": true
+      }
+    },
+    "ServerStorage": {
+      "bench": {
+        "$className": "Folder",
+        "libraries": {
+          "$path": "bench/libraries"
+        },
+        "studio": {
+          "$path": "bench/studio"
+        }
+      },
+      "src": {
+        "$path": "src"
+      }
+    },
+    "ServerScriptService": {
+      "StudioTests": {
+        "$path": "bench/studio/place/main.server.luau"
+      }
+    },
+    "ReplicatedStorage": {
+      "StudioClient": {
+        "$className": "Folder",
+        "scanClientView": {
+          "$path": "bench/studio/client/scanClientView.luau"
+        }
+      }
+    }
+  }
+}

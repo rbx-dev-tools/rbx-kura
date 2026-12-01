@@ -86,6 +86,23 @@ return function(spec: SpecTypes.Spec)
         expect.equal(resolveContext({ game = "mygame", dataVersion = 1 }, false).environment, "production")
     end)
 
+    spec.test("a Studio test player has a negative user id, in the studio environment only", function(expect)
+        local studio: NamingTypes.Context = { game = "mygame", environment = "studio", dataVersion = 1 }
+        local player: NamingTypes.Subject = { kind = "player", userId = -2 }
+        local name = buildName(studio, "player", player, true)
+        expect.equal(name, { store = "mygame.player.studio.v1", key = "u-2" })
+        local context, _, subject = parseName(name)
+        expect.equal(context, studio)
+        expect.equal(subject, player)
+        local test: NamingTypes.Context = { game = "mygame", environment = "test", dataVersion = 1 }
+        expect.fails(function()
+            buildName(test, "player", player, false)
+        end, "a negative id outside Studio")
+        expect.equal((parseName({ store = "mygame.player.test.v1", key = "u-2" })), nil)
+        expect.equal((parseName({ store = "mygame.player.studio.v1", key = "u-0" })), nil)
+        expect.equal((parseName({ store = "mygame.player.studio.v1", key = "u-02" })), nil)
+    end)
+
     spec.test("a name that could not have been built is refused both ways", function(expect)
         local context: NamingTypes.Context = { game = "my.game", environment = "test", dataVersion = 1 }
         expect.fails(function()
