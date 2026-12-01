@@ -134,3 +134,4 @@ nav:
       - Transfers, proof: transfers.md
       - Immutability, a study: immutability.md
       - Values, buffers and codecs: values.md
+      - Studio tests: studio.md
