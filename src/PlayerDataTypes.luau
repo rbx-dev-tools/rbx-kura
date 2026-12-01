@@ -3,6 +3,7 @@
 local ControlTypes = require("./core/control/ControlTypes")
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
+local ResultTypes = require("./ResultTypes")
 local ServiceTypes = require("./core/services/ServiceTypes")
 
 -- A user id, or the id of another kind of record (a world key).
@@ -10,108 +11,16 @@ export type Id = number | string
 export type Cleanup = LibraryTypes.Cleanup
 export type Signal<T...> = LibraryTypes.Signal<T...>
 
--- Every reason a call of the core or of a module can fail with (requirement A13): one closed
--- union, so a game that matches on `result.reason` ends with `exhaustiveMatch(result.reason)` and
--- both solvers report a missing case. A reason is added here, never as a plain string elsewhere.
-export type Reason =
-    -- The core, on a call about a record.
-    "NotLoaded" -- no session of this server holds the record
-    | "Releasing" -- the record is being released
-    | "Closing" -- the server is shutting down
-    | "Refused" -- the edit or the operation returned nil; `detail` is its result
-    | "Frozen" -- value may not leave: the lease is not confirmed (A9)
-    | "Busy" -- a transaction reserves the slice
-    | "Closed" -- a switch or a plug-in closes the exits or the channel
-    | "Limited" -- a rate limit (E6)
-    | "Invalid" -- the value is not one the slice or the store accepts
-    | "TooLarge" -- the value passes its size limit (E7)
-    | "Duplicate" -- the `once` id was applied already
-    | "SeveralRecords" -- the steps of `applyAll` name more than one record
-    | "Raised" -- game code raised; `detail` is the `Failure` with its traceback
-    | "Yielded" -- game code yielded where it must not (A12)
-    | "UnknownOperation" -- a name this build does not declare (a module's `host.apply`)
-    | "PluginFailed" -- the `changeBlocked` of a plug-in raised: the change is refused
-    | "NotReserved" -- decided steps on a slice their plug-in does not reserve (`host.steps`)
-    -- The core, on a load.
-    | "Cancelled"
-    | "Timeout"
-    | "Corrupt"
-    | "NewerData"
-    | "MigrationFailed"
-    | "Erased"
-    | "Unresolved" -- a plug-in could not settle what the record held
-    | "OtherMode" -- the record belongs to an instance of another mode (C3)
-    | "Held" -- a quiet load found a holder that lives, or a session of this server (`LoadMode`)
-    -- The core, on a teleport (E9); `TeleportRefusal` says which reasons `teleportAsync` answers.
-    | "SaveFailed" -- the write that saves and releases did not land: the session goes on
-    | "SaveUnknown" -- that write may have landed: read-only until the next write tells
-    | "NotOwned" -- another server took the record meanwhile
-    | "SendFailed" -- `send` raised: the record was loaded again on this server
-    | "ReloadFailed" -- `send` raised and the record could not be loaded again
-    -- The modules: transfers (inbox) and drops.
-    | "SameRecord"
-    | "NoTarget"
-    | "OutboxFull"
-    | "SessionEnded"
-    | "AlreadyDropped"
-    | "NotOnGround"
-    -- The transactions module.
-    | "Aborted" -- the transaction was aborted and nothing changed; `detail` says why
-
--- The answer of every call that can be refused, for the core and for every module (A6). The
--- match is on `reason`, never on the table: the old solver narrows a tag and not a table.
-export type Result<R> = { ok: true, value: R } | { ok: false, reason: Reason, detail: unknown? }
-
--- What `detail` holds when game code raised ("Raised"): the message and the stack of the place
--- that raised.
-export type Failure = LibraryTypes.Failure
-
-export type PendingStatus = "pending" | "done" | "failed" | "unresolved"
-
--- The observable state of something that crosses a key (requirement A6): a transfer, a
--- transaction. The modules make them; the core has nothing that crosses a key.
-export type Pending<R> = {
-    id: string,
-    status: () -> PendingStatus,
-    result: () -> Result<R>?,
-    -- Yields until it settles.
-    await: () -> Result<R>,
-    -- Calls `listener` once it settles, at once when it already has.
-    settled: (listener: (result: Result<R>) -> ()) -> Cleanup,
-}
-
--- Why `teleportAsync` did not send the player (requirement E9), by the step that stopped it:
---   "NotLoaded"     no session is held for the id
---   "Closing"       the server is shutting down
---   "Releasing"     a release or another teleport of the session is under way
---   "SaveFailed"    the write cannot have landed: the session goes on, and its exits reopen
---                   after its next confirmed save
---   "SaveUnknown"   the write may have landed: the profile stays read-only until the next write
---                   tells, then the session goes on, or the record is loaded again here
---   "NotOwned"      the record went to another server: the session is over
---   "SendFailed"    saved and released, then the teleport raised (`detail` is its error): the
---                   record was loaded again on this server
---   "ReloadFailed"  the same, and the record could not be loaded again: the player has no
---                   session here, which `sessionLost` announced
-export type TeleportRefusal =
-    "NotLoaded"
-    | "Closing"
-    | "Releasing"
-    | "SaveFailed"
-    | "SaveUnknown"
-    | "NotOwned"
-    | "SendFailed"
-    | "ReloadFailed"
-
--- A pending with the function that settles it, for the module that made it.
-export type PendingControl<R> = {
-    pending: Pending<R>,
-    -- Settles once; later calls do nothing.
-    settle: (status: PendingStatus, result: Result<R>) -> (),
-}
-
--- What a save did (requirement E1). `Failed` cannot have landed; `Unknown` may have.
-export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
+-- The answers of the library, defined in `ResultTypes.luau` and named from here: every reason a
+-- call can fail with (A13), the one `Result`, what crosses a key (`Pending`), and what a save did.
+export type Reason = ResultTypes.Reason
+export type Result<R> = ResultTypes.Result<R>
+export type Failure = ResultTypes.Failure
+export type PendingStatus = ResultTypes.PendingStatus
+export type Pending<R> = ResultTypes.Pending<R>
+export type PendingControl<R> = ResultTypes.PendingControl<R>
+export type TeleportRefusal = ResultTypes.TeleportRefusal
+export type SaveOutcome = ResultTypes.SaveOutcome
 
 -- A migration of one slice, named once and for all. `down` is the way back that the two-step
 -- activation of requirement S3 needs; version 1 of the core applies every migration at once.

@@ -2492,10 +2492,11 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
 
 ## 21. Results and errors
 
-- **One `Result`** in `PlayerDataTypes.luau`, imported by every module (the copies of
+- **One `Result`**, defined in `ResultTypes.luau` with the reasons and exported by
+  `PlayerDataTypes.luau` under the same names, imported by every module (the copies of
   `ReceiptTypes` and `InboxTypes` were already gone when version 7 was built). A spec
   (`PlayerDataTypes.spec`) fails if another file of `src/` defines a result shape.
-- **`Reason`** is a union of string literals in the same file: the core's reasons on a call
+- **`Reason`** is a union of string literals in `ResultTypes.luau`: the core's reasons on a call
   (`NotLoaded`, `Releasing`, `Closing`, `Refused`, `Frozen`, `Busy`, `Closed`, `Limited`,
   `Invalid`, `TooLarge`, `Duplicate`, `SeveralRecords`, `Raised`, `Yielded`,
   `UnknownOperation`, `PluginFailed`, `NotReserved`), on a load (`Cancelled`, `Timeout`, `Corrupt`,

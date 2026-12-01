@@ -1,5 +1,6 @@
--- The public types are defined once (requirement A13): a module imports `Result` and `Reason`
--- from `PlayerDataTypes.luau` and never declares a result shape of its own.
+-- The public types are defined once (requirement A13): `Result` and `Reason` are defined in
+-- `ResultTypes.luau`, a module imports them through `PlayerDataTypes`, and no other file declares
+-- a result shape of its own.
 local SpecTypes = require("../bench/spec/SpecTypes")
 local fs = require("@lune/fs")
 
@@ -15,7 +16,7 @@ local function collect(directory: string, into: { string })
 end
 
 return function(spec: SpecTypes.Spec)
-    spec.test("Result and Reason are defined in PlayerDataTypes only", function(expect)
+    spec.test("Result and Reason are defined in ResultTypes only", function(expect)
         local paths: { string } = {}
         collect("src", paths)
         local found: { string } = {}
@@ -30,6 +31,6 @@ return function(spec: SpecTypes.Spec)
             end
         end
         table.sort(found)
-        expect.equal(found, { "src/PlayerDataTypes.luau" })
+        expect.equal(found, { "src/ResultTypes.luau" })
     end)
 end
