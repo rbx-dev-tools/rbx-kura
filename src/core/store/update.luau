@@ -20,6 +20,7 @@ local changeRefusal = require("../session/changeRefusal")
 local commitSlice = require("./commitSlice")
 local logReplay = require("./logReplay")
 local originOf = require("./originOf")
+local recordRefusal = require("../session/recordRefusal")
 local reportImpure = require("./reportImpure")
 local runEdit = require("./runEdit")
 local warnSlowCopy = require("./warnSlowCopy")
@@ -85,6 +86,10 @@ local function update(
     local reason: PlayerDataTypes.Reason? = edited.refusal
     if reason ~= nil then
         return refuse(reason, edited.detail)
+    end
+    local tooLarge: PlayerDataTypes.Reason?, why = recordRefusal(context, session, key, new, nil)
+    if tooLarge ~= nil then
+        return refuse(tooLarge, why)
     end
     local lowered = edited.lowered
     if lowered ~= nil then

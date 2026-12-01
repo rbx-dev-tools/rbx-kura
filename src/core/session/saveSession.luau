@@ -1,12 +1,11 @@
--- One write 2 of a session, from the snapshot to the outcome (design 6.2, 8): snapshot, send,
--- classify, resolve. Yields until the call answers or `seconds` passed.
+-- One write 2 of a session, from the snapshot to the outcome (design 6.2, 8): snapshot, send
+-- (`sendSave`), resolve. Yields until the call answers or `seconds` passed.
 --
 -- The snapshot is taken here, when the call leaves, so everything changed with no wait in between
 -- goes out in the same save (A1). The lease time is read before the call is sent and kept only if
 -- this call committed (P2). A cancel that would end the session is first confirmed on a fresh
 -- read, because the transform may have been given a cached value (design 6.5): when the fresh
 -- read disagrees, nothing was written and the save counts as failed, to be tried again.
-local BudgetTypes = require("../budget/BudgetTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
@@ -14,108 +13,28 @@ local SessionTypes = require("./SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local announceExits = require("./announceExits")
 local callGame = require("../../libraries/callGame")
-local callWithin = require("../../libraries/callWithin")
-local carryKeyInfo = require("../record/carryKeyInfo")
 local checkReplay = require("./checkReplay")
-local classifyError = require("./classifyError")
-local classifyThrottle = require("../budget/classifyThrottle")
 local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
 local endSession = require("./endSession")
-local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local isUnknownMigration = require("../slices/isUnknownMigration")
 local logStep = require("../report/logStep")
 local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
-local readFresh = require("./readFresh")
 local readStamp = require("../../libraries/readStamp")
 local reopenSession = require("./reopenSession")
 local resolveUnknown = require("./resolveUnknown")
 local scheduleSaves = require("./scheduleSaves")
+local sendSave = require("./sendSave")
 local settleReplay = require("./settleReplay")
 local stampWritten = require("../record/stampWritten")
 local startRelease = require("./startRelease")
 local tellSaved = require("./tellSaved")
-local writeRecord = require("../record/writeRecord")
 
--- `throttle` names the limit a throttle code told of, when the call raised with one (E3).
-type Sent = {
-    seen: SessionTypes.SaveSeen?,
-    committed: boolean,
-    outcome: SessionTypes.SaveOutcome,
-    throttle: BudgetTypes.ThrottleLevel?,
-}
+type Sent = SessionTypes.Sent
 
--- Sends the write and says what became of it. `Failed` cannot have landed; `Unknown` may have.
 -- What the codecs made of the live values: the stored slices, and the form of each to keep.
 type Encoded = { stored: { [string]: unknown }, forms: { [string]: SliceTypes.StoredForm } }
-
-local function send(
-    context: SessionTypes.Context,
-    session: SessionTypes.Session,
-    input: SessionTypes.SaveInput,
-    seconds: number
-): Sent
-    local services = context.services
-    if context.freshReadBeforeWrite then
-        local fresh = readFresh(context, session.name, seconds)
-        if fresh ~= nil then
-            local record, seen = context.transforms.save(input, fresh.value)
-            if record == nil then
-                -- Decided on the value the service holds: nothing to send.
-                return { seen = seen, committed = false, outcome = seen.outcome }
-            end
-        end
-    end
-    local last: { seen: SessionTypes.SaveSeen? } = {}
-    context.budget.spend()
-    local function call(): boolean
-        local value = session.store:UpdateAsync(session.name.key, function(stored, info)
-            local record, seen = context.transforms.save(input, stored)
-            last.seen = seen
-            if record == nil then
-                return nil, nil, nil
-            end
-            local userIds, metadata = carryKeyInfo(info, session.userId)
-            return writeRecord(record), userIds, metadata
-        end)
-        return value ~= nil
-    end
-    local answer = callWithin(services.tasks.spawn, services.tasks.delay, services.tasks.resume, seconds, call)
-    if answer.status == "raised" then
-        local throttle: BudgetTypes.ThrottleLevel? = classifyThrottle(answer.message)
-        if throttle ~= nil then
-            context.budget.throttled(throttle)
-        end
-        return { seen = nil, committed = false, outcome = classifyError(answer.message), throttle = throttle }
-    elseif answer.status == "timeout" then
-        return { seen = nil, committed = false, outcome = "Unknown" }
-    elseif answer.status ~= "returned" then
-        return exhaustiveMatch(answer.status)
-    end
-    local seen = last.seen
-    if seen == nil then
-        -- A transform that throws cancels silently: nothing was written.
-        services.report.warn(`the save of {session.name.key} was cancelled: its transform did not run to its end`)
-        return { seen = nil, committed = false, outcome = "Failed" }
-    end
-    if answer.value or seen.outcome == "Saved" then
-        return { seen = seen, committed = answer.value, outcome = "Saved" }
-    end
-    -- The cancel may only be an opinion about the cache: the same function on a fresh read decides.
-    local fresh = readFresh(context, session.name, seconds)
-    if fresh == nil then
-        return { seen = nil, committed = false, outcome = "Failed" }
-    end
-    local record, confirmed = context.transforms.save(input, fresh.value)
-    if record == nil and confirmed.outcome == "NotOwned" then
-        if confirmed.lost then
-            services.report.count("write.lost", 1)
-        end
-        return { seen = confirmed, committed = false, outcome = "NotOwned" }
-    end
-    return { seen = nil, committed = false, outcome = "Failed" }
-end
 
 local function saveSession(
     context: SessionTypes.Context,
@@ -174,7 +93,7 @@ local function saveSession(
     local forms: { [string]: SliceTypes.StoredForm } = if encoded.ok then encoded.value.forms else session.forms
     if encoded.ok then
         local slices = encoded.value.stored
-        sent = send(context, session, {
+        sent = sendSave(context, session, {
             mergeZones = function(stored: { [string]: unknown }): { [string]: unknown }
                 return mergeZones(plugins, save, stored)
             end,
@@ -192,7 +111,7 @@ local function saveSession(
             releaseRevisions = session.releaseRevisions,
             savedRevision = session.savedRevision,
             written = stampWritten(services),
-        }, seconds)
+        }, forms, seconds)
     else
         services.report.warn(`the save of {session.name.key} could not encode its slices: {encoded.failure.traceback}`)
     end

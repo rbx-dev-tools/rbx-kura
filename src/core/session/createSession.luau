@@ -42,6 +42,8 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         failures = 0,
         due = { from = readStamp(services.clocks), after = 0 },
         forcedSaves = {},
+        recordBytes = nil,
+        sizeWarned = false,
         lane = nil,
         releaseGate = nil,
         releaseStart = nil,

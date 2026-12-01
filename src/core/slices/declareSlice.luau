@@ -67,7 +67,9 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         -- Weak keys: a table no value of the slice holds any more is forgotten (design 19.4).
         checked = {},
         heights = {},
+        sizes = {},
     }
+    setmetatable(entry.sizes, WEAK_KEYS)
     setmetatable(entry.checked, WEAK_KEYS)
     setmetatable(entry.heights, WEAK_KEYS)
     -- A default is checked whole, stored form included, whatever the option says (I6).

@@ -1,0 +1,114 @@
+-- Sends write 2 of a session and says what became of it (design 6.2, 8): `Failed` cannot have
+-- landed, `Unknown` may have. Yields until the call answers or `seconds` passed.
+--
+-- The record is measured in the transform, on the size the service computes, and one that would
+-- reach the limit of a key is not sent (requirement E7, `recordBytes`). A cancel that would end
+-- the session is first confirmed on a fresh read, because the transform may have been given a
+-- cached value (design 6.5): when the fresh read disagrees, nothing was written and the save
+-- counts as failed, to be tried again. A throttle code is told to the budget (E3).
+local BudgetTypes = require("../budget/BudgetTypes")
+local SessionTypes = require("./SessionTypes")
+local SliceFormat = require("../slices/SliceFormat")
+local SliceTypes = require("../slices/SliceTypes")
+local callWithin = require("../../libraries/callWithin")
+local carryKeyInfo = require("../record/carryKeyInfo")
+local classifyError = require("./classifyError")
+local classifyThrottle = require("../budget/classifyThrottle")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local readFresh = require("./readFresh")
+local recordBytes = require("../record/recordBytes")
+local watchRecordSize = require("./watchRecordSize")
+local writeRecord = require("../record/writeRecord")
+
+type Sent = SessionTypes.Sent
+
+local function sendSave(
+    context: SessionTypes.Context,
+    session: SessionTypes.Session,
+    input: SessionTypes.SaveInput,
+    forms: { [string]: SliceTypes.StoredForm },
+    seconds: number
+): Sent
+    local services = context.services
+    if context.freshReadBeforeWrite then
+        local fresh = readFresh(context, session.name, seconds)
+        if fresh ~= nil then
+            local record, seen = context.transforms.save(input, fresh.value)
+            if record == nil then
+                -- Decided on the value the service holds: nothing to send.
+                return { seen = seen, committed = false, outcome = seen.outcome }
+            end
+        end
+    end
+    local last: { seen: SessionTypes.SaveSeen?, bytes: number?, tooLarge: boolean } = { tooLarge = false }
+    local encodeJson = if services.json then services.json.encode else nil
+    context.budget.spend()
+    local function call(): boolean
+        local value = session.store:UpdateAsync(session.name.key, function(stored, info)
+            local record, seen = context.transforms.save(input, stored)
+            last.seen = seen
+            if record == nil then
+                return nil, nil, nil
+            end
+            -- The whole record against the limit of a key, on the size the service computes (E7):
+            -- one too large is not sent, since the service would refuse it.
+            local written = writeRecord(record)
+            local bytes = recordBytes(written, forms, encodeJson)
+            last.bytes = bytes
+            last.tooLarge = bytes >= SliceFormat.VALUE_LIMIT_BYTES
+            if last.tooLarge then
+                return nil, nil, nil
+            end
+            local userIds, metadata = carryKeyInfo(info, session.userId)
+            return written, userIds, metadata
+        end)
+        return value ~= nil
+    end
+    local answer = callWithin(services.tasks.spawn, services.tasks.delay, services.tasks.resume, seconds, call)
+    if answer.status == "raised" then
+        local throttle: BudgetTypes.ThrottleLevel? = classifyThrottle(answer.message)
+        if throttle ~= nil then
+            context.budget.throttled(throttle)
+        end
+        return { seen = nil, committed = false, outcome = classifyError(answer.message), throttle = throttle }
+    elseif answer.status == "timeout" then
+        return { seen = nil, committed = false, outcome = "Unknown" }
+    elseif answer.status ~= "returned" then
+        return exhaustiveMatch(answer.status)
+    end
+    local seen = last.seen
+    if seen == nil then
+        -- A transform that throws cancels silently: nothing was written.
+        services.report.warn(`the save of {session.name.key} was cancelled: its transform did not run to its end`)
+        return { seen = nil, committed = false, outcome = "Failed" }
+    end
+    if last.tooLarge then
+        services.report.count("record.tooLarge", 1)
+        services.report.warn(
+            `the save of {session.name.key} was not sent: its record takes {last.bytes or 0} bytes, and a key holds `
+                .. `{SliceFormat.VALUE_LIMIT_BYTES - 1}`
+        )
+        return { seen = nil, committed = false, outcome = "Failed" }
+    end
+    if answer.value then
+        watchRecordSize(context, session, last.bytes or 0)
+    end
+    if answer.value or seen.outcome == "Saved" then
+        return { seen = seen, committed = answer.value, outcome = "Saved" }
+    end
+    -- The cancel may only be an opinion about the cache: the same function on a fresh read decides.
+    local fresh = readFresh(context, session.name, seconds)
+    if fresh == nil then
+        return { seen = nil, committed = false, outcome = "Failed" }
+    end
+    local record, confirmed = context.transforms.save(input, fresh.value)
+    if record == nil and confirmed.outcome == "NotOwned" then
+        if confirmed.lost then
+            services.report.count("write.lost", 1)
+        end
+        return { seen = confirmed, committed = false, outcome = "NotOwned" }
+    end
+    return { seen = nil, committed = false, outcome = "Failed" }
+end
+
+return sendSave

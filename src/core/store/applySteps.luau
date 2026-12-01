@@ -39,6 +39,7 @@ local keepSlice = require("./keepSlice")
 local leaseRefusal = require("../session/leaseRefusal")
 local logReplay = require("./logReplay")
 local originOf = require("./originOf")
+local recordRefusal = require("../session/recordRefusal")
 local reportImpure = require("./reportImpure")
 local reservationOf = require("../session/reservationOf")
 local runStep = require("./runStep")
@@ -123,6 +124,13 @@ local function applySteps(
         local reason: PlayerDataTypes.Reason? = ran.refusal
         if reason ~= nil then
             return refuse(reason, ran.detail), results, applied
+        end
+        if outcome.changed then
+            local tooLarge: PlayerDataTypes.Reason?, why =
+                recordRefusal(context, session, operation.slice, outcome.data, working)
+            if tooLarge ~= nil then
+                return refuse(tooLarge, why), results, applied
+            end
         end
         results[index] = outcome.result
         if outcome.changed then

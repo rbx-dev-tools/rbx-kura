@@ -34,7 +34,7 @@ local function createGame(): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<
             return type(value) == "table"
         end,
     })
-    assert(playerData.loadAsync(USER_ID).ok)
+    assert(playerData.loadAsync(USER_ID).ok, "the record loads")
     return playerData, slice
 end
 

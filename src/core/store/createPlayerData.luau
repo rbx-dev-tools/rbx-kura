@@ -78,6 +78,7 @@ local function createPlayerData(
         loads = 0,
         closing = false,
         closeStart = nil,
+        averageWarned = false,
         mode = settings.mode,
         environment = environment,
         settings = settings,

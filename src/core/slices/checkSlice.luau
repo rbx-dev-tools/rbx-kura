@@ -56,6 +56,10 @@ local function checkSlice(entry: SliceTypes.Entry, value: unknown, whole: boolea
     if bytes > entry.maxBytes then
         return "TooLarge", `slice "{entry.key}" takes {bytes} bytes, over its {entry.maxBytes}`
     end
+    if type(value) == "table" then
+        -- For the check of the whole record (`sliceBytes`).
+        entry.sizes[value] = bytes
+    end
     return nil, nil
 end
 
