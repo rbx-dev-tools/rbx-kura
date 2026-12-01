@@ -113,6 +113,7 @@ nav:
   - Home: index.md
   - Getting started: getting-started.md
   - Concepts:
+      - Order of execution: concepts/order-of-execution.md
       - Sessions and the lease: concepts/sessions.md
       - When value can move: concepts/moving-value.md
       - Named operations: concepts/operations.md
