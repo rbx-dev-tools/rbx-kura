@@ -128,7 +128,8 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.playerData.canMoveValue(USER_ID), false, "value cannot move after a failed save")
         expect.truthy(game.playerData.apply(USER_ID, game.earn, 3).ok, "and the player keeps playing")
 
-        world.advance(2)
+        -- The retry waits out the pause a throttle code of the server asks for (E3).
+        world.advance(8)
         expect.equal(game.playerData.canMoveValue(USER_ID), true, "value can move again with the next confirmed save")
         local ownerAfter, balance = storedOwner(world)
         expect.equal(ownerAfter, owner, "the record never left this session")

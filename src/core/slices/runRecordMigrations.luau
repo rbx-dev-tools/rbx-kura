@@ -2,7 +2,7 @@
 -- order they were declared, on the stored form of the slices: before any codec and before the
 -- migrations of each slice. `slices` is a copy the caller owns and is changed in place; `listed`
 -- and `ran` too: each migration that runs, or that has nothing to move, is listed as
--- "<slice>/<name>" for every slice it touches, so a build that declares one of those slices and
+-- "<slice>/@<name>" for every slice it touches (the "@" keeps it apart from the steps of a slice), so a build that declares one of those slices and
 -- not the migration refuses the record before taking the lock (S3).
 --
 -- A written slice that was not read takes over the history of the slices read: a migration it
@@ -28,6 +28,8 @@ local validateSerialized = require("./validateSerialized")
 type RecordMigration = PlayerDataTypes.RecordMigration
 
 local SEPARATOR = SliceFormat.MIGRATION_SEPARATOR
+-- What a record migration is listed as under a slice.
+local MOVE = SEPARATOR .. SliceFormat.RECORD_MIGRATION_PREFIX
 
 -- Every slice a migration touches, reads first, each once.
 local function touchedBy(migration: RecordMigration): { string }
@@ -76,8 +78,7 @@ local function runRecordMigrations(
     local removed: { string } = {}
     local writtenBy: { [string]: string } = {}
 
-    local function list(key: string, name: string)
-        local entry = key .. SEPARATOR .. name
+    local function list(entry: string)
         if not listed[entry] then
             listed[entry] = true
             table.insert(ran, entry)
@@ -89,7 +90,7 @@ local function runRecordMigrations(
         local touched = touchedBy(migration)
         local done, present = false, false
         for _, key in touched do
-            done = done or listed[key .. SEPARATOR .. migration.name] == true
+            done = done or listed[key .. MOVE .. migration.name] == true
         end
         for _, key in migration.reads do
             present = present or slices[key] ~= nil
@@ -168,14 +169,14 @@ local function runRecordMigrations(
                 for _, step in steps do
                     for _, read in migration.reads do
                         if listed[read .. SEPARATOR .. step.name] then
-                            list(key, step.name)
+                            list(key .. SEPARATOR .. step.name)
                         end
                     end
                 end
             end
         end
         for _, key in touched do
-            list(key, migration.name)
+            list(key .. MOVE .. migration.name)
         end
     end
     return removed, writtenBy, nil, false

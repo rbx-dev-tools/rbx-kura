@@ -36,6 +36,7 @@ return function(spec: SpecTypes.Spec)
             freezeValues = false,
             strictUpdates = true,
             maxBytes = 1000,
+            budgetReserve = 0.25,
             refuseBuffers = true,
             debug = true,
             writes = "clone",
@@ -49,6 +50,7 @@ return function(spec: SpecTypes.Spec)
             freezeValues = false,
             strictUpdates = true,
             maxBytes = 1000,
+            budgetReserve = 0.25,
             refuseBuffers = true,
             debug = true,
             writes = "clone",
@@ -84,8 +86,13 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a value of the wrong kind raises", function(expect)
-        local wrong: { { [string]: unknown } } =
-            { { freezeValues = "no" }, { maxBytes = -1 }, { mode = "shared" }, { writes = "draft" } }
+        local wrong: { { [string]: unknown } } = {
+            { freezeValues = "no" },
+            { maxBytes = -1 },
+            { mode = "shared" },
+            { writes = "draft" },
+            { budgetReserve = 1 },
+        }
         for _, instance in wrong do
             local name = next(instance)
             local message = expect.fails(function()

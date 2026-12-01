@@ -23,7 +23,8 @@ export type Mode = "session" | "unlocked"
 export type Writes = "copy" | "clone"
 
 -- The kind of value an option takes.
-export type Kind = "boolean" | "number" | "mode" | "writes"
+-- A `share` is a number from 0 to under 1.
+export type Kind = "boolean" | "number" | "share" | "mode" | "writes"
 
 -- One option, declared once in `ControlFormat`.
 export type Option = {
@@ -49,6 +50,7 @@ export type Settings = {
     freezeValues: boolean,
     strictUpdates: boolean,
     maxBytes: number,
+    budgetReserve: number,
     refuseBuffers: boolean,
     debug: boolean,
     writes: Writes,

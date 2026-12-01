@@ -1,6 +1,5 @@
 -- Declares a record migration in the registry of an instance (requirement S6, design 24.2). Raises
--- on a declaration that cannot work: no name, a name used twice or that a migration of a slice it
--- touches already uses, a slice it writes that is not declared, a slice it removes that this build
+-- on a declaration that cannot work: no name, a name used twice, a slice it writes that is not declared, a slice it removes that this build
 -- still declares, or totals missing where a slice it writes declares some.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceFormat = require("./SliceFormat")
@@ -32,17 +31,6 @@ local function declareRecordMigration(registry: SliceTypes.Registry, definition:
     for _, key in definition.reads do
         if registry.slices[key] ~= nil and table.find(definition.writes, key) == nil then
             error(`the record migration "{name}" removes the slice "{key}", which this build still declares`, 0)
-        end
-    end
-    for _, keys in { definition.reads, definition.writes } do
-        for _, key in keys do
-            local entry = registry.slices[key]
-            local steps: { PlayerDataTypes.Migration } = if entry then entry.migrations else {}
-            for _, migration in steps do
-                if migration.name == name then
-                    error(`the record migration "{name}" has the name of a migration of slice "{key}"`, 0)
-                end
-            end
         end
     end
     local loses: { [string]: boolean } = definition.loses or {}

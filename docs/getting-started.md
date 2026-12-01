@@ -348,6 +348,7 @@ Every option has a safe default, and an unknown name raises when the instance, t
 | `strictUpdates` | instance | off | Raise on a plain update that lowers a total. Always on in Studio and tests. |
 | `doubleRun`, `replayCheck`, `validateEveryWrite` | instance, slice | off | The development checks, in production. Always on in Studio and tests. |
 | `detectYields` | instance | on | A yield in game code the library calls refuses the call with `Yielded`. |
+| `budgetReserve` | instance | 0.5 | The share of the write budget of the experience left to your own data store requests, from 0 to under 1. |
 | `debug` | instance | off | Logs every step of the protocol; `playerData.setDebug(on)` switches it live. |
 
 **The renewal period.** A session renews its hold on the record with its periodic save, every 10 seconds in version 0.1.0. It is a constant today, not an option yet (`SessionFormat.RENEW_PERIOD_SECONDS`, with a lease of three periods). The trade-off it sets, for the day it becomes one:

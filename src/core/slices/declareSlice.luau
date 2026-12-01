@@ -1,7 +1,8 @@
 -- Declares a slice in the registry of an instance (requirement A2): `key` and `default` are
 -- enough, every other part has a default. Raises on a declaration that cannot work: a key used
--- twice, a default its own validator refuses or a data store would not take. Its totals and its
--- uniques are declared afterwards, on its handle (`declareTotal`, `declareUniques`).
+-- twice, a default its own validator refuses or a data store would not take, a slice a record
+-- migration declared before it removes. Its totals and its uniques are declared afterwards, on
+-- its handle (`declareTotal`, `declareUniques`).
 local LibraryFormat = require("../../libraries/LibraryFormat")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceFormat = require("./SliceFormat")
@@ -26,18 +27,23 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
     local names: { [string]: boolean } = {}
     local migrations: { PlayerDataTypes.Migration } = definition.migrations or {}
     for _, migration in migrations do
+        local prefix = SliceFormat.RECORD_MIGRATION_PREFIX
         if names[migration.name] or string.find(migration.name, SliceFormat.MIGRATION_SEPARATOR, 1, true) then
             error(`the migration "{migration.name}" of slice "{key}" is named twice or holds a slash`, 0)
+        elseif string.sub(migration.name, 1, #prefix) == prefix then
+            error(
+                `the migration "{migration.name}" of slice "{key}" starts with "{prefix}", kept for record migrations`,
+                0
+            )
         end
         names[migration.name] = true
     end
-    -- A record migration lists its name under every slice it touches: a migration of the slice
-    -- with the same name would be taken for it.
+    -- A record migration removes the slices it reads and does not write: declaring one of them
+    -- after it is the same mistake as declaring it before, which `declareRecordMigration` refuses.
     local moves: { PlayerDataTypes.RecordMigration } = registry.recordMigrations or {}
     for _, moved in moves do
-        local touches = table.find(moved.reads, key) ~= nil or table.find(moved.writes, key) ~= nil
-        if touches and names[moved.name] then
-            error(`the migration "{moved.name}" of slice "{key}" has the name of a record migration`, 0)
+        if table.find(moved.reads, key) ~= nil and table.find(moved.writes, key) == nil then
+            error(`the slice "{key}" is declared, and the record migration "{moved.name}" removes it`, 0)
         end
     end
     local codec = definition.codec
@@ -64,8 +70,12 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         validateEveryWrite = definition.validateEveryWrite == true,
         -- Weak keys: a table no value of the slice holds any more is forgotten (design 19.4).
         checked = {},
+        heights = {},
+        sizes = {},
     }
+    setmetatable(entry.sizes, LibraryFormat.WEAK_KEYS)
     setmetatable(entry.checked, LibraryFormat.WEAK_KEYS)
+    setmetatable(entry.heights, LibraryFormat.WEAK_KEYS)
     -- A default is checked whole, stored form included, whatever the option says (I6). The check
     -- runs the game's validator and codec: through the yield check, as everywhere else (A12).
     for _, value in { entry.default, entry.studio } do

@@ -3,8 +3,9 @@
 -- Experience limits, per-key throughput and value size are those of Roblox's "Error codes and
 -- limits" page as read on 2026-11-30. The per-server figures and the cache come from the first run
 -- of the conformance suite on the real service (docs/bench.md), where they were measured, and from
--- the same page where they were not. The error texts are approximations: no code of the bench or of
--- the conformance suite depends on their wording.
+-- the same page where they were not. The texts of the throttle codes are the ones that page gives
+-- (301 to 306, and the codes of the experience limits, which have no number): the library tells
+-- them apart by these texts, so the fake raises the real ones (`classifyThrottle`).
 local DataStoreTypes = require("./DataStoreTypes")
 
 -- `table.freeze` behind a plain type. The new type solver gives what `table.freeze` returns, and

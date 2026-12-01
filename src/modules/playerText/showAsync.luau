@@ -5,6 +5,7 @@ local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerTextTypes = require("./PlayerTextTypes")
 local cacheKeys = require("./cacheKeys")
 local createGate = require("../../libraries/createGate")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local filterOnce = require("./filterOnce")
 local readShown = require("./readShown")
 local safeCall = require("../../libraries/safeCall")
@@ -14,11 +15,13 @@ local createShowing: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<PlayerTe
 
 local function showAsync(state: PlayerTextTypes.State, entry: PlayerTextTypes.Entry, viewer: number?): string?
     local key, viewerKey, call = cacheKeys(entry, viewer)
-    local known, text = readShown(state, key, viewerKey)
+    local known: PlayerTextTypes.Known, text = readShown(state, key, viewerKey)
     if known == "shown" then
         return text
     elseif known == "failed" then
         return nil
+    elseif known ~= "missing" then
+        return exhaustiveMatch(known)
     end
     local running = state.showing[call]
     if running ~= nil then

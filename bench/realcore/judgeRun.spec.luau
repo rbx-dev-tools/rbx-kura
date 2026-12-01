@@ -15,7 +15,7 @@ local function encode(value: unknown): string
 end
 
 local lines: { string } = {}
-local printedByRole = simulateCoreTasks(1, "local-0a1b2c3d", { "A", "B", "C" }, encode)
+local printedByRole = simulateCoreTasks(1, "local-0a1b2c3d", { "A", "B", "C", "D" }, encode)
 for _, printed in printedByRole do
     table.move(printed, 1, #printed, #lines + 1, lines)
 end

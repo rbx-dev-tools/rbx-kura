@@ -19,6 +19,7 @@ local checkSlice = require("../slices/checkSlice")
 local deepFreeze = require("../../libraries/deepFreeze")
 local failureVerb = require("../../libraries/failureVerb")
 local logReplay = require("../store/logReplay")
+local recordRefusal = require("./recordRefusal")
 
 type Collected = { value: unknown, refusal: SliceTypes.CheckRefusal?, detail: string? }
 
@@ -61,11 +62,14 @@ local function collectSlices(
             if failure ~= nil then
                 context.raise(`beforeSave of slice "{key}" {failureVerb(failure.kind)}: {failure.traceback}`)
             else
-                if collected.refusal ~= nil then
+                local refusal: string? = collected.refusal
+                local detail = collected.detail
+                if refusal == nil and collected.value ~= nil then
+                    refusal, detail = recordRefusal(context, session, key, collected.value, nil)
+                end
+                if refusal ~= nil then
                     context.services.report.count("collect.refused", 1)
-                    context.services.report.warn(
-                        `beforeSave of slice "{key}" refused ({collected.refusal}): {collected.detail or ""}`
-                    )
+                    context.services.report.warn(`beforeSave of slice "{key}" refused ({refusal}): {detail or ""}`)
                 elseif collected.value ~= nil then
                     -- A change like any other: the unlocked mode writes it (C3).
                     session.changed[key] = session.revision

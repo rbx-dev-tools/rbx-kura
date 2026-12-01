@@ -25,19 +25,36 @@ local function run(seed: number, roles: { string }, late: { [string]: number }?)
 end
 
 return function(spec: SpecTypes.Spec)
-    spec.test("the five scenarios pass on simulated servers, whatever the seed", function(expect)
+    spec.test("every scenario passes on simulated servers, whatever the seed", function(expect)
         for seed = 1, 4 do
-            local events, unreadable = run(seed, CoreRunFormat.ROLES)
+            local events, unreadable = run(seed, CoreRunFormat.TASK_ROLES)
             local judgement = judgeRun(events)
             expect.equal(unreadable, 0, `seed {seed}`)
             expect.equal(judgement.defects, {}, `seed {seed}: the library reported no defect`)
-            expect.equal(judgement.done, { "A", "B", "C" }, `seed {seed}: every role reached its end`)
+            table.sort(judgement.done)
+            expect.equal(judgement.done, { "A", "B", "C", "D" }, `seed {seed}: every role reached its end`)
             expect.equal(#judgement.reports, #CoreRunFormat.SCENARIOS)
             for _, report in judgement.reports do
                 local why = table.concat(report.failures, "; ") .. table.concat(report.doubts, "; ")
                 expect.equal(report.verdict, "pass", `seed {seed}, {report.scenario}: {why}`)
             end
         end
+    end)
+
+    spec.test("the core that reads the budget of a server with no player stretches every renewal", function(expect)
+        local judgement = judgeRun((run(1, CoreRunFormat.TASK_ROLES)))
+        local held = judgement.reports[#judgement.reports]
+        expect.equal(held.scenario, "budgetHold")
+        expect.equal(held.verdict, "pass", table.concat(held.failures, "; "))
+        expect.truthy(held.measures.savesThatWaited > 0, "the saves waited for the budget")
+        expect.truthy(held.measures.longestSecondsBetweenSaves > 15, "stretched past the period")
+        expect.truthy(held.measures.longestSecondsBetweenSaves <= 23, "and never past what the lease allows")
+        expect.truthy(held.measures.savesPerRecordPerMinute < 3.6, "about three saves a minute for a record")
+        expect.truthy(held.measures.lowestUpdateAsyncBudget >= 1, "the budget of the server never ran empty")
+
+        -- Without the role, the measurement is in doubt and the other scenarios are judged alike.
+        local without = judgeRun((run(1, CoreRunFormat.ROLES)))
+        expect.equal(without.reports[#without.reports].verdict, "inconclusive")
     end)
 
     spec.test("the takers wait the whole lease and its margin, and the first hands over to the second", function(expect)
@@ -72,7 +89,7 @@ return function(spec: SpecTypes.Spec)
             { out = { C = 150 }, served = { C = 25 }, apart = { B = 60 }, behind = { A = 45 } }
         for name, late in cases do
             for seed = 1, 3 do
-                local judgement = judgeRun((run(seed, CoreRunFormat.ROLES, late)))
+                local judgement = judgeRun((run(seed, CoreRunFormat.TASK_ROLES, late)))
                 expect.equal(judgement.defects, {}, name)
                 for _, report in judgement.reports do
                     local why = table.concat(report.failures, "; ") .. table.concat(report.doubts, "; ")

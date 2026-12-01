@@ -15,7 +15,7 @@ local createRobloxServices = require(ServerStorage.src.core.services.createRoblo
 local runRole = require(ServerStorage.bench.realcore.runRole)
 
 local engine = {
-    services = createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn }),
+    services = createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn }),
     nowMs = function()
         return DateTime.now().UnixTimestampMillis
     end,

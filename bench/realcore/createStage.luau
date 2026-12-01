@@ -78,6 +78,8 @@ local function createStage(
         },
         players = services.players,
         messaging = services.messaging,
+        -- Only the role of the budget measurement lets its core read the budget (E3).
+        budget = if CoreRunFormat.BUDGET_ROLES[options.role] then services.budget else nil,
     }
     local wire = createWire(reporting)
     local playerData = createPlayerData(wire.services, {
@@ -106,6 +108,9 @@ local function createStage(
             scenarios[first + index] = CoreRunFormat.RENEWALS
         end
     end
+    for index = 0, CoreRunFormat.BUDGET_RECORDS - 1 do
+        scenarios[CoreRunFormat.BUDGET_FIRST_ID + index] = CoreRunFormat.BUDGET_HOLD
+    end
     local function scenarioOf(id: Id): string
         return scenarios[id] or CoreRunFormat.RUN
     end
@@ -116,7 +121,12 @@ local function createStage(
     local heard: { Heard } = {}
     local function hear(name: string, id: Id, value: string, revision: number?)
         table.insert(heard, { name = name, id = id, value = value })
-        emit(scenarioOf(id), `signal.{name}`, { record = recordOf(id), value = value, revision = revision })
+        -- The id tells the records of one scenario apart: made-up ids, no player is involved.
+        emit(
+            scenarioOf(id),
+            `signal.{name}`,
+            { record = recordOf(id), id = tostring(id), value = value, revision = revision }
+        )
     end
     local signals = playerData.signals
     signals.loaded.connect(function(id: Id)

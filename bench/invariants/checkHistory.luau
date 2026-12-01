@@ -3,6 +3,7 @@ local InvariantTypes = require("./InvariantTypes")
 local ScenarioTypes = require("../scenarios/ScenarioTypes")
 local checkActionCost = require("./checkActionCost")
 local checkAudit = require("./checkAudit")
+local checkBudgetReserve = require("./checkBudgetReserve")
 local checkConservation = require("./checkConservation")
 local checkLossless = require("./checkLossless")
 local checkNaming = require("./checkNaming")
@@ -48,6 +49,7 @@ local CHECKS: { InvariantTypes.Check } = {
     checkAudit,
     checkNaming,
     checkRenewalBudget,
+    checkBudgetReserve,
     checkTeleports,
     measureDataLost,
     checkLossless,

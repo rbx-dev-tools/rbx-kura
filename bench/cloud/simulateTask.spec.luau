@@ -52,13 +52,18 @@ return function(spec: SpecTypes.Spec)
             expect.truthy(measure.status ~= "failed", `{measure.name}: {measure.reading}`)
             expect.truthy(#measure.reading > 0 and #measure.fake > 0, "a reading and what the fake does")
         end
-        expect.equal(#output.measures, 12)
+        expect.equal(#output.measures, 13)
         expect.equal(byName.experienceBudget.status, "skipped")
         expect.equal(byName.messagingAfterFreeze.status, "skipped")
         expect.equal(byName.updateReadsCache.status, "measured", "the outside writer was seen")
         expect.equal(byName.keyThroughput.status, "measured")
         expect.equal(byName.filterAbsentAuthor.status, "measured", "the fake filter answers")
         expect.equal(byName.closedThreadResumed.status, "measured")
+        expect.equal(byName.savePathLargeRecord.status, "measured")
+        expect.truthy(
+            string.find(byName.savePathLargeRecord.reading, "on a record of 10", 1, true) ~= nil,
+            "a record of about a megabyte"
+        )
         expect.truthy(outside.sent > 0 and outside.failed == 0, "the outside writes")
     end)
 

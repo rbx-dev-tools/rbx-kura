@@ -113,6 +113,20 @@ export type LogEvent = {
     durations: { [string]: number }?,
 }
 
+-- The request types whose budget the core reads: the two a committing UpdateAsync draws on, and
+-- the one a read draws on (requirements section 0, `callCosts`).
+export type RequestType = "GetAsync" | "SetIncrementAsync" | "UpdateAsync"
+
+-- What a server can read of the request budget (requirement E3).
+export type BudgetPort = {
+    -- DataStoreService:GetRequestBudgetForRequestType: the requests of that type this server may
+    -- still send now.
+    available: (requestType: RequestType) -> number,
+    -- The players connected to this server: each brings the experience 20 writes and 40 reads a
+    -- minute, and the server 40 requests of each type.
+    players: () -> number,
+}
+
 -- HttpService, as much of it as the core uses.
 export type Json = {
     encode: (value: unknown) -> string,
@@ -148,6 +162,9 @@ export type Services = {
     -- size is estimated instead.
     json: Json?,
     players: PlayersPort?,
+    -- The request budget (E3). When absent (a memory world), nothing is read and no write waits
+    -- for a budget.
+    budget: BudgetPort?,
     -- Reserved. Version 1 sends and receives no message (P5).
     messaging: unknown?,
 }
@@ -157,6 +174,9 @@ export type RobloxEngine = {
     game: any,
     task: any,
     Instance: any,
+    -- The `Enum` global, for the request types of the budget (E3). Without it the services have
+    -- no budget port, and the library holds no write back.
+    Enum: any?,
     warn: ((message: string) -> ())?,
 }
 

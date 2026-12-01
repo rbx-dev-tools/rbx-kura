@@ -18,11 +18,13 @@ local asTable = require("../../libraries/asTable")
 local callerSite = require("../../libraries/callerSite")
 local checkNames = require("../control/checkNames")
 local closeSessions = require("../session/closeSessions")
+local createBudget = require("../budget/createBudget")
 local createHost = require("./createHost")
 local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
 local declareRecordMigration = require("../slices/declareRecordMigration")
 local declareSlice = require("../slices/declareSlice")
+local forcedSaveRefused = require("../session/forcedSaveRefused")
 local loadSession = require("../session/loadSession")
 local modeTransforms = require("../session/modeTransforms")
 local moveRefusal = require("../session/moveRefusal")
@@ -50,6 +52,7 @@ local function createPlayerData(
     local settings = resolveOptions(config, nil, nil, environment, warnedOptions, services.report.warn)
     local context: SessionTypes.Context = {
         services = services,
+        budget = createBudget(services, settings.budgetReserve),
         naming = resolveContext({
             game = config.game,
             dataVersion = config.dataVersion,
@@ -73,6 +76,7 @@ local function createPlayerData(
         loads = 0,
         closing = false,
         closeStart = nil,
+        averageWarned = false,
         mode = settings.mode,
         environment = environment,
         settings = settings,
@@ -188,6 +192,10 @@ local function createPlayerData(
         local lane = if session then session.lane else nil
         if lane == nil then
             return "NotOwned"
+        end
+        if session ~= nil and forcedSaveRefused(context, session) then
+            -- Nothing was sent: the next periodic save carries the changes (E6).
+            return "Failed"
         end
         return lane.ask("save").await().outcome
     end

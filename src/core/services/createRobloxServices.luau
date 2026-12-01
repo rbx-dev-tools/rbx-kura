@@ -1,7 +1,7 @@
 -- The ports of the core over the real engine (design 3): the only file of the library that
 -- touches it. The game hands over the globals it runs with:
 --
---   local services = createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })
+--   local services = createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })
 --
 -- The engine comes in as an argument, and is `any` here, for one reason: this repository is
 -- analysed on the standard platform, which knows no Roblox global and no Roblox type, and the
@@ -90,7 +90,21 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
         end,
     }
 
+    -- The budget of each request type, read from the engine at every call (E3).
+    local requestTypes = if engine.Enum ~= nil then engine.Enum.DataStoreRequestType else nil
+    local budget: ServiceTypes.BudgetPort? = if requestTypes ~= nil
+        then {
+            available = function(requestType: ServiceTypes.RequestType): number
+                return dataStoreService:GetRequestBudgetForRequestType(requestTypes[requestType])
+            end,
+            players = function(): number
+                return #playersService:GetPlayers()
+            end,
+        }
+        else nil
+
     return {
+        budget = budget,
         dataStores = {
             get = get,
             getFresh = function(name: string, key: string): (unknown, ServiceTypes.KeyInfo?)

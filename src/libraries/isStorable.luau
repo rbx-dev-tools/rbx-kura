@@ -5,8 +5,11 @@
 -- measureBytes), unless `options.refuseBuffers` is set. Returns false with the reason.
 --
 -- `options.known` holds tables frozen whole (`deepFrozen`) and already checked (design 19.4,
--- `checkSlice`): none can have changed since, so the walk skips it. `options.maxDepth` refuses a value nested
--- deeper than that many tables. With `options.located` the reason starts with the path of what is
+-- `checkSlice`): none can have changed since, so the walk skips it. `options.maxDepth` refuses a
+-- value nested deeper than that many tables. A table the walk skips still counts for the depth:
+-- `options.heights` keeps how many tables deep each frozen table walked is, so a known table put
+-- under new ones is refused at the edit that nests it too deep, not at the save. With
+-- `options.located` the reason starts with the path of what is
 -- wrong, from the root of the value (`items[3].name: a string that is not valid UTF-8`); the path
 -- is built only on the way back from a refusal, so a value that passes pays nothing for it.
 local LibraryTypes = require("./LibraryTypes")
@@ -17,7 +20,10 @@ type Walk = {
     open: { [unknown]: boolean },
     refuseBuffers: boolean,
     known: { [unknown]: number }?,
+    heights: { [unknown]: number }?,
     maxDepth: number?,
+    -- How many tables deep the value just walked is: 0 when it is not a table.
+    height: number,
     -- The keys from what is wrong up to the root, deepest first; nil when no path is asked for.
     trail: { unknown }?,
 }
@@ -29,8 +35,13 @@ local function checkTable(fields: { [unknown]: unknown }, walk: Walk, depth: num
     if maxDepth ~= nil and depth > maxDepth then
         return `a table nested deeper than {maxDepth} levels`
     end
-    local known = walk.known
+    local known, heights = walk.known, walk.heights
     if known ~= nil and known[fields] ~= nil then
+        local height = if heights ~= nil then heights[fields] or 1 else 1
+        if maxDepth ~= nil and depth + height - 1 > maxDepth then
+            return `a table nested deeper than {maxDepth} levels`
+        end
+        walk.height = height
         return nil
     end
     local open = walk.open
@@ -39,7 +50,7 @@ local function checkTable(fields: { [unknown]: unknown }, walk: Walk, depth: num
     end
     open[fields] = true
     local length = #fields
-    local count, names = 0, 0
+    local count, names, tallest = 0, 0, 0
     for key, item in fields do
         count += 1
         if type(key) == "string" then
@@ -60,6 +71,7 @@ local function checkTable(fields: { [unknown]: unknown }, walk: Walk, depth: num
             end
             return problem
         end
+        tallest = math.max(tallest, walk.height)
     end
     if names > 0 and names ~= count then
         return "a table that mixes positions and string keys"
@@ -68,6 +80,10 @@ local function checkTable(fields: { [unknown]: unknown }, walk: Walk, depth: num
         return "an array with holes"
     end
     open[fields] = nil
+    walk.height = tallest + 1
+    if heights ~= nil and table.isfrozen(fields) then
+        heights[fields] = tallest + 1
+    end
     return nil
 end
 
@@ -75,7 +91,9 @@ function check(value: unknown, walk: Walk, depth: number): string?
     local fields = asTable(value)
     if fields ~= nil then
         return checkTable(fields, walk, depth)
-    elseif type(value) == "number" then
+    end
+    walk.height = 0
+    if type(value) == "number" then
         return if isFiniteNumber(value) then nil else "a number that is not finite"
     elseif type(value) == "string" then
         return if utf8.len(value) == nil then "a string that is not valid UTF-8" else nil
@@ -96,6 +114,8 @@ local function isStorable(value: unknown, options: LibraryTypes.StorableOptions?
         open = {},
         refuseBuffers = options ~= nil and options.refuseBuffers == true,
         known = if options ~= nil then options.known else nil,
+        heights = if options ~= nil then options.heights else nil,
+        height = 0,
         maxDepth = if options ~= nil then options.maxDepth else nil,
         trail = trail,
     }, 1)

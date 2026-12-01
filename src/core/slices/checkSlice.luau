@@ -44,8 +44,10 @@ local function checkSlice(entry: SliceTypes.Entry, value: unknown, whole: boolea
     local storable, problem = isStorable(stored, {
         refuseBuffers = entry.refuseBuffers,
         known = known,
+        heights = if known ~= nil then entry.heights else nil,
         located = validateStored,
-        maxDepth = if validateStored then SliceFormat.MAX_DEPTH else nil,
+        -- At every edit: a value nested too deep would fail every later save of the record (E7).
+        maxDepth = SliceFormat.MAX_DEPTH,
     })
     if not storable then
         return "Invalid", `slice "{entry.key}" holds {problem or "a value a data store refuses"}`
@@ -56,6 +58,10 @@ local function checkSlice(entry: SliceTypes.Entry, value: unknown, whole: boolea
     end
     if bytes > entry.maxBytes then
         return "TooLarge", `slice "{entry.key}" takes {bytes} bytes, over its {entry.maxBytes}`
+    end
+    if type(value) == "table" then
+        -- For the check of the whole record (`sliceBytes`).
+        entry.sizes[value] = bytes
     end
     return nil, nil
 end

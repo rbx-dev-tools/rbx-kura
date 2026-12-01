@@ -1,5 +1,6 @@
 -- Types of the session protocol (design 7): this server's hold on one record, from an acquisition
 -- to a release or a loss, and what the pieces of one instance share.
+local BudgetTypes = require("../budget/BudgetTypes")
 local ControlTypes = require("../control/ControlTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
@@ -92,6 +93,12 @@ export type Session = {
     -- Saves that failed in a row.
     failures: number,
     due: Due,
+    -- When the game asked for each of its last saves, on the local clock (E6).
+    forcedSaves: { number },
+    -- The size of the record as its last confirmed save measured it, and whether a record over
+    -- the warning size was reported (E7).
+    recordBytes: number?,
+    sizeWarned: boolean,
 
     lane: LibraryTypes.Lane<SaveKind, Answer>?,
     -- Set once a release was asked for: the answer of the call that serves it.
@@ -159,6 +166,8 @@ export type Binder = (id: Id) -> (() -> ())?
 -- What the pieces of one instance share. Two instances share nothing.
 export type Context = {
     services: ServiceTypes.Services,
+    -- What this instance allows itself to write (E3).
+    budget: BudgetTypes.Budget,
     naming: NamingTypes.Context,
     slices: SliceTypes.Registry,
     operations: OperationTypes.Registry,
@@ -178,6 +187,8 @@ export type Context = {
     -- Set by the shutdown and never cleared: loads and moves of value are refused (E4).
     closing: boolean,
     closeStart: LibraryTypes.Stamp?,
+    -- Whether the average size of the records held was reported (E7): once per instance.
+    averageWarned: boolean,
     -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).
     mode: ControlTypes.Mode,
     environment: ControlTypes.Environment,
@@ -287,6 +298,15 @@ export type SaveSeen = {
     lost: boolean,
     -- The zones the key held, by name. None when the value was not a record.
     zones: { [string]: unknown },
+}
+
+-- What became of one write 2 (`sendSave`): what its last transform saw, whether it committed, the
+-- outcome, and the limit a throttle code named when the call raised with one (E3).
+export type Sent = {
+    seen: SaveSeen?,
+    committed: boolean,
+    outcome: SaveOutcome,
+    throttle: BudgetTypes.ThrottleLevel?,
 }
 
 -- Write 1 and write 2 of the mode of an instance (`modeTransforms`): pure functions of the stored

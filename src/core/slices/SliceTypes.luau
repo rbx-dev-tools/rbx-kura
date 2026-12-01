@@ -60,6 +60,12 @@ export type Entry = {
     -- The frozen tables of this slice's values already checked, with their estimated size in
     -- bytes (design 19.4): weak, so a table no value holds any more is forgotten.
     checked: { [unknown]: number },
+    -- How many tables deep each of those tables is, so a table the check skips still counts for
+    -- the depth of the value it is put in (E7). Weak as well.
+    heights: { [unknown]: number },
+    -- The size of the stored form of each value of the slice that was measured, by the value
+    -- (`sliceBytes`). Weak as well.
+    sizes: { [unknown]: number },
 }
 
 export type Registry = {
@@ -100,7 +106,8 @@ export type Prepared = {
 
 -- What a slice became in a write: the live value that was encoded, and the stored form its codec
 -- gave. While the live value is that same table, the stored form is still the one to write (E10).
-export type StoredForm = { live: unknown, stored: unknown }
+-- `bytes` is the length of its JSON, once a save measured it (`recordBytes`).
+export type StoredForm = { live: unknown, stored: unknown, bytes: number? }
 
 -- What the declared totals and uniques give for one value of a slice.
 export type Measure = { totals: { [string]: number }, uniques: { [string]: boolean } }
