@@ -25,8 +25,10 @@ git submodule ([Getting started](docs/getting-started.md)).
 
 `require(PlayerData.testing)` is a second entry, for a game's own Lune specs:
 `createMemoryWorld()` (several servers, one clock, `failNext`, `stop`, `freeze`,
-`announceRestart`), `checkDeclarations(declare)` and `checkGameCode(declare, samples?)`, which
-calls every function of the game once and fails on a yield or an error.
+`announceRestart`), `checkDeclarations(declare)`, `checkGameCode(declare, samples?)`, which
+calls every function of the game once and fails on a yield or an error, and `snapshot(options)`
+and `checkMigrations(options)`, which keep the stored forms of every codec entry and migration
+version and replay them.
 
 ### The instance
 
@@ -196,6 +198,18 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   so an older build refuses the record. A transaction an older build prepared on the old key
   still applies on the slice that received it.
 - **`schema()`**: the newest pair of versions of every slice.
+- **Removed: the ten codecs of Roblox datatypes** (part 3): `codecs.vector2`, `vector3`, `cframe`,
+  `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange` and `brickColor`. The library keeps
+  `record`, `array`, `map`, `bytes`, `compact` and `plain`. The same code, with the same stored
+  forms, is the page [Codecs for Roblox types](docs/guides/roblox-codecs.md): copy its module
+  into the game (`robloxCodecs.vector3(Vector3.new)` for `codecs.vector3(Vector3.new)`), and the
+  records the old codecs wrote decode as before.
+- **The snapshot test and `checkMigrations`** (part 3), in the testing entry:
+  `Testing.snapshot(options)` keeps the stored form of the samples of every slice under each codec
+  entry and at each migration version in the game's repository, and fails on an entry edited,
+  removed or swapped; `Testing.checkMigrations(options)` loads every kept sample through the
+  current build. The game hands in its file and JSON functions ([Studio and
+  testing](docs/guides/studio-and-testing.md#snapshots-and-past-records)).
 
 ### Known limits
 

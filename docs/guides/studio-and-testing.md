@@ -153,3 +153,101 @@ A collision reads like these:
 the slice "coins" is declared twice: at src/server/coins.luau:12 and at src/server/shop.luau:8
 the slice "inbox" at src/server/mail.luau:4 is named like the zone "inbox" of the module inbox (src/modules/inbox)
 ```
+
+## Snapshots and past records
+
+Once your game is released, every record a build ever saved must still load in the next one. Two
+functions of the testing entry check it from your Lune specs and your CI, before a build ships:
+
+- `Testing.snapshot(options)` keeps, in your repository, the stored form of a few samples of every
+  slice: `snapshots/<slice>/codec<n>.json` for each entry of its codec list, and
+  `snapshots/<slice>/v<m>.json` at each migration version, with the versions of the other slices
+  at that time. The samples are the default, the studio value, then the `samples` you give, in that
+  order ("sample 1" in a message is the default). At every run, each kept `codec<n>.json` must
+  decode with entry n and encode back into the same form, and the newest entry must encode today's
+  samples into what its file keeps: an entry edited, removed or swapped fails, naming the slice,
+  the entry, the sample and the first difference. A kept `v<m>.json` above the migration list is a
+  step that was removed.
+- `Testing.checkMigrations(options)` loads every kept sample of every past version in the current
+  build, as a real load does: the codec entry of its version, then the missing steps and moves.
+  It fails when the load is refused (a step raises, the slice's `validate` refuses the result) or
+  when a slice of the result does not survive a save and a load, and it names the file and the
+  sample. A move added after its source had already dropped what it reads is reported with both
+  files. It also loads a new player, from the defaults and from the studio values.
+
+The library touches no file: you hand in the functions that read, write and list files, and your
+JSON encoder. A buffer in a stored form (`codecs.bytes`, `codecs.compact`) is kept as
+`{ "$buffer": "<base64>" }`.
+
+<!-- example: studio/snapshots -->
+```luau
+local PlayerData = require("../vendor/rbx-playerdata/src")
+local Testing = require("../vendor/rbx-playerdata/src/testing")
+local declareCoins = require("../src/server/declareCoins")
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+
+local SNAPSHOTS = "snapshots"
+
+-- Every slice of the game, as its servers declare them.
+local function declareAll(playerData: PlayerData.PlayerData)
+    declareCoins(playerData)
+end
+
+-- The library touches no file itself: it is handed these.
+local files: Testing.SnapshotFiles = {
+    read = function(path: string): string?
+        return if fs.isFile(path) then fs.readFile(path) else nil
+    end,
+    write = function(path: string, contents: string)
+        local folder = string.match(path, "^(.*)/[^/]*$")
+        if folder ~= nil and not fs.isDir(folder) then
+            fs.writeDir(folder)
+        end
+        fs.writeFile(path, contents)
+    end,
+    list = function(folder: string): { string }
+        return if fs.isDir(folder) then fs.readDir(folder) else {}
+    end,
+}
+local json: Testing.Json = {
+    encode = function(value: unknown): string
+        return serde.encode("json", value, true)
+    end,
+    decode = function(text: string): unknown
+        return serde.decode("json", text)
+    end,
+}
+
+-- Keeps the stored form of every codec entry and of the newest migration version of each slice.
+-- On a developer's machine a missing file is written, to be committed; in CI it fails.
+Testing.snapshot({
+    declare = declareAll,
+    folder = SNAPSHOTS,
+    files = files,
+    json = json,
+    samples = { coins = { { balance = 250 } } },
+    writeMissing = process.env.CI == nil,
+})
+-- Loads every kept sample, of every past version, in this build.
+Testing.checkMigrations({ declare = declareAll, folder = SNAPSHOTS, files = files, json = json })
+```
+
+Missing files are written when `writeMissing` is true: run the specs once after adding a codec entry
+or a migration step, and commit the new files with the change. In CI, `writeMissing` is false, so a
+change that forgot its files fails. A kept file is never written again, and the test never repairs
+one: the history of what your game stored is the point. Before release, when outdated data is wiped
+anyway, a deliberate change of an entry deletes its file in the same commit, where the review sees
+it. Both raise once, with every failure:
+
+```text
+the snapshot test failed (S8, S9):
+home entry 2 does not give back codec2.json, sample 2, at [1]: 10 then 5: an entry was edited, or two entries were swapped
+checkMigrations failed (S9):
+snapshots/coins/v0.json, sample 2: the load is refused (MigrationFailed): slice "coins" step 1: src/server/coins:14: no such coins
+(the stack of the step follows)
+```
+
+They run in your specs and CI, never at a Studio Play, where they would slow every start to find
+nothing a spec does not find first.
