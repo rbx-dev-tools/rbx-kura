@@ -1,7 +1,7 @@
 # Audit and switches
 
-!!! warning "In progress"
-    Both modules are written with their specs; their wiring to the core is under way. This page describes them from the [design](../design.md#11-modules), without promising exact signatures.
+!!! warning "Still hardening"
+    Both modules are written with their specs and plug into the core (`PlayerData.createAudit`, `PlayerData.createSwitches`); no game runs on them yet, and their signatures may still move.
 
 Two modules for every game in production: one to see the economy, one to turn a feature off while it is live.
 

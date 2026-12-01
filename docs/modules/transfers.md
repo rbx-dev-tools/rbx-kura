@@ -1,8 +1,5 @@
 # Transfers and dropped items
 
-!!! warning "In progress"
-    The inbox and drops modules are written, tested and swept on a stand-in for the core; their wiring to the core is under way. This page describes them from the [design](../design.md#113-inbox-and-transfers-t1-t3-t4) and from [Transfers, proof](../transfers.md), without promising exact signatures.
-
 For games where value passes from one player or key to another: gifts, messages, items dropped for someone else to pick up, deposits into a world record. The promises are T1 (**the debit is durable before the credit**), T3 (**delivered exactly once**) and I1 (**a unique item is in one place**).
 
 ## A gift
@@ -10,7 +7,7 @@ For games where value passes from one player or key to another: gifts, messages,
 A transfer pairs a debit operation on the sender with a credit operation on the receiver:
 
 ```luau
-local inbox = createInbox(playerData)
+local inbox = PlayerData.createInbox(playerData)
 local giftCoins = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
 
 -- The debit is in memory at once; the delivery is observable.
@@ -36,7 +33,7 @@ If the sender's server crashes after the debit, the entry is in the sender's key
 A dropped item stays in the dropper's record, marked as on the ground, until someone picks it up. The pick-up is a transfer from the dropper to the picker. The item thus belongs to a key at every instant, and goes back to its owner if nobody takes it.
 
 ```luau
-local drops = createDrops(playerData, inbox)
+local drops = PlayerData.createDrops(playerData, inbox)
 local swords = drops.kind({ name = "Bag.item", drop = markDropped, restore = unmark, transfer = handOver })
 
 drops.drop(userId, swords, "sword-00f3", { id = "sword-00f3" })

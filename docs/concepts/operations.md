@@ -48,4 +48,4 @@ local bought = playerData.applyAll({
 | Appears in analytics and audit | no | yes, with its name and measured deltas |
 | Yields | never | never |
 
-A game that declares no `totals` never meets any of this: every change is an ordinary change.
+A game that declares no total never meets any of this: every change is an ordinary change.

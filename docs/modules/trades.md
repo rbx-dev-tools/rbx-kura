@@ -1,6 +1,6 @@
 # Trades
 
-!!! warning "In progress"
+!!! warning "Still hardening"
     The transactions module is written and proved on the bench, on the core of the library (`src/modules/transactions`, see [the proof](../transactions.md)). It takes its decision store from the game for now: the data store port of the core has no removal yet.
 
 For what must change in several records or not at all: a trade between two players, or between a player and a world record. The promise is T2: **a trade is all or nothing.**

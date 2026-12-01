@@ -25,7 +25,7 @@ local SignSlice = playerData.slice({
 -- When the player writes: checked for valid UTF-8 and length, never filtered here.
 local written = playerText.entry(message, player.UserId)
 if written.ok then
-    playerData.update(player.UserId, SignSlice, function()
+    SignSlice.update(player.UserId, function()
         return written.value
     end)
 end

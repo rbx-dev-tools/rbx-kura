@@ -2440,13 +2440,14 @@ inventory of 2,000 items. The declaration stays a function of the slice, so `mea
 registry and the types are unchanged:
 
 ```luau
-totals = {
-    materials = PlayerData.perItem(function(bag: Bag)
-        return bag.items
+bag.total(
+    "materials",
+    PlayerData.perItem(function(data: Bag)
+        return data.items
     end, function(item: Item)
         return if item.kind == "material" then item.count else 0
-    end),
-}
+    end)
+)
 ```
 
 A table that is not frozen (a slice whose freeze a live game turned off) is counted every time, so

@@ -1,7 +1,6 @@
 # API reference
 
-!!! warning "In progress"
-    The API is still changing: work on the plug-in interface of the core and on transactions is under way. This page describes the shape of the API from the [design](../design.md#9-the-developer-api) and the code of today, without promising exact signatures. The types in `src/PlayerDataTypes.luau` are the authority until this page is generated from them.
+The public API of version 0.1.0, as a game uses it from the one entry `require(ServerStorage.PlayerData)`. The types in `src/PlayerDataTypes.luau` and `src/ResultTypes.luau` are the authority; [Getting started](../getting-started.md) shows every call in one game file that the specs run.
 
 ## The package
 
@@ -11,10 +10,25 @@
 | `createRobloxServices(engine, options?)` | The services over the real engine. The game passes `{ game, task, Instance, warn }`; the library names no Roblox global, so the same code runs in Lune. |
 | `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
-| `perItem(items, count)` | A total summed over the items of a list, for a slice's `totals`: each frozen item keeps what it adds, so an operation counts only the items it made. |
-| `testing.checkDeclarations(declare)` | In the entry `testing` (`require(PlayerData.testing)` in a game, `src/testing` in Lune), which the main entry does not load: for a Lune spec of the game, runs its declarations on a test instance and raises on a collision, naming both declarations. |
+| `perItem(items, count)` | The measure of a total summed over the items of a list, for `slice.total`: each frozen item keeps what it adds, so an operation counts only the items it made. |
+| `exhaustiveMatch(reason)` | Ends a match on `result.reason`: a reason the match does not handle is an error of the analysis, under both solvers. |
+| `createReceipts(playerData, config?)` | [Receipts](../modules/receipts.md): developer products, the purchase id and the grant in one write. |
+| `createInbox(playerData, config?)` | [Transfers](../modules/transfers.md): gifts and every other move of value from one record to another. |
+| `createDrops(playerData, inbox, config?)` | [Dropped items](../modules/transfers.md#dropped-items), built on the inbox. |
+| `createTransactions(playerData.host, config)` | [Trades](../modules/trades.md) between records this server holds, all or nothing. |
+| `createSwitches(playerData, ports, config?)` | [Switches](../modules/audit-and-switches.md#switches): features turned off live. |
+| `createAudit(playerData, ports, sink, config?)`, `createAnalyticsSink(analytics, config?)` | [Audit events](../modules/audit-and-switches.md#audit-events): one event per operation applied, handed to a sink in batches. |
+| `createPlayerText(playerData, config)`, `createRobloxTextFilter(textService, contexts)` | [Player text](../modules/player-text.md): stored raw, filtered at display. |
+| `codecs` | Codecs of Roblox datatypes and their combinators (`record`, `array`, `map`, `compact`), for the `codec` of a slice ([values](../values.md)). |
 
-Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `SaveOutcome`, `Session` and the definitions.
+Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, the definitions, and what each module returns (`Receipts`, `ReceiptInfo`, `Inbox`, `Transfer`, `Transactions`, `Switches`, `Drops`, `PlayerText`, `Audit`).
+
+A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing` in Lune), is never loaded by the main one:
+
+| Export | What it is |
+|---|---|
+| `createMemoryWorld()` | One simulated experience for the game's own specs: `server(jobId)` gives the services of one more server over shared stores and one clock; `advance`, `failNext(op, key, "before" \| "after")`, `stop`, `freeze`, `thaw`, `setOutage`, `close`, and what the servers reported (`warnings`, `failures`, `counts`, `logs`). |
+| `checkDeclarations(declare)` | Runs the declarations of the game on a test instance and raises on a collision, naming both declarations. |
 
 ## Configuration
 
@@ -23,7 +37,7 @@ Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>
 | `game` | A short prefix chosen by the game, used in store names. |
 | `dataVersion` | The version of the data. Before release, changing it starts every player from empty data (a reset, stated). |
 | `environment` | `"production"`, `"staging"`, `"test"` or `"studio"`; decided from the context when absent. Studio never touches production. |
-| `mode` | `"session"` (the default: an owner, a lease, value protected) or `"unlocked"`, for data with no value such as settings: no owner and no lease; a save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. Value never leaves (`exitsOpen` is false); a slice with `totals` or `uniques`, the modules that move value and a record of the session mode (`OtherMode`) are refused. |
+| `mode` | `"session"` (the default: an owner, a lease, value protected) or `"unlocked"`, for data with no value such as settings: no owner and no lease; a save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. Value never leaves (`exitsOpen` is false); a total or uniques declared on a slice, the modules that move value and a record of the session mode (`OtherMode`) are refused. |
 | `freezeValues` | Deep-freeze every value handed out. On by default; always on in Studio and tests. A slice may turn it off for itself, in production only. |
 | `writes` | What `run` and `edit` get: `"copy"` (the default), a private deep copy they may change in place and return, whose untouched tables keep their identity; or `"clone"`, the frozen value, cloned along the path that changes. A slice or an operation may set its own. In Studio a copy-mode write over about 1 ms warns once per slice. |
 | `doubleRun` | Run each operation and edit twice on the same input and compare; a difference names the function and the first path. Off by default; always on in Studio and tests, where a difference raises. A slice may set its own. |
@@ -44,11 +58,9 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 
 | Call | Yields | What it does |
 |---|---|---|
-| `slice(definition)` | no | Declares a slice and returns its typed handle. `key` and `default` are required; `studio`, `validate`, `totals`, `uniques`, `migrations`, `codec`, and the options a slice may set, are optional. A total summed over a list of items is declared with `perItem(items, count)`, which counts only the items new since the last value. |
-| `operation(definition)` | no | Declares a named operation: `name`, `slice`, `run`, and optionally `category`, `once` and `writes`. |
+| `slice(definition)` | no | Declares a slice and returns its typed handle. `key` and `default` are required; `studio`, `validate`, `migrations`, `codec`, and the options a slice may set, are optional. Totals and uniques are declared on the handle; left in the definition, they are refused. |
 | `recordMigration(definition)` | no | Declares a migration that moves data between slices (rename, merge, split), after the slices it writes: `name`, `reads`, `writes`, `up`, and optionally `down`, `totals` and `loses` ([migrations](../design.md#242-record-migrations-s6)). Each migration of a slice may also declare a `validate`, run on its output before the next step. |
 | `read(id, slice)` | no | The value in memory, or `nil` when no session is held. |
-| `update(id, slice, edit)` | no | Replaces the value with what `edit` returns. An edit that returns the value it was given changes nothing and fires nothing. |
 | `apply(id, operation, args)` | no | Runs an operation. |
 | `step(id, operation, args)` and `applyAll(steps)` | no | Several operations on one record, all or nothing. |
 | `exitsOpen(id)` | no | Whether value may leave the record now. |
@@ -68,10 +80,10 @@ What `slice` returns carries every call that takes a function of the slice's dat
 
 | Call | Yields | What it does |
 |---|---|---|
-| `total(name, measure)` | no | Declares a quantity that is value: lowering it is a value exit. Before the first load. |
+| `total(name, measure)` | no | Declares a quantity that is value: lowering it is a value exit. Before the first load. A total summed over a list of items is measured with `perItem(items, count)`. |
 | `uniques(list)` | no | Declares how the unique items held are listed: dropping one is a value exit. Once, before the first load. |
-| `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `category` and `once`. Any other field is refused. |
-| `update(id, edit)` | no | Replaces the value with what `edit` returns. |
+| `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `category`, `once` and `writes`. Any other field is refused. |
+| `update(id, edit)` | no | Replaces the value with what `edit` returns. An edit that returns `nil`, or the value it was given, changes nothing and fires nothing. |
 | `changed(listener)` | no | Every change of the slice, with the new and old value and the operation's name. |
 | `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot. |
 | `key`, `default` | | The slice's key and default. |
@@ -143,4 +155,4 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 
 ## Testing in Lune
 
-The library ships its simulated services to games, so a game can test its own operations under failures: `src/testing` gives several servers over one set of stores and one clock, with servers that stop or freeze and `failNext` to make the next call to a key fail before or after it lands. This part of the API will be documented with the first published release.
+The library ships its simulated services to games, so a game tests its own operations under failures: the entry `testing` above, shown in [Getting started](../getting-started.md#13-test-your-game-in-lune).

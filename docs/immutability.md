@@ -666,9 +666,8 @@ return playerData.slice({
     writes = "clone",
 })
 
-playerData.operation({
+InventorySlice.operation({
     name = "Inventory.sortAll",
-    slice = InventorySlice,
     writes = "copy", -- rare and whole-slice: comfort over the copy's cost
     run = function(data: Inventory, order: string): (Inventory?, nil)
         table.sort(data.items, compareBy(order))

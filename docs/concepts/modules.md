@@ -10,14 +10,14 @@ The core knows ownership, conditional writes, slices and operations, and nothing
 | [Audit events](../modules/audit-and-switches.md#audit-events) | Every game in production, to see its economy | A4, I2, I5 |
 | [Switches](../modules/audit-and-switches.md#switches) | Every game in production, to turn a feature off live | X1 |
 
-The pages of each module are in progress: the modules are written and tested, and their wiring to the core is under way.
+Every module is created from the one entry of the library, on the instance: `PlayerData.createReceipts(playerData)`, `PlayerData.createInbox(playerData)`. Receipts and transfers are ready to use; trades, dropped items, audit, switches and player text are written, tested on the core, and still hardening.
 
 ## How a module plugs in
 
 A module is built on an instance:
 
 ```luau
-local receipts = createReceipts(playerData, config)
+local receipts = PlayerData.createReceipts(playerData)
 ```
 
 It registers a **plug-in** with the core and returns its own API. The core calls a plug-in at a few fixed points and knows nothing else about it:

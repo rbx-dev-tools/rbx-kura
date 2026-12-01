@@ -1,8 +1,5 @@
 # Receipts
 
-!!! warning "In progress"
-    The receipts module is written and tested against a stand-in for the core; its wiring to the core is under way. This page describes it from the [design](../design.md#112-receipts-t5-t6), without promising exact signatures.
-
 For any game that sells developer products. It keeps the promise of requirement T5: **a purchase is never lost and never granted twice.**
 
 ## What a game writes
@@ -10,7 +7,7 @@ For any game that sells developer products. It keeps the promise of requirement 
 The game binds each product to a grant, which is a [named operation](../concepts/operations.md), and hands the module's answer to `ProcessReceipt`:
 
 ```luau
-local receipts = createReceipts(playerData, config)
+local receipts = PlayerData.createReceipts(playerData)
 
 receipts.handle(GEMS_100, grantGems, function(receiptInfo)
     return 100
@@ -22,6 +19,8 @@ end
 ```
 
 `process` answers the name of the decision (`"PurchaseGranted"` or `"NotProcessedYet"`), since the library names no Roblox global.
+
+`handle` binds a product to an operation on the buyer. `handleWith(productId, grant)` takes a function of the game instead, for a purchase that is not one operation on the buyer; it returns whether it granted. **A grant never yields**: it must put the purchase in memory at once, because the purchase id is recorded right after it and the two must leave in one write. A grant that yields is stopped where it stands (its thread is closed, so what came after the yield never runs), one that raises is caught with its stack, and both answer `NotProcessedYet` with nothing recorded and a warning that names the grant.
 
 ## How it keeps the promise
 

@@ -13,8 +13,8 @@ end)
 
 [Getting started](getting-started.md){ .md-button .md-button--primary } [Guarantees](guarantees.md){ .md-button }
 
-!!! warning "Experimental. Do not use in production."
-    Nothing is published to Wally or pesde yet, and the name is a working name. The core runs in a deterministic simulation and on a fake engine; it has not run in Roblox yet. The library will not be called ready until its fault-injection bench and a trial on real servers both pass.
+!!! warning "Before 1.0"
+    Version 0.1.0 is not published to Wally or pesde yet, and the name is a working name. The core passes its fault-injection bench, and its protocol ran on live Roblox servers through Open Cloud; no game with players has run on the library yet. Use it in a game in development, not in one with a live economy.
 
 **Proved before it is built.** Every guarantee has a scenario in a deterministic simulation that injects the failures Roblox servers really meet: write conflicts, throttling, a write that lands but returns an error, frozen servers, skewed clocks, outages. The handover between servers is also model-checked in TLA+.
 
@@ -34,9 +34,10 @@ This library starts from that list of failures rather than from an API. [Guarant
 |---|---|
 | Requirements | written and reviewed ([Requirements](requirements.md)) |
 | Fault-injection bench | 23 scenarios with invariants on the recorded history, run against ProfileStore as a baseline ([The bench](bench.md)) |
-| Core, session mode | version 1 written: the record, the three conditional writes, the lease, the handover, slices, named operations, signals. Runs in Lune and on the bench; not yet in Roblox |
-| Modules | receipts, switches, audit, transfers and dropped items, and trades, written with their specs and run on the core in their scenarios |
-| Trial on real servers | not started |
+| Core, session mode | ready to use: slices, operations, sessions, the handover, teleports, signals. Runs in Lune, on the bench, and its protocol on live servers through Open Cloud |
+| Receipts, gifts (the inbox), codecs | ready to use, on the core |
+| Trades, dropped items, audit, switches, player text, the `unlocked` mode | written and tested on the core; still hardening |
+| A game with real players | not started |
 
 ---
 
