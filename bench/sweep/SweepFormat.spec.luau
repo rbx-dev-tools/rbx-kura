@@ -18,7 +18,8 @@ return function(spec: SpecTypes.Spec)
         local proven: { [string]: boolean } = {}
         for _, name in SweepFormat.QUICK_SCENARIOS do
             local scenario = scenarioNamed(name)
-            for _, id in if scenario ~= nil then scenario.proves else {} do
+            local proves: { string } = if scenario ~= nil then scenario.proves else {}
+            for _, id in proves do
                 proven[id] = true
             end
         end

@@ -44,7 +44,7 @@ return function(spec: SpecTypes.Spec)
         local adapter = adapterFactories.playerdata()
         local unswept: AdapterTypes.Adapter = table.clone(adapter)
         unswept.capabilities = table.clone(adapter.capabilities)
-        unswept.capabilities.sweep = nil
+        unswept.capabilities.sweep = false
         local prepared = 0
         for seed = 1, 5 do
             local swept = checkHistory(runScenario(crashInTrade, adapter, seed))
