@@ -80,8 +80,10 @@ lune run immutability -- cloud                  the same study on real servers (
 | Fingerprint | `fingerprint` before and after, on every adapter | After a change meant only to make the bench faster: every line must stay the same | 7.5 min for every adapter, 8 processes at once |
 
 The quick tier (`SweepFormat.QUICK_SCENARIOS`) keeps one or two scenarios per guarantee of the
-core, the cheap ones where there is a choice, and the soup; the long outages and departures, the
-large values and most scenarios of the modules wait for the full sweep. A heavy sweep runs as
+core, the cheap ones where there is a choice, and the soup, with the announced restart on a slow
+store (E8), the reserve of the budget (E3) and a rejoin at every step of a release; the long
+outages and departures, the large values and most scenarios of the modules wait for the full
+sweep. A heavy sweep runs as
 one job holding one CPU slot of the second PC: its workers are its own.
 
 Type analysis, formatting, lints and commit messages, as the specs do not run them:
@@ -120,19 +122,19 @@ in the core turns CI red. The job runs only where `.lune/bench.luau` has the qui
 says so and passes. A newer push to a branch cancels the run of the older one, except on main.
 
 **Expected breaches.** `bench/sweep/ExpectedBreachFormat.luau` lists, by adapter, scenario and
-requirement id, the breaches the baselines make by design: 183 entries over `profilestore`,
+requirement id, the breaches the baselines make by design: 173 entries over `profilestore`,
 `profilestore-60`, `naive`, `naive-transact` and `naive-modules`, taken from their 40-seed full
-sweeps (2026-12-01, `--jobs 4`: 141, 163, 83, 212 and 252 s). `sweep --expected` reports a breach
+sweeps on the tree with the rest pass, the T1 of a vanished item and every scenario of batch 4
+(2026-12-01, `--jobs 4`: 150, 167, 92, 231 and 275 s). `CHECK` stays listed for `corruptSlice` on
+the three naive adapters: they write over a record they cannot read, and its coins no longer add
+up. `sweep --expected` reports a breach
 the list holds for its adapter and lets it through; any other breach is listed with its seeds
 under "breaches outside" in the report, and the sweep exits with 1 (`unexpectedBreaches`). The
 core has no entry, in any mode. An entry only lets a breach through, it never asks for one, so a
 baseline that stops breaching keeps its entries until the list is taken again from new full
 sweeps; a new scenario or a new check that makes a baseline breach something else fails the sweep
-until it is listed. The quick tier with `--expected` (same day): `profilestore`, `naive-modules`
-and `playerdata-unlocked` exit 0; `playerdata` exits 1 on T6 (`changeOfServer` 2, `clockSkew` 3,
-`shutdownFiftyPlayers` 2 5, `ordinaryActionSpam` 3, `transactionInterleaved` 3,
-`failingMigration` 3 5), the records left prepared at rest that the section on the core
-describes.
+until it is listed. The quick tier with `--expected`: see "With the rest pass" in the section on
+the core for what `playerdata` still breaches.
 
 `.luaurc` sets strict mode for the whole repository and maps `@lune` to the definitions
 `lune setup` installs in the home directory. The bench passes the strict analysis of luau-lsp
@@ -362,9 +364,11 @@ Adapters today:
   transfers: a dropped item moves from `items` to `ground` in its owner's record and stays
   there, listed in the zone of the module, until a pick-up, a transfer from the dropper to the
   picker, takes it, or it comes back. The game thus moves no value by hand on this adapter.
-  `readStored` reports the transaction a record is prepared for, so T6 is judged on the core. It
-  has no audit, no tool (so no sweep of orphan transactions) and no limit yet: the scenarios that
-  need one of those are not applicable to it.
+  `readStored` reports the transaction a record is prepared for, so T6 is judged on the core. Its
+  one tool is the sweep of orphan transactions (capability `sweep`, `sweepCore`):
+  `sweepTransactions` of the module through the quiet load, on the decision keys it is handed, on
+  the same ports as the trade scenarios (`sweepPortsOf`). It has no audit, no other tool and no
+  limit yet: the scenarios that need one of those are not applicable to it.
 - `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
   refuses. The game plays on whatever `canMoveValue` says, since the data holds no value the mode
@@ -436,6 +440,25 @@ now applicable, have no violation. Two things are left, both reported as breache
 `playerdata-unlocked` on the same commit (1170 s): no breach of a stated requirement; the
 breaches outside the mode are those of the paragraph on that mode.
 
+**With the rest pass, 40 seeds** (2026-12-01, `--jobs 4`): the core maps the sweep, every run
+ends with the rest pass, and a release written still prepared after its own server decided is
+a T2. T6 is gone from every scenario but `sliceRenamedDuringRollout` 3 and 17. What is left is
+the library's, not the bench's:
+
+- **T2, a release written still prepared**, in 25 scenarios, on exactly the seeds of the T6 above
+  (`ordinaryActionSpam` 3, `restartAnnouncedSlowStore` 1 to 39, `shutdownFiftyPlayers` 15
+  seeds...). Traced on `ordinaryActionSpam` 3, with no fault and a clean shutdown: trade531 is
+  prepared on 1001 and 1003, the shutdown starts at 85.61 s, server A writes the decision
+  `aborted` at 85.89 s, then writes the releases of 1001 (86.05 s) and 1003 (86.15 s) still
+  holding `tx.pending` of that transaction: the abort decided during the release wait never
+  reaches the release write, and the record waits for its next load.
+- **T6, T2 and I1 on `sliceRenamedDuringRollout` 3 and 17**: the transaction prepared on the old
+  build names the slice `game`, the migration `renameGame` of the new build moves the data to
+  `progress`, and no load can apply its steps any more.
+
+`playerdata-unlocked` (1346 s): no breach of a stated requirement; T1 now counts outside the
+mode, where the last write of the slice wins.
+
 **With the development checks of version 7** (2026-12-01, `--jobs 4`, 850 s): the bench runs the
 core in the test world, so the double run, the replay check and yield detection are forced on in
 every scenario (C4), with the default writing mode `copy`. The 40-seed sweep of `playerdata` gives
@@ -506,22 +529,32 @@ the amount.
 
 `bench/invariants`, all checked on the recorded history after the run.
 
+**The rest pass and the settled state.** Every run is brought to `rest` the same way
+(`runScenario`), and every check judges the run as it stands there. An adapter with the capability
+`sweep` then goes through a rest pass (`restPass`): every player comes back once to a fresh
+server of the newest build, which loads the record and releases it at once (a short session), and
+the sweep tool runs on the decision keys left. A load resolves a record prepared for a
+transaction, the sweep clears a decision key nobody acknowledged, as at the end of the trade
+scenarios (`restTrades`). Only T6 and the conservation of value (T1 to T4, I1) judge the settled
+state after the pass (`Facts.settled`); the other checks never see its writes, and the records
+it resolved stay counted (`preparedAtRest`).
+
 | Id | Invariant | How it is checked |
 |---|---|---|
 | P1 | Only the holder writes owned data | Every write that changes a profile's data comes from the server holding the record in the version it replaced (or loading a record nobody holds). The session counter of a key never goes down. A lock is never taken outside a load |
 | P2 | No value leaves through a server that no longer holds the record, or whose save failed | Every gift, trade, drop or deposit happens while the acting server is the holder, and while the last save its library reported for that session is not `Failed`, `Unknown` or `NotOwned` (value cannot move). Measure: the **stale-serving window**, the seconds a superseded session stays served, frozen time not counted |
 | P3 | A record is never taken from a live holder | No write of another server moves the lock away from a server that runs and whose game still lets value leave that profile, judged at the instant of the write |
 | P4 | A player gets a session or a refusal, and finds everything | Every arrival ends in a load, a failed load or a kick. In a scenario marked `lossless` (a change of server, a game update), any progress lost is a breach. Measures: load time, failed loads |
-| T1 to T4 | Value is conserved across transfers | At rest, a credit is durable only with its debit, and once: gifts and trades (T1 by hand, T2 through a transaction, T3 through a transfer), chest deposits (T4). A debit durable without its credit is value destroyed, unless the transfer still waits in an outbox or an inbox, or is parked there (refused by its credit for good, kept for a tool): it is then **in transit**, counted apart. Destroyed value is a breach where the library carried the move (T2, T3, a deposit it sent). A transaction reported abandoned must leave nothing behind |
-| T6 | Nothing stays hanging | At rest, no record is still prepared for a transaction. A refund a tool reported done is in the profile exactly once, or still waits in the record |
-| I1 | A unique item is in one place | At rest, no item id is in two containers. Items in none are counted as lost |
+| T1 to T4 | Value is conserved across transfers | Once the run is settled (below), a credit is durable only with its debit, and once: gifts and trades (T1 by hand, T2 through a transaction, T3 through a transfer), chest deposits (T4). A debit durable without its credit is value destroyed, unless the transfer still waits in an outbox or an inbox, or is parked there (refused by its credit for good, kept for a tool): it is then **in transit**, counted apart. Destroyed value is a breach where the library carried the move (T2, T3, a deposit it sent). A transaction reported abandoned must leave nothing behind. A unique item a record held that is in no container is destroyed (T1); a drop excuses it only on a library that keeps dropped items in server memory, not on one with `drops` |
+| T6 | Nothing stays hanging | Once the run is settled, no record is still prepared for a transaction and no decision key is left. Measure: the records prepared at rest, before the rest pass (`preparedAtRest`). A release written still prepared for a transaction its own server had already decided breaches T2. A refund a tool reported done is in the profile exactly once, or still waits in the record |
+| I1 | A unique item is in one place | At rest, no item id is in two containers. Items in none are counted as lost, and breach T1 once a record held them |
 | E1 | Saved means on the key | Every save reported `Saved` matches a write of exactly that data by that server. Measures: writes that landed while the call raised, whether the library later recognised them (it needs `lastSession` in the record), releases that landed but were not reported saved |
 | E2, T5 | Nothing granted twice, no purchase lost | Every receipt answered `PurchaseGranted` is in the stored profile, once |
 | E4 | Closing saves everything it can | BindToClose never returns while a release is in flight. Measures: shutdown time, servers killed at 30 s |
 | E5 | A failed load destroys nothing | A session that loaded less than the key held never writes the key |
 | A1, E6 | An ordinary action is free | A run of earns bracketed by a scenario neither moves the clock (it never yields) nor sends a data store request. A burst of actions that write at once leaves at least one request in the budgets of the server |
 | E7 | A record does not grow until it breaks | The data store never refuses a value of the profile store (too large, or not valid UTF-8) |
-| E8 | An announced restart saves every record and closes nothing | A server told of its restart writes every record it holds within `RESTART_SAVE_SECONDS` (8 s) of the announcement, and again `RESTART_SAVE_LEAD_SECONDS` (10 s) before the announced time; a record held at the announcement whose player stayed is still held at that second save. A save is not judged once the server closes or loses the record |
+| E8 | An announced restart saves every record and closes nothing | A server told of its restart writes every record it holds by a call made within `RESTART_CALL_SECONDS` (3.5 s) of the announcement that lands within `RESTART_SAVE_SECONDS` (8 s), and again the same way `RESTART_SAVE_LEAD_SECONDS` (10 s) before the announced time (a save in flight at the announcement does not count: the fake records when each write was called); a record held at the announcement whose player stayed is still held at that second save. A save is not judged once the server closes or loses the record. The close with no BindToClose that requirement E8 names is `serverCrash` in effect: no scenario of that name |
 | E9 | A teleported player is sent only once released, and finds a session | The call to TeleportService comes while the source no longer holds the record, and never in a teleport the library answered as cancelled. The destination loads within 5 s (the record was free). A player who was not sent after all (the call raised, `TeleportInitFailed`) gets a session on the source again within 60 s. What the player had is judged by the loss measure (`checkTeleports`) |
 | E10 | The renewals of a full server stay within their share of the write budget | In a span a scenario brackets (`budgetStart`, `budgetEnd`), the writes of the server to the profile keys stay under 35 % of what the experience may write with that many players, no request of the server meets a throttle code (the fake records them), and every record is still held at the end. Measures: the share of the experience's writes and of the server's own budget (`checkRenewalBudget`) |
 | E3 | The library never takes the share of the request budget the game keeps | In a span a scenario brackets (`reserveStart` with the players of the server and the reserve, `reserveEnd`), the writes of the server to the profile keys in any minute fit in 20 a minute for each player less the reserve (with the writes of two more seconds: a commit is seen when it lands, a write is counted when it leaves), no request of the server meets a throttle code, and every record is still held at the end (`checkBudgetReserve`). |
