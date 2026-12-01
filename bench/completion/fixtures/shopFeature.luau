@@ -9,6 +9,7 @@ local PlayerData = require("../../../src")
 
 export type Coins = { balance: number, history: { number } }
 type Item = { kind: string, level: number }
+type Gear = { equipped: string?, slots: number }
 
 local NO_COINS: Coins = { balance = 0, history = {} }
 
@@ -39,6 +40,16 @@ return function(services: PlayerData.Services, userId: number)
             held[id] = true
         end
         return held
+    end)
+
+    -- A slice whose type is named at the call: its default needs no typed local and may leave out
+    -- an optional field.
+    local gearSlice = playerData.slice<<Gear>>({ key = "gear", default = { slots = 4 } })
+    local _withOptional = playerData.slice<<Gear>>({ key = "gearFull", --[[@gear.optional=default = { slots = 4, equipped = "sword" } })]]default = { slots = 4 } })
+    local _wrongType = playerData.slice<<Gear>>({ key = "gearWrong", --[[@gear.wrong=default = { slots = "four" } })]]default = { slots = 4 } })
+    local _missing = playerData.slice<<Gear>>({ key = "gearMissing", --[[@gear.missing=default = { equipped = "sword" } })]]default = { slots = 4 } })
+    gearSlice.total("slots", function(data)
+        return data.--[[@gear.data]]slots
     end)
 
     -- Operations: only the arguments are annotated, since nothing else says what they are.

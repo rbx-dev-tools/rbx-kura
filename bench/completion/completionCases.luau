@@ -69,6 +69,26 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = { "items" }, exact = true, hover = INVENTORY },
             },
             {
+                marker = "gear.optional",
+                what = "`slice<<Gear>>` takes a default that gives the optional field",
+                expect = { noError = true },
+            },
+            {
+                marker = "gear.wrong",
+                what = "`slice<<Gear>>` with a field of the wrong type in its default is a type error",
+                expect = { error = "string" },
+            },
+            {
+                marker = "gear.missing",
+                what = "`slice<<Gear>>` with a default that lacks a required field is a type error",
+                expect = { error = "slots" },
+            },
+            {
+                marker = "gear.data",
+                what = "`data` of a slice typed by `slice<<Gear>>`, its default without the optional field",
+                expect = { items = { "equipped", "slots" }, exact = true, hover = "equipped: string?" },
+            },
+            {
                 marker = "operation.options",
                 what = "the options of `operation({ ... })` not written yet",
                 expect = { items = { "category", "once", "writes" } },
