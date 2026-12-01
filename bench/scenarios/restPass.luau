@@ -1,5 +1,5 @@
 -- The rest pass of a run, after the `rest` event and only for an adapter with the capability
--- `sweep`: every player comes back once, to a fresh server of the last build, which loads the
+-- `sweep`: every player comes back once, to a fresh server of the newest build, which loads the
 -- record and releases it at once (a short session), and the sweep tool then runs on the decision
 -- keys that are left. A load is what resolves a record prepared for a transaction, and the sweep
 -- is what clears a decision key nobody acknowledged (requirement T6), as at the end of the trade
@@ -36,7 +36,7 @@ local function restPass(world: WorldTypes.World, platform: GameTypes.Platform, a
     end
 
     -- The bugs of a build are fixed by the time the players come back.
-    local build = table.clone(platform.lastBuild())
+    local build = table.clone(platform.newestBuild())
     build.brokenValidate, build.leak = false, 0
     local users: { number } = {}
     for _, key in world.backend.keys(adapter.store) do
