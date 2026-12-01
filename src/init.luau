@@ -60,6 +60,7 @@ export type ApplyResult<R, T> = PlayerDataTypes.ApplyResult<R, T>
 export type StepsResult = PlayerDataTypes.StepsResult
 export type StepRefusal = PlayerDataTypes.StepRefusal
 export type StepCause = PlayerDataTypes.StepCause
+export type PlayerHandle = PlayerDataTypes.PlayerHandle
 export type Reason = PlayerDataTypes.Reason
 export type Failure = PlayerDataTypes.Failure
 export type SaveOutcome = PlayerDataTypes.SaveOutcome

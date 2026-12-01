@@ -125,6 +125,16 @@ return function(services: PlayerData.Services, userId: number)
     if added.ok then
         local _kind = added.value.--[[@result.value]]kind
     end
+    -- The calls bound to one player: no id to pass, and the values keep their types.
+    local me = playerData.forPlayer({ UserId = userId })
+    local mine = me.--[[@forPlayer]]read(coinsSlice)
+    if mine ~= nil then
+        local _mine = mine.--[[@forPlayer.read]]balance
+    end
+    local spentByMe = me.apply(spend, 1)
+    if spentByMe.ok then
+        local _left = spentByMe.data.--[[@forPlayer.data]]balance
+    end
     local _earned = playerData.apply(userId, earn, --[[@wrong.args="ten")]]10)
     -- Several steps: a refusal names the step that refused, and why, typed by its cause.
     local both = playerData.applyAll({ playerData.step(userId, earn, 1), playerData.step(userId, spend, 2) })

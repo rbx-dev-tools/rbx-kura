@@ -26,6 +26,7 @@ local checkSliceKind = require("./checkSliceKind")
 local closeSessions = require("../session/closeSessions")
 local createBudget = require("../budget/createBudget")
 local createHost = require("./createHost")
+local createPlayerHandle = require("./createPlayerHandle")
 local createRecordsApi = require("../records/createRecordsApi")
 local createRecordsPlugin = require("../records/createRecordsPlugin")
 local createSignals = require("./createSignals")
@@ -50,6 +51,7 @@ local restartSessions = require("../session/restartSessions")
 local schemaOf = require("../slices/schemaOf")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
+local userIdOf = require("./userIdOf")
 local waitForLoad = require("../session/waitForLoad")
 
 type Id = PlayerDataTypes.Id
@@ -294,7 +296,8 @@ local function createPlayerData(
         return release.await().outcome
     end
 
-    return {
+    local instance: PlayerDataTypes.PlayerData
+    instance = {
         slice = slice,
         retiredSlice = function(definition: PlayerDataTypes.RetiredSliceDefinition)
             checkSliceKind(context.kinds, definition.kind, `the retired slice "{tostring(definition.key)}"`)
@@ -308,6 +311,9 @@ local function createPlayerData(
         step = step,
         edit = edit,
         applyAll = applySteps,
+        forPlayer = function(player: unknown): PlayerDataTypes.PlayerHandle
+            return createPlayerHandle(instance, userIdOf(player))
+        end,
         canMoveValue = function(id: Id): boolean
             local session = context.held[id]
             return session ~= nil and moveRefusal(context, session, nil) == nil
@@ -361,6 +367,7 @@ local function createPlayerData(
         idOf = records.idOf,
         subjectOf = records.subjectOf,
     }
+    return instance
 end
 
 return createPlayerData

@@ -4579,3 +4579,28 @@ a load of that id answers; the documentation shows the call with a limit.
 **What it does not do.** It never starts a load: the game's loader (`bindPlayers` or its own
 `loadAsync`) does. It does not follow a session after it answered: a session lost later is
 `sessionLost`.
+
+### 31.4 Calls bound to a player (A24)
+
+`Id` stays `number | string` (owner's decision): a profile, a world, a slot and a member record
+share one id space (N7), and the callbacks keep giving that id. What a script holding a Player
+lacked was the other direction: every call took `player.UserId`, and a helper written by each game
+to bind them. `forPlayer(player)` answers a `PlayerHandle`: `read`, `apply`, `step`, `edit`,
+`applyAll`, `waitForLoad` and `userId`, each the instance's call with the player's user id
+(`createPlayerHandle`). It is the smallest set that covers a script's daily work; the loads,
+releases, teleports and views stay on the instance, where a game's player loader calls them.
+
+**Why the player is `unknown`.** The type would be `{ UserId: number }`, but the old solver does
+not take a `Player`, an instance, for a table type, and the library is analysed without the Roblox
+definitions that would name `Player` (section 0 of the requirements). `userIdOf` checks at run
+time that it got a table or an instance with a numeric `UserId`, and raises otherwise with what it
+got, so `forPlayer(player.UserId)` is caught at its first run. A table with that field is a player
+too, which specs and tools use.
+
+**A step for another id.** `applyAll` on a handle refuses with `SeveralRecords` a step whose id is
+not the player's, so a step made with the instance's `step(otherId, ...)` cannot change another
+record through it.
+
+**Not cached.** A handle is a small table of closures over the instance and the id; it holds no
+session, so one kept across a departure and a return still works, and answers as the instance
+would (`nil`, `NotLoaded`).

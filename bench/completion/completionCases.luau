@@ -25,6 +25,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "canMoveValue",
                         "checkManifestAsync",
                         "edit",
+                        "forPlayer",
                         "createRecordAsync",
                         "deleteRecordAsync",
                         "host",
@@ -194,6 +195,24 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "apply.data",
                 what = "`result.data.`: the value `apply` left in the slice (A22)",
+                expect = { items = COINS, exact = true, hover = "balance: number" },
+            },
+            {
+                marker = "forPlayer",
+                what = "the calls bound to one player (A24)",
+                expect = {
+                    items = { "apply", "applyAll", "edit", "read", "step", "userId", "waitForLoad" },
+                    exact = true,
+                },
+            },
+            {
+                marker = "forPlayer.read",
+                what = "what `forPlayer(player).read` gives, after a nil check",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "forPlayer.data",
+                what = "the value `forPlayer(player).apply` left, typed by the slice",
                 expect = { items = COINS, exact = true, hover = "balance: number" },
             },
             {

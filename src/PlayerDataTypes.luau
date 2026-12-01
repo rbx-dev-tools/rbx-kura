@@ -203,6 +203,19 @@ export type View = {
     read: <T>(slice: Slice<T>) -> T?,
 }
 
+-- The calls of an instance bound to one player's profile (A24), from `forPlayer(player)`: each is
+-- the instance's call with `player.UserId` as its id. `applyAll` refuses a step built for another
+-- id with `SeveralRecords`.
+export type PlayerHandle = {
+    userId: number,
+    read: <T>(slice: Slice<T>) -> T?,
+    apply: <A, R, T>(operation: Operation<A, R, T>, args: A) -> ApplyResult<R, T>,
+    step: <A, R>(operation: Operation<A, R>, args: A) -> Step,
+    edit: <T>(slice: Slice<T>, edit: (data: T) -> T?) -> Step,
+    applyAll: (steps: { Step }) -> StepsResult,
+    waitForLoad: (maxSeconds: number?) -> Result<Session>,
+}
+
 export type PlayerData = {
     slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
     -- Declares a slice that left the game, which moves still read (S6). Before the first load.
@@ -220,6 +233,11 @@ export type PlayerData = {
     -- One record, all or nothing, synchronous. The results of the steps, in order: the result of
     -- an operation, the new value of an update; and the value each step's slice was left with.
     applyAll: (steps: { Step }) -> StepsResult,
+    -- The calls above bound to the profile of one player (A24): `forPlayer(player).read(coins)`.
+    -- `player` is a Player, or any table with a numeric `UserId`; it is `unknown` because the old
+    -- solver never takes a Player for a table type (requirements, section 0), and is checked when
+    -- called.
+    forPlayer: (player: unknown) -> PlayerHandle,
     -- Whether value may leave the record now (A9).
     canMoveValue: (id: Id) -> boolean,
 

@@ -269,15 +269,16 @@ Under LuauSolverV2, an operation that can refuse states its results (`): (Coins?
 
 `bindPlayers` loads each player who arrives, releases each player who leaves, and sends away a player whose data could not be loaded or whose session another server took. A game that wants another policy calls `playerData.loadAsync(userId)` and `playerData.releaseAsync(session)` itself; a release takes the session a load returned, never the player, so the handler of an old visit cannot release a new one.
 
-A script that needs the data of a player who just arrived waits for it with `waitForLoad`, which yields until the record is loaded and never polls. It answers the session, or why not: `Left` (the player left first), `Timeout` (the limit you gave passed), or the reason the load was refused with.
+A script that needs the data of a player who just arrived waits for it with `waitForLoad`, which yields until the record is loaded and never polls. It answers the session, or why not: `Left` (the player left first), `Timeout` (the limit you gave passed), or the reason the load was refused with. `forPlayer(player)` gives `read`, `apply`, `applyAll` with its `step` and `edit`, and `waitForLoad` already bound to that player, so a script holding a Player never passes an id.
 
 ```luau
 Players.PlayerAdded:Connect(function(player)
-    local loaded = playerData.waitForLoad(player.UserId, 30)
+    local mine = playerData.forPlayer(player) -- the calls below, with `player.UserId` as their id
+    local loaded = mine.waitForLoad(30)
     if not loaded.ok then
         return -- "Left", "Timeout", or why the load was refused
     end
-    showBalance(player, playerData.read(player.UserId, coins))
+    showBalance(player, mine.read(coins))
 end)
 ```
 
