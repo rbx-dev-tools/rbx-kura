@@ -14,6 +14,8 @@ local function observeSemantics(): { ImmutTypes.Check }
     local checks: { ImmutTypes.Check } = {}
     local harness: ConformanceTypes.Harness = {
         store = refuse,
+        otherStore = refuse,
+        listKeys = refuse,
         key = refuse,
         spawn = function(_fn: () -> ())
             refuse()

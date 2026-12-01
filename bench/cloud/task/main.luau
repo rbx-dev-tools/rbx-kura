@@ -48,6 +48,19 @@ local engine = {
             pages:AdvanceToNextPageAsync()
         end
     end,
+    listKeys = function(name, prefix)
+        local pages = DataStoreService:GetDataStore(name):ListKeysAsync(prefix, 50)
+        local listed = {}
+        while true do
+            for _, item in pages:GetCurrentPage() do
+                table.insert(listed, item.KeyName)
+            end
+            if pages.IsFinished then
+                return listed
+            end
+            pages:AdvanceToNextPageAsync()
+        end
+    end,
     getVersion = function(name, key, version)
         return (DataStoreService:GetDataStore(name):GetVersionAsync(key, version))
     end,

@@ -7,6 +7,11 @@ return table.freeze({
     PURPOSE_CASES = "cases",
     PURPOSE_PROBES = "probes",
     PURPOSES = table.freeze({ "cases", "probes" }),
+    -- The stores a case uses as a game uses a store per player (requirement N7): this purpose
+    -- followed by an index, at most `MAX_OWN_STORES` of them, so the cleanup finds them all in one
+    -- page of the listing of the run's stores.
+    PURPOSE_OWN = "own",
+    MAX_OWN_STORES = 20,
     -- Roblox refuses a longer data store name.
     STORE_NAME_LENGTH = 50,
     -- What a printed line starts with when it is a record. The rest of the line is its JSON.

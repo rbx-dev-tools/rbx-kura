@@ -24,6 +24,18 @@ local function createFakeHarness(world: WorldTypes.World, limits: DataStoreTypes
         store = function(caller: string): DataStoreTypes.DataStore
             return serverOf(caller).getDataStore(STORE)
         end,
+        otherStore = function(caller: string, index: number): DataStoreTypes.DataStore
+            return serverOf(caller).getDataStore(`{STORE}.own{index}`)
+        end,
+        listKeys = function(index: number, prefix: string): { string }
+            local listed: { string } = {}
+            for _, key in world.backend.keys(`{STORE}.own{index}`) do
+                if string.sub(key, 1, #prefix) == prefix then
+                    table.insert(listed, key)
+                end
+            end
+            return listed
+        end,
         key = function(name: string): string
             return name
         end,
