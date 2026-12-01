@@ -41,14 +41,20 @@ export type Clocks = {
 
 -- How strict `isStorable` is. `refuseBuffers` refuses a buffer anywhere in the value, for a slice
 -- whose stored form must stay readable as JSON by tools that do not decode buffers.
-export type StorableOptions = { refuseBuffers: boolean? }
+-- `known` holds frozen tables already checked whole, which the walk skips (design 19.4).
+export type StorableOptions = { refuseBuffers: boolean?, known: { [unknown]: number }? }
 
 -- A value that isStorable accepts, as a type: what a match over the kinds of a stored value covers.
 export type Storable = number | string | boolean | buffer | { [unknown]: Storable }
 
--- An error caught by `safeCall`: its message, and the stack of the place it was raised, taken
--- while that stack still existed. `traceback` starts with the message.
-export type Failure = { message: string, traceback: string }
+-- How a call of game code failed: it raised, or it yielded where it must not (requirement A12).
+-- Both names are reasons of `PlayerDataTypes.Reason`, so a caller refuses with `failure.kind`.
+export type FailureKind = "Raised" | "Yielded"
+
+-- An error caught by `safeCall` or `callGame`: its message, and the stack of the place it was
+-- raised (or of the thread where it yielded), taken while that stack still existed. `traceback`
+-- starts with the message.
+export type Failure = { kind: FailureKind, message: string, traceback: string }
 
 -- What `safeCall` answers: the value the function returned, or the error it raised.
 export type Caught<R> = { ok: true, value: R } | { ok: false, failure: Failure }

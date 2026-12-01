@@ -7,16 +7,17 @@
 -- refuses the load with "MigrationFailed" (S2); a slice that does not decode or validate refuses
 -- it with "Corrupt" (I4), as does one whose live value would hold a buffer (checkSlice). A slice is
 -- never reset to its default. Slices this build does not declare are not looked at, nor are the
--- migrations the record lists for them.
+-- migrations the record lists for them. A codec, a migration or a validator that yields refuses
+-- the load with "Yielded" (A12).
 local RecordTypes = require("../record/RecordTypes")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
+local callGame = require("../../libraries/callGame")
 local containsBuffer = require("../../libraries/containsBuffer")
 local deepCopy = require("../../libraries/deepCopy")
 local fillFromDefault = require("./fillFromDefault")
 local isUnknownMigration = require("./isUnknownMigration")
 local runMigrations = require("./runMigrations")
-local safeCall = require("../../libraries/safeCall")
 
 local function refuse(reason: SliceTypes.LoadRefusal, detail: string): SliceTypes.Prepared
     return { ok = false, reason = reason, detail = detail, data = {}, migrations = {} }
@@ -35,6 +36,7 @@ local function prepareLoad(
         end
     end
 
+    local detect = registry.detectYields ~= false
     local data: { [string]: unknown } = {}
     local ran: { string } = {}
     for _, key in registry.order do
@@ -54,20 +56,29 @@ local function prepareLoad(
             local value = deepCopy(stored)
             local decode = entry.decode
             if decode ~= nil then
-                local decoded = safeCall(decode, value)
+                local decoded = callGame(detect, decode, value)
                 if not decoded.ok then
+                    if decoded.failure.kind == "Yielded" then
+                        return refuse("Yielded", `slice "{key}" yielded in its codec: {decoded.failure.traceback}`)
+                    end
                     return refuse("Corrupt", `slice "{key}" does not decode: {decoded.failure.traceback}`)
                 end
                 value = decoded.value
             end
-            local migrated, names, problem = runMigrations(entry, value, listed)
+            local migrated, names, problem, yielded = runMigrations(entry, value, listed, detect)
             if problem ~= nil then
-                return refuse("MigrationFailed", problem)
+                return refuse(if yielded then "Yielded" else "MigrationFailed", problem)
             end
             value = fillFromDefault(migrated, entry.default)
-            local checked = safeCall(entry.validate, value)
+            local checked = callGame(detect, entry.validate, value)
             if not checked.ok then
-                return refuse("Corrupt", `slice "{key}" raised in its validator: {checked.failure.traceback}`)
+                local reason: SliceTypes.LoadRefusal = if checked.failure.kind == "Yielded"
+                    then "Yielded"
+                    else "Corrupt"
+                return refuse(
+                    reason,
+                    `slice "{key}" {string.lower(checked.failure.kind)} in its validator: {checked.failure.traceback}`
+                )
             elseif checked.value ~= true then
                 return refuse("Corrupt", `slice "{key}" does not pass its validator`)
             end

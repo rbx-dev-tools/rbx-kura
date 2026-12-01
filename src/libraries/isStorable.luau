@@ -3,13 +3,23 @@
 -- UTF-8, a table that mixes positions and string keys, an array with holes, a key that is neither,
 -- and a table that contains itself. A buffer is accepted (a data store keeps its bytes, see
 -- measureBytes), unless `options.refuseBuffers` is set. Returns false with the reason.
+--
+-- `options.known` holds frozen tables already checked whole (design 19.4, `checkSlice`): a frozen
+-- table cannot have changed since, so the walk skips it.
 local LibraryTypes = require("./LibraryTypes")
 local asTable = require("./asTable")
 local isFiniteNumber = require("./isFiniteNumber")
 
-local check: (value: unknown, open: { [unknown]: boolean }, refuseBuffers: boolean) -> string?
+type Walk = { open: { [unknown]: boolean }, refuseBuffers: boolean, known: { [unknown]: number }? }
 
-local function checkTable(fields: { [unknown]: unknown }, open: { [unknown]: boolean }, refuseBuffers: boolean): string?
+local check: (value: unknown, walk: Walk) -> string?
+
+local function checkTable(fields: { [unknown]: unknown }, walk: Walk): string?
+    local known = walk.known
+    if known ~= nil and known[fields] ~= nil then
+        return nil
+    end
+    local open = walk.open
     if open[fields] then
         return "a table that contains itself"
     end
@@ -28,7 +38,7 @@ local function checkTable(fields: { [unknown]: unknown }, open: { [unknown]: boo
         elseif key % 1 ~= 0 or key < 1 or key > length then
             return "an array with holes"
         end
-        local problem = check(item, open, refuseBuffers)
+        local problem = check(item, walk)
         if problem ~= nil then
             return problem
         end
@@ -43,10 +53,10 @@ local function checkTable(fields: { [unknown]: unknown }, open: { [unknown]: boo
     return nil
 end
 
-function check(value: unknown, open: { [unknown]: boolean }, refuseBuffers: boolean): string?
+function check(value: unknown, walk: Walk): string?
     local fields = asTable(value)
     if fields ~= nil then
-        return checkTable(fields, open, refuseBuffers)
+        return checkTable(fields, walk)
     elseif type(value) == "number" then
         return if isFiniteNumber(value) then nil else "a number that is not finite"
     elseif type(value) == "string" then
@@ -54,7 +64,7 @@ function check(value: unknown, open: { [unknown]: boolean }, refuseBuffers: bool
     elseif type(value) == "boolean" then
         return nil
     elseif type(value) == "buffer" then
-        return if refuseBuffers then "a buffer, which this value refuses" else nil
+        return if walk.refuseBuffers then "a buffer, which this value refuses" else nil
     end
     return `a {type(value)}`
 end
@@ -63,7 +73,11 @@ local function isStorable(value: unknown, options: LibraryTypes.StorableOptions?
     if value == nil then
         return false, "nil"
     end
-    local problem = check(value, {}, options ~= nil and options.refuseBuffers == true)
+    local problem = check(value, {
+        open = {},
+        refuseBuffers = options ~= nil and options.refuseBuffers == true,
+        known = if options ~= nil then options.known else nil,
+    })
     return problem == nil, problem
 end
 

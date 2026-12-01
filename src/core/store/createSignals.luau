@@ -8,24 +8,26 @@ type Id = PlayerDataTypes.Id
 
 -- Each signal is instantiated through a typed variable: one solver does not infer the types a
 -- signal carries from the field it is assigned to.
-local createIdSignal: (raise: Raise) -> PlayerDataTypes.Signal<Id> = createSignal
-local createSavedSignal: (raise: Raise) -> PlayerDataTypes.Signal<Id, PlayerDataTypes.SaveOutcome, number> =
+local createIdSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id> = createSignal
+local createSavedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, PlayerDataTypes.SaveOutcome, number> =
     createSignal
-local createResolvedSignal: (raise: Raise) -> PlayerDataTypes.Signal<Id, number, PlayerDataTypes.SaveOutcome> =
+local createResolvedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, number, PlayerDataTypes.SaveOutcome> =
     createSignal
-local createExitsSignal: (raise: Raise) -> PlayerDataTypes.Signal<Id, boolean> = createSignal
-local createReleasedSignal: (raise: Raise) -> PlayerDataTypes.Signal<Id, string> = createSignal
-local createAppliedSignal: (raise: Raise) -> PlayerDataTypes.Signal<PlayerDataTypes.Applied> = createSignal
+local createExitsSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, boolean> = createSignal
+local createReleasedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, string> = createSignal
+local createAppliedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<PlayerDataTypes.Applied> =
+    createSignal
 
-local function createSignals(raise: Raise): PlayerDataTypes.PlayerDataSignals
+-- `detectYields` (A12): a listener of `applied`, a public hook (A14), that yields is reported.
+local function createSignals(raise: Raise, detectYields: boolean): PlayerDataTypes.PlayerDataSignals
     return {
-        loaded = createIdSignal(raise),
-        saved = createSavedSignal(raise),
-        saveResolved = createResolvedSignal(raise),
-        exitsChanged = createExitsSignal(raise),
-        sessionLost = createIdSignal(raise),
-        released = createReleasedSignal(raise),
-        applied = createAppliedSignal(raise),
+        loaded = createIdSignal(raise, nil),
+        saved = createSavedSignal(raise, nil),
+        saveResolved = createResolvedSignal(raise, nil),
+        exitsChanged = createExitsSignal(raise, nil),
+        sessionLost = createIdSignal(raise, nil),
+        released = createReleasedSignal(raise, nil),
+        applied = createAppliedSignal(raise, if detectYields then raise else nil),
     }
 end
 

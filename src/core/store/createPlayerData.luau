@@ -47,7 +47,7 @@ local function createPlayerData(
     checkNames("instance", config, "createPlayerData")
     local environment: ControlTypes.Environment = readEnvironment(services.server)
     local warnedOptions: { [string]: boolean } = {}
-    local settings = resolveOptions(config, nil, environment, warnedOptions, services.report.warn)
+    local settings = resolveOptions(config, nil, nil, environment, warnedOptions, services.report.warn)
     local context: SessionTypes.Context = {
         services = services,
         naming = resolveContext({
@@ -57,9 +57,14 @@ local function createPlayerData(
             place = config.place,
             testRun = config.testRun,
         }, isStudio),
-        slices = { slices = {}, order = {}, encodeJson = if services.json then services.json.encode else nil },
+        slices = {
+            slices = {},
+            order = {},
+            encodeJson = if services.json then services.json.encode else nil,
+            detectYields = settings.detectYields,
+        },
         operations = {},
-        signals = createSignals(services.report.fail),
+        signals = createSignals(services.report.fail, settings.detectYields),
         sessions = {},
         held = {},
         acquired = {},
@@ -76,6 +81,8 @@ local function createPlayerData(
         freshReadBeforeWrite = settings.freshReadBeforeWrite,
         freezeValues = settings.freezeValues,
         strictUpdates = settings.strictUpdates,
+        detectYields = settings.detectYields,
+        slowCopyWarned = {},
         collectors = {},
         listeners = {},
         binders = {},
@@ -85,6 +92,10 @@ local function createPlayerData(
     services.server.bindToClose(function()
         closeSessions(context)
     end)
+
+    -- The declarations of the slices as the game gave them: an operation's settings are resolved
+    -- over its slice's (design 18.1).
+    local sliceDefinitions: { [string]: unknown } = {}
 
     local function keyOf(handle: { key: string }): string
         if context.slices.slices[handle.key] == nil then
@@ -107,22 +118,37 @@ local function createPlayerData(
                 )
             end
         end
-        local own = resolveOptions(config, definition, environment, warnedOptions, services.report.warn)
-        -- T is erased for the registry; the copy carries the size limit in force for the slice.
+        local own = resolveOptions(config, definition, nil, environment, warnedOptions, services.report.warn)
+        -- T is erased for the registry; the copy carries the settings in force for the slice.
         local erased: SliceTypes.Definition = table.clone((definition :: unknown) :: SliceTypes.Definition)
         erased.maxBytes = own.maxBytes
         erased.refuseBuffers = own.refuseBuffers
+        erased.freezeValues = own.freezeValues
+        erased.writes = own.writes
+        erased.doubleRun = own.doubleRun
+        erased.replayCheck = own.replayCheck
         erased.site = callerSite()
         local entry = declareSlice(context.slices, erased)
+        sliceDefinitions[entry.key] = definition
         local handle: Slice<T> = { key = entry.key, default = definition.default }
         return handle
     end
 
     local function operation<T, A, R>(definition: PlayerDataTypes.OperationDefinition<T, A, R>): Operation<A, R>
         checkNames("operation", definition, `the operation "{tostring(definition.name)}"`)
+        local sliceKey = keyOf(definition.slice)
+        local own = resolveOptions(
+            config,
+            sliceDefinitions[sliceKey],
+            definition,
+            environment,
+            warnedOptions,
+            services.report.warn
+        )
         local erased: OperationTypes.Definition = {
             name = definition.name,
-            slice = keyOf(definition.slice),
+            slice = sliceKey,
+            writes = own.writes,
             -- T, A and R are erased for the registry.
             run = (definition.run :: unknown) :: OperationTypes.Run,
             category = definition.category,

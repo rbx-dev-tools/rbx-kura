@@ -1,7 +1,9 @@
 -- Types of the store: what the synchronous calls answer inside the core, before the public table
 -- gives them their typed shape (`PlayerDataTypes.Result<R>`).
 
+local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local SliceTypes = require("../slices/SliceTypes")
 
 -- The answer of a call on a session's memory, with its types erased.
 export type Outcome = {
@@ -23,5 +25,26 @@ export type Change = {
 
 -- The change of an update, with its types erased: the new value, or nil to change nothing.
 export type Edit = (data: unknown) -> unknown
+
+-- What one step of `applySteps` gave inside `callGame` (`runStep`): the run of the operation, the
+-- check of its new value, and the id of its one application.
+export type Ran = {
+    outcome: OperationTypes.Outcome,
+    -- Why the new value is not kept, when the slice refuses it.
+    refusal: SliceTypes.CheckRefusal?,
+    detail: string?,
+    once: string?,
+}
+
+-- What an update gave inside `callGame` (`runEdit`), before the core decides what to keep.
+export type Edited = {
+    written: OperationTypes.Written,
+    -- False when the edit returned nil, or the value it was given (design 20.5).
+    changed: boolean,
+    refusal: SliceTypes.CheckRefusal?,
+    detail: string?,
+    -- What the update lowers, in words, when it lowers a declared total or drops a unique item.
+    lowered: string?,
+}
 
 return nil

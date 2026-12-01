@@ -80,11 +80,19 @@ local function loadSession(
     end
     local lane: Lane = createLane(services.tasks.spawn, context.raise, perform, merge)
     session.lane = lane
-    if context.freezeValues then
-        -- Each value is frozen, not the table that holds them: a change replaces a value.
-        for _, value in session.data do
+    -- Each value is frozen, not the table that holds them: a change replaces a value. A slice whose
+    -- freeze a live game turned off keeps its value unfrozen (A10).
+    local replays = false
+    for key, value in session.data do
+        local entry = context.slices.slices[key]
+        if entry == nil or entry.freezeValues then
             deepFreeze(value)
         end
+        replays = replays or (entry ~= nil and entry.replayCheck)
+    end
+    if replays then
+        -- The replay check starts from the values as loaded (design 20.2).
+        session.replay = { base = table.clone(session.data), entries = {}, overflowed = false, cut = nil }
     end
     -- From here the plug-ins reach the session through its handle, and its lease is renewed:
     -- resolving the load may take them a while.

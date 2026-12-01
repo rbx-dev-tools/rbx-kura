@@ -11,8 +11,10 @@ local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local announceExits = require("./announceExits")
+local callGame = require("../../libraries/callGame")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
+local checkReplay = require("./checkReplay")
 local classifyError = require("./classifyError")
 local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
@@ -26,6 +28,7 @@ local readFresh = require("./readFresh")
 local readStamp = require("../../libraries/readStamp")
 local resolveUnknown = require("./resolveUnknown")
 local scheduleSaves = require("./scheduleSaves")
+local settleReplay = require("./settleReplay")
 local stampWritten = require("../record/stampWritten")
 local startRelease = require("./startRelease")
 local tellSaved = require("./tellSaved")
@@ -108,6 +111,7 @@ local function saveSession(
         collectSlices(context, session)
         session.finalCollected = release
     end
+    checkReplay(context, session)
     session.revision += 1
     local revision = session.revision
     if release then
@@ -124,8 +128,10 @@ local function saveSession(
     local plugins = table.clone(context.plugins)
     local sentAt = readStamp(clocks)
     local sent: Sent = { seen = nil, committed = false, outcome = "Failed" }
-    local encoded, slices = pcall(encodeSlices, context.slices, session.data)
-    if encoded then
+    -- The codecs are game code (A12): one that raises or yields fails this save, and is reported.
+    local encoded = callGame(context.detectYields, encodeSlices, context.slices, session.data)
+    if encoded.ok then
+        local slices = encoded.value
         sent = send(context, session, {
             mergeZones = function(stored: { [string]: unknown }): { [string]: unknown }
                 return mergeZones(plugins, save, stored)
@@ -144,7 +150,7 @@ local function saveSession(
             written = stampWritten(services),
         }, seconds)
     else
-        services.report.warn(`the save of {session.name.key} could not encode its slices: {tostring(slices)}`)
+        services.report.warn(`the save of {session.name.key} could not encode its slices: {encoded.failure.traceback}`)
     end
     if session.state == "Ended" then
         -- The session ended while the call was away: its answer changes nothing any more.
@@ -152,6 +158,7 @@ local function saveSession(
     end
 
     local outcome: SessionTypes.SaveOutcome = sent.outcome
+    settleReplay(session, outcome == "Saved" and sent.committed)
     local seen = sent.seen
     if seen ~= nil then
         resolveUnknown(context, session, seen, sent.committed)

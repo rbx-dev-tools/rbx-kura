@@ -7,6 +7,8 @@ local SliceTypes = require("./SliceTypes")
 local checkSlice = require("./checkSlice")
 local inferValidator = require("./inferValidator")
 
+local WEAK_KEYS = table.freeze({ __mode = "k" })
+
 local function declareSlice(registry: SliceTypes.Registry, definition: SliceTypes.Definition): SliceTypes.Entry
     local key = definition.key
     if type(key) ~= "string" or key == "" then
@@ -42,7 +44,14 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         maxBytes = definition.maxBytes or SliceFormat.SLICE_MAX_BYTES,
         refuseBuffers = definition.refuseBuffers == true,
         encodeJson = registry.encodeJson,
+        freezeValues = definition.freezeValues ~= false,
+        writes = definition.writes or "copy",
+        doubleRun = definition.doubleRun == true,
+        replayCheck = definition.replayCheck == true,
+        -- Weak keys: a table no value of the slice holds any more is forgotten (design 19.4).
+        checked = {},
     }
+    setmetatable(entry.checked, WEAK_KEYS)
     local reason, detail = checkSlice(entry, entry.default)
     if reason == nil and entry.studio ~= nil then
         reason, detail = checkSlice(entry, entry.studio)

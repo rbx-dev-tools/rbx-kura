@@ -94,6 +94,37 @@ export type Session = {
     endOutcome: SaveOutcome,
     -- What `observe` binders returned for this session.
     cleanups: { () -> () },
+    -- The log of the replay check (design 20.2), when a slice of this instance has it on.
+    replay: Replay?,
+}
+
+-- One write the replay check logged (design 20.2): an operation with its frozen arguments, an
+-- edit with its closure, or a value set whole (a `beforeSave` collector, whose purpose is to bring
+-- state from outside). `after` is the value the write left in memory: the replay compares with it.
+export type ReplayEntry =
+    {
+        kind: "operation",
+        slice: string,
+        name: string,
+        run: OperationTypes.Run,
+        writes: ControlTypes.Writes,
+        args: unknown,
+        after: unknown,
+    }
+    | { kind: "edit", slice: string, edit: (data: unknown) -> unknown, writes: ControlTypes.Writes, after: unknown }
+    | { kind: "set", slice: string, after: unknown }
+
+-- What a save took of the log when it left: how many entries it covers, and the slices as it sent
+-- them. When it is saved, those entries go and the slices become the new base.
+export type ReplayCut = { count: number, data: { [string]: unknown } }
+
+-- The log of the replay check of one session: the slices as last saved, what was applied since,
+-- in order, and whether the log passed its bound (the replay of the next save is then skipped).
+export type Replay = {
+    base: { [string]: unknown },
+    entries: { ReplayEntry },
+    overflowed: boolean,
+    cut: ReplayCut?,
 }
 
 export type Collector = (id: Id, data: unknown) -> unknown
@@ -132,6 +163,10 @@ export type Context = {
     freshReadBeforeWrite: boolean,
     freezeValues: boolean,
     strictUpdates: boolean,
+    -- Game code runs through the yield check (A12).
+    detectYields: boolean,
+    -- The slices whose slow copy Studio already warned of (design 19.2): once per slice.
+    slowCopyWarned: { [string]: boolean },
     collectors: { [string]: { Collector } },
     listeners: { [string]: { Listener } },
     binders: { Binder },

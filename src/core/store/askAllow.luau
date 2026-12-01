@@ -1,18 +1,19 @@
 -- Asks the game's `allow` hooks about an operation or a plain update, before it runs (requirement
--- A14): the first reason refuses it. A hook that raises is reported and refuses nothing it did not
--- decide. No hook, no cost: the request is only built when one listens.
+-- A14): the first reason refuses it. A hook that raises or yields (A12) is reported and refuses
+-- nothing it did not decide. No hook, no cost: the request is only built when one listens.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
-local safeRun = require("../../libraries/safeRun")
+local runGame = require("../../libraries/runGame")
 
 local function askAllow(context: SessionTypes.Context, request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
     for _, hook in table.clone(context.allowHooks) do
         local reason: PlayerDataTypes.Reason? = nil
-        local failure = safeRun(function()
+        local failure = runGame(context.detectYields, function()
             reason = hook(request)
         end)
         if failure ~= nil then
-            context.raise(`an allow hook raised and refused nothing: {failure.traceback}`)
+            local how = if failure.kind == "Yielded" then "yielded" else "raised"
+            context.raise(`an allow hook {how} and refused nothing: {failure.traceback}`)
         elseif type(reason) == "string" then
             return reason
         elseif reason ~= nil and reason ~= false then

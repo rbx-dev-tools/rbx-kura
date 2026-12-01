@@ -9,6 +9,7 @@ local checkDeclarations = require("@self/testing/checkDeclarations")
 local createPlayerData = require("@self/core/store/createPlayerData")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
 local parseName = require("@self/core/naming/parseName")
+local perItem = require("@self/core/slices/perItem")
 
 export type PlayerData = PlayerDataTypes.PlayerData
 export type Config = PlayerDataTypes.Config
@@ -44,6 +45,8 @@ return {
     bindPlayers = bindPlayers,
     buildName = buildName,
     parseName = parseName,
+    -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
+    perItem = perItem,
     -- What a game's own Lune specs use (A8, A15).
     testing = table.freeze({
         checkDeclarations = checkDeclarations,

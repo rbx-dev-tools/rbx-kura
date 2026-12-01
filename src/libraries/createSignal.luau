@@ -1,8 +1,14 @@
 -- A signal: `connect(listener)` returns its cleanup, `fire(...)` calls every listener in the order
--- they connected. A listener that throws does not stop the others: its error goes to `raise`.
+-- they connected. A listener that throws does not stop the others: its error goes to `raise`. With
+-- `yielded`, a listener still suspended after its first resume is reported there (A12): for a
+-- signal whose listeners must not yield, such as the public hook `applied` (A14). It goes on when
+-- whoever resumes it does.
 local LibraryTypes = require("./LibraryTypes")
 
-local function createSignal<T...>(raise: (message: string) -> ()): LibraryTypes.Signal<T...>
+local function createSignal<T...>(
+    raise: (message: string) -> (),
+    yielded: ((message: string) -> ())?
+): LibraryTypes.Signal<T...>
     local listeners: { (T...) -> () } = {}
 
     local function connect(listener: (T...) -> ()): LibraryTypes.Cleanup
@@ -22,6 +28,11 @@ local function createSignal<T...>(raise: (message: string) -> ()): LibraryTypes.
             local ok, problem = coroutine.resume(thread, ...)
             if not ok then
                 raise(debug.traceback(thread, tostring(problem)))
+            else
+                local report = yielded
+                if report ~= nil and coroutine.status(thread) ~= "dead" then
+                    report(debug.traceback(thread, "a listener yielded where it must not (A12)"))
+                end
             end
         end
     end

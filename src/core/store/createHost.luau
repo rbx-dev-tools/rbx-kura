@@ -15,7 +15,7 @@ local exitRefusal = require("../session/exitRefusal")
 local locateRecord = require("../naming/locateRecord")
 local logStep = require("../report/logStep")
 local recordName = require("../naming/recordName")
-local safeRun = require("../../libraries/safeRun")
+local runGame = require("../../libraries/runGame")
 
 type Handle = PlayerDataTypes.Session
 
@@ -144,13 +144,15 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             for _, plugin in context.plugins do
                 local allow = plugin.allow
                 if allow ~= nil then
-                    -- A hook that throws is reported and refuses nothing it did not decide (A14).
+                    -- A hook that throws or yields is reported and refuses nothing it did not decide
+                    -- (A12, A14).
                     local reason: PlayerDataTypes.Reason? = nil
-                    local failure = safeRun(function()
+                    local failure = runGame(context.detectYields, function()
                         reason = allow(handle, channel)
                     end)
                     if failure ~= nil then
-                        context.raise(`allow of the plug-in "{plugin.name}": {failure.traceback}`)
+                        local how = if failure.kind == "Yielded" then "yielded" else "raised"
+                        context.raise(`allow of the plug-in "{plugin.name}" {how}: {failure.traceback}`)
                     elseif type(reason) == "string" then
                         return reason
                     elseif reason ~= nil and reason ~= false then

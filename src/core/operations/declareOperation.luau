@@ -26,6 +26,7 @@ local function declareOperation(
         category = definition.category,
         once = definition.once,
         site = definition.site,
+        writes = definition.writes,
     }
     operations[name] = entry
     return entry

@@ -9,11 +9,11 @@
 --
 -- `<option>-nofreeze` is the same without the freeze, what production does today.
 local ImmutTypes = require("../ImmutTypes")
-local copyWithOrigins = require("./copyWithOrigins")
+local copyWithOrigins = require("../../../src/libraries/copyWithOrigins")
 local deepCopy = require("../../../src/libraries/deepCopy")
 local deepFreeze = require("../../../src/libraries/deepFreeze")
 local produce = require("../draft/produce")
-local restoreByOrigin = require("./restoreByOrigin")
+local restoreByOrigin = require("../../../src/libraries/restoreByOrigin")
 local restoreSharing = require("./restoreSharing")
 
 export type OptionRunners<T> = { [string]: ImmutTypes.Runner<T> }
