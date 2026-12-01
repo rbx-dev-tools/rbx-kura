@@ -57,6 +57,8 @@ local function explain(result: PlayerDataTypes.Result<number>): string
         return "your data could not be updated"
     elseif reason == "Erased" then
         return "your data was erased"
+    elseif reason == "OtherMode" then
+        return "your data is kept by another part of the game"
     elseif reason == "Unresolved" then
         return "your data is not settled yet"
     elseif reason == "SameRecord" then

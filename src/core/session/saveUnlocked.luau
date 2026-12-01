@@ -1,8 +1,11 @@
--- Write 2 of the `unlocked` mode (design 18.2, requirement C3): the complete state of the session,
--- with no owner, no epoch and no lease. The last complete state written wins, whoever wrote the
--- one before. A pure function of the stored value and of the snapshot, like `saveTransform`.
+-- Write 2 of the `unlocked` mode (design 18.2, requirement C3): the slices this session changed,
+-- with no owner, no epoch and no lease. Every other slice keeps the value the key holds, so a
+-- server that only read a slice never writes its copy over another server's change: the last write
+-- wins per slice, and only among the servers that changed it. A pure function of the stored value
+-- and of the snapshot, like `saveTransform`.
 --
 --   not a record, erased                         nothing     NotOwned
+--   a record of the session mode                 nothing     NotOwned (isSessionRecord)
 --   lists a migration this build does not know   nothing     NotOwned (a newer build wrote it)
 --   this session's revision is there already    nothing     Saved (a late copy of an older save, E2)
 --   anything else, absent included               the record  Saved
@@ -12,6 +15,8 @@
 local RecordFormat = require("../record/RecordFormat")
 local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
+local isSessionRecord = require("../record/isSessionRecord")
+local migrationSlice = require("../slices/migrationSlice")
 local readRecord = require("../record/readRecord")
 
 type Seen = SessionTypes.SaveSeen
@@ -39,6 +44,9 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
         local read = readRecord(value)
         if read == nil or read.meta.erased ~= nil then
             return nil, saw("NotOwned", nil, {})
+        elseif isSessionRecord(read) then
+            -- A session took the record since this one read it: its value is not for this mode.
+            return nil, saw("NotOwned", nil, read.zones)
         end
         record = read
     end
@@ -55,14 +63,18 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
     if stored ~= nil and stored >= input.revision then
         return nil, saw("Saved", stored, record.zones)
     end
-    -- The stored data, with each slice this build declares replaced. Unknown slices stay (S1).
+    -- The stored data, with each slice this session changed replaced. Unknown slices stay (S1).
     local data = table.clone(record.data)
     for key, slice in input.slices do
-        data[key] = slice
+        if input.changed[key] then
+            data[key] = slice
+        end
     end
+    -- A migration is listed with the slice it shaped: a slice left as stored keeps its own list.
     local migrations = table.clone(meta.migrations)
     for _, name in input.migrations do
-        if table.find(migrations, name) == nil then
+        local key = migrationSlice(name)
+        if key ~= nil and input.changed[key] and table.find(migrations, name) == nil then
             table.insert(migrations, name)
         end
     end

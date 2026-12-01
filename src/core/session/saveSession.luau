@@ -25,6 +25,7 @@ local nextBackoff = require("../../libraries/nextBackoff")
 local readFresh = require("./readFresh")
 local readStamp = require("../../libraries/readStamp")
 local resolveUnknown = require("./resolveUnknown")
+local safeCall = require("../../libraries/safeCall")
 local scheduleSaves = require("./scheduleSaves")
 local stampWritten = require("../record/stampWritten")
 local startRelease = require("./startRelease")
@@ -99,11 +100,12 @@ end
 local function saveSession(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
-    release: boolean,
+    kind: SessionTypes.SaveKind,
     seconds: number
 ): SessionTypes.SaveOutcome
     local services = context.services
     local clocks = services.clocks
+    local release = kind == "release"
     if not session.finalCollected then
         collectSlices(context, session)
         session.finalCollected = release
@@ -124,8 +126,17 @@ local function saveSession(
     local plugins = table.clone(context.plugins)
     local sentAt = readStamp(clocks)
     local sent: Sent = { seen = nil, committed = false, outcome = "Failed" }
-    local encoded, slices = pcall(encodeSlices, context.slices, session.data)
-    if encoded then
+    -- The slices a confirmed save carries already are no change any more.
+    local changed: { [string]: boolean } = {}
+    for key, at in session.changed do
+        if at >= session.savedRevision then
+            changed[key] = true
+        else
+            session.changed[key] = nil
+        end
+    end
+    local encoded = safeCall(encodeSlices, context.slices, session.data)
+    if encoded.ok then
         sent = send(context, session, {
             mergeZones = function(stored: { [string]: unknown }): { [string]: unknown }
                 return mergeZones(plugins, save, stored)
@@ -133,7 +144,8 @@ local function saveSession(
             sessionId = session.sessionId,
             epoch = session.epoch,
             revision = revision,
-            slices = slices,
+            slices = encoded.value,
+            changed = changed,
             migrations = session.migrations,
             isUnknownMigration = function(listed: string): boolean
                 return isUnknownMigration(context.slices, listed)
@@ -144,7 +156,7 @@ local function saveSession(
             written = stampWritten(services),
         }, seconds)
     else
-        services.report.warn(`the save of {session.name.key} could not encode its slices: {tostring(slices)}`)
+        services.report.warn(`the save of {session.name.key} could not encode its slices: {encoded.failure.traceback}`)
     end
     if session.state == "Ended" then
         -- The session ended while the call was away: its answer changes nothing any more.
@@ -181,8 +193,7 @@ local function saveSession(
         session.due = { from = readStamp(clocks), after = after }
     end
     if context.debug then
-        local renewal = session.renewing
-        local step: ServiceTypes.LogStep = if release then "release" elseif renewal then "renew" else "save"
+        local step: ServiceTypes.LogStep = if release then "release" elseif kind == "renew" then "renew" else "save"
         logStep(context, step, session, {
             outcome = outcome,
             durations = { call = clocks.clock() - sentAt.clock },
@@ -191,7 +202,6 @@ local function saveSession(
             logStep(context, "releaseRequest", session, { outcome = "Received" })
         end
     end
-    session.renewing = false
     context.signals.saved.fire(session.id, outcome, revision)
 
     -- The plug-ins hear of every write that ended, with the zones its last transform saw. When

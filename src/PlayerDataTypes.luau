@@ -38,6 +38,7 @@ export type Reason =
     | "MigrationFailed"
     | "Erased"
     | "Unresolved" -- a plug-in could not settle what the record held
+    | "OtherMode" -- the record belongs to an instance of another mode (C3)
     -- The modules: transfers (inbox) and drops.
     | "SameRecord"
     | "NoTarget"
@@ -123,8 +124,15 @@ export type Operation<A, R> = { name: string, slice: string, sample: ((args: A) 
 -- One operation to apply with others, all or nothing (`applyAll`).
 export type Step = { id: Id, operation: string, args: unknown }
 
+-- Where a change of a record comes from (requirement A14): the game's own call (`game`), the debit
+-- of a transfer a module sends (`debit`), the credit of a transfer arriving (`credit`), the grant
+-- of a purchase (`receipt`), an item given back to its owner (`restore`).
+export type Origin = "game" | "debit" | "credit" | "receipt" | "restore"
+
 -- What a game's `allow` hook is asked about (requirement A14): an operation or a plain update of
--- one record, before it runs.
+-- one record, before it runs. Never a credit nor a receipt grant: they complete a move another
+-- record already made or a purchase already paid, so a refusal could only lose them or block them
+-- for good, and the core applies them without asking.
 export type Request = {
     id: Id,
     record: string,
@@ -135,6 +143,8 @@ export type Request = {
     args: unknown,
     -- The other record, when a module applies the operation for a transfer.
     counterpart: string?,
+    -- `game`, `debit` or `restore`: the hook is never asked about the others.
+    origin: Origin,
 }
 
 -- Accepts a request (nil) or refuses it with a reason: a rate limit ("Limited"), an anti-cheat
@@ -327,8 +337,15 @@ export type Host = {
     zone: (session: Session, name: string) -> unknown,
     setZone: (session: Session, name: string, value: unknown) -> (),
     -- Runs a named operation on the memory of a session, as `apply` does, and says what moved.
-    -- `counterpart` is the other record of the transfer, for the listeners of `applied`.
-    apply: (session: Session, operation: string, args: unknown, counterpart: string?) -> Moved,
+    -- `counterpart` is the other record of the transfer, for the listeners of `applied`, and
+    -- `origin` what the module does with it: the game's `allow` hooks are asked about a `debit` or
+    -- a `restore`, never about a `credit` (A14).
+    apply: (session: Session, operation: string, args: unknown, counterpart: string?, origin: Origin) -> Moved,
+    -- Runs `run`, and counts every operation and update it applies, in this thread, as coming from
+    -- `origin`: the receipts module grants a purchase through it, so whatever the game's grant
+    -- calls is a `receipt`, which no `allow` hook refuses. What `run` raises is raised again, with
+    -- its stack.
+    within: (origin: Origin, run: () -> ()) -> (),
     -- Yields. The outcome of a save whose snapshot is taken after the call.
     save: (session: Session) -> SaveOutcome,
     -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.

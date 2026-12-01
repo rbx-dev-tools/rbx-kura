@@ -210,12 +210,12 @@ The other signals (`loaded`, `saved`, `saveResolved`, `sessionLost`, `released`,
 
 ## Check the declarations before Studio opens
 
-Two features that declare the same slice key or the same operation name, or a slice named like the zone of a module (`receipts`, `inbox`...), are refused when the instance is built. One line in a Lune spec of the game finds it before any server starts, and the error names both declarations with their file and line:
+Two features that declare the same slice key or the same operation name, or a slice named like the zone of a module (`receipts`, `inbox`...), are refused when the instance is built. One line in a Lune spec of the game finds it before any server starts, and the error names both declarations with their file and line. It lives in the entry `testing`, which the game's own code never loads:
 
 ```luau
-local PlayerData = require("../vendor/rbx-playerdata/src")
+local Testing = require("../vendor/rbx-playerdata/src/testing")
 
-PlayerData.testing.checkDeclarations(function(playerData)
+Testing.checkDeclarations(function(playerData)
     Inventory.declare(playerData)
     Shop.declare(playerData)
 end)

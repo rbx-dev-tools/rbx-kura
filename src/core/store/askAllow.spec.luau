@@ -38,8 +38,13 @@ return function(spec: SpecTypes.Spec)
             slice = "coins",
             operation = "Coins.earn",
             args = 5,
+            origin = "game",
         })
-        expect.equal(asked[2], { id = USER, record = "player/u1234567890", slice = "coins" }, "an update")
+        expect.equal(
+            asked[2],
+            { id = USER, record = "player/u1234567890", slice = "coins", origin = "game" },
+            "an update"
+        )
 
         stop()
         expect.truthy(game.playerData.apply(USER, game.earn, 5).ok, "the hook was removed")
@@ -84,7 +89,7 @@ return function(spec: SpecTypes.Spec)
         if not session.ok then
             error("no session")
         end
-        game.playerData.host.apply(session.value, "Coins.earn", 2, "player/u2345678901")
+        game.playerData.host.apply(session.value, "Coins.earn", 2, "player/u2345678901", "restore")
         expect.equal(counterparts, { "player/u2345678901" })
         expect.equal(#events, 2)
         local first = events[1]
@@ -113,5 +118,32 @@ return function(spec: SpecTypes.Spec)
         end
         expect.equal(game.balance(USER), 2)
         expect.equal(#world.failures, 1, "true is reported, false is a plain yes")
+    end)
+    spec.test("a credit and a receipt grant are never asked about; the rest is, with its origin", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "a")
+        local session = game.playerData.loadAsync(USER)
+        if not session.ok then
+            error("no session")
+        end
+        local host = game.playerData.host
+        local origins: { PlayerDataTypes.Origin } = {}
+        game.playerData.allow(function(request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
+            table.insert(origins, request.origin)
+            return "Closed"
+        end)
+        local credit = host.apply(session.value, "Coins.earn", 7, "player/u2345678901", "credit")
+        expect.truthy(credit.ok, "a credit lands: refusing it could only block or park the entry")
+        local granted = false
+        host.within("receipt", function()
+            granted = game.playerData.apply(USER, game.earn, 3).ok
+        end)
+        expect.truthy(granted, "a grant lands: refusing a paid purchase answers NotProcessedYet for ever")
+        expect.equal(game.balance(USER), 10)
+        expect.equal(host.apply(session.value, "Coins.earn", 1, nil, "restore").reason, "Closed")
+        expect.equal(host.apply(session.value, "Coins.earn", 1, "player/u2345678901", "debit").reason, "Closed")
+        local played = game.playerData.apply(USER, game.earn, 1)
+        expect.equal(if played.ok then "ok" else played.reason, "Closed", "the thread is the game's again")
+        expect.equal(origins, { "restore", "debit", "game" })
     end)
 end

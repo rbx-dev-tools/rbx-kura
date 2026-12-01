@@ -78,7 +78,7 @@ of it:
 |---|---|
 | `register(plugin)` | The plug-in: `merge` for the five zones, `afterSave`, `resolveOnLoad`. `merge` and `afterSave` receive the **snapshot of the save** (`SaveContext.memory`, the zones as they were when the call left), because the inbox is filtered against the `applied` of the snapshot and never against live memory, which may have moved since. |
 | `zone`, `setZone` | The zones of a session in memory: they start as the record held them at the load, are replaced as a whole and never changed in place, so the snapshot of a save is free. |
-| `apply(session, operation, args, counterpart)` | A named operation applied to the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, and a reason when refused. The counterpart goes to the audit. |
+| `apply(session, operation, args, counterpart, origin)` | A named operation applied to the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, and a reason when refused. The counterpart goes to the audit; `origin` is `debit` for the send and `credit` for the delivery, which no `allow` hook is asked about. |
 | `sessionOf`, `isHeld`, `exitsOpen`, `ended` | The session this server holds on a record, whether it is still held, the lease check, and a signal when a session ends. |
 | `recordOf`, `locate` | The name of a record, `"<kind>/<key>"`, and where it is stored. |
 | `save(session)` | `saveAsync` by handle: the outcome of a save whose snapshot is taken after the call. |

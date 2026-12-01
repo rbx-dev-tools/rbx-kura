@@ -132,7 +132,8 @@ export type Services = {
         count: (name: string, amount: number) -> (),
         -- Structured events (X7): every step of the protocol at `debug` while the game has it on.
         -- The Roblox sink prints one line per event with the `[playerdata]` prefix; a game may route
-        -- them to its own logger. Nothing is logged when absent.
+        -- them to its own logger. Nothing is logged when absent. Each event is handed over in a thread
+        -- of its own (`tasks.spawn`), so the sink may yield and never holds the step it tells of.
         log: ((event: LogEvent) -> ())?,
     },
     -- HttpService:JSONEncode: the size of a value is the length of this text (measureBytes), so

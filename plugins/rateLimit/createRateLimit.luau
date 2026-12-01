@@ -1,7 +1,8 @@
 -- A per-player rate limit on the operations a game names (requirement E6): a small plugin on the
 -- public hooks of the core (A14), with no zone and nothing in the save. Each player has a token
 -- bucket, `burst` deep and refilled at `perMinute`; an operation that finds it empty is refused
--- with "Limited" and changes nothing. The bucket is forgotten when the player's session ends.
+-- with "Limited" and changes nothing, and so is the send of a gift whose debit is one of them. The
+-- bucket is forgotten when the player's session ends.
 --
 -- The time is the server's local clock (`os.clock` through the services), which only measures
 -- durations: that is all a bucket needs.
@@ -33,9 +34,11 @@ local function createRateLimit(
 
     local stopAllow = playerData.allow(function(request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
         local operation = request.operation
-        -- A module's credit (a gift arriving) names its counterpart: it is the sender's gesture, and
-        -- must neither spend the receiver's tokens nor wait behind them.
-        if operation == nil or not counted[operation] or request.counterpart ~= nil then
+        -- The player's own gestures: an operation of the game, or the debit of a transfer the player
+        -- sends (a gift, a deposit). An item given back (`restore`) is not one; a credit arriving is
+        -- the sender's gesture, and the core never asks about it.
+        local gesture = request.origin == "game" or request.origin == "debit"
+        if operation == nil or not counted[operation] or not gesture then
             return nil
         end
         local bucket = current(request.id)

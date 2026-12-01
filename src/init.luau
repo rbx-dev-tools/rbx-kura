@@ -1,11 +1,11 @@
 -- rbx-playerdata: the public table, re-exports only. A game builds one instance with
 -- `createPlayerData(services, config)` and declares its slices and operations on it.
+-- What its specs use is the entry `testing/` (`init.luau` there), which this file does not load.
 local NamingTypes = require("@self/core/naming/NamingTypes")
 local PlayerDataTypes = require("@self/PlayerDataTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
 local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
-local checkDeclarations = require("@self/testing/checkDeclarations")
 local createPlayerData = require("@self/core/store/createPlayerData")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
 local parseName = require("@self/core/naming/parseName")
@@ -44,8 +44,4 @@ return {
     bindPlayers = bindPlayers,
     buildName = buildName,
     parseName = parseName,
-    -- What a game's own Lune specs use (A8, A15).
-    testing = table.freeze({
-        checkDeclarations = checkDeclarations,
-    }),
 }

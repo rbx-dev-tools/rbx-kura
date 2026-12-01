@@ -50,7 +50,14 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
             report.count(ReceiptFormat.COUNT_NO_HANDLER, 1)
             return "NotProcessedYet"
         end
-        local granted = safeCall(grant, receipt)
+        -- A grant is a `receipt` for the core: no `allow` hook refuses a purchase already paid (A14).
+        local granted = safeCall(function(): boolean
+            local given = false
+            host.within("receipt", function()
+                given = grant(receipt)
+            end)
+            return given
+        end)
         if not granted.ok then
             report.warn(`receipts: the grant of the product {receipt.ProductId} raised: {granted.failure.traceback}`)
         end

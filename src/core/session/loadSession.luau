@@ -27,9 +27,15 @@ local startRelease = require("./startRelease")
 
 type Lane = LibraryTypes.Lane<SessionTypes.SaveKind, SessionTypes.Answer>
 
--- A queued save and a release coalesce into the release.
+-- What a queued request and a new one become: a release wins, then a save asked for, which renews
+-- the lease all the same; two renewals stay one.
 local function merge(queued: SessionTypes.SaveKind, asked: SessionTypes.SaveKind): SessionTypes.SaveKind
-    return if queued == "release" or asked == "release" then "release" else "save"
+    if queued == "release" or asked == "release" then
+        return "release"
+    elseif queued == "save" or asked == "save" then
+        return "save"
+    end
+    return "renew"
 end
 
 local function loadSession(
@@ -76,7 +82,7 @@ local function loadSession(
         elseif kind == "release" or session.state == "Releasing" then
             return { outcome = releaseSession(context, session) }
         end
-        return { outcome = saveSession(context, session, false, SessionFormat.CALL_TIMEOUT_SECONDS) }
+        return { outcome = saveSession(context, session, kind, SessionFormat.CALL_TIMEOUT_SECONDS) }
     end
     local lane: Lane = createLane(services.tasks.spawn, context.raise, perform, merge)
     session.lane = lane

@@ -186,4 +186,30 @@ return function(spec: SpecTypes.Spec)
             "[playerdata] debug save player/u1234567890 user=1234567890 session=a#1 epoch=3 outcome=Saved call=0.120s"
         )
     end)
+    spec.test("a sink that yields holds no step, and still receives every event in order", function(expect)
+        local world = createMemoryWorld()
+        local services = world.server("a")
+        local received: { ServiceTypes.LogStep } = {}
+        services.report.log = function(event: ServiceTypes.LogEvent)
+            -- A game's logger that waits on the network before it writes.
+            services.tasks.wait(30)
+            table.insert(received, event.step)
+        end
+        local playerData, earn, spend = coinsGame(services, true)
+        local inbox = createInbox(playerData)
+        local gift = inbox.transfer({ name = "Gift.coins", debit = spend, credit = earn })
+        -- In a thread of the world: a load held by the sink would leave `loaded` false, not stop the spec.
+        local loaded = false
+        services.tasks.spawn(function()
+            loaded = playerData.loadAsync(ALICE).ok and playerData.loadAsync(BOB).ok
+        end)
+        expect.truthy(loaded, "the loads did not wait for the sink")
+        playerData.apply(ALICE, earn, 10)
+        inbox.send(ALICE, BOB, gift, 4)
+        world.advance(SessionFormat.RENEW_PERIOD_SECONDS * 3)
+        expect.equal(received[1], "acquire")
+        local transfer: ServiceTypes.LogStep = "transfer"
+        expect.truthy(table.find(received, transfer) ~= nil, "the sink received the transfer")
+        expect.equal(world.failures, {})
+    end)
 end

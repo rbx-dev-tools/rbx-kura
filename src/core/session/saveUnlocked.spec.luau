@@ -8,12 +8,13 @@ local writeRecord = require("../record/writeRecord")
 local MINE = "job-a#1"
 local WRITTEN: RecordTypes.Written = { build = "1", server = "job-a", place = 1234567890, at = 1800000000 }
 
-local function input(revision: number): SessionTypes.SaveInput
+local function input(revision: number, changed: { [string]: boolean }?): SessionTypes.SaveInput
     return {
         sessionId = MINE,
         epoch = 0,
         revision = revision,
-        slices = { settings = { volume = revision } },
+        slices = { settings = { volume = revision }, keybinds = { jump = "W" } },
+        changed = changed or { settings = true },
         migrations = { "settings/louder" },
         isUnknownMigration = function(listed: string): boolean
             return listed == "settings/quieter"
@@ -79,5 +80,44 @@ return function(spec: SpecTypes.Spec)
         expect.equal(seen.outcome, "NotOwned", "the session ends instead")
         local known = saveUnlocked(input(2), stored(nil, nil, { "settings/louder", "keybinds/other" }))
         expect.truthy(known ~= nil, "known migrations, and those of slices this build does not declare, pass")
+    end)
+    spec.test("only the slices this session changed are written; the others keep the key's value", function(expect)
+        local record = saveUnlocked(input(2, { keybinds = true }), stored(nil, nil, { "settings/old" }))
+        if record == nil then
+            error("nothing written")
+        end
+        expect.equal(record.data.settings, { volume = 0 }, "a slice only read is never written over another's change")
+        expect.equal(record.data.keybinds, { jump = "W" })
+        expect.equal(record.meta.migrations, { "settings/old" }, "a migration is listed with the slice it shaped")
+        local first = saveUnlocked(input(1, {}), nil)
+        if first == nil then
+            error("nothing written")
+        end
+        expect.equal(first.data, {}, "a first visit with nothing changed writes no template")
+        local shaped = saveUnlocked(input(1), nil)
+        expect.equal(shaped and shaped.meta.migrations, { "settings/louder" })
+    end)
+
+    spec.test("a record of the session mode is never written", function(expect)
+        local function sessionRecord(owner: string?, epoch: number, release: boolean): { [string]: unknown }
+            return writeRecord({
+                format = 1,
+                data = { settings = { volume = 0 } },
+                meta = {
+                    owner = { sessionId = owner, epoch = epoch, renewCount = 0 },
+                    release = if release then { target = "job-c#1", targetEpoch = epoch, by = "job-d#1" } else nil,
+                    migrations = {},
+                    written = WRITTEN,
+                },
+                zones = {},
+            })
+        end
+        for _, value in
+            { sessionRecord("job-c#1", 2, false), sessionRecord(nil, 2, false), sessionRecord(nil, 0, true) }
+        do
+            local record, seen = saveUnlocked(input(1), value)
+            expect.equal(record, nil)
+            expect.equal(seen.outcome, "NotOwned")
+        end
     end)
 end

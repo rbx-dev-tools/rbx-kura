@@ -18,6 +18,8 @@ local function commitSlice(
         deepFreeze(new)
     end
     session.data[key] = new
+    -- Sent with the next save, which the unlocked mode writes this slice with (C3).
+    session.changed[key] = session.revision
     local listeners = context.listeners[key]
     if listeners ~= nil then
         for _, listener in table.clone(listeners) do

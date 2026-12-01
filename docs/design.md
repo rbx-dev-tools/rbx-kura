@@ -127,6 +127,7 @@ src/
       RecordFormat.luau             format number, zone names, who may write each zone
       readRecord.luau               narrows `unknown` to Record, or says why not
       createRecord.luau             the record of a key that never existed
+      isSessionRecord.luau          an owner, an epoch or a request: a record of the session mode
       carryKeyInfo.luau             user ids and metadata to return from every transform
       stampWritten.luau             build and server of this write
     slices/
@@ -139,6 +140,7 @@ src/
       checkSlice.luau               validate, storable, size (E7)
       prepareLoad.luau              decode, migrate, fill, validate: a copy or a refusal
       runMigrations.luau
+      migrationSlice.luau           the slice a listed migration belongs to
       encodeSlices.luau             live values to stored values (codec, pending "down")
     operations/
       OperationTypes.luau
@@ -151,6 +153,8 @@ src/
       createSessions.luau           the sessions of this server, by key
       loadSession.luau              the load loop
       acquireTransform.luau         write 1
+      acquireUnlocked.luau          write 1 of the unlocked mode, and saveUnlocked.luau write 2
+      refuseAcquire.luau            what write 1 saw when it refuses, for every mode
       saveTransform.luau            write 2
       saveSession.luau              snapshot, send, classify, resolve
       scheduleSaves.luau            per-profile deadline and retry (E3)
@@ -166,6 +170,7 @@ src/
       resolvePlugins.luau           resolveOnLoad of every plug-in
       closePlugins.luau             beforeClose of every plug-in, bounded
       exitRefusal.luau              why value may not leave: closing, lease, a plug-in
+      askHook.luau                  one hook that answers a reason: raised, ignored or a reason
     store/
       StoreTypes.luau
       createPlayerData.luau         builds the instance: registry, sessions, plug-ins
@@ -180,6 +185,8 @@ src/
       bindPlayers.luau              PlayerAdded and PlayerRemoving to load and release
       applySteps.luau               the steps on one session, all or nothing, with what they moved
       applyNamed.luau               one operation by name, for a module: never raises
+      askAllow.luau                 the game's allow hooks, never about a credit or a grant
+      originOf.luau                 the origin of a call, or the one host.within gives its thread
       createHost.luau               what a module is built on (11.1)
 
   modules/
@@ -200,7 +207,8 @@ src/
                                     packValue, unpackValue (docs/values.md)
     leaderboards/                   createLeaderboards (derived data, after version 1 of the core)
 
-  testing/                          ships to games (A8)
+  testing/                          ships to games (A8), an entry of its own (init.luau) that the
+                                    main entry never loads
     createMemoryServices.luau       synchronous ports with a manual clock
     createMemoryDataStore.luau      the port of bench/fakes, without latency
     failNext.luau                   failNext(op, key, "before" | "after")
@@ -1005,8 +1013,9 @@ result), `Frozen`, `Busy` (the slice is reserved by a transaction), `Closed` (a 
 message names both places, taken by `callerSite` (the first frame outside the library's own files,
 so a wrapper of `testing/` is skipped). A slice key that is the zone of a registered plug-in is
 refused by `slice`, and a plug-in whose zone is a declared slice key by `register`, so the order
-does not matter. `testing.checkDeclarations(declare)` runs the game's declarations on a test
-instance and also refuses a slice named like a zone of any official module
+does not matter. `testing.checkDeclarations(declare)`, from the entry `testing/init.luau`, which
+the main entry never loads (so the memory world is not in a game's graph, `entryGraph.spec`), runs the
+game's declarations on a test instance and also refuses a slice named like a zone of any official module
 (`TestingFormat.MODULE_ZONES`), turned on or not; `checkDeclarations.spec` proves the three
 collisions on `bench/fixtures/declareGames.luau`.
 
@@ -1267,7 +1276,8 @@ calls, and hears of the write before the end.
 | `sessionOf(record)` | The handle of the session this server holds on a record, from `loaded` until a release is asked for. |
 | `isHeld(session)` | Whether that very session still holds its record: from `resolveOnLoad` to its end. |
 | `zone`, `setZone` | The zones of a session in memory. |
-| `apply(session, operation, args, counterpart)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
+| `apply(session, operation, args, counterpart, origin)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. `origin` (`debit`, `credit`, `restore`) is what the game's `allow` hooks see; a `credit` is never asked about (A14). A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
+| `within(origin, run)` | Runs `run` with every operation and update it applies in this thread counted as coming from `origin`: the receipts module grants a purchase through it, as a `receipt`, which no `allow` hook is asked about. |
 | `exitsOpen(session)` | The lease check of 7.3, with the plug-ins' `exitBlocked`. |
 | `ended(listener)` | A session that was acquired ended, however it ended. |
 | `save(session)` | `saveAsync` by handle: the outcome of a save whose snapshot is taken after the call. |
@@ -1304,13 +1314,16 @@ in their specs; receipts, inbox and drops read `host.services`.
 **The public hooks (A14).** A game reaches two of these points without a module.
 `playerData.allow(hook)` adds a hook that `askAllow` runs before every operation (in
 `applySteps`, so `apply`, `applyAll` and a module's `host.apply` alike, with its counterpart) and
-every plain `update`: a `Request` (`id`, `record`, `slice`, `operation`, `args`, `counterpart`)
-in, a `Reason` or nil out. The first reason refuses the call before anything runs; a hook that
-raises goes through `safeRun`, is reported and refuses nothing. No request is built while no
-hook listens. `signals.applied` is the hook after: the `Applied` event of an operation. A plugin
-is a folder of `plugins/` built on these two and nothing else (`plugins/rateLimit`, E6);
-`docs/concepts/writing-a-module.md` says when a rule is a hook, a plugin or a module. The yield
-check of these hooks comes with `callGame` (20.3).
+every plain `update`: a `Request` (`id`, `record`, `slice`, `operation`, `args`, `counterpart`,
+`origin`) in, a `Reason` or nil out. `origin` is `game`, or what the module says (`debit`,
+`restore`), or `receipt` in the thread of a grant (`host.within`); a `credit` and a `receipt` are
+never asked about, since a refusal there could only block a sender's entries for good, park them,
+or answer NotProcessedYet to a paid purchase at every retry. The first reason refuses the call
+before anything runs; a hook that raises goes through `askHook`, is reported and refuses
+nothing. No request is built while no hook listens. `signals.applied` is the hook after: the
+`Applied` event of an operation. A plugin is a folder of `plugins/` built on these two and
+nothing else (`plugins/rateLimit`, E6); `docs/concepts/writing-a-module.md` says when a rule is a
+hook, a plugin or a module. The yield check of these hooks comes with `callGame` (20.3).
 
 ### 11.2 Receipts (T5, T6)
 
@@ -2187,31 +2200,39 @@ A record kind declares its mode: `session` (version 1), `unlocked`, later `nativ
 is the component that builds write 1 and write 2 (section 6) and decides `exitsOpen`.
 
 - **`session`** is sections 6 to 8.
-- **`unlocked`** writes a complete state with no owner, no epoch and no lease: write 1 reads and
-  returns the record unchanged, write 2 writes the session's data and its revision, and the last
-  complete state wins. `exitsOpen` is always false, so any operation that lowers a total is
-  refused; `declareSlice` refuses a slice with `totals` or `uniques` in an `unlocked` kind, and
-  the modules of receipts, inbox and transactions refuse to attach to it. It suits settings and
-  preferences, where losing the last change of a crashed server is acceptable and no value can be
-  duplicated.
+- **`unlocked`** has no owner, no epoch and no lease: write 1 reads and writes nothing, write 2
+  writes the slices this server changed and keeps every other slice as the key holds it, so the
+  last write wins per slice, among the servers that changed it. `exitsOpen` is always false, so
+  any operation that lowers a total is refused; `declareSlice` refuses a slice with `totals` or
+  `uniques` in an `unlocked` kind, the modules of receipts, inbox and transactions refuse to
+  attach to it, and it never takes nor writes a record of the `session` mode. It suits settings
+  and preferences, where losing a change is acceptable and no value can be duplicated: a change
+  is lost to another server's change of the same slice up to one renewal period after a hop, and
+  the changes of a crashed server since its last save.
 - **`native`** wraps Roblox's lock once it ships (requirements, section 11).
 
 No option turns one rule of a mode off (the epoch check, the lease, the release in one write).
 A developer who wants fewer guarantees for some data picks another mode for that kind of record.
 
 **As built.** A kind of record is an instance: `createPlayerData(services, { mode = "unlocked",
-game = ... })`, with its own `game` prefix so its stores are its own. `modeTransforms(mode)` gives
-the two writes of the mode, kept as `context.transforms`, and the load loop and the save call
-them. `acquireUnlocked` reads, refuses what this build cannot hold (erased, unreadable, newer,
-failed migration) and prepares the data, and writes nothing: a load sends no call, and the first
-save comes one renewal period later. `saveUnlocked` writes the complete state with no owner, keeps
-the slices it does not declare (S1), writes nothing for a late copy of a save of this session
-that is already there (E2), and never writes over an erased record or a value that is not a
-record. A save never ends an unlocked session: another server's write is the rule, not a loss.
-`exitsOpen` answers false. `slice` refuses `totals` and `uniques`, and `host.register` refuses a
-plug-in that declares `movesValue` (receipts, inbox, drops; transactions when they land). Spec:
-`modeTransforms.spec` (two servers at once, last state wins, a crash loses only what was not
-saved, modules refused) and `saveUnlocked.spec`.
+game = ... })`, with its own `game` prefix so its stores are its own; one sharing `game` with a
+session instance is kept out of the session's records by `isSessionRecord` (an owner, an epoch
+above 0 or a release request: only an acquisition makes them), which `acquireUnlocked` refuses as
+`OtherMode` and `saveUnlocked` never writes. `modeTransforms(mode)` gives the two writes of the
+mode, kept as `context.transforms`, and the load loop and the save call them. `acquireUnlocked`
+reads, refuses what this build cannot hold (erased, unreadable, newer, failed migration, a session
+record) and prepares the data, and writes nothing: a load sends no call, and the first save comes
+one renewal period later. A session keeps in `changed` each slice it changed (`commitSlice`, a
+`beforeSave` collector, a migration at the load) with the revision last sent then; a save hands
+`saveUnlocked` the slices no confirmed save carries yet, and it writes those and no other, lists a
+migration only with the slice it shaped, keeps the slices it does not declare (S1), writes nothing
+for a late copy of a save of this session that is already there (E2), and never writes over an
+erased record or a value that is not a record. A save never ends an unlocked session: another
+server's write is the rule, not a loss. `exitsOpen` answers false. `slice` refuses `totals` and
+`uniques`, and `host.register` refuses a plug-in that declares `movesValue` (receipts, inbox,
+drops; transactions when they land). Spec: `modeTransforms.spec` (two servers at once, a crash
+loses only what was not saved, a quick hop keeps the changes of both servers on a first visit and
+after, a session record refused, modules refused) and `saveUnlocked.spec`.
 
 ## 19. Values in memory
 
@@ -2322,7 +2343,7 @@ returning the old root means the same thing.
   (`NotLoaded`, `Releasing`, `Closing`, `Refused`, `Frozen`, `Busy`, `Closed`, `Limited`,
   `Invalid`, `TooLarge`, `Duplicate`, `SeveralRecords`, `Raised`, `Yielded`,
   `UnknownOperation`), on a load (`Cancelled`, `Timeout`, `Corrupt`, `NewerData`,
-  `MigrationFailed`, `Erased`, `Unresolved`) and the modules' (inbox: `SameRecord`, `NoTarget`,
+  `MigrationFailed`, `Erased`, `Unresolved`, `OtherMode`) and the modules' (inbox: `SameRecord`, `NoTarget`,
   `OutboxFull`, `SessionEnded`; drops: `AlreadyDropped`, `NotOnGround`; transactions add theirs).
   `Moved.reason`, the plug-ins' `allow` and `exitBlocked`, and every internal refusal are typed
   with it, so a reason cannot be added anywhere without being added here. One union, so a game
@@ -2481,13 +2502,15 @@ A module, `playerText`, since filtering yields:
   then `playerData.setDebug(on)` live, which a game wires to a switch, ConfigService or an admin
   command. Callers that would build costly fields ask `context.debug` first, so nothing is
   allocated while it is off. The load logs `acquire` (or `takeover` when it took a holder that
-  stopped, `releaseRequest` when it asked), every write 2 logs `renew` (started by the timer),
-  `save` or `release` with the duration of the call, a save that finds a request logs
+  stopped, `releaseRequest` when it asked), every write 2 logs `renew` (the kind
+  of save the timer asks the lane for), `save` or `release` with the duration of the call, a save that finds a request logs
   `releaseRequest`, and `announceExits` logs `freeze` when the exits close or open. Modules log
   through `host.log(step, session, fields)`: the inbox logs a transfer sent, credited or parked;
   transactions will log their phases the same way. The Roblox sink prints one line per event
   (`warn` for the two upper levels), which `LogService.MessageOut` sees; the memory world keeps
-  the events in `world.logs`; a game puts its own function in `services.report.log`.
+  the events in `world.logs`; a game puts its own function in `services.report.log`. `logStep`
+  hands each event to the sink in a thread of its own (`tasks.spawn`), so a sink that yields never
+  holds a step inside a call that promises not to yield (`applyDelivery`, an operation).
 
 ## 27. Work for version 7
 

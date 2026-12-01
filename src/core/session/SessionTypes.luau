@@ -26,8 +26,9 @@ export type Observation = { holder: Holder, since: LibraryTypes.Stamp }
 -- string when it infers the type a lane carries.
 export type Answer = { outcome: SaveOutcome }
 
--- What a lane carries: a save, or the save that releases.
-export type SaveKind = "save" | "release"
+-- What a lane carries: a save the game or a module asked for, the periodic save that renews the
+-- lease (the same write, told apart in the log, X7), or the save that releases.
+export type SaveKind = "save" | "renew" | "release"
 
 -- When the next periodic save or retry is due: `after` seconds from `from`.
 export type Due = { from: LibraryTypes.Stamp, after: number }
@@ -48,6 +49,10 @@ export type Session = {
     state: State,
     -- Every declared slice by its key, as the game reads it.
     data: { [string]: unknown },
+    -- Each slice this session changed, by key, with the last revision sent when it changed: the
+    -- `unlocked` mode writes these and no other (C3), until a save sent after the change is
+    -- confirmed. Migrations the load ran count as changes before the first save.
+    changed: { [string]: number },
     -- Migrations the load ran, which the saves list in the record.
     migrations: { string },
     -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the
@@ -85,8 +90,6 @@ export type Session = {
     cancelExitsTimer: (() -> ())?,
     -- The timer of the next periodic save or retry.
     cancelSaveTimer: (() -> ())?,
-    -- The next save was started by the timer: a renewal, for the log (X7).
-    renewing: boolean,
     -- Opens when the session ends, with how: "lost", "Saved", "Requested", "NotOwned",
     -- "Unknown", or the reason a load stopped.
     ended: LibraryTypes.Gate<string>,
@@ -137,6 +140,8 @@ export type Context = {
     binders: { Binder },
     -- The game's `allow` hooks, in the order they were added (A14).
     allowHooks: { PlayerDataTypes.AllowHook },
+    -- The origin `host.within` gives the operations of a thread while it runs (A14), by thread.
+    origins: { [thread]: PlayerDataTypes.Origin },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
 }
@@ -175,7 +180,10 @@ export type SaveInput = {
     -- One more than the last revision sent.
     revision: number,
     -- The declared slices, encoded, by key.
+    -- The slices this session changed that no confirmed save carries yet: the only ones the
+    -- `unlocked` mode writes. The session mode writes every declared slice.
     slices: { [string]: unknown },
+    changed: { [string]: boolean },
     -- Migrations the load ran, to list in the record.
     migrations: { string },
     -- Whether a migration a stored record lists is unknown to this build: a newer build wrote it.
@@ -216,6 +224,9 @@ export type Transforms = {
     acquire: (input: AcquireInput, value: unknown) -> (RecordTypes.Record?, AcquireSeen),
     save: (input: SaveInput, value: unknown) -> (RecordTypes.Record?, SaveSeen),
 }
+
+-- What one hook answered (`askHook`): the reason it gave, and whether it raised instead.
+export type HookAnswer = { reason: PlayerDataTypes.Reason?, raised: boolean }
 
 -- Why a session releases its record: the game asked (`Saved`), or another server did.
 export type ReleaseReason = "Saved" | "Requested"

@@ -26,8 +26,7 @@ local function scheduleSaves(context: SessionTypes.Context, session: SessionType
         local lane = session.lane
         -- A save in flight arms the next one when it ends.
         if session.state == "Held" and lane ~= nil and not lane.busy() then
-            session.renewing = true
-            lane.ask("save")
+            lane.ask("renew")
         end
     end)
 end

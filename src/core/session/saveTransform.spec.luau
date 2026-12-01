@@ -14,6 +14,8 @@ local function input(revision: number, release: boolean): SessionTypes.SaveInput
         epoch = 3,
         revision = revision,
         slices = { coins = { balance = revision } },
+        -- The session mode writes every declared slice, changed or not.
+        changed = {},
         migrations = {},
         isUnknownMigration = function(_: string): boolean
             return false

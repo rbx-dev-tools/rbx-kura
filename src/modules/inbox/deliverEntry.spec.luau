@@ -121,7 +121,7 @@ return function(spec: SpecTypes.Spec)
         onServer(4, function(_, core, state, session)
             local apply = core.host.apply
             local busy = true
-            core.host.apply = function(held, operation, args, counterpart): PlayerDataTypes.Moved
+            core.host.apply = function(held, operation, args, counterpart, origin): PlayerDataTypes.Moved
                 if busy and counterpart == "player/u1" then
                     return {
                         ok = false,
@@ -133,7 +133,7 @@ return function(spec: SpecTypes.Spec)
                         balances = {},
                     }
                 end
-                return apply(held, operation, args, counterpart)
+                return apply(held, operation, args, counterpart, origin)
             end
             local inbox = {
                 ["player/u1#1"] = entry("player/u1", 1),

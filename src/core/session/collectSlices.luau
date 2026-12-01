@@ -25,6 +25,10 @@ local function collectSlices(context: SessionTypes.Context, session: SessionType
                         if context.freezeValues then
                             deepFreeze(collected)
                         end
+                        if collected ~= session.data[key] then
+                            -- A change like any other: the unlocked mode writes it (C3).
+                            session.changed[key] = session.revision
+                        end
                         session.data[key] = collected
                     end
                 end

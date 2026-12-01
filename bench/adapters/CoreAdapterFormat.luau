@@ -9,9 +9,10 @@ local CHANNELS: { [string]: string } = {
 }
 table.freeze(CHANNELS)
 
--- What the `unlocked` mode keeps, as requirement C3 states it: complete states saved (E1, E2),
--- nothing written over data a server could not read (E5), and the schema (S1 to S6).
-local UNLOCKED_STATES = { "E1", "E2", "E5", "S1", "S2", "S3", "S4", "S5", "S6" }
+-- What the `unlocked` mode keeps, as requirement C3 states it: complete states saved (E1, E2)
+-- and the schema (S1 to S6). Not E5: its checker judges a load by the key at `loaded`, not at the
+-- read, which a mode with no lock does not keep; C3 claims it again once a checker judges that.
+local UNLOCKED_STATES = { "E1", "E2", "S1", "S2", "S3", "S4", "S5", "S6" }
 table.freeze(UNLOCKED_STATES)
 
 local CoreAdapterFormat = {

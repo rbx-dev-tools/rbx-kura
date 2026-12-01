@@ -12,6 +12,7 @@ local askAllow = require("./askAllow")
 local checkSlice = require("../slices/checkSlice")
 local commitSlice = require("./commitSlice")
 local measureTotals = require("../slices/measureTotals")
+local originOf = require("./originOf")
 local safeCall = require("../../libraries/safeCall")
 
 local function refuse(reason: PlayerDataTypes.Reason, detail: unknown?): StoreTypes.Outcome
@@ -38,6 +39,7 @@ local function update(
             operation = nil,
             args = nil,
             counterpart = nil,
+            origin = originOf(context, "game"),
         })
         if refused ~= nil then
             return refuse(refused)

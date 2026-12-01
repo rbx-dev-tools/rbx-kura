@@ -7,8 +7,8 @@
 -- goes to the safe side, and the error to the report.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
+local askHook = require("./askHook")
 local exitsOpen = require("./exitsOpen")
-local safeRun = require("../../libraries/safeRun")
 
 local function exitRefusal(
     context: SessionTypes.Context,
@@ -23,18 +23,17 @@ local function exitRefusal(
     for _, plugin in context.plugins do
         local blocked = plugin.exitBlocked
         if blocked ~= nil then
-            local reason: PlayerDataTypes.Reason? = nil
-            local failure = safeRun(function()
-                reason = blocked(session.handle, slice)
-            end)
-            if failure ~= nil then
-                context.raise(`exitBlocked of the plug-in "{plugin.name}": {failure.traceback}`)
+            local answer = askHook(
+                context.raise,
+                `exitBlocked of the plug-in "{plugin.name}"`,
+                function(): PlayerDataTypes.Reason?
+                    return blocked(session.handle, slice)
+                end
+            )
+            if answer.raised then
                 return "Frozen"
-            elseif type(reason) == "string" then
-                return reason
-            elseif reason ~= nil and reason ~= false then
-                -- Not a reason: a hook that answers `true` or a table refuses nothing, and says so.
-                context.raise(`a hook answered {tostring(reason)}, which is not a reason: ignored`)
+            elseif answer.reason ~= nil then
+                return answer.reason
             end
         end
     end

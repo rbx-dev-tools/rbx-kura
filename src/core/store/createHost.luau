@@ -11,6 +11,7 @@ local RecordFormat = require("../record/RecordFormat")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local applyNamed = require("./applyNamed")
+local askHook = require("../session/askHook")
 local exitRefusal = require("../session/exitRefusal")
 local locateRecord = require("../naming/locateRecord")
 local logStep = require("../report/logStep")
@@ -116,7 +117,13 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
                 session.zones[name] = value
             end
         end,
-        apply = function(handle: Handle, operation: string, args: unknown, counterpart: string?): PlayerDataTypes.Moved
+        apply = function(
+            handle: Handle,
+            operation: string,
+            args: unknown,
+            counterpart: string?,
+            origin: PlayerDataTypes.Origin
+        ): PlayerDataTypes.Moved
             local session = sessionBy(handle)
             if session == nil then
                 return {
@@ -129,7 +136,20 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
                     balances = {},
                 }
             end
-            return applyNamed(context, session, operation, args, counterpart)
+            return applyNamed(context, session, operation, args, counterpart, origin)
+        end,
+        within = function(origin: PlayerDataTypes.Origin, run: () -> ())
+            local thread = coroutine.running()
+            local outer: PlayerDataTypes.Origin? = context.origins[thread]
+            context.origins[thread] = origin
+            local failure = safeRun(run)
+            context.origins[thread] = nil
+            if outer ~= nil then
+                context.origins[thread] = outer
+            end
+            if failure ~= nil then
+                error(failure.traceback, 0)
+            end
         end,
         save = function(handle: Handle): PlayerDataTypes.SaveOutcome
             local session = sessionBy(handle)
@@ -145,17 +165,15 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
                 local allow = plugin.allow
                 if allow ~= nil then
                     -- A hook that throws is reported and refuses nothing it did not decide (A14).
-                    local reason: PlayerDataTypes.Reason? = nil
-                    local failure = safeRun(function()
-                        reason = allow(handle, channel)
-                    end)
-                    if failure ~= nil then
-                        context.raise(`allow of the plug-in "{plugin.name}": {failure.traceback}`)
-                    elseif type(reason) == "string" then
-                        return reason
-                    elseif reason ~= nil and reason ~= false then
-                        -- Not a reason: a hook that answers `true` or a table refuses nothing, and says so.
-                        context.raise(`a hook answered {tostring(reason)}, which is not a reason: ignored`)
+                    local answer = askHook(
+                        context.raise,
+                        `allow of the plug-in "{plugin.name}"`,
+                        function(): PlayerDataTypes.Reason?
+                            return allow(handle, channel)
+                        end
+                    )
+                    if answer.reason ~= nil then
+                        return answer.reason
                     end
                 end
             end

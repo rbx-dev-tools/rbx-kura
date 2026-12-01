@@ -80,6 +80,7 @@ local function createPlayerData(
         listeners = {},
         binders = {},
         allowHooks = {},
+        origins = {},
         raise = services.report.fail,
     }
     services.server.bindToClose(function()

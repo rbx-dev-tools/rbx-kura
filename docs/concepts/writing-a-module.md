@@ -43,13 +43,14 @@ A hook runs on the server that holds the record, synchronously, inside the call 
 | `slice` | The key of the slice the call changes |
 | `operation` | The name of the operation; nil for a plain update |
 | `args` | The arguments of the operation; nil for a plain update |
-| `counterpart` | The other record when a module applies the operation (a gift's credit, a deposit) |
+| `counterpart` | The other record when a module applies the operation (a gift sent, a deposit) |
+| `origin` | Where the call comes from: `"game"` (the game's own call), `"debit"` (a module sends value away: a gift, a deposit, a drop), `"restore"` (an item given back to its owner) |
 
-Modules apply operations too (the credit of a gift, the grant of a purchase): those requests carry their `counterpart`, so a rule can let them through. A credit refused with `"Limited"` or `"Closed"` waits and is tried again; refused for any other reason, it is parked.
+Modules apply operations too, and `origin` tells which. Two kinds are never asked about, and the core applies them without a hook: the **credit** of a transfer (a gift arriving) and the **grant** of a purchase (anything the game's receipt handler applies). They complete a move that already happened, the debit of the sender or the payment of the buyer, so no answer could help: a credit refused for a reason that passes (`"Limited"`, `"Closed"`) would wait, and every later gift of the same sender behind it, as long as the hook refuses; refused for any other reason it would be parked; a refused grant answers `NotProcessedYet` at every retry of the purchase, and the player paid. A rule that must stop value from arriving stops it where it leaves: the debit, or the shop channel of the receipts module.
 
 ## Level 2: a plugin, in `plugins/`
 
-When the rule deserves a name and a spec of its own, it becomes a plugin: a folder of `plugins/` built on the two hooks and nothing else, publishable as its own package. `plugins/rateLimit` is the first one: a token bucket per player on the operations a game names, refused with `"Limited"` (requirement E6). A credit a module applies for another record (a gift arriving) carries its counterpart and spends no token.
+When the rule deserves a name and a spec of its own, it becomes a plugin: a folder of `plugins/` built on the two hooks and nothing else, publishable as its own package. `plugins/rateLimit` is the first one: a token bucket per player on the operations a game names, refused with `"Limited"` (requirement E6). It counts the game's own calls and the debits a player sends (`origin` `"game"` or `"debit"`), so a gift whose debit operation is listed is limited like any gesture; an item given back spends no token, and a credit is never asked about.
 
 ```luau
 local createRateLimit = require(path.to.plugins.rateLimit.createRateLimit)

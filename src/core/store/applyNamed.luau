@@ -29,7 +29,8 @@ local function applyNamed(
     session: SessionTypes.Session,
     operation: string,
     args: unknown,
-    counterpart: string?
+    counterpart: string?,
+    origin: PlayerDataTypes.Origin
 ): PlayerDataTypes.Moved
     if context.operations[operation] == nil then
         return refused("UnknownOperation")
@@ -39,7 +40,7 @@ local function applyNamed(
     local results: { unknown } = {}
     local events: { PlayerDataTypes.Applied } = {}
     local failure = safeRun(function()
-        outcome, results, events = applySteps(context, session, { step }, counterpart)
+        outcome, results, events = applySteps(context, session, { step }, counterpart, origin)
     end)
     local event = events[1]
     if failure ~= nil or outcome == nil then

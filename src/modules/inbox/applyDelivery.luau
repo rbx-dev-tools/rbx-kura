@@ -23,7 +23,7 @@ local function applyDelivery(
     entry: InboxTypes.Delivery
 ): InboxTypes.CreditOutcome
     local host = state.host
-    local credit = host.apply(session, entry.operation, entry.args, entry.from)
+    local credit = host.apply(session, entry.operation, entry.args, entry.from, "credit")
     local reason = credit.reason
     if not credit.ok and reason ~= nil and InboxFormat.TRANSIENT_REASONS[reason] then
         return "Later"

@@ -86,7 +86,7 @@ local function send(
         carried = deepCopy(args)
     end
 
-    local debit = host.apply(session, transfer.debit, carried, to)
+    local debit = host.apply(session, transfer.debit, carried, to, "debit")
     if not debit.ok then
         return refused(state, label, debit.reason or "Refused", debit.detail)
     end

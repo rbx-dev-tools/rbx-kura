@@ -1,7 +1,8 @@
 -- Emits the `debug` event of one protocol step (requirement X7): the fields of the session it is
 -- about, those the step adds, and the message built from them, to `report.log`. Nothing happens
 -- while `debug` is off, or when the services have no log: a caller that builds costly fields asks
--- `context.debug` first. A sink that raises is reported once per raise and stops nothing.
+-- `context.debug` first. A sink that raises is reported once per raise and stops nothing, and a
+-- sink that yields holds nothing.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
@@ -33,10 +34,15 @@ local function logStep(
         durations = fields.durations,
     }
     event.message = formatLog(event)
-    local failure = safeRun(log, event)
-    if failure ~= nil then
-        context.raise(`report.log raised: {failure.traceback}`)
-    end
+    -- The sink runs in its own thread: a sink that yields (a game's logger that sends over HTTP)
+    -- never holds the step that logs, which may be inside a call that promises not to yield
+    -- (`applyDelivery`, an operation). Spawned at once, so the events keep their order.
+    context.services.tasks.spawn(function()
+        local failure = safeRun(log, event)
+        if failure ~= nil then
+            context.raise(`report.log raised: {failure.traceback}`)
+        end
+    end)
 end
 
 return logStep

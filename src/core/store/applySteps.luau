@@ -19,6 +19,7 @@ local checkSlice = require("../slices/checkSlice")
 local classifyFlow = require("../operations/classifyFlow")
 local commitSlice = require("./commitSlice")
 local exitRefusal = require("../session/exitRefusal")
+local originOf = require("./originOf")
 local runOperation = require("../operations/runOperation")
 local safeCall = require("../../libraries/safeCall")
 
@@ -30,7 +31,8 @@ local function applySteps(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     steps: { PlayerDataTypes.Step },
-    counterpart: string?
+    counterpart: string?,
+    given: PlayerDataTypes.Origin
 ): (StoreTypes.Outcome, { unknown }, { PlayerDataTypes.Applied })
     local results: { unknown } = {}
     local applied: { PlayerDataTypes.Applied } = {}
@@ -40,6 +42,7 @@ local function applySteps(
         return refuse("Releasing"), results, applied
     end
 
+    local origin: PlayerDataTypes.Origin = originOf(context, given)
     local working: { [string]: unknown } = {}
     local changes: { StoreTypes.Change } = {}
     local events: { PlayerDataTypes.Applied } = {}
@@ -59,6 +62,7 @@ local function applySteps(
                 operation = operation.name,
                 args = step.args,
                 counterpart = counterpart,
+                origin = origin,
             })
             if refused ~= nil then
                 return refuse(refused), results, applied

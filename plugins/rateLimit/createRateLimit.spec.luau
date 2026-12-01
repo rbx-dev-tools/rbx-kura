@@ -1,6 +1,8 @@
 -- The rate limit plugin on the core over the memory world (requirements E6, A14).
+local SessionFormat = require("../../src/core/session/SessionFormat")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../src/testing/createCoinsGame")
+local createInbox = require("../../src/modules/inbox/createInbox")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local createRateLimit = require("./createRateLimit")
 
@@ -26,7 +28,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(game.playerData.apply(BOB, game.earn, 1).ok, "each player has a bucket")
         local session = game.playerData.host.sessionOf("player/u1234567890")
         if session ~= nil then
-            local credit = game.playerData.host.apply(session, "Coins.earn", 1, "player/u2345678901")
+            local credit = game.playerData.host.apply(session, "Coins.earn", 1, "player/u2345678901", "credit")
             expect.truthy(credit.ok, "a credit from another record spends no token")
         end
         expect.truthy(game.playerData.apply(ALICE, game.spend, 1).ok, "an operation not named passes")
@@ -69,5 +71,32 @@ return function(spec: SpecTypes.Spec)
         game.playerData.apply(ALICE, game.earn, 1)
         limit.stop()
         expect.truthy(game.playerData.apply(ALICE, game.earn, 1).ok, "no limit once stopped")
+    end)
+    spec.test("the sends of a gift are limited, and the gifts that arrive are not", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "a")
+        local inbox = createInbox(game.playerData)
+        local gift = inbox.transfer({ name = "Gift.coins", debit = game.spend, credit = game.earn })
+        createRateLimit(game.playerData, { operations = { "Coins.spend", "Coins.earn" }, perMinute = 1, burst = 2 })
+        game.playerData.loadAsync(ALICE)
+        game.playerData.loadAsync(BOB)
+        game.playerData.update(ALICE, game.coins, function(_: Coins): Coins?
+            return { balance = 10 }
+        end)
+        expect.truthy(game.playerData.apply(BOB, game.earn, 1).ok)
+        expect.truthy(game.playerData.apply(BOB, game.earn, 1).ok)
+        local spent = game.playerData.apply(BOB, game.earn, 1)
+        expect.equal(if spent.ok then "ok" else spent.reason, "Limited", "Bob's own tokens are spent")
+        world.advance(1)
+        local reasons: { string } = {}
+        for _ = 1, 3 do
+            local result = inbox.send(ALICE, BOB, gift, 3).result()
+            table.insert(reasons, if result == nil then "pending" elseif result.ok then "ok" else result.reason)
+        end
+        expect.equal(reasons[3], "Limited", "the third send finds Alice's bucket empty")
+        expect.equal(game.balance(ALICE), 4, "the refused send debited nothing")
+        world.advance(SessionFormat.RENEW_PERIOD_SECONDS * 3)
+        expect.equal(game.balance(BOB), 8, "both gifts arrived, though Bob has no token left")
+        expect.equal(world.failures, {})
     end)
 end
