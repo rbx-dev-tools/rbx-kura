@@ -6,6 +6,7 @@
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 local asTable = require("../../libraries/asTable")
+local placeOfStore = require("./placeOfStore")
 
 local function readManifest(value: unknown): NamingTypes.Manifest
     local manifest: NamingTypes.Manifest = { format = NamingFormat.MANIFEST_FORMAT, names = {} }
@@ -31,7 +32,7 @@ local function manifestTransform(
     value: unknown
 ): (NamingTypes.Manifest?, NamingTypes.ManifestSeen)
     local manifest = readManifest(value)
-    local known = manifest.names[input.environment] or {}
+    local known: { [string]: boolean } = manifest.names[input.environment] or {}
     local missing: { string } = {}
     for _, store in input.stores do
         if not known[store] then
@@ -41,7 +42,19 @@ local function manifestTransform(
     if #missing == 0 then
         return nil, { outcome = "Known", changed = false }
     end
-    local changed = next(known) ~= nil
+    -- A rename is a main store missing while names of the same place are listed. The store of a
+    -- tester override is an addition, and a place the manifest has no name of starts its list.
+    local changed = false
+    for _, store in missing do
+        if table.find(input.watched, store) ~= nil then
+            local place = placeOfStore(store)
+            for name in known do
+                if placeOfStore(name) == place then
+                    changed = true
+                end
+            end
+        end
+    end
     if changed and input.environment == "production" and not input.acknowledged then
         return nil, { outcome = "Refused", changed = true }
     end

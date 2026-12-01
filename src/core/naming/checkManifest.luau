@@ -1,9 +1,11 @@
 -- The check of the naming manifest at start (N5). Yields. Lists the store names this instance
 -- uses (the players' store of its context and of each tester override, and the world store) in
 -- the manifest, through `manifestTransform` inside one conditional write, so two servers that
--- start together never lose a name. A name that is new while others of the environment are
--- listed is reported; in production without `acknowledgedReset` equal to the data version nothing
--- is written and the answer is `Refused`, which fails the start (`bindPlayers`).
+-- start together never lose a name. A main store of the context (players, world) that is new
+-- while others of the same place are listed in the environment is a rename, and reported; in
+-- production without `acknowledgedReset` equal to the data version nothing is written and the
+-- answer is `Refused`, which fails the start (`bindPlayers`). The store of a tester override and
+-- the first names of a place are additions: listed, never refused.
 --
 -- A store that cannot be reached is tried again (`MANIFEST_RETRY_SECONDS`); after the last try
 -- the answer is `Unchecked`, reported, and the start goes on: the loads meet the same outage.
@@ -16,21 +18,27 @@ local manifestTransform = require("./manifestTransform")
 local nextBackoff = require("../../libraries/nextBackoff")
 local safeRun = require("../../libraries/safeRun")
 
-local function storesOf(context: NamingTypes.Context, isStudio: boolean): { string }
+-- Every store name of the instance, and the main ones among them (players and world).
+local function storesOf(context: NamingTypes.Context, isStudio: boolean): ({ string }, { string })
     local stores: { string } = {}
     local function add(store: string)
         if table.find(stores, store) == nil then
             table.insert(stores, store)
         end
     end
-    add(buildName(context, NamingFormat.PLAYER_KIND, nil, isStudio).store)
-    add(buildName(context, NamingFormat.WORLD_KIND, nil, isStudio).store)
+    local watched: { string } = {
+        buildName(context, NamingFormat.PLAYER_KIND, nil, isStudio).store,
+        buildName(context, NamingFormat.WORLD_KIND, nil, isStudio).store,
+    }
+    for _, store in watched do
+        add(store)
+    end
     local testers: { [number]: NamingTypes.Override } = context.testers or {}
     for _, override in testers do
         add(buildName(applyOverride(context, override), NamingFormat.PLAYER_KIND, nil, isStudio).store)
     end
     table.sort(stores)
-    return stores
+    return stores, watched
 end
 
 local function checkManifest(
@@ -39,9 +47,11 @@ local function checkManifest(
     isStudio: boolean,
     acknowledgedReset: number?
 ): NamingTypes.ManifestSeen
+    local stores, watched = storesOf(context, isStudio)
     local input: NamingTypes.ManifestInput = {
         environment = context.environment,
-        stores = storesOf(context, isStudio),
+        stores = stores,
+        watched = watched,
         acknowledged = acknowledgedReset == context.dataVersion,
     }
     local name = buildName(context, NamingFormat.MANIFEST_KIND, nil, isStudio)
@@ -59,9 +69,9 @@ local function checkManifest(
         local answered: NamingTypes.ManifestSeen? = seen
         if failure == nil and answered ~= nil then
             if answered.changed then
-                local stores = table.concat(input.stores, ", ")
+                local names = table.concat(input.stores, ", ")
                 services.report.warn(
-                    `the store names changed in {context.environment}: {stores} were not in the manifest`
+                    `the store names changed in {context.environment}: {names} were not in the manifest`
                         .. ` while others were (N5); {if answered.outcome == "Refused"
                             then "set acknowledgedReset to the data version to state the reset"
                             else "they are listed now"}`

@@ -53,7 +53,11 @@ export type ManifestSeen = {
 -- version).
 export type ManifestInput = {
     environment: Environment,
+    -- Every store name of the instance, to list.
     stores: { string },
+    -- The main stores of its context (players and world): only one of them can be a rename. A
+    -- tester override is an addition, listed and never refused.
+    watched: { string },
     acknowledged: boolean,
 }
 
