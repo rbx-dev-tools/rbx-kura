@@ -114,7 +114,8 @@ return function(spec: SpecTypes.Spec)
         local now = 0.5
         services.clocks = {
             clock = function(): number
-                return if #queued > 0 then table.remove(queued, 1) else now
+                local reading = table.remove(queued, 1)
+                return if reading ~= nil then reading else now
             end,
             time = function(): number
                 return now

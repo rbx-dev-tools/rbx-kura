@@ -28,6 +28,7 @@ local SessionTypes = require("./SessionTypes")
 local announceCanMoveValue = require("./announceCanMoveValue")
 local awaitCollectable = require("./awaitCollectable")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local markReload = require("./markReload")
 local reloadSession = require("./reloadSession")
 local reopenSession = require("./reopenSession")
 local resolveTeleport = require("./resolveTeleport")
@@ -110,12 +111,17 @@ local function teleportSession(
         return refuse("Closing")
     end
 
+    -- From the call to teleport until its reload answered, a reload of the library may be on its
+    -- way: a TeleportInitFailed that comes meanwhile waits for it instead of racing it.
+    markReload(context, id, 1)
     local failure = safeRun(send)
     if failure == nil then
+        markReload(context, id, -1)
         return { ok = true, value = nil }
     end
     local problem = failure.traceback
     local reloaded, reason = reloadSession(context, id, cancelled)
+    markReload(context, id, -1)
     if reloaded then
         return refuse("SendFailed", problem)
     end

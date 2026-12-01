@@ -9,7 +9,7 @@ local function createPlayersPort(spawn: (fn: () -> ()) -> ()): TestingTypes.Play
     local joined: ((userId: number, left: (onLeft: () -> ()) -> ()) -> ())? = nil
     local leaving: { [number]: () -> () } = {}
     local kicks: { string } = {}
-    local failed: ((userId: number) -> ())? = nil
+    local failed: ((userId: number, result: ServiceTypes.TeleportResult) -> ())? = nil
     local port: ServiceTypes.PlayersPort = {
         observe = function(callback)
             joined = callback
@@ -20,7 +20,7 @@ local function createPlayersPort(spawn: (fn: () -> ()) -> ()): TestingTypes.Play
         kick = function(userId: number, message: string)
             table.insert(kicks, `{userId} {message}`)
         end,
-        teleportFailed = function(callback: (userId: number) -> ()): () -> ()
+        teleportFailed = function(callback: (userId: number, result: ServiceTypes.TeleportResult) -> ()): () -> ()
             failed = callback
             return function()
                 failed = nil
@@ -48,10 +48,10 @@ local function createPlayersPort(spawn: (fn: () -> ()) -> ()): TestingTypes.Play
                 spawn(onLeft)
             end
         end,
-        failTeleport = function(userId: number)
+        failTeleport = function(userId: number, result: ServiceTypes.TeleportResult?)
             local callback = failed
             if callback ~= nil then
-                callback(userId)
+                callback(userId, result or "Failure")
             end
         end,
     }

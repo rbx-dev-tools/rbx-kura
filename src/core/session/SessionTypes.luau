@@ -213,6 +213,8 @@ export type Context = {
     -- their snapshot (`awaitWithin`).
     withins: number,
     withinWaiters: { thread },
+    -- The reloads after a teleport that may be on their way, by id (`markReload`).
+    reloads: { [Id]: number },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
 }

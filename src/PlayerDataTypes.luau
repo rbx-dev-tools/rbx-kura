@@ -418,6 +418,10 @@ export type Host = {
     sessionOf: (record: string) -> Session?,
     -- Whether that very session still holds its record: from `resolveOnLoad` until its end.
     isHeld: (session: Session) -> boolean,
+    -- Whether the library may be loading this id again by itself, after a teleport that did not
+    -- happen (E9): from the call to teleport until its reload answered. A `loaded` of the id
+    -- announced meanwhile is that reload.
+    reloading: (id: Id) -> boolean,
     canMoveValue: (session: Session) -> boolean,
     -- Calls `listener` when a session a plug-in may have met ends, however it ends.
     ended: (listener: (session: Session) -> ()) -> Cleanup,

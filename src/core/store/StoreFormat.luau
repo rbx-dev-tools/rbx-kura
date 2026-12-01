@@ -15,4 +15,7 @@ table.freeze(PLUGIN_HOOKS)
 
 return table.freeze({
     PLUGIN_HOOKS = PLUGIN_HOOKS,
+    -- How often `bindPlayers` looks whether a reload of the library answered, before it loads a
+    -- player itself: a reload is one load, a few seconds at most.
+    RELOAD_POLL_SECONDS = 1,
 })

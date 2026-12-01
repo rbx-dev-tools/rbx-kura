@@ -98,6 +98,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         end,
         locate = locate,
         sessionOf = sessionOf,
+        reloading = function(id: PlayerDataTypes.Id): boolean
+            return context.reloads[id] ~= nil
+        end,
         isHeld = function(handle: Handle): boolean
             return sessionBy(handle) ~= nil
         end,

@@ -65,10 +65,23 @@ export type PlayersPort = {
     observe: (joined: (userId: number, left: (onLeft: () -> ()) -> ()) -> ()) -> () -> (),
     kick: (userId: number, message: string) -> (),
     -- `TeleportService.TeleportInitFailed` (requirement E9): calls `failed` with the user id of a
-    -- player whose teleport did not start, so they never left. Returns the function that stops
-    -- listening. Absent on a server that teleports nobody.
-    teleportFailed: ((failed: (userId: number) -> ()) -> () -> ())?,
+    -- player whose teleport did not start, and the `Enum.TeleportResult` it gave, by name. Every
+    -- result but `IsTeleporting` (an earlier teleport of the player is still under way) means the
+    -- player stays on this server. Returns the function that stops listening. Absent on a server
+    -- that teleports nobody.
+    teleportFailed: ((failed: (userId: number, result: TeleportResult) -> ()) -> () -> ())?,
 }
+
+-- The items of `Enum.TeleportResult`, by name (read 2026-12-01 in the engine reference).
+export type TeleportResult =
+    "Success"
+    | "Failure"
+    | "GameNotFound"
+    | "GameEnded"
+    | "GameFull"
+    | "Unauthorized"
+    | "Flooded"
+    | "IsTeleporting"
 
 -- How much a log event matters (requirement X7). `debug` is off unless the game switches it on.
 export type LogLevel = "debug" | "info" | "warn" | "error"
