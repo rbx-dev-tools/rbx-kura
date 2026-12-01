@@ -1,8 +1,10 @@
 # Toolchain for rbx-playerdata. Run `rokit install` after cloning.
 [tools]
-lune = "lune-org/lune@0.10.4"
+lune = "lune-org/lune@0.11.2"
+# Not 1.70.0 or 1.70.1: their Luau (0.739, 0.740) reports false errors under LuauSolverV2 on
+# `~nil` refinements, fixed upstream in Luau 0.742 (requirements, section 0).
 luau-lsp = "JohnnyMorganz/luau-lsp@1.69.0"
-rojo = "rojo-rbx/rojo@7.7.0"
-selene = "Kampfkarren/selene@0.31.0"
-stylua = "JohnnyMorganz/stylua@2.5.2"
+rojo = "rojo-rbx/rojo@7.7.1"
+selene = "Kampfkarren/selene@0.33.0"
+stylua = "JohnnyMorganz/stylua@2.6.0"
 committed = "crate-ci/committed@1.1.12"

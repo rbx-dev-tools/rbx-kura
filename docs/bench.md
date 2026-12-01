@@ -15,7 +15,7 @@ A simulated bench only tests its simulations. What it cannot tell is listed unde
 
 ## Running it
 
-Install the toolchain with `rokit install` (Lune 0.10.4), then, from the repository root:
+Install the toolchain with `rokit install` (Lune 0.11.2), then, from the repository root:
 
 ```
 lune run spec                                   every spec under bench/ and src/
