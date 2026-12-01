@@ -91,6 +91,12 @@ local function explain(result: PlayerDataTypes.Result<number>): string
         return "the trade could not be completed"
     elseif reason == "Held" then
         return "your data is open on another server"
+    elseif reason == "WrongKind" then
+        return "that belongs to another save"
+    elseif reason == "NotListed" then
+        return "that save does not exist"
+    elseif reason == "TooMany" then
+        return "you have as many saves as you can"
     end
     return exhaustiveMatch(reason)
 end

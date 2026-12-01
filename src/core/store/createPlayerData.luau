@@ -21,18 +21,23 @@ local checkNames = require("../control/checkNames")
 local closeSessions = require("../session/closeSessions")
 local createBudget = require("../budget/createBudget")
 local createHost = require("./createHost")
+local createRecordsApi = require("../records/createRecordsApi")
+local createRecordsPlugin = require("../records/createRecordsPlugin")
 local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
 local declareRecordMigration = require("../slices/declareRecordMigration")
 local declareSlice = require("../slices/declareSlice")
 local forcedSaveRefused = require("../session/forcedSaveRefused")
+local loadRefusal = require("../records/loadRefusal")
 local loadSession = require("../session/loadSession")
 local modeTransforms = require("../session/modeTransforms")
 local moveRefusal = require("../session/moveRefusal")
 local nameRecord = require("../naming/nameRecord")
 local observe = require("./observe")
 local readEnvironment = require("../control/readEnvironment")
+local releaseOwned = require("../records/releaseOwned")
 local resolveContext = require("../naming/resolveContext")
+local resolveKinds = require("../records/resolveKinds")
 local resolveOptions = require("../control/resolveOptions")
 local restartSessions = require("../session/restartSessions")
 local startRelease = require("../session/startRelease")
@@ -100,6 +105,15 @@ local function createPlayerData(
         moved = {},
         raise = services.report.fail,
     }
+    -- The kinds of records beyond the profile and the world (N7): their plug-in owns the index
+    -- and the members zones, and registers before any slice so a slice cannot take their names.
+    context.kinds = resolveKinds(config.kinds, context.naming)
+    local host = createHost(context)
+    if context.kinds ~= nil then
+        context.recordsBusy = {}
+        host.register(createRecordsPlugin(context))
+    end
+    local records = createRecordsApi(context)
     -- Weak keys: the thread of a grant stopped where it yielded is forgotten with it.
     setmetatable(context.origins, LibraryFormat.WEAK_KEYS)
     -- Weak keys: an ended session nothing holds any more is forgotten.
@@ -129,6 +143,19 @@ local function createPlayerData(
             error(`{label} declares totals or uniques in its definition: declare them on its handle (A16)`, 0)
         end
         checkNames("slice", definition, label)
+        local kind = definition.kind
+        local kinds = context.kinds
+        local declaredKind = kind == nil
+            or kind == "player"
+            or kind == "world"
+            or (kind == "slot" and kinds ~= nil and kinds.slot ~= nil)
+            or (kind == "member" and kinds ~= nil and kinds.member ~= nil)
+        if not declaredKind then
+            error(
+                `{label} is declared for the kind "{tostring(kind)}", which the instance does not declare in kinds (N7)`,
+                0
+            )
+        end
         for _, plugin in context.plugins do
             if table.find(plugin.zones, definition.key) ~= nil then
                 error(
@@ -215,6 +242,10 @@ local function createPlayerData(
         cancelled: (() -> boolean)?,
         mode: PlayerDataTypes.LoadMode?
     ): Result<PlayerDataTypes.Session>
+        local refused: PlayerDataTypes.Reason? = loadRefusal(context, id, mode or "ask")
+        if refused ~= nil then
+            return { ok = false, reason = refused }
+        end
         local session, reason: PlayerDataTypes.Reason? = loadSession(context, id, cancelled, mode or "ask")
         if session == nil then
             return { ok = false, reason = reason or "Cancelled" }
@@ -227,6 +258,14 @@ local function createPlayerData(
         if session == nil or session.sessionId ~= handle.sessionId then
             -- That session ended already: a release takes the session, never the id.
             return "NotOwned"
+        end
+        local userId = handle.id
+        if context.kinds ~= nil and type(userId) == "number" then
+            -- A profile goes last: its slots and member records are released first (N7).
+            releaseOwned(context, userId)
+            if context.held[handle.id] ~= session then
+                return session.endOutcome
+            end
         end
         local release = startRelease(context, session, "Saved")
         if release == nil then
@@ -250,6 +289,15 @@ local function createPlayerData(
         loadAsync = loadAsync,
         releaseAsync = releaseAsync,
         teleportAsync = function(id: Id, send: () -> (), cancelled: (() -> boolean)?): Result<nil>
+            if
+                context.kinds ~= nil
+                and type(id) == "number"
+                and context.held[id] ~= nil
+                and not releaseOwned(context, id)
+            then
+                -- A slot or a member record of the player did not save: nobody is sent (N7).
+                return { ok = false, reason = "SaveFailed" }
+            end
             return teleportSession(context, id, send, cancelled)
         end,
         sessionOf = function(id: Id): PlayerDataTypes.Session?
@@ -279,7 +327,13 @@ local function createPlayerData(
         checkManifestAsync = function()
             return checkManifest(services, context.naming, isStudio, config.acknowledgedReset)
         end,
-        host = createHost(context),
+        host = host,
+        createRecordAsync = records.createRecordAsync,
+        deleteRecordAsync = records.deleteRecordAsync,
+        listRecords = records.listRecords,
+        listMembers = records.listMembers,
+        idOf = records.idOf,
+        subjectOf = records.subjectOf,
     }
 end
 

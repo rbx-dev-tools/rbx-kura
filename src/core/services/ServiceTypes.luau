@@ -20,6 +20,9 @@ export type DataStore = {
     UpdateAsync: (self: DataStore, key: string, transform: Transform) -> (unknown, KeyInfo?),
     -- Only for copies outside records (the quarantine): never on a record.
     SetAsync: (self: DataStore, key: string, value: unknown) -> string,
+    -- Only for the key of a record a deletion fenced first (N8). Absent from a port that cannot
+    -- remove: the record then stays fenced.
+    RemoveAsync: ((self: DataStore, key: string) -> (unknown, KeyInfo?))?,
 }
 
 export type DataStores = {

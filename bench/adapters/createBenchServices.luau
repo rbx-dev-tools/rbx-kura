@@ -29,6 +29,9 @@ local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Serv
             SetAsync = function(_, key: string, value: unknown): string
                 return store:SetAsync(key, value)
             end,
+            RemoveAsync = function(_, key: string): (unknown, ServiceTypes.KeyInfo?)
+                return store:RemoveAsync(key)
+            end,
         }
         stores[name] = port
         return port

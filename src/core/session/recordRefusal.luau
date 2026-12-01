@@ -43,6 +43,10 @@ local function recordRefusal(
 ): (PlayerDataTypes.Reason?, string?)
     local total, grew = 0, false
     for _, other in context.slices.order do
+        if other ~= key and session.data[other] == nil and (working == nil or working[other] == nil) then
+            -- A slice of another kind of record (N7): this record does not hold it.
+            continue
+        end
         local entry = context.slices.slices[other]
         local held = session.data[other]
         local value = if other == key

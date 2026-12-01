@@ -77,6 +77,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         testRun = true,
         testers = true,
         acknowledgedReset = true,
+        kinds = true,
     },
     slice = {
         key = true,
@@ -85,6 +86,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         validate = true,
         migrations = true,
         codec = true,
+        kind = true,
     },
     operation = { name = true, run = true, category = true, once = true },
 }
@@ -150,6 +152,11 @@ local ROWS: { ControlTypes.Row } = {
         options = { "validateEveryWrite" },
     },
     { row = "Debug events of the log (X7)", kind = "options", options = { "debug" } },
+    {
+        row = "Kinds of records and their bounds, `kinds` (N7, N8)",
+        kind = "elsewhere",
+        where = "the field `kinds` of the instance, and `kind` of a slice",
+    },
 }
 table.freeze(ROWS)
 

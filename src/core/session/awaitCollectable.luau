@@ -20,7 +20,12 @@ local stateOf = require("./stateOf")
 local function wouldSkip(context: SessionTypes.Context, session: SessionTypes.Session): boolean
     for _, key in context.slices.order do
         local collectors = context.collectors[key]
-        if collectors ~= nil and #collectors > 0 and changeRefusal(context, session, key, nil) ~= nil then
+        if
+            collectors ~= nil
+            and #collectors > 0
+            and session.data[key] ~= nil
+            and changeRefusal(context, session, key, nil) ~= nil
+        then
             return true
         end
     end

@@ -108,6 +108,7 @@ The developer keeps control of everything that is a trade-off. The library picks
 | Refusal of a plain update that lowers a total (A3) | instance | off: applied and counted | forced on |
 | Validation of the stored form at every write (I6) | instance, slice | off; at load and at the save it is always on | forced on |
 | Debug events of the log (X7) | instance | off | as set; switched on live per server |
+| Kinds of records and their bounds, `kinds` (N7, N8) | instance; slice for the kind that holds it | none: profiles and world records only; `maxSlots` 5, `maxRecords` 50 when a kind is declared | as set |
 
 Planned by version 8 and not built yet, so no option of the code stands behind these rows:
 

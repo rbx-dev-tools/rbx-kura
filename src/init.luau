@@ -38,11 +38,15 @@ local createSwitches = require("@self/modules/switches/createSwitches")
 local createTransactions = require("@self/modules/transactions/createTransactions")
 local erasurePatterns = require("@self/core/naming/erasurePatterns")
 local exhaustiveMatch = require("@self/libraries/exhaustiveMatch")
+local generateErasureTemplates = require("@self/core/naming/generateErasureTemplates")
+local idOf = require("@self/core/naming/idOf")
 local mapEconomyEvents = require("@self/modules/audit/mapEconomyEvents")
 local noYield = require("@self/libraries/noYield")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 local readPages = require("@self/libraries/readPages")
+local reconcileRecords = require("@self/core/records/reconcileRecords")
+local subjectOf = require("@self/core/naming/subjectOf")
 local sweepOutbox = require("@self/modules/inbox/sweepOutbox")
 local sweepTransactions = require("@self/modules/transactions/sweepTransactions")
 
@@ -76,6 +80,11 @@ export type SaveContext = PlayerDataTypes.SaveContext
 export type Moved = PlayerDataTypes.Moved
 export type Services = ServiceTypes.Services
 export type Name = NamingTypes.Name
+export type Subject = PlayerDataTypes.Subject
+export type RecordKind = PlayerDataTypes.RecordKind
+export type ListedRecord = PlayerDataTypes.ListedRecord
+export type Member = PlayerDataTypes.Member
+export type ErasureTemplates = NamingTypes.ErasureTemplates
 -- The modules: what each `create<Module>` returns, and what the game hands to it or gets from it.
 export type Receipts = ReceiptTypes.Receipts
 export type ReceiptInfo = ReceiptTypes.ReceiptInfo
@@ -104,6 +113,14 @@ return {
     parseName = parseName,
     -- The key patterns to declare for Roblox's automatic erasure, from the manifest (N6).
     erasurePatterns = erasurePatterns,
+    -- Every template to declare for Roblox's automatic erasure: the key templates of the profiles
+    -- and one data store template per store of players, for their slots and member records (N6, N7).
+    generateErasureTemplates = generateErasureTemplates,
+    -- Between a subject (a profile, a world, a slot, a member record) and the id the calls take (N7).
+    idOf = idOf,
+    subjectOf = subjectOf,
+    -- What a listing of a player's own store finds that the index does not say, and the reverse (N8).
+    reconcileRecords = reconcileRecords,
     -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
     perItem = perItem,
     -- Ends a match on `result.reason`: a reason the match forgot is an error of the analysis (A13).

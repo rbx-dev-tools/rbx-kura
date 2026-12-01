@@ -3,11 +3,20 @@
 local ControlTypes = require("./core/control/ControlTypes")
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
+local RecordsTypes = require("./core/records/RecordsTypes")
 local ResultTypes = require("./ResultTypes")
 local ServiceTypes = require("./core/services/ServiceTypes")
 
--- A user id, or the id of another kind of record (a world key).
+-- A user id, a world id, or the id of a slot or a member record (`idOf`, N7).
 export type Id = number | string
+-- The kinds of records and what a record is about (N7): `idOf` and `subjectOf` go between a
+-- subject and its id.
+export type RecordKind = NamingTypes.RecordKind
+export type Subject = NamingTypes.Subject
+-- A record of a player in the index of their profile, and a player in the members of a world (N8).
+export type ListedRecord = RecordsTypes.Listed
+export type Member = RecordsTypes.Member
+export type IndexState = RecordsTypes.IndexState
 export type Cleanup = LibraryTypes.Cleanup
 export type Signal<T...> = LibraryTypes.Signal<T...>
 
@@ -80,6 +89,9 @@ export type SliceDefinition<T> = {
     doubleRun: boolean?,
     replayCheck: boolean?,
     validateEveryWrite: boolean?,
+    -- The kind of record that holds the slice (N7): "slot" or "member" for a kind the instance
+    -- declares in `kinds`. Absent: the slice is held by profiles and world records, as before.
+    kind: NamingTypes.RecordKind?,
 }
 
 -- What an operation is declared with, on the handle of its slice (`slice.operation`).
@@ -196,6 +208,12 @@ export type Config = {
     -- States a reset of the data in production (N5): the data version whose new store names the
     -- manifest may list while it already lists others. Without it, the start fails there.
     acknowledgedReset: number?,
+    -- The kinds of records beyond the profile and the world a game uses (N7, N8), with their
+    -- bounds: `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`. Absent: none, and no
+    -- index nor members zone exists. Every record of a kind renews at the period of the profile
+    -- (`SessionFormat.RENEW_PERIOD_SECONDS`): the lease is not written in the record, so a
+    -- longer period for one kind would need every server to agree on it.
+    kinds: RecordsTypes.KindsConfig?,
     -- The options below are declared with their scopes and defaults in `ControlFormat` (C1, C2);
     -- an unknown name is refused. "Forced": always on in Studio and under the test world (C4).
     -- The rules of the records of this instance (C3): "session" by default, or "unlocked" for data
@@ -281,6 +299,21 @@ export type PlayerData = {
     teleportAsync: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> Result<nil>,
     -- The session this server holds for an id, nil when it holds none.
     sessionOf: (id: Id) -> Session?,
+
+    -- The records of a player beyond the profile (N7, N8): its save slots and what it has in each
+    -- world, of the kinds the configuration declares. `createRecordAsync` lists the record in the
+    -- index of the profile, held here, and in the members of its world, held here for a member
+    -- record, before its first load writes it; it answers the session of the new record. A slot
+    -- or member record that exists is loaded with `loadAsync` once the player chose it, and
+    -- released with `releaseAsync`; the release of the profile releases them first. Both yield.
+    createRecordAsync: (id: Id) -> Result<Session>,
+    deleteRecordAsync: (id: Id) -> Result<nil>,
+    -- No request: from the profile and the world record this server holds; empty otherwise.
+    listRecords: (userId: number) -> { ListedRecord },
+    listMembers: (worldId: string) -> { Member },
+    -- Between a subject and the id the calls take (N7).
+    idOf: (subject: Subject) -> Id,
+    subjectOf: (id: Id) -> Subject?,
 
     -- `bind` is called for every session held and every session loaded later; what it returns is
     -- called when that session ends, for any reason.

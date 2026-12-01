@@ -51,6 +51,7 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
     local validate: (value: unknown) -> boolean = definition.validate or inferred
     local entry: SliceTypes.Entry = {
         key = key,
+        kind = definition.kind,
         site = definition.site,
         default = definition.default,
         studio = definition.studio,

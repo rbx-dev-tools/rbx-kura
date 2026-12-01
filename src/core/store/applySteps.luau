@@ -36,6 +36,7 @@ local changeRefusal = require("../session/changeRefusal")
 local classifyFlow = require("../operations/classifyFlow")
 local failureVerb = require("../../libraries/failureVerb")
 local keepSlice = require("./keepSlice")
+local kindRefusal = require("../records/kindRefusal")
 local leaseRefusal = require("../session/leaseRefusal")
 local logReplay = require("./logReplay")
 local moveRefusal = require("../session/moveRefusal")
@@ -80,6 +81,10 @@ local function applySteps(
         local operation = context.operations[step.operation]
         if operation == nil then
             error(`the operation "{step.operation}" is not declared on this instance`, 0)
+        end
+        local wrongKind: PlayerDataTypes.Reason? = kindRefusal(context, session, operation.slice)
+        if wrongKind ~= nil then
+            return refuse(wrongKind), results, applied
         end
         if #context.allowHooks > 0 and mode ~= "decided" then
             local refused: PlayerDataTypes.Reason? = askAllow(context, {
