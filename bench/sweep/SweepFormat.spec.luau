@@ -13,4 +13,18 @@ return function(spec: SpecTypes.Spec)
         end
         expect.truthy(#SweepFormat.QUICK_SCENARIOS < #scenarios, "the quick tier is a part of the sweep")
     end)
+
+    spec.test("the quick tier runs the announced restart and the reserve of the budget", function(expect)
+        local proven: { [string]: boolean } = {}
+        for _, name in SweepFormat.QUICK_SCENARIOS do
+            local scenario = scenarioNamed(name)
+            for _, id in if scenario ~= nil then scenario.proves else {} do
+                proven[id] = true
+            end
+        end
+        -- E8 and E3 have no other end-to-end run in CI: their checks are proven on hand-made
+        -- histories only.
+        expect.truthy(proven.E8, "a scenario of E8")
+        expect.truthy(proven.E3, "a scenario of E3")
+    end)
 end
