@@ -1,73 +1,155 @@
--- A player moves to another server. A real `TeleportService:TeleportAsync` needs a second place in
--- the experience (Studio tests teleports between places of one experience only); when there is
--- none, the move is played inside this playtest: the departure saves and releases the record in
--- one write, as a game does before it teleports, and a second instance of the game, on another
--- job id over the same storage, plays the arrival server and loads it with the arrival context
--- the departure handed over. The arrival must find the record free at once, with every change.
+-- A player moves to another place of the experience through the library's `teleportAsync`
+-- (requirement E9), with a real `TeleportService:TeleportAsync`. Studio teleports between places
+-- of one experience in a Test session, and opens the published version of the destination: the
+-- arrival place is this same place file, published to the second place of the test experience.
+--
+-- `refused`: a teleport to a place of no experience fails, and the player stays on this server
+-- with a session held and every change. `send`: the departure saves and releases in one write,
+-- then sends the player with the run in the teleport data (nothing of value). `arrive` runs on the
+-- arrival server by itself (`arriveFromTeleport`) and sends its verdict to the sink.
+local PlayerDataTypes = require("../../../src/PlayerDataTypes")
 local StudioFormat = require("../StudioFormat")
 local StudioTypes = require("../StudioTypes")
+local readStored = require("../readStored")
+local teleportArrival = require("./teleportArrival")
 local waitForPlayers = require("../waitForPlayers")
+local waitUntil = require("../../libraries/waitUntil")
 
-local BALANCE = StudioFormat.STUDIO_COINS + 4242
+local REFUSED_BALANCE = StudioFormat.STUDIO_COINS + 1111
 
-local function handoff(stage: StudioTypes.Stage): StudioTypes.Verdict
-    local places = #stage.engine.placeIds()
+local function seconds(since: number, clock: () -> number): number
+    return math.round((clock() - since) * 100) / 100
+end
+
+local function setCoins(game: StudioTypes.TestGame, id: number, balance: number): boolean
+    return game.playerData.update(id, game.coins, function(): StudioTypes.Coins?
+        return { balance = balance }
+    end).ok
+end
+
+local function refused(stage: StudioTypes.Stage): StudioTypes.Verdict
     local ids = waitForPlayers(stage, 1)
     if ids == nil then
         return { ok = false, detail = "the player was not loaded in time", facts = {} }
     end
-    local game = stage.game
-    local playerData = game.playerData
+    local game, engine = stage.game, stage.engine
+    local services = game.services
     local id = ids[1]
-    playerData.update(id, game.coins, function(): StudioTypes.Coins?
-        return { balance = BALANCE }
+    if table.find(engine.placeIds(), StudioFormat.MISSING_PLACE_ID) ~= nil then
+        return { ok = false, detail = "the made-up place id is a place of the experience", facts = {} }
+    end
+    if not setCoins(game, id, REFUSED_BALANCE) then
+        return { ok = false, detail = "the change before the teleport was refused", facts = {} }
+    end
+    local initFailed: string? = nil
+    engine.onTeleportFailed(function(userId: number, message: string)
+        if userId == id then
+            initFailed = message
+        end
     end)
-    local session = playerData.host.sessionOf(playerData.host.recordOf(id))
-    if session == nil then
-        return { ok = false, detail = "no session held for the player", facts = {} }
-    end
-    -- What the departure hands over in the teleport data: where the player comes from, nothing of
-    -- value (requirement E9).
-    local context = { from = game.services.server.jobId, session = session.sessionId }
-    local departed = playerData.releaseAsync(session)
-    local clock = game.services.clocks.clock
-    local started = clock()
-    local arrival = game.makeArrival(nil)
-    local loaded = arrival.loadAsync(id)
-    local seconds = math.round((clock() - started) * 100) / 100
+    local started = services.clocks.clock()
+    local result = game.playerData.teleportAsync(id, function()
+        local now = engine.wallMillis()
+        engine.teleport(StudioFormat.MISSING_PLACE_ID, id, { studioRun = stage.runId, askedAt = now, sentAt = now })
+    end)
     local facts: { [string]: StudioTypes.Fact } = {
-        places = places,
-        departed = departed,
-        arrivalSeconds = seconds,
-        from = if context.from ~= "" then "set" else "empty",
+        storage = game.storage,
+        answer = if result.ok then "sent" else result.reason,
+        teleportSeconds = seconds(started, services.clocks.clock),
     }
-    if departed ~= "Saved" then
-        return { ok = false, detail = `the departure ended {departed}`, facts = facts }
+    if result.ok then
+        -- Sent, and failed after the release: the game loads the record again (design 23.1).
+        waitUntil(services.tasks.wait, services.clocks.clock, StudioFormat.TELEPORT_FAILED_SECONDS, 0.25, function()
+            return initFailed ~= nil
+        end)
+        facts.initFailed = initFailed or "none"
+        local reloaded = game.playerData.loadAsync(id)
+        facts.reload = if reloaded.ok then "loaded" else reloaded.reason
     end
-    if not loaded.ok then
-        return { ok = false, detail = `the arrival could not load: {loaded.reason}`, facts = facts }
+    local session: PlayerDataTypes.Session? = game.playerData.sessionOf(id)
+    local coins = game.playerData.read(id, game.coins)
+    local stored = readStored(game, id)
+    facts.present = table.find(engine.playerIds(), id) ~= nil
+    facts.storedBalance = stored.balance or "none"
+    if session == nil then
+        return { ok = false, detail = "the player has no session after the failed teleport", facts = facts }
+    elseif not facts.present then
+        return { ok = false, detail = "the player left the server", facts = facts }
+    elseif coins == nil or coins.balance ~= REFUSED_BALANCE or stored.balance ~= REFUSED_BALANCE then
+        return { ok = false, detail = "the change made before the teleport was lost", facts = facts }
+    elseif stored.holder ~= session.sessionId then
+        return { ok = false, detail = "the stored record is not held by the player's session", facts = facts }
     end
-    local coins = arrival.read(id, game.coins)
-    arrival.releaseAsync(loaded.value)
-    if coins == nil or coins.balance ~= BALANCE then
-        return { ok = false, detail = "the arrival did not get the last change", facts = facts }
+    return { ok = true, detail = "the teleport failed, the player stayed with the record held", facts = facts }
+end
+
+local function send(stage: StudioTypes.Stage): StudioTypes.Verdict
+    local ids = waitForPlayers(stage, 1)
+    if ids == nil then
+        return { ok = false, detail = "the player was not loaded in time", facts = {} }
     end
-    if seconds > StudioFormat.ARRIVAL_SECONDS then
-        return { ok = false, detail = "the arrival waited for a record that was free", facts = facts }
+    local game, engine = stage.game, stage.engine
+    local services = game.services
+    local clock = services.clocks.clock
+    local id = ids[1]
+    local places = engine.placeIds()
+    local destination: number? = nil
+    for _, placeId in places do
+        if placeId ~= services.server.placeId then
+            destination = placeId
+        end
     end
-    return { ok = true, detail = "the record moved with every change, and the arrival did not wait", facts = facts }
+    if destination == nil then
+        return { ok = false, detail = "the experience has no second place", facts = { places = #places } }
+    end
+    local target: number = destination
+    if not setCoins(game, id, StudioFormat.TELEPORT_BALANCE) then
+        return { ok = false, detail = "the change before the teleport was refused", facts = {} }
+    end
+    local askedAt = engine.wallMillis()
+    local started = clock()
+    local sentAfter = -1
+    local result = game.playerData.teleportAsync(id, function()
+        sentAfter = seconds(started, clock)
+        engine.teleport(target, id, { studioRun = stage.runId, askedAt = askedAt, sentAt = engine.wallMillis() })
+    end)
+    local facts: { [string]: StudioTypes.Fact } = {
+        storage = game.storage,
+        places = #places,
+        answer = if result.ok then "sent" else result.reason,
+        saveAndReleaseSeconds = sentAfter,
+        teleportSeconds = seconds(started, clock),
+    }
+    if not result.ok then
+        return { ok = false, detail = `the teleport was refused: {result.reason}`, facts = facts }
+    end
+    local left = waitUntil(services.tasks.wait, clock, StudioFormat.TELEPORT_LEAVE_SECONDS, 0.25, function()
+        return table.find(engine.playerIds(), id) == nil
+    end)
+    facts.leftSeconds = seconds(started, clock)
+    local stored = readStored(game, id)
+    if not left then
+        return { ok = false, detail = "the player was still on this server", facts = facts }
+    elseif stored.balance ~= StudioFormat.TELEPORT_BALANCE then
+        return { ok = false, detail = "the record does not hold the last change", facts = facts }
+    elseif game.playerData.sessionOf(id) ~= nil then
+        return { ok = false, detail = "this server still holds a session", facts = facts }
+    end
+    return { ok = true, detail = "saved and released, then sent; the player left", facts = facts }
 end
 
 local scenario: StudioTypes.Scenario = {
     name = "teleport",
-    proves = "A player who moves server arrives with every change and finds the record free at once.",
+    proves = "teleportAsync sends a player only once saved and released, and the arrival place loads every change at once; a teleport that fails leaves the player here with the record held.",
     plan = {
         { kind = "start", clients = 1 },
         { kind = "configure" },
-        { kind = "phase", phase = "handoff", seconds = 60 },
+        { kind = "phase", phase = "refused", seconds = 90 },
+        { kind = "phase", phase = "send", seconds = 120 },
+        { kind = "sink", phase = "arrive" },
         { kind = "stop" },
     },
-    phases = { handoff = handoff },
+    phases = { refused = refused, send = send, arrive = teleportArrival },
 }
 
 return scenario

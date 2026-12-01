@@ -24,12 +24,23 @@ return table.freeze({
     -- A player arriving on another server finds the record free: the load must not wait for a
     -- holder to let go.
     ARRIVAL_SECONDS = 5,
+    -- A made-up place id, of no place of the test experience: a teleport there must fail, and
+    -- Studio teleports only between places of one experience.
+    MISSING_PLACE_ID = 1234567899,
+    -- The coins a teleported player carries: the Studio start value (STUDIO_COINS) plus 4242.
+    TELEPORT_BALANCE = 14242,
+    -- How long a departure waits for `TeleportInitFailed`, and for the player to leave once sent.
+    TELEPORT_FAILED_SECONDS = 30,
+    TELEPORT_LEAVE_SECONDS = 60,
     -- The marker of server-only data the client must never see.
     SECRET_PREFIX = "secret-",
     -- Where the runner's sink listens for what a closing server sends (`lune run studio -- sink`).
+    SINK_HOST = "127.0.0.1",
     SINK_PORT = 34877,
-    -- How long `lune run studio -- verdict` waits for a closing server to send its verdict.
-    SINK_WAIT_SECONDS = 45,
+    -- How long `lune run studio -- verdict` waits for a server to send its verdict: a closing
+    -- server sends it within the 30 s of its close, an arrival server once Studio has opened the
+    -- destination place and the player is in.
+    SINK_WAIT_SECONDS = 120,
     -- Where the harness lives in the place, as the eval calls reach it.
     LIVE_PATH = "game:GetService('ServerStorage').bench.studio.live",
     CLIENT_SCAN_PATH = "game:GetService('ReplicatedStorage').StudioClient.scanClientView",

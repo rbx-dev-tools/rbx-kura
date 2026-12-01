@@ -20,7 +20,7 @@ local function describeAction(action: StudioTypes.Action, scenario: string, runI
             },
         }
     elseif action.kind == "configure" then
-        local sink = `http://127.0.0.1:{StudioFormat.SINK_PORT}/`
+        local sink = `http://{StudioFormat.SINK_HOST}:{StudioFormat.SINK_PORT}/`
         local code = table.concat({
             `local live = require({StudioFormat.LIVE_PATH})`,
             "local since = os.clock()",

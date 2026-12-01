@@ -32,7 +32,25 @@ export type Engine = {
     listStores: (prefix: string) -> { string },
     listKeys: (store: string) -> { string },
     removeKey: (store: string, key: string) -> (),
+    -- Milliseconds since the Unix epoch on the machine's clock: every server of one Studio test
+    -- runs on the same machine, so two of them can compare these.
+    wallMillis: () -> number,
+    -- Sends a player to a place of the experience with `TeleportService:TeleportAsync`, the data
+    -- in its teleport data. Yields; raises when the teleport could not start.
+    teleport: (placeId: number, userId: number, data: TeleportNote) -> (),
+    -- Calls `failed` on every `TeleportInitFailed`, with the user id and what Roblox said.
+    onTeleportFailed: (failed: (userId: number, message: string) -> ()) -> (),
+    -- Calls `joined` for each player present and each one who joins, with the teleport data the
+    -- player came with (nil after a plain join). It comes from the client: never trust it.
+    onJoined: (joined: (userId: number, data: unknown) -> ()) -> (),
+    -- The teleport data a player present came with, nil when none.
+    joinData: (userId: number) -> unknown,
 }
+
+-- What a player teleported by the `teleport` scenario carries: which run the arrival server is
+-- part of, and the machine's clock when the departure asked for the teleport and when it sent
+-- the player. Nothing of value (requirement E9): the arrival reads the coins from the record.
+export type TeleportNote = { studioRun: string, askedAt: number, sentAt: number }
 
 export type Coins = { balance: number }
 
@@ -89,7 +107,15 @@ export type Stage = {
 
 export type Phase = (stage: Stage) -> Verdict
 
-export type ScenarioName = "rejoin" | "slowLeave" | "closeSaves" | "crowd" | "devChecks" | "clientView" | "teleport"
+export type ScenarioName =
+    "rejoin"
+    | "slowLeave"
+    | "closeSaves"
+    | "crowd"
+    | "devChecks"
+    | "clientView"
+    | "teleport"
+    | "returnVisit"
 
 -- One step of the plan a runner follows, through the tools of the Studio MCP server.
 export type Action =
@@ -114,12 +140,15 @@ export type Scenario = {
 -- spec makes join and leave.
 export type FakeEngine = {
     engine: Engine,
-    join: (userId: number) -> (),
+    -- A player joins, with the teleport data of a player arriving from another place.
+    join: (userId: number, data: TeleportNote?) -> (),
     leave: (userId: number) -> (),
     -- Runs the BindToClose callbacks of the first server, as stopping the playtest does.
     close: () -> (),
     shown: { [number]: number },
     lines: { string },
+    -- Every teleport sent, in order.
+    teleported: { { placeId: number, userId: number, data: TeleportNote } },
 }
 
 -- One call of a tool of the Studio MCP server.

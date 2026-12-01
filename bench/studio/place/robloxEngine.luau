@@ -11,6 +11,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
+local TeleportService = game:GetService("TeleportService")
 
 local createRobloxServices = require(ServerStorage.src.core.services.createRobloxServices)
 
@@ -94,6 +95,36 @@ local function robloxEngine()
         end,
         removeKey = function(store, key)
             DataStoreService:GetDataStore(store):RemoveAsync(key)
+        end,
+        wallMillis = function()
+            return DateTime.now().UnixTimestampMillis
+        end,
+        teleport = function(placeId, userId, data)
+            local player = Players:GetPlayerByUserId(userId)
+            if player == nil then
+                error(`no player {userId} in this server`, 0)
+            end
+            local options = Instance.new("TeleportOptions")
+            options:SetTeleportData(data)
+            TeleportService:TeleportAsync(placeId, { player }, options)
+        end,
+        onTeleportFailed = function(failed)
+            TeleportService.TeleportInitFailed:Connect(function(player, result, message)
+                failed(player.UserId, `{result.Name}: {message}`)
+            end)
+        end,
+        onJoined = function(joined)
+            local function seen(player)
+                joined(player.UserId, player:GetJoinData().TeleportData)
+            end
+            Players.PlayerAdded:Connect(seen)
+            for _, player in Players:GetPlayers() do
+                task.spawn(seen, player)
+            end
+        end,
+        joinData = function(userId)
+            local player = Players:GetPlayerByUserId(userId)
+            return if player ~= nil then player:GetJoinData().TeleportData else nil
         end,
     }
 end

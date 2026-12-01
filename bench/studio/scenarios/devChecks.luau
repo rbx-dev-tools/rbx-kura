@@ -2,8 +2,8 @@
 -- out, and coins spent with a plain update. The development checks Studio forces must catch each
 -- one where it is made, with a stack that names the game's own file, and leave the data unchanged.
 --
--- It also records, as a fact that does not decide the verdict, whether `freezeValues = false`
--- turns the freeze off in Studio, which requirement C4 says it must not.
+-- It also checks requirement C4 end to end: an instance created with `freezeValues = false`
+-- still hands out frozen values in Studio, where the development checks are forced on.
 local StudioTypes = require("../StudioTypes")
 local grantInPlace = require("../bugs/grantInPlace")
 local safeRun = require("../../../src/libraries/safeRun")
@@ -71,7 +71,14 @@ local function catchBugs(stage: StudioTypes.Stage): StudioTypes.Verdict
     if before == nil or after == nil or after.balance ~= before.balance then
         return { ok = false, detail = "the data changed", facts = facts }
     end
-    return { ok = true, detail = "both bugs raised at the game's own line, data unchanged", facts = facts }
+    if facts.freezeForcedInStudio ~= true then
+        return { ok = false, detail = "freezeValues = false turned the freeze off in Studio (C4)", facts = facts }
+    end
+    return {
+        ok = true,
+        detail = "both bugs raised at the game's own line, data unchanged, freeze forced",
+        facts = facts,
+    }
 end
 
 local scenario: StudioTypes.Scenario = {
