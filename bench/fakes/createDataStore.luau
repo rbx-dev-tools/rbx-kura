@@ -64,7 +64,9 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         local exhausted = context.experience.take(cost)
         if exhausted ~= nil then
             context.throttled(op, store, key, "experience")
-            error(`{op}: {exhausted} request was throttled by experience limits.`, 0)
+            -- The text of the code `Standard<Read|Write>ExperienceThrottled`, as Roblox documents it.
+            local requestType = if exhausted == "read" then "StandardRead" else "StandardWrite"
+            error(`{requestType} request was throttled by experience limits.`, 0)
         end
     end
 

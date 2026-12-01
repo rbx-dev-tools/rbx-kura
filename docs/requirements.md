@@ -96,6 +96,7 @@ The developer keeps control of everything that is a trade-off. The library picks
 | Store and key naming (N3) | instance | the naming function | Studio never names a production store |
 | Lease, renewal period, margins, wait on join, load timeout (P2 to P4, E3) | instance | measured by the bench (section 8) | as set |
 | Retries and back-off after a throttle code (E3) | instance | measured | as set |
+| Share of the request budget left to the game, `budgetReserve` (E3) | instance | 0.5: half of what the players of a server bring | as set |
 | Fresh read before a write that may commit (P7) | instance | off | as set |
 | Size limit, `maxBytes` (E7) | instance, slice | a default under the 4 MiB of a key | as set |
 | Modules (receipts, inbox, transactions, audit, switches) | instance | off | as set |

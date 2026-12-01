@@ -6,6 +6,7 @@
 -- this call committed (P2). A cancel that would end the session is first confirmed on a fresh
 -- read, because the transform may have been given a cached value (design 6.5): when the fresh
 -- read disagrees, nothing was written and the save counts as failed, to be tried again.
+local BudgetTypes = require("../budget/BudgetTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
@@ -17,6 +18,7 @@ local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local checkReplay = require("./checkReplay")
 local classifyError = require("./classifyError")
+local classifyThrottle = require("../budget/classifyThrottle")
 local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
 local endSession = require("./endSession")
@@ -36,7 +38,13 @@ local startRelease = require("./startRelease")
 local tellSaved = require("./tellSaved")
 local writeRecord = require("../record/writeRecord")
 
-type Sent = { seen: SessionTypes.SaveSeen?, committed: boolean, outcome: SessionTypes.SaveOutcome }
+-- `throttle` names the limit a throttle code told of, when the call raised with one (E3).
+type Sent = {
+    seen: SessionTypes.SaveSeen?,
+    committed: boolean,
+    outcome: SessionTypes.SaveOutcome,
+    throttle: BudgetTypes.ThrottleLevel?,
+}
 
 -- Sends the write and says what became of it. `Failed` cannot have landed; `Unknown` may have.
 -- What the codecs made of the live values: the stored slices, and the form of each to keep.
@@ -60,6 +68,7 @@ local function send(
         end
     end
     local last: { seen: SessionTypes.SaveSeen? } = {}
+    context.budget.spend()
     local function call(): boolean
         local value = session.store:UpdateAsync(session.name.key, function(stored, info)
             local record, seen = context.transforms.save(input, stored)
@@ -74,7 +83,11 @@ local function send(
     end
     local answer = callWithin(services.tasks.spawn, services.tasks.delay, services.tasks.resume, seconds, call)
     if answer.status == "raised" then
-        return { seen = nil, committed = false, outcome = classifyError(answer.message) }
+        local throttle: BudgetTypes.ThrottleLevel? = classifyThrottle(answer.message)
+        if throttle ~= nil then
+            context.budget.throttled(throttle)
+        end
+        return { seen = nil, committed = false, outcome = classifyError(answer.message), throttle = throttle }
     elseif answer.status == "timeout" then
         return { seen = nil, committed = false, outcome = "Unknown" }
     elseif answer.status ~= "returned" then
@@ -218,6 +231,10 @@ local function saveSession(
             SessionFormat.SAVE_RETRY_JITTER,
             services.random.next()
         )
+        if sent.throttle ~= nil then
+            -- After a throttle code the retry waits as long as every write that can wait (E3).
+            after = math.max(after, context.budget.waitFor("changed"))
+        end
         session.due = { from = readStamp(clocks), after = after }
     end
     if context.debug then

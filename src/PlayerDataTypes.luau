@@ -182,6 +182,10 @@ export type Config = {
     mode: ControlTypes.Mode?,
     -- A fresh read before every write that may commit (design 6.5). Off by default.
     freshReadBeforeWrite: boolean?,
+    -- The share of the request budgets left to the game's own requests, from 0 to under 1 (E3).
+    -- 0.5 by default. The library keeps its writes within the rest: when that is short, the
+    -- periodic saves wait, up to twice their period, and `saveAsync` answers `Failed`.
+    budgetReserve: number?,
     -- Deep-freezes every value handed out, so a change in place raises. On by default, in Studio
     -- and in production alike (docs/values.md measures the cost); false turns it off outside
     -- Studio and the test world, where it is forced; a slice may set its own.

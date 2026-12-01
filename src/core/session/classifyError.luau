@@ -5,8 +5,11 @@
 --   101 to 106   the key or the value is refused before the request is sent
 --   301 to 306   the request was dropped: the throttle queue of the server is full
 --
--- and a request refused by the limits of the experience never left either. Everything this table
--- does not know may have followed a commit: an internal error, a timeout, a text never seen.
+-- Everything this table does not know may have followed a commit: an internal error, a timeout, a
+-- text never seen. The throttle codes of the newer limits, `<Type>GameServerThrottled` and
+-- `<Type>ExperienceThrottled`, have no number and are not in the table: they stay "Unknown" until
+-- a run on the real service shows that a request refused with one never landed (requirement E1,
+-- section 0). What they change is how long the retry waits (`classifyThrottle`).
 local FAILED_CODES: { [number]: boolean } = {
     [101] = true,
     [102] = true,
@@ -25,9 +28,6 @@ local FAILED_CODES: { [number]: boolean } = {
 local function classifyError(message: string): "Failed" | "Unknown"
     local code = tonumber(string.match(message, "^(%d+):"))
     if code ~= nil and FAILED_CODES[code] then
-        return "Failed"
-    end
-    if string.find(message, "throttled by experience limits", 1, true) ~= nil then
         return "Failed"
     end
     return "Unknown"

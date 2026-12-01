@@ -39,7 +39,10 @@ local function sameDefault(text: string, value: boolean | number | ControlTypes.
     elseif value == false then
         return text == "off" or string.find(text, "^off[:;]") ~= nil
     elseif type(value) == "number" then
-        return value < MAX_KEY_BYTES and string.find(text, "under the 4 MiB", 1, true) ~= nil
+        -- A size is described; a share is written as it is, in front of what it means.
+        local written = tostring(value)
+        return string.sub(text, 1, #written + 1) == written .. ":"
+            or (value < MAX_KEY_BYTES and string.find(text, "under the 4 MiB", 1, true) ~= nil)
     end
     return text == `\`{value}\``
 end

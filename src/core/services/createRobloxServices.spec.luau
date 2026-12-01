@@ -57,6 +57,10 @@ local function createEngine(jobId: string, isStudio: boolean)
                 table.insert(calls, "GetDataStore " .. name)
                 return store
             end,
+            GetRequestBudgetForRequestType = function(_: unknown, requestType: any): number
+                table.insert(calls, "GetRequestBudgetForRequestType " .. requestType.Name)
+                return 146
+            end,
         },
         Players = {
             PlayerAdded = added.event,
@@ -133,6 +137,13 @@ local function createEngine(jobId: string, isStudio: boolean)
                 return { ClassName = className, UseCache = true }
             end,
         },
+        Enum = {
+            DataStoreRequestType = {
+                GetAsync = { Name = "GetAsync" },
+                SetIncrementAsync = { Name = "SetIncrementAsync" },
+                UpdateAsync = { Name = "UpdateAsync" },
+            },
+        },
     }
     return {
         engine = engine,
@@ -147,6 +158,24 @@ local function createEngine(jobId: string, isStudio: boolean)
 end
 
 return function(spec: SpecTypes.Spec)
+    spec.test("the budget port reads the engine's budget of a request type and counts the players", function(expect)
+        local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
+        local budget = createRobloxServices(fake.engine).budget
+        expect.truthy(budget ~= nil, "an engine with its Enum has a budget port")
+        if budget ~= nil then
+            expect.equal(budget.available("UpdateAsync"), 146)
+            expect.equal(fake.calls[#fake.calls], "GetRequestBudgetForRequestType UpdateAsync")
+            expect.equal(budget.available("SetIncrementAsync"), 146)
+            expect.equal(fake.calls[#fake.calls], "GetRequestBudgetForRequestType SetIncrementAsync")
+            expect.equal(budget.players(), 0)
+            table.insert(fake.present, fake.player(1234567890))
+            expect.equal(budget.players(), 1)
+        end
+        local bare = table.clone(fake.engine)
+        bare.Enum = nil
+        expect.equal(createRobloxServices(bare).budget, nil, "without the Enum global nothing is read")
+    end)
+
     spec.test("the data store port passes the calls through, and the fresh read skips the cache", function(expect)
         local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
         local services = createRobloxServices(fake.engine)

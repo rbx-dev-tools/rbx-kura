@@ -6,8 +6,15 @@
 -- Each session has its own deadline: there is no rotation over the profiles, so many departures
 -- cannot delay the players who stay. A profile with nothing changed still writes, because the
 -- counter it raises is its sign of life.
+--
+-- At its deadline a save first asks the request budget (design 23.4). While the budget is low, a
+-- save that can wait is armed again for the time the budget names, never past what the lease
+-- allows (`saveClass`): a renewal is stretched, not skipped, and a low budget is looked at again
+-- after a wait, never in a loop.
+local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local elapsedSince = require("../../libraries/elapsedSince")
+local saveClass = require("./saveClass")
 
 local function scheduleSaves(context: SessionTypes.Context, session: SessionTypes.Session)
     local cancel = session.cancelSaveTimer
@@ -20,15 +27,28 @@ local function scheduleSaves(context: SessionTypes.Context, session: SessionType
     end
     local services = context.services
     local due = session.due
-    local left = due.after - elapsedSince(due.from, services.clocks)
-    session.cancelSaveTimer = services.tasks.delay(math.max(left, 0), function()
+
+    local arm: (seconds: number) -> ()
+    local function fire()
         session.cancelSaveTimer = nil
         local lane = session.lane
         -- A save in flight arms the next one when it ends.
-        if session.state == "Held" and lane ~= nil and not lane.busy() then
+        if session.state ~= "Held" or lane == nil or lane.busy() then
+            return
+        end
+        local wait = context.budget.waitFor(saveClass(context, session))
+        if wait > 0 then
+            services.report.count("budget.deferred", 1)
+            local stretch = SessionFormat.RENEW_STRETCH_SECONDS - elapsedSince(due.from, services.clocks)
+            arm(math.min(wait, stretch))
+        else
             lane.ask("renew")
         end
-    end)
+    end
+    function arm(seconds: number)
+        session.cancelSaveTimer = services.tasks.delay(math.max(seconds, 0), fire)
+    end
+    arm(due.after - elapsedSince(due.from, services.clocks))
 end
 
 return scheduleSaves

@@ -2,6 +2,7 @@
 -- tests do with it (design 18.1, requirements C1, C2, C4). `resolveOptions` is the only reader.
 -- The table of tunables in `docs/requirements.md` is the documentation of this file: `ROWS` says
 -- where each of its rows lives, and a spec compares the two.
+local BudgetFormat = require("../budget/BudgetFormat")
 local ControlTypes = require("./ControlTypes")
 local SessionFormat = require("../session/SessionFormat")
 local SliceFormat = require("../slices/SliceFormat")
@@ -48,6 +49,14 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
     -- Refuses a buffer in the stored value of a slice (docs/values.md): for a slice whose stored
     -- JSON must stay readable by tools that do not decode buffers.
     refuseBuffers = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "asSet" },
+    -- The share of the request budgets left to the game's own requests (E3, design 23.4): the
+    -- library keeps its writes within the rest, and stretches its renewals when that is short.
+    budgetReserve = {
+        scopes = { "instance" },
+        kind = "share",
+        default = BudgetFormat.RESERVE,
+        development = "asSet",
+    },
     -- The events of every protocol step, at the level `debug` (X7). Also switched live.
     debug = { scopes = { "instance" }, kind = "boolean", default = false, development = "asSet" },
 }
@@ -101,6 +110,11 @@ local ROWS: { ControlTypes.Row } = {
         where = "SessionFormat",
     },
     { row = "Retries and back-off after a throttle code (E3)", kind = "elsewhere", where = "SessionFormat" },
+    {
+        row = "Share of the request budget left to the game, `budgetReserve` (E3)",
+        kind = "options",
+        options = { "budgetReserve" },
+    },
     { row = "Fresh read before a write that may commit (P7)", kind = "options", options = { "freshReadBeforeWrite" } },
     { row = "Size limit, `maxBytes` (E7)", kind = "options", options = { "maxBytes" } },
     {

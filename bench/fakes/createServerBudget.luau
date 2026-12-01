@@ -59,7 +59,7 @@ local function createServerBudget(
         end
         if #queue >= limits.queueLength then
             local code = DataStoreFormat.QUEUE_FULL_CODE[op] or 301
-            error(`{code}: {op} request dropped. Request was throttled, but throttled request queue was full.`, 0)
+            error(`{code}: {op} request dropped. Request was throttled but queue was full.`, 0)
         end
         ticketCount += 1
         local ticket: Ticket = { id = ticketCount }

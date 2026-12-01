@@ -168,13 +168,15 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.playerData.saveAsync(USER_ID), "Saved")
         expect.equal(resolved, { "1 Saved", "3 Failed" }, "a write that never landed is told apart")
 
+        -- A record gets a few saves on request a minute (E6): the next ones are of another minute.
+        world.advance(60)
         -- Two unknown saves in a row, the second landed: the first can no longer be told.
         world.failNext("UpdateAsync", KEY, "before")
         world.failNext("UpdateAsync", KEY, "after")
         expect.equal(game.playerData.saveAsync(USER_ID), "Unknown")
         expect.equal(game.playerData.saveAsync(USER_ID), "Unknown")
         expect.equal(game.playerData.saveAsync(USER_ID), "Saved")
-        expect.equal(resolved, { "1 Saved", "3 Failed", "5 Unknown", "6 Saved" }, "saved is never claimed for it")
+        expect.equal(resolved, { "1 Saved", "3 Failed", "11 Unknown", "12 Saved" }, "saved is never claimed for it")
     end)
 
     spec.test("the lease runs out by the clock when no save lands", function(expect)

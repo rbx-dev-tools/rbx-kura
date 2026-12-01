@@ -23,6 +23,10 @@ return table.freeze({
     -- that 60 / period stays under this share of them. The bench measures it on a full server
     -- (scenario `fullServerRenewals`).
     RENEW_BUDGET_SHARE = 0.35,
+    -- While the request budget is low (E3), a periodic save waits for it, at most until this long
+    -- after the last one: one retry still fits before the exits close, at the lease less its
+    -- margin, and a taker, which waits the lease plus its margin, still sees a live holder.
+    RENEW_STRETCH_SECONDS = 20,
     -- Spreads the renewals of players who joined together: a period is shortened by up to this.
     RENEW_JITTER = 0.2,
     -- The holder stops letting value out this long before its lease ends.

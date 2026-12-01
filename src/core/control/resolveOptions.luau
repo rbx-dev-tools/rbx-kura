@@ -22,6 +22,10 @@ local function checked(name: string, option: ControlTypes.Option, value: unknown
         if type(value) == "number" and value > 0 and value < math.huge then
             return value
         end
+    elseif kind == "share" then
+        if type(value) == "number" and value >= 0 and value < 1 then
+            return value
+        end
     elseif kind == "mode" then
         if value == "session" or value == "unlocked" then
             return value
@@ -88,6 +92,7 @@ local function resolveOptions(
         freezeValues = flag("freezeValues"),
         strictUpdates = flag("strictUpdates"),
         maxBytes = amount("maxBytes"),
+        budgetReserve = amount("budgetReserve"),
         refuseBuffers = flag("refuseBuffers"),
         debug = flag("debug"),
         writes = writes,

@@ -20,7 +20,7 @@ local scenario: ScenarioTypes.Scenario = {
                 server = "A",
                 key = stage.adapter.keyOf(userId),
                 count = 1,
-                message = "304: UpdateAsync request dropped. Request was throttled, but throttled request queue was full.",
+                message = "304: UpdateAsync request dropped. Request was throttled but queue was full.",
             })
             stage.platform.teleport(userId, "B")
             -- The player was not sent: they go on playing where they are.

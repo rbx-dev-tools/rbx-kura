@@ -89,6 +89,7 @@ local function acquireRecord(
         local sentAt = readStamp(clocks)
         if record ~= nil then
             local last: { seen: SessionTypes.AcquireSeen? } = {}
+            context.budget.spend()
             local function call(): boolean
                 local value = session.store:UpdateAsync(session.name.key, function(stored, info)
                     local new, saw = context.transforms.acquire(input, stored)

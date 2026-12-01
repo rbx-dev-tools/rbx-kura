@@ -1,5 +1,6 @@
 -- Types of the session protocol (design 7): this server's hold on one record, from an acquisition
 -- to a release or a loss, and what the pieces of one instance share.
+local BudgetTypes = require("../budget/BudgetTypes")
 local ControlTypes = require("../control/ControlTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
@@ -92,6 +93,8 @@ export type Session = {
     -- Saves that failed in a row.
     failures: number,
     due: Due,
+    -- When the game asked for each of its last saves, on the local clock (E6).
+    forcedSaves: { number },
 
     lane: LibraryTypes.Lane<SaveKind, Answer>?,
     -- Set once a release was asked for: the answer of the call that serves it.
@@ -159,6 +162,8 @@ export type Binder = (id: Id) -> (() -> ())?
 -- What the pieces of one instance share. Two instances share nothing.
 export type Context = {
     services: ServiceTypes.Services,
+    -- What this instance allows itself to write (E3).
+    budget: BudgetTypes.Budget,
     naming: NamingTypes.Context,
     slices: SliceTypes.Registry,
     operations: OperationTypes.Registry,

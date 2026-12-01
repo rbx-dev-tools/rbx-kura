@@ -128,7 +128,8 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.playerData.exitsOpen(USER_ID), false, "value stays frozen after a failed save")
         expect.truthy(game.playerData.apply(USER_ID, game.earn, 3).ok, "and the player keeps playing")
 
-        world.advance(2)
+        -- The retry waits out the pause a throttle code of the server asks for (E3).
+        world.advance(8)
         expect.equal(game.playerData.exitsOpen(USER_ID), true, "the exits reopen with the next confirmed save")
         local ownerAfter, balance = storedOwner(world)
         expect.equal(ownerAfter, owner, "the record never left this session")

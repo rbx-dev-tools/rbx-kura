@@ -98,6 +98,13 @@ local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Serv
             end,
         },
         json = { encode = encodeRobloxJson },
+        -- The budgets of the simulated server, as GetRequestBudgetForRequestType reports them.
+        budget = {
+            available = function(requestType: ServiceTypes.RequestType): number
+                return server.budget.available(requestType)
+            end,
+            players = server.playerCount,
+        },
     }
 end
 
