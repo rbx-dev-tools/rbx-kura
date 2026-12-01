@@ -358,6 +358,13 @@ and every case is a trade or a dropped item the test game still moves by hand on
 long as the core has no transaction: the measure of the game's exposure, not of the library's
 writes.
 
+**With the development checks of version 7** (2026-12-01, `--jobs 4`, 850 s): the bench runs the
+core in the test world, so the double run, the replay check and yield detection are forced on in
+every scenario (C4), with the default writing mode `copy`. The 40-seed sweep of `playerdata` gives
+the same violations on the same seeds as without them (T1 and I1 in the 9 scenarios above, none
+elsewhere) and no thread error: no operation of the test game or of the modules is impure, none
+yields, and no replay at a save found a difference.
+
 ## The test game
 
 `bench/game`. On each server, a player with a live session acts every one to three seconds:
