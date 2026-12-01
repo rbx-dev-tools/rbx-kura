@@ -451,7 +451,12 @@ the library's, not the bench's:
   prepared on 1001 and 1003, the shutdown starts at 85.61 s, server A writes the decision
   `aborted` at 85.89 s, then writes the releases of 1001 (86.05 s) and 1003 (86.15 s) still
   holding `tx.pending` of that transaction: the abort decided during the release wait never
-  reaches the release write, and the record waits for its next load.
+  reaches the release write, and the record waits for its next load. **Fixed** (2026-12-01): a
+  decision that comes while a release waits for its reserved slices is put in memory, an abort
+  asked or the steps of a commit applied (also on a closing server), and the release writes it
+  (design 11.4, step 3). The quick tier with `--expected` now exits 0 on all four adapters
+  (`playerdata` 107 s, `playerdata-unlocked` 67 s, `profilestore` 9 s, `naive-modules` 13 s, 4
+  workers), and `ordinaryActionSpam` 3 has no violation. The 40-seed sweep was not run again.
 - **T6, T2 and I1 on `sliceRenamedDuringRollout` 3 and 17**: the transaction prepared on the old
   build names the slice `game`, the migration `renameGame` of the new build moves the data to
   `progress`, and no load can apply its steps any more.
