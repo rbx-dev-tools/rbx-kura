@@ -114,7 +114,7 @@ nav:
   - Getting started: getting-started.md
   - Concepts:
       - Sessions and the lease: concepts/sessions.md
-      - Freeze of value: concepts/freeze.md
+      - When value can move: concepts/moving-value.md
       - Named operations: concepts/operations.md
       - Modules as plug-ins: concepts/modules.md
       - Writing a small module: concepts/writing-a-module.md

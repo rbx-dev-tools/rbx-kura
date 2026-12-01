@@ -37,7 +37,7 @@ A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing
 | `game` | A short prefix chosen by the game, used in store names. |
 | `dataVersion` | The version of the data. Before release, changing it starts every player from empty data (a reset, stated). |
 | `environment` | `"production"`, `"staging"`, `"test"` or `"studio"`; decided from the context when absent. Studio never touches production. |
-| `mode` | `"session"` (the default: an owner, a lease, value protected) or `"unlocked"`, for data with no value such as settings: no owner and no lease; a save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. Value never leaves (`exitsOpen` is false); a total or uniques declared on a slice, the modules that move value and a record of the session mode (`OtherMode`) are refused. |
+| `mode` | `"session"` (the default: an owner, a lease, value protected) or `"unlocked"`, for data with no value such as settings: no owner and no lease; a save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. Value never leaves (`canMoveValue` is false); a total or uniques declared on a slice, the modules that move value and a record of the session mode (`OtherMode`) are refused. |
 | `freezeValues` | Deep-freeze every value handed out. On by default; always on in Studio and tests. A slice may turn it off for itself, in production only. |
 | `writes` | What `run` and `edit` get: `"copy"` (the default), a private deep copy they may change in place and return, whose untouched tables keep their identity; or `"clone"`, the frozen value, cloned along the path that changes. A slice or an operation may set its own. In Studio a copy-mode write over about 1 ms warns once per slice. |
 | `doubleRun` | Run each operation and edit twice on the same input and compare; a difference names the function and the first path. Off by default; always on in Studio and tests, where a difference raises. A slice may set its own. |
@@ -63,7 +63,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `read(id, slice)` | no | The value in memory, or `nil` when no session is held. |
 | `apply(id, operation, args)` | no | Runs an operation. |
 | `step(id, operation, args)` and `applyAll(steps)` | no | Several operations on one record, all or nothing. |
-| `exitsOpen(id)` | no | Whether value may leave the record now. |
+| `canMoveValue(id)` | no | Whether value can move out of the record now: a state of this server's ownership (lease confirmed, last save `Saved`, not closing, no plug-in blocking), not a permission. Gameplay gains never need it. |
 | `saveAsync(id)` | yes | Saves now, and answers the outcome. |
 | `loadAsync(id, cancelled?, mode?)` | yes | Loads a record and answers its session. `mode` is `"ask"` (the default: a holder is asked for the record) or `"quiet"`, the load of a tool: nothing is asked of a holder, the record is taken only when nobody holds it or its holder stayed still for a whole lease, and a holder that lives answers `Held`. |
 | `teleportAsync(id, send, cancelled?)` | yes | Saves and releases the record in one write, then calls `send`, the game's call to `TeleportService`, only when that write is `Saved`. When the teleport does not happen the reason says why (`SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`) and the player keeps a session here, the same one or the record loaded again. |
@@ -80,8 +80,8 @@ What `slice` returns carries every call that takes a function of the slice's dat
 
 | Call | Yields | What it does |
 |---|---|---|
-| `total(name, measure)` | no | Declares a quantity that is value: lowering it is a value exit. Before the first load. A total summed over a list of items is measured with `perItem(items, count)`. |
-| `uniques(list)` | no | Declares how the unique items held are listed: dropping one is a value exit. Once, before the first load. |
+| `total(name, measure)` | no | Declares a quantity that is value: lowering it is a move of value. Before the first load. A total summed over a list of items is measured with `perItem(items, count)`. |
+| `uniques(list)` | no | Declares how the unique items held are listed: dropping one is a move of value. Once, before the first load. |
 | `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `category`, `once` and `writes`. Any other field is refused. |
 | `update(id, edit)` | no | Replaces the value with what `edit` returns. An edit that returns `nil`, or the value it was given, changes nothing and fires nothing. |
 | `changed(listener)` | no | Every change of the slice, with the new and old value and the operation's name. |
@@ -98,9 +98,9 @@ Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, 
 | `Releasing` | The session is being released, or a teleport of it is under way. |
 | `Closing` | The server is shutting down. |
 | `Refused` | The edit or the operation returned `nil`; `detail` is its result. |
-| `Frozen` | Value would leave, and exits are closed ([Freeze of value](../concepts/freeze.md)). |
+| `NotConfirmed` | Value would move, and this server's ownership is not confirmed ([When value can move](../concepts/moving-value.md)). |
 | `Busy` | A transaction reserves the slice: nothing changes it until the transaction is decided. Try again. |
-| `Closed` | A switch or a plug-in closes the exits or the channel. |
+| `Closed` | A switch or a plug-in blocks moves of value or the channel. |
 | `Limited` | A rate limit (the `rateLimit` plug-in, or an `allow` hook of the game). |
 | `Invalid` | The new value does not pass the validator of the slice, or is not one a data store accepts. |
 | `TooLarge` | The slice would exceed its `maxBytes`. |
@@ -148,7 +148,7 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 | `loaded` | A session is held, after every plug-in finished its load work. |
 | `saved` | A save ended, with its outcome and revision. |
 | `saveResolved` | An `Unknown` save was settled by a later write. |
-| `exitsChanged` | The answer of `exitsOpen` changed. |
+| `canMoveValueChanged` | The answer of `canMoveValue` changed. |
 | `sessionLost` | Another server holds the record; this session ended. |
 | `released` | The session was released, with how: `Saved`, `Requested`, `NotOwned` or `Unknown`. |
 | `applied` | An operation was applied, with its measured deltas. |

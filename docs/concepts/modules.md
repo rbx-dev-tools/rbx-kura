@@ -28,7 +28,7 @@ It registers a **plug-in** with the core and returns its own API. The core calls
 | snapshot and merge | what its zones become in each save, from the stored value and from memory. The merge runs inside the write, so a zone that other servers may also write (an inbox) is merged, not overwritten. |
 | after a save | what to do once the outcome of a write is known: answer a purchase, confirm a delivery |
 | at load | finish what a previous server left: deliver an outbox, resolve a trade, before the player is announced as loaded |
-| exit blocked | a reason to freeze value, for the whole record or for one slice |
+| move blocked | a reason value may not move, for the whole record or for one slice |
 | before close | finish or hand over its work within the shutdown budget |
 
 A zone the server has no plug-in for is carried through every write unchanged. So a place of the universe that does not load a module never destroys that module's data.

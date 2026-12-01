@@ -59,7 +59,7 @@ write), `Teleport` and `Resolve` (below), `RetryRelease`, `HandleReply`, `ValueE
 - A value leaves only when `phase = active`, the lease age is below `Lease - Margin`, and the last
   write was confirmed.
 - A session acquired through "an earlier attempt landed" has no lease until a write is confirmed.
-- The holder that reads a release request closes its exits first, then saves and releases.
+- The holder that reads a release request stops value moving first, then saves and releases.
 - A teleport (requirement E9, design 23.1) is one try to save and release that the holder may
   cancel. `DsFail` may tell the caller that the request never left (a full queue, a refused
   value): the session is then active again, with no confirmed write. On any other error the
@@ -214,12 +214,12 @@ without fairness (`SPECIFICATION Spec`), the same model violates `EventuallyLoad
 Each was first met as a counter-example or seen while modelling the design, then kept as a broken
 variant so that TLC shows it on demand.
 
-### 1. A renewal that releases by itself leaves the holder's exits open
+### 1. A renewal that releases by itself leaves value free to move on the holder
 
 *Design 6.2: write 2 removes the owner when the stored release request targets this session.*
 The holder learns of the release only from the reply. Between the moment the write lands and the
 moment the reply is handled, the record has no owner, another server can acquire it at once, and
-the former holder still passes `exitsOpen`: its lease is recent and its last outcome is `Saved`.
+the former holder still passes `canMoveValue`: its lease is recent and its last outcome is `Saved`.
 A value handed over in memory in that window is in neither record's saved state.
 
 Trace (`broken/Session_ReleaseInRenewal.cfg`, 10 states): s1 holds with an open lease; s2 starts
@@ -228,11 +228,11 @@ the request and releases. `LeaseImpliesHolder` fails: s1 passes the lease check 
 no owner.
 
 Fix in the specification: the transform does not release on its own. A renewal that reads a
-request reports it; the holder closes its exits (`Releasing`), then sends the save that releases.
+request reports it; the holder stops value moving (`Releasing`), then sends the save that releases.
 It is still one write that saves and releases (P4), at the cost of one more call.
 
 Alternative, also checked (`Session_altfix.cfg`): keep the release inside the renewal, and refuse
-value exits while a write 2 of the session is in flight or its reply is not handled yet.
+moves of value while a write 2 of the session is in flight or its reply is not handled yet.
 
 ### 2. A lease granted on "an earlier attempt landed" can outlive the taker's wait
 
@@ -288,7 +288,7 @@ own resolve. The report comes from what that resolve finds in the participant: t
 transaction it resolved itself, or the outcome already kept in the key. In the design: settle the
 `Pending` after the clean writes, as `done` or `failed` when each of them was `Saved` with the
 `tx` still there or found the outcome recorded under the transaction id, and as `unresolved`
-otherwise. Checking `exitsOpen` again for every participant just before the decision narrows the
+otherwise. Checking `canMoveValue` again for every participant just before the decision narrows the
 window and costs nothing.
 
 With that fix, removing an abort marker on acknowledgements, as the design does, is safe in the

@@ -27,7 +27,7 @@ end
 - The purchase id and the grant are **one change of memory**, so they go out in the same write. The purchase id is the grant's `once` id.
 - `PurchaseGranted` is answered only after that write answers `Saved`. Anything else answers `NotProcessedYet`, and Roblox asks again later, on this server or another.
 - A purchase already in the receipts as last saved answers `PurchaseGranted` at once, without granting again.
-- The shop is closed while value is [frozen](../concepts/freeze.md), when the `shop` switch is off and during a shutdown: the answer is `NotProcessedYet`.
+- The shop is closed while value [cannot move](../concepts/moving-value.md), when the `shop` switch is off and during a shutdown: the answer is `NotProcessedYet`.
 - A save never removes a receipt the key holds: the stored receipts and those of memory are merged, keeping the most recent ones.
 
 The purchase id kept in the profile is ProfileStore's pattern; answering only after an awaited save is Scribe's.

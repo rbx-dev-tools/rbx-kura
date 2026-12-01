@@ -27,7 +27,7 @@ A global store holds `{ [name]: boolean }`, written by a tool, never by a game s
 | Switch | Effect when off |
 |---|---|
 | `shop` | Purchases answer `NotProcessedYet`. |
-| `readOnly` | Every value exit is refused; saves continue. |
+| `readOnly` | Every move of value is refused; saves continue. |
 | `gifts`, `trades`, `deposits` | The channel of the transfers module is closed. |
 
 The switches **fail closed**: until the first successful read, and after two minutes without one, every switch is off. That age is computed at each call, so a server that wakes from a freeze is closed before any of its threads acts. The delay before a change takes effect is at most the poll period plus a round trip.

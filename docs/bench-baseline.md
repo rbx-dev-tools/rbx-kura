@@ -43,7 +43,7 @@ limits; none has been checked on real servers yet.
   gifts, trades, drops and deposits a server let through after it had stopped being the holder.
   "Value left a record whose last save had not succeeded" counts those it let through after the
   library reported a save of that session as `Failed` or `NotOwned`, until the next `Saved`: the
-  freeze of value that requirement P2 asks for and that ProfileStore does not have. The second
+  rule of when value can move that requirement P2 asks for and that ProfileStore does not have. The second
   rule is new in the bench and accounts for nearly all of the P2 counts (147,569 of 149,834 with
   300 s). The bench assumes the worst in both: as long as a server believes a player present, the
   game keeps acting on the profile.
@@ -326,8 +326,8 @@ trade done by hand is one more way to move value between two profiles.
   gift, a trade, a drop or a deposit went through in that time. If MessagingService delivers on
   resume (`frozenServerBuffered`), the window is too short to measure but 5 seeds still leak,
   because the threads resume in any order.
-- **P2, no freeze of value.** A session whose save just failed goes on letting value out: nothing
-  in the library closes the exits. `failedSaveThenTransfer` shows it in every seed (2805 movements
+- **P2, nothing stops value moving.** A session whose save just failed goes on letting value out: nothing
+  in the library stops value moving. `failedSaveThenTransfer` shows it in every seed (2805 movements
   with 300 s), and it is what the large P2 counts of the outages, of `serverLosesDataStore` and of
   `repeatedSaveFailures` are made of. In a game with no transfers this costs nothing more than the
   player's own progress; in a game with transfers it is what turns a failed save into a
@@ -382,7 +382,7 @@ trade done by hand is one more way to move value between two profiles.
 **The 60 s setting, in one line:** it shrinks every window that is bounded by the save interval
 (crash loss 267 s to 65 s, stale holder 197 s to 12 s, records taken from a live holder 35 seeds
 to 6) at the price of five times as many auto-saves, and changes nothing that is not (takeover of
-a live holder that cannot write, the long outage, the freeze of value, transfers).
+a live holder that cannot write, the long outage, when value can move, transfers).
 
 ## Checks on the numbers
 

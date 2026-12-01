@@ -24,7 +24,7 @@ trade.settled(function(result)
 end)
 ```
 
-`transact` never yields. What can be refused with nothing written is refused at once: a record that is not held (`NotLoaded`), a frozen one (`Frozen`), one already in a trade (`Busy`), a closed switch, an operation that refuses its step.
+`transact` never yields. What can be refused with nothing written is refused at once: a record that is not held (`NotLoaded`), one whose value cannot move (`NotConfirmed`), one already in a trade (`Busy`), a closed switch, an operation that refuses its step.
 
 ## How it keeps the promise
 

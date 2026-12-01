@@ -19,7 +19,7 @@
  *    the brand on links and the active entry. That is most of why one reads as
  *    a document and the other as an application chrome.
  * 2. Inline code keeps the brand colour rather than the body colour, which is
- *    also what VitePress does, so `exitsOpen` and a link are told apart
+ *    also what VitePress does, so `canMoveValue` and a link are told apart
  *    without clicking. On pages where the two sit in the same sentence
  *    constantly, that is the difference worth paying for.
  */

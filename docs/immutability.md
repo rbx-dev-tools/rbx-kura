@@ -40,7 +40,7 @@ its identity** in the new value.
 
 | Who | What it compares | Needs the old value intact | Needs identity of untouched tables |
 |---|---|---|---|
-| Totals and uniques (A3, A4, `runOperation`) | `measureTotals(old)` and `measureTotals(new)` | yes: a forgotten clone makes `old` and `new` agree, and an exit of value goes unseen (spec `manualOps.spec.luau`) | no for a full pass; yes for any cache or incremental total (section 5.3) |
+| Totals and uniques (A3, A4, `runOperation`) | `measureTotals(old)` and `measureTotals(new)` | yes: a forgotten clone makes `old` and `new` agree, and a move of value goes unseen (spec `manualOps.spec.luau`) | no for a full pass; yes for any cache or incremental total (section 5.3) |
 | `changed`, the game's stores, React | `old ~= new` per subtable, by reference | yes: `changed` hands out `old` | yes: if every table is new, everything looks changed, and every row re-renders |
 | The save snapshot (6.2) | nothing: it holds references to the slices while `UpdateAsync` yields | yes: an operation during the yield must not change what is being written | no |
 | The audit (11.5) | the deltas and the totals after, from `runOperation` | as the totals | as the totals |
@@ -443,7 +443,7 @@ Every source saw every fact the same way, down to the error texts.
 | | A today (frozen in Studio only) | A frozen everywhere | B, B-origin | C |
 |---|---|---|---|---|
 | Forgotten clone in Studio, tests | raises | raises | cannot happen: the run owns its copy | cannot happen: writes go through the draft |
-| Forgotten clone in production | **silent**: the old value changes, the totals see no exit, the save snapshot and a transaction's current value can change under them | raises; the operation changes nothing | cannot happen | cannot happen |
+| Forgotten clone in production | **silent**: the old value changes, the totals see no move of value, the save snapshot and a transaction's current value can change under them | raises; the operation changes nothing | cannot happen | cannot happen |
 | A game system mutating a value it read (`read`, `changed`) | silent in production | raises | silent in production unless values are frozen (they should be) | as B |
 | Misuse that stays silent | none in Studio | none | none | `ipairs`, `next`, `table.find`, `table.concat`, `table.unpack`, `table.remove`, `rawget` on a draft (section 9) |
 | A value kept past the run | harmless: values are immutable | harmless | harmless | a draft kept by a closure raises when used (revoked) |

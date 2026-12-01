@@ -324,7 +324,7 @@ Adapters today:
   through the library's `read` and acts through `apply`: each operation of `gameOperations` is
   declared as an operation of the core, run on a copy the core adopts. A `beforeSave` collector
   that changes nothing notes the value each save takes, and `isActive` is the library's
-  `exitsOpen`. Values handed out are frozen, the default of the core;
+  `canMoveValue`. Values handed out are frozen, the default of the core;
   `--adapter playerdata-unfrozen` turns that off ([values.md](values.md)). The slice carries the validation and the migrations of the build (capability
   `schema`); the read without the cache is the fake's own (`server.getFresh`). Its
   `processReceipt` is `receipts.process` of `src/modules/receipts`, registered on the instance as
@@ -341,7 +341,7 @@ Adapters today:
   hand, and the scenarios that need one of those are not applicable to it.
 - `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
-  refuses. The game plays on whatever `exitsOpen` says, since the data holds no value the mode
+  refuses. The game plays on whatever `canMoveValue` says, since the data holds no value the mode
   protects. The adapter declares in `states` what the mode keeps (E1, E2, S1 to S6): the sweep
   counts a breach of any other requirement apart, in the column of violations as "outside the
   mode", and fails only on a breach of a stated one (`isStated`). Ownership and value (P1, P2,
@@ -407,7 +407,7 @@ above says.
 | `teleportInitFailed` | none | 0.1 / 0.1 | 0.0 | 0.6 | |
 
 The stale window of `teleportSaveUnknown` is the time between a release that landed behind an
-error and the write that finds it: the profile is read-only and its exits are closed all along,
+error and the write that finds it: the profile is read-only and value cannot move all along,
 so nothing is served from it. A full sweep of every scenario was not run again: the other
 scenarios do not go through the code that changed.
 
@@ -451,7 +451,7 @@ the amount.
 | Id | Invariant | How it is checked |
 |---|---|---|
 | P1 | Only the holder writes owned data | Every write that changes a profile's data comes from the server holding the record in the version it replaced (or loading a record nobody holds). The session counter of a key never goes down. A lock is never taken outside a load |
-| P2 | No value leaves through a server that no longer holds the record, or whose save failed | Every gift, trade, drop or deposit happens while the acting server is the holder, and while the last save its library reported for that session is not `Failed`, `Unknown` or `NotOwned` (the freeze of value). Measure: the **stale-serving window**, the seconds a superseded session stays served, frozen time not counted |
+| P2 | No value leaves through a server that no longer holds the record, or whose save failed | Every gift, trade, drop or deposit happens while the acting server is the holder, and while the last save its library reported for that session is not `Failed`, `Unknown` or `NotOwned` (value cannot move). Measure: the **stale-serving window**, the seconds a superseded session stays served, frozen time not counted |
 | P3 | A record is never taken from a live holder | No write of another server moves the lock away from a server that runs and whose game still lets value leave that profile, judged at the instant of the write |
 | P4 | A player gets a session or a refusal, and finds everything | Every arrival ends in a load, a failed load or a kick. In a scenario marked `lossless` (a change of server, a game update), any progress lost is a breach. Measures: load time, failed loads |
 | T1 to T4 | Value is conserved across transfers | At rest, a credit is durable only with its debit, and once: gifts and trades (T1 by hand, T2 through a transaction, T3 through a transfer), chest deposits (T4). A debit durable without its credit is value destroyed, unless the transfer still waits in an outbox or an inbox, or is parked there (refused by its credit for good, kept for a tool): it is then **in transit**, counted apart. Destroyed value is a breach where the library carried the move (T2, T3, a deposit it sent). A transaction reported abandoned must leave nothing behind |
@@ -509,7 +509,7 @@ capabilities without which it is not run.
 | `stolenReleasedThenOldWrites` | P1 |  | The record is taken from a holder that does not know it, the taker releases it, and only then does the old holder save: an absent lock is not its own. |
 | `massDepartures` | E3, P3 |  | Twenty-six of thirty players leave within seconds and join another server; the four who stay must still be saved on time, and one of them is later taken by another server. |
 | `repeatedSaveFailures` | E1, E2, E3 |  | Four writes out of five fail on one server for fifteen minutes, some after they landed; players leave it for another server, and half the time it then crashes. |
-| `failedSaveThenTransfer` | P2 |  | The writes of a server start failing, a purchase makes one player's save fail at once, and that player then gives, drops and deposits: value is frozen until a save succeeds. |
+| `failedSaveThenTransfer` | P2 |  | The writes of a server start failing, a purchase makes one player's save fail at once, and that player then gives, drops and deposits: value cannot move until a save succeeds. |
 | `serverLosesDataStore` | P2, P5 |  | One server loses the data stores but keeps its players; one of them leaves for a server that still has them. |
 | `dataStoreOutage5Min` | P5, E5 |  | Every data store call of the experience fails for five minutes. |
 | `dataStoreOutage1Hour` | P5, E5 |  | Every data store call of the experience fails for an hour. |
@@ -806,7 +806,7 @@ completes only if the core wakes that thread through the engine. Everything else
 the simulation runs.
 
 - **No player is needed.** A role drives sessions by record id through the public API of the core
-  (`loadAsync`, `update`, `saveAsync`, `releaseAsync`, `exitsOpen`, the signals). `bindPlayers` is
+  (`loadAsync`, `update`, `saveAsync`, `releaseAsync`, `canMoveValue`, the signals). `bindPlayers` is
   not exercised.
 - **The tasks share nothing but the data stores and their clocks.** A role leaves a mark in a
   store of the run when a step is done, and the other waits for it with reads without the cache
@@ -831,10 +831,10 @@ the simulation runs.
 | Scenario | Roles | What is played |
 |---|---|---|
 | `handoff` | A, B | A loads, updates, saves and releases a player record and a world record; B then loads both and must read the data, without waiting |
-| `releaseRequest` | A, B | B loads a record A holds. A must report the request at its next renewal, close its exits, save and release; B must acquire within a renewal period, a poll and 10 s of slack (24 s), with what A changed after its last save |
+| `releaseRequest` | A, B | B loads a record A holds. A must report the request at its next renewal, stop value moving, save and release; B must acquire within a renewal period, a poll and 10 s of slack (24 s), with what A changed after its last save |
 | `erroredSave` | A, B | A save of A lands and its call raises: it must answer `Unknown`, then be recognised as saved at the next write through `lastSession` and the revision. The release is made to raise the same way and must still be reported saved; B must find the record free |
-| `leaseUnconfirmed` | A | The acquisition lands and raises, so the load adopts the record with no lease, and the write that confirms it is held back 3 s: the exits must be closed at every look until it is saved, and open after. A save that fails must close them again |
-| `crashTakeover` | A, B, C | A is cut off without a release. B and C load the record: neither may get it before 35 s on its own clock. The exits of A must have closed by themselves before that. The first taker is then asked for the record by the second and hands it over. A, reconnected, saves: it must be refused, and the 1000 coins it believed in must never reach the key |
+| `leaseUnconfirmed` | A | The acquisition lands and raises, so the load adopts the record with no lease, and the write that confirms it is held back 3 s: `canMoveValue` must answer false at every look until it is saved, and open after. A save that fails must close them again |
+| `crashTakeover` | A, B, C | A is cut off without a release. B and C load the record: neither may get it before 35 s on its own clock. Value must have stopped moving on A by itself before that. The first taker is then asked for the record by the second and hands it over. A, reconnected, saves: it must be refused, and the 1000 coins it believed in must never reach the key |
 | `renewals` | A, B, C | Each server holds five records of its own for 40 s with nothing changed, all three at the same time, and reads its request budgets every 5 s. Every renewal must answer `Saved` (a throttle code shows as a save that failed) and no budget may read empty. Measured: renewals per record and per minute, the lowest `UpdateAsync` budget, and how the budget moved (requirement E10) |
 
 ### What is judged
@@ -844,11 +844,11 @@ the simulation runs.
 take, or two wall clocks are too close to order). Besides the check of each scenario, the five
 that two servers play on one record are held to:
 
-- **no two owners** (`checkOwners`): the spans in which two servers had their exits open on the
+- **no two owners** (`checkOwners`): the spans in which two servers could both move value on the
   same record never overlap. They are read on two wall clocks, so an overlap under 2 s is
   inconclusive, and a longer one fails. An overlap can never be longer than the span of the
   later server, so every taker that loads then releases keeps the record 3 s first
-  (`TAKER_HOLD_SECONDS`): released at once, it would hide a holder that never closed its exits;
+  (`TAKER_HOLD_SECONDS`): released at once, it would hide a holder where value never stopped moving;
 - **the invariants of the record** (`checkRecords`), on the snapshots of its key put in the order
   of the stamps of the service: the epoch never goes down, an epoch has one owner, the renewal
   count never goes down within an epoch, no write by a non-owner (once an owner has written, the
@@ -862,7 +862,7 @@ the key 25 s later. Released means the server ran `BindToClose` when its task en
 means it lived on; untouched means it stopped without a word.
 
 `judgeRun.spec.luau` proves the judge bites: the events of a good run, changed in one place the way
-a broken protocol would have sent them (a takeover at 34 s, exits open on two servers, a stale
+a broken protocol would have sent them (a takeover at 34 s, value free to move on two servers, a stale
 save accepted, an epoch going down, an update lost, a landed save resolved as failed), fail the
 scenario they belong to. The same scenarios run in Lune on simulated servers
 (`simulateCoreTasks`), which is what `lune run realcore -- simulate` and the specs use: the suite
@@ -928,11 +928,11 @@ protocol: task C ran until its timeout (below).
 | `handoff` | load of the taker | 0.25 s, 0.32 s | no wait |
 | `releaseRequest` | gap between the two owners | 3.8 s | |
 | `releaseRequest` | load of the taker, from its first call | 11.4 s | 24 s |
-| `releaseRequest` | from the holder's exits closing to its release | 0.25 s | |
+| `releaseRequest` | from value stopping on the holder to its release | 0.25 s | |
 | `erroredSave` | gap between the two owners, load of the taker | 3.4 s, 0.32 s | |
-| `leaseUnconfirmed` | exits closed after the adoption, until the confirming save | 4.75 s, 19 looks of 19 | 3 s held back |
+| `leaseUnconfirmed` | value unable to move after the adoption, until the confirming save | 4.75 s, 19 looks of 19 | 3 s held back |
 | `crashTakeover` | takeover by the first taker (B) | 35.6 s | 35 s at least |
-| `crashTakeover` | exits of the cut holder closed, after the cut | 8.4 s | before 35 s |
+| `crashTakeover` | value stopped moving on the cut holder, after the cut | 8.4 s | before 35 s |
 | `crashTakeover` | load of the second taker (C), asked and handed over | 47.8 s | |
 | `crashTakeover` | stale save of the holder once reconnected | `NotOwned` | refused |
 | `taskEnd` | record left held when the task ended | released 0.4 s after the end | |
@@ -940,13 +940,13 @@ protocol: task C ran until its timeout (below).
 What they show:
 
 - **The protocol holds on the real service, with the production timings.** The takeover came 0.6 s
-  after its bound of 35 s, on the taker's own clock; the cut holder closed its exits by itself 8.4
+  after its bound of 35 s, on the taker's own clock; value stopped moving on the cut holder by itself 8.4
   s after the cut, long before anyone could take the record; its seven saves while cut answered
   `Unknown`, and the one after the wire came back was refused (`NotOwned`, `sessionLost`), so the
   1000 stale coins never reached the key. No two owners, no epoch going down, no write by a
   non-owner, in every snapshot.
 - **A release on request is quick**: the holder noticed the request at its next renewal, and its
-  release landed 0.25 s after its exits closed. The taker loaded in 11.4 s, under half its bound.
+  release landed 0.25 s after value stopped moving. The taker loaded in 11.4 s, under half its bound.
 - **A handoff costs one to two seconds** between the release of one server and the load of the
   next, and a load of a free record a third of a second.
 - **A landed save whose call raised is recognised** (`erroredSave`), and the injected failure of

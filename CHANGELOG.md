@@ -31,12 +31,12 @@ git submodule ([Getting started](docs/getting-started.md)).
   and the options a slice may set.
 - `recordMigration(definition)`.
 - `read(id, slice)`, `apply(id, operation, args)`, `step(id, operation, args)`, `applyAll(steps)`,
-  `exitsOpen(id)`: never yield.
+  `canMoveValue(id)`: never yield.
 - `loadAsync(id, cancelled?, mode?)`, `releaseAsync(session)`, `saveAsync(id)`,
   `teleportAsync(id, send, cancelled?)`: yield.
 - `sessionOf(id)`, `observe(bind)`, `allow(hook)`, `setDebug(on)`, `nameOf(id)`, `signals`
-  (`loaded`, `saved`, `saveResolved`, `exitsChanged`, `sessionLost`, `released`, `applied`), `host`
-  (for modules).
+  (`loaded`, `saved`, `saveResolved`, `canMoveValueChanged`, `sessionLost`, `released`,
+  `applied`), `host` (for modules).
 
 ### The slice handle
 
@@ -65,6 +65,12 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `slice.total` and `slice.uniques`.
 - An operation handle has a required `sample` field that only carries its types.
 - The modules are no longer required by their internal paths.
+- "Freeze" names only the immutability of values. The state in which value may not move, because
+  this server's ownership is not confirmed, has words of its own: `canMoveValue(id)` (and
+  `host.canMoveValue(session)`), the signal `canMoveValueChanged`, the plug-in hook `moveBlocked`,
+  the reason `NotConfirmed`, the log step `canMoveValue` (outcomes `Yes` and `No`), the receipts
+  counter `receipts.refused.notConfirmed`, the switches setting `blockMovesWhenUnreadable`, and
+  the concept page [When value can move](docs/concepts/moving-value.md).
 
 ### Fixed
 

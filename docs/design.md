@@ -62,7 +62,7 @@ Seven rules decide everything below.
 4. **A write is a complete state, built before it is sent.** A retry or a late duplicate can then
    only write the same thing or be refused, never apply twice.
 5. **Value leaves through a door the library holds.** A named operation that lowers a declared
-   total, or anything that touches another key, goes through one check (`exitsOpen`) computed at
+   total, or anything that touches another key, goes through one check (`canMoveValue`) computed at
    the moment of the call.
 6. **The core knows no module.** Receipts, inbox, transactions, audit and switches are plug-ins
    with their own zone of the record. A game without transfers loads none of them and its record
@@ -146,7 +146,7 @@ src/
       OperationTypes.luau
       operation.luau                declares a named operation
       runOperation.luau             pure: data, args -> new data, result, deltas
-      classifyFlow.luau             is this change a value exit
+      classifyFlow.luau             does this change move value out
     session/
       SessionTypes.luau
       SessionFormat.luau            every duration of the protocol
@@ -159,7 +159,7 @@ src/
       saveSession.luau              snapshot, send, classify, resolve
       scheduleSaves.luau            per-profile deadline and retry (E3)
       releaseSession.luau           save and release in one write
-      exitsOpen.luau                the lease check, computed at call time
+      leaseConfirmed.luau           the lease check, computed at call time
       takeoverDue.luau              has the holder been still long enough
       classifyError.luau            Failed or Unknown, from an error text
       resolveUnknown.luau           Unknown to Saved or Failed, from lastSession
@@ -169,7 +169,7 @@ src/
       tellSaved.luau                afterSave of every plug-in
       resolvePlugins.luau           resolveOnLoad of every plug-in
       closePlugins.luau             beforeClose of every plug-in, bounded
-      exitRefusal.luau              why value may not leave: closing, lease, a plug-in
+      moveRefusal.luau              why value may not leave: closing, lease, a plug-in
       askHook.luau                  one hook that answers a reason: raised, ignored or a reason
     store/
       StoreTypes.luau
@@ -218,7 +218,7 @@ bench/adapters/createPlayerDataAdapter.luau     the third adapter (section 12), 
                                                 (transfers), readCoreStored, readCoreTransit
                                                 and readCoreWorld
 bench/completion/                                 completion and type errors under both solvers (9.4)
-tools/                              Lune tools over Open Cloud: read, decode, freeze, order,
+tools/                              Lune tools over Open Cloud: read, decode, hold, order,
                                     restore, erase, sweep (X2, X4, X5)
 ```
 
@@ -359,7 +359,7 @@ export type PreparedTransaction = {
 -- coordinator reports what the key holds. `order` counts up; the oldest are dropped.
 export type ResolvedTransaction = { outcome: "applied" | "aborted", order: number }
 
-export type SupportOrder = { kind: "apply" | "freeze" | "thaw", operation: string?, args: unknown? }
+export type SupportOrder = { kind: "apply" | "hold" | "lift", operation: string?, args: unknown? }
 
 return nil
 ```
@@ -460,8 +460,8 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `RENEW_PERIOD_SECONDS` | 10 | The renewal is the periodic save (E3), so this is also the most a crash loses (baseline: 270 s, or 62 s with a 60 s auto-save) and the longest a holder takes to see a release request. 6 commits a minute per player. Measured on the real service: a commit draws one `UpdateAsync` and one write and no read, a cancelled call draws nothing, and a server with no player starts with 120 of each type. |
 | `RENEW_JITTER` | 0.2 | Spreads the renewals of players who joined together. |
 | `RENEW_BUDGET_SHARE` | 0.35 | The most the renewals may take of the 20 writes a minute a player brings to the budget of the experience (E10). With the jitter a period lasts 9 s on average: 6.7 renewals a minute, a third of 20. Measured on the bench for a full server (23.2). |
-| `EXIT_MARGIN_SECONDS` | 5 | The holder stops letting value out 5 s before its lease ends. Covers clock rate differences (1 percent of 30 s is 0.3 s), a frame, and slack. |
-| `TAKEOVER_MARGIN_SECONDS` | 5 | The taker waits the whole lease plus this. With the exit margin, a holder stops at 25 s and a taker takes at 35 s: 10 s between them. |
+| `MOVE_MARGIN_SECONDS` | 5 | The holder stops letting value out 5 s before its lease ends. Covers clock rate differences (1 percent of 30 s is 0.3 s), a frame, and slack. |
+| `TAKEOVER_MARGIN_SECONDS` | 5 | The taker waits the whole lease plus this. With the move margin, a holder stops at 25 s and a taker takes at 35 s: 10 s between them. |
 | `SERVICE_CLOCK_TOLERANCE_SECONDS` | 2 | Taken off the age credit of 7.5, for stamps of the service that would disagree. |
 | `SAVE_RETRY_SECONDS` | 1, 2, 4, 8, then the period | A failed save is tried again at once, not at the next period (the baseline waits a full period: 731 s lost in `repeatedSaveFailures`). Each with 25 percent jitter (P5). |
 | `CALL_TIMEOUT_SECONDS` | 20 | A call with no answer after this counts as `Unknown` and the lane moves on. |
@@ -562,23 +562,23 @@ The new record:
   are one write (P4).
 - if the stored `meta.release` targets this session and epoch and the snapshot does not release:
   the write is an ordinary save, the request stays in the key, and the transform **reports** it.
-  The holder then closes its exits and sends the save that releases (7.2). A request that targets
+  The holder then stops value moving and sends the save that releases (7.2). A request that targets
   another session is removed and ignored.
 
 **Why the transform does not release by itself.** An earlier draft removed the owner inside any
 write 2 that read a request. The holder only learns of it from the reply: between the landing and
 the reply the record has no owner, another server can acquire it at once, and the former holder
-still passes `exitsOpen`, with a recent lease and a last outcome `Saved`. TLC shows it in ten
+still passes `canMoveValue`, with a recent lease and a last outcome `Saved`. TLC shows it in ten
 states (`broken/Session_ReleaseInRenewal`). Two fixes pass the model:
 
-- *the one taken*: report, close exits, then release. One more call, only on a handover from a
+- *the one taken*: report, stop value moving, then release. One more call, only on a handover from a
   holder that had not noticed the departure. The data is read-only before the releasing snapshot
   is taken, so no edit is lost in the round trip either;
 - *the alternative* (`Session_altfix.cfg`): keep the release inside the renewal and refuse value
-  exits while any write 2 of the session is in flight or its reply unhandled. It saves the call,
-  but closes exits during every save of every session, for as long as the service takes to
-  answer: a shop that flickers every ten seconds, and a slow data store that freezes value for
-  everybody. The rare extra call is the cheaper price.
+  moves of value while any write 2 of the session is in flight or its reply unhandled. It saves
+  the call, but stops value moving during every save of every session, for as long as the service
+  takes to answer: a shop that flickers every ten seconds, and a slow data store that stops value
+  moving for everybody. The rare extra call is the cheaper price.
 
 The condition "owner is mine" is `sessionId == mine and epoch == mine`. An absent lock fails it:
 after a takeover and a release by the taker, the former holder finds no lock and writes nothing
@@ -678,20 +678,20 @@ stateDiagram-v2
     Releasing --> [*]: NotOwned, or gave up
 ```
 
-`Held` has two faces, `Open` and `Frozen`, and the difference is **not a stored state**: it is the
-value of `exitsOpen`, computed from the clock at every call (7.3). No timer moves a session from
-one to the other, so a server that wakes from a freeze is `Frozen` in whatever order its threads
-resume.
+`Held` has two faces, value can move or cannot, and the difference is **not a stored state**: it
+is the value of `canMoveValue`, computed from the clock at every call (7.3). No timer moves a
+session from one to the other, so a server that wakes from a pause cannot move value, in whatever
+order its threads resume. It is a state of ownership, not a permission.
 
-| State | Reads and updates | Value exits | Writes it makes |
+| State | Reads and updates | Moves of value | Writes it makes |
 |---|---|---|---|
 | `Loading` | none (`read` gives nil) | none | write 1, by polls |
-| `Held`, `Open` | yes | yes | write 2 every period and on demand |
-| `Held`, `Frozen` | yes: the player keeps playing | refused, `Frozen` | write 2, retried with back-off |
+| `Held`, value can move | yes | yes | write 2 every period and on demand |
+| `Held`, value cannot move | yes: the player keeps playing | refused, `NotConfirmed` | write 2, retried with back-off |
 | `Releasing` | reads only | refused | write 2 with release |
 | ended | none | none | none |
 
-A teleport (23.1) adds two states between `Held` and the end, both read-only with the exits
+A teleport (23.1) adds two states between `Held` and the end, both read-only with value unable
 closed, as `Releasing` is: `Teleporting`, while its one write that saves and releases is asked for
 or in flight, and `Resolving`, once that write answered `Unknown` and until an ordinary save
 tells whether the release landed. From either the session goes back to `Held`, ends, or is
@@ -710,9 +710,9 @@ released by the game or the shutdown like a held one.
 | `Loading` | call failed | write 1 again, with back-off | `Loading` | |
 | `Held` | period elapsed, `saveAsync`, a plug-in asks | write 2 | `Held` | `beforeSave`, `saved` |
 | `Held` | write 2 says `Saved` | | `Held`, lease restarted | `saved(Saved)` |
-| `Held` | write 2 says `Failed` or `Unknown` | retried per `SAVE_RETRY_SECONDS` | `Held`, `Frozen` until a `Saved` | `saved`, `exitsChanged(false)` |
+| `Held` | write 2 says `Failed` or `Unknown` | retried per `SAVE_RETRY_SECONDS` | `Held`, value cannot move until a `Saved` | `saved`, `canMoveValueChanged(false)` |
 | `Held` | write 2 says `NotOwned` | none, ever again | ended | `sessionLost` |
-| `Held` | write 2 reports a request for this session | exits close at once, then write 2 with release | `Releasing` | `exitsChanged(false)`; `released("Requested")` when it is `Saved` |
+| `Held` | write 2 reports a request for this session | value stops moving at once, then write 2 with release | `Releasing` | `canMoveValueChanged(false)`; `released("Requested")` when it is `Saved` |
 | `Held`, adopted (6.1) | `Acquired` on a retry | write 2 at once | `Held`, no lease until that write is `Saved` | `loaded` |
 | `Held` | `release`, shutdown | write 2 with release | `Releasing` | |
 | `Releasing` | `Saved` | | ended | `released("Saved")` |
@@ -727,7 +727,7 @@ the session of a new one (scenario `rejoinOldPlayerReferenced`).
 collectors, and a slice a plug-in reserves is not collected (11.1). So the first write of a
 release waits while a reserved slice has collectors, at most `RESERVED_RELEASE_SECONDS` (5 s, the
 time a shutdown gives the plug-ins) and never longer than the release has left
-(`awaitCollectable`). The session is `Releasing` meanwhile: exits closed, data read only, nothing
+(`awaitCollectable`). The session is `Releasing` meanwhile: value cannot move, data read only, nothing
 sent, so the wait lets nothing out and is a later release in the terms of the model. A slice still
 reserved when the wait runs out is skipped and counted (`collect.reserved`); a later try of the
 same release collects it if it is free by then, and calls no other collector a second time.
@@ -735,11 +735,11 @@ same release collects it if it is free by then, and calls no other collector a s
 ### 7.3 The local lease (P2)
 
 ```luau
--- core/session/exitsOpen.luau, the whole rule
-local function exitsOpen(session: Session, clocks: Clocks): boolean
+-- core/session/leaseConfirmed.luau, the whole rule
+local function leaseConfirmed(session: Session, clocks: Clocks): boolean
     return session.state == "Held"
         and session.lastOutcome == "Saved"
-        and elapsedSince(session.leaseStart, clocks) < SessionFormat.LEASE_SECONDS - SessionFormat.EXIT_MARGIN_SECONDS
+        and elapsedSince(session.leaseStart, clocks) < SessionFormat.LEASE_SECONDS - SessionFormat.MOVE_MARGIN_SECONDS
 end
 ```
 
@@ -751,15 +751,15 @@ end
   attempt had landed and raised (6.1), the record was taken before the time read for the retry. A
   taker that observed the new holder right after the first attempt counts from there, and could
   take over while a lease counted from the retry is still open
-  (`broken/Session_AdoptWithLease`, sixteen states). So the adopted session is `Held` with exits
-  closed, sends a write 2 at once, and its lease starts with that write's `Saved`. Starting the
+  (`broken/Session_AdoptWithLease`, sixteen states). So the adopted session is `Held` with value
+  unable to move, sends a write 2 at once, and its lease starts with that write's `Saved`. Starting the
   lease at the time read before the first attempt made with this session id is probably
   equivalent, and is not model-checked; the checked rule is the one to implement.
 - The check is made **at the call**, on the clock, by the code that is about to let value out. A
   check scheduled once a second, as in KeepBlox, leaves a second in which a woken server acts on
   stale data; with ProfileStore that window lasted up to 2.5 s in `frozenServer` and leaked value
   in 24 seeds of 40.
-- `lastOutcome` must be `Saved`. After a `Failed` or an `Unknown`, value stays frozen until a save
+- `lastOutcome` must be `Saved`. After a `Failed` or an `Unknown`, value cannot move until a save
   lands, however fresh the lease: a save that fails may be the first sign that the record was
   taken (scenario `repeatedSaveFailures`, and "failed save followed by a transfer"). In the
   model the lease alone carries the ownership invariants, and they hold without this guard. It
@@ -769,11 +769,11 @@ end
   was reported (`broken/Session_ExitWhileReleasing`).
 - `elapsedSince` returns the **larger** of two local durations: the difference of `os.clock` and
   the difference of `os.time`. If one of them stopped while the server was frozen, the other still
-  shows the gap. A wall clock that jumps forward only freezes value early, which is safe. The taker
+  shows the gap. A wall clock that jumps forward only stops value moving early, which is safe. The taker
   uses the **smaller** of the two for its wait (7.5). Both are durations on one machine; no date
   crosses to another server.
-- A module can close exits for its own reason through `exitBlocked` (a switch, a support
-  freeze), and keep every change away from one slice through `changeBlocked` (a pending
+- A module can block moves of value for its own reason through `moveBlocked` (a switch, a
+  support hold), and keep every change away from one slice through `changeBlocked` (a pending
   transaction, 11.4).
 
 The idea of a holder that stops by itself before its lock expires, timed with `os.clock`, is from
@@ -803,7 +803,7 @@ The load loop, `loadSession`:
    remembered, in any of the three fields, start the observation again.
 3. Poll with a fresh read per `LOAD_POLL_SECONDS` (6.5), and call write 1 again only when the
    read shows a free record, a missing request or a takeover that is due. A holder that is alive reads the request at its next renewal, at most `RENEW_PERIOD_SECONDS`
-   later, closes its exits and sends its release; the next poll after that finds no owner and
+   later, stops value moving and sends its release; the next poll after that finds no owner and
    acquires.
 4. When `takeoverDue` says the holder stayed the same for `LEASE_SECONDS + TAKEOVER_MARGIN_SECONDS`
    since `observedAt`, the next call of write 1 carries `due = true`, and the transform takes the
@@ -864,7 +864,7 @@ cases the new load has its own session id and its own epoch.
 
 `closeSessions` is the `BindToClose` callback:
 
-1. Mark the server closing: loads are refused, exits are refused (`Closing`), plug-ins get
+1. Mark the server closing: loads are refused, moves of value are refused (`Closing`), plug-ins get
    `beforeClose` (a transaction in flight is decided or left for the next owner, 11.4).
 2. Release every held session, all in parallel, each through its lane.
 3. Wait for every release, **including those already in flight** when the shutdown began, up to
@@ -876,9 +876,9 @@ progress. Both rules are the lessons of Nevermore's DataStore (Quenty).
 
 ### 7.8 Outage (P5)
 
-When calls fail, sessions stay `Held` and `Frozen`: nobody is kicked, updates continue in memory,
+When calls fail, sessions stay `Held` and value cannot move: nobody is kicked, updates continue in memory,
 and saves are retried with jitter up to the period. When the service returns, the first `Saved`
-reopens exits. If another server took the record meanwhile (the player moved), the first answer is
+lets value move again. If another server took the record meanwhile (the player moved), the first answer is
 `NotOwned` and the session ends: the progress made on the cut-off server is lost, and nothing else.
 No record counts as dead because nothing was written for a long time: after an outage of an hour a
 taker still has to see the holder stay still, so a release that was pending cannot be overtaken by
@@ -986,7 +986,7 @@ export type PlayerData = {
     apply: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Result<R>,
     step: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step,
     applyAll: (steps: { Step }) -> Result<{ unknown }>, -- one record, all or nothing, synchronous
-    exitsOpen: (id: Id) -> boolean,
+    canMoveValue: (id: Id) -> boolean,
 
     saveAsync: (id: Id) -> SaveOutcome, -- yields
     -- Yields. `mode` "quiet" is the load of a tool: it never asks a holder for its record (7.5).
@@ -1002,7 +1002,7 @@ export type PlayerDataSignals = {
     loaded: Signal<Id>,
     saved: Signal<Id, SaveOutcome, number>,
     saveResolved: Signal<Id, number, SaveOutcome>,
-    exitsChanged: Signal<Id, boolean>,
+    canMoveValueChanged: Signal<Id, boolean>,
     sessionLost: Signal<Id>,
     released: Signal<Id, string>,
 }
@@ -1010,7 +1010,7 @@ export type PlayerDataSignals = {
 
 How each requirement of section 1 is met:
 
-- **A1.** `read`, `update`, `apply`, `applyAll`, `step`, `exitsOpen` never yield: they work on the
+- **A1.** `read`, `update`, `apply`, `applyAll`, `step`, `canMoveValue` never yield: they work on the
   session's memory. Only `loadAsync`, `saveAsync`, `releaseAsync`, `Pending.await` and the modules'
   receipts and transactions wait for the service.
 - **A2.** A slice is `key` and `default`. `inferValidator` builds the validator from the default:
@@ -1020,8 +1020,8 @@ How each requirement of section 1 is met:
   uniques are declared on the handle, before the first load (9.4); a field of the definition that
   is not an option is refused.
 - **A3.** `runOperation` measures the declared totals and uniques before and after. A change that
-  lowers a total or drops a unique id is a **value exit**: it needs `exitsOpen`, or the result is
-  `{ ok = false, reason = "Frozen" }` and nothing changes. The developer declares nothing per
+  lowers a total or drops a unique id is a **move of value**: it needs `canMoveValue`, or the result is
+  `{ ok = false, reason = "NotConfirmed" }` and nothing changes. The developer declares nothing per
   operation; the machine sees it. A plain `update` that lowers a total is refused with an error in
   Studio and in tests, and counted in production. A game with no `totals` never meets any of this.
 - **A4.** `run` is `(data, args) -> (new data or nil, result)`. The source is the record, the
@@ -1051,7 +1051,7 @@ refuses it as `Corrupt`, and binary data lives in a string that a codec stores a
 (`codecs.bytes`, [`values.md`](values.md) section 1).
 
 Reasons a `Result` can carry: `NotLoaded`, `Refused` (the operation returned nil; `detail` is its
-result), `Frozen`, `Busy` (the slice is reserved by a transaction), `Closed` (a switch),
+result), `NotConfirmed`, `Busy` (the slice is reserved by a transaction), `Closed` (a switch),
 `Closing`, `Invalid`, `TooLarge`, `Duplicate` (the `once` id was already applied), `Limited`
 (E6), `SeveralRecords`, `Yielded` (game code yielded, 20.3). They form one `Reason` union
 (section 21).
@@ -1078,7 +1078,7 @@ collisions on `bench/fixtures/declareGames.luau`.
 | nothing for two slices of one player | `applyAll(steps)` | Buying an item lowers coins in one slice and adds the item in another. It must stay synchronous (A1) and be all or nothing; `transact` is neither needed nor synchronous. |
 | `transact(id, steps)` on the store | `transactions.transact(steps)`, id made by the module | Transactions are a module; a game without trades does not load it. A caller-made id invites reuse; the id is on the `Pending` for the audit. |
 | `observe`, `changed`, `beforeSave` | kept, plus `signals`; `changed` and `beforeSave` on the slice's handle | The reviewer's shape had no way to hear `saved` with its outcome, `sessionLost` or `released`, which A5 lists. Signals follow the owner's convention (a signal, never a callback given at creation). |
-| nothing | `exitsOpen(id)` and `exitsChanged` | The interface has to grey a shop out when value is frozen. KeepBlox keeps this confidence internal, which the game then cannot act on. |
+| nothing | `canMoveValue(id)` and `canMoveValueChanged` | The interface has to grey a shop out when value cannot move. KeepBlox keeps this confidence internal, which the game then cannot act on. |
 | nothing | `loadAsync` returns a session, `releaseAsync` takes it | A release by key lets the handler of an old visit release a new one. `bindPlayers` does both for a game that wants the default. |
 | `Receipts.handle`, `Leaderboards.add`, `Switches.get` | `createReceipts(playerData, ...)` and so on | Modules are built on an instance, as plug-ins (11.1). The verbs are kept: `receipts.handle`, `switches.get`. |
 | `run: (T, A) -> (T?, R)` | kept as it is | |
@@ -1140,7 +1140,7 @@ return CoinsSlice.operation({
 ```
 
 ```luau
--- Coins/spendCoins.luau: lowers the total "coins", so the library treats it as a value exit.
+-- Coins/spendCoins.luau: lowers the total "coins", so the library treats it as a move of value.
 -- It can refuse, so it states its results (9.4).
 return CoinsSlice.operation({
     name = "Coins.spend",
@@ -1160,7 +1160,7 @@ Using them, synchronously:
 local earned = playerData.apply(userId, earnCoins, 25)
 local paid = playerData.apply(userId, spendCoins, 100)
 if not paid.ok then
-    -- "Refused" (not enough, paid.detail is the balance), "Frozen" (value frozen), "NotLoaded"
+    -- "Refused" (not enough, paid.detail is the balance), "NotConfirmed" (value cannot move), "NotLoaded"
     return
 end
 local left = paid.value -- a number
@@ -1317,8 +1317,8 @@ export type Plugin = {
     -- During a load, after write 1 and before `loaded`. May yield. False fails the load, and
     -- the record is given back.
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
-    -- A reason to refuse value exits, for the whole record or for one slice.
-    exitBlocked: ((session: Session, slice: string?) -> Reason?)?,
+    -- A reason to refuse moves of value, for the whole record or for one slice.
+    moveBlocked: ((session: Session, slice: string?) -> Reason?)?,
     -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
     -- Asked by every update, every operation and every `beforeSave` collector. A release waits
     -- a few seconds for a reserved slice that has collectors, so a reservation must end by
@@ -1377,7 +1377,7 @@ a module never takes what its snapshot asked for as stored on the word of such a
 change away from it: `update` refuses without calling its edit, an operation is refused whatever
 it moves, through `apply`, `applyAll`, `host.apply` and `host.steps` alike, and the `beforeSave`
 collectors of the slice are not called for that save, so what they hold stays with them for the
-next one. `exitBlocked` only closes value exits; a reservation is for a module that stored a
+next one. `moveBlocked` only blocks moves of value; a reservation is for a module that stored a
 future state built on the slice as it is, and must find it unchanged (11.4).
 
 Three rules keep a reservation from costing more than it protects:
@@ -1397,7 +1397,7 @@ Three rules keep a reservation from costing more than it protects:
   steps included.
 - **A plug-in that throws is not a lease.** A `changeBlocked` that throws refuses the change with
   `PluginFailed`, counted (`plugin.changeBlockedFailed`) and reported with its stack. It used to
-  answer `Frozen`, which modules treat as something that passes with the next saved write.
+  answer `NotConfirmed`, which modules treat as something that passes with the next saved write.
 
 **Steps are kept, then told.** `applySteps` writes every slice of the steps before it calls any
 listener of `changed`. A listener that changes a slice a later step also changed is no longer
@@ -1414,9 +1414,9 @@ written over, and a save a listener starts finds the record as all the steps lef
 | `zone`, `setZone` | The zones of a session in memory. |
 | `apply(session, operation, args, counterpart, origin)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. `origin` (`debit`, `credit`, `restore`) is what the game's `allow` hooks see; a `credit` is never asked about (A14). A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
 | `within(origin, run)` | Runs `run` with every operation and update it applies in this thread counted as coming from `origin`: the receipts module grants a purchase through it, as a `receipt`, which no `allow` hook is asked about. |
-| `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose exit a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes. The game's `allow` hooks are asked about trial steps, as about a `debit`, so a hook that refuses a trade refuses it before anything is prepared; they are never asked about decided steps, which complete what a prepare accepted, as a `credit` does (A14). Never raises, as `apply`: an operation that throws answers `Raised` with its `Failure` as the detail. |
+| `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose move a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes. The game's `allow` hooks are asked about trial steps, as about a `debit`, so a hook that refuses a trade refuses it before anything is prepared; they are never asked about decided steps, which complete what a prepare accepted, as a `credit` does (A14). Never raises, as `apply`: an operation that throws answers `Raised` with its `Failure` as the detail. |
 | `supports(hook)` | Whether this core calls the member of `Plugin` of that name. A module that cannot keep its guarantees without a hook asks before it registers. |
-| `exitsOpen(session)` | The lease check of 7.3, with the plug-ins' `exitBlocked`. |
+| `canMoveValue(session)` | The lease check of 7.3, with the plug-ins' `moveBlocked`. |
 | `ended(listener)` | A session that was acquired ended, however it ended. |
 | `save(session)` | `saveAsync` by handle: the outcome of a save whose snapshot is taken after the call. |
 | `allow(session, channel)` | The first reason a plug-in gives to refuse a channel (`shop`, `gifts`...), or nil. |
@@ -1437,9 +1437,9 @@ already in flight.
 counterpart given to `host.apply` and the totals of the slice after the operation, so the audit
 builds its event from the event alone.
 
-**Exits.** `exitRefusal` is the one question "may value leave": `Closing`, then the lease
-(`Frozen`), then the first reason a plug-in gives. `apply` and `applyAll` refuse with that
-reason. What a plug-in closes is announced through `exitsChanged` with the next save or lease
+**Moves of value.** `moveRefusal` is the one question "may value move": `Closing`, then the
+lease (`NotConfirmed`), then the first reason a plug-in gives. `apply` and `applyAll` refuse with that
+reason. What a plug-in closes is announced through `canMoveValueChanged` with the next save or lease
 timer, at most one period late; the answer itself is always computed at the call.
 
 **Shutdown.** `closeSessions` marks the server closing, then runs every `beforeClose` at the same
@@ -1483,7 +1483,7 @@ snapshot, trimmed to the most recent: a write can never remove a receipt the key
 
 **Protocol.**
 
-1. The server closing, no held session for the buyer, `exitsOpen` false, or the channel `shop`
+1. The server closing, no held session for the buyer, `canMoveValue` false, or the channel `shop`
    refused by `allow` (the switch `shop` off): answer `NotProcessedYet`.
 2. The purchase id is in the receipts **as last saved**: answer `PurchaseGranted`.
 3. The purchase id is in memory but not saved yet: go to 5.
@@ -1518,7 +1518,7 @@ The owner applies an order like an inbox entry (below): effect and removal in on
 **Protocol.** This is the transactional outbox, with a per-pair sequence number in place of a set
 of applied ids, so what a record remembers is one number per partner.
 
-1. **Debit, in memory.** `send` checks `exitsOpen`, the switch for the transfer's channel, the
+1. **Debit, in memory.** `send` checks `canMoveValue`, the switch for the transfer's channel, the
    player's rate limit (E6) and `OUTBOX_MAX_ENTRIES`. It runs the debit; the totals' differences
    become `amounts`. In the same change of memory: `sent[target] + 1` gives `seq`, and the entry
    `outbox["<target>#<seq>"]` is added. A refusal settles the `Pending` at once.
@@ -1593,13 +1593,13 @@ participant's change is a list of steps, not a function over a profile. The deci
 that any reader can finish is Percolator's.
 
 **Scope in version 1.** Every participant is a record whose session the coordinating server holds
-with exits open. A trade between two players on the same server, or between a player and a world
+with value free to move. A trade between two players on the same server, or between a player and a world
 record that server holds. Value that must cross servers goes through the inbox.
 
 **On the surface of version 7.** The plug-in declares `movesValue`, so an `unlocked` instance
 refuses the module (18.2). Its refusals are reasons of the one `Reason` union: `Busy` for a
 reserved slice, `Aborted` for a transaction that changed nothing (the detail says why),
-`Unresolved` while the outcome is not known, and the core's own (`NotLoaded`, `Frozen`, `Closing`,
+`Unresolved` while the outcome is not known, and the core's own (`NotLoaded`, `NotConfirmed`, `Closing`,
 `Invalid`, what a step is refused with). Its steps run through `host.steps`: the game's `allow`
 hooks see the trial of each participant and can refuse the trade there, and are not asked again
 once it is decided (11.1). Every error it catches goes through `safeRun`, and its phases are
@@ -1620,7 +1620,7 @@ export type Decision = {
 
 **Protocol.** `transactions.transact(steps) -> Pending<nil>`.
 
-0. **Local.** Check the switch of the channel, `exitsOpen` and the absence of a `tx` for every
+0. **Local.** Check the switch of the channel, `canMoveValue` and the absence of a `tx` for every
    participant, in key order. Run every step on memory with `runOperation`, without committing:
    this gives, per participant, the future value of each slice touched. Any refusal ends here with
    nothing written. The slices touched are **reserved**: `update` and operations on them answer
@@ -1639,7 +1639,7 @@ export type Decision = {
    write `committed` (or `aborted` if a prepare was not `Saved`, the switch went off, or
    `TX_ABORT_SECONDS` passed); if it is present, keep it. The stored state is the decision,
    whoever wrote it. An unknown outcome is retried; the transform is the same compare-and-set, so
-   retrying is harmless. `exitsOpen` is checked again for every participant just before the
+   retrying is harmless. `canMoveValue` is checked again for every participant just before the
    commit is asked for, which narrows the window of a coordinator that froze after its prepares.
 3. **Resolve.** The decision read in step 2 is used for one thing only: as the argument of the
    coordinator's own write 2 on each participant, asked for at once. In that write
@@ -1773,7 +1773,7 @@ instant the read was sent and with the larger of the two local durations (7.3), 
 wakes from a freeze is closed before any of its threads acts. A stored value that is not a table
 counts as a failed read. An absent key means the defaults of the game's configuration. The
 delay before a switch takes effect is at most the poll period plus a round trip, and the bench
-measures it. `readOnly` closes every value exit through `exitBlocked`, and so does a store that
+measures it. `readOnly` blocks every move of value through `moveBlocked`, and so does a store that
 cannot be read, unless the game says otherwise; saves continue. Every other switch is the channel
 of its name for the modules, through `allow` (11.1): receipts ask for `shop`, a transfer for
 `gifts` or the channel it declares, and a switch that is off, absent or unreadable refuses it.
@@ -1829,7 +1829,7 @@ derived data that the next save repairs, so it is the one place where `SetAsync`
 Lune tools over Open Cloud, built on the same `readRecord`, `parseName` and transforms.
 
 - **Support (X4).** Read and decode; leave an order in `meta.orders`. The owner applies it like an
-  inbox entry. A `freeze` order closes exits for that record through `exitBlocked`.
+  inbox entry. A `hold` order blocks moves of value for that record through `moveBlocked`.
 - **Restore (X2).** Refuses a record with an owner (it leaves a release request and asks to retry)
   and one with a `tx` or an outbox. Writes the data of the chosen hourly version with
   `epoch + 1`, the union of the receipts, the larger of each `sent` and `applied`, and the current
@@ -1854,7 +1854,7 @@ The core becomes the third adapter of
 | `readStored(value)` | `readRecord`: `data` from the slices, `holder` from the job id in `owner.sessionId`, `epoch`, `lastSession` (its revision as text) |
 | `boot(server)` | `createPlayerData(services, config)`, with ports built from the server: `getDataStore`, `spawn`, `sleep`, its clock, its job id, `BindToClose` from its globals |
 | `load(userId, hooks)` | `loadAsync(userId, hooks.cancelled)`; `hooks.onSave` from `signals.saved`; `hooks.onSessionLost` from `sessionLost` and from `released("Requested")` |
-| `session.isActive()` | `exitsOpen(userId)` |
+| `session.isActive()` | `canMoveValue(userId)` |
 | `session.save()`, `session.release()` | `saveAsync`, `releaseAsync` |
 | `processReceipt` | `receipts.process` |
 | `transact(steps)` | `transactions.transact(steps)` |
@@ -1935,7 +1935,7 @@ its threads in any order.
 | waiting | taker freezes | nothing new | on resume it has waited longer, not less; the takeover is still conditional on the unchanged owner |
 | write 1, takeover | holder renews just before | the transform sees another `renewCount` | cancelled; the observation starts again |
 | | holder's renewal in flight lands after | cancelled by the epoch | the holder gets `NotOwned`, and its lease was never extended by that call |
-| | holder frozen, resumes after | its `exitsOpen` is false at once (its lease ended 10 s before the takeover) | no value leaves; its first save says `NotOwned` |
+| | holder frozen, resumes after | its `canMoveValue` is false at once (its lease ended 10 s before the takeover) | no value leaves; its first save says `NotOwned` |
 | | clocks skewed between servers | nothing compares them | `clockSkew` |
 | `prepareLoad` refuses | | nothing written, no lock | the record is as it was (I4) |
 | `resolveOnLoad` fails | | a lock | released at once with zones untouched; or, after a crash, taken later |
@@ -1946,13 +1946,13 @@ its threads in any order.
 | Step | Failure | What is left | Why it is safe |
 |---|---|---|---|
 | between saves | crash | the last `Saved` state and a lock | at most `RENEW_PERIOD_SECONDS` of this player's own progress is lost. No transfer is half done, because none leaves before its save (T1) |
-| | freeze | memory ahead of the key | on resume, exits are closed by the clock before any thread acts. If the record was taken, everything since the last save is dropped by `NotOwned` |
-| write 2 | landed, call raised (`Unknown`) | the key ahead of what the server believes | exits closed; the next transform sees its own `lastSession` and resolves `Saved` |
-| | did not land (`Failed` or `Unknown`) | the key behind | exits closed; retried from 1 s; resolved `Failed` once a later write commits |
+| | freeze | memory ahead of the key | on resume, the clock stops value moving before any thread acts. If the record was taken, everything since the last save is dropped by `NotOwned` |
+| write 2 | landed, call raised (`Unknown`) | the key ahead of what the server believes | value cannot move; the next transform sees its own `lastSession` and resolves `Saved` |
+| | did not land (`Failed` or `Unknown`) | the key behind | value cannot move; retried from 1 s; resolved `Failed` once a later write commits |
 | | no answer for 20 s | a call that may still land | counted `Unknown`; if it lands late, it is this session's older complete state, and a later save's revision check or the changed key stops it from overwriting newer data |
-| | outage, minutes or an hour | sessions `Held` and `Frozen`, nobody kicked | 7.8 |
+| | outage, minutes or an hour | sessions `Held`, value cannot move, nobody kicked | 7.8 |
 | | the experience budget is empty | `Failed` | retried with back-off; releases and receipts go first in the lane's order (E6) |
-| write 2 reads a request | | an ordinary save, the request still in the key | the holder closes exits when the reply is handled, then releases. Until then it is the owner in the key, so its open exits are rightful. A crash in between leaves a lock that is taken after the wait |
+| write 2 reads a request | | an ordinary save, the request still in the key | the holder stops value moving when the reply is handled, then releases. Until then it is the owner in the key, so the value it lets move is rightfully its own. A crash in between leaves a lock that is taken after the wait |
 | write 2 sees another owner | | nothing written | confirmed on a fresh read, then `sessionLost`. The former holder never writes again |
 | a transform is given a cached value | | a commit is refused and the transform runs again; a cancel that ends something is checked on a fresh read (6.5) | no decision that ends or takes a session rests on a cached value |
 | stolen, released by the taker, then the old holder saves | | owner absent | an absent lock is not its own: `NotOwned` (`stolenReleasedThenOldWrites`) |
@@ -1991,7 +1991,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 |---|---|---|
 | A1 | `read`, `update`, `apply`, `applyAll` on memory; snapshot at send in `saveSession` | spec; `ordinaryActionSpam` (zero requests) |
 | A2 | `slice`, `inferValidator`, `fillFromDefault`, `saveTransform` keeping unknown slices | spec |
-| A3 | `runOperation`, `classifyFlow`, `exitsOpen`; `update` refusing a lowered total in Studio and tests | spec; `frozenServer` (P2 count) |
+| A3 | `runOperation`, `classifyFlow`, `canMoveValue`; `update` refusing a lowered total in Studio and tests | spec; `frozenServer` (P2 count) |
 | A4 | `operation`, `runOperation`, audit events | spec; `conservationAudit` |
 | A5 | `signals`, `onChanged`, `observe`; a write that returns its argument changes nothing (20.5) | spec; spec `values` |
 | A6 | `Result`, `Pending`; a transaction's `Pending` settled from `meta.resolved` of the participants | spec; TLC `ReportMatchesKeys` |
@@ -1999,10 +1999,10 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | A8 | `ServiceTypes`, `testing/` | the bench itself runs the core in Lune; spec for `failNext` |
 | A16 | `Slice<T>` carrying the calls that take a function of its data (`createSliceHandle`), `Operation<A, R>` with a required `sample` (`carryTypes`), unknown options refused (`findUnknownField`) | `lune run completion` (`bench/completion`), both solvers; spec `createSliceHandle` |
 | P1 | `saveTransform` (epoch, absent lock), `acquireTransform`, no `SetAsync` | invariant P1 in every scenario; `stolenReleasedThenOldWrites` |
-| P2 | `exitsOpen`, `elapsedSince`, exits closed after `Failed` or `Unknown`, while `Releasing` and on an adopted acquisition; TLC `LeaseImpliesHolder`, `NoStaleExit` | `frozenServer`, `frozenServerBuffered`, `serverLosesDataStore`, `repeatedSaveFailures`; `failedSaveThenTransfer` |
+| P2 | `canMoveValue`, `elapsedSince`, value stopped after `Failed` or `Unknown`, while `Releasing` and on an adopted acquisition; TLC `LeaseImpliesHolder`, `NoStaleExit` | `frozenServer`, `frozenServerBuffered`, `serverLosesDataStore`, `repeatedSaveFailures`; `failedSaveThenTransfer` |
 | P3 | `takeoverDue`, the conditional takeover of `acquireTransform` | `clockSkew`, `serverLosesDataStore`, `lostReleaseMessage`; `renewalFailing` |
-| P4 | release request reported by write 2, then exits closed and release in one write; `createSessions` by key, `loadSession`; TLC `EventuallyLoads` | `changeOfServer`, `rapidRejoinSameServer`, `rejoinOldPlayerReferenced`, `releaseWrittenButErrored`, `unnoticedDeparture`; `gameUpdate` |
-| P5 | `Held` and `Frozen` with no kick, `nextBackoff`, no dead-by-age rule | `dataStoreOutage5Min`, `dataStoreOutage1Hour`, `serverLosesDataStore` |
+| P4 | release request reported by write 2, then value stopped and release in one write; `createSessions` by key, `loadSession`; TLC `EventuallyLoads` | `changeOfServer`, `rapidRejoinSameServer`, `rejoinOldPlayerReferenced`, `releaseWrittenButErrored`, `unnoticedDeparture`; `gameUpdate` |
+| P5 | `Held` with value unable to move and no kick, `nextBackoff`, no dead-by-age rule | `dataStoreOutage5Min`, `dataStoreOutage1Hour`, `serverLosesDataStore` |
 | P6 | the session mode isolated in `core/session` behind `createSessions` | every scenario run again per mode (none to add in version 1) |
 | E1 | `classifyError`, `resolveUnknown`, `lastSession` | invariant E1; `releaseWrittenButErrored`, `repeatedSaveFailures` |
 | E2 | complete states, revision check (TLC `DataNeverRegresses`); `once`; per-pair `seq` sent strictly in order | `repeatedSaveFailures`, `receiptReplay`; `lateRedelivery` |
@@ -2095,8 +2095,8 @@ Each is a proposal to carry into `requirements.md`.
     `Unknown`.
 15. **Slice fields `uniques` and `maxBytes`**, which I1 and E7 need and A2 does not list; and
     `down` on a migration, which the two steps of S3 need.
-16. **`applyAll`, `exitsOpen`, `exitsChanged`, `saveResolved`, `loadAsync` and `releaseAsync`** in
-    the API (9.2).
+16. **`applyAll`, `canMoveValue`, `canMoveValueChanged`, `saveResolved`, `loadAsync` and
+    `releaseAsync`** in the API (9.2).
 17. **`parked` deliveries**, so a credit that cannot be applied blocks nothing and loses nothing.
 18. **Local delivery** of a transfer to a record the same server holds, which saves a write and
     keeps the same guarantees.
@@ -2117,8 +2117,8 @@ Each is a proposal to carry into `requirements.md`.
 **Changes that model checking forced** (section 17). The first two change what P4 and P2 say in
 the requirements; the others make T2 and T3 exact.
 
-25. **A release request is reported by the transform, not obeyed by it (P4).** The holder closes
-    its exits, then saves and releases in one write. P4's "the holder saves and releases in one
+25. **A release request is reported by the transform, not obeyed by it (P4).** The holder stops
+    value moving, then saves and releases in one write. P4's "the holder saves and releases in one
     write" stays true; the write that reads the request is no longer that write.
 26. **No lease on an adopted acquisition (P2)**, until the first `Saved`.
 27. **`meta.resolved`**, a bounded record per key of the outcome of its transactions, and a
@@ -2157,7 +2157,7 @@ the requirements; the others make T2 and T3 exact.
 38. **Names of files.** `declareSlice` and `declareOperation` for `slice` and `operation`;
     `acquireRecord` is the load loop and `loadSession` what surrounds it (7.6); `nameRecord` is
     the one place an id becomes a name; `createSession`, `startRelease`, `endSession`,
-    `announceExits`, `collectSlices`, `readFresh`, `commitSlice` and `createSignals` are pieces
+    `announceCanMoveValue`, `collectSlices`, `readFresh`, `commitSlice` and `createSignals` are pieces
     the layout of section 2 did not name. `testing/createMemoryWorld` gives several servers over
     one set of stores and one clock, with `stop`, `freeze` and `failNext`.
 39. **Two options and one port**: `freezeValues` (on everywhere by default since `values.md`
@@ -2197,7 +2197,7 @@ it. None changes a guarantee of the requirements.
     what a transfer writes as its source and its target and what an audit event names. It holds
     no store name, so it reads the same in every environment.
 49. **Not built yet on that interface**: the rate limit of E6 behind `allow`, the announcement
-    of an exit a plug-in closes at the instant it closes (it comes with the next save), the
+    of a move a plug-in blocks at the instant it blocks it (it comes with the next save), the
     two-step activation of migrations (10) that needs the switches, and the transactions (11.4).
 
 ## 16. To settle on the bench and on the real service
@@ -2216,10 +2216,10 @@ it. None changes a guarantee of the requirements.
   of 4 MB a minute per key. Not measured: the experience budget, messaging after a freeze.
 - Measured by the first run of the core on real servers (`docs/bench.md`, "First results of the
   core suite"), with the production timings of section 5 and the ports of
-  `createRobloxServices`: a takeover of a cut holder at 35.6 s for a bound of 35 s, its exits
-  closed by themselves 8.4 s after the cut and its stale save refused; a release on request
-  landing 0.25 s after the exits closed, the taker loaded in 11.4 s (bound 24 s); a handoff gap of
-  1.2 to 1.6 s; the exits of an adopted record closed for 4.75 s until its confirming save; no
+  `createRobloxServices`: a takeover of a cut holder at 35.6 s for a bound of 35 s, value
+  stopped moving on it by itself 8.4 s after the cut and its stale save refused; a release on request
+  landing 0.25 s after value stopped moving, the taker loaded in 11.4 s (bound 24 s); a handoff gap of
+  1.2 to 1.6 s; value unable to move on an adopted record for 4.75 s until its confirming save; no
   two owners and no write by a non-owner. Settled there too: three tasks run on three servers
   with real job ids, store names with dots are accepted, and the end of a Luau execution task
   shuts its server down, which runs `BindToClose` (a held record was released 0.4 s later).
@@ -2267,7 +2267,7 @@ must fail:
 
 | Hole | Variant | Fix, and where |
 |---|---|---|
-| a renewal that releases by itself leaves the former holder's exits open | `Session_ReleaseInRenewal` | the transform reports the request; exits close, then the release (6.2, 7.2) |
+| a renewal that releases by itself leaves value free to move on the former holder | `Session_ReleaseInRenewal` | the transform reports the request; value stops moving, then the release (6.2, 7.2) |
 | a lease on an adopted acquisition outlives the taker's wait | `Session_AdoptWithLease` | no lease until the first `Saved` (6.1, 7.3) |
 | the coordinator reports from the decision key | `Transfer_ReportFromMarker` | report from the participants (11.4, steps 3 and 4) |
 | a late prepare after the outcome applies twice | `Transfer_PrepareIgnoresOutcome` | `meta.resolved`, prepare refused (11.4, step 1) |
@@ -2300,7 +2300,7 @@ P4 in 4 seeds of 12 and E1 in 3.
 
 **What it does not cover.** The data and its migrations, the load timeout, giving up a release,
 shutdown, quotas, parked entries, the sweepers, budgets, and the age credit of 7.5, which
-therefore stays off until it is modelled or measured. The `lastOutcome` guard of `exitsOpen` is
+therefore stays off until it is modelled or measured. The `lastOutcome` guard of `canMoveValue` is
 kept although the session model does not need it (7.3).
 
 ## 18. Control
@@ -2357,12 +2357,12 @@ declaration, `SessionFormat`, an argument), and
 ### 18.2 Modes
 
 A record kind declares its mode: `session` (version 1), `unlocked`, later `native` (P6). The mode
-is the component that builds write 1 and write 2 (section 6) and decides `exitsOpen`.
+is the component that builds write 1 and write 2 (section 6) and decides `canMoveValue`.
 
 - **`session`** is sections 6 to 8.
 - **`unlocked`** has no owner, no epoch and no lease: write 1 reads and writes nothing, write 2
   writes the slices this server changed and keeps every other slice as the key holds it, so the
-  last write wins per slice, among the servers that changed it. `exitsOpen` is always false, so
+  last write wins per slice, among the servers that changed it. `canMoveValue` is always false, so
   any operation that lowers a total is refused; `declareSlice` refuses a slice with `totals` or
   `uniques` in an `unlocked` kind, the modules of receipts, inbox and transactions refuse to
   attach to it, and it never takes nor writes a record of the `session` mode. It suits settings
@@ -2388,7 +2388,7 @@ one renewal period later. A session keeps in `changed` each slice it changed (`c
 migration only with the slice it shaped, keeps the slices it does not declare (S1), writes nothing
 for a late copy of a save of this session that is already there (E2), and never writes over an
 erased record or a value that is not a record. A save never ends an unlocked session: another
-server's write is the rule, not a loss. `exitsOpen` answers false. `slice` refuses `totals` and
+server's write is the rule, not a loss. `canMoveValue` answers false. `slice` refuses `totals` and
 `uniques`, and `host.register` refuses a plug-in that declares `movesValue` (receipts, inbox,
 drops; transactions when they land). Spec: `modeTransforms.spec` (two servers at once, a crash
 loses only what was not saved, a quick hop keeps the changes of both servers on a first visit and
@@ -2555,7 +2555,7 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
   `ReceiptTypes` and `InboxTypes` were already gone when version 7 was built). A spec
   (`PlayerDataTypes.spec`) fails if another file of `src/` defines a result shape.
 - **`Reason`** is a union of string literals in `ResultTypes.luau`: the core's reasons on a call
-  (`NotLoaded`, `Releasing`, `Closing`, `Refused`, `Frozen`, `Busy`, `Closed`, `Limited`,
+  (`NotLoaded`, `Releasing`, `Closing`, `Refused`, `NotConfirmed`, `Busy`, `Closed`, `Limited`,
   `Invalid`, `TooLarge`, `Duplicate`, `SeveralRecords`, `Raised`, `Yielded`,
   `UnknownOperation`, `PluginFailed`, `NotReserved`), on a load (`Cancelled`, `Timeout`, `Corrupt`,
   `NewerData`, `MigrationFailed`, `Erased`, `Unresolved`, `OtherMode`, `Held`), on a teleport
@@ -2563,7 +2563,7 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
   the ones `teleportAsync` answers) and the modules' (inbox: `SameRecord`, `NoTarget`,
   `OutboxFull`, `SessionEnded`; drops: `AlreadyDropped`, `NotOnGround`; transactions: `Aborted`).
   The list with what each means is in `docs/reference/api.md`. `Moved.reason`, `Tried.reason`, the
-  plug-ins' `allow`, `exitBlocked` and `changeBlocked`, and every internal refusal are typed
+  plug-ins' `allow`, `moveBlocked` and `changeBlocked`, and every internal refusal are typed
   with it, so a reason cannot be added anywhere without being added here. One union, so a game
   matching on `result.reason` ends with `exhaustiveMatch(result.reason)` and both solvers report a
   missing branch. The old solver narrows the tag and not the table, so the match is on
@@ -2588,7 +2588,7 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
   code goes through them, and what is not game code (a sink, a cleanup, a module's own call)
   through `safeCall` and `safeRun`. These four are the only functions of `src/` that catch an
   error for its stack; `askHook` is the one place a hook that answers a reason is asked (the
-  game's `allow`, a plug-in's `allow`, `exitBlocked` and `changeBlocked`).
+  game's `allow`, a plug-in's `allow`, `moveBlocked` and `changeBlocked`).
 
 ## 22. The stored form
 
@@ -2626,7 +2626,7 @@ library names no Roblox API, so the game passes the call), and `cancelled` says 
 left this server meanwhile. It yields and returns a `Result` whose reason, a `TeleportRefusal`,
 says which step stopped:
 
-1. Close the exits and make the profile read-only (`update` and `apply` answer `Releasing`, the
+1. Stop value moving and make the profile read-only (`update` and `apply` answer `Releasing`, the
    reason of a session that releases). The session is `Teleporting`.
 2. Save and release in one write (6.2), as P4 does on a request, tried **once**: the lane carries
    it as its own kind, `teleport`, behind a save in flight and merged with a queued one.
@@ -2634,7 +2634,7 @@ says which step stopped:
    the load does not wait. The answer is `SendFailed`, or `ReloadFailed` when that load failed;
    the player then has no session here, which `sessionLost` announces.
 4. On `Failed`, cancel (`SaveFailed`): the write cannot have landed, the session is `Held` again
-   at once and reopens its exits after its next `Saved`, as after any failed save.
+   at once and lets value move again after its next `Saved`, as after any failed save.
 5. On `Unknown`, cancel (`SaveUnknown`), and settle in the background (`resolveTeleport`): the
    session is `Resolving` and sends ordinary saves at the pace of the retries of a failed save.
    One that commits proves the release had not landed, and the revision check keeps it from
@@ -2812,7 +2812,7 @@ plug-in: it reads no zone and moves no value.
   player, then a switch (X1) that moves the truth a share of players at a time.
 - **Structured logging** (X7, as built). The report port has an optional `log(event)`: a
   `LogEvent` with a `level` (`debug`, `info`, `warn`, `error`), a `step` (`acquire`, `takeover`,
-  `releaseRequest`, `renew`, `save`, `release`, `freeze`, `transfer`, `transaction`), the fields
+  `releaseRequest`, `renew`, `save`, `release`, `canMoveValue`, `transfer`, `transaction`), the fields
   of the session (`record`, `user`, `session`, `epoch`) and of the step (`outcome`, `operation`,
   `counterpart`, `durations`), and the one-line `message` `formatLog` builds from them. `logStep`
   emits the `debug` event of a step while `context.debug` is on: the option `debug` at creation,
@@ -2821,11 +2821,11 @@ plug-in: it reads no zone and moves no value.
   allocated while it is off. The load logs `acquire` (or `takeover` when it took a holder that
   stopped, `releaseRequest` when it asked), every write 2 logs `renew` (the kind
   of save the timer asks the lane for), `save` or `release` with the duration of the call, a save
-  that finds a request logs `releaseRequest`, and `announceExits` logs `freeze` when the exits
-  close or open. Modules log through `host.log(step, session, fields)`: the inbox logs a transfer
-  sent, credited or parked, and transactions log the phases of each participant as `transaction`
-  events with the id of the transaction (`Prepared` or `NotPrepared`, `Committed` or `Aborted`,
-  `Applied`, then `ResolvedApplied` or `ResolvedAborted` when a saved write recorded the
+  that finds a request logs `releaseRequest`, and `announceCanMoveValue` logs `canMoveValue` (outcome
+  `Yes` or `No`) when its answer changes. Modules log through `host.log(step, session, fields)`:
+  the inbox logs a transfer sent, credited or parked, and transactions log the phases of each
+  participant as `transaction` events with the id of the transaction (`Prepared` or
+  `NotPrepared`, `Committed` or `Aborted`, `Applied`, then `ResolvedApplied` or `ResolvedAborted` when a saved write recorded the
   outcome). The Roblox sink prints one line per event
   (`warn` for the two upper levels), which `LogService.MessageOut` sees; the memory world keeps
   the events in `world.logs`; a game puts its own function in `services.report.log`. `logStep`

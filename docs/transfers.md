@@ -45,7 +45,7 @@ unmark it; they move no total and no unique item. The debit of `transfer` takes 
 | The debit is durable before the credit (T1) | `send` runs the debit, takes the next sequence number of the pair and adds the outbox entry in one change of memory, so one write. `deliverRound` takes an entry to its target only once a saved write of the source carried it, or the load found it in the key. |
 | Delivered exactly once (T3, E2) | `decideDeposit` refuses an entry at or below `applied[source]` and one already in the inbox. `applyDelivery` credits and sets `applied[source]` in one change of memory; `mergeInbox` drops the entry from the inbox in the write that carries both. |
 | Strictly in sequence (T3, E2) | `deliverRound` handles the lowest entry of each pair and no other; the next one waits for a confirmed delivery. `sweepOutbox` does the same and stops a pair at the first deposit that is not confirmed. |
-| A credit that cannot be applied blocks nothing and loses nothing (T3) | `applyDelivery` parks it in `meta.parked` with `applied` advanced. A credit refused for a reason that passes (frozen record, slice held by a transaction, release under way) is not parked: it waits, and its pair with it. |
+| A credit that cannot be applied blocks nothing and loses nothing (T3) | `applyDelivery` parks it in `meta.parked` with `applied` advanced. A credit refused for a reason that passes (value that cannot move, slice held by a transaction, release under way) is not parked: it waits, and its pair with it. |
 | Quotas (T3) | `decideDeposit`: entries in an inbox, entries of one sender among them. `send`: entries in an outbox. |
 | A burst of transfers does not cost a write each (E6) | `requestSave`: one save request per source at a time, asked again only while an entry is not in the key yet. Six gifts sent in one frame are one write of the source, two at most. |
 | A cached value never decides alone (P7) | `deposit` believes a cancel of its transform only when the same pure function decides the same on a fresh read. |
@@ -79,7 +79,7 @@ of it:
 | `register(plugin)` | The plug-in: `merge` for the five zones, `afterSave`, `resolveOnLoad`. `merge` and `afterSave` receive the **snapshot of the save** (`SaveContext.memory`, the zones as they were when the call left), because the inbox is filtered against the `applied` of the snapshot and never against live memory, which may have moved since. |
 | `zone`, `setZone` | The zones of a session in memory: they start as the record held them at the load, are replaced as a whole and never changed in place, so the snapshot of a save is free. |
 | `apply(session, operation, args, counterpart, origin)` | A named operation applied to the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, and a reason when refused. The counterpart goes to the audit; `origin` is `debit` for the send and `credit` for the delivery, which no `allow` hook is asked about. |
-| `sessionOf`, `isHeld`, `exitsOpen`, `ended` | The session this server holds on a record, whether it is still held, the lease check, and a signal when a session ends. |
+| `sessionOf`, `isHeld`, `canMoveValue`, `ended` | The session this server holds on a record, whether it is still held, the lease check, and a signal when a session ends. |
 | `recordOf`, `locate` | The name of a record, `"<kind>/<key>"`, and where it is stored. |
 | `save(session)` | `saveAsync` by handle: the outcome of a save whose snapshot is taken after the call. |
 | `allow(session, channel)` | The switch of the channel (X1), answered by the switches module when the game loads it. The sender's rate limit (E6) will answer through the same call. |
@@ -96,7 +96,7 @@ Proposals for [`design.md`](design.md); none changes a guarantee of the requirem
    session.
 3. **Local delivery only when the target is one entry behind.**
 4. **A credit refused for now is not parked.** Design 11.3 parks whatever "refuses"; a refusal
-   that passes (`Frozen`, `Busy`, `Releasing`, `Closing`, `Closed`, `Limited`, `NotLoaded`) would
+   that passes (`NotConfirmed`, `Busy`, `Releasing`, `Closing`, `Closed`, `Limited`, `NotLoaded`) would
    park a gift because a trade held the slice for a second.
 5. **`meta.ground`**, the owner zone of the dropped items: item id to the kind and the arguments
    that give it back. The mark in the slice keeps the item among the `uniques`; the zone lets any
@@ -180,7 +180,7 @@ nothing on its way at rest in any run.
 | `parkedCredit` | 240 | 240 | 80 | 80 credits parked |
 | `dropThenDropperCrashes` | 44 | 30 | 0 | 80 loads that waited for the dead server's lock |
 | `dropReturns` | 40 | 40 | 0 | 40 pick-ups refused, the dropper gone |
-| `transferSoup` | 9,561 | 9,357 | 0 | 1,080 deposits failed, 116 refused by a quota, 3,449 saves of unknown outcome, 55 sessions lost to another server, 316 sends refused as frozen |
+| `transferSoup` | 9,561 | 9,357 | 0 | 1,080 deposits failed, 116 refused by a quota, 3,449 saves of unknown outcome, 55 sessions lost to another server, 316 sends refused as not confirmed |
 
 "Reported done" is below "transfers" where a story kills or releases the source before the
 confirmation: such a transfer settles as unresolved, or never settles on a server that died, and is
@@ -190,7 +190,7 @@ delivered by the next owner of the source.
 27 hand-made mutants of the two modules, each one changed line, run against the specs and an
 8-seed sweep. 23 were caught at once, and the 4 that survived each showed a missing test, which
 exists now (a pair that stays in order behind a credit refused for now, a message refused while
-value is frozen, an outbox delivered by the load, a pick-up that races the release of the
+value cannot move, an outbox delivered by the load, a pick-up that races the release of the
 dropper). The list was made by hand and was not kept as files, so it has not been run again on
 the core.
 

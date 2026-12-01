@@ -295,7 +295,7 @@ The other signals (`loaded`, `saved`, `saveResolved`, `sessionLost`, `released`,
 
 - `receipts.handle(productId, operation, argsOf)` binds a product to the operation that grants it.
 - `receipts.handleWith(productId, grant)` takes a function of your own, for a purchase that is not one operation on the buyer. It must put the purchase in memory at once: a grant that yields is stopped where it stands, one that raises is caught, and both answer `NotProcessedYet` with nothing recorded.
-- The shop is closed while value is frozen, during a shutdown, and for a buyer who has no session here.
+- The shop is closed while value cannot move, during a shutdown, and for a buyer who has no session here.
 
 ## 8. Gifts
 
@@ -368,7 +368,7 @@ A player brings 20 writes a minute to the budget of the experience. A normal han
 |---|---|---|
 | `NotLoaded` | No session for this player on this server. | Wait for the load; show nothing. |
 | `Refused` | The operation or the edit returned `nil`; `detail` is its result. | Tell the player (not enough coins). |
-| `Frozen` | Value may not leave the record now: a save is unconfirmed or a handover is under way. | Try again in a moment; grey out the shop with `canMoveValue`. |
+| `NotConfirmed` | Value may not move now: this server's ownership is not confirmed (a save is unconfirmed or a handover is under way). | Try again in a moment; grey out the shop with `canMoveValue`. |
 | `Closed`, `Limited` | A switch, a plug-in or an `allow` hook refuses. | Tell the player the feature is closed. |
 | `Busy` | A trade reserves the slice. | Try again once it is decided. |
 | `Invalid`, `TooLarge` | The new value is not one the slice accepts. | A bug of the game: fix the operation. |
@@ -400,7 +400,7 @@ Set up Roblox's native alerts first ([documentation](https://create.roblox.com/d
 
 ## Next
 
-- [Named operations](concepts/operations.md) and [Freeze of value](concepts/freeze.md).
+- [Named operations](concepts/operations.md) and [When value can move](concepts/moving-value.md).
 - [Sessions and the lease](concepts/sessions.md): what happens when a player changes server.
 - [Modules](concepts/modules.md): receipts, gifts, trades, audit, switches, player text.
 - [API reference](reference/api.md) and [Guarantees](guarantees.md).
