@@ -266,6 +266,28 @@ return function(spec: SpecTypes.Spec)
         expect.equal(empty.renewals.verdict, "fail")
     end)
 
+    spec.test("a record that stops saving, or never saves, fails the budget hold", function(expect)
+        expect.equal(judged(function() end).budgetHold.verdict, "pass", "the good run")
+        -- The saves of one record of D are taken out of the scenario: after its first, or all.
+        local function silenced(keepFirst: boolean): CoreRunTypes.ScenarioReport
+            local record: unknown, kept = nil, false
+            return judged(function(event)
+                if is(event, "budgetHold", "D", "signal.saved") then
+                    record = if record == nil then event.fields.id else record
+                    if event.fields.id == record then
+                        if keepFirst and not kept then
+                            kept = true
+                        else
+                            event.scenario = "elsewhere"
+                        end
+                    end
+                end
+            end).budgetHold
+        end
+        expect.equal(silenced(true).verdict, "fail", "a record that stops saving")
+        expect.equal(silenced(false).verdict, "fail", "a record never saved")
+    end)
+
     spec.test("a part that threw fails its scenario, and a part cut short leaves it undecided", function(expect)
         local threw = judged(function(event)
             if is(event, "handoff", "B", "end") then
