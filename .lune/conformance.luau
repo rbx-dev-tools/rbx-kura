@@ -153,9 +153,11 @@ local function writeFromOutside()
             break
         end
         for _, key in { RealFormat.OUTSIDE_CACHE_KEY, RealFormat.OUTSIDE_CONTENDED_KEY } do
-            local ok = writeOutside(transport, credentials, probes, key, round)
+            -- A write that raised failed: were it to end this thread, `writing` would stay true
+            -- and the run would wait for it for ever, its stores never deleted.
+            local called, ok = pcall(writeOutside, transport, credentials, probes, key, round)
             outside.sent += 1
-            outside.failed += if ok then 0 else 1
+            outside.failed += if called and ok then 0 else 1
         end
         task.wait(CloudFormat.OUTSIDE_ROUND_SECONDS)
     end

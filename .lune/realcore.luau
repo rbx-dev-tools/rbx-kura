@@ -36,6 +36,7 @@ local serde = require("@lune/serde")
 local simulateCoreTasks = require("../bench/cloud/simulateCoreTasks")
 local stdio = require("@lune/stdio")
 local task = require("@lune/task")
+local traceProblem = require("../src/libraries/traceProblem")
 
 local env: { [string]: string? } = {}
 for _, name in { CloudFormat.ENV_KEY, CloudFormat.ENV_UNIVERSE, CloudFormat.ENV_PLACE } do
@@ -172,16 +173,26 @@ local ok, problem = pcall(function()
     local ended = 0
     for _, role in CoreRunFormat.ROLES do
         task.spawn(function()
-            local announced = false
-            local script = coreTaskScript(source, { runId = runId, role = role })
-            local run = runTask(transport, credentials, version, script, function(state: string)
-                if state == "PROCESSING" and not announced then
-                    announced = true
-                    say(`task {role} is running`)
-                end
+            -- Counted as ended whatever happens: a role that raised would otherwise leave the
+            -- loop below waiting for ever, and the stores of the run never deleted.
+            local problem: string? = nil
+            local played = xpcall(function()
+                local announced = false
+                local script = coreTaskScript(source, { runId = runId, role = role })
+                local run = runTask(transport, credentials, version, script, function(state: string)
+                    if state == "PROCESSING" and not announced then
+                        announced = true
+                        say(`task {role} is running`)
+                    end
+                end)
+                table.insert(tasks, { role = role, state = run.state, error = run.error, seconds = run.seconds })
+                table.move(run.lines, 1, #run.lines, #lines + 1, lines)
+            end, function(raised: unknown)
+                problem = traceProblem(raised)
             end)
-            table.insert(tasks, { role = role, state = run.state, error = run.error, seconds = run.seconds })
-            table.move(run.lines, 1, #run.lines, #lines + 1, lines)
+            if not played then
+                table.insert(tasks, { role = role, state = "RAISED", error = problem, seconds = 0 })
+            end
             ended += 1
         end)
     end
