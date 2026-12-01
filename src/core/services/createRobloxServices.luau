@@ -20,6 +20,7 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
     local game, task = engine.game, engine.task
     local dataStoreService = game:GetService("DataStoreService")
     local playersService = game:GetService("Players")
+    local teleportService = game:GetService("TeleportService")
     local httpService = game:GetService("HttpService")
     local warn: (message: string) -> () = engine.warn or print
     local count = if options then options.count else nil
@@ -87,6 +88,14 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
                 player:Kick(message)
             end
         end,
+        teleportFailed = function(failed: (userId: number) -> ()): () -> ()
+            local connection = teleportService.TeleportInitFailed:Connect(function(player: any)
+                failed(player.UserId)
+            end)
+            return function()
+                connection:Disconnect()
+            end
+        end,
     }
 
     return {
@@ -134,6 +143,12 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
             isStudio = game:GetService("RunService"):IsStudio(),
             bindToClose = function(callback: () -> ())
                 game:BindToClose(callback)
+            end,
+            restartScheduled = function(announced: (restartAt: number) -> ())
+                -- The event gives a DateTime: the earliest time of the restart.
+                game.ServerRestartScheduled:Connect(function(restartTime: any)
+                    announced(restartTime.UnixTimestamp)
+                end)
             end,
         },
         random = {
