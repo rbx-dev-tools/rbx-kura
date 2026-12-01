@@ -10,6 +10,7 @@
 -- suite on real servers (docs/bench.md, "The core on real servers"): three real servers with
 -- real job ids, every call of the core going through these ports.
 local ServiceTypes = require("./ServiceTypes")
+local cancelThread = require("../../libraries/cancelThread")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 
 type Engine = ServiceTypes.RobloxEngine
@@ -110,14 +111,10 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
                 task.spawn(fn)
             end,
             delay = function(seconds: number, fn: () -> ()): () -> ()
-                local cancelled = false
-                task.delay(seconds, function()
-                    if not cancelled then
-                        fn()
-                    end
-                end)
+                -- The thread of the timer is cancelled with it, not left waiting until it expires.
+                local thread: thread = task.delay(seconds, fn)
                 return function()
-                    cancelled = true
+                    cancelThread(task.cancel, thread)
                 end
             end,
             wait = function(seconds: number): number

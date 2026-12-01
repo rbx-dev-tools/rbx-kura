@@ -33,6 +33,7 @@ end
 -- A fake of what the port reads: `any` on purpose, as the engine is for this repository.
 local function createEngine(jobId: string, isStudio: boolean)
     local calls: { string } = {}
+    local timers: { thread } = {}
     local kicked: { string } = {}
     local closers: { () -> () } = {}
     local added, removing = createEvent(), createEvent()
@@ -110,8 +111,15 @@ local function createEngine(jobId: string, isStudio: boolean)
                 run(...)
             end
         end,
-        delay = function(_: number, fn: () -> ())
-            fn()
+        -- A parked thread the spec runs with `expire`, as the engine would after the delay.
+        delay = function(_: number, fn: () -> ()): thread
+            local thread = coroutine.create(fn)
+            table.insert(timers, thread)
+            return thread
+        end,
+        cancel = function(thread: thread)
+            table.insert(calls, "task.cancel")
+            coroutine.close(thread)
         end,
         wait = function(seconds: number): number
             return seconds
@@ -137,6 +145,7 @@ local function createEngine(jobId: string, isStudio: boolean)
     return {
         engine = engine,
         calls = calls,
+        timers = timers,
         kicked = kicked,
         closers = closers,
         present = present,
@@ -197,6 +206,29 @@ return function(spec: SpecTypes.Spec)
         expect.equal(arrived, true)
         expect.equal(coroutine.status(waiter), "dead")
         expect.truthy(table.find(fake.calls, "task.spawn thread") ~= nil, "through task.spawn")
+    end)
+
+    spec.test("a cancelled delay cancels its thread, and a timer that ran is left alone", function(expect)
+        local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
+        local services = createRobloxServices(fake.engine)
+        local ran = 0
+        local cancelEarly = services.tasks.delay(30, function()
+            ran += 1
+        end)
+        cancelEarly()
+        expect.equal(coroutine.status(fake.timers[1]), "dead", "the thread is freed at once")
+        expect.equal(fake.calls, { "task.cancel" })
+        cancelEarly()
+        expect.equal(#fake.calls, 1, "a dead thread is not cancelled again")
+
+        local cancelLate: () -> () = function() end
+        cancelLate = services.tasks.delay(30, function()
+            ran += 1
+            cancelLate()
+        end)
+        coroutine.resume(fake.timers[2])
+        expect.equal(ran, 1, "only the timer that expired ran")
+        expect.equal(#fake.calls, 1, "a running thread is not cancelled from inside")
     end)
 
     spec.test("a departure ends the visit of that Player object and no other", function(expect)
