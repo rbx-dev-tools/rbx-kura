@@ -175,7 +175,7 @@ local ok, problem = pcall(function()
         task.spawn(function()
             -- Counted as ended whatever happens: a role that raised would otherwise leave the
             -- loop below waiting for ever, and the stores of the run never deleted.
-            local problem: string? = nil
+            local roleProblem: string? = nil
             local played = xpcall(function()
                 local announced = false
                 local script = coreTaskScript(source, { runId = runId, role = role })
@@ -188,10 +188,10 @@ local ok, problem = pcall(function()
                 table.insert(tasks, { role = role, state = run.state, error = run.error, seconds = run.seconds })
                 table.move(run.lines, 1, #run.lines, #lines + 1, lines)
             end, function(raised: unknown)
-                problem = traceProblem(raised)
+                roleProblem = traceProblem(raised)
             end)
             if not played then
-                table.insert(tasks, { role = role, state = "RAISED", error = problem, seconds = 0 })
+                table.insert(tasks, { role = role, state = "RAISED", error = roleProblem, seconds = 0 })
             end
             ended += 1
         end)
