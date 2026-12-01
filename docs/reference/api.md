@@ -9,9 +9,11 @@
 |---|---|
 | `createPlayerData(services, config)` | Builds an instance: the registry of slices and operations, the sessions of this server, the plug-ins. A game makes one. |
 | `createRobloxServices(engine, options?)` | The services over the real engine. The game passes `{ game, task, Instance, warn }`; the library names no Roblox global, so the same code runs in Lune. |
-| `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. |
+| `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. Checks the manifest of store names first (N5), and yields while it does. |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
 | `perItem(items, count)` | A total summed over the items of a list, for a slice's `totals`: each frozen item keeps what it adds, so an operation counts only the items it made. |
+| `testing.createMemoryWorld(json?)` | In the same entry: the simulated experience of the library's own specs, with failures on demand (`failNext`), for a game's specs ([getting started](../getting-started.md#test-your-operations)). |
+| `modules.<name>` | Each module is an entry of its own, which the main entry does not load: `require(PlayerData.modules.receipts)` ([modules](../concepts/modules.md#turning-a-module-on)). |
 | `testing.checkDeclarations(declare)` | In the entry `testing` (`require(PlayerData.testing)` in a game, `src/testing` in Lune), which the main entry does not load: for a Lune spec of the game, runs its declarations on a test instance and raises on a collision, naming both declarations. |
 
 Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>`, `Result<R>`, `SaveOutcome`, `Session` and the definitions.
@@ -23,6 +25,9 @@ Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R>
 | `game` | A short prefix chosen by the game, used in store names. |
 | `dataVersion` | The version of the data. Before release, changing it starts every player from empty data (a reset, stated). |
 | `environment` | `"production"`, `"staging"`, `"test"` or `"studio"`; decided from the context when absent. Studio never touches production. |
+| `place`, `testRun` | Data kept per place, and the stores of one integration run: each adds a part to the store names. |
+| `testers` | Players isolated by configuration (N4), by user id: `{ [1234567890] = { tester = "fresh" } }` gives that player another profile under the same id, `{ dataVersion = 2 }` a fresh data version, both together both. No code change. |
+| `acknowledgedReset` | States a reset in production (N5): the data version whose new store names the manifest may list while it lists others. Without it, `bindPlayers` fails the start when the names changed. |
 | `mode` | `"session"` (the default: an owner, a lease, value protected) or `"unlocked"`, for data with no value such as settings: no owner and no lease; a save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. Value never leaves (`exitsOpen` is false); a slice with `totals` or `uniques`, the modules that move value and a record of the session mode (`OtherMode`) are refused. |
 | `freezeValues` | Deep-freeze every value handed out. On by default; always on in Studio and tests. A slice may turn it off for itself, in production only. |
 | `writes` | What `run` and `edit` get: `"copy"` (the default), a private deep copy they may change in place and return, whose untouched tables keep their identity; or `"clone"`, the frozen value, cloned along the path that changes. A slice or an operation may set its own. In Studio a copy-mode write over about 1 ms warns once per slice. |
@@ -61,6 +66,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**.
 | `changed(slice, listener)` | no | Every change of a slice, with the new and old value and the operation's name. |
 | `beforeSave(slice, collect)` | no | Lets a feature hand over a value when a save takes its snapshot. |
 | `nameOf(id)` | no | The store and key of a record. |
+| `checkManifestAsync()` | yes | Lists the store names of the instance in the manifest of the game (`<game>.manifest`) and answers `{ outcome, changed }`: `"Known"`, `"Added"`, `"Refused"` (production, names changed, no `acknowledgedReset`) or `"Unchecked"` (the store could not be reached). `bindPlayers` calls it first and fails on `"Refused"`. |
 | `allow(hook)` | no | Asks `hook` before every operation and plain update of the game, and before the debits and restores of the modules (`request.origin`); a reason it returns refuses the call. Never asked about a credit or a purchase grant, which the core applies whatever the hooks say. Returns the function that removes it ([Writing a small module](../concepts/writing-a-module.md)). |
 | `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
 

@@ -175,6 +175,12 @@ export type Config = {
     environment: NamingTypes.Environment?,
     place: number?,
     testRun: string?,
+    -- Players isolated by configuration (N4), by user id: another profile under the same id
+    -- (`tester`), a fresh data version, or both. `{ [1234567890] = { tester = "fresh" } }`.
+    testers: { [number]: NamingTypes.Override }?,
+    -- States a reset of the data in production (N5): the data version whose new store names the
+    -- manifest may list while it already lists others. Without it, the start fails there.
+    acknowledgedReset: number?,
     -- The options below are declared with their scopes and defaults in `ControlFormat` (C1, C2);
     -- an unknown name is refused. "Forced": always on in Studio and under the test world (C4).
     -- The rules of the records of this instance (C3): "session" by default, or "unlocked" for data
@@ -274,6 +280,9 @@ export type PlayerData = {
     signals: PlayerDataSignals,
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,
+    -- Lists the store names of this instance in the manifest of the game, and says whether they
+    -- changed (N5). Yields. `bindPlayers` calls it first and fails the start on `Refused`.
+    checkManifestAsync: () -> NamingTypes.ManifestSeen,
     -- What a module is built on (design 11.1). A game that loads no module never reads it.
     host: Host,
 }

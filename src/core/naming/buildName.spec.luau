@@ -9,6 +9,10 @@ local parseName = require("./parseName")
 local parseSessionId = require("./parseSessionId")
 local resolveContext = require("./resolveContext")
 
+local function contextIn(environment: NamingTypes.Environment): NamingTypes.Context
+    return { game = "mygame", environment = environment, dataVersion = 7 }
+end
+
 type Case = { context: NamingTypes.Context, kind: string, subject: NamingTypes.Subject?, store: string, key: string }
 
 local CASES: { Case } = {
@@ -36,9 +40,10 @@ local CASES: { Case } = {
     },
     {
         context = { game = "mygame", environment = "studio", dataVersion = 3 },
-        kind = "manifest",
+        -- A store of the environment that names no subject: the switches (X1).
+        kind = "switches",
         subject = nil,
-        store = "mygame.manifest.studio.v3",
+        store = "mygame.switches.studio.v3",
         key = "",
     },
 }
@@ -53,6 +58,14 @@ return function(spec: SpecTypes.Spec)
             expect.equal(kind, case.kind)
             expect.equal(subject, case.subject)
         end
+    end)
+
+    spec.test("the manifest is one store per game, whatever the environment and the version", function(expect)
+        local fixed = { store = "mygame.manifest", key = "manifest" }
+        expect.equal(buildName(contextIn("production"), "manifest", nil, false), fixed)
+        expect.equal(buildName(contextIn("staging"), "manifest", nil, false), fixed)
+        expect.equal(buildName(contextIn("test"), "manifest", nil, false), fixed)
+        expect.equal(buildName(contextIn("studio"), "manifest", nil, false), fixed)
     end)
 
     spec.test("an id is a player when a number and a world record when a string", function(expect)

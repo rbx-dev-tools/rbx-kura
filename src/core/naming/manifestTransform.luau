@@ -7,13 +7,6 @@ local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 local asTable = require("../../libraries/asTable")
 
-export type Input = {
-    environment: NamingTypes.Environment,
-    stores: { string },
-    -- The configuration states the reset (`acknowledgedReset` equals the data version).
-    acknowledged: boolean,
-}
-
 local function readManifest(value: unknown): NamingTypes.Manifest
     local manifest: NamingTypes.Manifest = { format = NamingFormat.MANIFEST_FORMAT, names = {} }
     local fields = asTable(value)
@@ -33,7 +26,10 @@ local function readManifest(value: unknown): NamingTypes.Manifest
     return manifest
 end
 
-local function manifestTransform(input: Input, value: unknown): (NamingTypes.Manifest?, NamingTypes.ManifestSeen)
+local function manifestTransform(
+    input: NamingTypes.ManifestInput,
+    value: unknown
+): (NamingTypes.Manifest?, NamingTypes.ManifestSeen)
     local manifest = readManifest(value)
     local known = manifest.names[input.environment] or {}
     local missing: { string } = {}

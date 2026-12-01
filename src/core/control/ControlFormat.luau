@@ -60,7 +60,15 @@ table.freeze(OPTIONS)
 -- The fields of a declaration that are not options: what it declares. A name that is neither a
 -- field of its scope nor an option of that scope is refused (C2).
 local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
-    instance = { game = true, dataVersion = true, environment = true, place = true, testRun = true },
+    instance = {
+        game = true,
+        dataVersion = true,
+        environment = true,
+        place = true,
+        testRun = true,
+        testers = true,
+        acknowledgedReset = true,
+    },
     slice = {
         key = true,
         default = true,

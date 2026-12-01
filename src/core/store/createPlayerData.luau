@@ -17,6 +17,7 @@ local StoreTypes = require("./StoreTypes")
 local addToList = require("../../libraries/addToList")
 local applyAll = require("./applyAll")
 local callerSite = require("../../libraries/callerSite")
+local checkManifest = require("../naming/checkManifest")
 local checkNames = require("../control/checkNames")
 local closeSessions = require("../session/closeSessions")
 local createHost = require("./createHost")
@@ -58,6 +59,7 @@ local function createPlayerData(
             environment = config.environment,
             place = config.place,
             testRun = config.testRun,
+            testers = config.testers,
         }, isStudio),
         slices = {
             slices = {},
@@ -300,6 +302,9 @@ local function createPlayerData(
         signals = context.signals,
         nameOf = function(id: Id)
             return nameRecord(context.naming, id, isStudio)
+        end,
+        checkManifestAsync = function()
+            return checkManifest(services, context.naming, isStudio, config.acknowledgedReset)
         end,
         host = createHost(context),
     }

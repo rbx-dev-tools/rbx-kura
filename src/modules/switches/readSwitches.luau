@@ -4,8 +4,8 @@
 --   a table           the defaults, then every entry of the value that is a name and a boolean
 --   anything else     nil: the value cannot be read, which closes every switch
 --
--- Entries that are not a boolean are left out without a complaint: the same value carries the
--- tester overrides of N4, which are not switches.
+-- Entries that are not a boolean are left out without a complaint: a tool may keep notes of its
+-- own beside the switches.
 local asTable = require("../../libraries/asTable")
 
 local function readSwitches(stored: unknown, defaults: { [string]: boolean }): { [string]: boolean }?
