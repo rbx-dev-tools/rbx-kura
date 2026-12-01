@@ -75,7 +75,7 @@ lune run immutability -- cloud                  the same study on real servers (
 
 | Tier | Command | When | Takes |
 |---|---|---|---|
-| Quick | `sweep --quick`, on `profilestore` and on `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
+| Quick | `sweep --quick --expected`, on `playerdata`, `playerdata-unlocked`, `profilestore` and `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
 | Full | `sweep`, on every adapter, and once with `--cache off` | Before a merge, and after any change to the model, the game or the checks | 1 to 1.5 min per adapter with 8 workers, 6 min for all of them |
 | Fingerprint | `fingerprint` before and after, on every adapter | After a change meant only to make the bench faster: every line must stay the same | 7.5 min for every adapter, 8 processes at once |
 
@@ -110,12 +110,29 @@ every push to any branch and on every pull request, with no secret, in four jobs
 | `specs` | `lune run spec` | any exit code but 0: a failed spec (1), a spec file that did not finish (3) |
 | `analysis` | `lune setup`, `lune run analyze -- old`, `-- new`, `stylua --check`, `selene` | any diagnostic; every step runs even when an earlier one failed |
 | `commits` | `lune run commits -- <base> <head>`: the commits of the pull request, or those the push added (from origin/main for the push that creates a branch) | a message `committed` refuses |
-| `bench` | the quick sweep on `playerdata`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a run that crashed or hung, or an error of the bench itself (exit 3), or a refused command (2) |
+| `bench` | the quick sweep with `--expected` on `playerdata`, `playerdata-unlocked`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a breach outside the list of expected breaches (exit 1), a run that crashed or hung, or an error of the bench itself (3), or a refused command (2) |
 
-A breach (exit 1) does not fail the `bench` job: every adapter breaches some guarantee by design
-(the baselines, and the core on the trades and dropped items the test game moves by hand), and the
-reports say which. The job runs only where `.lune/bench.luau` has the quick tier; elsewhere it
+A breach fails the `bench` job unless the list of expected breaches holds it
+(`bench/sweep/ExpectedBreachFormat.luau`, section "Expected breaches" below). Only the baselines
+have entries there: they breach some guarantees by design, and the reports say which. The core has
+none, in any mode, since the test game moves no value by hand on it: a duplication or a lost item
+in the core turns CI red. The job runs only where `.lune/bench.luau` has the quick tier; elsewhere it
 says so and passes. A newer push to a branch cancels the run of the older one, except on main.
+
+**Expected breaches.** `bench/sweep/ExpectedBreachFormat.luau` lists, by adapter, scenario and
+requirement id, the breaches the baselines make by design: 183 entries over `profilestore`,
+`profilestore-60`, `naive`, `naive-transact` and `naive-modules`, taken from their 40-seed full
+sweeps (2026-12-01, `--jobs 4`: 141, 163, 83, 212 and 252 s). `sweep --expected` reports a breach
+the list holds for its adapter and lets it through; any other breach is listed with its seeds
+under "breaches outside" in the report, and the sweep exits with 1 (`unexpectedBreaches`). The
+core has no entry, in any mode. An entry only lets a breach through, it never asks for one, so a
+baseline that stops breaching keeps its entries until the list is taken again from new full
+sweeps; a new scenario or a new check that makes a baseline breach something else fails the sweep
+until it is listed. The quick tier with `--expected` (same day): `profilestore`, `naive-modules`
+and `playerdata-unlocked` exit 0; `playerdata` exits 1 on T6 (`changeOfServer` 2, `clockSkew` 3,
+`shutdownFiftyPlayers` 2 5, `ordinaryActionSpam` 3, `transactionInterleaved` 3,
+`failingMigration` 3 5), the records left prepared at rest that the section on the core
+describes.
 
 `.luaurc` sets strict mode for the whole repository and maps `@lune` to the definitions
 `lune setup` installs in the home directory. The bench passes the strict analysis of luau-lsp
@@ -336,9 +353,18 @@ Adapters today:
   `world.read` report what waits in the outbox, the inbox and the parked entries of a record. Its
   `teleport` is `teleportAsync` (capability `teleport`): the test game hands it the call to the
   platform, and a record the library loads again by itself, after a teleport that did not
-  happen, reaches the game through the hooks `onReloading` and `onReloaded`. It
-  has no transaction, no audit, no tool and no limit yet: a trade is still four changes made by
-  hand, and the scenarios that need one of those are not applicable to it.
+  happen, reaches the game through the hooks `onReloading` and `onReloaded`. Its `transact` is
+  `transactions.transact` of `src/modules/transactions` (capability `transactions`,
+  `createCoreTransact`): the four steps of a trade are one transaction on the records of the
+  server, with its decision keys in a store of their own (`createCoreDecisions`), and the game
+  hears `done`, `abandoned` or `unresolved` once the `Pending` settles. Its `drops` are those of
+  `src/modules/drops` (capability `drops`, `createCoreDrops`), on the same inbox as the
+  transfers: a dropped item moves from `items` to `ground` in its owner's record and stays
+  there, listed in the zone of the module, until a pick-up, a transfer from the dropper to the
+  picker, takes it, or it comes back. The game thus moves no value by hand on this adapter.
+  `readStored` reports the transaction a record is prepared for, so T6 is judged on the core. It
+  has no audit, no tool (so no sweep of orphan transactions) and no limit yet: the scenarios that
+  need one of those are not applicable to it.
 - `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
   refuses. The game plays on whatever `exitsOpen` says, since the data holds no value the mode
@@ -384,6 +410,32 @@ and every case is a trade or a dropped item the test game still moves by hand on
 long as the core has no transaction: the measure of the game's exposure, not of the library's
 writes.
 
+**The core with its transactions and dropped items, 40 seeds** (2026-12-01, `--jobs 4`, 1450 s):
+the trades go through `transactions.transact` and the dropped items through the drops module, so
+the test game moves nothing by hand. 48 scenarios applicable, 8 not (refunds, switches, the
+audit, erasure, naming, and `orphanTransaction`, which needs the sweep). Every T1 and I1 seed of
+the paragraph above is gone, and T1 is breached nowhere. `sameItemTwoTrades` and `tradeSpam`,
+now applicable, have no violation. Two things are left, both reported as breaches:
+
+- **T6 in 26 scenarios**: at rest, a record is still prepared for a transaction (for example
+  `shutdownFiftyPlayers`, 21 seeds of 40; `massDepartures`, 14; `serverCrash` seeds 12 13 17 21
+  25). The module leaves a prepared record to its next owner, at its next load, or to the sweep
+  (T6), and the rest of a run loads nothing again and runs no sweep: the adapter maps no tool
+  yet. In the quick tier this is `changeOfServer` 2, `clockSkew` 3, `shutdownFiftyPlayers` 2 5,
+  `ordinaryActionSpam` 3, `transactionInterleaved` 3, `failingMigration` 3 5.
+- **T2 and I1 in 3 scenarios**, each on a player that also holds a T6: `transactionInterleaved`
+  21 (I1), `shutdownFiftyPlayers` 25 (T2, a credit without its debit), `sliceRenamedDuringRollout`
+  3 (T2) and 17 (T2, I1). Traced on `transactionInterleaved` 21: server A crashes at 76.6 s just
+  after the decision of trade28 (item24, from 1002 to 1001) is written; 1001's record applied it
+  and holds item24, 1002's still holds item24 with the transaction prepared, its steps
+  `giftCredit` and `takeItem` not yet applied, and neither player loads again before rest. The
+  stores at rest show one side of a committed transaction; the other side waits for the next
+  load of its record. Whether the checker should count it as in transit, or the rest should
+  sweep first, is left to a decision: the checks are unchanged.
+
+`playerdata-unlocked` on the same commit (1170 s): no breach of a stated requirement; the
+breaches outside the mode are those of the paragraph on that mode.
+
 **With the development checks of version 7** (2026-12-01, `--jobs 4`, 850 s): the bench runs the
 core in the test world, so the double run, the replay check and yield detection are forced on in
 every scenario (C4), with the default writing mode `copy`. The 40-seed sweep of `playerdata` gives
@@ -418,7 +470,7 @@ scenarios do not go through the code that changed.
 - **earn** coins, and sometimes mint a unique item (ids are never reused);
 - **gift** coins to another player;
 - **trade**: buy the first item of another player of the same server for coins;
-- **drop** an item on the ground of the server (memory only), **pick up** the oldest one;
+- **drop** an item on the ground of the server, **pick up** one lying there;
 - **deposit** an item or coins into a world chest, a key no player owns;
 - **buy** a product, which the platform turns into `ProcessReceipt` calls.
 
@@ -426,14 +478,20 @@ Two more actions are only asked for by scenarios: **mint** an item now, and writ
 text of the size and the bytes the scenario gives.
 
 Every change goes through a named operation (`earn`, `giftDebit`, `giftCredit`, `takeItem`,
-`addItem`, `depositDebit`, `grantPurchase`, `refundPurchase`, `writeNote`, and one per migration),
-and value moves by the best means the library has:
+`addItem`, `dropMark`, `dropRestore`, `takeDropped`, `depositDebit`, `grantPurchase`,
+`refundPurchase`, `writeNote`, and one per migration), and value moves by the best means the
+library has:
 
 | Move | With `transfers` | With `transactions` only | Otherwise |
 |---|---|---|---|
 | gift | `send` to the player, wherever they are | `transact`, same server | two changes in memory, same server |
 | deposit | `send` to the world record | by hand | the profile is debited in memory, then the game writes the chest with `UpdateAsync` |
 | trade | `transact` (when the library has it) | `transact` | four changes in memory |
+| drop, pick-up | with `drops`: the item stays in the dropper's record (`ground`) and the pick-up is a transfer from the dropper to the picker | by hand | the item leaves the profile for the memory of the server, and enters the picker's in memory |
+
+On the core in the session mode (`playerdata`) every row takes the first column: the game moves
+no value by hand there, so a breach of T1 to T4 or I1 on it is a defect of the library, not of
+the game. The baselines keep the moves by hand, which is what the bench measures of them.
 
 The game is written as a careful game on top of a profile library would be: state keyed by user id
 and never by the Player object, one visit per player at a time, `isActive()` checked before value
