@@ -6,6 +6,7 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayerData = require("./createPlayerData")
+local startInstance = require("../../../bench/spec/startInstance")
 
 type Coins = { balance: number }
 
@@ -57,7 +58,8 @@ return function(spec: SpecTypes.Spec)
             local checked = environment ~= "live"
             expect.equal(changedInPlace, not checked, `{environment}: a read value changed in place`)
             expect.equal(lowered, not checked, `{environment}: an update that lowers a total`)
-            expect.equal(#world.warnings, if checked then 2 else 0, `{environment}: one warning per option`)
+            -- Live: no option warning, but the update that lowered a total is warned of (A3).
+            expect.equal(#world.warnings, if checked then 2 else 1, `{environment}: one warning per option`)
         end
     end)
 
@@ -116,4 +118,92 @@ return function(spec: SpecTypes.Spec)
         end)
         expect.truthy(string.find(zone, "is the key of the slice declared at", 1, true) ~= nil, zone)
     end)
+
+    spec.test(
+        "the double run, the replay check and yield detection turned off still fire in Studio and tests",
+        function(expect)
+            local environments: { ControlTypes.Environment } = { "studio", "test", "live" }
+            for _, environment in environments do
+                local options: { [string]: unknown } = { doubleRun = false, replayCheck = false, detectYields = false }
+                -- Rebuilt as a literal: the old solver widens the loop variable to a string.
+                local where: ControlTypes.Environment = if environment == "studio"
+                    then "studio"
+                    elseif environment == "test" then "test"
+                    else "live"
+                local started = startInstance(where, options)
+                local playerData = started.playerData
+                local empty: Coins = { balance = 0 }
+                local coins = playerData.slice({ key = "coins", default = empty })
+                local calls, bonus = 0, 1
+                local impure = playerData.operation({
+                    name = "Coins.impure",
+                    slice = coins,
+                    run = function(data: Coins, amount: number): (Coins?, nil)
+                        calls += 1
+                        return { balance = data.balance + amount + calls }, nil
+                    end,
+                })
+                local outside = playerData.operation({
+                    name = "Coins.outside",
+                    slice = coins,
+                    run = function(data: Coins, amount: number): (Coins?, nil)
+                        return { balance = data.balance + amount * bonus }, nil
+                    end,
+                })
+                playerData.loadAsync(USER)
+                local checked = environment ~= "live"
+
+                local doubleRan = not pcall(playerData.apply, USER, impure, 1)
+                expect.equal(doubleRan, checked, `{environment}: the double run`)
+
+                playerData.saveAsync(USER)
+                local before = #started.world.failures
+                playerData.apply(USER, outside, 10)
+                bonus = 2
+                playerData.saveAsync(USER)
+                local replayed = #started.world.failures > before
+                expect.equal(replayed, checked, `{environment}: the replay check`)
+
+                if checked then
+                    -- In production the yield is not checked: the edit would suspend this test.
+                    local yielded = playerData.update(USER, coins, function(data: Coins): Coins?
+                        coroutine.yield()
+                        return { balance = data.balance + 1 }
+                    end)
+                    expect.equal(
+                        if yielded.ok then nil else yielded.reason,
+                        "Yielded",
+                        `{environment}: yield detection`
+                    )
+                end
+                expect.equal(#started.world.warnings, if checked then 3 else 0, `{environment}: one warning per option`)
+            end
+        end
+    )
+
+    spec.test(
+        "a plain update that lowers a total on a live server is applied, counted and warned once",
+        function(expect)
+            local started = startInstance("live", nil)
+            local playerData = started.playerData
+            local start: Coins = { balance = 50 }
+            local coins = playerData.slice({ key = "coins", default = start, totals = totals() })
+            playerData.loadAsync(USER)
+            for round = 1, 2 do
+                local lowered = playerData.update(USER, coins, function(data: Coins): Coins?
+                    return { balance = data.balance - 10 }
+                end)
+                expect.equal(lowered.ok, true, `round {round}: applied in production`)
+                expect.equal(started.world.counts["update.loweredTotal"], round, "counted each time")
+            end
+            expect.equal(playerData.read(USER, coins), { balance = 30 })
+            local warned = 0
+            for _, warning in started.world.warnings do
+                if string.find(warning, 'slice "coins" lowered the total "coins"', 1, true) ~= nil then
+                    warned += 1
+                end
+            end
+            expect.equal(warned, 1, "warned once per slice")
+        end
+    )
 end

@@ -90,6 +90,12 @@ local function update(
             error(`an update of slice "{key}" lowers {lowered}: value leaves through an operation`, 0)
         end
         context.services.report.count("update.loweredTotal", 1)
+        if not context.loweredWarned[key] then
+            context.loweredWarned[key] = true
+            context.services.report.warn(
+                `an update of slice "{key}" lowered {lowered}: applied in production, but value must leave through an operation (A3)`
+            )
+        end
     end
     commitSlice(context, session, key, new, old, nil)
     logReplay(context, session, { kind = "edit", slice = key, edit = edit, writes = entry.writes, after = new })

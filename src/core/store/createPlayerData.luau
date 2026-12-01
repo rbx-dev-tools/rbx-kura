@@ -8,6 +8,7 @@
 -- the other, and each value that comes back was checked at run time against the declaration its
 -- handle came from.
 local ControlTypes = require("../control/ControlTypes")
+local LibraryFormat = require("../../libraries/LibraryFormat")
 local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
@@ -84,6 +85,8 @@ local function createPlayerData(
         strictUpdates = settings.strictUpdates,
         detectYields = settings.detectYields,
         slowCopyWarned = {},
+        loweredWarned = {},
+        writeRates = {},
         collectors = {},
         listeners = {},
         binders = {},
@@ -92,6 +95,8 @@ local function createPlayerData(
         moved = {},
         raise = services.report.fail,
     }
+    -- Weak keys: an ended session nothing holds any more is forgotten.
+    setmetatable(context.writeRates, LibraryFormat.WEAK_KEYS)
     services.server.bindToClose(function()
         closeSessions(context)
     end)
