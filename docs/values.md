@@ -289,7 +289,9 @@ Two whole-run measures say the same within their noise:
 `freezeValues = false`. The cost is under 2% of what an edit already costs and invisible in whole
 runs, and the gain is that a change in place raises in production instead of corrupting an old
 value, a snapshot or a total. The bench runs the core frozen (`--adapter playerdata`) and keeps
-the old default as `--adapter playerdata-unfrozen`.
+the old default as `--adapter playerdata-unfrozen`. Since requirement C4 forces the freeze in the
+test world, where the bench runs, that adapter is frozen too: its option is ignored with a warning,
+and comparing the two needs a server that is not marked as a test world.
 
 A finding on the side: the check of an edit walked the whole slice, 10 ms per edit on the 178 KB
 veteran profile. That, not the freeze, was the cost to watch on large slices; the check now walks

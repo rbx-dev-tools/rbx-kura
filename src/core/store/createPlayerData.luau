@@ -79,7 +79,6 @@ local function createPlayerData(
         debug = settings.debug,
         transforms = modeTransforms(settings.mode),
         freshReadBeforeWrite = settings.freshReadBeforeWrite,
-        freezeValues = settings.freezeValues,
         strictUpdates = settings.strictUpdates,
         detectYields = settings.detectYields,
         slowCopyWarned = {},

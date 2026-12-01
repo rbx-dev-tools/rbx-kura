@@ -161,7 +161,6 @@ export type Context = {
     debug: boolean,
     transforms: Transforms,
     freshReadBeforeWrite: boolean,
-    freezeValues: boolean,
     strictUpdates: boolean,
     -- Game code runs through the yield check (A12).
     detectYields: boolean,
