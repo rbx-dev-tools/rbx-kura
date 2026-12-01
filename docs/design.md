@@ -1014,11 +1014,13 @@ export type PlayerData = {
     step: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step,
     edit: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Step, -- an update step (29.4)
     applyAll: (steps: { Step }) -> StepsResult, -- one record, all or nothing, synchronous (31.1, 31.2)
+    forPlayer: (player: unknown) -> PlayerHandle, -- the calls above bound to one player (31.4)
     canMoveValue: (id: Id) -> boolean,
 
     saveAsync: (id: Id) -> SaveOutcome, -- yields
     -- Yields. `mode` "quiet" is the load of a tool: it never asks a holder for its record (7.5).
     loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> Result<Session>,
+    waitForLoad: (id: Id, maxSeconds: number?) -> Result<Session>, -- yields, never polls (31.3)
     releaseAsync: (session: Session) -> SaveOutcome, -- yields
 
     observe: (bind: (id: Id) -> Cleanup?) -> Cleanup,
