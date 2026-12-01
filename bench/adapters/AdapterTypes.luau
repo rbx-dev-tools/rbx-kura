@@ -74,6 +74,9 @@ export type BootOptions = {
     build: GameTypes.Build,
     -- Where the library sends its audit events, when it has an audit module.
     audit: ((event: AuditEvent) -> ())?,
+    -- The share of the request budget the game keeps for its own requests, for a library that
+    -- has such a setting (requirement E3). The library's default when absent.
+    budgetReserve: number?,
 }
 
 export type Library = {

@@ -20,9 +20,13 @@ return table.freeze({
     ROUNDING = 1e-6,
     -- The library counts its own writes over this long.
     WINDOW_SECONDS = 60,
-    -- Of its allowance, what the renewals with nothing changed may fill: the rest is kept for the
-    -- saves that carry changes, which wait only once the whole allowance is used.
-    RENEWAL_SHARE = 0.9,
+    -- Of its allowance, what the periodic saves may fill: those that carry changes, and under
+    -- them the renewals with nothing changed. The rest is kept for the writes that cannot wait (a
+    -- load, a release, a save at the end of its stretch), which are counted and never held back:
+    -- on the bench, a full server with a reserve too large for its renewals went over its
+    -- allowance by 3 % without this room, and stays under it with it (`reserveKept100`).
+    CHANGED_SHARE = 0.95,
+    RENEWAL_SHARE = 0.85,
     -- A server budget is left with `budgetReserve` of what it refills in this long: the game's own
     -- requests then never find it empty behind the library's.
     SERVER_FLOOR_SECONDS = 10,

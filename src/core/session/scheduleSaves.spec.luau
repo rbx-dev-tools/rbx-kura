@@ -238,12 +238,18 @@ return function(spec: SpecTypes.Spec)
         expect.equal(server.playerData.saveAsync(FIRST_USER), "Saved", "a minute later the game may save again")
 
         -- No room for a save with changes: the allowance of a minute is used.
-        local tight = createServer(0.9, 1)
+        local tight = createServer(0.8, 1)
         expect.truthy(tight.playerData.loadAsync(FIRST_USER).ok)
         earn(tight, FIRST_USER)
         expect.equal(tight.playerData.saveAsync(FIRST_USER), "Saved")
         earn(tight, FIRST_USER)
-        expect.equal(tight.playerData.saveAsync(FIRST_USER), "Failed", "2 writes a minute are allowed, and 2 left")
-        expect.equal(#tight.writes[keyOf(FIRST_USER)], 2)
+        expect.equal(tight.playerData.saveAsync(FIRST_USER), "Saved")
+        earn(tight, FIRST_USER)
+        expect.equal(
+            tight.playerData.saveAsync(FIRST_USER),
+            "Failed",
+            "4 writes a minute, less the room of those that cannot wait"
+        )
+        expect.equal(#tight.writes[keyOf(FIRST_USER)], 3)
     end)
 end

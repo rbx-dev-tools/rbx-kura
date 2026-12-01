@@ -33,7 +33,7 @@ return function(spec: SpecTypes.Spec)
         }
         local budget = createBudget(services, 0.25)
         expect.equal(budget.allowance(), 150)
-        for _ = 1, 135 do
+        for _ = 1, 127 do
             expect.equal(budget.waitFor("renewal"), 0)
             budget.spend()
         end
@@ -44,7 +44,7 @@ return function(spec: SpecTypes.Spec)
             budget.spend()
         end
         expect.truthy(budget.waitFor("changed") >= BudgetFormat.LEAST_WAIT_SECONDS)
-        expect.equal(budget.used(), 150)
+        expect.equal(budget.used(), 142)
 
         -- The writes leave the window a minute after they were sent.
         world.advance(BudgetFormat.WINDOW_SECONDS + 1)

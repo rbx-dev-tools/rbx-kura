@@ -90,6 +90,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             environment = "test",
             mode = mode,
             freezeValues = freezeValues,
+            budgetReserve = options.budgetReserve,
         })
         local gameSlice = declareCoreSlice(playerData, options.build)
         local operations = declareCoreOperations(playerData, gameSlice)

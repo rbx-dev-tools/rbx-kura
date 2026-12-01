@@ -77,7 +77,7 @@ local function createBudget(services: ServiceTypes.Services, reserve: number): B
         if class == "urgent" then
             return 0
         elseif class == "changed" then
-            share = 1
+            share = BudgetFormat.CHANGED_SHARE
         elseif class == "renewal" then
             share = BudgetFormat.RENEWAL_SHARE
         else

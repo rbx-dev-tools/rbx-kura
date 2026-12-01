@@ -57,6 +57,10 @@ return table.freeze({
     REFUSALS = REFUSALS,
     SOURCES = SOURCES,
     METRICS = table.freeze(METRICS),
+    -- The span the library's writes are counted over against its allowance (E3), and what a
+    -- minute of commits may hold more than a minute of sends: the writes of two more seconds.
+    RESERVE_WINDOW_SECONDS = 60,
+    RESERVE_WINDOW_SLACK = 2 / 60,
     -- How long after a switch was turned off its channel may still let value through (X1). The
     -- design polls the switches every 30 seconds; the bench allows twice that.
     SWITCH_BOUND_SECONDS = 60,

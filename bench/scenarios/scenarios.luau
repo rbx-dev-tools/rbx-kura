@@ -34,6 +34,8 @@ local releaseWrittenButErrored = require("./stories/releaseWrittenButErrored")
 local renewalFailing = require("./stories/renewalFailing")
 local repeatedSaveFailures = require("./stories/repeatedSaveFailures")
 local replayedDelivery = require("./stories/replayedDelivery")
+local reserveKept100 = require("./stories/reserveKept100")
+local reserveKept50 = require("./stories/reserveKept50")
 local rollbackAfterPartialMigration = require("./stories/rollbackAfterPartialMigration")
 local sameItemTwoTrades = require("./stories/sameItemTwoTrades")
 local scopedIdPlayer = require("./stories/scopedIdPlayer")
@@ -80,6 +82,8 @@ local scenarios: { ScenarioTypes.Scenario } = {
     failedRead,
     shutdownFiftyPlayers,
     fullServerRenewals,
+    reserveKept50,
+    reserveKept100,
     teleportSaved,
     teleportSaveFailed,
     teleportSaveUnknown,
