@@ -33,7 +33,7 @@ local function run(
     return true
 end
 
-local function naiveTransact(core: TransferTypes.Core, steps: { PlayerDataTypes.Step }): TradeTypes.Pending
+local function naiveTransact(core: TransferTypes.Core, steps: { PlayerDataTypes.OperationStep }): TradeTypes.Pending
     local host = core.host
     started += 1
     local control = createPending(`naive{started}`, host.services.tasks.resume, host.services.report.fail)

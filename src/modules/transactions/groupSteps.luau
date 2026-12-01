@@ -5,7 +5,7 @@ local TransactionTypes = require("./TransactionTypes")
 
 local function groupSteps(
     recordOf: (id: PlayerDataTypes.Id) -> string,
-    steps: { PlayerDataTypes.Step }
+    steps: { PlayerDataTypes.OperationStep }
 ): TransactionTypes.Grouped
     local participants: { string } = {}
     local byRecord: { [string]: { PlayerDataTypes.NamedStep } } = {}

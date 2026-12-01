@@ -38,6 +38,9 @@ local CoreAdapterFormat = {
     PICK_UP_TRANSFER = "pickUp",
     DECISION_STORE = "bench.decisions",
     UNLOCKED_STATES = UNLOCKED_STATES,
+    -- One change of the game in this many goes as a mixed `applyAll` (requirement A19, design
+    -- 29.4): an update step that copies the data, then the operation on what it left.
+    MIXED_STEP_EVERY = 3,
 }
 
 return table.freeze(CoreAdapterFormat)

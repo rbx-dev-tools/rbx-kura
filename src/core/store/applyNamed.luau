@@ -35,7 +35,7 @@ local function applyNamed(
     if context.operations[operation] == nil then
         return refused("UnknownOperation")
     end
-    local step: PlayerDataTypes.Step = { id = session.id, operation = operation, args = args }
+    local step: PlayerDataTypes.Step = { kind = "operation", id = session.id, operation = operation, args = args }
     local outcome: StoreTypes.Outcome? = nil
     local results: { unknown } = {}
     local events: { PlayerDataTypes.Applied } = {}

@@ -170,8 +170,8 @@ export type TransactionBench = {
     -- Loads a record and returns its session; raises when the load is refused.
     load: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Session,
     -- A step that spends coins of a record, and one that earns.
-    spend: (id: PlayerDataTypes.Id, amount: number) -> PlayerDataTypes.Step,
-    earn: (id: PlayerDataTypes.Id, amount: number) -> PlayerDataTypes.Step,
+    spend: (id: PlayerDataTypes.Id, amount: number) -> PlayerDataTypes.OperationStep,
+    earn: (id: PlayerDataTypes.Id, amount: number) -> PlayerDataTypes.OperationStep,
 }
 
 export type NotesSaved = { outcome: PlayerDataTypes.SaveOutcome, mail: unknown, notes: unknown }

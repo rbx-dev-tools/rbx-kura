@@ -48,7 +48,7 @@ local function createTradeNode(
     local transactions: TransactionTypes.Transactions? = nil
     local state: TransactionTypes.State? = nil
     local plugin: PlayerDataTypes.Plugin? = nil
-    local transact: (steps: { PlayerDataTypes.Step }) -> TradeTypes.Pending
+    local transact: (steps: { PlayerDataTypes.OperationStep }) -> TradeTypes.Pending
     if library == "ours" then
         -- The host of the core, with the members a spec replaces.
         local host = table.clone(core.host)
@@ -68,7 +68,7 @@ local function createTradeNode(
         transactions, state = made, madeState
         transact = made.transact
     else
-        transact = function(steps: { PlayerDataTypes.Step }): TradeTypes.Pending
+        transact = function(steps: { PlayerDataTypes.OperationStep }): TradeTypes.Pending
             return naiveTransact(core, steps)
         end
     end

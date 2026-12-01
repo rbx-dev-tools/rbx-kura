@@ -3,7 +3,9 @@
 --
 -- The game reads through `read` and acts through the named operations of `gameOperations`, each
 -- declared as an operation of the core on the game's one slice (`declareCoreOperations`), so the
--- saves, the lease, the handover and every change of the data are the library's. A `beforeSave`
+-- saves, the lease, the handover and every change of the data are the library's. One change in
+-- `CoreAdapterFormat.MIXED_STEP_EVERY` goes as an `applyAll` of an update step and the operation
+-- (A19), so the sweeps run both kinds of steps on one trial state. A `beforeSave`
 -- collector that changes nothing notes the value each save takes, which is what `onSave` reports.
 --
 -- `isActive` is `canMoveValue`: the game asks it before value leaves, which is what the answer is
@@ -47,6 +49,7 @@ local nameRecord = require("../../src/core/naming/nameRecord")
 local parseName = require("../../src/core/naming/parseName")
 local readCoreStored = require("./readCoreStored")
 local readCoreWorld = require("./readCoreWorld")
+local readGameData = require("../game/readGameData")
 local sweepCore = require("./sweepCore")
 local tamperCoreRecord = require("./tamperCoreRecord")
 
@@ -131,6 +134,9 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 local held = bySession[session]
                 return if held ~= nil and current[held.userId] == held then held.userId else nil
             end)
+
+        -- The changes the game made on this server, which picks those that go as mixed steps.
+        local applies = 0
 
         local function heldOf(id: PlayerDataTypes.Id): Held?
             return if type(id) == "number" then current[id] else nil
@@ -258,9 +264,22 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                     if held.ended or operation == nil then
                         return false
                     end
-                    local applied = playerData.apply(userId, operation, args)
+                    applies += 1
+                    if applies % CoreAdapterFormat.MIXED_STEP_EVERY ~= 0 then
+                        local applied = playerData.apply(userId, operation, args)
+                        read()
+                        return applied.ok
+                    end
+                    -- A mixed change (A19): the update step copies the data, which changes no
+                    -- value, and the operation runs on the copy; one refusal and neither is kept.
+                    local mixed = playerData.applyAll({
+                        playerData.edit(userId, gameSlice, function(data: GameTypes.GameData): GameTypes.GameData?
+                            return readGameData(data) or data
+                        end),
+                        playerData.step(userId, operation, args),
+                    })
                     read()
-                    return applied.ok
+                    return mixed.ok
                 end,
                 isActive = function(): boolean
                     -- Unlocked data has no lease: the player plays on, and the moves of value the

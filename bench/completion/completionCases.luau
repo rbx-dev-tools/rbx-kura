@@ -24,6 +24,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "applyAll",
                         "canMoveValue",
                         "checkManifestAsync",
+                        "edit",
                         "host",
                         "loadAsync",
                         "nameOf",

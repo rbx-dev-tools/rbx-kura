@@ -161,9 +161,9 @@ export type Config = {
 
 export type Transactions = {
     -- One step, for the list `transact` takes.
-    step: (id: PlayerDataTypes.Id, operation: OperationRef, args: unknown) -> PlayerDataTypes.Step,
+    step: (id: PlayerDataTypes.Id, operation: OperationRef, args: unknown) -> PlayerDataTypes.OperationStep,
     -- All the steps or none of them. Never yields: the `Pending` settles later.
-    transact: (steps: { PlayerDataTypes.Step }) -> PlayerDataTypes.Pending<nil>,
+    transact: (steps: { PlayerDataTypes.OperationStep }) -> PlayerDataTypes.Pending<nil>,
     -- What the records of a transaction hold about it, read fresh. Yields. For a transaction that
     -- settled as `unresolved`.
     outcome: (id: string, ids: { PlayerDataTypes.Id }) -> Outcome?,

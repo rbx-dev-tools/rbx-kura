@@ -182,7 +182,8 @@ local function createPlayerData(
     end
 
     local function apply<A, R>(id: Id, handle: Operation<A, R>, args: A): Result<R>
-        local outcome, results = applyAll(context, { { id = id, operation = handle.name, args = args } })
+        local outcome, results =
+            applyAll(context, { { kind = "operation", id = id, operation = handle.name, args = args } })
         if outcome.ok then
             -- The second result of the `run` this handle was declared with: an R.
             return { ok = true, value = (results[1] :: unknown) :: R }
@@ -191,7 +192,13 @@ local function createPlayerData(
     end
 
     local function step<A, R>(id: Id, handle: Operation<A, R>, args: A): PlayerDataTypes.Step
-        return { id = id, operation = handle.name, args = args }
+        return { kind = "operation", id = id, operation = handle.name, args = args }
+    end
+
+    local function edit<T>(id: Id, handle: Slice<T>, change: (data: T) -> T?): PlayerDataTypes.Step
+        -- The edit is given values of its own slice, which are T, as in `Slice.update`.
+        local erased = (change :: unknown) :: (data: unknown) -> unknown
+        return { kind = "update", id = id, slice = keyOf(handle), edit = erased }
     end
 
     local function applySteps(steps: { PlayerDataTypes.Step }): Result<{ unknown }>
@@ -246,6 +253,7 @@ local function createPlayerData(
         read = read,
         apply = apply,
         step = step,
+        edit = edit,
         applyAll = applySteps,
         canMoveValue = function(id: Id): boolean
             local session = context.held[id]

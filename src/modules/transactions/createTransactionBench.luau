@@ -58,10 +58,10 @@ local function createTransactionBench(change: ((host: PlayerDataTypes.Host) -> (
             end
             return loaded.value
         end,
-        spend = function(id: PlayerDataTypes.Id, amount: number): PlayerDataTypes.Step
+        spend = function(id: PlayerDataTypes.Id, amount: number): PlayerDataTypes.OperationStep
             return transactions.step(id, game.spend, amount)
         end,
-        earn = function(id: PlayerDataTypes.Id, amount: number): PlayerDataTypes.Step
+        earn = function(id: PlayerDataTypes.Id, amount: number): PlayerDataTypes.OperationStep
             return transactions.step(id, game.earn, amount)
         end,
     }
