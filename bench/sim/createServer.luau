@@ -45,6 +45,9 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
         throttled = function(op: string, store: string, key: string, level: DataStoreTypes.ThrottleLevel)
             history.record({ kind = "throttled", server = name, store = store, key = key, id = op, detail = level })
         end,
+        queued = function(op: string, store: string, key: string, seconds: number)
+            history.record({ kind = "queued", server = name, store = store, key = key, id = op, amount = seconds })
+        end,
         scheduler = scheduler,
         backend = parts.backend,
         faults = parts.faults,

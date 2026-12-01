@@ -33,6 +33,7 @@ return table.freeze({
         "replayedDelivery",
         "corruptSlice",
         "failingMigration",
+        "viewWhileHeld",
         "soup",
     }),
     -- Workers started when `--jobs` is not given: one per core, at most this many.

@@ -61,6 +61,7 @@ local unknownSliceKept = require("./stories/unknownSliceKept")
 local unnoticedDeparture = require("./stories/unnoticedDeparture")
 local validateBrokenForAll = require("./stories/validateBrokenForAll")
 local valueCreatingBug = require("./stories/valueCreatingBug")
+local viewWhileHeld = require("./stories/viewWhileHeld")
 
 local scenarios: { ScenarioTypes.Scenario } = {
     changeOfServer,
@@ -94,6 +95,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     teleportSaveFailed,
     teleportSaveUnknown,
     teleportInitFailed,
+    viewWhileHeld,
     ordinaryActionSpam,
     tradeSpam,
     unboundedList,

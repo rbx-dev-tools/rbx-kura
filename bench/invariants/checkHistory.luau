@@ -25,6 +25,7 @@ local checkThreadErrors = require("./checkThreadErrors")
 local checkTools = require("./checkTools")
 local checkTransactions = require("./checkTransactions")
 local checkValueMoves = require("./checkValueMoves")
+local checkViews = require("./checkViews")
 local emptyMetrics = require("./emptyMetrics")
 local measureDataLost = require("./measureDataLost")
 local measureErroredWrites = require("./measureErroredWrites")
@@ -53,6 +54,7 @@ local CHECKS: { InvariantTypes.Check } = {
     checkBudgetReserve,
     checkTeleports,
     checkRestart,
+    checkViews,
     measureDataLost,
     checkLossless,
     measureErroredWrites,
