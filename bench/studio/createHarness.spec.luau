@@ -17,11 +17,15 @@ local RUN = "spec1"
 local STEP_SECONDS = 0.25
 local MAX_STEPS = 800
 
+-- A verdict decoded from JSON, read by field name and checked by each test: its shape is the
+-- harness's, which a JSON decode cannot give Luau.
+type Verdict = { [string]: any } -- any: decoded JSON whose fields Luau cannot know
+
 type Played = {
     harness: StudioTypes.Harness,
     fake: StudioTypes.FakeEngine,
     world: TestingTypes.MemoryWorld,
-    phase: (scenario: string, phase: string) -> { [string]: any },
+    phase: (scenario: string, phase: string) -> Verdict,
     advance: (seconds: number) -> (),
 }
 
@@ -39,7 +43,7 @@ local function play(players: { number }, over: TestingTypes.MemoryWorld?, server
     end
     local harness = createHarness(fake.engine, studioScenarios)
     harness.configure(run or RUN, nil)
-    local function phase(scenario: string, name: string): { [string]: any }
+    local function phase(scenario: string, name: string): Verdict
         assert(harness.start(scenario, name) == "started", `{scenario}/{name} did not start`)
         local steps = 0
         while not harness.finished(scenario, name) and steps < MAX_STEPS do
@@ -48,8 +52,7 @@ local function play(players: { number }, over: TestingTypes.MemoryWorld?, server
         end
         local text = harness.result(scenario, name)
         assert(text ~= nil, `{scenario}/{name} did not end`)
-        -- The verdict is JSON the spec reads back; its fields are checked below.
-        local verdict: { [string]: any } = serde.decode("json", text)
+        local verdict: Verdict = serde.decode("json", text)
         return verdict
     end
     return { harness = harness, fake = fake, world = world, phase = phase, advance = world.advance }
@@ -91,7 +94,7 @@ return function(spec: SpecTypes.Spec)
             steps += 1
         end
         expect.truthy(line, "the close verdict was reported")
-        local verdict: { [string]: any } = serde.decode("json", line or "{}")
+        local verdict: Verdict = serde.decode("json", line or "{}")
         expect.equal(verdict.ok, true, verdict.detail)
     end)
 
@@ -141,7 +144,7 @@ return function(spec: SpecTypes.Spec)
             steps += 1
         end
         expect.truthy(line, "the arrival reported its verdict")
-        local arrived: { [string]: any } = serde.decode("json", line or "{}")
+        local arrived: Verdict = serde.decode("json", line or "{}")
         expect.equal(arrived.ok, true, arrived.detail)
         expect.equal(arrived.facts.balance, StudioFormat.TELEPORT_BALANCE)
     end)
