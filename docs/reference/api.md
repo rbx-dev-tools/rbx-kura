@@ -30,7 +30,7 @@ A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing
 
 | Export | What it is |
 |---|---|
-| `createMemoryWorld()` | One simulated experience for the game's own specs: `server(jobId)` gives the services of one more server over shared stores and one clock; `advance`, `failNext(op, key, "before" \| "after")`, `stop`, `freeze`, `thaw`, `setOutage`, `close`, and what the servers reported (`warnings`, `failures`, `counts`, `logs`). |
+| `createMemoryWorld()` | One simulated experience for the game's own specs: `server(jobId)` gives the services of one more server over shared stores and one clock; `advance`, `failNext(op, key, "before" | "after")`, `stop`, `freeze`, `thaw`, `setOutage`, `close`, `players(jobId)` (players that join and leave a server, for `bindPlayers`), and what the servers reported| "after")`, `stop`, `freeze`, `thaw`, `setOutage`, `close`, and what the servers reported (`warnings`, `failures`, `counts`, `logs`). |
 | `checkDeclarations(declare)` | Runs the declarations of the game on a test instance and raises on a collision, naming both declarations. |
 | `checkGameCode(declare, samples?)` | Calls each function of the game once through the yield check, then plays one visit on the memory world, and raises with every function that yields or raises where the library calls it (A12). |
 | `snapshot(options)` | The snapshot test (S8, S9): keeps `<folder>/<slice>/codec<n>.json` for each codec entry and `v<m>.json` for each migration version, written when missing if `writeMissing`, never again; fails on an entry edited, removed or swapped, or a step removed. `options` is `{ declare, folder, files, json, samples?, writeMissing }`. |

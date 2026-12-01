@@ -21,6 +21,7 @@ local createMemoryWorld = require("@self/createMemoryWorld")
 local snapshot = require("@self/snapshot")
 
 export type MemoryWorld = TestingTypes.MemoryWorld
+export type PlayersStage = TestingTypes.PlayersStage
 export type FailWhen = TestingTypes.FailWhen
 export type FailOp = TestingTypes.FailOp
 export type SnapshotFiles = TestingTypes.SnapshotFiles

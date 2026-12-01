@@ -8,6 +8,7 @@
 -- when `advance` reaches its time.
 local ServiceTypes = require("../core/services/ServiceTypes")
 local TestingTypes = require("./TestingTypes")
+local createPlayersPort = require("./createPlayersPort")
 local deepCopy = require("../libraries/deepCopy")
 local resumeThread = require("../libraries/resumeThread")
 
@@ -30,6 +31,8 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     local frozen: { [string]: boolean } = {}
     local closers: { [string]: { () -> () } } = {}
     local restartListeners: { [string]: { (restartAt: number) -> () } } = {}
+    -- The players of each server, by job id: one stage for every call of `server` with that id.
+    local stages: { [string]: TestingTypes.PlayersStage } = {}
     local outage = false
     local warnings: { string }, failures: { string } = {}, {}
     local logs: { ServiceTypes.LogEvent } = {}
@@ -127,6 +130,8 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     local function server(jobId: string): ServiceTypes.Services
         closers[jobId] = {}
         restartListeners[jobId] = {}
+        local stage = stages[jobId] or createPlayersPort(start)
+        stages[jobId] = stage
         return {
             dataStores = {
                 get = dataStore,
@@ -210,6 +215,8 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                 end,
             },
             json = json,
+            -- Players a spec makes join and leave (`players(jobId)`), for `bindPlayers`.
+            players = stage.port,
         }
     end
 
@@ -240,6 +247,13 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     return {
         server = server,
         advance = advance,
+        players = function(jobId: string): TestingTypes.PlayersStage
+            local stage = stages[jobId]
+            if stage == nil then
+                error(`the world has no server "{jobId}": call server("{jobId}") first`, 0)
+            end
+            return stage
+        end,
         stored = function(storeName: string, key: string): unknown
             local entry = entries[storeName .. "/" .. key]
             return if entry then deepCopy(entry.value) else nil

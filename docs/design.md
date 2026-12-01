@@ -4732,3 +4732,22 @@ the first arrival.
 **Why on the host.** `bindPlayers` is built on the instance's public calls and its host, as a
 module is; a seal on the instance would be one more public call that only the loader needs.
 Totals and uniques declared late keep their own message, which already names the slice.
+
+### 31.12 Players in the memory world (A8)
+
+The memory world gave services with no players port, so `bindPlayers` raised there, and games
+tested their loader by swapping modules at require time. The port the library's own specs
+drive, `createPlayersPort`, now comes with every server: `world.server(jobId)` carries it as
+`players`, and `world.players(jobId)` answers the stage that drives it: `join(userId)` and
+`leave(userId)` stand for `PlayerAdded` and `PlayerRemoving` of one Player object,
+`failTeleport(userId, result?)` for `TeleportInitFailed`, `present(userId)` says whether a
+visit is under way, and `kicks` lists every kick as `"<userId> <message>"`. A departure runs in a
+thread of its own, as on the engine, so a release that waits never holds the spec that made the
+player leave.
+
+**One stage per job id.** Specs call `server(jobId)` more than once for one server (the services
+of an instance, then the same server's services for `bindPlayers`); each call gives the same
+port, so the players of a server are one set whatever the number of calls, and
+`players(jobId)` raises for a job id the world never made. A spec that sets its own port on the
+services keeps it: nothing reads the world's port but `bindPlayers`. The guide shows a game's
+loader tested across two servers (`studio/players`).

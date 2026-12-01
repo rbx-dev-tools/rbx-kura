@@ -97,6 +97,10 @@ export type StoryFault = FailWhen | "none"
 export type MemoryWorld = {
     -- The services of one more server, with its own job id.
     server: (jobId: string) -> ServiceTypes.Services,
+    -- The players of a server, which its services carry as their players port: `join` and `leave`
+    -- stand for PlayerAdded and PlayerRemoving, so `bindPlayers` runs as in a live server. One
+    -- stage per job id, whatever the number of `server` calls with it. Raises for an unknown id.
+    players: (jobId: string) -> PlayersStage,
     -- Moves the clocks forward and runs, in order, everything that became due on the way.
     advance: (seconds: number) -> (),
     -- What a key holds, as a copy; nil when it holds nothing.

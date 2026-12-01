@@ -119,6 +119,7 @@ Put such a file next to your sources and run it with `lune run`. The library shi
 | `freeze(jobId)`, `thaw(jobId)` | The server's threads are held while the clocks go on, then resume. |
 | `close(jobId)` | Runs the `BindToClose` callbacks of a server. |
 | `stored(store, key)`, `put(store, key, value)` | Reads or writes a key as a tool would. |
+| `players(jobId)` | The players of a server, which its services carry: `join(userId)` and `leave(userId)` stand for `PlayerAdded` and `PlayerRemoving`, `failTeleport(userId, result?)` for `TeleportInitFailed`, and `kicks` lists who was sent away. |
 | `warnings`, `failures`, `counts`, `logs` | What the servers reported. |
 
 What to know when writing them:
@@ -127,6 +128,44 @@ What to know when writing them:
 - A call answers at once. A call that must wait (the load of a record another server holds, `await`) runs in a thread of its own, and ends during an `advance`.
 - A mistake your game makes in a listener or an operation goes to `world.failures`: end a test by checking it is empty.
 - The world has no request budget, no read cache and no jitter. A passing test says nothing about those; the library's own [bench](../bench.md) does.
+
+### Test your player loader
+
+Each server of the world has players. Give its services to `bindPlayers`, and make players join and leave: the loads, saves and releases run as on a live server, and `kicks` tells who was sent away and why.
+
+<!-- example: studio/players -->
+```luau
+local PlayerData = require("../vendor/rbx-playerdata/src")
+local Testing = require("../vendor/rbx-playerdata/src/testing")
+local declareCoins = require("../src/server/declareCoins")
+
+local USER = 1234567890
+local world = Testing.createMemoryWorld()
+local services = world.server("server-a") -- its players port is `world.players("server-a")`
+local playerData = PlayerData.createPlayerData(services, { game = "mygame", dataVersion = 1 })
+local game = declareCoins(playerData)
+PlayerData.bindPlayers(playerData, services, {
+    loadFailed = "Your data could not be loaded. Please rejoin.",
+    sessionLost = "You joined another server.",
+})
+
+local players = world.players("server-a")
+players.join(USER) -- PlayerAdded: bindPlayers loads the profile
+assert(playerData.forPlayer({ UserId = USER }).apply(game.earn, 25).ok, "earned")
+players.leave(USER) -- PlayerRemoving: bindPlayers saves and releases it
+assert(playerData.sessionOf(USER) == nil, "released")
+
+-- The same player on another server finds what the first one saved.
+local servicesB = world.server("server-b")
+local b = PlayerData.createPlayerData(servicesB, { game = "mygame", dataVersion = 1 })
+local again = declareCoins(b)
+PlayerData.bindPlayers(b, servicesB, { loadFailed = "Rejoin.", sessionLost = "Moved." })
+world.players("server-b").join(USER)
+local held = b.read(USER, again.coins)
+assert(held ~= nil and held.balance == 25, "saved at the departure")
+assert(#players.kicks == 0, table.concat(players.kicks, "\n"))
+assert(#world.failures == 0, table.concat(world.failures, "\n"))
+```
 
 ## Check the declarations
 

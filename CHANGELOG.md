@@ -146,6 +146,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Late slices** (A15): a slice declared after the first load, the first view or `bindPlayers`
   raises `late slice: "<key>" at <line> is declared after <what> at <line>`. `bindPlayers` now
   seals the declarations before any player arrives, so such a slice fails in every server.
+- **Players in the memory world** (A8): `world.players(jobId)` drives the players port the
+  services of each server now carry (`join`, `leave`, `failTeleport`, `kicks`, `present`), so
+  `bindPlayers` runs in a game's Lune specs. Type `PlayersStage` in the testing entry.
 
 ### Fixed
 
