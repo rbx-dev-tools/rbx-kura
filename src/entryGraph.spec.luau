@@ -73,6 +73,40 @@ return function(spec: SpecTypes.Spec)
         expect.equal(playerData.read(1234567890, notes), { text = "" })
     end)
 
+    spec.test("a game writes its own stores with the port types of the main entry alone", function(expect)
+        local world = testing.createMemoryWorld()
+        local services: PlayerData.Services = world.server("server-a")
+        local inner: PlayerData.DataStores = services.dataStores
+        local writes = 0
+        -- A store that counts the writes of the records, typed by the entry, never by core/.
+        local function counted(store: PlayerData.DataStore): PlayerData.DataStore
+            return {
+                UpdateAsync = function(_: PlayerData.DataStore, key: string, transform: PlayerData.Transform)
+                    writes += 1
+                    return store:UpdateAsync(key, function(value: unknown, info: PlayerData.KeyInfo?)
+                        return transform(value, info)
+                    end)
+                end,
+                SetAsync = function(_: PlayerData.DataStore, key: string, value: unknown): string
+                    return store:SetAsync(key, value)
+                end,
+                RemoveAsync = store.RemoveAsync,
+            }
+        end
+        local stores: PlayerData.DataStores = {
+            get = function(name: string): PlayerData.DataStore
+                return counted(inner.get(name))
+            end,
+            getFresh = inner.getFresh,
+        }
+        services.dataStores = stores
+        local playerData = PlayerData.createPlayerData(services, { game = "spec", dataVersion = 1 })
+        playerData.slice({ key = "notes", default = { text = "" } })
+        expect.truthy(playerData.loadAsync(1234567890).ok, "loaded through the game's stores")
+        expect.equal(playerData.saveAsync(1234567890), "Saved")
+        expect.truthy(writes >= 2, "the acquisition and the save went through the game's store")
+    end)
+
     spec.test("a game's spec injects a failed write through the entry testing/ alone", function(expect)
         local world = testing.createMemoryWorld()
         local playerData = PlayerData.createPlayerData(world.server("server-a"), {

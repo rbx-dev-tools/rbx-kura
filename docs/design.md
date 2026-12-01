@@ -4536,8 +4536,9 @@ Points section 30 left open, each settled by the smallest choice consistent with
 ## 31. The developer surface after three adoptions
 
 Three games adopted the library: a game template and two codebases of a voxel game. Their
-developers listed what was awkward every day, and the owner ranked it. This section is the first
-group, requirements A22 to A24, A19 and T5. Every change is an addition or a narrow change: a call
+developers listed what was awkward every day, and the owner ranked it. Subsections 31.1 to 31.5
+are the first group, requirements A22 to A24, A19 and T5; 31.6 to 31.13 the second, A25 to A28
+and the changes of A5, A8, A15, N3 and X5. Every change is an addition or a narrow change: a call
 written before it compiles and behaves as before under both solvers, unless a subsection says
 otherwise.
 
@@ -4698,3 +4699,14 @@ library's: a fallback that grants by a lookup in attributes would grant a produc
 would also leave `products()` without a meaning for the filter of `BindReceiptHandler`, whose
 handler without a list already takes every product no other handler claims (section 0). Replacing
 and removing keeps one handler per product id, which is what both entry points need.
+
+### 31.11 The ports a game's specs write (A8)
+
+A game that wrapped the memory stores to count its writes, or wrote stores of its own for a
+spec, required `core/services/ServiceTypes` by its path inside the package, which a release may
+move. The entry now exports every type `Services` is made of: `DataStores`, `DataStore`,
+`Transform`, `KeyInfo`, `Tasks`, `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`,
+`RequestType`, `Json`, the log types (`LogEvent`, `LogLevel`, `LogStep`), what
+`createRobloxServices` takes (`RobloxEngine`, `RobloxOptions`), and `LoadMode`. They are the
+same definitions re-exported, so a value typed by one is the other, and nothing else changes.
+The spec of the entry writes a counting store with them alone.

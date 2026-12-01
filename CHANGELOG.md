@@ -140,6 +140,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `applyAll` and `waitForLoad` for that player's profile. Type `PlayerHandle`.
 - **Receipt handlers** (T5): `handle` and `handleWith` return the function that removes the
   handler, and binding a product again replaces its handler with a warning, where it raised.
+- **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
+  `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
+  `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.
 
 ### Fixed
 

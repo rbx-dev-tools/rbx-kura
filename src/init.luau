@@ -91,6 +91,25 @@ export type Host = PlayerDataTypes.Host
 export type SaveContext = PlayerDataTypes.SaveContext
 export type Moved = PlayerDataTypes.Moved
 export type Services = ServiceTypes.Services
+-- The ports `Services` is made of (design 3), for a game that writes its own stores or services
+-- for its tests: nothing needs to require a file under `core/`.
+export type DataStores = ServiceTypes.DataStores
+export type DataStore = ServiceTypes.DataStore
+export type Transform = ServiceTypes.Transform
+export type KeyInfo = ServiceTypes.KeyInfo
+export type Tasks = ServiceTypes.Tasks
+export type Server = ServiceTypes.Server
+export type PlayersPort = ServiceTypes.PlayersPort
+export type TeleportResult = ServiceTypes.TeleportResult
+export type BudgetPort = ServiceTypes.BudgetPort
+export type RequestType = ServiceTypes.RequestType
+export type Json = ServiceTypes.Json
+export type LogEvent = ServiceTypes.LogEvent
+export type LogLevel = ServiceTypes.LogLevel
+export type LogStep = ServiceTypes.LogStep
+export type RobloxEngine = ServiceTypes.RobloxEngine
+export type RobloxOptions = ServiceTypes.RobloxOptions
+export type LoadMode = PlayerDataTypes.LoadMode
 export type Name = NamingTypes.Name
 export type Subject = PlayerDataTypes.Subject
 export type RecordKind = PlayerDataTypes.RecordKind
