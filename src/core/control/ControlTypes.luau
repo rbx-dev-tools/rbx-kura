@@ -22,16 +22,21 @@ export type Mode = "session" | "unlocked"
 -- itself, which they clone along the path they change.
 export type Writes = "copy" | "clone"
 
+-- Where the records of an instance live (A18, design 29.2): `auto`, Roblox's data stores, and
+-- memory stores when one probing read in Studio says Studio has no access to them; `roblox`, the
+-- data stores whatever the probe would say; `memory`, memory stores, in Studio and tests only.
+export type StorageOption = "auto" | "roblox" | "memory"
+
 -- The kind of value an option takes.
 -- A `share` is a number from 0 to under 1.
-export type Kind = "boolean" | "number" | "share" | "mode" | "writes"
+export type Kind = "boolean" | "number" | "share" | "mode" | "writes" | "storage"
 
 -- One option, declared once in `ControlFormat`.
 export type Option = {
     scopes: { Scope },
     kind: Kind,
     -- What a game that sets nothing gets (C1).
-    default: boolean | number | Mode | Writes,
+    default: boolean | number | Mode | Writes | StorageOption,
     development: Development,
 }
 
@@ -61,6 +66,7 @@ export type Settings = {
     viewSeconds: number,
     viewEntries: number,
     viewReadsPerMinute: number,
+    storage: StorageOption,
 }
 
 return nil

@@ -46,6 +46,7 @@ return function(spec: SpecTypes.Spec)
             viewSeconds = 10,
             viewEntries = 50,
             viewReadsPerMinute = 20,
+            storage = "roblox",
         }, nil, "live")
         expect.equal(settings, {
             mode = "unlocked",
@@ -64,6 +65,7 @@ return function(spec: SpecTypes.Spec)
             viewSeconds = 10,
             viewEntries = 50,
             viewReadsPerMinute = 20,
+            storage = "roblox",
         })
         local slice = resolve({ maxBytes = 1000 }, { maxBytes = 50 }, "live")
         expect.equal(slice.maxBytes, 50, "the slice's own limit")

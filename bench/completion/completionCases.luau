@@ -43,6 +43,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "signals",
                         "slice",
                         "step",
+                        "storage",
                         "subjectOf",
                         "teleportAsync",
                         "viewAsync",

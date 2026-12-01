@@ -10,6 +10,7 @@
 -- in a record. What a game's specs use (the memory world with failure injection, the check of
 -- the declarations) is the entry `testing/` (`init.luau` there), which this file does not load.
 local AuditTypes = require("@self/modules/audit/AuditTypes")
+local ControlTypes = require("@self/core/control/ControlTypes")
 local DropTypes = require("@self/modules/drops/DropTypes")
 local GamePassTypes = require("@self/modules/gamePasses/GamePassTypes")
 local InboxTypes = require("@self/modules/inbox/InboxTypes")
@@ -71,6 +72,8 @@ export type OperationStep = PlayerDataTypes.OperationStep
 export type UpdateStep = PlayerDataTypes.UpdateStep
 export type Session = PlayerDataTypes.Session
 export type View = PlayerDataTypes.View
+export type StorageState = ServiceTypes.StorageState
+export type StorageOption = ControlTypes.StorageOption
 export type Applied = PlayerDataTypes.Applied
 export type Request = PlayerDataTypes.Request
 export type AllowHook = PlayerDataTypes.AllowHook

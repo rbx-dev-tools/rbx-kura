@@ -95,7 +95,8 @@ export type LogLevel = "debug" | "info" | "warn" | "error"
 -- it from a holder that stopped (`takeover`) or asked for it (`releaseRequest`, sent or received),
 -- a periodic save (`renew`), a save asked for (`save`), the save that released (`release`), the
 -- answer of `canMoveValue` changing (`canMoveValue`, outcome "Yes" or "No"), a transfer of a
--- module (`transfer`), a phase of a transaction (`transaction`).
+-- module (`transfer`), a phase of a transaction (`transaction`), the storage an instance chose at
+-- its start (`storage`, at the level `info`, A18).
 export type LogStep =
     "acquire"
     | "takeover"
@@ -106,6 +107,7 @@ export type LogStep =
     | "canMoveValue"
     | "transfer"
     | "transaction"
+    | "storage"
 
 -- What a step adds to the fields of its session (X7).
 export type LogFields = {
@@ -159,6 +161,20 @@ export type BudgetPort = {
 -- the server's, not an instance's. `createBudget` makes it on first use.
 export type WriteWindow = { sent: { [number]: number }, pausedUntil: number }
 
+-- Where the records of an instance live (A18, design 29.2): Roblox's data stores, or memory
+-- stores, which last as long as the server.
+export type StorageChoice = "roblox" | "memory"
+
+-- What `playerData.storage()` answers: the choice, or `probing` while the one read of the probe in
+-- Studio has not answered yet (the instants after the instance is made).
+export type StorageState = "probing" | StorageChoice
+
+-- The data store port of an instance, over the storage it chose once (`createStoragePort`).
+export type StoragePort = {
+    dataStores: DataStores,
+    state: () -> StorageState,
+}
+
 -- HttpService, as much of it as the core uses.
 export type Json = {
     encode: (value: unknown) -> string,
@@ -175,6 +191,9 @@ export type Services = {
     tasks: Tasks,
     -- Shared by the instances of the server (`createBudget`); nil until the first one is made.
     writes: WriteWindow?,
+    -- The memory stores of the server once an instance chose them (A18), shared by every instance
+    -- made over these services, as `writes` is: one server never keeps two copies of a record.
+    memoryStores: DataStores?,
     server: Server,
     -- Jitter only; seeded in the bench.
     random: { next: () -> number },

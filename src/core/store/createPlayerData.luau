@@ -9,6 +9,7 @@
 -- was checked at run time against the declaration its handle came from.
 local ControlTypes = require("../control/ControlTypes")
 local LibraryFormat = require("../../libraries/LibraryFormat")
+local NamingFormat = require("../naming/NamingFormat")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
@@ -16,6 +17,7 @@ local SliceTypes = require("../slices/SliceTypes")
 local addAllowHook = require("./addAllowHook")
 local applyAll = require("./applyAll")
 local asTable = require("../../libraries/asTable")
+local buildName = require("../naming/buildName")
 local callerSite = require("../../libraries/callerSite")
 local checkManifest = require("../naming/checkManifest")
 local checkNames = require("../control/checkNames")
@@ -26,6 +28,7 @@ local createRecordsApi = require("../records/createRecordsApi")
 local createRecordsPlugin = require("../records/createRecordsPlugin")
 local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
+local createStoragePort = require("../services/createStoragePort")
 local createViews = require("../view/createViews")
 local declareRecordMigration = require("../slices/declareRecordMigration")
 local declareSlice = require("../slices/declareSlice")
@@ -59,17 +62,29 @@ local function createPlayerData(
     local environment: ControlTypes.Environment = readEnvironment(services.server)
     local warnedOptions: { [string]: boolean } = {}
     local settings = resolveOptions(config, nil, nil, environment, warnedOptions, services.report.warn)
+    local naming = resolveContext({
+        game = config.game,
+        dataVersion = config.dataVersion,
+        environment = config.environment,
+        place = config.place,
+        testRun = config.testRun,
+        testers = config.testers,
+    }, isStudio)
+    -- The storage is chosen once, before any load (A18): every call of the instance, and of the
+    -- modules built on its host, goes through this port. The services the game gave are left as
+    -- they are; the budget they share between instances (`writes`) is the same table.
+    local storage = createStoragePort(
+        services,
+        settings.storage,
+        environment,
+        buildName(naming, NamingFormat.MANIFEST_KIND, nil, isStudio)
+    )
+    local stored: ServiceTypes.Services = table.clone(services)
+    stored.dataStores = storage.dataStores
     local context: SessionTypes.Context = {
-        services = services,
+        services = stored,
         budget = createBudget(services, settings.budgetReserve),
-        naming = resolveContext({
-            game = config.game,
-            dataVersion = config.dataVersion,
-            environment = config.environment,
-            place = config.place,
-            testRun = config.testRun,
-            testers = config.testers,
-        }, isStudio),
+        naming = naming,
         slices = {
             slices = {},
             order = {},
@@ -334,9 +349,10 @@ local function createPlayerData(
             return nameRecord(context.naming, id, isStudio)
         end,
         checkManifestAsync = function()
-            return checkManifest(services, context.naming, isStudio, config.acknowledgedReset)
+            return checkManifest(stored, context.naming, isStudio, config.acknowledgedReset)
         end,
         host = host,
+        storage = storage.state,
         createRecordAsync = records.createRecordAsync,
         deleteRecordAsync = records.deleteRecordAsync,
         listRecords = records.listRecords,

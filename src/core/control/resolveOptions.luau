@@ -10,7 +10,7 @@ local asTable = require("../../libraries/asTable")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local takesScope = require("./takesScope")
 
-type Value = boolean | number | ControlTypes.Mode | ControlTypes.Writes
+type Value = boolean | number | ControlTypes.Mode | ControlTypes.Writes | ControlTypes.StorageOption
 
 local function checked(name: string, option: ControlTypes.Option, value: unknown): Value
     local kind: ControlTypes.Kind = option.kind
@@ -32,6 +32,10 @@ local function checked(name: string, option: ControlTypes.Option, value: unknown
         end
     elseif kind == "writes" then
         if value == "copy" or value == "clone" then
+            return value
+        end
+    elseif kind == "storage" then
+        if value == "auto" or value == "roblox" or value == "memory" then
             return value
         end
     else
@@ -86,6 +90,10 @@ local function resolveOptions(
     end
     local mode: ControlTypes.Mode = if values.mode == "unlocked" then "unlocked" else "session"
     local writes: ControlTypes.Writes = if values.writes == "clone" then "clone" else "copy"
+    local storage: ControlTypes.StorageOption = if values.storage == "roblox"
+        then "roblox"
+        elseif values.storage == "memory" then "memory"
+        else "auto"
     return {
         mode = mode,
         freshReadBeforeWrite = flag("freshReadBeforeWrite"),
@@ -103,6 +111,7 @@ local function resolveOptions(
         viewSeconds = amount("viewSeconds"),
         viewEntries = amount("viewEntries"),
         viewReadsPerMinute = amount("viewReadsPerMinute"),
+        storage = storage,
     }
 end
 

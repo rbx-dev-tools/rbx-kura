@@ -229,6 +229,11 @@ export type Config = {
     -- The rules of the records of this instance (C3): "session" by default, or "unlocked" for data
     -- with no value (settings), with no owner and no lease.
     mode: ControlTypes.Mode?,
+    -- Where the records live (A18): "auto" by default, Roblox's data stores, and memory stores when
+    -- one probing read in Studio says Studio has no access to them; "roblox", the data stores
+    -- whatever Studio says (a load then fails as on an outage); "memory", memory stores, in Studio
+    -- and tests only. Never memory on a live server.
+    storage: ControlTypes.StorageOption?,
     -- A fresh read before every write that may commit (design 6.5). Off by default.
     freshReadBeforeWrite: boolean?,
     -- The share of the request budgets left to the game's own requests, from 0 to under 1 (E3).
@@ -368,6 +373,9 @@ export type PlayerData = {
     checkManifestAsync: () -> NamingTypes.ManifestSeen,
     -- What a module is built on (design 11.1). A game that loads no module never reads it.
     host: Host,
+    -- Where the records of this instance live (A18): "roblox" or "memory", chosen once when the
+    -- instance was made, or "probing" while the one read of the probe in Studio has not answered.
+    storage: () -> ServiceTypes.StorageState,
 }
 
 -- How a load treats a record another server holds (design 7.5). "ask", the default: the holder

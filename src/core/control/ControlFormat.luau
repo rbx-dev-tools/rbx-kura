@@ -71,6 +71,14 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
         default = ViewFormat.READS_PER_MINUTE,
         development = "asSet",
     },
+    -- Where the records live (A18, design 29.2): Roblox's data stores, or memory stores when Studio
+    -- has no access to them. Taken as set in Studio; a live server never serves memory.
+    storage = {
+        scopes = { "instance" },
+        kind = "storage",
+        default = "auto",
+        development = "asSet",
+    },
 }
 for _, option in OPTIONS do
     table.freeze(option.scopes)
@@ -176,6 +184,7 @@ local ROWS: { ControlTypes.Row } = {
         kind = "elsewhere",
         where = "the field `kinds` of the instance, and `kind` of a slice",
     },
+    { row = "Storage in Studio, `storage` (A18)", kind = "options", options = { "storage" } },
 }
 table.freeze(ROWS)
 
