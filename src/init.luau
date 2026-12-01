@@ -27,6 +27,7 @@ local createRobloxServices = require("@self/core/services/createRobloxServices")
 local erasurePatterns = require("@self/core/naming/erasurePatterns")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
+local readPages = require("@self/libraries/readPages")
 
 export type PlayerData = PlayerDataTypes.PlayerData
 export type Config = PlayerDataTypes.Config
@@ -68,4 +69,6 @@ return {
     erasurePatterns = erasurePatterns,
     -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
     perItem = perItem,
+    -- Every page of a data store listing, with a retry per page (ListKeysAsync, ListVersionsAsync).
+    readPages = readPages,
 }
