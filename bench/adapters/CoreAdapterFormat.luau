@@ -9,16 +9,27 @@ local CHANNELS: { [string]: string } = {
 }
 table.freeze(CHANNELS)
 
+-- What the `unlocked` mode keeps, as requirement C3 states it: complete states saved (E1, E2)
+-- and the schema (S1 to S6). Not E5: its checker judges a load by the key at `loaded`, not at the
+-- read, which a mode with no lock does not keep; C3 claims it again once a checker judges that.
+local UNLOCKED_STATES = { "E1", "E2", "S1", "S2", "S3", "S4", "S5", "S6" }
+table.freeze(UNLOCKED_STATES)
+
 local CoreAdapterFormat = {
     -- The game prefix and the data version of the naming context (design 11.7).
     GAME = "bench",
     DATA_VERSION = 1,
     -- The one slice the test game's data lives in.
     SLICE_KEY = "game",
+    -- Where a build that renames the slice keeps it, and the record migration that moves it there
+    -- (requirement S6, the scenario `sliceRenamedDuringRollout`).
+    RENAMED_SLICE_KEY = "progress",
+    RENAME_MIGRATION = "renameGame",
     -- The one developer product the adapter hands the receipts module: the grant is the operation
     -- the game names with each receipt, so one product stands for all.
     PRODUCT = 501,
     CHANNELS = CHANNELS,
+    UNLOCKED_STATES = UNLOCKED_STATES,
 }
 
 return table.freeze(CoreAdapterFormat)

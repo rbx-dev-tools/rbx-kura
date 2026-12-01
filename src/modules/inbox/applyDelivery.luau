@@ -23,7 +23,7 @@ local function applyDelivery(
     entry: InboxTypes.Delivery
 ): InboxTypes.CreditOutcome
     local host = state.host
-    local credit = host.apply(session, entry.operation, entry.args, entry.from)
+    local credit = host.apply(session, entry.operation, entry.args, entry.from, "credit")
     local reason = credit.reason
     if not credit.ok and reason ~= nil and InboxFormat.TRANSIENT_REASONS[reason] then
         return "Later"
@@ -37,6 +37,7 @@ local function applyDelivery(
         parked[entryKey(entry.from, entry.seq)] = entry
         host.setZone(session, InboxFormat.ZONE_PARKED, parked)
         host.services.report.count("inbox.parked", 1)
+        host.log("transfer", session, { outcome = "Parked", operation = entry.operation, counterpart = entry.from })
         host.services.report.warn(
             `inbox: parked {entryKey(entry.from, entry.seq)} for {entry.to}: "{entry.operation}" answered {reason or "nothing"}`
         )
@@ -54,6 +55,7 @@ local function applyDelivery(
             host.services.report.warn(message)
         end
     end
+    host.log("transfer", session, { outcome = "Credited", operation = entry.operation, counterpart = entry.from })
     return "Applied"
 end
 

@@ -9,18 +9,43 @@
 -- slice it touches, or it is refused with the reason ("Frozen", "Closing", what a plug-in closes
 -- them with) and nothing changes.
 --
+-- A slice a plug-in reserves is not changed at all, value or not (`changeRefusal`): the change is
+-- refused with the reason of the plug-in ("Busy" for a pending transaction).
+--
+-- `mode` says what becomes of steps that were accepted (`StoreTypes.StepsMode`): kept, or tried
+-- and dropped, or kept as decided, for the steps of a transaction that committed. Decided steps
+-- are those of one plug-in, `owner`, on slices it reserves itself: every slice they touch must be
+-- reserved by it, or they are refused ("NotReserved"). Its own reservation does not stop them,
+-- and neither a plug-in nor an `allow` hook of the game is asked whether they may run: they
+-- complete what a prepare accepted and a write made durable. The reservation of any other plug-in
+-- still refuses them. The lease of the core is asked in every mode.
+--
+-- Every slice is kept before any listener is told: a listener that changes a slice a later step
+-- also changed is not written over, and finds the record as all the steps left it.
+--
 -- `counterpart` is the other record of a transfer, when a module applies the steps: it goes to
 -- the listeners of `applied` with the session, the record and the totals after each step.
+local ControlTypes = require("../control/ControlTypes")
+local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
-local checkSlice = require("../slices/checkSlice")
+local askAllow = require("./askAllow")
+local callGame = require("../../libraries/callGame")
+local changeRefusal = require("../session/changeRefusal")
 local classifyFlow = require("../operations/classifyFlow")
-local commitSlice = require("./commitSlice")
 local exitRefusal = require("../session/exitRefusal")
-local runOperation = require("../operations/runOperation")
+local keepSlice = require("./keepSlice")
+local leaseRefusal = require("../session/leaseRefusal")
+local logReplay = require("./logReplay")
+local originOf = require("./originOf")
+local reportImpure = require("./reportImpure")
+local reservationOf = require("../session/reservationOf")
+local runStep = require("./runStep")
+local tellChanged = require("./tellChanged")
+local warnSlowCopy = require("./warnSlowCopy")
 
-local function refuse(reason: string, detail: unknown?): StoreTypes.Outcome
+local function refuse(reason: PlayerDataTypes.Reason, detail: unknown?): StoreTypes.Outcome
     return { ok = false, reason = reason, detail = detail, value = nil }
 end
 
@@ -28,7 +53,10 @@ local function applySteps(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     steps: { PlayerDataTypes.Step },
-    counterpart: string?
+    counterpart: string?,
+    given: PlayerDataTypes.Origin,
+    mode: StoreTypes.StepsMode,
+    owner: PlayerDataTypes.Plugin?
 ): (StoreTypes.Outcome, { unknown }, { PlayerDataTypes.Applied })
     local results: { unknown } = {}
     local applied: { PlayerDataTypes.Applied } = {}
@@ -38,33 +66,82 @@ local function applySteps(
         return refuse("Releasing"), results, applied
     end
 
+    local origin: PlayerDataTypes.Origin = originOf(context, given)
     local working: { [string]: unknown } = {}
     local changes: { StoreTypes.Change } = {}
     local events: { PlayerDataTypes.Applied } = {}
     local net: { [string]: number } = {}
     local arrived: { [string]: boolean } = {}
     local left: { [string]: boolean } = {}
+    local logged: { SessionTypes.ReplayEntry } = {}
     for index, step in steps do
         local operation = context.operations[step.operation]
         if operation == nil then
             error(`the operation "{step.operation}" is not declared on this instance`, 0)
+        end
+        if #context.allowHooks > 0 and mode ~= "decided" then
+            local refused: PlayerDataTypes.Reason? = askAllow(context, {
+                id = session.id,
+                record = session.handle.record,
+                slice = operation.slice,
+                operation = operation.name,
+                args = step.args,
+                counterpart = counterpart,
+                origin = origin,
+            })
+            if refused ~= nil then
+                return refuse(refused), results, applied
+            end
         end
         local entry = context.slices.slices[operation.slice]
         local old = working[operation.slice]
         if old == nil then
             old = session.data[operation.slice]
         end
-        local outcome = runOperation(operation, entry, old, step.args)
+        -- The game's `run`, totals, uniques, validator, codec and `once`, in one coroutine: what they
+        -- raise or a yield is a refusal with its stack, never an error thrown through the core (A12).
+        local writes: ControlTypes.Writes = operation.writes or entry.writes
+        local settings: OperationTypes.WriteSettings =
+            { writes = writes, doubleRun = entry.doubleRun, clock = context.services.clocks.clock }
+        local caught = callGame(context.detectYields, runStep, operation, entry, old, step.args, settings)
+        if not caught.ok then
+            local failure = caught.failure
+            local how = if failure.kind == "Yielded" then "yielded" else "raised"
+            context.raise(`the operation "{operation.name}" {how}: {failure.traceback}`)
+            return refuse(failure.kind, failure), results, applied
+        end
+        local ran = caught.value
+        local outcome = ran.outcome
+        local impure = outcome.difference
+        if impure ~= nil then
+            reportImpure(context, `the operation "{operation.name}"`, impure)
+        end
+        warnSlowCopy(context, operation.slice, outcome.seconds)
         if not outcome.applied then
             return refuse("Refused", outcome.result), results, applied
         end
-        local reason, detail = checkSlice(entry, outcome.data)
+        local reason: PlayerDataTypes.Reason? = ran.refusal
         if reason ~= nil then
-            return refuse(reason, detail), results, applied
+            return refuse(reason, ran.detail), results, applied
         end
-        working[operation.slice] = outcome.data
         results[index] = outcome.result
-        table.insert(changes, { slice = operation.slice, old = old, new = outcome.data, operation = operation.name })
+        if outcome.changed then
+            working[operation.slice] = outcome.data
+            table.insert(
+                changes,
+                { slice = operation.slice, old = old, new = outcome.data, operation = operation.name }
+            )
+            local written: SessionTypes.ReplayEntry = {
+                kind = "operation",
+                slice = operation.slice,
+                name = operation.name,
+                run = operation.run,
+                writes = writes,
+                args = step.args,
+                after = outcome.data,
+            }
+            table.insert(logged, written)
+        end
         for name, difference in outcome.deltas do
             net[name] = (net[name] or 0) + difference
         end
@@ -74,7 +151,6 @@ local function applySteps(
         for _, unique in outcome.uniquesOut do
             left[unique] = true
         end
-        local once = operation.once
         table.insert(events, {
             id = session.id,
             operation = operation.name,
@@ -83,7 +159,7 @@ local function applySteps(
             deltas = outcome.deltas,
             uniquesIn = outcome.uniquesIn,
             uniquesOut = outcome.uniquesOut,
-            once = if once then once(step.args) else nil,
+            once = ran.once,
             record = session.handle.record,
             session = session.sessionId,
             counterpart = counterpart,
@@ -97,17 +173,47 @@ local function applySteps(
             table.insert(gone, unique)
         end
     end
+    -- Only decided steps are made for a plug-in, and only on what that plug-in reserves.
+    local reserver: PlayerDataTypes.Plugin? = if mode == "decided" then owner else nil
+    for _, change in changes do
+        if
+            mode == "decided" and (reserver == nil or reservationOf(context, session, reserver, change.slice) == nil)
+        then
+            return refuse("NotReserved", change.slice), results, applied
+        end
+        local reserved: PlayerDataTypes.Reason? = changeRefusal(context, session, change.slice, reserver)
+        if reserved ~= nil then
+            return refuse(reserved), results, applied
+        end
+    end
     if classifyFlow(net, gone) then
-        local closed = exitRefusal(context, session, nil)
-        for _, change in changes do
-            closed = closed or exitRefusal(context, session, change.slice)
+        local closed: PlayerDataTypes.Reason? = leaseRefusal(context, session)
+        if mode ~= "decided" then
+            if closed == nil then
+                closed = exitRefusal(context, session, nil)
+            end
+            for _, change in changes do
+                if closed ~= nil then
+                    break
+                end
+                closed = exitRefusal(context, session, change.slice)
+            end
         end
         if closed ~= nil then
             return refuse(closed), results, applied
         end
     end
+    if mode == "trial" then
+        return { ok = true, value = results }, results, applied
+    end
     for _, change in changes do
-        commitSlice(context, session, change.slice, change.new, change.old, change.operation)
+        keepSlice(context, session, change.slice, change.new)
+    end
+    for _, change in changes do
+        tellChanged(context, session, change.slice, change.new, change.old, change.operation)
+    end
+    for _, written in logged do
+        logReplay(context, session, written)
     end
     for _, event in events do
         context.signals.applied.fire(event)

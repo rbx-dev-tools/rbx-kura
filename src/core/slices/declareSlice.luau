@@ -7,12 +7,17 @@ local SliceTypes = require("./SliceTypes")
 local checkSlice = require("./checkSlice")
 local inferValidator = require("./inferValidator")
 
+local WEAK_KEYS = table.freeze({ __mode = "k" })
+
 local function declareSlice(registry: SliceTypes.Registry, definition: SliceTypes.Definition): SliceTypes.Entry
     local key = definition.key
     if type(key) ~= "string" or key == "" then
         error("a slice needs a key: a string that is not empty", 0)
     elseif registry.slices[key] ~= nil then
-        error(`the slice "{key}" is declared twice`, 0)
+        error(
+            `the slice "{key}" is declared twice: at {registry.slices[key].site or "?"} and at {definition.site or "?"}`,
+            0
+        )
     elseif definition.default == nil then
         error(`the slice "{key}" needs a default`, 0)
     end
@@ -24,9 +29,19 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         end
         names[migration.name] = true
     end
+    -- A record migration lists its name under every slice it touches: a migration of the slice
+    -- with the same name would be taken for it.
+    local moves: { PlayerDataTypes.RecordMigration } = registry.recordMigrations or {}
+    for _, moved in moves do
+        local touches = table.find(moved.reads, key) ~= nil or table.find(moved.writes, key) ~= nil
+        if touches and names[moved.name] then
+            error(`the migration "{moved.name}" of slice "{key}" has the name of a record migration`, 0)
+        end
+    end
     local codec = definition.codec
     local entry: SliceTypes.Entry = {
         key = key,
+        site = definition.site,
         default = definition.default,
         studio = definition.studio,
         validate = definition.validate or inferValidator(definition.default),
@@ -38,10 +53,19 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         maxBytes = definition.maxBytes or SliceFormat.SLICE_MAX_BYTES,
         refuseBuffers = definition.refuseBuffers == true,
         encodeJson = registry.encodeJson,
+        freezeValues = definition.freezeValues ~= false,
+        writes = definition.writes or "copy",
+        doubleRun = definition.doubleRun == true,
+        replayCheck = definition.replayCheck == true,
+        validateEveryWrite = definition.validateEveryWrite == true,
+        -- Weak keys: a table no value of the slice holds any more is forgotten (design 19.4).
+        checked = {},
     }
-    local reason, detail = checkSlice(entry, entry.default)
+    setmetatable(entry.checked, WEAK_KEYS)
+    -- A default is checked whole, stored form included, whatever the option says (I6).
+    local reason, detail = checkSlice(entry, entry.default, true)
     if reason == nil and entry.studio ~= nil then
-        reason, detail = checkSlice(entry, entry.studio)
+        reason, detail = checkSlice(entry, entry.studio, true)
     end
     if reason ~= nil then
         error(`a default of slice "{key}" is refused ({reason}): {detail or ""}`, 0)

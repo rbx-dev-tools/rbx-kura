@@ -19,6 +19,12 @@
 (* still raises (DsLoseReply), or raises and lands later (DsTimeout then   *)
 (* LateLand).  Servers freeze and resume, and crash for good (a new        *)
 (* process is another server: a JobId is never reused).                    *)
+(*                                                                         *)
+(* Teleport (requirement E9).  A holder may save and release in ONE try    *)
+(* that it can cancel: when the call is known not to have left, the        *)
+(* session is active again with no confirmed write; when its outcome is    *)
+(* unknown, the session sends ordinary saves (phase "resolving") and no    *)
+(* value leaves until one of them is confirmed.                            *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
 
@@ -34,20 +40,23 @@ CONSTANTS
     BoundFaults,  \* TRUE: at most MaxFaults faults (for liveness)
     Reload,       \* TRUE: a server may load again after its session ended
     LateWrites,   \* TRUE: a call may raise and still land later
+    Teleports,    \* TRUE: a holder may teleport its player (a release it can cancel)
     Bug           \* "none", or the name of a deliberately broken variant
 
 ASSUME /\ Lease \in Nat /\ Margin \in Nat /\ Lease > Margin
        /\ Rates \subseteq (Nat \ {0}) /\ Rates # {}
        /\ MaxRenew \in Nat /\ MaxEpoch \in Nat /\ MaxFaults \in Nat
        /\ BoundFaults \in BOOLEAN /\ Reload \in BOOLEAN /\ LateWrites \in BOOLEAN
+       /\ Teleports \in BOOLEAN
        /\ Bug \in {"none", "WallClock", "AbsentLockIsOurs", "NoEpochCheck",
                    "LeaseFromReply", "TakerTimerFromSend", "FrozenClockStops",
                    "NoRevisionGuard", "ExitWhileReleasing", "AdoptWithLease",
-                   "ReleaseInRenewal", "ReleaseInRenewalExitsClosed"}
+                   "ReleaseInRenewal", "ReleaseInRenewalExitsClosed",
+                   "TeleportCancelBlind"}
 
 VARIABLES
     rec,       \* the record in the DataStore
-    phase,     \* per server: idle, loading, active, releasing, done, dead
+    phase,     \* per server: idle, loading, active, releasing, resolving, done, dead
     frozen,    \* per server: frozen servers take no step
     sess,      \* per server: epoch of its session (0 = none)
     rev,       \* per server: revision of its last owned write in the session
@@ -57,6 +66,7 @@ VARIABLES
     pend,      \* per server: local time since the call in flight was sent
     saveOk,    \* per holder: the last write was confirmed (not failed, not unknown)
     relSeen,   \* per holder: it has read a release request
+    tp,        \* per holder: its release is the one try of a teleport
     net,       \* per server: its call in flight, or the reply not yet handled
     late,      \* per server: a call that raised and may still land
     faults,    \* number of faults so far (moves only when BoundFaults)
@@ -64,7 +74,7 @@ VARIABLES
     foreignCommit \* history: owned data was committed by a non-owner
 
 vars == <<rec, phase, frozen, sess, rev, obs, wait, lease, pend, saveOk,
-          relSeen, net, late, faults, staleExit, foreignCommit>>
+          relSeen, tp, net, late, faults, staleExit, foreignCommit>>
 
 ----------------------------------------------------------------------------
 Valid   == Lease - Margin   \* a lease is trusted while its age is below this
@@ -92,6 +102,7 @@ Init ==
     /\ pend = [s \in Servers |-> 0]
     /\ saveOk = [s \in Servers |-> FALSE]
     /\ relSeen = [s \in Servers |-> FALSE]
+    /\ tp = [s \in Servers |-> FALSE]
     /\ net = [s \in Servers |-> Idle]
     /\ late = [s \in Servers |-> Idle]
     /\ faults = 0
@@ -165,7 +176,7 @@ StartLoad(s) ==
     /\ phase[s] = "idle"
     /\ phase' = [phase EXCEPT ![s] = "loading"]
     /\ UNCHANGED <<rec, frozen, sess, rev, obs, wait, lease, pend, saveOk,
-                   relSeen, net, late, faults, staleExit, foreignCommit>>
+                   relSeen, net, late, faults, tp, staleExit, foreignCommit>>
 
 \* One load attempt.  It asks for a takeover only when the counter it
 \* observed has stayed unchanged for Patience on its own clock.
@@ -178,7 +189,7 @@ SendClaim(s) ==
            IN net' = [net EXCEPT ![s] = Msg("claim", exp[1], exp[2], steal)]
     /\ pend' = [pend EXCEPT ![s] = 0]
     /\ UNCHANGED <<rec, phase, frozen, sess, rev, obs, wait, lease, saveOk,
-                   relSeen, late, faults, staleExit, foreignCommit>>
+                   relSeen, late, faults, tp, staleExit, foreignCommit>>
 
 \* A save or a renewal: every owned write carries the whole state and a new
 \* revision, and the local lease timer (pend) starts before it is sent.
@@ -190,11 +201,13 @@ SendWrite(s) ==
     /\ net' = [net EXCEPT ![s] = Msg("write", sess[s], rev[s] + 1, FALSE)]
     /\ pend' = [pend EXCEPT ![s] = 0]
     /\ UNCHANGED <<rec, phase, frozen, sess, obs, wait, lease, saveOk,
-                   relSeen, late, faults, staleExit, foreignCommit>>
+                   relSeen, late, faults, tp, staleExit, foreignCommit>>
 
-\* Save and release in one write.  From then on no value leaves.
-SendRelease(s) ==
+\* Save and release in one write.  From then on no value leaves.  teleport:
+\* this is the one try of a teleport, which the holder may cancel.
+SendRelease(s, teleport) ==
     /\ Alive(s) /\ net[s] = Idle /\ phase[s] = "active"
+    /\ tp' = [tp EXCEPT ![s] = teleport]
     /\ rev' = [rev EXCEPT ![s] = rev[s] + 1]
     /\ net' = [net EXCEPT ![s] = Msg("write", sess[s], rev[s] + 1, TRUE)]
     /\ phase' = [phase EXCEPT ![s] = "releasing"]
@@ -202,16 +215,36 @@ SendRelease(s) ==
     /\ UNCHANGED <<rec, frozen, sess, obs, wait, lease, saveOk,
                    relSeen, late, faults, staleExit, foreignCommit>>
 
-Leave(s) == SendRelease(s) /\ ~relSeen[s]   \* the player leaves
-Yield(s) == SendRelease(s) /\ relSeen[s]    \* another server asked
+Leave(s) == SendRelease(s, FALSE) /\ ~relSeen[s]   \* the player leaves
+Yield(s) == SendRelease(s, FALSE) /\ relSeen[s]    \* another server asked
+
+\* The game teleports the player: one try to save and release.
+Teleport(s) ==
+    /\ Teleports /\ ~relSeen[s] /\ rev[s] < MaxRenew
+    /\ SendRelease(s, TRUE)
 
 \* The release raised: send the same write again (same revision).
 RetryRelease(s) ==
-    /\ Alive(s) /\ net[s] = Idle /\ phase[s] = "releasing"
+    /\ Alive(s) /\ net[s] = Idle /\ phase[s] = "releasing" /\ ~tp[s]
     /\ net' = [net EXCEPT ![s] = Msg("write", sess[s], rev[s], TRUE)]
     /\ pend' = [pend EXCEPT ![s] = 0]
     /\ UNCHANGED <<rec, phase, frozen, sess, rev, obs, wait, lease, saveOk,
-                   relSeen, late, faults, staleExit, foreignCommit>>
+                   relSeen, late, faults, tp, staleExit, foreignCommit>>
+
+\* The one try of a teleport raised and may have landed.  The session sends an
+\* ordinary save with a new revision, again until one answers; it is not
+\* active meanwhile, so no value leaves.  A save that commits proves the
+\* release had not landed, and the revision guard keeps it from landing later.
+Resolve(s) ==
+    /\ Alive(s) /\ net[s] = Idle /\ tp[s]
+    /\ phase[s] \in {"releasing", "resolving"}
+    /\ rev[s] < MaxRenew
+    /\ rev' = [rev EXCEPT ![s] = rev[s] + 1]
+    /\ net' = [net EXCEPT ![s] = Msg("write", sess[s], rev[s] + 1, FALSE)]
+    /\ phase' = [phase EXCEPT ![s] = "resolving"]
+    /\ pend' = [pend EXCEPT ![s] = 0]
+    /\ UNCHANGED <<rec, frozen, sess, obs, wait, lease, saveOk,
+                   relSeen, tp, late, faults, staleExit, foreignCommit>>
 
 EndSession(s) ==
     /\ phase' = [phase EXCEPT ![s] = EndPhase]
@@ -273,7 +306,27 @@ HandleReply(s) ==
          [] phase[s] = "active" /\ m.k = "released" -> EndSession(s)
          [] phase[s] \in {"active", "releasing"} /\ m.k = "notowned" -> EndSession(s)
          [] phase[s] = "releasing" /\ m.k = "saved" -> EndSession(s)
+         [] phase[s] = "releasing" /\ tp[s] /\ m.k = "failed" ->
+              \* The try of a teleport is known not to have left: cancelled.
+              \* Value stays frozen until a write is confirmed, as after any
+              \* failed save.
+              /\ phase' = [phase EXCEPT ![s] = "active"]
+              /\ saveOk' = [saveOk EXCEPT ![s] = FALSE]
+              /\ UNCHANGED <<sess, rev, obs, wait, lease, relSeen>>
+         [] phase[s] = "releasing" /\ tp[s] /\ m.k = "error" /\ Bug = "TeleportCancelBlind" ->
+              \* Broken: cancel on an unknown outcome and serve on, lease kept.
+              /\ phase' = [phase EXCEPT ![s] = "active"]
+              /\ UNCHANGED <<sess, rev, obs, wait, lease, saveOk, relSeen>>
+         [] phase[s] = "resolving" /\ m.k = "saved" ->
+              \* A save committed after the unknown release: the session holds.
+              /\ phase' = [phase EXCEPT ![s] = "active"]
+              /\ lease' = [lease EXCEPT ![s] = NewLease(s)]
+              /\ saveOk' = [saveOk EXCEPT ![s] = TRUE]
+              /\ relSeen' = [relSeen EXCEPT ![s] = m.f]
+              /\ UNCHANGED <<sess, rev, obs, wait>>
+         [] phase[s] = "resolving" /\ m.k = "notowned" -> EndSession(s)
          [] OTHER -> UNCHANGED <<phase, sess, rev, obs, wait, lease, saveOk, relSeen>>
+    /\ tp' = [tp EXCEPT ![s] = tp[s] /\ phase'[s] \in {"releasing", "resolving"}]
     /\ net' = [net EXCEPT ![s] = Idle]
     /\ pend' = [pend EXCEPT ![s] = 0]
     /\ UNCHANGED <<rec, frozen, late, faults, staleExit, foreignCommit>>
@@ -292,7 +345,7 @@ ValueExit(s) ==
     /\ Alive(s) /\ LeaseValid(s)
     /\ staleExit' = (staleExit \/ ~Holds(s))
     /\ UNCHANGED <<rec, phase, frozen, sess, rev, obs, wait, lease, pend,
-                   saveOk, relSeen, net, late, faults, foreignCommit>>
+                   saveOk, relSeen, tp, net, late, faults, foreignCommit>>
 
 ----------------------------------------------------------------------------
 (* The DataStore.                                                          *)
@@ -308,7 +361,7 @@ DsRun(s, lost) ==
               IF phase[s] = "dead" THEN Idle
               ELSE IF lost THEN Msg("error", 0, 0, FALSE) ELSE t.reply]
     /\ UNCHANGED <<phase, frozen, sess, rev, obs, wait, lease, pend, saveOk,
-                   relSeen, late, staleExit>>
+                   relSeen, late, tp, staleExit>>
 
 DsApply(s) == DsRun(s, FALSE) /\ UNCHANGED faults
 
@@ -317,10 +370,16 @@ DsLoseReply(s) == CanFault /\ phase[s] # "dead" /\ DsRun(s, TRUE) /\ CountFault
 \* The call fails and writes nothing.  A DataStore outage is a run of these.
 DsFail(s) ==
     /\ CanFault /\ IsCall(net[s])
-    /\ net' = [net EXCEPT ![s] = IF phase[s] = "dead" THEN Idle ELSE Msg("error", 0, 0, FALSE)]
+    /\ \E known \in BOOLEAN :
+        \* known: the error says the request never left (a full queue, a
+        \* refused value).  Only the try of a teleport reads the difference.
+        /\ known => (Teleports /\ phase[s] = "releasing" /\ tp[s])
+        /\ net' = [net EXCEPT ![s] =
+              IF phase[s] = "dead" THEN Idle
+              ELSE Msg(IF known THEN "failed" ELSE "error", 0, 0, FALSE)]
     /\ CountFault
     /\ UNCHANGED <<rec, phase, frozen, sess, rev, obs, wait, lease, pend,
-                   saveOk, relSeen, late, staleExit, foreignCommit>>
+                   saveOk, relSeen, late, tp, staleExit, foreignCommit>>
 
 \* The call raises now and may still land later.
 DsTimeout(s) ==
@@ -329,7 +388,7 @@ DsTimeout(s) ==
     /\ net' = [net EXCEPT ![s] = IF phase[s] = "dead" THEN Idle ELSE Msg("error", 0, 0, FALSE)]
     /\ CountFault
     /\ UNCHANGED <<rec, phase, frozen, sess, rev, obs, wait, lease, pend,
-                   saveOk, relSeen, staleExit, foreignCommit>>
+                   saveOk, relSeen, tp, staleExit, foreignCommit>>
 
 LateLand(s) ==
     /\ late[s] # Idle
@@ -338,7 +397,7 @@ LateLand(s) ==
         /\ foreignCommit' = (foreignCommit \/ t.foreign)
     /\ late' = [late EXCEPT ![s] = Idle]
     /\ UNCHANGED <<phase, frozen, sess, rev, obs, wait, lease, pend, saveOk,
-                   relSeen, net, faults, staleExit>>
+                   relSeen, net, faults, tp, staleExit>>
 
 ----------------------------------------------------------------------------
 (* Server faults.                                                          *)
@@ -348,13 +407,13 @@ Freeze(s) ==
     /\ frozen' = [frozen EXCEPT ![s] = TRUE]
     /\ CountFault
     /\ UNCHANGED <<rec, phase, sess, rev, obs, wait, lease, pend, saveOk,
-                   relSeen, net, late, staleExit, foreignCommit>>
+                   relSeen, net, late, tp, staleExit, foreignCommit>>
 
 Resume(s) ==
     /\ frozen[s]
     /\ frozen' = [frozen EXCEPT ![s] = FALSE]
     /\ UNCHANGED <<rec, phase, sess, rev, obs, wait, lease, pend, saveOk,
-                   relSeen, net, late, faults, staleExit, foreignCommit>>
+                   relSeen, net, late, faults, tp, staleExit, foreignCommit>>
 
 \* The process dies and never comes back.  Its call in flight may still land.
 Crash(s) ==
@@ -368,6 +427,7 @@ Crash(s) ==
     /\ lease' = [lease EXCEPT ![s] = Valid]
     /\ pend' = [pend EXCEPT ![s] = 0]
     /\ saveOk' = [saveOk EXCEPT ![s] = FALSE]
+    /\ tp' = [tp EXCEPT ![s] = FALSE]
     /\ relSeen' = [relSeen EXCEPT ![s] = FALSE]
     /\ net' = [net EXCEPT ![s] = IF IsCall(net[s]) THEN net[s] ELSE Idle]
     /\ CountFault
@@ -382,7 +442,7 @@ Runs(s) == phase[s] # "dead" /\ ~(Bug = "FrozenClockStops" /\ frozen[s])
 Tick ==
     /\ \E d \in [Servers -> Rates] :
         /\ lease' = [s \in Servers |->
-              IF Runs(s) /\ phase[s] \in {"active", "releasing"}
+              IF Runs(s) /\ phase[s] \in {"active", "releasing", "resolving"}
               THEN Min(lease[s] + d[s], Valid) ELSE lease[s]]
         /\ wait' = [s \in Servers |->
               IF Runs(s) /\ phase[s] = "loading" /\ obs[s] # NoObs
@@ -391,13 +451,14 @@ Tick ==
               IF Runs(s) /\ net[s] # Idle
               THEN Min(pend[s] + d[s], PendCap) ELSE pend[s]]
     /\ UNCHANGED <<rec, phase, frozen, sess, rev, obs, saveOk, relSeen, net,
-                   late, faults, staleExit, foreignCommit>>
+                   late, faults, tp, staleExit, foreignCommit>>
 
 ----------------------------------------------------------------------------
 Next ==
     \/ Tick
     \/ \E s \in Servers :
         \/ StartLoad(s) \/ SendClaim(s) \/ SendWrite(s) \/ Leave(s) \/ Yield(s)
+        \/ Teleport(s) \/ Resolve(s)
         \/ RetryRelease(s) \/ HandleReply(s) \/ ValueExit(s)
         \/ DsApply(s) \/ DsLoseReply(s) \/ DsFail(s) \/ DsTimeout(s) \/ LateLand(s)
         \/ Freeze(s) \/ Resume(s) \/ Crash(s)
@@ -414,6 +475,7 @@ Fairness ==
         /\ WF_vars(SendWrite(s))
         /\ WF_vars(Yield(s))
         /\ WF_vars(RetryRelease(s))
+        /\ WF_vars(Resolve(s))
         /\ WF_vars(HandleReply(s))
         /\ WF_vars(DsApply(s))
         /\ WF_vars(Resume(s))
@@ -428,7 +490,8 @@ TypeOK ==
     /\ rec.epoch \in Nat /\ rec.renewCount \in Nat /\ rec.data \in Nat
     /\ rec.releaseRequested \in BOOLEAN
     /\ \A s \in Servers :
-        /\ phase[s] \in {"idle", "loading", "active", "releasing", "done", "dead"}
+        /\ phase[s] \in {"idle", "loading", "active", "releasing", "resolving", "done", "dead"}
+        /\ tp[s] \in BOOLEAN
         /\ lease[s] \in 0..Valid /\ wait[s] \in 0..Patience /\ pend[s] \in 0..PendCap
         /\ rev[s] \in 0..(MaxRenew + 1)
 

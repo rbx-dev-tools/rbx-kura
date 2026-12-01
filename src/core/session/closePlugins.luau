@@ -6,24 +6,24 @@
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
-local attempt = require("../../libraries/attempt")
 local createGate = require("../../libraries/createGate")
+local safeRun = require("../../libraries/safeRun")
 
 -- Instantiated through a typed variable: one solver does not infer T from the annotation alone.
-local createDone: (raise: (message: string) -> ()) -> LibraryTypes.Gate<boolean> = createGate
+local createDone: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<boolean> = createGate
 
 local function closePlugins(context: SessionTypes.Context)
     local services = context.services
-    local done = createDone(context.raise)
+    local done = createDone(services.tasks.resume)
     local running = 0
     for _, plugin in table.clone(context.plugins) do
         local beforeClose = plugin.beforeClose
         if beforeClose ~= nil then
             running += 1
             services.tasks.spawn(function()
-                local problem = attempt(beforeClose)
-                if problem ~= nil then
-                    context.raise(`beforeClose of the plug-in "{plugin.name}": {problem}`)
+                local failure = safeRun(beforeClose)
+                if failure ~= nil then
+                    context.raise(`beforeClose of the plug-in "{plugin.name}": {failure.traceback}`)
                 end
                 running -= 1
                 if running == 0 then

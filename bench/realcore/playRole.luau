@@ -1,5 +1,5 @@
--- The part of one role in every scenario, over the core loaded on the ports it is given. It runs
--- in a thread of its own, never in the main thread of the task: `runRole` explains why.
+-- The part of one role in every scenario, over the core loaded on the ports it is given. Whether
+-- it runs in the main thread of the task or in a thread of its own is the choice of `runRole`.
 --
 -- A role first leaves its mark and waits for the other one, so tasks that were queued apart begin
 -- together. Then it plays its scripts in order. A script that throws ends alone, and one that
@@ -12,6 +12,7 @@ local CoreRunTypes = require("./CoreRunTypes")
 local createStage = require("./createStage")
 local digestText = require("./digestText")
 local roleScripts = require("./roles/roleScripts")
+local safeRun = require("../../src/libraries/safeRun")
 
 local function playRole(engine: CoreRunTypes.Engine, options: CoreRunTypes.Options): string
     local lines: { string } = {}
@@ -39,14 +40,12 @@ local function playRole(engine: CoreRunTypes.Engine, options: CoreRunTypes.Optio
             continue
         end
         stage.emit(script.scenario, "begin", {})
-        local problem: string? = nil
-        local ok = xpcall(function()
+        -- The trace is taken where the error is raised, while its stack is still there.
+        local failure = safeRun(function()
             script.run(stage)
-        end, function(raised: unknown)
-            -- The trace is taken in the handler, while the stack of the error is still there.
-            problem = string.sub(debug.traceback(tostring(raised), 2), 1, CoreRunFormat.MESSAGE_LENGTH)
         end)
-        stage.emit(script.scenario, "end", { ok = ok, problem = problem })
+        local problem: string? = if failure then string.sub(failure.traceback, 1, CoreRunFormat.MESSAGE_LENGTH) else nil
+        stage.emit(script.scenario, "end", { ok = failure == nil, problem = problem })
     end
 
     stage.emit(CoreRunFormat.RUN, "done", { seconds = math.floor(stage.elapsed() * 10 + 0.5) / 10 })

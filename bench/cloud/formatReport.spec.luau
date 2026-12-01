@@ -1,10 +1,7 @@
 local CloudTypes = require("./CloudTypes")
 local SpecTypes = require("../spec/SpecTypes")
 local formatReport = require("./formatReport")
-
-local function has(text: string, part: string): boolean
-    return string.find(text, part, 1, true) ~= nil
-end
+local hasText = require("../libraries/hasText")
 
 local REPORT: CloudTypes.Report = {
     runId = "gh-1234567890-1",
@@ -50,32 +47,42 @@ local REPORT: CloudTypes.Report = {
 return function(spec: SpecTypes.Spec)
     spec.test("the report has a line per case with its verdict", function(expect)
         local text = formatReport(REPORT)
-        expect.truthy(has(text, "Run `gh-1234567890-1`: **FAILED**. Cases: 1 pass, 1 divergence, 1 skipped."))
-        expect.truthy(has(text, "| set then get | pass | 1.2 |  |"))
-        expect.truthy(has(text, "| needs faults | skipped | 0.0 | needs faults |"))
+        expect.truthy(hasText(text, "Run `gh-1234567890-1`: **FAILED**. Cases: 1 pass, 1 divergence, 1 skipped."))
+        expect.truthy(hasText(text, "| set then get | pass | 1.2 |  |"))
+        expect.truthy(hasText(text, "| needs faults | skipped | 0.0 | needs faults |"))
     end)
 
     spec.test("a detail cannot break the table", function(expect)
         local text = formatReport(REPORT)
-        expect.truthy(has(text, "| refuses | divergence | 3.0 | real: a \\| b second line; fake: pass |"))
+        expect.truthy(hasText(text, "| refuses | divergence | 3.0 | real: a \\| b second line; fake: pass |"))
     end)
 
     spec.test("a measurement shows its reading next to what the fake does, then its numbers", function(expect)
         local text = formatReport(REPORT)
-        expect.truthy(has(text, "| callCosts | Q4 | measured | a cancelled call took 1 | both at the call |"))
-        expect.truthy(has(text, '`callCosts`: `{"spent":1}`'))
-        expect.truthy(not has(text, "`experienceBudget`: "), "no numbers for a measurement that has none")
+        expect.truthy(hasText(text, "| callCosts | Q4 | measured | a cancelled call took 1 | both at the call |"))
+        expect.truthy(hasText(text, '`callCosts`: `{"spent":1}`'))
+        expect.truthy(not hasText(text, "`experienceBudget`: "), "no numbers for a measurement that has none")
     end)
 
     spec.test("the notes of the cases are listed with their case", function(expect)
         local text = formatReport(REPORT)
-        expect.truthy(has(text, "- `buffers`: zeros 1024: zbase64 \\| 58 bytes"))
+        expect.truthy(hasText(text, "- `buffers`: zeros 1024: zbase64 \\| 58 bytes"))
     end)
 
     spec.test("the error texts and the cleanup are reported", function(expect)
         local text = formatReport(REPORT)
-        expect.truthy(has(text, "- SetAsync: `104: Cannot store Array in data store.`"))
-        expect.truthy(has(text, "Stores deleted: 1. Stores left behind: 0."))
-        expect.truthy(has(text, "40 sent, 0 refused"))
+        expect.truthy(hasText(text, "- SetAsync: `104: Cannot store Array in data store.`"))
+        expect.truthy(hasText(text, "Stores deleted: 1. Stores left behind: 0."))
+        expect.truthy(hasText(text, "40 sent, 0 refused"))
+        expect.truthy(not hasText(text, "The first write that raised"), "no error when none raised")
+    end)
+
+    spec.test("the first outside write that raised is reported with its stack", function(expect)
+        local report = table.clone(REPORT)
+        report.outside = { sent = 40, failed = 1, firstProblem = "the transport broke\nwriteOutside:12" }
+        local text = formatReport(report)
+        expect.truthy(hasText(text, "40 sent, 1 refused"), text)
+        expect.truthy(hasText(text, "  The first write that raised:\n\n  ```text\n  the transport broke\n"), text)
+        expect.truthy(hasText(text, "  writeOutside:12\n  ```"), text)
     end)
 end

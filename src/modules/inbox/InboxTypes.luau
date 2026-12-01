@@ -8,13 +8,6 @@ local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../../core/record/RecordTypes")
 
--- A pending with the function that settles it, for whoever made it.
-export type PendingControl<R> = {
-    pending: PlayerDataTypes.Pending<R>,
-    -- Settles once; later calls do nothing.
-    settle: (status: PlayerDataTypes.PendingStatus, result: PlayerDataTypes.Result<R>) -> (),
-}
-
 -- One transfer on its way: the stored shape of an entry of `outbox`, `inbox` and `parked`.
 export type Delivery = {
     -- Source and target records, "<kind>/<key>".
@@ -76,7 +69,7 @@ export type Source = {
     session: PlayerDataTypes.Session,
     -- Keys of the outbox entries a saved write of this session carried, or the load found.
     durable: { [string]: boolean },
-    pendings: { [string]: PendingControl<nil> },
+    pendings: { [string]: PlayerDataTypes.PendingControl<nil> },
     -- Per target: failed tries in a row, and the local clock before which it is not tried again.
     attempts: { [string]: number },
     retryAt: { [string]: number },

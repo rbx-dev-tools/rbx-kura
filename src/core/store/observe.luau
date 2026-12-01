@@ -4,6 +4,7 @@
 -- sessions already bound keep their cleanup.
 local SessionTypes = require("../session/SessionTypes")
 
+local safeCall = require("../../libraries/safeCall")
 local function observe(context: SessionTypes.Context, bind: SessionTypes.Binder): () -> ()
     table.insert(context.binders, bind)
     local ids: { SessionTypes.Id } = {}
@@ -13,9 +14,10 @@ local function observe(context: SessionTypes.Context, bind: SessionTypes.Binder)
     for _, id in ids do
         local session = context.held[id]
         if session ~= nil then
-            local ok, cleanup = pcall(bind, id)
-            if not ok then
-                context.raise(tostring(cleanup))
+            local caught = safeCall(bind, id)
+            local cleanup = if caught.ok then caught.value else nil
+            if not caught.ok then
+                context.raise(caught.failure.traceback)
             elseif cleanup ~= nil then
                 table.insert(session.cleanups, cleanup)
             end

@@ -4,7 +4,9 @@
 -- policy calls `loadAsync` and `releaseAsync` itself.
 --
 -- The state is kept by user id and by visit, never by a Player object: the release of a visit
--- takes the session that visit loaded, so the handler of an old visit cannot release a new one.
+-- takes the session that visit holds, so the handler of an old visit cannot release a new one.
+-- A visit holds the session it loaded, or the one the library loaded again for it after a
+-- teleport that did not happen (requirement E9), which `loaded` announces.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 
@@ -14,6 +16,9 @@ export type Messages = {
     -- Shown to a player whose session was taken by another server.
     sessionLost: string,
 }
+
+-- One visit of a player: whether it ended, and the session it holds.
+type Visit = { gone: boolean, session: PlayerDataTypes.Session? }
 
 local function bindPlayers(
     playerData: PlayerDataTypes.PlayerData,
@@ -29,32 +34,44 @@ local function bindPlayers(
             players.kick(id, messages.sessionLost)
         end
     end)
+    -- The visit of each player present, by user id.
+    local visits: { [number]: Visit } = {}
+    local stopLoaded = playerData.signals.loaded.connect(function(id: PlayerDataTypes.Id)
+        local visit = if type(id) == "number" then visits[id] else nil
+        if visit ~= nil and not visit.gone then
+            visit.session = playerData.sessionOf(id)
+        end
+    end)
     local stopObserving = players.observe(function(userId: number, left: (onLeft: () -> ()) -> ())
-        local gone = false
-        local session: PlayerDataTypes.Session? = nil
+        local visit: Visit = { gone = false, session = nil }
+        visits[userId] = visit
         left(function()
-            gone = true
-            local loaded = session
+            visit.gone = true
+            if visits[userId] == visit then
+                visits[userId] = nil
+            end
+            local loaded = visit.session
             if loaded ~= nil then
                 playerData.releaseAsync(loaded)
             end
         end)
         services.tasks.spawn(function()
             local result = playerData.loadAsync(userId, function(): boolean
-                return gone
+                return visit.gone
             end)
             if result.ok then
-                session = result.value
-                if gone then
+                visit.session = result.value
+                if visit.gone then
                     playerData.releaseAsync(result.value)
                 end
-            elseif not gone then
+            elseif not visit.gone then
                 players.kick(userId, messages.loadFailed)
             end
         end)
     end)
     return function()
         stopLost()
+        stopLoaded()
         stopObserving()
     end
 end

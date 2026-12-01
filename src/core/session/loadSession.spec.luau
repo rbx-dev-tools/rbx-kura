@@ -1,5 +1,6 @@
 -- The load and the handover between servers (design 7.5, 7.6), on the simulated services. The
 -- bench proves the protocol under faults and interleavings; these are its plain cases.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
@@ -15,6 +16,13 @@ local function ownerField(world: TestingTypes.MemoryWorld, field: string): unkno
     local meta = if record then asTable(record.meta) else nil
     local owner = if meta then asTable(meta.owner) else nil
     return if owner then owner[field] else nil
+end
+
+-- The release request the stored record carries, if any.
+local function releaseRequest(world: TestingTypes.MemoryWorld): unknown
+    local record = asTable(world.stored(STORE, KEY))
+    local meta = if record then asTable(record.meta) else nil
+    return if meta then meta.release else nil
 end
 
 return function(spec: SpecTypes.Spec)
@@ -112,6 +120,65 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.playerData.exitsOpen(USER_ID), false, "no lease until a save lands")
         world.advance(2)
         expect.equal(game.playerData.exitsOpen(USER_ID), true, "the first Saved starts it")
+    end)
+
+    spec.test("a quiet load leaves a live holder alone: no request, nothing written, and it says Held", function(expect)
+        local world = createMemoryWorld()
+        local first, tool = createCoinsGame(world, "job-a"), createCoinsGame(world, "job-tool")
+        first.playerData.loadAsync(USER_ID)
+        first.playerData.apply(USER_ID, first.earn, 40)
+        local released: { string } = {}
+        first.playerData.signals.released.connect(function(_, how: string)
+            table.insert(released, how)
+        end)
+        local answer: { result: PlayerDataTypes.Result<PlayerDataTypes.Session>? } = {}
+        tool.playerData.host.services.tasks.spawn(function()
+            answer.result = tool.playerData.loadAsync(USER_ID, nil, "quiet")
+        end)
+        expect.equal(answer.result, nil, "it watches the holder")
+        expect.equal(releaseRequest(world), nil, "and asks it nothing")
+        -- The holder renews within its period: somebody lives there.
+        world.advance(15)
+        local result = answer.result
+        expect.equal(if result ~= nil and not result.ok then result.reason else "none", "Held")
+        expect.equal(releaseRequest(world), nil)
+        expect.equal(ownerField(world, "sessionId"), "job-a#1")
+        world.advance(30)
+        expect.equal(released, {}, "the holder was never asked for its record")
+        expect.equal(first.balance(USER_ID), 40)
+        expect.equal(first.playerData.exitsOpen(USER_ID), true)
+    end)
+
+    spec.test("a quiet load takes over a holder that stayed still for the lease and its margin", function(expect)
+        local world = createMemoryWorld()
+        local first, tool = createCoinsGame(world, "job-a"), createCoinsGame(world, "job-tool")
+        first.playerData.loadAsync(USER_ID)
+        first.playerData.apply(USER_ID, first.earn, 7)
+        first.playerData.saveAsync(USER_ID)
+        world.stop("job-a")
+        local answer: { result: PlayerDataTypes.Result<PlayerDataTypes.Session>? } = {}
+        tool.playerData.host.services.tasks.spawn(function()
+            answer.result = tool.playerData.loadAsync(USER_ID, nil, "quiet")
+        end)
+        world.advance(34.9)
+        expect.equal(answer.result, nil, "35 s have not passed on its clock")
+        expect.equal(releaseRequest(world), nil)
+        world.advance(5)
+        local result = answer.result
+        expect.truthy(result ~= nil and result.ok, "taken over")
+        expect.equal(tool.balance(USER_ID), 7)
+        expect.equal(ownerField(world, "sessionId"), "job-tool#1")
+    end)
+
+    spec.test("a quiet load does not end a session of its own server", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.loadAsync(USER_ID)
+        game.playerData.apply(USER_ID, game.earn, 3)
+        local quiet = game.playerData.loadAsync(USER_ID, nil, "quiet")
+        expect.equal(if quiet.ok then "ok" else quiet.reason, "Held")
+        expect.equal(game.balance(USER_ID), 3, "the session is still there")
+        expect.equal(ownerField(world, "sessionId"), "job-a#1")
     end)
 
     spec.test("a second load on the same server waits for the release of the first", function(expect)

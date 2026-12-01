@@ -9,11 +9,18 @@
 -- it. A call that fails is never read as "held": it is tried again, and no takeover follows from
 -- an error. The observation of a holder starts again whenever any of its three fields changed,
 -- and its clock is read after the read returned (P3).
+--
+-- A quiet load (`PlayerDataTypes.LoadMode`) asks nothing of a holder: it watches it, takes the
+-- record over when the holder stayed still long enough, by the same conditional write 1, and
+-- stops with "Held" as soon as the holder moved. It writes nothing else to a key it does not
+-- take.
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
-local acquireTransform = require("./acquireTransform")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
+local logStep = require("../report/logStep")
+local migrationSlice = require("../slices/migrationSlice")
 local nextBackoff = require("../../libraries/nextBackoff")
 local prepareLoad = require("../slices/prepareLoad")
 local readFresh = require("./readFresh")
@@ -29,8 +36,9 @@ end
 local function acquireRecord(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
-    cancelled: (() -> boolean)?
-): string?
+    cancelled: (() -> boolean)?,
+    mode: PlayerDataTypes.LoadMode
+): PlayerDataTypes.Reason?
     local services = context.services
     local clocks, tasks = services.clocks, services.tasks
     local started = readStamp(clocks)
@@ -62,6 +70,7 @@ local function acquireRecord(
             sessionId = session.sessionId,
             observed = if observation then observation.holder else nil,
             due = observation ~= nil and takeoverDue(observation, clocks),
+            request = mode ~= "quiet",
             written = stampWritten(services),
             prepare = function(record)
                 return prepareLoad(context.slices, record, services.server.isStudio)
@@ -75,14 +84,14 @@ local function acquireRecord(
             -- The shutdown began while the read was away: nothing more is sent.
             return "Closing"
         end
-        local record, seen = acquireTransform(input, fresh.value)
+        local record, seen = context.transforms.acquire(input, fresh.value)
         local committed = false
         local sentAt = readStamp(clocks)
         if record ~= nil then
             local last: { seen: SessionTypes.AcquireSeen? } = {}
             local function call(): boolean
                 local value = session.store:UpdateAsync(session.name.key, function(stored, info)
-                    local new, saw = acquireTransform(input, stored)
+                    local new, saw = context.transforms.acquire(input, stored)
                     last.seen = saw
                     if new == nil then
                         return nil, nil, nil
@@ -92,7 +101,7 @@ local function acquireRecord(
                 end)
                 return value ~= nil
             end
-            local answer = callWithin(tasks.spawn, tasks.delay, context.raise, SessionFormat.CALL_TIMEOUT_SECONDS, call)
+            local answer = callWithin(tasks.spawn, tasks.delay, tasks.resume, SessionFormat.CALL_TIMEOUT_SECONDS, call)
             local saw = last.seen
             if answer.status ~= "returned" or saw == nil then
                 -- It may have landed: the next turn carries the same session id and finds out.
@@ -106,6 +115,9 @@ local function acquireRecord(
                 continue
             end
             seen = saw
+            if committed and saw.outcome == "Waiting" then
+                logStep(context, "releaseRequest", session, { outcome = "Sent" })
+            end
         end
 
         local prepared = seen.prepared
@@ -113,11 +125,20 @@ local function acquireRecord(
             if seen.detail ~= nil then
                 services.report.warn(`the load of {session.name.key} is refused ({seen.reason}): {seen.detail}`)
             end
+            logStep(context, "acquire", session, { outcome = seen.reason or "Corrupt" })
             return seen.reason or "Corrupt"
         elseif seen.outcome == "Acquired" and prepared ~= nil then
             session.epoch = seen.epoch
             session.data = prepared.data
             session.migrations = prepared.migrations
+            -- A slice a migration reshaped is a change: the unlocked mode writes it with its first save.
+            for _, name in prepared.migrations do
+                local key = migrationSlice(name)
+                if key ~= nil then
+                    session.changed[key] = 0
+                end
+            end
+            session.removed = prepared.removed
             -- A copy of the table, not of the zones: a zone is replaced, never changed in place.
             session.zones = table.clone(seen.zones or {})
             if committed then
@@ -125,11 +146,23 @@ local function acquireRecord(
                 session.leaseStart = sentAt
                 session.lastOutcome = "Saved"
             end
-            session.due = { from = sentAt, after = if committed then SessionFormat.RENEW_PERIOD_SECONDS else 0 }
+            -- An adopted record earns its lease with a save at once; an unlocked one has none to earn.
+            local earned = committed or context.mode == "unlocked"
+            session.due = { from = sentAt, after = if earned then SessionFormat.RENEW_PERIOD_SECONDS else 0 }
+            if context.debug then
+                logStep(context, if input.due and committed then "takeover" else "acquire", session, {
+                    outcome = if seen.adopted then "Adopted" elseif committed then "Acquired" else "Read",
+                    durations = { load = clocks.clock() - started.clock },
+                })
+            end
             return nil
         end
         local holder = seen.holder
         if holder ~= nil and (observation == nil or not sameHolder(observation.holder, holder)) then
+            if mode == "quiet" and observation ~= nil then
+                -- It renewed, or another server took the record: somebody lives there.
+                return "Held"
+            end
             observation = { holder = holder, since = readStamp(clocks) }
         end
         polls += 1

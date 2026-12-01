@@ -18,6 +18,11 @@ return table.freeze({
     -- The renewal is the periodic save (E3): this is also the most a crash loses, and the longest
     -- a holder takes to see a release request.
     RENEW_PERIOD_SECONDS = 10,
+    -- The most the renewals may take of the writes a player brings to the budget of the
+    -- experience, 20 a minute (requirements section 0, E10): `RENEW_PERIOD_SECONDS` is chosen so
+    -- that 60 / period stays under this share of them. The bench measures it on a full server
+    -- (scenario `fullServerRenewals`).
+    RENEW_BUDGET_SHARE = 0.35,
     -- Spreads the renewals of players who joined together: a period is shortened by up to this.
     RENEW_JITTER = 0.2,
     -- The holder stops letting value out this long before its lease ends.
@@ -53,4 +58,12 @@ return table.freeze({
     -- Of that budget, how long the releases of a shutdown wait for the plug-ins to hand over
     -- what they hold (design 7.7).
     PLUGIN_CLOSE_SECONDS = 5,
+    -- Between two looks of the shutdown at the sessions it waits for (E12): the most the close of
+    -- a server is late on its last release.
+    CLOSE_POLL_SECONDS = 0.1,
+    -- How long a release waits for a plug-in to free a slice that has collectors, as a
+    -- transaction does once it is decided, and how often it looks. The same few seconds a
+    -- shutdown gives the plug-ins.
+    RESERVED_RELEASE_SECONDS = 5,
+    RESERVED_RELEASE_POLL_SECONDS = 0.1,
 })

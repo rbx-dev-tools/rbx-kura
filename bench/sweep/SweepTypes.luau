@@ -15,6 +15,9 @@ export type ScenarioSummary = {
     -- Violations over all seeds, by requirement id, and the seeds in which each id was breached.
     violations: { [string]: number },
     failingSeeds: { [string]: { number } },
+    -- Breaches of requirements the mode of the library does not state (C3), by id: counted, never
+    -- a failure of the sweep.
+    outside: { [string]: number },
     -- Violations over all seeds, by rule ("id: rule").
     rules: { [string]: number },
     -- One example of each breached rule, with the seed to replay.
@@ -45,6 +48,11 @@ export type ScenarioSummary = {
     releases: number,
     releasesMisreported: number,
     threadErrors: number,
+    -- Over the seeds, the largest share the writes of a held server took of the write budget of
+    -- the experience and of its own, and the requests that met a throttle code (E10).
+    maxWriteShare: number,
+    maxServerWriteShare: number,
+    throttled: number,
     -- Virtual seconds simulated and scheduler steps taken, over all seeds.
     virtualSeconds: number,
     steps: number,

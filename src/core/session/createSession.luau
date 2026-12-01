@@ -10,7 +10,7 @@ local readStamp = require("../../libraries/readStamp")
 local recordName = require("../naming/recordName")
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
-local createEndGate: (raise: (message: string) -> ()) -> LibraryTypes.Gate<string> = createGate
+local createEndGate: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<string> = createGate
 
 local function createSession(context: SessionTypes.Context, id: SessionTypes.Id): SessionTypes.Session
     local services = context.services
@@ -29,7 +29,9 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         epoch = 0,
         state = "Loading",
         data = {},
+        changed = {},
         migrations = {},
+        forms = {},
         zones = {},
         revision = 0,
         savedRevision = 0,
@@ -44,13 +46,15 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         releaseStart = nil,
         releaseReason = "Saved",
         finalCollected = false,
+        uncollected = {},
         superseded = false,
         exitsAnnounced = false,
         cancelExitsTimer = nil,
         cancelSaveTimer = nil,
-        ended = createEndGate(context.raise),
+        ended = createEndGate(services.tasks.resume),
         endOutcome = "NotOwned",
         cleanups = {},
+        replay = nil,
     }
 end
 

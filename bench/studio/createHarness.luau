@@ -5,7 +5,7 @@ local StudioFormat = require("./StudioFormat")
 local StudioTypes = require("./StudioTypes")
 local createTestGame = require("./createTestGame")
 local encodeVerdict = require("./encodeVerdict")
-local traceProblem = require("../../src/libraries/traceProblem")
+local safeRun = require("../../src/libraries/safeRun")
 
 local function createHarness(engine: StudioTypes.Engine, scenarios: { StudioTypes.Scenario }): StudioTypes.Harness
     local game: StudioTypes.TestGame? = nil
@@ -64,11 +64,12 @@ local function createHarness(engine: StudioTypes.Engine, scenarios: { StudioType
         running[path] = true
         current.services.tasks.spawn(function()
             local verdict: StudioTypes.Verdict = { ok = false, detail = "the phase did not end", facts = {} }
-            xpcall(function()
+            local failure = safeRun(function()
                 verdict = phase(stage)
-            end, function(problem: unknown)
-                verdict = { ok = false, detail = traceProblem(problem), facts = {} }
             end)
+            if failure ~= nil then
+                verdict = { ok = false, detail = failure.traceback, facts = {} }
+            end
             verdicts[path] = verdict
             running[path] = nil
             engine.report(

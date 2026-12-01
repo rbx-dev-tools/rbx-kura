@@ -10,30 +10,31 @@
 -- The dropper picking up their own item takes it back, with no transfer.
 local DropTypes = require("./DropTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
-local createPending = require("../inbox/createPending")
-local refusedPending = require("../inbox/refusedPending")
+local createPending = require("../../libraries/createPending")
+local refusedPending = require("../../libraries/refusedPending")
 local setGrounded = require("./setGrounded")
 local takeBack = require("./takeBack")
 
 local function pickUp(state: DropTypes.State, pickerId: PlayerDataTypes.Id, item: string): PlayerDataTypes.Pending<nil>
     local host = state.host
     local raise = host.services.report.fail
+    local resume = host.services.tasks.resume
     local label = `pickUp>{item}`
     local dropped = state.ground[item]
     if dropped == nil then
-        return refusedPending(label, raise, "NotOnGround")
+        return refusedPending(label, resume, raise, "NotOnGround")
     elseif host.sessionOf(dropped.session.record) ~= dropped.session then
         -- The record is no longer held as it was: its next load gives the item back.
         state.ground[item] = nil
         dropped.cancel()
-        return refusedPending(label, raise, "NotOnGround")
+        return refusedPending(label, resume, raise, "NotOnGround")
     end
     if host.recordOf(pickerId) == dropped.session.record then
         local back = takeBack(state, item)
         if not back.ok then
-            return refusedPending(label, raise, back.reason, back.detail)
+            return refusedPending(label, resume, raise, back.reason, back.detail)
         end
-        local control = createPending(label, raise)
+        local control = createPending(label, resume, raise)
         control.settle("done", { ok = true, value = nil })
         return control.pending
     end

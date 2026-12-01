@@ -20,6 +20,11 @@ export type SessionHooks = {
     onSessionLost: () -> (),
     -- True once the player left while the load was still running.
     cancelled: () -> boolean,
+    -- Capability `teleport`: the session ended on a release for a teleport that did not happen,
+    -- and the library is about to load the record again by itself (requirement E9).
+    onReloading: (() -> ())?,
+    -- That load is over: `session` replaces the one the game had.
+    onReloaded: ((session: Session) -> ())?,
 }
 
 export type Session = {
@@ -35,6 +40,10 @@ export type Session = {
     save: () -> SaveResult,
     -- Saves and releases the session. Yields until the library knows the result.
     release: () -> SaveResult,
+    -- Capability `teleport`: sends the player to another server through the library, which calls
+    -- `send` only once the record is saved and released (requirement E9). Yields. "Sent", or the
+    -- library's reason: the player then stays, on this session or on the one `onReloaded` gave.
+    teleport: ((send: () -> ()) -> string)?,
 }
 
 -- One step of a transaction: a named operation on the data of one session.
@@ -142,12 +151,16 @@ export type Adapter = {
     name: string,
     -- What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`,
     -- `schema` (it validates and migrates a record itself, inside the load), `audit`, `limits` (a
-    -- size limit per record and a rate limit per player), and the capabilities of the tools.
+    -- size limit per record and a rate limit per player), `teleport` (it sends a player to another
+    -- server itself, once the record is released), and the capabilities of the tools.
     capabilities: { [string]: boolean },
     -- The data store the library keeps profiles in.
     store: string,
     keyOf: (userId: number) -> string,
     userOf: (key: string) -> number?,
+    -- The requirements the mode of the library states it keeps (C3), by id: a breach of another one
+    -- is counted apart and fails nothing. Nil for a library that claims every requirement.
+    states: { string }?,
     -- Whether the session lock lives in the key, so `holder` tells the rightful owner. Without it
     -- the checker takes the last server that loaded the profile as its owner.
     locksInKey: boolean,

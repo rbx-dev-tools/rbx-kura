@@ -1,12 +1,12 @@
--- The size a data store counts against the limit of a value: the length of the value as
+-- The size of a value as the DataStore service counts it: the length of the text
 -- HttpService:JSONEncode writes it (docs/values.md), or nil for a value the encoder refuses, such
 -- as a string that is not UTF-8, which the service does not store.
 local encodeRobloxJson = require("./encodeRobloxJson")
-local traceProblem = require("../../src/libraries/traceProblem")
+local safeCall = require("../../src/libraries/safeCall")
 
 local function storedSize(value: unknown): number?
-    local encoded, json = xpcall(encodeRobloxJson, traceProblem, value)
-    return if encoded then #json else nil
+    local encoded = safeCall(encodeRobloxJson, value)
+    return if encoded.ok then #encoded.value else nil
 end
 
 return storedSize

@@ -1,0 +1,61 @@
+-- Types of control (design 18, requirements C1 to C4): the options a game sets, where it may set
+-- each one, and the settings in force once the defaults and the development checks are applied.
+
+-- Where an option is set: on the instance (`createPlayerData`), on a slice (`slice`), or on an
+-- operation (`operation`).
+export type Scope = "instance" | "slice" | "operation"
+
+-- Where the library runs. In Studio and under the test world (the memory world, the bench) the
+-- development checks are forced on (C4).
+export type Environment = "studio" | "test" | "live"
+
+-- What a development environment does with an option: a check that stays on whatever the game
+-- sets, or a setting taken as it is.
+export type Development = "forced" | "asSet"
+
+-- The rules a kind of record keeps (C3): `session` (owner, lease, epoch: sections 6 to 8 of the
+-- design), or `unlocked` (no owner, no lease, the last complete state wins).
+export type Mode = "session" | "unlocked"
+
+-- What `run` and `edit` get (A10, design 19.2): `copy`, a private deep copy they may change in place
+-- and return, whose sharing with the old value is restored by origin; `clone`, the frozen value
+-- itself, which they clone along the path they change.
+export type Writes = "copy" | "clone"
+
+-- The kind of value an option takes.
+export type Kind = "boolean" | "number" | "mode" | "writes"
+
+-- One option, declared once in `ControlFormat`.
+export type Option = {
+    scopes: { Scope },
+    kind: Kind,
+    -- What a game that sets nothing gets (C1).
+    default: boolean | number | Mode | Writes,
+    development: Development,
+}
+
+-- What a row of the requirements' table of tunables is in the code: options of `ControlFormat`,
+-- something set elsewhere (a field of a declaration, a constant, an argument), or work of a later
+-- item of the design, not built yet.
+export type Row =
+    { row: string, kind: "options", options: { string } }
+    | { row: string, kind: "elsewhere", where: string }
+    | { row: string, kind: "pending", item: string }
+
+-- The settings in force for an instance, or for one slice of it: every option resolved.
+export type Settings = {
+    mode: Mode,
+    freshReadBeforeWrite: boolean,
+    freezeValues: boolean,
+    strictUpdates: boolean,
+    maxBytes: number,
+    refuseBuffers: boolean,
+    debug: boolean,
+    writes: Writes,
+    doubleRun: boolean,
+    replayCheck: boolean,
+    detectYields: boolean,
+    validateEveryWrite: boolean,
+}
+
+return nil

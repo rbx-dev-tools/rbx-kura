@@ -7,12 +7,22 @@ local function seconds(value: number): string
     return string.format("%.1f", value)
 end
 
+local function percent(share: number): string
+    return string.format("%.1f %%", share * 100)
+end
+
 local function violationsOf(summary: SweepTypes.ScenarioSummary): string
     local parts: { string } = {}
     for _, id in sortedKeys(summary.violations) do
         table.insert(parts, `{id} x{summary.violations[id]} ({#summary.failingSeeds[id]} seeds)`)
     end
-    return if #parts == 0 then "none" else table.concat(parts, ", ")
+    local stated = if #parts == 0 then "none" else table.concat(parts, ", ")
+    local outside: { string } = {}
+    for _, id in sortedKeys(summary.outside) do
+        table.insert(outside, `{id} x{summary.outside[id]}`)
+    end
+    -- Breaches of what the mode does not promise (C3): shown, never a failure.
+    return if #outside == 0 then stated else `{stated}; outside the mode: {table.concat(outside, ", ")}`
 end
 
 local function formatSweep(summaries: { SweepTypes.ScenarioSummary }): string
@@ -61,6 +71,24 @@ local function formatSweep(summaries: { SweepTypes.ScenarioSummary }): string
                 `| {summary.scenario} | {seconds(summary.maxShutdownSeconds)} | {summary.shutdownsKilled} | {summary.erroredWrites} | {recognised} | {summary.releasesMisreported} of {summary.releases} | {summary.kicks} | {summary.threadErrors} | {summary.coinsInTransit} |`
             )
         end
+    end
+
+    local budgets: { string } = {}
+    for _, summary in summaries do
+        if summary.applicable and summary.maxWriteShare > 0 then
+            table.insert(
+                budgets,
+                `| {summary.scenario} | {percent(summary.maxWriteShare)} | {percent(summary.maxServerWriteShare)} | {summary.throttled} |`
+            )
+        end
+    end
+    if #budgets > 0 then
+        table.insert(lines, "")
+        table.insert(lines, "Write budget taken by a server that only holds its records, largest over the seeds:")
+        table.insert(lines, "")
+        table.insert(lines, "| Scenario | Of the experience's writes | Of the server's requests | Throttled requests |")
+        table.insert(lines, "|---|---|---|---|")
+        table.move(budgets, 1, #budgets, #lines + 1, lines)
     end
 
     for _, summary in summaries do

@@ -9,6 +9,7 @@
 local ServiceTypes = require("../core/services/ServiceTypes")
 local TestingTypes = require("./TestingTypes")
 local deepCopy = require("../libraries/deepCopy")
+local resumeThread = require("../libraries/resumeThread")
 
 type Entry = { value: unknown, version: number, created: number, updated: number, userIds: { number } }
 type Timer = { at: number, order: number, owner: string, run: () -> () }
@@ -30,6 +31,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     local closers: { [string]: { () -> () } } = {}
     local outage = false
     local warnings: { string }, failures: { string } = {}, {}
+    local logs: { ServiceTypes.LogEvent } = {}
     local counts: { [string]: number } = {}
 
     local function start(fn: () -> ())
@@ -159,12 +161,18 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                     coroutine.yield()
                     return now - from
                 end,
+                resume = function(waiter: thread, arrived: boolean)
+                    resumeThread(waiter, arrived, function(message: string)
+                        table.insert(failures, message)
+                    end)
+                end,
             },
             server = {
                 jobId = jobId,
                 placeId = 1234567890,
                 build = "test",
                 isStudio = false,
+                testWorld = true,
                 bindToClose = function(callback: () -> ())
                     table.insert(closers[jobId], callback)
                 end,
@@ -184,6 +192,9 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                 end,
                 count = function(name: string, amount: number)
                     counts[name] = (counts[name] or 0) + amount
+                end,
+                log = function(event: ServiceTypes.LogEvent)
+                    table.insert(logs, event)
                 end,
             },
             json = json,
@@ -251,6 +262,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
         warnings = warnings,
         failures = failures,
         counts = counts,
+        logs = logs,
     }
 end
 

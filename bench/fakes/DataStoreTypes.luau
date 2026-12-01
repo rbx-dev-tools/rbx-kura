@@ -165,6 +165,9 @@ export type Faults = {
     failNext: (op: string, key: string, when: FailWhen) -> (),
 }
 
+-- Whose limit a throttled request ran into (requirements section 0).
+export type ThrottleLevel = "experience" | "server"
+
 export type DataStoreContext = {
     scheduler: SimTypes.Scheduler,
     backend: Backend,
@@ -176,6 +179,9 @@ export type DataStoreContext = {
     sent: { count: number },
     -- Called when the data store refuses a value: one it cannot keep, or one too large.
     refused: (op: string, store: string, key: string) -> (),
+    -- Called when a request fails with a throttle code: the experience budget is empty, or the
+    -- queue of the server is full.
+    throttled: (op: string, store: string, key: string, level: ThrottleLevel) -> (),
     server: string,
 }
 

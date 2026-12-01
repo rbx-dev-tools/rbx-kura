@@ -20,7 +20,10 @@ local function startRelease(
         return asked
     end
     local lane = session.lane
-    if session.state ~= "Held" or lane == nil then
+    -- A session in a teleport is released like a held one: the release follows the write of the
+    -- teleport in the lane, and takes the record whatever that write answered.
+    local releasable = session.state == "Held" or session.state == "Teleporting" or session.state == "Resolving"
+    if not releasable or lane == nil then
         return nil
     end
     session.state = "Releasing"

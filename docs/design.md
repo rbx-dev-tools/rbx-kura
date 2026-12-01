@@ -105,7 +105,9 @@ src/
                                     the numbers %.17g writes shorter than the encoder
     elapsedSince.luau               the two-clock duration of section 7.3
     exhaustiveMatch.luau            ends a match on a union or a tag, typed never: every case checked
-    traceProblem.luau               the handler of xpcall: the error and the stack where it was raised
+    safeCall.luau                   calls code the library does not own; the stack is taken in the
+                                    handler of xpcall, where the error was raised
+    safeRun.luau                    the same for a function that returns nothing
 
   core/
     services/
@@ -125,6 +127,7 @@ src/
       RecordFormat.luau             format number, zone names, who may write each zone
       readRecord.luau               narrows `unknown` to Record, or says why not
       createRecord.luau             the record of a key that never existed
+      isSessionRecord.luau          an owner, an epoch or a request: a record of the session mode
       carryKeyInfo.luau             user ids and metadata to return from every transform
       stampWritten.luau             build and server of this write
     slices/
@@ -137,6 +140,7 @@ src/
       checkSlice.luau               validate, storable, size (E7)
       prepareLoad.luau              decode, migrate, fill, validate: a copy or a refusal
       runMigrations.luau
+      migrationSlice.luau           the slice a listed migration belongs to
       encodeSlices.luau             live values to stored values (codec, pending "down")
     operations/
       OperationTypes.luau
@@ -149,6 +153,8 @@ src/
       createSessions.luau           the sessions of this server, by key
       loadSession.luau              the load loop
       acquireTransform.luau         write 1
+      acquireUnlocked.luau          write 1 of the unlocked mode, and saveUnlocked.luau write 2
+      refuseAcquire.luau            what write 1 saw when it refuses, for every mode
       saveTransform.luau            write 2
       saveSession.luau              snapshot, send, classify, resolve
       scheduleSaves.luau            per-profile deadline and retry (E3)
@@ -164,6 +170,7 @@ src/
       resolvePlugins.luau           resolveOnLoad of every plug-in
       closePlugins.luau             beforeClose of every plug-in, bounded
       exitRefusal.luau              why value may not leave: closing, lease, a plug-in
+      askHook.luau                  one hook that answers a reason: raised, ignored or a reason
     store/
       StoreTypes.luau
       createPlayerData.luau         builds the instance: registry, sessions, plug-ins
@@ -178,6 +185,8 @@ src/
       bindPlayers.luau              PlayerAdded and PlayerRemoving to load and release
       applySteps.luau               the steps on one session, all or nothing, with what they moved
       applyNamed.luau               one operation by name, for a module: never raises
+      askAllow.luau                 the game's allow hooks, never about a credit or a grant
+      originOf.luau                 the origin of a call, or the one host.within gives its thread
       createHost.luau               what a module is built on (11.1)
 
   modules/
@@ -198,7 +207,8 @@ src/
                                     packValue, unpackValue (docs/values.md)
     leaderboards/                   createLeaderboards (derived data, after version 1 of the core)
 
-  testing/                          ships to games (A8)
+  testing/                          ships to games (A8), an entry of its own (init.luau) that the
+                                    main entry never loads
     createMemoryServices.luau       synchronous ports with a manual clock
     createMemoryDataStore.luau      the port of bench/fakes, without latency
     failNext.luau                   failNext(op, key, "before" | "after")
@@ -236,6 +246,8 @@ export type Services = {
         spawn: (fn: () -> ()) -> (),
         delay: (seconds: number, fn: () -> ()) -> () -> (), -- returns its cancel
         wait: (seconds: number) -> number,
+        -- task.spawn(thread, arrived): how every wait of the library is woken (23.3)
+        resume: (waiter: thread, arrived: boolean) -> (),
     },
     server: {
         jobId: string, -- made up in Studio, where JobId is empty
@@ -445,6 +457,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `LEASE_SECONDS` | 30 | Long enough to survive two failed renewals. Short enough that taking a dead holder's record (35 s) beats the baseline's 46.7 s. |
 | `RENEW_PERIOD_SECONDS` | 10 | The renewal is the periodic save (E3), so this is also the most a crash loses (baseline: 270 s, or 62 s with a 60 s auto-save) and the longest a holder takes to see a release request. 6 commits a minute per player. Measured on the real service: a commit draws one `UpdateAsync` and one write and no read, a cancelled call draws nothing, and a server with no player starts with 120 of each type. |
 | `RENEW_JITTER` | 0.2 | Spreads the renewals of players who joined together. |
+| `RENEW_BUDGET_SHARE` | 0.35 | The most the renewals may take of the 20 writes a minute a player brings to the budget of the experience (E10). With the jitter a period lasts 9 s on average: 6.7 renewals a minute, a third of 20. Measured on the bench for a full server (23.2). |
 | `EXIT_MARGIN_SECONDS` | 5 | The holder stops letting value out 5 s before its lease ends. Covers clock rate differences (1 percent of 30 s is 0.3 s), a frame, and slack. |
 | `TAKEOVER_MARGIN_SECONDS` | 5 | The taker waits the whole lease plus this. With the exit margin, a holder stops at 25 s and a taker takes at 35 s: 10 s between them. |
 | `SERVICE_CLOCK_TOLERANCE_SECONDS` | 2 | Taken off the age credit of 7.5, for stamps of the service that would disagree. |
@@ -457,6 +470,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `REJOIN_WAIT_SECONDS` | 30 | How long a load waits for this server's own release in flight. |
 | `RELEASE_GIVE_UP_SECONDS` | 25 | A release that cannot land is abandoned; the lease then ends by itself. |
 | `CLOSE_BUDGET_SECONDS` | 25 | Of the 30 s of `BindToClose`. |
+| `CLOSE_POLL_SECONDS` | 0.1 | Between two looks of the shutdown at the sessions it waits for (23.3): the most the close of a server is late on its last release. |
 | `IMMEDIATE_WRITES_PER_MINUTE` | 6, burst 3 | Per player, for the gestures that write at once (E6). |
 | `BREAKER_WINDOW_SECONDS`, `BREAKER_MIN_LOADS`, `BREAKER_RATE`, `BREAKER_COOLDOWN_SECONDS` | 60, 20, 0.3, 300 | I4: above this rate of refused loads, the code is what is wrong. |
 
@@ -675,6 +689,12 @@ resume.
 | `Releasing` | reads only | refused | write 2 with release |
 | ended | none | none | none |
 
+A teleport (23.1) adds two states between `Held` and the end, both read-only with the exits
+closed, as `Releasing` is: `Teleporting`, while its one write that saves and releases is asked for
+or in flight, and `Resolving`, once that write answered `Unknown` and until an ordinary save
+tells whether the release landed. From either the session goes back to `Held`, ends, or is
+released by the game or the shutdown like a held one.
+
 ### 7.2 Events and transitions
 
 | From | Event | Write | To | Announced |
@@ -700,6 +720,15 @@ resume.
 Each load makes a new session with a new id, `"<jobId>#<n>"` with `n` counting the loads of this
 server. A release takes the session, not the key, so the handler of an old visit can never release
 the session of a new one (scenario `rejoinOldPlayerReferenced`).
+
+**A release and the collectors.** The save that releases is the last call of the `beforeSave`
+collectors, and a slice a plug-in reserves is not collected (11.1). So the first write of a
+release waits while a reserved slice has collectors, at most `RESERVED_RELEASE_SECONDS` (5 s, the
+time a shutdown gives the plug-ins) and never longer than the release has left
+(`awaitCollectable`). The session is `Releasing` meanwhile: exits closed, data read only, nothing
+sent, so the wait lets nothing out and is a later release in the terms of the model. A slice still
+reserved when the wait runs out is skipped and counted (`collect.reserved`); a later try of the
+same release collects it if it is free by then, and calls no other collector a second time.
 
 ### 7.3 The local lease (P2)
 
@@ -741,8 +770,9 @@ end
   shows the gap. A wall clock that jumps forward only freezes value early, which is safe. The taker
   uses the **smaller** of the two for its wait (7.5). Both are durations on one machine; no date
   crosses to another server.
-- A module can close exits for its own reason through `exitBlocked` (a pending transaction, a
-  switch, a support freeze).
+- A module can close exits for its own reason through `exitBlocked` (a switch, a support
+  freeze), and keep every change away from one slice through `changeBlocked` (a pending
+  transaction, 11.4).
 
 The idea of a holder that stops by itself before its lock expires, timed with `os.clock`, is from
 Suphi's DataStore Module (5uphi). The storage fence and the lease together are what Kleppmann's
@@ -792,6 +822,18 @@ MessagingService, is from DataKeep (noahrepublic). A call that fails during a lo
 from an error (a separation Nevermore's DataStore makes, by Quenty). The baseline takes at 45 s
 whether the holder is
 alive or not, and compares wall clocks of two servers after 630 s; both rules are gone.
+
+**The quiet load.** `loadAsync(id, cancelled, "quiet")` is the load of a tool (the sweep of orphan
+transactions, 11.4), which must never take a record from a server with players on it. It follows
+the loop above with two differences. Write 1 is given `request = false`: for a holder that is not
+taken over it writes nothing, so no release request ever reaches the key. And the load ends with
+`Held` as soon as the holder it watches changed in any of its three fields (it renewed, or another
+server took the record), or when this server itself has a session on the record. What is left is
+steps 2 and 4: it watches, and takes over by the same conditional write, decided inside the
+transform on the value that write replaces. A tool that reads the owner and then calls the plain
+load does not get this: a holder that renews between the read and the load is asked for its
+record. The quiet load takes fewer steps than the plain one and none of its own, so the session
+model covers it as it is.
 
 **Age credit from the service clock.** Without a date, a record left held by a server that crashed
 would cost every later load the full 35 s, even a day later. The service's own clock gives a safe
@@ -889,7 +931,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**.
 export type Id = number | string -- a user id, or the id of another kind of record
 export type Cleanup = () -> ()
 
-export type Result<R> = { ok: true, value: R } | { ok: false, reason: string, detail: unknown? }
+export type Result<R> = { ok: true, value: R } | { ok: false, reason: Reason, detail: unknown? } -- Reason: section 21
 export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
 
 export type Pending<R> = {
@@ -935,7 +977,8 @@ export type PlayerData = {
     exitsOpen: (id: Id) -> boolean,
 
     saveAsync: (id: Id) -> SaveOutcome, -- yields
-    loadAsync: (id: Id, cancelled: (() -> boolean)?) -> Result<Session>, -- yields
+    -- Yields. `mode` "quiet" is the load of a tool: it never asks a holder for its record (7.5).
+    loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> Result<Session>,
     releaseAsync: (session: Session) -> SaveOutcome, -- yields
 
     observe: (bind: (id: Id) -> Cleanup?) -> Cleanup,
@@ -998,6 +1041,16 @@ result), `Frozen`, `Busy` (the slice is reserved by a transaction), `Closed` (a 
 `Closing`, `Invalid`, `TooLarge`, `Duplicate` (the `once` id was already applied), `Limited`
 (E6), `SeveralRecords`, `Yielded` (game code yielded, 20.3). They form one `Reason` union
 (section 21).
+
+**Collisions (A15).** A duplicate slice key or operation name raises at its declaration, and the
+message names both places, taken by `callerSite` (the first frame outside the library's own files,
+so a wrapper of `testing/` is skipped). A slice key that is the zone of a registered plug-in is
+refused by `slice`, and a plug-in whose zone is a declared slice key by `register`, so the order
+does not matter. `testing.checkDeclarations(declare)`, from the entry `testing/init.luau`, which
+the main entry never loads (so the memory world is not in a game's graph, `entryGraph.spec`), runs the
+game's declarations on a test instance and also refuses a slice named like a zone of any official module
+(`TestingFormat.MODULE_ZONES`), turned on or not; `checkDeclarations.spec` proves the three
+collisions on `bench/fixtures/declareGames.luau`.
 
 ### 9.2 What changed from the reviewer's shape, and why
 
@@ -1192,8 +1245,8 @@ declare are not touched.
 ### 11.1 The plug-in interface
 
 A module is a function `create<Module>(playerData, config)` that registers a plug-in on the host
-of the instance and returns its own API. The core calls a plug-in at six points and knows nothing
-else about it. The types are in `PlayerDataTypes.luau`, with the public types they are made of.
+of the instance and returns its own API. The core calls a plug-in at seven points and knows
+nothing else about it. The types are in `PlayerDataTypes.luau`, with the public types they are made of.
 
 ```luau
 export type Plugin = {
@@ -1209,16 +1262,28 @@ export type Plugin = {
     -- the record is given back.
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
     -- A reason to refuse value exits, for the whole record or for one slice.
-    exitBlocked: ((session: Session, slice: string?) -> string?)?,
+    exitBlocked: ((session: Session, slice: string?) -> Reason?)?,
+    -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
+    -- Asked by every update, every operation and every `beforeSave` collector. A release waits
+    -- a few seconds for a reserved slice that has collectors, so a reservation must end by
+    -- itself. One that throws or yields refuses the change with "PluginFailed".
+    changeBlocked: ((session: Session, slice: string) -> Reason?)?,
     -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
-    allow: ((session: Session, channel: string) -> string?)?,
+    allow: ((session: Session, channel: string) -> Reason?)?,
     -- Before the releases of a shutdown. May yield, a few seconds at most.
     beforeClose: (() -> ())?,
 }
 
 -- The write 2 a zone is merged into. `memory` holds the zones of the session as they were when
--- the snapshot was taken: a merge reads these, never the live memory.
-export type SaveContext = { session: Session, revision: number, releases: boolean, memory: { [string]: unknown } }
+-- the snapshot was taken: a merge reads these, never the live memory. `written` is for
+-- `afterSave`: whether the call that answered wrote the record.
+export type SaveContext = {
+    session: Session,
+    revision: number,
+    releases: boolean,
+    memory: { [string]: unknown },
+    written: boolean,
+}
 ```
 
 **Zones in memory.** A session keeps, beside its slices, the zones of `meta` by name. They start
@@ -1247,6 +1312,41 @@ the zones its last transform saw in the key (none when no transform spoke) and w
 save, and only then is the end announced: a module finds the session no longer held in both
 calls, and hears of the write before the end.
 
+A save answers `Saved` in two rows of write 2 where the call wrote nothing: the key already held
+this revision, or a release of this session (6.2). The zones seen are then all the key holds, and
+the snapshot of this call was merged into nothing. `SaveContext.written` tells the two apart, so
+a module never takes what its snapshot asked for as stored on the word of such a save.
+
+**Reserved slices.** A plug-in that answers a reason to `changeBlocked` for a slice keeps every
+change away from it: `update` refuses without calling its edit, an operation is refused whatever
+it moves, through `apply`, `applyAll`, `host.apply` and `host.steps` alike, and the `beforeSave`
+collectors of the slice are not called for that save, so what they hold stays with them for the
+next one. `exitBlocked` only closes value exits; a reservation is for a module that stored a
+future state built on the slice as it is, and must find it unchanged (11.4).
+
+Three rules keep a reservation from costing more than it protects:
+
+- **It ends by itself, and soon.** Holding back the output of a collector is unsound (it is a
+  whole value, computed before the steps the reservation waits for), so a collector is either
+  called or not, and the last call is the save that releases. A release therefore waits a few
+  seconds for a reserved slice (7.2), and a module frees a slice the moment nothing is left to
+  apply on it: the transactions module does when its steps are in memory or its abort is known,
+  not when a saved write resolved the record.
+- **Only its owner goes through it.** `host.steps(..., "decided", counterpart, by)` runs steps for
+  the plug-in `by`, the very table it registered, and only on slices that plug-in reserves at
+  that instant; anything else is refused with `NotReserved`. `host` is public, so without this
+  any game code could move value past a read-only switch by asking for decided steps. The core
+  skips the `changeBlocked` of that one plug-in for those steps; every other reservation still
+  refuses them, and the reservation stands for everybody else while they run, a listener of the
+  steps included.
+- **A plug-in that throws is not a lease.** A `changeBlocked` that throws refuses the change with
+  `PluginFailed`, counted (`plugin.changeBlockedFailed`) and reported with its stack. It used to
+  answer `Frozen`, which modules treat as something that passes with the next saved write.
+
+**Steps are kept, then told.** `applySteps` writes every slice of the steps before it calls any
+listener of `changed`. A listener that changes a slice a later step also changed is no longer
+written over, and a save a listener starts finds the record as all the steps left it.
+
 **The host.** What a module reaches the core through, `playerData.host`:
 
 | Member | What it is |
@@ -1256,7 +1356,10 @@ calls, and hears of the write before the end.
 | `sessionOf(record)` | The handle of the session this server holds on a record, from `loaded` until a release is asked for. |
 | `isHeld(session)` | Whether that very session still holds its record: from `resolveOnLoad` to its end. |
 | `zone`, `setZone` | The zones of a session in memory. |
-| `apply(session, operation, args, counterpart)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
+| `apply(session, operation, args, counterpart, origin)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. `origin` (`debit`, `credit`, `restore`) is what the game's `allow` hooks see; a `credit` is never asked about (A14). A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
+| `within(origin, run)` | Runs `run` with every operation and update it applies in this thread counted as coming from `origin`: the receipts module grants a purchase through it, as a `receipt`, which no `allow` hook is asked about. |
+| `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose exit a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes. The game's `allow` hooks are asked about trial steps, as about a `debit`, so a hook that refuses a trade refuses it before anything is prepared; they are never asked about decided steps, which complete what a prepare accepted, as a `credit` does (A14). Never raises, as `apply`: an operation that throws answers `Raised` with its `Failure` as the detail. |
+| `supports(hook)` | Whether this core calls the member of `Plugin` of that name. A module that cannot keep its guarantees without a hook asks before it registers. |
 | `exitsOpen(session)` | The lease check of 7.3, with the plug-ins' `exitBlocked`. |
 | `ended(listener)` | A session that was acquired ended, however it ended. |
 | `save(session)` | `saveAsync` by handle: the outcome of a save whose snapshot is taken after the call. |
@@ -1289,6 +1392,20 @@ time and waits for them at most `PLUGIN_CLOSE_SECONDS` (5) before the releases.
 The modules still take the services they need for their own timers as plain functions
 (`report.warn`, `tasks.spawn`...) where they did (switches, audit), so they run on a manual clock
 in their specs; receipts, inbox and drops read `host.services`.
+
+**The public hooks (A14).** A game reaches two of these points without a module.
+`playerData.allow(hook)` adds a hook that `askAllow` runs before every operation (in
+`applySteps`, so `apply`, `applyAll` and a module's `host.apply` alike, with its counterpart) and
+every plain `update`: a `Request` (`id`, `record`, `slice`, `operation`, `args`, `counterpart`,
+`origin`) in, a `Reason` or nil out. `origin` is `game`, or what the module says (`debit`,
+`restore`), or `receipt` in the thread of a grant (`host.within`); a `credit` and a `receipt` are
+never asked about, since a refusal there could only block a sender's entries for good, park them,
+or answer NotProcessedYet to a paid purchase at every retry. The first reason refuses the call
+before anything runs; a hook that raises goes through `askHook`, is reported and refuses
+nothing. No request is built while no hook listens. `signals.applied` is the hook after: the
+`Applied` event of an operation. A plugin is a folder of `plugins/` built on these two and
+nothing else (`plugins/rateLimit`, E6); `docs/concepts/writing-a-module.md` says when a rule is a
+hook, a plugin or a module. The yield check of these hooks comes with `callGame` (20.3).
 
 ### 11.2 Receipts (T5, T6)
 
@@ -1423,6 +1540,15 @@ that any reader can finish is Percolator's.
 with exits open. A trade between two players on the same server, or between a player and a world
 record that server holds. Value that must cross servers goes through the inbox.
 
+**On the surface of version 7.** The plug-in declares `movesValue`, so an `unlocked` instance
+refuses the module (18.2). Its refusals are reasons of the one `Reason` union: `Busy` for a
+reserved slice, `Aborted` for a transaction that changed nothing (the detail says why),
+`Unresolved` while the outcome is not known, and the core's own (`NotLoaded`, `Frozen`, `Closing`,
+`Invalid`, what a step is refused with). Its steps run through `host.steps`: the game's `allow`
+hooks see the trial of each participant and can refuse the trade there, and are not asked again
+once it is decided (11.1). Every error it catches goes through `safeRun`, and its phases are
+events of the log (26).
+
 **Zones and keys.** `meta.tx` in each participant, at most one (one transaction at a time per
 profile). One **decision record** per transaction, in the store `tx`, under the transaction id:
 
@@ -1442,7 +1568,8 @@ export type Decision = {
    participant, in key order. Run every step on memory with `runOperation`, without committing:
    this gives, per participant, the future value of each slice touched. Any refusal ends here with
    nothing written. The slices touched are **reserved**: `update` and operations on them answer
-   `Busy` until the decision. Other slices keep working.
+   `Busy` until the steps are in memory or the abort is known (11.1, "Reserved slices"). Other
+   slices keep working.
 1. **Prepare.** For each participant, write 2 now, with `meta.tx = { id, participants, future }`.
    The current value of the reserved slices stays in `data`, untouched, beside the future one (the
    heart of DataForge's design: an abort has nothing to undo). All must be `Saved`.
@@ -1515,9 +1642,10 @@ creates a marker again. It changes nothing: every participant holds its outcome 
 and the sweeper finds every participant resolved and removes it.
 
 **Sweeper (T6).** `tools/sweepTransactions` lists the decision keys older than `TX_SWEEP_SECONDS`.
-For each participant it takes a short session through the normal load, which resolves and cleans
-it, then acknowledges. An erased record counts as acknowledged. A record held by a live server is
-left to that server.
+For each participant it takes a short session through the quiet load (7.5), which resolves and
+cleans it as any load does, then acknowledges. An erased record counts as acknowledged. A record
+held by a live server is left to that server: the quiet load writes no release request, and takes
+a held record only inside write 1, on the holder it watched stay still for a lease.
 
 **Failure behaviour.** Checked at every step by `transactionInterleaved`, with a crash, a
 concurrent writer and a contender.
@@ -1809,7 +1937,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | A2 | `slice`, `inferValidator`, `fillFromDefault`, `saveTransform` keeping unknown slices | spec |
 | A3 | `runOperation`, `classifyFlow`, `exitsOpen`; `update` refusing a lowered total in Studio and tests | spec; `frozenServer` (P2 count) |
 | A4 | `operation`, `runOperation`, audit events | spec; `conservationAudit` |
-| A5 | `signals`, `onChanged`, `observe` | spec |
+| A5 | `signals`, `onChanged`, `observe`; a write that returns its argument changes nothing (20.5) | spec; spec `values` |
 | A6 | `Result`, `Pending`; a transaction's `Pending` settled from `meta.resolved` of the participants | spec; TLC `ReportMatchesKeys` |
 | A7 | `Slice<T>`, `Operation<A, R>` | strict analysis of the examples and of the bench adapter |
 | A8 | `ServiceTypes`, `testing/` | the bench itself runs the core in Lune; spec for `failNext` |
@@ -1854,9 +1982,9 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | N5 | the manifest and `acknowledgedReset` | `nameVersionChanged` |
 | C1, C2, C4 | `ControlFormat`, `resolveOptions` (18.1) | to add: spec of every option at every scope, forced checks in Studio and test modes |
 | C3 | the mode component; `unlocked` (18.2) | to add: spec of the refusals of `unlocked`; the core's scenarios per mode |
-| A10 | `deepFreeze` everywhere, `writes`, `copyWithOrigins`, `restoreSharing`, totals cache, incremental `checkSlice` (19) | bench: frozen and unfrozen summaries identical (mission 17); to add: specs of 27, items 3 to 6 |
-| A11 | double run, `replayLog` (20.1, 20.2) | to add: specs of the impure kinds; a sweep with both checks on |
-| A12 | `callGame` (20.3) | to add: spec per kind of game function; spec bench of its cost |
+| A10 | `deepFreeze` everywhere, `writes`, `copyWithOrigins`, `restoreByOrigin`, `perItem`, incremental `checkSlice` (19) | bench: frozen and unfrozen summaries identical (mission 17); specs `values`, `restoreByOrigin`, `perItem` (random edits), `checkSlice` (property); `lune run devchecks` |
+| A11 | double run, `replayLog` (20.1, 20.2) | specs `doubleRun` (clock, random, captured counter, outside table) and `replay` (outside state, buffer written in place, total kept outside, bound); the sweep runs both, forced in the test world |
+| A12 | `callGame`, `runGame` (20.3) | specs `callGame` and `yields` (each kind of game function); `lune run devchecks` for its cost |
 | A13 | one `Result`, the `Reason` union, `safeCall` (21) | to add: analysis of the matching fixture under both solvers; traceback spec |
 | E9 | `teleportAsync` (23.1) | to add: `teleportSaved`, `teleportSaveFailed`, `teleportSaveUnknown`, `teleportInitFailed` |
 | E10 | stored form reused at renewal (23.2) | to add: spec of zero codec calls; `fullServerRenewals` |
@@ -2071,6 +2199,8 @@ sizes; it proves nothing about the Luau code.
 | `Session_large.cfg` | 3 servers, 1 owned write per session | pass | 73,412,216 |
 | `Session_live.cfg` | 2 servers, at most 2 faults, fairness, `EventuallyLoads` | pass | 383,959 |
 | `Session_altfix.cfg` | as `Session.cfg`, with the alternative fix of 6.2 | pass | 475,306 |
+| `Session_teleport.cfg` | 2 servers, 2 owned writes per session, a holder may teleport (23.1) | pass | 2,434,474 |
+| `Session_teleport_late.cfg` | the same with late writes | pass | 58,931,129 |
 | `Transfer.cfg` | 1 gift, 1 transaction, 2 copies of a message in flight | pass | 12,060,334 |
 | `Transfer_gifts.cfg` | 3 gifts, 2 copies in flight | pass | 1,948 |
 | `Transfer_large.cfg` | 2 transactions, 1 copy in flight | pass | 29,768,450 |
@@ -2102,6 +2232,14 @@ It also confirmed the two readings of the clock (the lease from before the send,
 from the reply), the margin condition `(lease + margin) / (lease - margin) >= fastest / slowest
 clock`, which the 35 s against 25 s of section 5 meet up to a ratio of 1.4, the abort written
 before a lock is lifted, and the marker that outlives every prepared participant.
+
+**The teleport (23.1).** A release that can be cancelled changes the steps of the protocol, so the
+model has it since version 7: one try to save and release, cancelled when the call is known not to
+have left, and resolved by ordinary saves when its outcome is unknown. Both teleport models pass
+every invariant, the five older models keep their state counts with teleports off, and the
+variant that cancels on an unknown outcome and keeps serving (`Session_TeleportCancelBlind`)
+fails. The same mutation in the Luau code is caught by the bench: `teleportSaveUnknown` breaches
+P4 in 4 seeds of 12 and E1 in 3.
 
 **What it does not cover.** The data and its migrations, the load timeout, giving up a release,
 shutdown, quotas, parked entries, the sweepers, budgets, and the age credit of 7.5, which
@@ -2137,6 +2275,27 @@ only reader of options. It refuses an unknown name with the list of known ones (
 environment is `"studio"`, `"test"` (the memory world) or `"live"`; in the first two a `"forced"`
 check stays on, and turning it off warns once per name (C4). The table of tunables in the
 requirements is the documentation of this file; a spec compares the two lists.
+**As built** (`src/core/control/`). `ControlFormat.OPTIONS` holds the options this build takes,
+each with its `scopes`, its `kind` (`boolean`, `number`, `mode`, `writes`), its `default` and its
+`development` rule: `mode`, `freshReadBeforeWrite`, `freezeValues` (instance and slice, forced),
+`writes` (instance, slice and operation), `doubleRun`, `replayCheck` and `validateEveryWrite`
+(instance and slice, forced), `detectYields` and `strictUpdates` (forced), `maxBytes` and
+`refuseBuffers` (instance and slice) and `debug`. `ControlFormat.ROWS` says, for every row of the
+requirements' table, whether it is options of this file or something set elsewhere (a field of a
+declaration, `SessionFormat`, an argument), and
+`ControlFormat.spec` compares rows, order, scopes, defaults and the forced column with
+`docs/requirements.md`. `ControlFormat.FIELDS` lists what a declaration may hold besides options.
+
+- `checkNames(scope, declaration, label)` refuses, at `createPlayerData`, `slice` and
+  `operation`, any name that is neither a field nor an option of that scope, with the names the
+  scope knows: a typo and an option set where it means nothing raise at once (C2).
+- `readEnvironment(server)` gives `"studio"` (`isStudio`), `"test"` (`server.testWorld`, set by
+  the memory world of `testing/` and by every bench server) or `"live"`.
+- `resolveOptions(instance, slice, environment, warned, warn)` is the only reader: the slice's
+  value where the option takes the slice scope, else the instance's, else the default; a value of
+  the wrong kind raises. In Studio and tests a forced check is on whatever was set, and setting it
+  off warns once per name and instance. The instance keeps the result as `context.settings`, a
+  slice resolves its own (`maxBytes`) when it is declared.
 
 ### 18.2 Modes
 
@@ -2144,17 +2303,39 @@ A record kind declares its mode: `session` (version 1), `unlocked`, later `nativ
 is the component that builds write 1 and write 2 (section 6) and decides `exitsOpen`.
 
 - **`session`** is sections 6 to 8.
-- **`unlocked`** writes a complete state with no owner, no epoch and no lease: write 1 reads and
-  returns the record unchanged, write 2 writes the session's data and its revision, and the last
-  complete state wins. `exitsOpen` is always false, so any operation that lowers a total is
-  refused; `declareSlice` refuses a slice with `totals` or `uniques` in an `unlocked` kind, and
-  the modules of receipts, inbox and transactions refuse to attach to it. It suits settings and
-  preferences, where losing the last change of a crashed server is acceptable and no value can be
-  duplicated.
+- **`unlocked`** has no owner, no epoch and no lease: write 1 reads and writes nothing, write 2
+  writes the slices this server changed and keeps every other slice as the key holds it, so the
+  last write wins per slice, among the servers that changed it. `exitsOpen` is always false, so
+  any operation that lowers a total is refused; `declareSlice` refuses a slice with `totals` or
+  `uniques` in an `unlocked` kind, the modules of receipts, inbox and transactions refuse to
+  attach to it, and it never takes nor writes a record of the `session` mode. It suits settings
+  and preferences, where losing a change is acceptable and no value can be duplicated: a change
+  is lost to another server's change of the same slice up to one renewal period after a hop, and
+  the changes of a crashed server since its last save.
 - **`native`** wraps Roblox's lock once it ships (requirements, section 11).
 
 No option turns one rule of a mode off (the epoch check, the lease, the release in one write).
 A developer who wants fewer guarantees for some data picks another mode for that kind of record.
+
+**As built.** A kind of record is an instance: `createPlayerData(services, { mode = "unlocked",
+game = ... })`, with its own `game` prefix so its stores are its own; one sharing `game` with a
+session instance is kept out of the session's records by `isSessionRecord` (an owner, an epoch
+above 0 or a release request: only an acquisition makes them), which `acquireUnlocked` refuses as
+`OtherMode` and `saveUnlocked` never writes. `modeTransforms(mode)` gives the two writes of the
+mode, kept as `context.transforms`, and the load loop and the save call them. `acquireUnlocked`
+reads, refuses what this build cannot hold (erased, unreadable, newer, failed migration, a session
+record) and prepares the data, and writes nothing: a load sends no call, and the first save comes
+one renewal period later. A session keeps in `changed` each slice it changed (`commitSlice`, a
+`beforeSave` collector, a migration at the load) with the revision last sent then; a save hands
+`saveUnlocked` the slices no confirmed save carries yet, and it writes those and no other, lists a
+migration only with the slice it shaped, keeps the slices it does not declare (S1), writes nothing
+for a late copy of a save of this session that is already there (E2), and never writes over an
+erased record or a value that is not a record. A save never ends an unlocked session: another
+server's write is the rule, not a loss. `exitsOpen` answers false. `slice` refuses `totals` and
+`uniques`, and `host.register` refuses a plug-in that declares `movesValue` (receipts, inbox,
+drops; transactions when they land). Spec: `modeTransforms.spec` (two servers at once, a crash
+loses only what was not saved, a quick hop keeps the changes of both servers on a first visit and
+after, a session record refused, modules refused) and `saveUnlocked.spec`.
 
 ## 19. Values in memory
 
@@ -2174,15 +2355,20 @@ live server: about 90 µs for an operation on an inventory of 2,000 items, 1.3 m
 
 | `writes` | What `run` and `edit` get | What the library does after | For |
 |---|---|---|---|
-| `"copy"` (default) | a private deep copy, which they may change in place and return | `restoreSharing(old, new)`: every table of the new value equal to the table of the old value it was copied from is replaced by the old one (sharing by origin, kept across moves and removals); then the new tables are frozen | small and medium slices: about 60 µs on 50 quests |
+| `"copy"` (default) | a private deep copy, which they may change in place and return | `restoreByOrigin(new, origins)`: every table of the new value equal to the table of the old value it was copied from is replaced by the old one (sharing by origin, kept across moves and removals); then the new tables are frozen | small and medium slices: about 60 µs on 50 quests |
 | `"clone"` | the frozen value itself | nothing to restore: the operation cloned along its path; a forgotten clone raises on the frozen table and changes nothing | big slices: a deep copy of 12,349 tables costs 4.5 to 6.4 ms on a live server |
 
 The copy records, for each table it makes, the table it came from (`copyWithOrigins`), so
-`restoreSharing` compares by origin and not by position: a positional comparison loses sharing for
-every item a removal shifts. In Studio, `runOperation` times each copy-mode run; above
-`ControlFormat.COPY_WARN_SECONDS` (about 1 ms) it warns once per slice, naming the slice and
-`writes = "clone"`. An operation's own `writes` overrides its slice's. `run` keeps its type in
-both modes; `nil` still refuses.
+`restoreByOrigin` compares by origin and not by position: a positional comparison loses sharing
+for every item a removal shifts. Both are in `src/libraries/`, and the immutability study runs the
+same files as its option B-origin. A frozen table in the result is a table of an old value the game
+put back: it is kept as it is and never written into. `runWrite` runs a game function in the mode
+of its slice, or of its operation, whose own `writes` overrides its slice's. It times each
+copy-mode run, copy and restoration included; in Studio, above `ControlFormat.COPY_WARN_SECONDS`
+(1 ms), `warnSlowCopy` warns once per slice, naming the slice and `writes = "clone"`. `run` keeps
+its type in both modes; `nil` still refuses. A new value is frozen as soon as the run returns,
+before it is measured and checked, so its tables join the caches of 19.3 and 19.4 and a later step
+of the same `applyAll` cannot change it in place.
 
 **No draft.** A proxy that records writes cannot make `pairs`, `ipairs`, `next`, `table.find`,
 `table.concat`, `table.unpack` or `table.remove` see it (section 0 of the requirements): those are
@@ -2190,87 +2376,161 @@ exactly what plain Luau uses, and they would be silently wrong.
 
 ### 19.3 Totals cached per item table
 
-`measureTotals` keeps a weak cache from an item table to its contribution to each total. Since a
-table is immutable and an unchanged item keeps its identity, only new tables are measured: 235 µs
-to 36 µs for the full pass on the inventory of 2,000 items. A total declared as a function of the
-whole slice keeps the full pass; a total declared per item (`totals = { coins = { perItem = ...
-} }`) gets the cache.
+A total declared with `perItem(items, count)` keeps a weak cache from each frozen item table to
+what it adds, and from a frozen item list to its sum. Since a table is immutable and an unchanged
+item keeps its identity, only new tables are counted: 235 µs to 36 µs for the full pass on the
+inventory of 2,000 items. The declaration stays a function of the slice, so `measureTotals`, the
+registry and the types are unchanged:
+
+```luau
+totals = {
+    materials = PlayerData.perItem(function(bag: Bag)
+        return bag.items
+    end, function(item: Item)
+        return if item.kind == "material" then item.count else 0
+    end),
+}
+```
+
+A table that is not frozen (a slice whose freeze a live game turned off) is counted every time, so
+the cache is sound whatever the options. A total written as a plain function keeps the full pass,
+and so do `uniques`.
 
 ### 19.4 Checking only new tables
 
-`checkSlice` today walks the whole slice at every edit (10 ms on 178 KB). It now walks only the
-tables that are not shared with the last checked value: a shared table was checked then and
-cannot have changed. The size check keeps a byte count per table in the same weak cache and adds
-the new tables' counts to the shared ones', exact for the plain form and an upper bound for a
-codec; a slice with a codec is measured on its stored form at the save, and at every write in
-Studio (section 22). A property spec runs random edits and checks that the incremental check and
-the full one refuse exactly the same values.
+`checkSlice` walked the whole slice at every edit (10 ms on 178 KB). It now walks only the tables
+that are not in the slice's weak `checked` cache: a frozen table checked whole once cannot have
+changed. `containsBuffer`, `isStorable` and `estimateBytes` take that cache (`known`) and skip what
+it holds; `estimateBytes` fills it with each frozen table's size once the value passed, so the size
+of a value is its new tables' estimates added to the known ones. The estimate is never below what
+`JSONEncode` writes (requirements, section 0); a slice whose estimate passes its limit is measured
+again by the engine's encoder before it is refused, so no refusal is decided on the estimate. A
+slice with a codec is checked whole on its stored form, which the codec makes new at every call.
+The property spec `checkSlice.spec` runs 6,000 random edits (some invalid: a buffer, a string that
+is not UTF-8, NaN, holes, mixed keys, a value too large) and checks that the incremental check
+refuses exactly what the full one refuses. `lune run devchecks` times both
+([`values.md`](values.md), section 5).
 
 ## 20. Development checks
 
 ### 20.1 The double run
 
-With `doubleRun` on, `runOperation` and `update` call the game's function twice on the same
-input: two private copies in copy mode, the same frozen value in clone mode. `deepEqual` compares
-the two new values and the two results; a difference raises in Studio and tests, naming the
-operation and the first path that differs, and is reported in production. The first run's result
-is the one kept. It catches randomness, clocks and state captured and changed by the run (an idea
-from Skilift).
+With `doubleRun` on, `runWrite` calls the game's function twice on the same input: two private
+copies in copy mode, the same frozen value in clone mode. `findDifference` compares the two new
+values, then the two results, and names the first path that differs. In Studio and tests the
+operation or the update raises with that path, before anything is kept; in production it is
+reported through `report.fail` and the first run's value is kept. It catches randomness, clocks and
+state captured and changed by the run (an idea from Skilift).
 
 ### 20.2 The replay check
 
-With `replayCheck` on, a session keeps a log of what it applied since its last confirmed save:
-the operation (or the edit's closure), its arguments, frozen, and its name. At each save,
-`replayLog(lastSaved, log)` runs the entries again in order on the last saved value, in a copy,
-and `deepEqual` compares the outcome with memory. A difference names the first entry whose result
-differs. A `Saved` clears the log. The log is capped at `ControlFormat.REPLAY_MAX_ENTRIES`;
-beyond it the replay of that save is skipped and a warning says so. The replay catches what a
-double run cannot: a function that read state that changed between two calls, a change made
-outside the library (a buffer written in place), a total maintained by game code outside an
-operation.
+With `replayCheck` on, a session keeps a log of what it applied since its last confirmed save, per
+slice with the check on: an operation with its arguments, deep-frozen when logged, and the mode it
+ran in; an edit with its closure; a value a `beforeSave` collector brought in, logged whole, since a
+collector exists to bring state from outside. Each entry keeps the value it left in memory. At
+each save, after the collectors, `replayLog` runs the entries again in order from the slices as
+last saved, and compares each new value with the one the entry left: the first entry that differs
+is named, with the path. Then each slice in memory must be the value its last entry left, or it
+was changed outside the library's writes. The difference goes to `report.fail` in every
+environment, and the save goes on. A confirmed save drops the entries it covered and makes the
+slices it sent the new base; a failed or unknown one keeps the log whole. The log is capped at
+`ControlFormat.REPLAY_MAX_ENTRIES` (512); past it the replay of that save is skipped with a
+warning, and the log starts again from memory at the next confirmed save. The replay catches what
+a double run cannot: a function that read state that changed between the call and the save, an
+argument changed after the call (a buffer written in place), a total maintained by game code
+outside the library.
 
 Both checks need the operation to be pure, which the contract already says (A4); they are how
-the contract is enforced.
+the contract is enforced. Their cost on the inventory of 2,000 items in clone mode
+(`lune run devchecks`, values.md section 5): the double run adds about 2.3 ms to an `apply` of
+1.8 ms, and the replay about 2.4 ms per operation at the next save. That is why both stay off by
+default in production and forced in Studio and tests (C4).
 
 ### 20.3 Yield detection
 
-`callGame(fn, ...)` runs a function of the game in a coroutine made for the call, through
-`safeCall` (section 21). If the coroutine is not dead after the resume, the function yielded:
-`callGame` returns `{ ok = false, reason = "Yielded" }`, the thread is left to whoever resumes it
-and its later result is ignored. Every call the core makes to game code goes through it: `run`,
-`edit`, `validate`, `totals`, `uniques`, codecs, migrations, `beforeSave` collectors, listeners.
-For a listener, a yield is reported and nothing is refused. It needs no engine event, which
-matters because `PostSimulation` does not fire in a Luau Execution task. The cost of one coroutine
-per call is measured by a spec bench before `detectYields` is confirmed on by default in
-production.
+`callGame(detect, fn, ...)` runs a function of the game in a coroutine made for the call, through
+`safeCall` (section 21); `runGame` is the same for a function that returns nothing. If the
+coroutine is not dead after the resume, the function yielded: the answer is a `Failure` of kind
+`Yielded` whose traceback is the suspended thread's stack, the thread is left to whoever resumes it
+and its later result is ignored. `Failure.kind` is `Raised` or `Yielded`, both reasons, so a caller
+refuses with the kind as it is. With `detectYields` off it is `safeCall` alone.
+
+One coroutine covers each step: `runStep` (an operation's `run`, totals, uniques, the slice's
+validator and codec through `checkSlice`, and `once`) and `runEdit` (an edit, its check and its
+totals) run inside one `callGame`, so a yield anywhere in them refuses the step with nothing kept.
+At a load, each codec, migration and validator runs through it and a yield refuses the load with
+`Yielded`; at a save, the codecs of `encodeSlices` do, and a yield fails that save. A `beforeSave`
+collector that yields leaves its slice as it was; a listener of `changed`, an `allow` hook (the
+game's and a plug-in's) and a listener of `applied` that yields are reported and refuse nothing.
+The other signals keep their own thread per listener, as before: a listener of `loaded` may wait.
+It needs no engine event, which matters because `PostSimulation` does not fire in a Luau Execution
+task, and it never yields itself.
+
+The cost, measured by `lune run devchecks` (values.md, section 5): 2.3 µs per call against 0.5 µs
+for `safeCall`, one call per operation; an operation on the inventory of 2,000 items costs 1.8 ms
+with the check or without it, the difference being under the noise of the run. `detectYields`
+stays on by default in production.
 
 ### 20.4 Validation at every write
 
-With `validateEveryWrite` on (forced in Studio and tests), `commitSlice` encodes the slice with its
-codec and runs `validateSerialized` on the stored form after every edit, so a codec that writes a
-form the service would refuse is found at the edit that caused it (section 22).
+`validateEveryWrite` is an option of `ControlFormat` like the other development checks (instance
+and slice, off by default, forced in Studio and under the test world, where turning it off warns
+once). With it on, `checkSlice` checks each new value of the slice whole on its stored form,
+whatever its cache of checked tables holds (19.4): the codec runs, and the one walk of
+`isStorable` is asked for the depth of a stored form (`SliceFormat.MAX_DEPTH`) and for the path
+of what is wrong. A codec that writes a form the service would refuse is so found at the edit
+that caused it (section 22). With it off, an edit checks its new tables only, and the save still
+validates what it sends. A default is checked whole at its declaration either way. Spec:
+`validateEveryWrite.spec`.
 
 ### 20.5 Changes that change nothing
 
 An edit or an operation that returns the very table it was given leaves the slice as it is: no
-`changed`, no dirty mark, no write ahead of the next renewal. In copy mode, `restoreSharing`
-returning the old root means the same thing.
+`changed`, no replay entry, nothing new for the next save to write. In copy mode, `restoreByOrigin`
+returning the old root means the same thing. An operation still answers its result and still
+fires `applied` with no delta, so a module that counts applications (receipts) sees it.
 
 ## 21. Results and errors
 
-- **One `Result`** in `PlayerDataTypes.luau`, imported by the modules; `ReceiptTypes` and
-  `InboxTypes` drop their copies.
-- **`Reason`** is a union of string literals in the same file: the core's reasons (`NotLoaded`,
-  `Refused`, `Frozen`, `Busy`, `Closed`, `Closing`, `Releasing`, `Invalid`, `TooLarge`,
-  `Duplicate`, `Limited`, `SeveralRecords`, `Yielded`, `Corrupt`, `NewerData`,
-  `MigrationFailed`) and the modules' (receipts, inbox, transactions). One union, so a game
+- **One `Result`**, defined in `ResultTypes.luau` with the reasons and exported by
+  `PlayerDataTypes.luau` under the same names, imported by every module (the copies of
+  `ReceiptTypes` and `InboxTypes` were already gone when version 7 was built). A spec
+  (`PlayerDataTypes.spec`) fails if another file of `src/` defines a result shape.
+- **`Reason`** is a union of string literals in `ResultTypes.luau`: the core's reasons on a call
+  (`NotLoaded`, `Releasing`, `Closing`, `Refused`, `Frozen`, `Busy`, `Closed`, `Limited`,
+  `Invalid`, `TooLarge`, `Duplicate`, `SeveralRecords`, `Raised`, `Yielded`,
+  `UnknownOperation`, `PluginFailed`, `NotReserved`), on a load (`Cancelled`, `Timeout`, `Corrupt`,
+  `NewerData`, `MigrationFailed`, `Erased`, `Unresolved`, `OtherMode`, `Held`), on a teleport
+  (`SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`; `TeleportRefusal` names
+  the ones `teleportAsync` answers) and the modules' (inbox: `SameRecord`, `NoTarget`,
+  `OutboxFull`, `SessionEnded`; drops: `AlreadyDropped`, `NotOnGround`; transactions: `Aborted`).
+  The list with what each means is in `docs/reference/api.md`. `Moved.reason`, `Tried.reason`, the
+  plug-ins' `allow`, `exitBlocked` and `changeBlocked`, and every internal refusal are typed
+  with it, so a reason cannot be added anywhere without being added here. One union, so a game
   matching on `result.reason` ends with `exhaustiveMatch(result.reason)` and both solvers report a
   missing branch. The old solver narrows the tag and not the table, so the match is on
-  `result.reason`, never on `result`.
+  `result.reason`, never on `result`. `bench/fixtures/matchEveryReason.luau` is that match;
+  `lune run analyze` writes it again once per branch with that branch removed and requires each
+  copy to be reported, under both solvers.
+- **The old solver widens literals in two places**, which the code works around: a local
+  narrowed by `~= nil` from an unannotated multiple return (`local reason, detail = f()`) becomes
+  `string`, so such locals are annotated with `Reason?`; and a generic instantiated with a literal
+  union (`safeCall` on a hook returning `Reason?`) widens it, so a hook that returns a reason is
+  called through `safeRun` with the result assigned to an annotated local.
 - **`safeCall(fn, ...)`** in `src/libraries/` replaces `attempt`: it calls `xpcall` with a handler
   that calls `debug.traceback(message, 2)` itself, so the traceback is the error's own stack, and
-  returns `(true, ...)` or `(false, { message, traceback })`. Every call to game code goes through
-  it (inside `callGame`, 20.3). The error goes to `detail` and to `report.fail`.
+  returns `{ ok = true, value }` or `{ ok = false, failure = { kind, message, traceback } }`
+  (`LibraryTypes.Caught`: the libraries know nothing of `Reason`). **`safeRun(fn, ...)`** is the
+  same for a function that returns nothing, and answers the `Failure` or nil. Every listener,
+  cleanup, collector, binder, plug-in hook, codec, migration, `validate` at load, `run` and `edit`
+  the core calls goes through one of them. An `edit` or a `run` that raises is refused with
+  `Raised`, the `Failure` in `detail` and its traceback to `report.fail`; nothing raises through
+  the core. An operation's `totals` and `uniques` run inside the same call as its `run`.
+  `callGame` and `runGame` (20.3) are the same two helpers with the yield check in front: game
+  code goes through them, and what is not game code (a sink, a cleanup, a module's own call)
+  through `safeCall` and `safeRun`. These four are the only functions of `src/` that catch an
+  error for its stack; `askHook` is the one place a hook that answers a reason is asked (the
+  game's `allow`, a plug-in's `allow`, `exitBlocked` and `changeBlocked`).
 
 ## 22. The stored form
 
@@ -2279,12 +2539,22 @@ What a slice is between `JSONDecode` and its codec, and between its codec and `J
 - **`validateSerialized(stored)`**, pure, runs on each slice of the decoded record in
   `prepareLoad`, before the codec: only nil, booleans, finite numbers, strings that are valid
   UTF-8, buffers, arrays with no holes and maps with string keys, nested under
-  `SliceFormat.MAX_DEPTH`. A refusal is `Corrupt` with the slice and the path (I4).
-- **After the codec**, the live value goes through the same `isStorable` as an edit. This is not
-  redundant: `JSONDecode` keeps bytes that are not UTF-8, so a value read back can hold a string
-  `JSONEncode` will refuse, and its save would fail while the other side of a transfer saves.
-- **At the save**, the stored form is validated before the transform is sent; in Studio and tests
-  at every write (20.4).
+  `SliceFormat.MAX_DEPTH` (100 tables), and no table that contains itself. It is the walk of
+  `isStorable`, the one set of rules of the library for what a data store takes, asked for that
+  depth and for the path of what is wrong (the path is built on the way back from a refusal, so
+  a value that passes pays nothing for it). A refusal is `Corrupt` with the slice and the path
+  (I4). It runs on the slices the build declares
+  and those its record migrations read, before the record migrations.
+- **After the codec**, what the next save would write, the value through its codec again, goes
+  through the same `isStorable` as an edit. This is not redundant: `JSONDecode` keeps bytes that
+  are not UTF-8, so a value read back can hold a string `JSONEncode` will refuse, and its save
+  would fail while the other side of a transfer saves. The check is on the stored form and not
+  on the live value, which may rightly hold bytes that are not UTF-8 in a string its codec stores
+  as a buffer (`codecs.bytes`).
+- **At the save**, `encodeSlices` validates the stored form before the transform is sent: a
+  refusal raises there, with the slice and the path, and the save is `Failed` with nothing sent;
+  in Studio and tests at every write (20.4). A form that is reused by a renewal (23.2) was
+  validated when it was made and is not walked again.
 - **Sizes** come from the engine's own `JSONEncode` through the `json` port (`measureBytes`),
   never from a fixed rule: Studio and live servers were seen to write buffers differently
   (requirements, section 0).
@@ -2293,42 +2563,94 @@ What a slice is between `JSONDecode` and its codec, and between its codec and `J
 
 ### 23.1 Teleport (E9)
 
-`teleportAsync(id, send)` where `send` is the game's call to `TeleportService` (the library names
-no Roblox API, so the game passes the call):
+`teleportAsync(id, send, cancelled)` where `send` is the game's call to `TeleportService` (the
+library names no Roblox API, so the game passes the call), and `cancelled` says that the player
+left this server meanwhile. It yields and returns a `Result` whose reason, a `TeleportRefusal`,
+says which step stopped:
 
-1. Close the exits and make the profile read-only (`update` and `apply` answer `Closing`).
-2. Save and release in one write (6.2), as P4 does on a request.
-3. On `Saved`, call `send`. If it raises, or `TeleportInitFailed` arrives for this player, load
-   the record again on this server: it is free, so the load does not wait.
-4. On `Failed`, cancel: the session is still held; it reopens its exits after its next `Saved`.
-5. On `Unknown`, cancel: the next write says whether the release landed (8.2). If it did, the
-   session ends and the record is loaded again here; if not, the session goes on.
+1. Close the exits and make the profile read-only (`update` and `apply` answer `Releasing`, the
+   reason of a session that releases). The session is `Teleporting`.
+2. Save and release in one write (6.2), as P4 does on a request, tried **once**: the lane carries
+   it as its own kind, `teleport`, behind a save in flight and merged with a queued one.
+3. On `Saved`, call `send`. If it raises, load the record again on this server: it is free, so
+   the load does not wait. The answer is `SendFailed`, or `ReloadFailed` when that load failed;
+   the player then has no session here, which `sessionLost` announces.
+4. On `Failed`, cancel (`SaveFailed`): the write cannot have landed, the session is `Held` again
+   at once and reopens its exits after its next `Saved`, as after any failed save.
+5. On `Unknown`, cancel (`SaveUnknown`), and settle in the background (`resolveTeleport`): the
+   session is `Resolving` and sends ordinary saves at the pace of the retries of a failed save.
+   One that commits proves the release had not landed, and the revision check keeps it from
+   landing later: the session is `Held` again. One that finds its own release in the key (8.2)
+   ends the session, and the record is loaded again here. **Until then the profile stays
+   read-only**: what the player did in between would be lost with a session that turns out to be
+   over, and "nothing lost" is what E9 asks of this path. An outage that starts on the write of a
+   teleport therefore keeps that one profile read-only until the service answers.
 
-The result is a `Result` whose reasons say which step stopped. Nothing of value goes in
-`TeleportData`.
+The game learns of a record loaded again through `loaded`, and reads the new session with
+`sessionOf(id)`; `bindPlayers` does so for the visit it follows. On `TeleportInitFailed` for a
+player a teleport had sent, the game calls `loadAsync` again. A release asked for while a
+teleport is not settled (the player leaves, the server closes) takes the record like any release,
+and nothing is loaded again after it. Nothing of value goes in `TeleportData`.
+
+**In the model** (17). A release that can be cancelled is a step the session protocol did not
+have, so `Session.tla` has it: `Teleport`, the reply that is known not to have left, and the
+phase `resolving`. Cancelling on an unknown outcome while keeping the lease is the broken variant
+`Session_TeleportCancelBlind`, which TLC fails in eight states: the release had landed, and the
+former holder still passed its lease check on a record that no longer named it.
 
 ### 23.2 Renewal without rewriting (E10)
 
 `saveSession` keeps, per slice, the stored form written by the last confirmed write and the live
-value it came from. At a renewal, a slice whose live value is the same table as then (identity is
-enough, values being immutable) reuses its stored form: no codec, no `checkSlice`, no
-`measureBytes`. The write still carries the whole record, so it stays a complete state. A spec
-counts codec calls during a renewal with nothing changed: zero.
+value it came from (`session.forms`). At a renewal, a slice whose live value is the same table as
+then (identity is enough, values being immutable) reuses its stored form: no codec, no
+`checkSlice`, no `measureBytes`. The write still carries the whole record, so it stays a complete
+state. A spec counts codec calls during a renewal with nothing changed: zero.
 
-The budget: a renewal every `SessionFormat.RENEW_SECONDS` costs `60 / RENEW_SECONDS` writes per
-player per minute. The scenario `fullServerRenewals` records the share of the server's and the
-experience's write budgets renewals take, under the budgets of section 0 of the requirements, and
-`RENEW_SECONDS` is chosen so that share stays under `SessionFormat.RENEW_BUDGET_SHARE`.
+Identity is only enough while nothing can change a value in place, which the freeze of values
+enforces. A slice that does not freeze what it hands out (`freezeValues` off for it, a tunable in
+production) has its table encoded and validated at every save, as before: a change made in place
+would otherwise never reach the key. A slice with no codec keeps its live value as its own form,
+so the validation of the stored form (section 22) is not run again on a value that did not
+change.
+A slice that changed is still encoded twice, once by the check of the edit and once by the write
+that follows; keeping the form of the check is left for the day a measure asks for it.
+
+The budget: a renewal every `SessionFormat.RENEW_PERIOD_SECONDS` costs `60 / RENEW_PERIOD_SECONDS`
+writes per player per minute, a little more with the jitter. The scenario `fullServerRenewals`
+records the share of the server's and the experience's write budgets renewals take, under the
+budgets of section 0 of the requirements, and the period is chosen so that share stays under
+`SessionFormat.RENEW_BUDGET_SHARE`, 0.35.
+
+Measured on the bench, 40 seeds: fifty records held for an hour with nobody playing take
+**26.3 % of the writes of the experience** at most (1,300 a minute with fifty players) and
+**16.6 % of the `UpdateAsync` budget of the server** (2,060 a minute), with no throttle code. The share of the
+experience grows with the number of players towards a third, the 6.7 renewals a minute against
+the 20 writes a player brings, and never passes it: the base of 300 writes is what keeps a small
+server under. An Open Cloud tool draws on the same budget (requirements, section 0), so what is
+left for saves on demand, transfers and tools is about two thirds. The same measure on the real
+service is the `renewals` part of the core suite (`bench.md`).
 
 ### 23.3 Threads the library wakes (E12)
 
-`createGate` wakes a waiter with `tasks.spawn(thread, arrived)` instead of `coroutine.resume`.
-`task.spawn` on Roblox resumes the thread at once, so the order the gate promises (a waiter runs
-before `open` returns) is kept; `task.defer` would break it. The waiter's thread is then resumed
-by the engine, and when it ends the engine knows. The `Tasks` port gains the thread form of
-`spawn`, which the memory world and the bench's engine implement. `closeSessions` waits with
-`tasks.wait` until its releases settle, so it returns on the thread `BindToClose` gave it. The
+`createGate` wakes a waiter with `tasks.resume(thread, arrived)` instead of `coroutine.resume`.
+The `Tasks` port gains that member, the thread form of `spawn`: on Roblox it is
+`task.spawn(thread, arrived)`, which resumes the thread at once, so the order the gate promises (a
+waiter runs before `open` returns) is kept; `task.defer` would break it. The waiter's thread is
+then resumed by the engine, and when it ends the engine knows. The memory world, the manual
+ports of the modules and the bench implement it with `resumeThread`, which sends what the thread
+raises to their report. Every gate of the library takes it: the lanes, `callWithin`, the end of a
+session, the shutdown of the plug-ins, and `Pending.await` of the transfers.
+
+`closeSessions` parks on no gate at all: it looks at the sessions it waits for every
+`CLOSE_POLL_SECONDS` with `tasks.wait`, so the thread `BindToClose` called is only ever resumed by
+a wait of the engine and returns on it, at most a tenth of a second after its last release. The
 real-server measure of section 16 says what the shutdown cost before.
+
+Proved by `runApart.spec` on its fake engine (a waiter woken through the port returns to the
+engine, also when its wait ran out; one woken by `coroutine.resume` does not), by
+`closeSessions.spec` (the callback comes back from `tasks.wait`, and a thread parked in
+`releaseAsync` is woken through the port), and on real servers by role C of the core suite, which
+ends on `releaseAsync` with no thread apart.
 
 ## 24. Migrations per step and across slices
 
@@ -2356,32 +2678,66 @@ export type RecordMigration = {
     writes: { string },
     up: (slices: { [string]: unknown }) -> { [string]: unknown },
     down: ((slices: { [string]: unknown }) -> { [string]: unknown })?,
+    -- each called with the slices touched, by key, before and after: the same value in both shapes
+    totals: { [string]: (slices: { [string]: unknown }) -> number }?,
     loses: { [string]: boolean }?, -- totals this migration may lower, by name
 }
 ```
 
-Declared on the instance (`playerData.recordMigration`), they run in `prepareLoad` on the copy,
-before the per-slice migrations, in declaration order. A key in `reads` and not in `writes` is
-removed in the same write: a rename is `reads = { "pets" }, writes = { "companions" }`. The totals
-of every slice involved are measured before and after; a lowered total not listed in `loses`
-refuses the load with `MigrationFailed`. Record migrations are listed in `meta.migrations` like
-the others, so an older server refuses the record before taking the lock (S3), and the two-step
-deployment of 10 applies to those with a `down`.
+Declared on the instance (`playerData.recordMigration`), after the slices they write, they run in
+`prepareLoad` on the copy, on the **stored form** of the slices (after `validateSerialized`,
+before any codec and before the per-slice migrations), in declaration order
+(`runRecordMigrations`). A key in `reads` and not in `writes` is removed by the save that stores
+the result (`Prepared.removed`, carried by the session to `saveTransform`): a rename is
+`reads = { "pets" }, writes = { "companions" }`. What `up` writes is validated as a stored form,
+and must be a key of `writes`.
+
+- **Totals.** The slices of a build may not declare the old shape any more, so the migration
+  measures value itself: each function of `totals` is given the slices it touches before the
+  migration and after it. Any change refuses the load with `MigrationFailed`, except a lowered
+  total listed in `loses`: a record migration moves value and never creates it, so a split that
+  copies an item is refused as surely as one that drops it. The declaration is refused when a slice
+  it writes declares totals and the migration declares none.
+- **Listing.** A migration that ran is listed as `"<slice>/<name>"` under every slice it touches,
+  so a build that declares any of them and not the migration refuses the record with `NewerData`
+  before the lock (S3). A record that holds none of the slices it reads (a new player) lists it as
+  done.
+- **History.** A written slice that was not read takes over the history of the slices read: a
+  migration it declares runs only when none of them lists it, so a rename does not run again what
+  ran under the old key.
+- **Declaration.** Refused: a name with a slash or used twice, a name a migration of a touched
+  slice uses, a written slice not declared yet, a read slice the build still declares but does not
+  write (it would be removed and reset).
+- **Two steps.** The two-step deployment of 10 is not built in version 7 of the core: every
+  migration, record or slice, applies at once, and `down` is kept for when it is.
+- **Proofs.** Specs `runRecordMigrations.spec` (rename, merge, split, a split that drops or
+  doubles an item, history) and `declareRecordMigration.spec` (through an instance: the rename and
+  the removal in one write, a second load that runs nothing, an older server that refuses without
+  writing); scenario `sliceRenamedDuringRollout`, where a record holding the game's data under
+  both keys counts as corrupt.
 
 ## 25. Player text (E11)
 
-A module, `playerText`, since filtering yields:
+A module, `playerText` (`src/modules/playerText`), since filtering yields. It registers no
+plug-in: it reads no zone and moves no value.
 
-- The stored value is `{ text: string, author: number }`, checked by `isStorable` and by the
-  slice's `maxBytes`. The slice never holds filtered text.
-- `playerText.show(entry, viewer?)` returns the filtered string, or nil while it is pending or
-  after a failure. It calls `TextService:FilterStringAsync(text, author, context)` once per text
-  and author, then `GetNonChatStringForBroadcastAsync`, or `GetNonChatStringForUserAsync(viewer)`
-  per viewer, and caches the result per server, bounded, with an expiry so a change of the filter
-  reaches long-lived servers.
+- The stored value is `{ text: string, author: number }`, made by `playerText.entry(text, author)`
+  (valid UTF-8, at most `maxLength` characters, a user id) and checked by `isEntry`, the slice's
+  `validate`. The slice never holds filtered text.
+- `playerText.showAsync(entry, viewer?)` returns the filtered string, or nil after a failure; it
+  calls `FilterStringAsync(text, author, context)` once per text and author (`filterOnce`), then
+  `GetNonChatStringForBroadcastAsync`, or `GetNonChatStringForUserAsync(viewer)` once per viewer.
+  Calls in flight are shared through a gate. `playerText.show` never yields: it answers from the
+  cache and starts the filter in a thread of its own.
+- The cache is per server, at most `MAX_ENTRIES` texts, the oldest dropped first, each kept
+  `CACHE_SECONDS` so a change of the filter reaches long-lived servers. A failure is kept
+  `FAILURE_RETRY_SECONDS`, during which nothing is shown and the filter is not asked again.
 - On a failure the caller shows nothing (or a placeholder of its own), never the raw text.
+- The engine comes in through a port, `TextFilter` (`createRobloxTextFilter` over `TextService`).
 - Which `TextFilterContext`, and whether an author who is not in the server can be passed, are
-  settled by the conformance case `filterAbsentAuthor` before the module is written.
+  measured by the conformance measurement `filterAbsentAuthor` (a Luau execution task has no
+  player, so its authors are all absent). Until a run of it is recorded in section 0 of the
+  requirements, the module defaults to `PublicChat`.
 
 ## 26. Alerts and test layers
 
@@ -2396,6 +2752,27 @@ A module, `playerText`, since filtering yields:
 - **Shadow mode** in production: an adapter that mirrors each write of the game's old system into
   the library's own stores, a comparison job that reads both and reports differences by slice and
   player, then a switch (X1) that moves the truth a share of players at a time.
+- **Structured logging** (X7, as built). The report port has an optional `log(event)`: a
+  `LogEvent` with a `level` (`debug`, `info`, `warn`, `error`), a `step` (`acquire`, `takeover`,
+  `releaseRequest`, `renew`, `save`, `release`, `freeze`, `transfer`, `transaction`), the fields
+  of the session (`record`, `user`, `session`, `epoch`) and of the step (`outcome`, `operation`,
+  `counterpart`, `durations`), and the one-line `message` `formatLog` builds from them. `logStep`
+  emits the `debug` event of a step while `context.debug` is on: the option `debug` at creation,
+  then `playerData.setDebug(on)` live, which a game wires to a switch, ConfigService or an admin
+  command. Callers that would build costly fields ask `context.debug` first, so nothing is
+  allocated while it is off. The load logs `acquire` (or `takeover` when it took a holder that
+  stopped, `releaseRequest` when it asked), every write 2 logs `renew` (the kind
+  of save the timer asks the lane for), `save` or `release` with the duration of the call, a save
+  that finds a request logs `releaseRequest`, and `announceExits` logs `freeze` when the exits
+  close or open. Modules log through `host.log(step, session, fields)`: the inbox logs a transfer
+  sent, credited or parked, and transactions log the phases of each participant as `transaction`
+  events with the id of the transaction (`Prepared` or `NotPrepared`, `Committed` or `Aborted`,
+  `Applied`, then `ResolvedApplied` or `ResolvedAborted` when a saved write recorded the
+  outcome). The Roblox sink prints one line per event
+  (`warn` for the two upper levels), which `LogService.MessageOut` sees; the memory world keeps
+  the events in `world.logs`; a game puts its own function in `services.report.log`. `logStep`
+  hands each event to the sink in a thread of its own (`tasks.spawn`), so a sink that yields never
+  holds a step inside a call that promises not to yield (`applyDelivery`, an operation).
 
 ## 27. Work for version 7
 

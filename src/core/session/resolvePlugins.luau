@@ -4,6 +4,7 @@
 -- false when one of them refuses the load, or throws: the caller then gives the record back.
 local SessionTypes = require("./SessionTypes")
 
+local safeCall = require("../../libraries/safeCall")
 local function resolvePlugins(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
@@ -12,11 +13,11 @@ local function resolvePlugins(
     for _, plugin in table.clone(context.plugins) do
         local resolve = plugin.resolveOnLoad
         if resolve ~= nil then
-            local ok, accepted = pcall(resolve, session.handle, seen)
-            if not ok then
-                context.raise(`resolveOnLoad of the plug-in "{plugin.name}": {tostring(accepted)}`)
+            local caught = safeCall(resolve, session.handle, seen)
+            if not caught.ok then
+                context.raise(`resolveOnLoad of the plug-in "{plugin.name}": {caught.failure.traceback}`)
                 return false
-            elseif accepted ~= true or session.state ~= "Held" then
+            elseif caught.value ~= true or session.state ~= "Held" then
                 return false
             end
         end

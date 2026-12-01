@@ -32,6 +32,7 @@ local publishPlace = require("../bench/cloud/publishPlace")
 local readCredentials = require("../bench/cloud/readCredentials")
 local redact = require("../bench/cloud/redact")
 local runTask = require("../bench/cloud/runTask")
+local safeRun = require("../src/libraries/safeRun")
 local serde = require("@lune/serde")
 local simulateCoreTasks = require("../bench/cloud/simulateCoreTasks")
 local stdio = require("@lune/stdio")
@@ -172,16 +173,23 @@ local ok, problem = pcall(function()
     local ended = 0
     for _, role in CoreRunFormat.ROLES do
         task.spawn(function()
-            local announced = false
-            local script = coreTaskScript(source, { runId = runId, role = role })
-            local run = runTask(transport, credentials, version, script, function(state: string)
-                if state == "PROCESSING" and not announced then
-                    announced = true
-                    say(`task {role} is running`)
-                end
+            -- Counted as ended whatever happens: a role that raised would otherwise leave the
+            -- loop below waiting for ever, and the stores of the run never deleted.
+            local roleFailure = safeRun(function()
+                local announced = false
+                local script = coreTaskScript(source, { runId = runId, role = role })
+                local run = runTask(transport, credentials, version, script, function(state: string)
+                    if state == "PROCESSING" and not announced then
+                        announced = true
+                        say(`task {role} is running`)
+                    end
+                end)
+                table.insert(tasks, { role = role, state = run.state, error = run.error, seconds = run.seconds })
+                table.move(run.lines, 1, #run.lines, #lines + 1, lines)
             end)
-            table.insert(tasks, { role = role, state = run.state, error = run.error, seconds = run.seconds })
-            table.move(run.lines, 1, #run.lines, #lines + 1, lines)
+            if roleFailure ~= nil then
+                table.insert(tasks, { role = role, state = "RAISED", error = roleFailure.traceback, seconds = 0 })
+            end
             ended += 1
         end)
     end

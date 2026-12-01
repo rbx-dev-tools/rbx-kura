@@ -1,0 +1,33 @@
+-- Loads again, on this server, a record the library released for a teleport that did not happen
+-- (requirement E9): the call to teleport raised, or the release landed behind an unknown outcome.
+-- Yields. The record is free, so the load does not wait for a takeover. Returns whether the
+-- record is held again, and the reason of the load when it is not.
+--
+-- A player who left meanwhile (`cancelled`) has nothing to load. A load that fails for any other
+-- reason leaves a player in this server with no session: it is announced as `sessionLost`, which
+-- is what that player is to the game, and counted.
+local SessionTypes = require("./SessionTypes")
+local loadSession = require("./loadSession")
+
+local function reloadSession(
+    context: SessionTypes.Context,
+    id: SessionTypes.Id,
+    cancelled: (() -> boolean)?
+): (boolean, string?)
+    if cancelled ~= nil and cancelled() then
+        return false, "Cancelled"
+    end
+    local session, reason = loadSession(context, id, cancelled, "ask")
+    if session ~= nil then
+        return true, nil
+    end
+    if reason ~= "Cancelled" and reason ~= "Closing" then
+        local report = context.services.report
+        report.count("teleport.reloadFailed", 1)
+        report.warn(`the record of {tostring(id)} could not be loaded again after its teleport: {reason or "?"}`)
+        context.signals.sessionLost.fire(id)
+    end
+    return false, reason
+end
+
+return reloadSession

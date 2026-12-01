@@ -1,5 +1,10 @@
 -- Constants of the switches module (design 11.6, requirement X1). The durations are where the
 -- bench starts; none is final before version 1.
+local PlayerDataTypes = require("../../PlayerDataTypes")
+
+-- The reason a value exit is refused with while a switch closes it (design 9.1).
+local CLOSED_REASON: PlayerDataTypes.Reason = "Closed"
+
 return table.freeze({
     PLUGIN_NAME = "switches",
     -- The store kind to give the naming function, and the one key of that store.
@@ -20,8 +25,7 @@ return table.freeze({
     -- leave any record.
     SHOP = "shop",
     READ_ONLY = "readOnly",
-    -- The reason a value exit is refused with while a switch closes it (design 9.1).
-    CLOSED_REASON = "Closed",
+    CLOSED_REASON = CLOSED_REASON,
     -- Counters (X3).
     COUNT_READ_FAILED = "switches.read.failed",
     COUNT_READ_INVALID = "switches.read.invalid",

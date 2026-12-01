@@ -64,6 +64,23 @@ Shutdown is handled by the instance itself: it binds to `BindToClose`, stops val
 
 A game that wants another policy than `bindPlayers` calls `loadAsync(userId)` and `releaseAsync(session)` itself. A release takes the session a load returned, not the player, so the handler of an old visit can never release a new one.
 
+## Teleport a player
+
+A game that sends players to another place or server teleports through the library, so a player is never sent while their data is unsaved, and the destination finds the record free:
+
+```luau
+local result = playerData.teleportAsync(player.UserId, function()
+    TeleportService:TeleportAsync(placeId, { player })
+end, function()
+    return player.Parent == nil -- the player left meanwhile
+end)
+if not result.ok then
+    -- "SaveFailed", "SaveUnknown", "SendFailed"...: the player stays, with a session on this server
+end
+```
+
+The library saves and releases the record in one write and calls the function only when that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`loaded` fires, and `bindPlayers` follows it). On `TeleportService.TeleportInitFailed` for a player it had sent, the game calls `loadAsync(userId)` again. Nothing of value goes in `TeleportData`.
+
 ## Declare a slice
 
 A slice is the part of the player's record that one feature owns. All the slices of a player live in one key; a slice is declared with a key and a default, and the rest is optional.
@@ -113,7 +130,7 @@ end
 print(coins.balance)
 ```
 
-`read` never yields. It returns the value in memory, typed by the slice's handle. Values are immutable: in Studio and in tests every value handed out is deep-frozen, so a change in place raises instead of silently not being saved.
+`read` never yields. It returns the value in memory, typed by the slice's handle. Values are immutable: every value handed out is deep-frozen, in Studio, in tests and on live servers alike, so a change in place raises instead of silently not being saved.
 
 ## Update
 
@@ -207,6 +224,29 @@ end)
 ```
 
 The other signals (`loaded`, `saved`, `saveResolved`, `sessionLost`, `released`, `applied`) are on `playerData.signals`.
+
+## Check the declarations before Studio opens
+
+Two features that declare the same slice key or the same operation name, or a slice named like the zone of a module (`receipts`, `inbox`...), are refused when the instance is built. One line in a Lune spec of the game finds it before any server starts, and the error names both declarations with their file and line. It lives in the entry `testing`, which the game's own code never loads:
+
+```luau
+local Testing = require("../vendor/rbx-playerdata/src/testing")
+
+Testing.checkDeclarations(function(playerData)
+    Inventory.declare(playerData)
+    Shop.declare(playerData)
+end)
+```
+
+## Before you release: Roblox's own alerts
+
+Set up Roblox's native alerts before anything else that watches the game (requirement X3). They need no code, and they see what the game's own reports cannot: a server that crashed or never reports, a store whose requests fail everywhere at once.
+
+1. In the Creator Hub, open the experience, then **Configure > Alerts** ([Roblox's documentation](https://create.roblox.com/docs/production/analytics/alerts)).
+2. Add a webhook: its URL, a name, and a secret, so your endpoint can tell that a request came from Roblox. **Test Response** checks that the endpoint answers.
+3. Create alerts on the data store metrics the page offers (the requests and their errors, the storage used) and on the performance metrics you watch. An experience has at most 20 alerts, and creating them takes the permission "Create and configure alerts".
+
+The counters the library reports through `report.count` (the option `count` of `createRobloxServices`) come next, sent to a collector of your own; they say which part failed, where the native alerts only say that something did. A forum thread reports that the data store dashboard and the error report do not count errors alike: set the thresholds of an alert from what its own chart shows.
 
 ## Next
 

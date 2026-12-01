@@ -1,0 +1,28 @@
+-- Asks the game's `allow` hooks about an operation or a plain update, before it runs (requirement
+-- A14): the first reason refuses it. A hook that raises or yields (A12) is reported and refuses
+-- nothing it did not decide. No hook, no cost: the request is only built when one listens.
+--
+-- A credit or a receipt grant is never asked about: it completes a transfer another record already
+-- debited, or a purchase already paid. A refusal there could only hurt: a transient reason would
+-- leave the entry waiting and block every later entry of its sender, another reason would park it,
+-- and a refused grant answers NotProcessedYet at every retry of the purchase.
+local PlayerDataTypes = require("../../PlayerDataTypes")
+local SessionTypes = require("../session/SessionTypes")
+local askHook = require("../session/askHook")
+
+local function askAllow(context: SessionTypes.Context, request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
+    if request.origin == "credit" or request.origin == "receipt" then
+        return nil
+    end
+    for _, hook in table.clone(context.allowHooks) do
+        local answer = askHook(context.detectYields, context.raise, "an allow hook", function(): PlayerDataTypes.Reason?
+            return hook(request)
+        end)
+        if answer.reason ~= nil then
+            return answer.reason
+        end
+    end
+    return nil
+end
+
+return askAllow

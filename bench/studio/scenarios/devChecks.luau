@@ -6,19 +6,18 @@
 -- turns the freeze off in Studio, which requirement C4 says it must not.
 local StudioTypes = require("../StudioTypes")
 local grantInPlace = require("../bugs/grantInPlace")
+local safeRun = require("../../../src/libraries/safeRun")
 local spendByUpdate = require("../bugs/spendByUpdate")
-local traceProblem = require("../../../src/libraries/traceProblem")
 local waitForPlayers = require("../waitForPlayers")
 
 type Caught = { raised: boolean, text: string }
 
 local function catch(run: () -> ()): Caught
-    local caught: Caught = { raised = false, text = "" }
-    xpcall(run, function(problem: unknown)
-        caught.raised = true
-        caught.text = traceProblem(problem)
-    end)
-    return caught
+    local failure = safeRun(run)
+    if failure == nil then
+        return { raised = false, text = "" }
+    end
+    return { raised = true, text = failure.traceback }
 end
 
 local function firstLine(text: string): string

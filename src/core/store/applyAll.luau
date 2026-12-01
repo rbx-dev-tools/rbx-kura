@@ -6,7 +6,7 @@ local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local applySteps = require("./applySteps")
 
-local function refuse(reason: string): StoreTypes.Outcome
+local function refuse(reason: PlayerDataTypes.Reason): StoreTypes.Outcome
     return { ok = false, reason = reason, detail = nil, value = nil }
 end
 
@@ -28,7 +28,7 @@ local function applyAll(
     if session == nil then
         return refuse("NotLoaded"), none
     end
-    local outcome, results = applySteps(context, session, steps, nil)
+    local outcome, results = applySteps(context, session, steps, nil, "game", "keep", nil)
     return outcome, results
 end
 

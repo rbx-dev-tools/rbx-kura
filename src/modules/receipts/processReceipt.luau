@@ -16,6 +16,7 @@
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local readReceipts = require("./readReceipts")
+local safeCall = require("../../libraries/safeCall")
 local trimReceipts = require("./trimReceipts")
 
 local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
@@ -49,11 +50,18 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
             report.count(ReceiptFormat.COUNT_NO_HANDLER, 1)
             return "NotProcessedYet"
         end
-        local ok, granted = pcall(grant, receipt)
-        if not ok then
-            report.warn(`receipts: the grant of the product {receipt.ProductId} raised: {tostring(granted)}`)
+        -- A grant is a `receipt` for the core: no `allow` hook refuses a purchase already paid (A14).
+        local granted = safeCall(function(): boolean
+            local given = false
+            host.within("receipt", function()
+                given = grant(receipt)
+            end)
+            return given
+        end)
+        if not granted.ok then
+            report.warn(`receipts: the grant of the product {receipt.ProductId} raised: {granted.failure.traceback}`)
         end
-        if not ok or granted ~= true then
+        if not granted.ok or granted.value ~= true then
             report.count(ReceiptFormat.COUNT_GRANT_REFUSED, 1)
             return "NotProcessedYet"
         end

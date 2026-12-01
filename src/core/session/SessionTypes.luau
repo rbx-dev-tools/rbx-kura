@@ -1,5 +1,6 @@
 -- Types of the session protocol (design 7): this server's hold on one record, from an acquisition
 -- to a release or a loss, and what the pieces of one instance share.
+local ControlTypes = require("../control/ControlTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
 local OperationTypes = require("../operations/OperationTypes")
@@ -12,8 +13,20 @@ export type Id = PlayerDataTypes.Id
 export type SaveOutcome = PlayerDataTypes.SaveOutcome
 
 -- "Held" has two faces, open and frozen, and the difference is not a state: it is what
--- `exitsOpen` computes from the clocks at every call.
-export type State = "Loading" | "Held" | "Releasing" | "Ended"
+-- `exitsOpen` computes from the clocks at every call. A teleport (design 23.1) has two states of
+-- its own, both read-only with the exits closed, as "Releasing" is: "Teleporting" while its one
+-- write that saves and releases is asked for or in flight, and "Resolving" once that write
+-- answered `Unknown`, until a later write tells whether the release landed.
+export type State =
+    "Loading"
+    | "Held"
+    | "Teleporting"
+    | "Resolving"
+    | "Releasing"
+    | "Ended"
+    | "Held"
+    | "Releasing"
+    | "Ended"
 
 -- A holder as a taker observed it. Liveness is the counter, never a date.
 export type Holder = { sessionId: string, epoch: number, renewCount: number }
@@ -25,8 +38,10 @@ export type Observation = { holder: Holder, since: LibraryTypes.Stamp }
 -- string when it infers the type a lane carries.
 export type Answer = { outcome: SaveOutcome }
 
--- What a lane carries: a save, or the save that releases.
-export type SaveKind = "save" | "release"
+-- What a lane carries: a save the game or a module asked for, the periodic save that renews the
+-- lease (the same write, told apart in the log, X7), the one try of a teleport to save and
+-- release, or the save that releases and is tried until it lands.
+export type SaveKind = "save" | "renew" | "teleport" | "release"
 
 -- When the next periodic save or retry is due: `after` seconds from `from`.
 export type Due = { from: LibraryTypes.Stamp, after: number }
@@ -47,8 +62,17 @@ export type Session = {
     state: State,
     -- Every declared slice by its key, as the game reads it.
     data: { [string]: unknown },
+    -- Each slice this session changed, by key, with the last revision sent when it changed: the
+    -- `unlocked` mode writes these and no other (C3), until a save sent after the change is
+    -- confirmed. Migrations the load ran count as changes before the first save.
+    changed: { [string]: number },
     -- Migrations the load ran, which the saves list in the record.
     migrations: { string },
+    -- The stored form of each slice that has a codec, as the last confirmed write sent it, with
+    -- the live value it came from (E10): a renewal with nothing changed writes these again.
+    forms: { [string]: SliceTypes.StoredForm },
+    -- Keys a record migration of the load moved elsewhere, which the saves remove from the key.
+    removed: { string }?,
     -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the
     -- load, then as the plug-ins replace them. A zone is replaced as a whole, never changed in
     -- place, so a shallow copy of this table is the snapshot of a save.
@@ -75,8 +99,12 @@ export type Session = {
     releaseStart: LibraryTypes.Stamp?,
     -- What `released` will say when the release is saved: asked by the game, or by another server.
     releaseReason: ReleaseReason,
-    -- The data was collected for the snapshot that releases: later tries send the same.
+    -- The data was collected for the snapshot that releases: later tries send the same, and call
+    -- no collector a second time.
     finalCollected: boolean,
+    -- The slices that collection had to skip, because a plug-in reserved them: a later try of
+    -- the release collects those, and only those, once they are free.
+    uncollected: { string },
     -- A newer load of the same record, or its caller, gave this load up.
     superseded: boolean,
     -- What the session answered last to `exitsOpen`, as announced, and the timer of its change.
@@ -91,6 +119,37 @@ export type Session = {
     endOutcome: SaveOutcome,
     -- What `observe` binders returned for this session.
     cleanups: { () -> () },
+    -- The log of the replay check (design 20.2), when a slice of this instance has it on.
+    replay: Replay?,
+}
+
+-- One write the replay check logged (design 20.2): an operation with its frozen arguments, an
+-- edit with its closure, or a value set whole (a `beforeSave` collector, whose purpose is to bring
+-- state from outside). `after` is the value the write left in memory: the replay compares with it.
+export type ReplayEntry =
+    {
+        kind: "operation",
+        slice: string,
+        name: string,
+        run: OperationTypes.Run,
+        writes: ControlTypes.Writes,
+        args: unknown,
+        after: unknown,
+    }
+    | { kind: "edit", slice: string, edit: (data: unknown) -> unknown, writes: ControlTypes.Writes, after: unknown }
+    | { kind: "set", slice: string, after: unknown }
+
+-- What a save took of the log when it left: how many entries it covers, and the slices as it sent
+-- them. When it is saved, those entries go and the slices become the new base.
+export type ReplayCut = { count: number, data: { [string]: unknown } }
+
+-- The log of the replay check of one session: the slices as last saved, what was applied since,
+-- in order, and whether the log passed its bound (the replay of the next save is then skipped).
+export type Replay = {
+    base: { [string]: unknown },
+    entries: { ReplayEntry },
+    overflowed: boolean,
+    cut: ReplayCut?,
 }
 
 export type Collector = (id: Id, data: unknown) -> unknown
@@ -119,12 +178,26 @@ export type Context = {
     -- Set by the shutdown and never cleared: loads and value exits are refused (E4).
     closing: boolean,
     closeStart: LibraryTypes.Stamp?,
+    -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).
+    mode: ControlTypes.Mode,
+    environment: ControlTypes.Environment,
+    settings: ControlTypes.Settings,
+    -- Whether the `debug` events of the protocol are emitted (X7): the option, then switched live.
+    debug: boolean,
+    transforms: Transforms,
     freshReadBeforeWrite: boolean,
-    freezeValues: boolean,
     strictUpdates: boolean,
+    -- Game code runs through the yield check (A12).
+    detectYields: boolean,
+    -- The slices whose slow copy Studio already warned of (design 19.2): once per slice.
+    slowCopyWarned: { [string]: boolean },
     collectors: { [string]: { Collector } },
     listeners: { [string]: { Listener } },
     binders: { Binder },
+    -- The game's `allow` hooks, in the order they were added (A14).
+    allowHooks: { PlayerDataTypes.AllowHook },
+    -- The origin `host.within` gives the operations of a thread while it runs (A14), by thread.
+    origins: { [thread]: PlayerDataTypes.Origin },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
 }
@@ -138,6 +211,9 @@ export type AcquireInput = {
     -- The holder watched so far, and whether it stayed still long enough (design 7.5).
     observed: Holder?,
     due: boolean,
+    -- Whether a holder that is not taken over is asked for its record. False for a quiet load:
+    -- write 1 then never leaves a release request in the key.
+    request: boolean,
     written: RecordTypes.Written,
     prepare: (record: RecordTypes.Record) -> SliceTypes.Prepared,
 }
@@ -145,7 +221,7 @@ export type AcquireInput = {
 export type AcquireSeen = {
     outcome: "Acquired" | "Waiting" | "Refused",
     -- Why, when refused.
-    reason: string?,
+    reason: PlayerDataTypes.Reason?,
     detail: string?,
     -- An earlier attempt had landed: the session starts with no lease (design 7.3).
     adopted: boolean,
@@ -163,9 +239,17 @@ export type SaveInput = {
     -- One more than the last revision sent.
     revision: number,
     -- The declared slices, encoded, by key.
+    -- The slices this session changed that no confirmed save carries yet: the only ones the
+    -- `unlocked` mode writes. The session mode writes every declared slice.
     slices: { [string]: unknown },
+    changed: { [string]: boolean },
     -- Migrations the load ran, to list in the record.
     migrations: { string },
+    -- Whether a migration a stored record lists is unknown to this build: a newer build wrote it.
+    -- The unlocked mode, which has no owner to keep an older build out, writes nothing then (S3).
+    isUnknownMigration: (listed: string) -> boolean,
+    -- Keys to remove from the key: slices a record migration of the load moved elsewhere (S6).
+    removed: { string }?,
     -- Whether this save releases the record: saving and releasing are one write (P4).
     release: boolean,
     -- The revisions of the releases this session sent, this one included.
@@ -194,6 +278,16 @@ export type SaveSeen = {
     -- The zones the key held, by name. None when the value was not a record.
     zones: { [string]: unknown },
 }
+
+-- Write 1 and write 2 of the mode of an instance (`modeTransforms`): pure functions of the stored
+-- value, run by the service as many times as it needs.
+export type Transforms = {
+    acquire: (input: AcquireInput, value: unknown) -> (RecordTypes.Record?, AcquireSeen),
+    save: (input: SaveInput, value: unknown) -> (RecordTypes.Record?, SaveSeen),
+}
+
+-- What one hook answered (`askHook`): the reason it gave, and whether it raised instead.
+export type HookAnswer = { reason: PlayerDataTypes.Reason?, raised: boolean }
 
 -- Why a session releases its record: the game asked (`Saved`), or another server did.
 export type ReleaseReason = "Saved" | "Requested"

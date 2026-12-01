@@ -9,10 +9,10 @@ local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local NamingTypes = require("../../core/naming/NamingTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
-local attempt = require("../../libraries/attempt")
 local deposit = require("./deposit")
 local readDeliveries = require("./readDeliveries")
 local readRecord = require("../../core/record/readRecord")
+local safeRun = require("../../libraries/safeRun")
 local sortedEntries = require("./sortedEntries")
 
 type Swept = InboxTypes.Swept
@@ -24,7 +24,7 @@ local function sweepOutbox(
     place: NamingTypes.Name
 ): Swept
     local value: unknown = nil
-    local unread = attempt(function()
+    local unread = safeRun(function()
         value = services.dataStores.getFresh(place.store, place.key)
     end)
     if unread ~= nil then

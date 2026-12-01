@@ -6,6 +6,7 @@ local ScenarioTypes = require("../scenarios/ScenarioTypes")
 local SweepTypes = require("./SweepTypes")
 local asTable = require("../../src/libraries/asTable")
 local foldMetrics = require("./foldMetrics")
+local isStated = require("../scenarios/isStated")
 local median = require("./median")
 local missingCapability = require("../scenarios/missingCapability")
 
@@ -25,6 +26,7 @@ local function summariseSeeds(
         applicable = missingCapability(scenario, adapter) == nil,
         missing = missingCapability(scenario, adapter),
         violations = {},
+        outside = {},
         rules = {},
         failingSeeds = {},
         examples = {},
@@ -50,6 +52,9 @@ local function summariseSeeds(
         releases = 0,
         releasesMisreported = 0,
         threadErrors = 0,
+        maxWriteShare = 0,
+        maxServerWriteShare = 0,
+        throttled = 0,
         virtualSeconds = 0,
         steps = 0,
     }
@@ -64,6 +69,10 @@ local function summariseSeeds(
         local metrics = outcome.metrics
         local breached: { [string]: boolean } = {}
         for _, violation in outcome.violations do
+            if not isStated(adapter, violation.id) then
+                summary.outside[violation.id] = (summary.outside[violation.id] or 0) + 1
+                continue
+            end
             summary.violations[violation.id] = (summary.violations[violation.id] or 0) + 1
             if not breached[violation.id] then
                 breached[violation.id] = true

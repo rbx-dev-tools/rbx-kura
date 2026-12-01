@@ -1,7 +1,9 @@
 -- The public types of the library (design 9.1): what a game names when it declares a slice or an
 -- operation and when it reads a result.
+local ControlTypes = require("./core/control/ControlTypes")
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
+local ResultTypes = require("./ResultTypes")
 local ServiceTypes = require("./core/services/ServiceTypes")
 
 -- A user id, or the id of another kind of record (a world key).
@@ -9,32 +11,49 @@ export type Id = number | string
 export type Cleanup = LibraryTypes.Cleanup
 export type Signal<T...> = LibraryTypes.Signal<T...>
 
--- Reasons a refusal carries: "NotLoaded", "Releasing", "Closing", "Refused" (the edit or the
--- operation returned nil; `detail` is its result), "Frozen", "Invalid", "TooLarge",
--- "SeveralRecords", what a plug-in closes the exits with ("Closed"), and for a load "Cancelled",
--- "Timeout", "Corrupt", "NewerData", "MigrationFailed", "Erased", "Unresolved" (a plug-in).
-export type Result<R> = { ok: true, value: R } | { ok: false, reason: string, detail: unknown? }
-
-export type PendingStatus = "pending" | "done" | "failed" | "unresolved"
-
--- The observable state of something that crosses a key (requirement A6): a transfer, a
--- transaction. The modules make them; the core has nothing that crosses a key.
-export type Pending<R> = {
-    id: string,
-    status: () -> PendingStatus,
-    result: () -> Result<R>?,
-    -- Yields until it settles.
-    await: () -> Result<R>,
-    -- Calls `listener` once it settles, at once when it already has.
-    settled: (listener: (result: Result<R>) -> ()) -> Cleanup,
-}
-
--- What a save did (requirement E1). `Failed` cannot have landed; `Unknown` may have.
-export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
+-- The answers of the library, defined in `ResultTypes.luau` and named from here: every reason a
+-- call can fail with (A13), the one `Result`, what crosses a key (`Pending`), and what a save did.
+export type Reason = ResultTypes.Reason
+export type Result<R> = ResultTypes.Result<R>
+export type Failure = ResultTypes.Failure
+export type PendingStatus = ResultTypes.PendingStatus
+export type Pending<R> = ResultTypes.Pending<R>
+export type PendingControl<R> = ResultTypes.PendingControl<R>
+export type TeleportRefusal = ResultTypes.TeleportRefusal
+export type SaveOutcome = ResultTypes.SaveOutcome
 
 -- A migration of one slice, named once and for all. `down` is the way back that the two-step
 -- activation of requirement S3 needs; version 1 of the core applies every migration at once.
-export type Migration = { name: string, up: (old: unknown) -> unknown, down: ((new: unknown) -> unknown)? }
+-- `validate` checks the output of `up` before the next step runs (S5): a step with none is checked
+-- by the next one that has one, and the last by the slice's own `validate`.
+export type Migration = {
+    name: string,
+    up: (old: unknown) -> unknown,
+    down: ((new: unknown) -> unknown)?,
+    validate: ((value: unknown) -> boolean)?,
+}
+
+-- A migration of the record that moves data between slices (requirement S6, design 24.2): a
+-- rename, a merge, a split. It runs on the stored form of the slices, before their codecs and
+-- before the migrations of each slice, and its result is adopted with them or not at all.
+export type RecordMigration = {
+    -- Unique in the game, and never the name of a migration of a slice it touches.
+    name: string,
+    -- The keys of the slices it reads, and of those it writes. A slice it reads and does not write
+    -- is removed from the key by the save that stores the result. Every slice it writes is declared.
+    reads: { string },
+    writes: { string },
+    -- Pure. Given the stored form of the slices it reads (nil for one the record does not hold),
+    -- returns the stored form of the slices it writes, by key.
+    up: (slices: { [string]: unknown }) -> { [string]: unknown },
+    down: ((slices: { [string]: unknown }) -> { [string]: unknown })?,
+    -- The quantities that are value, by name: each function is given the slices it touches, by
+    -- key, before the migration and after it, and must count the same value in both shapes.
+    -- Required when a slice it writes declares totals.
+    totals: { [string]: (slices: { [string]: unknown }) -> number }?,
+    -- The totals it may lower, by name. Any other total that changes refuses the load.
+    loses: { [string]: boolean }?,
+}
 
 -- Two pure functions with no Roblox API, so the same file decodes the slice in a Lune tool (S4).
 export type Codec<T> = { encode: (value: T) -> unknown, decode: (stored: unknown) -> T }
@@ -46,7 +65,8 @@ export type SliceDefinition<T> = {
     studio: T?,
     -- Inferred from `default` when absent.
     validate: ((value: unknown) -> boolean)?,
-    -- The quantities that are value: lowering one is a value exit (A3).
+    -- The quantities that are value: lowering one is a value exit (A3). A total summed over the
+    -- items of a list is declared with `perItem`, which caches what each frozen item adds (A10).
     totals: { [string]: (data: T) -> number }?,
     -- The ids of the unique items held (I1): dropping one is a value exit.
     uniques: ((data: T) -> { [string]: boolean })?,
@@ -57,6 +77,14 @@ export type SliceDefinition<T> = {
     -- Refuses a buffer in the stored value of the slice. Off by default: a data store keeps the
     -- bytes of a buffer, but a tool that reads the stored JSON then sees base64.
     refuseBuffers: boolean?,
+    -- The options of the instance this slice sets for itself (`ControlFormat`): the freeze of its
+    -- values (production only), its writing mode, the double run, the replay check and the check
+    -- of its stored form at every write (A10, A11, I6).
+    freezeValues: boolean?,
+    writes: ControlTypes.Writes?,
+    doubleRun: boolean?,
+    replayCheck: boolean?,
+    validateEveryWrite: boolean?,
 }
 
 -- The typed handle of a declared slice. `default` only carries the type: the registry of the
@@ -67,8 +95,12 @@ export type OperationDefinition<T, A, R> = {
     -- Unique in the game, "Feature.verb".
     name: string,
     slice: Slice<T>,
-    -- Pure. Nil refuses, and the second result then says why.
+    -- Pure. Nil refuses, and the second result then says why. In the writing mode `copy` (the
+    -- default) `data` is a private copy `run` may change in place and return; in `clone` it is the
+    -- frozen value, cloned along the path `run` changes (A10).
     run: (data: T, args: A) -> (T?, R),
+    -- The writing mode of this operation, over its slice's.
+    writes: ControlTypes.Writes?,
     -- For analytics: "Gameplay", "Shop"...
     category: string?,
     -- An id that names one application of the operation. The core hands it to the listeners of
@@ -83,6 +115,33 @@ export type Operation<A, R> = { name: string, slice: string, sample: ((args: A) 
 
 -- One operation to apply with others, all or nothing (`applyAll`).
 export type Step = { id: Id, operation: string, args: unknown }
+
+-- Where a change of a record comes from (requirement A14): the game's own call (`game`), the debit
+-- of a transfer a module sends (`debit`), the credit of a transfer arriving (`credit`), the grant
+-- of a purchase (`receipt`), an item given back to its owner (`restore`).
+export type Origin = "game" | "debit" | "credit" | "receipt" | "restore"
+
+-- What a game's `allow` hook is asked about (requirement A14): an operation or a plain update of
+-- one record, before it runs. Never a credit nor a receipt grant: they complete a move another
+-- record already made or a purchase already paid, so a refusal could only lose them or block them
+-- for good, and the core applies them without asking.
+export type Request = {
+    id: Id,
+    record: string,
+    slice: string,
+    -- The name of the operation; nil for a plain update.
+    operation: string?,
+    -- The arguments of the operation; nil for a plain update.
+    args: unknown,
+    -- The other record, when a module applies the operation for a transfer.
+    counterpart: string?,
+    -- `game`, `debit` or `restore`: the hook is never asked about the others.
+    origin: Origin,
+}
+
+-- Accepts a request (nil) or refuses it with a reason: a rate limit ("Limited"), an anti-cheat
+-- rule, a closed feature ("Closed"). Never yields. One that raises is reported and refuses nothing.
+export type AllowHook = (request: Request) -> Reason?
 
 -- One hold of this server on one record. A release takes the session, not the id, so the handler
 -- of an old visit can never release the session of a new one. One table per session: two handles
@@ -116,14 +175,41 @@ export type Config = {
     environment: NamingTypes.Environment?,
     place: number?,
     testRun: string?,
+    -- The options below are declared with their scopes and defaults in `ControlFormat` (C1, C2);
+    -- an unknown name is refused. "Forced": always on in Studio and under the test world (C4).
+    -- The rules of the records of this instance (C3): "session" by default, or "unlocked" for data
+    -- with no value (settings), with no owner and no lease.
+    mode: ControlTypes.Mode?,
     -- A fresh read before every write that may commit (design 6.5). Off by default.
     freshReadBeforeWrite: boolean?,
     -- Deep-freezes every value handed out, so a change in place raises. On by default, in Studio
-    -- and in production alike (docs/values.md measures the cost); false turns it off.
+    -- and in production alike (docs/values.md measures the cost); false turns it off outside
+    -- Studio and the test world, where it is forced; a slice may set its own.
     freezeValues: boolean?,
-    -- Refuses with an error a plain update that lowers a declared total (A3). On in Studio by
-    -- default; elsewhere the update is applied and counted.
+    -- Refuses with an error a plain update that lowers a declared total (A3). Off by default: the
+    -- update is applied and counted; forced.
     strictUpdates: boolean?,
+    -- The largest encoded size of a slice, in bytes, for the slices that set none (E7).
+    maxBytes: number?,
+    -- Refuses a buffer in the stored value of every slice that sets nothing itself.
+    refuseBuffers: boolean?,
+    -- Emits the `debug` events of every protocol step to `report.log` (X7). Off by default.
+    debug: boolean?,
+    -- What `run` and `edit` get (A10): "copy" by default, or "clone"; a slice or an operation may
+    -- set its own. In Studio a copy-mode write over about 1 ms warns once per slice.
+    writes: ControlTypes.Writes?,
+    -- The development checks of A11, off by default in production and forced in Studio and tests:
+    -- each operation and edit run twice and compared, and each save replaying what was applied.
+    doubleRun: boolean?,
+    replayCheck: boolean?,
+    -- Game code the library calls runs in a coroutine made for the call, and a yield refuses the
+    -- call with `Yielded` (A12). On by default; forced.
+    detectYields: boolean?,
+    -- Checks each new value of a slice whole on its stored form, with its depth and the path of
+    -- what is wrong, not on its new tables only (I6, design 20.4), so a codec that writes a form a
+    -- data store refuses is found at the edit that caused it. Off by default; forced; a slice may
+    -- set its own.
+    validateEveryWrite: boolean?,
 }
 
 export type PlayerDataSignals = {
@@ -144,6 +230,8 @@ export type PlayerDataSignals = {
 export type PlayerData = {
     slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
     operation: <T, A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R>,
+    -- Declares a migration that moves data between slices (S6), after the slices it writes.
+    recordMigration: (definition: RecordMigration) -> (),
 
     -- Nil when no session is held. Never yields.
     read: <T>(id: Id, slice: Slice<T>) -> T?,
@@ -158,8 +246,18 @@ export type PlayerData = {
 
     -- These three yield.
     saveAsync: (id: Id) -> SaveOutcome,
-    loadAsync: (id: Id, cancelled: (() -> boolean)?) -> Result<Session>,
+    loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> Result<Session>,
     releaseAsync: (session: Session) -> SaveOutcome,
+    -- Sends a player to another place or server (requirement E9). Yields. `send` is the game's
+    -- call to `TeleportService`, made only once the record is saved and released, so the
+    -- destination finds it free; nothing of value goes in `TeleportData`. When the teleport does
+    -- not happen the reason is a `TeleportRefusal`, and the player keeps a session here: the same
+    -- one, or the record loaded again (`loaded` fires, `sessionOf` gives the new session).
+    -- `cancelled` says that the player left meanwhile: nothing is loaded again for a player who
+    -- is gone. On `TeleportInitFailed` for a player this call sent, call `loadAsync` again.
+    teleportAsync: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> Result<nil>,
+    -- The session this server holds for an id, nil when it holds none.
+    sessionOf: (id: Id) -> Session?,
 
     -- `bind` is called for every session held and every session loaded later; what it returns is
     -- called when that session ends, for any reason.
@@ -167,6 +265,12 @@ export type PlayerData = {
     changed: <T>(slice: Slice<T>, listener: (id: Id, new: T, old: T, operation: string?) -> ()) -> Cleanup,
     -- `collect` is called when a save takes its snapshot; what it returns replaces the slice.
     beforeSave: <T>(slice: Slice<T>, collect: (id: Id, data: T) -> T?) -> Cleanup,
+    -- Asks `hook` before every operation and every plain update; the first reason refuses it and
+    -- nothing changes. What it returns removes the hook. `signals.applied` is the hook after.
+    allow: (hook: AllowHook) -> Cleanup,
+    -- Switches the `debug` events of every protocol step on or off on this server, live (X7): from
+    -- a switch, ConfigService or an admin command. Starts as the option `debug`.
+    setDebug: (on: boolean) -> (),
     signals: PlayerDataSignals,
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,
@@ -174,12 +278,22 @@ export type PlayerData = {
     host: Host,
 }
 
+-- How a load treats a record another server holds (design 7.5). "ask", the default: the holder
+-- is asked for its record, and gives it within a save period. "quiet": nothing is ever asked of
+-- a holder. The load takes a record nobody holds, or one whose holder it watched stay still for
+-- a whole lease and its margin, by a write conditional on that very holder; a holder that moves
+-- ends it with "Held", and so does a session of this server on the record. This is the load of
+-- a tool, which must never take a record from a server with players on it (requirement T6).
+-- Like any load it creates the record of a key that holds nothing: a tool that must not reads
+-- the key first.
+export type LoadMode = "ask" | "quiet"
+
 -- What one operation did to the memory of a session, for the module that applied it by name.
 export type Moved = {
     ok: boolean,
     -- When not ok: a reason of `Result`, "UnknownOperation" for a name this build does not
     -- declare, "Raised" when the operation threw.
-    reason: string?,
+    reason: Reason?,
     detail: unknown?,
     -- The second result of the operation.
     value: unknown,
@@ -188,6 +302,30 @@ export type Moved = {
     uniquesOut: { string },
     -- The declared totals of the slice after the operation.
     balances: { [string]: number },
+}
+
+-- One operation by its name, bound to a record: what a module stores of a step.
+export type NamedStep = { operation: string, args: unknown }
+
+-- What `host.steps` does with accepted steps. "trial": nothing is kept, nobody is told.
+-- "decided": kept, and no plug-in is asked whether value may leave, an exit a prepare decided
+-- earlier and a write made durable. Decided steps are run for one registered plug-in and only on
+-- slices that plug-in reserves itself (its `changeBlocked` answers a reason for each): anything
+-- else is refused with "NotReserved", so nothing moves value past a closed switch by asking for
+-- it. The lease of the core is asked either way.
+export type StepsMode = "trial" | "decided"
+
+-- What a run of named steps on one session answered.
+export type Tried = {
+    ok: boolean,
+    -- When not ok: what a plug-in reserves a slice with ("Busy"), "PluginFailed" when the
+    -- `changeBlocked` of a plug-in threw, "NotReserved" for decided steps on a slice their plug-in
+    -- does not reserve, "UnknownOperation" for a name this build does not declare, "Raised" when
+    -- one threw (the detail is then the `Failure` with its stack), or any reason of an operation.
+    reason: Reason?,
+    detail: unknown?,
+    -- The keys of the slices the steps touch, sorted. Empty when a name is not declared.
+    slices: { string },
 }
 
 -- The write 2 the zones of a plug-in are merged into.
@@ -199,6 +337,10 @@ export type SaveContext = {
     -- The zones of the session as they were when the snapshot was taken, by name. A merge reads
     -- these and never the live memory, which may have moved since.
     memory: { [string]: unknown },
+    -- For `afterSave`: whether this call wrote the record. A save answers `Saved` without writing
+    -- when the key already held this revision or a release of this session: the zones seen are
+    -- then all the key holds. False while the transform runs.
+    written: boolean,
 }
 
 -- A module, as the core sees it (design 11.1): the zones of `meta` it owns, and what it does at
@@ -206,6 +348,9 @@ export type SaveContext = {
 export type Plugin = {
     name: string,
     zones: { string },
+    -- True for a module that moves value: receipts, transfers, transactions, drops. Refused by an
+    -- `unlocked` instance (C3).
+    movesValue: boolean?,
     -- Pure, never yields. Runs inside write 2, and again whenever the service runs the transform
     -- again: what the zone becomes in this write, from the stored zone and the snapshot of memory.
     -- Nil removes the zone from the record. Required of a plug-in that owns a zone.
@@ -218,9 +363,14 @@ export type Plugin = {
     -- yield. False fails the load: the record is released as it was.
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
     -- A reason to refuse value exits, for the whole record (`slice` nil) or for one slice.
-    exitBlocked: ((session: Session, slice: string?) -> string?)?,
+    exitBlocked: ((session: Session, slice: string?) -> Reason?)?,
+    -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
+    -- Asked by every update, every operation and every `beforeSave` collector. A release waits
+    -- a few seconds for a reserved slice that has collectors, so a reservation must end by
+    -- itself. One that throws or yields refuses the change with "PluginFailed".
+    changeBlocked: ((session: Session, slice: string) -> Reason?)?,
     -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
-    allow: ((session: Session, channel: string) -> string?)?,
+    allow: ((session: Session, channel: string) -> Reason?)?,
     -- Before the releases of a shutdown. May yield, within a few seconds.
     beforeClose: (() -> ())?,
 }
@@ -234,6 +384,9 @@ export type Host = {
     strict: boolean,
     -- Before any record is loaded: a session loaded earlier never met the plug-in.
     register: (plugin: Plugin) -> (),
+    -- Whether this core calls the member of `Plugin` of that name. A module that cannot keep its
+    -- guarantees without a hook asks before it registers, and refuses a core that lacks it.
+    supports: (hook: string) -> boolean,
     -- The record of an id, "<kind>/<key>", and where a record is stored. Nil for a name this
     -- game cannot place.
     recordOf: (id: Id) -> string,
@@ -251,14 +404,36 @@ export type Host = {
     zone: (session: Session, name: string) -> unknown,
     setZone: (session: Session, name: string, value: unknown) -> (),
     -- Runs a named operation on the memory of a session, as `apply` does, and says what moved.
-    -- `counterpart` is the other record of the transfer, for the listeners of `applied`.
-    apply: (session: Session, operation: string, args: unknown, counterpart: string?) -> Moved,
+    -- `counterpart` is the other record of the transfer, for the listeners of `applied`, and
+    -- `origin` what the module does with it: the game's `allow` hooks are asked about a `debit` or
+    -- a `restore`, never about a `credit` (A14).
+    apply: (session: Session, operation: string, args: unknown, counterpart: string?, origin: Origin) -> Moved,
+    -- Runs `run`, and counts every operation and update it applies, in this thread, as coming from
+    -- `origin`: the receipts module grants a purchase through it, so whatever the game's grant
+    -- calls is a `receipt`, which no `allow` hook refuses. What `run` raises is raised again, with
+    -- its stack.
+    within: (origin: Origin, run: () -> ()) -> (),
+    -- Runs named operations on the memory of a session, all or nothing. Never yields, never
+    -- raises. The answer says whether the steps were accepted and which slices they touch. `by`
+    -- is the plug-in the steps are run for, the very table it registered: "decided" needs it.
+    -- The game's `allow` hooks are asked about trial steps, as about a `debit`, and never about
+    -- decided ones, which complete what a prepare already accepted, as a `credit` does (A14).
+    steps: (
+        session: Session,
+        steps: { NamedStep },
+        mode: StepsMode,
+        counterpart: string?,
+        by: Plugin?
+    ) -> Tried,
     -- Yields. The outcome of a save whose snapshot is taken after the call.
     save: (session: Session) -> SaveOutcome,
     -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.
-    allow: (session: Session, channel: string) -> string?,
+    allow: (session: Session, channel: string) -> Reason?,
     -- True once the shutdown began.
     closing: () -> boolean,
+    -- Emits the `debug` event of a step a module takes (a transfer, a transaction phase) about a
+    -- session, while the game has `debug` on (X7). Costs nothing while it is off.
+    log: (step: ServiceTypes.LogStep, session: Session?, fields: ServiceTypes.LogFields) -> (),
 }
 
 return nil

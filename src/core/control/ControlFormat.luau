@@ -1,0 +1,158 @@
+-- Every option a game can set, declared once with its scopes, its default and what Studio and the
+-- tests do with it (design 18.1, requirements C1, C2, C4). `resolveOptions` is the only reader.
+-- The table of tunables in `docs/requirements.md` is the documentation of this file: `ROWS` says
+-- where each of its rows lives, and a spec compares the two.
+local ControlTypes = require("./ControlTypes")
+local SessionFormat = require("../session/SessionFormat")
+local SliceFormat = require("../slices/SliceFormat")
+
+local OPTIONS: { [string]: ControlTypes.Option } = {
+    -- The rules of the kind of record this instance holds (C3).
+    mode = { scopes = { "instance" }, kind = "mode", default = "session", development = "asSet" },
+    -- A fresh read before every write that may commit (design 6.5).
+    freshReadBeforeWrite = {
+        scopes = { "instance" },
+        kind = "boolean",
+        default = SessionFormat.FRESH_READ_BEFORE_WRITE,
+        development = "asSet",
+    },
+    -- Every value handed out is deep-frozen (A10). On everywhere by default: it costs under 2% of the
+    -- check every edit already pays (docs/values.md), and a change in place would otherwise escape
+    -- the totals of A3. A slice may turn it off in production only.
+    freezeValues = { scopes = { "instance", "slice" }, kind = "boolean", default = true, development = "forced" },
+    -- What `run` and `edit` get (A10, design 19.2): a private deep copy, or the frozen value itself.
+    writes = { scopes = { "instance", "slice", "operation" }, kind = "writes", default = "copy", development = "asSet" },
+    -- Each operation and edit runs twice on the same input, and the two must agree (A11, design 20.1).
+    doubleRun = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "forced" },
+    -- Each save replays what was applied since the last one and compares (A11, design 20.2).
+    replayCheck = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "forced" },
+    -- Game code runs in a coroutine made for the call, so a yield is found (A12, design 20.3).
+    detectYields = { scopes = { "instance" }, kind = "boolean", default = true, development = "forced" },
+    -- Each new value of a slice is checked whole on its stored form, with its depth and the path of
+    -- what is wrong, instead of on its new tables only (I6, design 20.4).
+    validateEveryWrite = {
+        scopes = { "instance", "slice" },
+        kind = "boolean",
+        default = false,
+        development = "forced",
+    },
+    -- A plain update that lowers a declared total raises, instead of being applied and counted (A3).
+    strictUpdates = { scopes = { "instance" }, kind = "boolean", default = false, development = "forced" },
+    -- The largest encoded size of a slice, in bytes (E7).
+    maxBytes = {
+        scopes = { "instance", "slice" },
+        kind = "number",
+        default = SliceFormat.SLICE_MAX_BYTES,
+        development = "asSet",
+    },
+    -- Refuses a buffer in the stored value of a slice (docs/values.md): for a slice whose stored
+    -- JSON must stay readable by tools that do not decode buffers.
+    refuseBuffers = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "asSet" },
+    -- The events of every protocol step, at the level `debug` (X7). Also switched live.
+    debug = { scopes = { "instance" }, kind = "boolean", default = false, development = "asSet" },
+}
+for _, option in OPTIONS do
+    table.freeze(option.scopes)
+    table.freeze(option)
+end
+table.freeze(OPTIONS)
+
+-- The fields of a declaration that are not options: what it declares. A name that is neither a
+-- field of its scope nor an option of that scope is refused (C2).
+local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
+    instance = { game = true, dataVersion = true, environment = true, place = true, testRun = true },
+    slice = {
+        key = true,
+        default = true,
+        studio = true,
+        validate = true,
+        totals = true,
+        uniques = true,
+        migrations = true,
+        codec = true,
+    },
+    operation = { name = true, slice = true, run = true, category = true, once = true },
+}
+for _, fields in FIELDS do
+    table.freeze(fields)
+end
+table.freeze(FIELDS)
+
+-- Each row of the table of tunables in the requirements, in its order, and where it lives.
+local ROWS: { ControlTypes.Row } = {
+    { row = "Mode of a kind of record (C3)", kind = "options", options = { "mode" } },
+    { row = "Freeze of values handed out (A10)", kind = "options", options = { "freezeValues" } },
+    { row = "Writing mode, `writes` (A10)", kind = "options", options = { "writes" } },
+    { row = "Codec of a slice (A2, S4)", kind = "elsewhere", where = "the `codec` field of a slice" },
+    {
+        row = "Compact stored form",
+        kind = "elsewhere",
+        where = "the codec `codecs.compact` given as the `codec` field of a slice",
+    },
+    { row = "Buffers in a slice, refused with `refuseBuffers`", kind = "options", options = { "refuseBuffers" } },
+    {
+        row = "Store and key naming (N3)",
+        kind = "elsewhere",
+        where = "the fields `game`, `environment`, `place` and `testRun` of the instance",
+    },
+    {
+        row = "Lease, renewal period, margins, wait on join, load timeout (P2 to P4, E3)",
+        kind = "elsewhere",
+        where = "SessionFormat",
+    },
+    { row = "Retries and back-off after a throttle code (E3)", kind = "elsewhere", where = "SessionFormat" },
+    { row = "Fresh read before a write that may commit (P7)", kind = "options", options = { "freshReadBeforeWrite" } },
+    { row = "Size limit, `maxBytes` (E7)", kind = "options", options = { "maxBytes" } },
+    {
+        row = "Modules (receipts, inbox, transactions, audit, switches)",
+        kind = "elsewhere",
+        where = "a `create<Module>(playerData)` call per module",
+    },
+    {
+        row = "Storage port (the injected services, A8)",
+        kind = "elsewhere",
+        where = "the services given to `createPlayerData`",
+    },
+    { row = "Replay check, double run (A11)", kind = "options", options = { "replayCheck", "doubleRun" } },
+    { row = "Yield detection (A12)", kind = "options", options = { "detectYields" } },
+    {
+        row = "Refusal of a plain update that lowers a total (A3)",
+        kind = "options",
+        options = { "strictUpdates" },
+    },
+    {
+        row = "Validation of the stored form at every write (I6)",
+        kind = "options",
+        options = { "validateEveryWrite" },
+    },
+    { row = "Debug events of the log (X7)", kind = "options", options = { "debug" } },
+}
+table.freeze(ROWS)
+
+-- Scopes the requirements give an option that this build does not take yet, with the item of
+-- design section 27 that adds them.
+local SCOPES_LATER: { [string]: { scope: ControlTypes.Scope, item: string } } = {}
+table.freeze(SCOPES_LATER)
+
+-- What a development environment forces a forced check to.
+local FORCED_VALUE = true
+
+-- Above this time, a copy-mode operation or edit warns in Studio, once per slice, that the slice
+-- would rather be written in clone mode (design 19.2): about 1 ms, where a deep copy starts to
+-- cost more than the frame can spare (docs/immutability.md: under 60 us on ordinary slices, 4.5 to
+-- 6.4 ms on an inventory of 2,000 items).
+local COPY_WARN_SECONDS = 0.001
+
+-- The most entries the replay log of a session keeps between two confirmed saves (design 20.2).
+-- Past it the replay of that save is skipped, with a warning.
+local REPLAY_MAX_ENTRIES = 512
+
+return table.freeze({
+    OPTIONS = OPTIONS,
+    FIELDS = FIELDS,
+    ROWS = ROWS,
+    SCOPES_LATER = SCOPES_LATER,
+    FORCED_VALUE = FORCED_VALUE,
+    COPY_WARN_SECONDS = COPY_WARN_SECONDS,
+    REPLAY_MAX_ENTRIES = REPLAY_MAX_ENTRIES,
+})

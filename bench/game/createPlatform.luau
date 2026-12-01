@@ -64,6 +64,33 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
         end
     end
 
+    function platform.teleport(userId: number, to: string, fate: GameTypes.TeleportFate?)
+        local present = presence[userId]
+        if present == nil then
+            return
+        end
+        local from, instance = present.server, present.instance
+        local outcome: GameTypes.TeleportFate = fate or "arrive"
+        world.scheduler.spawn(from, function()
+            platform.gameOf(from).teleport(userId, instance, function()
+                -- TeleportService, as the game calls it: the player is on their way from here.
+                history.record({ kind = "teleport", server = from, user = userId, detail = to, result = outcome })
+                if outcome == "raise" then
+                    error("the teleport was refused", 0)
+                elseif outcome == "initFailed" then
+                    world.scheduler.spawn(from, function()
+                        world.scheduler.sleep(world.scenarioRandom.range(0.2, 2))
+                        history.record({ kind = "teleportInitFailed", server = from, user = userId })
+                        platform.gameOf(from).teleportFailed(userId, instance)
+                    end)
+                else
+                    presence[userId] = nil
+                    platform.join(userId, to)
+                end
+            end)
+        end)
+    end
+
     function platform.notice(userId: number, name: string)
         local visits = unnoticed[name]
         local instance = if visits then visits[userId] else nil

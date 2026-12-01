@@ -12,7 +12,10 @@ local function declareOperation(
     if type(name) ~= "string" or name == "" then
         error("an operation needs a name: a string that is not empty", 0)
     elseif operations[name] ~= nil then
-        error(`the operation "{name}" is declared twice`, 0)
+        error(
+            `the operation "{name}" is declared twice: at {operations[name].site or "?"} and at {definition.site or "?"}`,
+            0
+        )
     elseif slices.slices[definition.slice] == nil then
         error(`the operation "{name}" names the slice "{definition.slice}", which is not declared`, 0)
     end
@@ -22,6 +25,8 @@ local function declareOperation(
         run = definition.run,
         category = definition.category,
         once = definition.once,
+        site = definition.site,
+        writes = definition.writes,
     }
     operations[name] = entry
     return entry

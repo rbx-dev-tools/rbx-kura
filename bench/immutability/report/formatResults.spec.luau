@@ -1,6 +1,7 @@
 local ImmutTypes = require("../ImmutTypes")
 local SpecTypes = require("../../spec/SpecTypes")
 local addRecord = require("./addRecord")
+local anyHasText = require("../../libraries/anyHasText")
 local createResults = require("./createResults")
 local fillSection = require("./fillSection")
 local formatResults = require("./formatResults")
@@ -25,15 +26,6 @@ local function build(records: { { [string]: unknown } }): ImmutTypes.Results
         addRecord(results, record)
     end
     return results
-end
-
-local function has(lines: { string }, part: string): boolean
-    for _, line in lines do
-        if string.find(line, part, 1, true) then
-            return true
-        end
-    end
-    return false
 end
 
 local ENGINE = build({
@@ -63,19 +55,19 @@ local FILE: ImmutTypes.ResultsFile = {
 return function(spec: SpecTypes.Spec)
     spec.test("the report gives every source its table, and how they compare", function(expect)
         local lines = formatResults(FILE, ENGINE, LUNE, "###")
-        expect.truthy(has(lines, "| Lune: slice, operation | A |"), "the Lune table")
-        expect.truthy(has(lines, "| engine --!native: slice, operation |"), "the native table")
-        expect.truthy(has(lines, "| inventory (2 000), wear | 70.0 ±5% |"), "median and spread")
-        expect.truthy(has(lines, "ratio 4.00: native code generation took effect"), "the probe")
-        expect.truthy(has(lines, "is 2.00 for the median cell, 2.00 at most"), "the servers apart")
-        expect.truthy(has(lines, "| A | 1.04 | 1.04 | 1.04 | 1 |"), "engine over Lune: 72.5 pooled over 70")
-        expect.truthy(has(lines, "| inventory (2 000), wear | 32.0 |"), "the largest heap round, in KB")
-        expect.truthy(has(lines, "Counted differently: task 2, wear."), "a task that counted otherwise")
+        expect.truthy(anyHasText(lines, "| Lune: slice, operation | A |"), "the Lune table")
+        expect.truthy(anyHasText(lines, "| engine --!native: slice, operation |"), "the native table")
+        expect.truthy(anyHasText(lines, "| inventory (2 000), wear | 70.0 ±5% |"), "median and spread")
+        expect.truthy(anyHasText(lines, "ratio 4.00: native code generation took effect"), "the probe")
+        expect.truthy(anyHasText(lines, "is 2.00 for the median cell, 2.00 at most"), "the servers apart")
+        expect.truthy(anyHasText(lines, "| A | 1.04 | 1.04 | 1.04 | 1 |"), "engine over Lune: 72.5 pooled over 70")
+        expect.truthy(anyHasText(lines, "| inventory (2 000), wear | 32.0 |"), "the largest heap round, in KB")
+        expect.truthy(anyHasText(lines, "Counted differently: task 2, wear."), "a task that counted otherwise")
         expect.truthy(
-            has(lines, "- freeze twice: Lune saw `already frozen`, engine --!native saw `no error`"),
+            anyHasText(lines, "- freeze twice: Lune saw `already frozen`, engine --!native saw `no error`"),
             "a fact seen otherwise"
         )
-        expect.truthy(has(lines, "| freeze twice | holds | holds | **does not** |"), "the facts table")
+        expect.truthy(anyHasText(lines, "| freeze twice | holds | holds | **does not** |"), "the facts table")
     end)
 
     spec.test("a probe with no gain says native code did not take effect", function(expect)
@@ -83,7 +75,7 @@ return function(spec: SpecTypes.Spec)
             { kind = "probe", task = 1, variant = "plain", seconds = { 0.04 } },
             { kind = "probe", task = 1, variant = "native", seconds = { 0.039 } },
         })
-        expect.truthy(has(formatResults(FILE, engine, nil, "##"), "did **not** take effect"), "verdict")
+        expect.truthy(anyHasText(formatResults(FILE, engine, nil, "##"), "did **not** take effect"), "verdict")
     end)
 
     spec.test("the report replaces what lies between the markers, and only that", function(expect)

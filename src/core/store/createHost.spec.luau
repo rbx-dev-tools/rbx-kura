@@ -30,12 +30,12 @@ return function(spec: SpecTypes.Spec)
         game.playerData.loadAsync(USER)
         local host = game.playerData.host
         local session = sessionOf(game.playerData)
-        local earned = host.apply(session, "Coins.earn", 40, "player/u2345678901")
+        local earned = host.apply(session, "Coins.earn", 40, "player/u2345678901", "credit")
         expect.equal(earned.ok, true)
         expect.equal(earned.value, 40)
         expect.equal(earned.deltas, { coins = 40 })
         expect.equal(earned.balances, { coins = 40 })
-        local spent = host.apply(session, "Coins.spend", 15, nil)
+        local spent = host.apply(session, "Coins.spend", 15, nil, "debit")
         expect.equal(spent.deltas, { coins = -15 })
         expect.equal(spent.balances, { coins = 25 })
         expect.equal(events[1].counterpart, "player/u2345678901")
@@ -44,12 +44,12 @@ return function(spec: SpecTypes.Spec)
         expect.equal(events[2].balances, { coins = 25 })
         expect.equal(events[2].counterpart, nil)
 
-        local refused = host.apply(session, "Coins.spend", 500, nil)
+        local refused = host.apply(session, "Coins.spend", 500, nil, "debit")
         expect.equal(refused.ok, false)
         expect.equal(refused.reason, "Refused")
         expect.equal(refused.detail, 25)
-        expect.equal(host.apply(session, "Coins.unknown", 1, nil).reason, "UnknownOperation")
-        expect.equal(host.apply(session, "Coins.earn", "not a number", nil).reason, "Raised")
+        expect.equal(host.apply(session, "Coins.unknown", 1, nil, "debit").reason, "UnknownOperation")
+        expect.equal(host.apply(session, "Coins.earn", "not a number", nil, "debit").reason, "Raised")
         expect.equal(game.balance(USER), 25)
         expect.equal(#events, 2, "a refused operation tells nobody")
     end)
@@ -61,10 +61,10 @@ return function(spec: SpecTypes.Spec)
         game.playerData.host.register({
             name = "spec-switches",
             zones = {},
-            exitBlocked = function(_: Session, _: string?): string?
+            exitBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
                 return if readOnly then "Closed" else nil
             end,
-            allow = function(_: Session, channel: string): string?
+            allow = function(_: Session, channel: string): PlayerDataTypes.Reason?
                 return if channel == "gifts" and not gifts then "Closed" else nil
             end,
         })
@@ -86,6 +86,29 @@ return function(spec: SpecTypes.Spec)
         expect.equal(host.allow(session, "shop"), nil)
     end)
 
+    spec.test(
+        "a plug-in that throws when asked closes the exits, and its error is reported with its stack",
+        function(expect)
+            local world = createMemoryWorld()
+            local game = createCoinsGame(world, "a")
+            local function broken(): PlayerDataTypes.Reason?
+                error("boom", 0)
+            end
+            game.playerData.host.register({
+                name = "spec-broken",
+                zones = {},
+                exitBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
+                    return broken()
+                end,
+            })
+            game.playerData.loadAsync(USER)
+            expect.equal(game.playerData.exitsOpen(USER), false, "the doubt goes to the safe side")
+            local failure = world.failures[1] or ""
+            expect.equal(string.find(failure, 'exitBlocked of the plug-in "spec-broken" raised: boom\n', 1, true), 1)
+            expect.truthy(string.find(failure, "function broken", 1, true), "the function that raised is in the stack")
+        end
+    )
+
     spec.test("the handle of a session that ended reaches nothing, whoever holds the record now", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
@@ -106,7 +129,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(host.zone(old, "notes"), nil)
         host.setZone(old, "notes", { late = true })
         expect.equal(host.zone(new, "notes"), { mine = true }, "the late call changed nothing")
-        expect.equal(host.apply(old, "Coins.earn", 5, nil).reason, "NotLoaded")
+        expect.equal(host.apply(old, "Coins.earn", 5, nil, "debit").reason, "NotLoaded")
         expect.equal(host.save(old), "NotOwned")
         expect.equal(host.exitsOpen(old), false)
     end)

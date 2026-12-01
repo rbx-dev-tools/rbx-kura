@@ -1,10 +1,9 @@
--- Keeps a new value of a slice in a session's memory and tells the listeners of `changed`, once,
--- synchronously, with the old value and the name of the operation (nil for a plain update)
--- (requirement A5). Values are immutable: with `freezeValues` the new one is deep-frozen, so a
--- change in place raises.
+-- Keeps a new value of a slice in a session's memory and tells the listeners of `changed`
+-- (requirement A5): the one change of a plain update. Steps keep all their slices before anyone
+-- is told (`applySteps`).
 local SessionTypes = require("../session/SessionTypes")
-local attempt = require("../../libraries/attempt")
-local deepFreeze = require("../../libraries/deepFreeze")
+local keepSlice = require("./keepSlice")
+local tellChanged = require("./tellChanged")
 
 local function commitSlice(
     context: SessionTypes.Context,
@@ -14,21 +13,8 @@ local function commitSlice(
     old: unknown,
     operation: string?
 )
-    if context.freezeValues then
-        deepFreeze(new)
-    end
-    session.data[key] = new
-    local listeners = context.listeners[key]
-    if listeners ~= nil then
-        for _, listener in table.clone(listeners) do
-            local problem = attempt(function()
-                listener(session.id, new, old, operation)
-            end)
-            if problem ~= nil then
-                context.raise(`changed of slice "{key}": {problem}`)
-            end
-        end
-    end
+    keepSlice(context, session, key, new)
+    tellChanged(context, session, key, new, old, operation)
 end
 
 return commitSlice

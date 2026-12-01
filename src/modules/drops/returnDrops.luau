@@ -21,7 +21,7 @@ local function returnDrops(state: DropTypes.State, session: PlayerDataTypes.Sess
     for _, item in items do
         local entry = grounded[item]
         local kind = state.kinds[entry.kind]
-        local restored = if kind ~= nil then host.apply(session, kind.restore, entry.args, nil) else nil
+        local restored = if kind ~= nil then host.apply(session, kind.restore, entry.args, nil, "restore") else nil
         if restored ~= nil and restored.ok then
             setGrounded(host, session, item, nil)
         else

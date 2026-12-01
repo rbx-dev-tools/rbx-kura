@@ -3,10 +3,10 @@
 -- fails the same way when run again.
 local SimFormat = require("../sim/SimFormat")
 local TransferTypes = require("./TransferTypes")
-local attempt = require("../../src/libraries/attempt")
 local createTransferStage = require("./createTransferStage")
 local createWorld = require("../sim/createWorld")
 local restTransfers = require("./restTransfers")
+local safeRun = require("../../src/libraries/safeRun")
 local watchQuotas = require("./watchQuotas")
 
 local function runTransferScenario(scenario: TransferTypes.Scenario, seed: number): TransferTypes.RunResult
@@ -16,15 +16,18 @@ local function runTransferScenario(scenario: TransferTypes.Scenario, seed: numbe
     local rested = false
     world.scheduler.spawn(SimFormat.DIRECTOR_OWNER, function()
         -- A story that throws must still stop its servers, or the world never ends.
-        local thrown = attempt(function()
+        local failure = safeRun(function()
             scenario.run(stage)
             rested = restTransfers(stage)
         end)
         for _, server in world.servers do
             server.crash()
         end
-        if thrown ~= nil then
-            table.insert(world.scheduler.failures, { at = world.scheduler.now(), owner = "director", message = thrown })
+        if failure ~= nil then
+            table.insert(
+                world.scheduler.failures,
+                { at = world.scheduler.now(), owner = "director", message = failure.traceback }
+            )
         end
     end)
     world.scheduler.run()

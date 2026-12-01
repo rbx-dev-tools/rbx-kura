@@ -71,7 +71,12 @@ export type CaseRow = {
 export type Cleanup = { deleted: { string }, failed: { string } }
 
 -- The writes the runner made to the measurement keys from outside the server.
-export type OutsideStats = { sent: number, failed: number }
+export type OutsideStats = {
+    sent: number,
+    failed: number,
+    -- the first error a write raised, with its stack; a write the service refused raises none
+    firstProblem: string?,
+}
 
 export type Report = {
     runId: string,
@@ -107,6 +112,13 @@ export type CoreReport = {
     judgement: CoreRunTypes.Judgement,
     unreadable: number,
     cleanup: Cleanup,
+}
+
+-- What a rojo project puts in the place it builds (`readPlaceMounts`): each folder it mounts with
+-- the instance it becomes, and the suffixes of the files it leaves out.
+export type PlaceMounts = {
+    mounts: { { instance: string, path: string } },
+    ignoredSuffixes: { string },
 }
 
 return nil

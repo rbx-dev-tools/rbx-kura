@@ -7,39 +7,57 @@
 -- its caller gave up, or after the shutdown began, releases it before it answers, and so does one
 -- a plug-in refused (design 11.1): between the acquisition and `loaded`, every plug-in resolves
 -- the load with the zones the record held.
+--
+-- A quiet load (`PlayerDataTypes.LoadMode`) disturbs nobody: it ends with "Held" when this server
+-- has a session on the record, and never asks another server for it (`acquireRecord`).
 local LibraryTypes = require("../../libraries/LibraryTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local acquireRecord = require("./acquireRecord")
 local announceExits = require("./announceExits")
-local attempt = require("../../libraries/attempt")
 local createLane = require("../../libraries/createLane")
 local createSession = require("./createSession")
 local deepFreeze = require("../../libraries/deepFreeze")
 local endSession = require("./endSession")
 local releaseSession = require("./releaseSession")
 local resolvePlugins = require("./resolvePlugins")
+local safeCall = require("../../libraries/safeCall")
+local safeRun = require("../../libraries/safeRun")
 local saveSession = require("./saveSession")
 local scheduleSaves = require("./scheduleSaves")
 local startRelease = require("./startRelease")
 
 type Lane = LibraryTypes.Lane<SessionTypes.SaveKind, SessionTypes.Answer>
 
--- A queued save and a release coalesce into the release.
+-- What a queued request and a new one become: a release wins, then the write of a teleport, then
+-- a save asked for, which renews the lease all the same (each carries the save); two renewals
+-- stay one.
 local function merge(queued: SessionTypes.SaveKind, asked: SessionTypes.SaveKind): SessionTypes.SaveKind
-    return if queued == "release" or asked == "release" then "release" else "save"
+    if queued == "release" or asked == "release" then
+        return "release"
+    elseif queued == "teleport" or asked == "teleport" then
+        return "teleport"
+    elseif queued == "save" or asked == "save" then
+        return "save"
+    end
+    return "renew"
 end
 
 local function loadSession(
     context: SessionTypes.Context,
     id: SessionTypes.Id,
-    cancelled: (() -> boolean)?
-): (SessionTypes.Session?, string?)
+    cancelled: (() -> boolean)?,
+    mode: PlayerDataTypes.LoadMode
+): (SessionTypes.Session?, PlayerDataTypes.Reason?)
     local services = context.services
     if context.closing then
         return nil, "Closing"
     end
     local session = createSession(context, id)
+    if mode == "quiet" and context.sessions[session.path] ~= nil then
+        return nil, "Held"
+    end
 
     -- One session per record on this server: the earlier one goes first.
     local waits = 0
@@ -60,7 +78,7 @@ local function loadSession(
     end
     context.sessions[session.path] = session
 
-    local stopped = acquireRecord(context, session, cancelled)
+    local stopped: PlayerDataTypes.Reason? = acquireRecord(context, session, cancelled, mode)
     if stopped ~= nil then
         endSession(context, session, stopped, "NotOwned")
         return nil, stopped
@@ -74,15 +92,29 @@ local function loadSession(
         elseif kind == "release" or session.state == "Releasing" then
             return { outcome = releaseSession(context, session) }
         end
-        return { outcome = saveSession(context, session, false, SessionFormat.CALL_TIMEOUT_SECONDS) }
+        -- A teleport saves and releases in one try: it is cancelled when that write does not land.
+        -- One that was cancelled before its turn is a save like any other.
+        local sent: SessionTypes.SaveKind = kind
+        if kind == "teleport" then
+            sent = if session.state == "Teleporting" then "release" else "save"
+        end
+        return { outcome = saveSession(context, session, sent, SessionFormat.CALL_TIMEOUT_SECONDS) }
     end
-    local lane: Lane = createLane(services.tasks.spawn, context.raise, perform, merge)
+    local lane: Lane = createLane(services.tasks.spawn, services.tasks.resume, perform, merge)
     session.lane = lane
-    if context.freezeValues then
-        -- Each value is frozen, not the table that holds them: a change replaces a value.
-        for _, value in session.data do
+    -- Each value is frozen, not the table that holds them: a change replaces a value. A slice whose
+    -- freeze a live game turned off keeps its value unfrozen (A10).
+    local replays = false
+    for key, value in session.data do
+        local entry = context.slices.slices[key]
+        if entry == nil or entry.freezeValues then
             deepFreeze(value)
         end
+        replays = replays or (entry ~= nil and entry.replayCheck)
+    end
+    if replays then
+        -- The replay check starts from the values as loaded (design 20.2).
+        session.replay = { base = table.clone(session.data), entries = {}, overflowed = false, cut = nil }
     end
     -- From here the plug-ins reach the session through its handle, and its lease is renewed:
     -- resolving the load may take them a while.
@@ -90,7 +122,7 @@ local function loadSession(
     scheduleSaves(context, session)
 
     -- Why the record is of no use any more, asked before the plug-ins and again after them.
-    local function tooLate(): string?
+    local function tooLate(): PlayerDataTypes.Reason?
         if context.closing then
             return "Closing"
         elseif session.superseded or (cancelled ~= nil and cancelled()) then
@@ -98,11 +130,17 @@ local function loadSession(
         end
         return nil
     end
-    local late = tooLate()
-    if late == nil and not resolvePlugins(context, session, table.clone(session.zones)) then
-        late = "Unresolved"
+    -- The reason to give the record back: too late, or refused by a plug-in.
+    local function lateReason(): PlayerDataTypes.Reason?
+        local early: PlayerDataTypes.Reason? = tooLate()
+        if early ~= nil then
+            return early
+        elseif not resolvePlugins(context, session, table.clone(session.zones)) then
+            return "Unresolved"
+        end
+        return tooLate()
     end
-    late = late or tooLate()
+    local late: PlayerDataTypes.Reason? = lateReason()
     if late ~= nil then
         -- Acquired too late to be of use, or refused by a plug-in: the record is given back
         -- before the load answers. A session that ended meanwhile has nothing to give back.
@@ -117,16 +155,17 @@ local function loadSession(
     context.signals.loaded.fire(id)
     announceExits(context, session)
     for _, bind in table.clone(context.binders) do
-        local ok, cleanup = pcall(bind, id)
-        if not ok then
-            context.raise(tostring(cleanup))
+        local caught = safeCall(bind, id)
+        local cleanup = if caught.ok then caught.value else nil
+        if not caught.ok then
+            context.raise(caught.failure.traceback)
         elseif cleanup ~= nil and session.state ~= "Ended" then
             table.insert(session.cleanups, cleanup)
         elseif cleanup ~= nil then
             -- The session ended while it was being bound: its cleanup runs now.
-            local problem = attempt(cleanup)
-            if problem ~= nil then
-                context.raise(problem)
+            local failure = safeRun(cleanup)
+            if failure ~= nil then
+                context.raise(failure.traceback)
             end
         end
     end

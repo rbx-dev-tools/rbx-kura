@@ -11,6 +11,8 @@ local giftDebit = require("./operations/giftDebit")
 local grantPurchase = require("./operations/grantPurchase")
 local leak = require("./operations/leak")
 local migrateFailing = require("./operations/migrateFailing")
+local migrateMisshape = require("./operations/migrateMisshape")
+local migrateRenameGame = require("./operations/migrateRenameGame")
 local migrateStamp = require("./operations/migrateStamp")
 local mint = require("./operations/mint")
 local refundPurchase = require("./operations/refundPurchase")
@@ -33,6 +35,8 @@ local gameOperations: { [string]: GameTypes.Operation } = {
     writeNote = writeNote,
     ["migration.stamp"] = migrateStamp,
     ["migration.failing"] = migrateFailing,
+    ["migration.misshape"] = migrateMisshape,
+    ["migration.renameGame"] = migrateRenameGame,
 }
 
 return gameOperations

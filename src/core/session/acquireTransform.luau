@@ -10,6 +10,12 @@
 --   the owner observed, and `due`           the same                                Acquired
 --   another owner, no request for it        the record with a request               Waiting
 --   another owner, request already there    nothing                                 Waiting
+--   another owner, and no request to make   nothing                                 Waiting
+--
+-- The last row is the quiet load of a tool (`input.request` false): it never asks a holder for
+-- its record, so a live server is never disturbed. Its takeover is the fifth row, decided here,
+-- on the value this very write replaces: a holder that renewed since it was watched is not the
+-- one observed, and nothing is written.
 --
 -- It changes `meta.owner`, `meta.release` and `meta.written` only, never `data`: the prepared
 -- data lives in memory and reaches the key with the first save, so a load can never put a
@@ -18,14 +24,11 @@ local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
 local createRecord = require("../record/createRecord")
 local readRecord = require("../record/readRecord")
+local refuseAcquire = require("./refuseAcquire")
 
 type Input = SessionTypes.AcquireInput
 
 type Seen = SessionTypes.AcquireSeen
-
-local function refused(reason: string, detail: string?): Seen
-    return { outcome = "Refused", reason = reason, detail = detail, adopted = false, epoch = 0 }
-end
 
 -- The record with another owner zone, release request and stamp; every other field as it was.
 local function with(
@@ -54,21 +57,21 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
         local created = createRecord(input.sessionId, input.written)
         local fresh = input.prepare(created)
         if not fresh.ok then
-            return nil, refused(fresh.reason or "Corrupt", fresh.detail)
+            return nil, refuseAcquire(fresh.reason or "Corrupt", fresh.detail)
         end
         return created, { outcome = "Acquired", adopted = false, epoch = 1, prepared = fresh, zones = created.zones }
     end
-    local record, problem = readRecord(value)
+    local record, problem: RecordTypes.Problem? = readRecord(value)
     if record == nil then
-        return nil, refused(problem or "Corrupt", "the stored value is not a record of a known format")
+        return nil, refuseAcquire(problem or "Corrupt", "the stored value is not a record of a known format")
     end
     local meta = record.meta
     if meta.erased ~= nil then
-        return nil, refused("Erased", nil)
+        return nil, refuseAcquire("Erased", nil)
     end
     local prepared = input.prepare(record)
     if not prepared.ok then
-        return nil, refused(prepared.reason or "Corrupt", prepared.detail)
+        return nil, refuseAcquire(prepared.reason or "Corrupt", prepared.detail)
     end
 
     local owner = meta.owner
@@ -95,7 +98,9 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
     local holder: SessionTypes.Holder = { sessionId = holderId, epoch = owner.epoch, renewCount = owner.renewCount }
     local waiting: Seen = { outcome = "Waiting", adopted = false, holder = holder, epoch = owner.epoch }
     local release = meta.release
-    if release ~= nil and release.target == holderId and release.targetEpoch == owner.epoch then
+    if not input.request then
+        return nil, waiting
+    elseif release ~= nil and release.target == holderId and release.targetEpoch == owner.epoch then
         return nil, waiting
     end
     -- The request names the session it targets, so a late one never ends a later session.

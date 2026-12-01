@@ -7,6 +7,7 @@ local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local elapsedSince = require("../../libraries/elapsedSince")
 local exitRefusal = require("./exitRefusal")
+local logStep = require("../report/logStep")
 
 local announceExits: (context: SessionTypes.Context, session: SessionTypes.Session) -> ()
 
@@ -28,6 +29,7 @@ function announceExits(context: SessionTypes.Context, session: SessionTypes.Sess
     end
     if open ~= session.exitsAnnounced then
         session.exitsAnnounced = open
+        logStep(context, "freeze", session, { outcome = if open then "Open" else "Frozen" })
         context.signals.exitsChanged.fire(session.id, open)
     end
 end

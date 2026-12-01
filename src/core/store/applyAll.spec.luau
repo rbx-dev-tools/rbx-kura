@@ -2,6 +2,7 @@
 -- all-or-nothing of several steps, and the events they produce.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 
@@ -90,5 +91,41 @@ return function(spec: SpecTypes.Spec)
             playerData.step(2345678901, putInBag, "b"),
         })
         expect.equal(if other.ok then "ok" else other.reason, "SeveralRecords")
+    end)
+
+    spec.test("an operation that raises three calls deep is refused with its own stack", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local function checkAmount(amount: number): number
+            if amount ~= amount then
+                error("the amount is not a number", 0)
+            end
+            return amount
+        end
+        local function priceOf(amount: number): number
+            return checkAmount(amount) * 2
+        end
+        local double = game.playerData.operation({
+            name = "Coins.double",
+            slice = game.coins,
+            run = function(data: { balance: number }, amount: number): ({ balance: number }?, number)
+                local price = priceOf(amount)
+                return { balance = data.balance + price }, price
+            end,
+        })
+        game.playerData.loadAsync(USER_ID)
+        local raised = game.playerData.apply(USER_ID, double, 0 / 0)
+        expect.equal(if raised.ok then "ok" else raised.reason, "Raised")
+        local detail: unknown = if raised.ok then nil else raised.detail
+        local fields = asTable(detail)
+        local traceback = if fields ~= nil then fields.traceback else nil
+        expect.truthy(type(traceback) == "string", "the detail holds the traceback")
+        if type(traceback) == "string" then
+            expect.truthy(string.find(traceback, "the amount is not a number", 1, true) == 1, traceback)
+            expect.truthy(string.find(traceback, "checkAmount", 1, true) ~= nil, traceback)
+            expect.truthy(string.find(traceback, "priceOf", 1, true) ~= nil, traceback)
+        end
+        expect.equal(game.balance(USER_ID), 0, "nothing changed")
+        expect.equal(#world.failures, 1, "reported once")
     end)
 end

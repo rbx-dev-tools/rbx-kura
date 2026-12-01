@@ -1,0 +1,28 @@
+-- Tells the listeners of `changed` that a slice of a session has a new value, once,
+-- synchronously, with the old value and the name of the operation (nil for a plain update)
+-- (requirement A5). A listener runs through the yield check (A12): one that raises or yields is
+-- reported, and stops neither the others nor the caller, since the change has happened.
+local SessionTypes = require("../session/SessionTypes")
+local runGame = require("../../libraries/runGame")
+
+local function tellChanged(
+    context: SessionTypes.Context,
+    session: SessionTypes.Session,
+    key: string,
+    new: unknown,
+    old: unknown,
+    operation: string?
+)
+    local listeners = context.listeners[key]
+    if listeners ~= nil then
+        for _, listener in table.clone(listeners) do
+            local failure = runGame(context.detectYields, listener, session.id, new, old, operation)
+            if failure ~= nil then
+                local how = if failure.kind == "Yielded" then "yielded" else "raised"
+                context.raise(`a listener of changed of slice "{key}" {how}: {failure.traceback}`)
+            end
+        end
+    end
+end
+
+return tellChanged

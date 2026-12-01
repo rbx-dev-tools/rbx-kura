@@ -56,7 +56,7 @@ local function createCore(
                 balances = {},
             }
         end
-        return host.apply(session, operation, args, nil)
+        return host.apply(session, operation, args, nil, "game")
     end
 
     local core: TransferTypes.Core = {
@@ -88,6 +88,20 @@ local function createCore(
                 services.report.count("core.loadWaited", 1)
             end
             return if result.ok then result.value else nil
+        end,
+        collect = function(slice: string, collect: (id: Id, data: unknown) -> unknown)
+            local handle = slices[slice]
+            if handle == nil then
+                error(`the collector names the slice "{slice}", which is not declared`, 0)
+            end
+            playerData.beforeSave(handle, collect)
+        end,
+        loadQuiet = function(id: Id): (Session?, string?)
+            local result = playerData.loadAsync(id, nil, "quiet")
+            if result.ok then
+                return result.value, nil
+            end
+            return nil, result.reason
         end,
         release = function(session: Session): PlayerDataTypes.SaveOutcome
             return playerData.releaseAsync(session)

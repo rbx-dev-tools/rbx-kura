@@ -11,6 +11,7 @@ local RealTypes = require("../conformance/real/RealTypes")
 local SimFormat = require("../sim/SimFormat")
 local WorldTypes = require("../sim/WorldTypes")
 local compressZstd = require("../fakes/compressZstd")
+local createFakeTextFilter = require("../fakes/createFakeTextFilter")
 local decodeRobloxJson = require("../fakes/decodeRobloxJson")
 local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 
@@ -80,6 +81,7 @@ local function createSimEngine(world: WorldTypes.World, print: (line: string) ->
         decode = decodeRobloxJson,
         compressZstd = compressZstd,
         zstdLevels = { DataStoreFormat.ZSTD_LEVEL },
+        textFilter = createFakeTextFilter(),
         print = print,
     }
 end

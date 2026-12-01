@@ -7,26 +7,33 @@
 -- `Slice<T>` and `Operation<A, R>`. Every cast in this file is that one step, in one direction or
 -- the other, and each value that comes back was checked at run time against the declaration its
 -- handle came from.
+local ControlTypes = require("../control/ControlTypes")
 local OperationTypes = require("../operations/OperationTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
-local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local StoreTypes = require("./StoreTypes")
 local addToList = require("../../libraries/addToList")
 local applyAll = require("./applyAll")
+local callerSite = require("../../libraries/callerSite")
+local checkNames = require("../control/checkNames")
 local closeSessions = require("../session/closeSessions")
 local createHost = require("./createHost")
 local createSignals = require("./createSignals")
 local declareOperation = require("../operations/declareOperation")
+local declareRecordMigration = require("../slices/declareRecordMigration")
 local declareSlice = require("../slices/declareSlice")
 local exitRefusal = require("../session/exitRefusal")
 local loadSession = require("../session/loadSession")
+local modeTransforms = require("../session/modeTransforms")
 local nameRecord = require("../naming/nameRecord")
 local observe = require("./observe")
+local readEnvironment = require("../control/readEnvironment")
 local resolveContext = require("../naming/resolveContext")
+local resolveOptions = require("../control/resolveOptions")
 local startRelease = require("../session/startRelease")
+local teleportSession = require("../session/teleportSession")
 local update = require("./update")
 
 type Id = PlayerDataTypes.Id
@@ -39,6 +46,10 @@ local function createPlayerData(
     config: PlayerDataTypes.Config
 ): PlayerDataTypes.PlayerData
     local isStudio = services.server.isStudio
+    checkNames("instance", config, "createPlayerData")
+    local environment: ControlTypes.Environment = readEnvironment(services.server)
+    local warnedOptions: { [string]: boolean } = {}
+    local settings = resolveOptions(config, nil, nil, environment, warnedOptions, services.report.warn)
     local context: SessionTypes.Context = {
         services = services,
         naming = resolveContext({
@@ -48,9 +59,14 @@ local function createPlayerData(
             place = config.place,
             testRun = config.testRun,
         }, isStudio),
-        slices = { slices = {}, order = {}, encodeJson = if services.json then services.json.encode else nil },
+        slices = {
+            slices = {},
+            order = {},
+            encodeJson = if services.json then services.json.encode else nil,
+            detectYields = settings.detectYields,
+        },
         operations = {},
-        signals = createSignals(services.report.fail),
+        signals = createSignals(services.report.fail, settings.detectYields),
         sessions = {},
         held = {},
         acquired = {},
@@ -59,21 +75,29 @@ local function createPlayerData(
         loads = 0,
         closing = false,
         closeStart = nil,
-        freshReadBeforeWrite = if config.freshReadBeforeWrite ~= nil
-            then config.freshReadBeforeWrite
-            else SessionFormat.FRESH_READ_BEFORE_WRITE,
-        -- On everywhere by default: it costs under 2% of the check every edit already pays
-        -- (docs/values.md), and a change in place would otherwise escape the totals of A3.
-        freezeValues = if config.freezeValues ~= nil then config.freezeValues else true,
-        strictUpdates = if config.strictUpdates ~= nil then config.strictUpdates else isStudio,
+        mode = settings.mode,
+        environment = environment,
+        settings = settings,
+        debug = settings.debug,
+        transforms = modeTransforms(settings.mode),
+        freshReadBeforeWrite = settings.freshReadBeforeWrite,
+        strictUpdates = settings.strictUpdates,
+        detectYields = settings.detectYields,
+        slowCopyWarned = {},
         collectors = {},
         listeners = {},
         binders = {},
+        allowHooks = {},
+        origins = {},
         raise = services.report.fail,
     }
     services.server.bindToClose(function()
         closeSessions(context)
     end)
+
+    -- The declarations of the slices as the game gave them: an operation's settings are resolved
+    -- over its slice's (design 18.1).
+    local sliceDefinitions: { [string]: unknown } = {}
 
     local function keyOf(handle: { key: string }): string
         if context.slices.slices[handle.key] == nil then
@@ -83,25 +107,64 @@ local function createPlayerData(
     end
 
     local function slice<T>(definition: PlayerDataTypes.SliceDefinition<T>): Slice<T>
-        -- T is erased for the registry.
-        local erased: SliceTypes.Definition = (definition :: unknown) :: SliceTypes.Definition
+        local label = `the slice "{tostring(definition.key)}"`
+        checkNames("slice", definition, label)
+        if context.mode == "unlocked" and (definition.totals ~= nil or definition.uniques ~= nil) then
+            error(`{label} declares value (totals or uniques): an unlocked instance holds none (C3)`, 0)
+        end
+        for _, plugin in context.plugins do
+            if table.find(plugin.zones, definition.key) ~= nil then
+                error(
+                    `{label} at {callerSite()} is named like the zone "{definition.key}" of the plug-in "{plugin.name}" (A15)`,
+                    0
+                )
+            end
+        end
+        local own = resolveOptions(config, definition, nil, environment, warnedOptions, services.report.warn)
+        -- T is erased for the registry; the copy carries the settings in force for the slice.
+        local erased: SliceTypes.Definition = table.clone((definition :: unknown) :: SliceTypes.Definition)
+        erased.maxBytes = own.maxBytes
+        erased.refuseBuffers = own.refuseBuffers
+        erased.freezeValues = own.freezeValues
+        erased.writes = own.writes
+        erased.doubleRun = own.doubleRun
+        erased.replayCheck = own.replayCheck
+        erased.validateEveryWrite = own.validateEveryWrite
+        erased.site = callerSite()
         local entry = declareSlice(context.slices, erased)
+        sliceDefinitions[entry.key] = definition
         local handle: Slice<T> = { key = entry.key, default = definition.default }
         return handle
     end
 
     local function operation<T, A, R>(definition: PlayerDataTypes.OperationDefinition<T, A, R>): Operation<A, R>
+        checkNames("operation", definition, `the operation "{tostring(definition.name)}"`)
+        local sliceKey = keyOf(definition.slice)
+        local own = resolveOptions(
+            config,
+            sliceDefinitions[sliceKey],
+            definition,
+            environment,
+            warnedOptions,
+            services.report.warn
+        )
         local erased: OperationTypes.Definition = {
             name = definition.name,
-            slice = keyOf(definition.slice),
+            slice = sliceKey,
+            writes = own.writes,
             -- T, A and R are erased for the registry.
             run = (definition.run :: unknown) :: OperationTypes.Run,
             category = definition.category,
             once = (definition.once :: unknown) :: OperationTypes.Once?,
+            site = callerSite(),
         }
         local entry = declareOperation(context.operations, context.slices, erased)
         local handle: Operation<A, R> = { name = entry.name, slice = entry.slice }
         return handle
+    end
+
+    local function recordMigration(definition: PlayerDataTypes.RecordMigration)
+        declareRecordMigration(context.slices, definition)
     end
 
     local function read<T>(id: Id, handle: Slice<T>): T?
@@ -168,8 +231,12 @@ local function createPlayerData(
         return lane.ask("save").await().outcome
     end
 
-    local function loadAsync(id: Id, cancelled: (() -> boolean)?): Result<PlayerDataTypes.Session>
-        local session, reason = loadSession(context, id, cancelled)
+    local function loadAsync(
+        id: Id,
+        cancelled: (() -> boolean)?,
+        mode: PlayerDataTypes.LoadMode?
+    ): Result<PlayerDataTypes.Session>
+        local session, reason: PlayerDataTypes.Reason? = loadSession(context, id, cancelled, mode or "ask")
         if session == nil then
             return { ok = false, reason = reason or "Cancelled" }
         end
@@ -192,6 +259,7 @@ local function createPlayerData(
     return {
         slice = slice,
         operation = operation,
+        recordMigration = recordMigration,
         read = read,
         update = updateSlice,
         apply = apply,
@@ -204,11 +272,31 @@ local function createPlayerData(
         saveAsync = saveAsync,
         loadAsync = loadAsync,
         releaseAsync = releaseAsync,
+        teleportAsync = function(id: Id, send: () -> (), cancelled: (() -> boolean)?): Result<nil>
+            return teleportSession(context, id, send, cancelled)
+        end,
+        sessionOf = function(id: Id): PlayerDataTypes.Session?
+            local session = context.held[id]
+            return if session ~= nil then session.handle else nil
+        end,
         observe = function(bind: (id: Id) -> PlayerDataTypes.Cleanup?): PlayerDataTypes.Cleanup
             return observe(context, bind)
         end,
         changed = changed,
         beforeSave = beforeSave,
+        allow = function(hook: PlayerDataTypes.AllowHook): PlayerDataTypes.Cleanup
+            table.insert(context.allowHooks, hook)
+            return function()
+                local index = table.find(context.allowHooks, hook)
+                if index ~= nil then
+                    table.remove(context.allowHooks, index)
+                end
+            end
+        end,
+        setDebug = function(on: boolean)
+            context.debug = on
+            context.settings.debug = on
+        end,
         signals = context.signals,
         nameOf = function(id: Id)
             return nameRecord(context.naming, id, isStudio)

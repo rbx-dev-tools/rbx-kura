@@ -47,7 +47,7 @@ local function drop(
         carried = deepCopy(args)
     end
 
-    local marked = host.apply(session, kind.drop, carried, nil)
+    local marked = host.apply(session, kind.drop, carried, nil, "debit")
     if not marked.ok then
         return { ok = false, reason = marked.reason or "Refused", detail = marked.detail }
     end

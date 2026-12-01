@@ -17,7 +17,7 @@ local function takeBack(state: DropTypes.State, item: string): PlayerDataTypes.R
         dropped.cancel()
         return { ok = false, reason = "NotOnGround" }
     end
-    local restored = host.apply(dropped.session, dropped.kind.restore, dropped.args, nil)
+    local restored = host.apply(dropped.session, dropped.kind.restore, dropped.args, nil, "restore")
     if not restored.ok then
         return { ok = false, reason = restored.reason or "Refused", detail = restored.detail }
     end

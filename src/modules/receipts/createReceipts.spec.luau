@@ -155,7 +155,7 @@ return function(spec: SpecTypes.Spec)
             error("no session or no plug-in")
         end
         local save: PlayerDataTypes.SaveContext =
-            { session = old, revision = 9, releases = false, memory = { receipts = { r1 = 1 } } }
+            { session = old, revision = 9, releases = false, memory = { receipts = { r1 = 1 } }, written = true }
         afterSave(old, "Saved", { receipts = { r1 = 1 } }, save)
         expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted")
         expect.equal(bench.granted("r1"), 1, "r1 was not taken as saved: it was granted and saved")
@@ -253,5 +253,18 @@ return function(spec: SpecTypes.Spec)
         a.load(USER)
         expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted")
         expect.equal(bench.granted("r1"), 1)
+    end)
+    spec.test("an allow hook that refuses everything never refuses a paid purchase", function(expect)
+        local bench = createReceiptBench()
+        local a = bench.sellCoins("a")
+        local asked = 0
+        a.playerData.allow(function(_: PlayerDataTypes.Request): PlayerDataTypes.Reason?
+            asked += 1
+            return "Closed"
+        end)
+        expect.truthy(a.load(USER))
+        expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted")
+        expect.equal(asked, 0, "a grant is a receipt, which no hook is asked about (A14)")
+        expect.equal((bench.stored(USER)), { coins = 100, grants = { r1 = 1 } })
     end)
 end

@@ -8,11 +8,17 @@
 local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordFormat = require("../record/RecordFormat")
+local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
+local StoreFormat = require("./StoreFormat")
 local applyNamed = require("./applyNamed")
+local askHook = require("../session/askHook")
 local exitRefusal = require("../session/exitRefusal")
 local locateRecord = require("../naming/locateRecord")
+local logStep = require("../report/logStep")
 local recordName = require("../naming/recordName")
+local safeRun = require("../../libraries/safeRun")
+local trySteps = require("./trySteps")
 
 type Handle = PlayerDataTypes.Session
 
@@ -50,6 +56,18 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         if #plugin.zones > 0 and plugin.merge == nil then
             error(`the plug-in "{plugin.name}" owns zones and has no merge`, 0)
         end
+        if plugin.movesValue == true and context.mode == "unlocked" then
+            error(`the plug-in "{plugin.name}" moves value: an unlocked instance holds none (C3)`, 0)
+        end
+        for _, zone in plugin.zones do
+            if context.slices.slices[zone] ~= nil then
+                error(
+                    `the zone "{zone}" of the plug-in "{plugin.name}" is the key of the slice declared at `
+                        .. `{context.slices.slices[zone].site or "?"} (A15)`,
+                    0
+                )
+            end
+        end
         table.insert(context.plugins, plugin)
     end
 
@@ -70,6 +88,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         services = services,
         strict = context.strictUpdates,
         register = register,
+        supports = function(hook: string): boolean
+            return StoreFormat.PLUGIN_HOOKS[hook] == true
+        end,
         recordOf = function(id: PlayerDataTypes.Id): string
             return recordName(context.naming, id, isStudio)
         end,
@@ -101,7 +122,13 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
                 session.zones[name] = value
             end
         end,
-        apply = function(handle: Handle, operation: string, args: unknown, counterpart: string?): PlayerDataTypes.Moved
+        apply = function(
+            handle: Handle,
+            operation: string,
+            args: unknown,
+            counterpart: string?,
+            origin: PlayerDataTypes.Origin
+        ): PlayerDataTypes.Moved
             local session = sessionBy(handle)
             if session == nil then
                 return {
@@ -114,7 +141,36 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
                     balances = {},
                 }
             end
-            return applyNamed(context, session, operation, args, counterpart)
+            return applyNamed(context, session, operation, args, counterpart, origin)
+        end,
+        within = function(origin: PlayerDataTypes.Origin, run: () -> ())
+            local thread = coroutine.running()
+            local outer: PlayerDataTypes.Origin? = context.origins[thread]
+            context.origins[thread] = origin
+            local failure = safeRun(run)
+            context.origins[thread] = nil
+            if outer ~= nil then
+                context.origins[thread] = outer
+            end
+            if failure ~= nil then
+                error(failure.traceback, 0)
+            end
+        end,
+        steps = function(
+            handle: Handle,
+            steps: { PlayerDataTypes.NamedStep },
+            mode: PlayerDataTypes.StepsMode,
+            counterpart: string?,
+            by: PlayerDataTypes.Plugin?
+        ): PlayerDataTypes.Tried
+            local session = sessionBy(handle)
+            if session == nil then
+                return { ok = false, reason = "NotLoaded", slices = {} }
+            end
+            -- The plug-in is known by the table it registered, which only its module holds: any
+            -- other value names nobody, and decided steps are then refused.
+            local owner = if by ~= nil and table.find(context.plugins, by) ~= nil then by else nil
+            return trySteps(context, session, steps, mode, counterpart, owner)
         end,
         save = function(handle: Handle): PlayerDataTypes.SaveOutcome
             local session = sessionBy(handle)
@@ -125,18 +181,34 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             -- The lane takes the snapshot when the call it starts or queues leaves: after this.
             return lane.ask("save").await().outcome
         end,
-        allow = function(handle: Handle, channel: string): string?
+        allow = function(handle: Handle, channel: string): PlayerDataTypes.Reason?
             for _, plugin in context.plugins do
                 local allow = plugin.allow
-                local reason = if allow ~= nil then allow(handle, channel) else nil
-                if reason ~= nil then
-                    return reason
+                if allow ~= nil then
+                    -- A hook that throws or yields is reported and refuses nothing it did not decide
+                    -- (A12, A14).
+                    local answer = askHook(
+                        context.detectYields,
+                        context.raise,
+                        `allow of the plug-in "{plugin.name}"`,
+                        function(): PlayerDataTypes.Reason?
+                            return allow(handle, channel)
+                        end
+                    )
+                    if answer.reason ~= nil then
+                        return answer.reason
+                    end
                 end
             end
             return nil
         end,
         closing = function(): boolean
             return context.closing
+        end,
+        log = function(step: ServiceTypes.LogStep, handle: Handle?, fields: ServiceTypes.LogFields)
+            if context.debug then
+                logStep(context, step, if handle ~= nil then sessionBy(handle) else nil, fields)
+            end
         end,
     }
 end

@@ -6,7 +6,7 @@ spec of the session handover and of the transaction" asked for in section 8 of
 
 | File | Content |
 |---|---|
-| `Session.tla` | Several servers and one record: load, takeover, renewal, save, release, the local lease. |
+| `Session.tla` | Several servers and one record: load, takeover, renewal, save, release, teleport, the local lease. |
 | `Transfer.tla` | Two keys: the outbox and inbox delivery, and the two-phase transaction with its decision key. |
 | `*.cfg` | Models that must pass. |
 | `broken/*.cfg` | Models that must fail: deliberately broken variants, and two sanity checks. |
@@ -32,7 +32,7 @@ variants its scenarios must also catch.
 
 **State.** The record: `owner`, `epoch`, `renewCount`, `releaseRequested`, and `data` (the epoch
 of the session that wrote the data, enough to see a regression). Each server: a phase (`idle`,
-`loading`, `active`, `releasing`, `done`, `dead`), its session epoch, its write revision, what it
+`loading`, `active`, `releasing`, `resolving`, `done`, `dead`), its session epoch, its write revision, what it
 observed of the holder, one call in flight or one reply not yet handled, and one call that raised
 and may still land.
 
@@ -45,7 +45,7 @@ server takes no step and its ages keep growing.
 **Actions.** `StartLoad`, `SendClaim` (write 1: take a free record, ask for a release, or take over
 when the observed `<<epoch, renewCount>>` stayed the same for `Lease + Margin`), `SendWrite` (write
 2: a save or a renewal, they are the same write), `Leave` and `Yield` (save and release in one
-write), `RetryRelease`, `HandleReply`, `ValueExit`, `DsApply`, `DsFail`, `DsLoseReply`,
+write), `Teleport` and `Resolve` (below), `RetryRelease`, `HandleReply`, `ValueExit`, `DsApply`, `DsFail`, `DsLoseReply`,
 `DsTimeout` and `LateLand`, `Freeze`, `Resume`, `Crash`, `Tick`.
 
 **The rules it encodes.**
@@ -60,6 +60,14 @@ write), `RetryRelease`, `HandleReply`, `ValueExit`, `DsApply`, `DsFail`, `DsLose
   write was confirmed.
 - A session acquired through "an earlier attempt landed" has no lease until a write is confirmed.
 - The holder that reads a release request closes its exits first, then saves and releases.
+- A teleport (requirement E9, design 23.1) is one try to save and release that the holder may
+  cancel. `DsFail` may tell the caller that the request never left (a full queue, a refused
+  value): the session is then active again, with no confirmed write. On any other error the
+  outcome is unknown: the session is `resolving`, sends ordinary saves with new revisions, and no
+  value leaves until one is confirmed. A save that commits proves the release had not landed, and
+  the revision guard keeps it from landing later; a save that finds the record no longer its own
+  ends the session. The constant `Teleports` turns the step on; with it off the model is the one
+  of version 5, state for state.
 
 **Abstractions.**
 
@@ -183,6 +191,8 @@ TLC 2.19 of 08 August 2024 (rev 5a47802), Temurin 25, 16 workers, breadth-first.
 | `Session_large.cfg` | 3 servers, 1 owned write per session, epoch up to 2 | pass | 73,412,216 | 45 | 14 min 49 s |
 | `Session_live.cfg` | 2 servers, at most 2 faults, fairness, `EventuallyLoads` | pass | 383,959 | 45 | 28 s |
 | `Session_altfix.cfg` | as `Session.cfg`, alternative fix of hole 1 | pass | 475,306 | 38 | 3 s |
+| `Session_teleport.cfg` | 2 servers, 2 owned writes per session, teleports, epoch up to 2 | pass | 2,434,474 | 43 | 15 s |
+| `Session_teleport_late.cfg` | the same with late writes | pass | 58,931,129 | 57 | 7 min 29 s |
 | `Transfer.cfg` | 1 gift, 1 transaction, 2 copies in flight | pass | 12,060,334 | 50 | 1 min 17 s |
 | `Transfer_gifts.cfg` | 3 gifts, no transaction, 2 copies in flight | pass | 1,948 | 22 | under 1 s |
 | `Transfer_large.cfg` | 2 transactions, 1 copy in flight | pass | 29,768,450 | 59 | 4 min 2 s |
@@ -191,6 +201,10 @@ The safety models of the session use symmetry over the servers, and `Transfer_la
 transactions. Depth is the length of the longest shortest path TLC explored. A model with two
 gifts and two transactions together was started and stopped unfinished after 62.8 million distinct
 states with no violation: it is too large for the time it is worth.
+
+The two teleport models were added on 2026-12-01, and every session model was run again on the
+changed specification that day: the five older ones, which have `Teleports = FALSE`, found exactly
+the distinct states of the table (`Session_large.cfg` in 18 min 10 s on a busier machine).
 
 `Session_live.cfg` has no symmetry and no state constraint, so its temporal check is sound. Run
 without fairness (`SPECIFICATION Spec`), the same model violates `EventuallyLoads`, as it should.
@@ -315,6 +329,7 @@ stopped; it moves a little from run to run because the search is parallel.
 | `Session_ExitWhileReleasing` | Value may leave after the release was sent. | `LeaseImpliesHolder` | 349 | 8 |
 | `Session_ReleaseInRenewal` | Hole 1: the renewal releases by itself. | `LeaseImpliesHolder` | 2,549 | 10 |
 | `Session_AdoptWithLease` | Hole 2: a fresh lease on "an earlier attempt landed". | `LeaseImpliesHolder` | 99,059 | 16 |
+| `Session_TeleportCancelBlind` | A teleport whose write has an unknown outcome is cancelled and the holder serves on, lease kept. | `LeaseImpliesHolder` | 1,706 | 8 |
 | `Transfer_CreditBeforeDebit` | A deposit is sent before the debit is durable. | `DebitBeforeCredit` | 26 | 3 |
 | `Transfer_AckBeforeConfirm` | The source drops its entry before a deposit is confirmed. | `Conservation` | 7 | 3 |
 | `Transfer_ForgetApplied` | The target does not remember what it credited. | `AtMostOnce` | 34 | 8 |
