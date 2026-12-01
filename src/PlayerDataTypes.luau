@@ -296,6 +296,15 @@ export type PlayerData = {
     -- released with `releaseAsync`; the release of the profile releases them first. Both yield.
     createRecordAsync: (id: Id) -> Result<Session>,
     deleteRecordAsync: (id: Id) -> Result<nil>,
+    -- For an admin, a test or the right to erasure (A28, X5). Both yield. `resetAsync` sets every
+    -- slice of one record back to what a new record starts with, through its session when this
+    -- server holds it, else by a quiet load and a release; "Held" while another server holds it.
+    -- The zones stay (purchase ids, markers, transfers). Answers the outcome of the save.
+    -- `eraseAsync` releases the record here, writes the erasure mark and removes the key; "Held"
+    -- while another server holds it, "Busy" while value is on its way. One record: a player's
+    -- slots and member records are erased before the profile.
+    resetAsync: (id: Id) -> Result<SaveOutcome>,
+    eraseAsync: (id: Id) -> Result<nil>,
     -- No request: from the profile and the world record this server holds; empty otherwise.
     listRecords: (userId: number) -> { ListedRecord },
     listMembers: (worldId: string) -> { Member },

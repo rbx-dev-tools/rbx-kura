@@ -99,4 +99,10 @@ export type VisitPhase = "loading" | "present" | "gone"
 -- One visit of a player: where it stands, and the session it holds.
 export type Visit = { phase: VisitPhase, session: PlayerDataTypes.Session? }
 
+-- The calls of an instance for an admin, a test or the right to erasure (`createAdminApi`, A28).
+export type AdminApi = {
+    resetAsync: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Result<PlayerDataTypes.SaveOutcome>,
+    eraseAsync: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Result<nil>,
+}
+
 return nil

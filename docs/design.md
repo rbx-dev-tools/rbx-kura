@@ -4795,6 +4795,39 @@ each load and remove it at each release; one hook given the id does the same wit
 bookkeeping. A last-save signal fired after the snapshot would be too late to change anything.
 
 
+### 31.9 Reset and erase one record (A28, X5)
+
+What existed: the reason `Erased`, the erasure mark and the fence of a slot's deletion
+(`fenceRecord`, 29.3), and the erasure templates of version 8 (N6), Roblox's automatic path.
+What was missing: a call that puts one record back to its defaults, which admins, the specs of
+a game and support needed, and a public call for the webhook path of X5, which only the
+deletion of a slot used inside the core.
+
+**`resetAsync(id)`.** A record this server holds is reset through its session: `resetSession`
+asks every slice of the record whether a plug-in reserves it, and refuses the whole reset with
+that reason if one does; else it puts a fresh copy of what a new record starts with in each
+slice (`keepSlice`, the replay log), then tells `changed` with no operation, and the call asks
+for a save and answers its outcome. A record nobody holds is taken by a quiet load, reset, and
+released, whose save carries it. A record another server holds is never taken: the quiet load
+answers `Held` once it sees the holder renew. A reset is not an update: lowering a total is the
+point of it, so no value check refuses it, and it is counted (`records.reset`). The zones stay:
+the purchase ids (T5), the markers (A26) and the transfers on their way, so a reset never grants
+a paid product or a starter pack twice and never loses a gift.
+
+**`eraseAsync(id)`.** The steps 2 and 3 of a slot's deletion become `eraseRecord`, which both
+the deletion and the new call use: release here if held here ("Busy" while value is on its
+way), the erasure mark in one conditional write, a quiet load first when the mark finds a
+holder, then the removal of the key. A session elsewhere that believed it held the record finds
+the mark at its next save and ends with `NotOwned`, which is what X5 asked of the webhook path.
+It erases one record: the index of a profile lists its slots and member records, so the recipe
+erases those first and the profile last, and the data store template of N6 covers whatever a
+crash leaves. Automatic erasure stays the first path; this call is for the keys no template
+names and for the `RightToErasureRequest` webhook.
+
+**Not built.** An erasure of everything about a player across other records (a world's member
+list, a leaderboard) is the extended erasure of X5, still the game's.
+
+
 ### 31.11 The ports a game's specs write (A8)
 
 A game that wrapped the memory stores to count its writes, or wrote stores of its own for a

@@ -72,6 +72,8 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
 | `storage()` | no | Where the records of this instance live (A18): `"roblox"`, Roblox's data stores, or `"memory"`, memory stores chosen at its start in Studio when Studio has no access to the data stores ([`storage`](options.md#storage)); `"probing"` in the instants its one probing read takes. Never `"memory"` on a live server. |
 | `createRecordAsync(id)`, `deleteRecordAsync(id)`, `listRecords(userId)`, `listMembers(worldId)`, `idOf`, `subjectOf` | | The records of a player beyond the profile: [Several records per player](#several-records-per-player). |
+| `resetAsync(id)` | yes | Sets every slice of one record back to what a new record starts with (A28): through its session when this server holds it, then saved; else by a quiet load, the reset and a release. Answers the outcome of the save. Refused with `Held` while another server holds it, and with a plug-in's reason while a slice is reserved. The zones stay: purchase ids, markers, transfers on their way. Each slice fires `changed`, with no operation. |
+| `eraseAsync(id)` | yes | Erases one record for good (X5): released here if held here, fenced with the erasure mark, its key removed. `Held` while another server holds it, `Busy` while value is on its way. A player's slots and member records are erased before the profile, which lists them ([recipe](../guides/recipes.md#reset-or-erase-a-player)). |
 
 ## The slice handle
 

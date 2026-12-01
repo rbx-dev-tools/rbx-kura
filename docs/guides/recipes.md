@@ -333,6 +333,39 @@ print("reset", name.store, name.key)
 
 The next load finds no record and starts from the `studio` value of each slice. To reset everyone at once, change `dataVersion`.
 
+## Reset or erase a player
+
+An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a quiet load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids and the markers (`marker`), so it never grants a purchase or a starter pack twice.
+
+<!-- example: recipes/eraseOnRequest -->
+```luau
+-- Yields. Call it from the tool or the webhook handler that receives the request.
+local function erasePlayer(playerData: PlayerData.PlayerData, userId: number): string
+    -- A player's slots and member records go first, while the profile still lists them.
+    local loaded = playerData.loadAsync(userId, nil, "quiet")
+    if loaded.ok then
+        for _, listed in playerData.listRecords(userId) do
+            local erased = playerData.eraseAsync(listed.id)
+            if not erased.ok then
+                return `Not erased: {erased.reason}, try again later.`
+            end
+        end
+    end
+    local erased = playerData.eraseAsync(userId)
+    if not erased.ok then
+        return `Not erased: {erased.reason}, try again later.` -- "Held": playing on another server
+    end
+    return "Erased."
+end
+
+local function resetPlayer(playerData: PlayerData.PlayerData, userId: number): string
+    local reset = playerData.resetAsync(userId)
+    return if reset.ok then `Reset (save: {reset.value}).` else `Not reset: {reset.reason}.`
+end
+```
+
+An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the templates of `generateErasureTemplates` ([Several records per player](../reference/api.md#several-records-per-player)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
+
 ## Read a record in Studio
 
 <!-- example: recipes/readStudioRecord -->

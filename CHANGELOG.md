@@ -148,6 +148,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **The last word before a save** (A27): `playerData.beforeSave(function(id, last) ... end)` runs
   before each save of a held record, through the normal calls; `last` marks the save that ends
   the session. A slice's `beforeSave` collector now fires `changed` for the value it replaces.
+- **Reset and erase** (A28, X5): `resetAsync(id)` puts one record back to its defaults, through its
+  session or a quiet load, refused with `Held` while another server holds it; `eraseAsync(id)`
+  fences one record with the erasure mark and removes its key. The zones survive a reset.
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.

@@ -25,6 +25,7 @@ local checkManifest = require("../naming/checkManifest")
 local checkNames = require("../control/checkNames")
 local checkSliceKind = require("./checkSliceKind")
 local closeSessions = require("../session/closeSessions")
+local createAdminApi = require("./createAdminApi")
 local createBudget = require("../budget/createBudget")
 local createHost = require("./createHost")
 local createPlayerHandle = require("./createPlayerHandle")
@@ -299,6 +300,8 @@ local function createPlayerData(
         return release.await().outcome
     end
 
+    local admin = createAdminApi(context, saveAsync)
+
     local instance: PlayerDataTypes.PlayerData
     instance = {
         slice = slice,
@@ -368,6 +371,8 @@ local function createPlayerData(
         storage = storage.state,
         createRecordAsync = records.createRecordAsync,
         deleteRecordAsync = records.deleteRecordAsync,
+        resetAsync = admin.resetAsync,
+        eraseAsync = admin.eraseAsync,
         listRecords = records.listRecords,
         listMembers = records.listMembers,
         idOf = records.idOf,
