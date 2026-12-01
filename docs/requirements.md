@@ -93,7 +93,7 @@ The developer keeps control of everything that is a trade-off. The library picks
 | Mode of a kind of record (C3) | instance | `session` | as set |
 | Freeze of values handed out (A10) | instance, slice | on | forced on |
 | Writing mode, `writes` (A10) | instance, slice, operation | `copy` | as set; each copy-mode operation is timed, with a warning above about 1 ms |
-| Codec of a slice, one codec or an append-only list (A2, S4) | slice | none: the live value is stored as it is, codec version 0 | as set |
+| Codec of a slice (A2, S4) | slice | none: the live value is stored as it is | as set |
 | Compact stored form | slice | off: plain JSON (S4) | as set |
 | Buffers in a slice, refused with `refuseBuffers` | instance, slice | off: buffers are accepted | as set |
 | Store and key naming (N3) | instance | the naming function | Studio never names a production store |
