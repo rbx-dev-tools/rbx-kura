@@ -129,6 +129,28 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 | `released` | The session was released, with how: `Saved`, `Requested`, `NotOwned` or `Unknown`. |
 | `applied` | An operation was applied, with its measured deltas. |
 
+## Planned calls (version 8)
+
+!!! note "Planned, not built"
+    Everything in this section is planned by version 8 of the [requirements](../requirements.md) and designed in [section 29 of the design](../design.md#29-version-8-what-games-need). None of it exists in the code yet, and names may change before it does. Each row loses this mark when its work item lands.
+
+| Planned call or option | Yields | What it will do |
+|---|---|---|
+| `viewAsync(id)` | yes, unless the record is held here | Reads a record with no session (A16): one read, never a write. Answers a `View`: `exists`, `held` (another server holds it, and this is its last saved state), `read(slice)`, `times`. Kept 30 seconds per server; refused with `Limited` when the read budget is low. Nothing that moves value may rest on a view. |
+| `storage` (configuration) and `storage()` | no | `"auto"` (the default), `"roblox"` or `"memory"` (A17). In Studio with no access to the data stores, `auto` selects memory stores for the life of the server and says so in one warning; `storage()` answers `"roblox"` or `"memory"`. Never a fallback on a live server. |
+| `edit(id, slice, edit)` | no | Builds an update step for `applyAll` (A18), beside `step`: plain updates and operations on several slices of one record, all or nothing. `Step` becomes a union tagged by `kind`: `"operation"` or `"update"`. |
+| `timesOf(id)` | no | The times of a held record by the clock of the data store service (A19): `created`, `lastOwnerWrite`, `loaded`, `sessions` and `awaySeconds`, which is `nil` when the record cannot say (a first session, a last session by an older build). Over by one renewal period at most after a crash. |
+| `unknownSlices`, `unknownFields` (configuration; a slice may set `unknownFields`) | | `"keep"` (the default) or `"refuse"` (A20): a record that holds a slice or a field this build does not declare refuses the load with `UnknownKeys`, before anything is written. |
+| `kinds` (configuration), `slice({ kind = ... })` | no | Declares the kinds of records a player has beside the profile (N7): `slot` (a save slot) and `member` (the player's record inside a world), each with its bound and its renewal period. |
+| `idOf(subject)`, `subjectOf(id)` | no | The id of a record from its subject, and back: `{ kind = "player", userId }`, `{ kind = "world", id }`, `{ kind = "slot", userId, slot }`, `{ kind = "member", userId, world }`. A number stays a player and a plain string a world. |
+| `createRecordAsync(id)` | yes | Creates a slot or a member record in two steps (N8): the entry in the index of the profile is saved first, then the record is created and loaded. Answers its session. |
+| `listRecords(userId)` | no | The slots and worlds of a player whose profile is held here, from the index, each with its state: `creating`, `ready` or `deleting`. |
+| `deleteRecordAsync(id)` | yes | Deletes a slot or a member record: marked in the index, fenced, then removed. Refused with `Busy` while value is in flight, with `Held` while another server lives on it. |
+| `loadAsync(id)` on a slot or a member record | yes | As today, with a session of its own per record. Needs the profile of its player held on this server and a `ready` entry in the index. |
+| `createImport(playerData, options)` (module `import`) | | Imports a player's data from ProfileStore, DocumentService or Lapis at the first load (S7), once, handing the game's function the old data and its schema version, `fromVersion`. |
+
+Planned reasons: `UnknownKeys` (A20), `WrongKind` (a slice of another kind than the record's), `NotListed` (a slot or a member record the index does not list as ready), `TooMany` (the bound of a kind).
+
 ## Testing in Lune
 
 The library ships its simulated services to games, so a game can test its own operations under failures: `src/testing` gives several servers over one set of stores and one clock, with servers that stop or freeze and `failNext` to make the next call to a key fail before or after it lands. This part of the API will be documented with the first published release.
