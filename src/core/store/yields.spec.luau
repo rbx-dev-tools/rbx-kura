@@ -209,7 +209,18 @@ return function(spec: SpecTypes.Spec)
             pause("observe")
             return nil
         end)
+        -- How many listeners of a signal were reported so far.
+        local function listenersReported(): number
+            local count = 0
+            for _, failure in started.world.failures do
+                if string.find(failure, "a listener yielded", 1, true) ~= nil then
+                    count += 1
+                end
+            end
+            return count
+        end
         expect.truthy(playerData.loadAsync(USER).ok, "the load is not stopped")
+        expect.equal(listenersReported(), 1, "the listener of loaded, before any save")
         expect.equal(
             slice.update(USER, function(data: Wallet): Wallet?
                 return { balance = data.balance + 1 }
@@ -222,12 +233,6 @@ return function(spec: SpecTypes.Spec)
         local failures = started.world.failures
         expect.truthy(anyHasText(failures, "a binder of observe yielded"), "observe")
         expect.truthy(anyHasText(failures, 'afterSave of the plug-in "spec-after-save" yielded'), "afterSave")
-        local listeners = 0
-        for _, failure in failures do
-            if string.find(failure, "a listener yielded", 1, true) ~= nil then
-                listeners += 1
-            end
-        end
-        expect.truthy(listeners >= 2, `loaded and saved: {listeners}`)
+        expect.truthy(listenersReported() >= 2, `loaded and saved: {listenersReported()}`)
     end)
 end
