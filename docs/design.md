@@ -4559,7 +4559,8 @@ yields. `loadSession` answers every caller of the id with the session once the r
 and every binder of `observe` ran (`answerLoadWaits`); a load that ends without a session answers
 with its reason (`answerLoadRefused`), from `loadAsync` and from the reload after a teleport that
 did not happen; the caller's own time limit is a `tasks.delay` that answers `Timeout` to that
-caller alone. Each caller is answered once and woken through `tasks.resume` (E12); the timer is
+caller alone; `closeSessions` answers every caller still waiting with `Closing` when the shutdown
+begins. Each caller is answered once and woken through `tasks.resume` (E12); the timer is
 cancelled when another answer comes first, and the timer's own callback clears its handle
 before answering, so it never cancels the thread it runs on.
 

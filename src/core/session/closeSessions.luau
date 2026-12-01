@@ -1,7 +1,8 @@
 -- The BindToClose callback (design 7.7, requirement E4). Marks the server closing, for good:
--- loads and moves of value are refused from here. Tells the plug-ins, then releases every held
--- session, all at once, each through its lane, then waits for every session to end, including the
--- releases that were already in flight when the shutdown began and the loads still running.
+-- loads and moves of value are refused from here. Tells the plug-ins and answers the callers of
+-- `waitForLoad` with `Closing` (A23), then releases every held session, all at once, each through
+-- its lane, then waits for every session to end, including the releases that were already in
+-- flight when the shutdown began and the loads still running.
 --
 -- It waits on the sessions themselves and sets no deadline of its own: every release and every
 -- load cuts its calls and its waits to what `CLOSE_BUDGET_SECONDS` leaves, so each session ends
@@ -13,6 +14,7 @@
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
+local answerLoadWaits = require("./answerLoadWaits")
 local closePlugins = require("./closePlugins")
 local readStamp = require("../../libraries/readStamp")
 local startRelease = require("./startRelease")
@@ -22,6 +24,14 @@ local function closeSessions(context: SessionTypes.Context)
         context.closing = true
         context.closeStart = readStamp(context.services.clocks)
         closePlugins(context)
+        -- No record is loaded from here: every caller of `waitForLoad` is answered now (A23).
+        local waiting: { SessionTypes.Id } = {}
+        for id in context.loadWaits do
+            table.insert(waiting, id)
+        end
+        for _, id in waiting do
+            answerLoadWaits(context, id, { ok = false, reason = "Closing" }, nil)
+        end
     end
     local paths: { string } = {}
     for path in context.sessions do

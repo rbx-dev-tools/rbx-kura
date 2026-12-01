@@ -91,4 +91,19 @@ return function(spec: SpecTypes.Spec)
         expect.equal(describe(answer), "Left")
         expect.equal(game.playerData.sessionOf(USER_ID), nil)
     end)
+
+    spec.test("a caller still waiting when the server closes answers Closing", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local answer: Answer? = nil
+        -- A thread of its own: asking the world for the services of job-a again would forget the
+        -- close callback the instance registered.
+        coroutine.wrap(function()
+            answer = game.playerData.waitForLoad(USER_ID)
+        end)()
+        world.close("job-a")
+        world.advance(1)
+        expect.equal(describe(answer), "Closing")
+        expect.equal(describe(game.playerData.waitForLoad(USER_ID)), "Closing", "and a later call at once")
+    end)
 end
