@@ -25,6 +25,7 @@ return function(spec: SpecTypes.Spec)
             createRobloxServices = PlayerData.createRobloxServices,
             bindPlayers = PlayerData.bindPlayers,
             perItem = PlayerData.perItem,
+            exhaustiveMatch = PlayerData.exhaustiveMatch,
             createReceipts = PlayerData.createReceipts,
             createInbox = PlayerData.createInbox,
             createTransactions = PlayerData.createTransactions,

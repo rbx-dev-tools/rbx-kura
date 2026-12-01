@@ -33,6 +33,7 @@ local createRobloxServices = require("@self/core/services/createRobloxServices")
 local createRobloxTextFilter = require("@self/modules/playerText/createRobloxTextFilter")
 local createSwitches = require("@self/modules/switches/createSwitches")
 local createTransactions = require("@self/modules/transactions/createTransactions")
+local exhaustiveMatch = require("@self/libraries/exhaustiveMatch")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 
@@ -90,6 +91,8 @@ return {
     parseName = parseName,
     -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
     perItem = perItem,
+    -- Ends a match on `result.reason`: a reason the match forgot is an error of the analysis (A13).
+    exhaustiveMatch = exhaustiveMatch,
     -- Developer products: the purchase id and the grant in one write (T5).
     createReceipts = createReceipts,
     -- Gifts and every other transfer from one record to another, through the inbox (T3).
