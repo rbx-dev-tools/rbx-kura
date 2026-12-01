@@ -3236,6 +3236,17 @@ here. Where it differs from the text above, and why:
   load waits behind a view. The first invariant is judged on the records nobody loads (290 of the
   scenario's keys): a played record is written by its holders and by the modules of the others,
   which P1 judges.
+- **Proofs.** Specs `src/core/view/createViews.spec.luau` and `decodeView.spec.luau` (14 tests,
+  each rule failing when its code is taken out, eleven such mutations); `checkViews.spec.luau`
+  for the checker; the case `view.read` of the completion suite under both solvers. Scenario
+  `viewWhileHeld`, 40 seeds, `--jobs 4` (2026-12-01): no A17 breach on `playerdata` (967 loads,
+  none failed; the only breach is T6, a record left prepared for a transaction at rest, seeds 1
+  16 29, as in the other scenarios of the core) nor on `playerdata-unlocked`; in seed 1, 240
+  views of 3,281 were refused `Limited` at the floor and no read waited in a queue. With the floor
+  taken out, reads of the viewing server wait 7 s in its queue and the scenario fails; with `held`
+  forced false, or views kept for ever, it fails on the state shown; with a view that writes, on
+  the write. Role `view` of the core suite: passes on simulated servers, and fails with `held`
+  forced false or with nothing kept; not run on real servers yet.
 
 ### 29.2 Studio without API access (A18)
 
