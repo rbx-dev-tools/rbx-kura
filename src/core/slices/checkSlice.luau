@@ -29,7 +29,10 @@ local measureBytes = require("../../libraries/measureBytes")
 
 local function checkSlice(entry: SliceTypes.Entry, value: unknown, whole: boolean?): (SliceTypes.CheckRefusal?, string?)
     if not entry.validate(value) then
-        return "Invalid", `the value of slice "{entry.key}" does not pass its validator`
+        local explain = entry.explain
+        local problem = if explain ~= nil then explain(value) else nil
+        local where = if problem ~= nil then ` ({problem})` else ""
+        return "Invalid", `the value of slice "{entry.key}" does not pass its validator{where}`
     end
     local encode = entry.encode
     local validateStored = whole == true or entry.validateEveryWrite

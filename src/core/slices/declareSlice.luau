@@ -1,13 +1,12 @@
 -- Declares a slice in the registry of an instance (requirement A2): `key` and `default` are
 -- enough, every other part has a default. Raises on a declaration that cannot work: a key used
 -- twice, a default its own validator refuses or a data store would not take.
+local LibraryFormat = require("../../libraries/LibraryFormat")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local checkSlice = require("./checkSlice")
 local inferValidator = require("./inferValidator")
-
-local WEAK_KEYS = table.freeze({ __mode = "k" })
 
 local function declareSlice(registry: SliceTypes.Registry, definition: SliceTypes.Definition): SliceTypes.Entry
     local key = definition.key
@@ -39,12 +38,15 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         end
     end
     local codec = definition.codec
+    local inferred, explain = inferValidator(definition.default)
+    local validate: (value: unknown) -> boolean = definition.validate or inferred
     local entry: SliceTypes.Entry = {
         key = key,
         site = definition.site,
         default = definition.default,
         studio = definition.studio,
-        validate = definition.validate or inferValidator(definition.default),
+        validate = validate,
+        explain = if definition.validate == nil then explain else nil,
         totals = definition.totals or {},
         uniques = definition.uniques,
         migrations = migrations,
@@ -61,7 +63,7 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         -- Weak keys: a table no value of the slice holds any more is forgotten (design 19.4).
         checked = {},
     }
-    setmetatable(entry.checked, WEAK_KEYS)
+    setmetatable(entry.checked, LibraryFormat.WEAK_KEYS)
     -- A default is checked whole, stored form included, whatever the option says (I6).
     local reason, detail = checkSlice(entry, entry.default, true)
     if reason == nil and entry.studio ~= nil then

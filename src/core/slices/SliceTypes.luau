@@ -35,6 +35,9 @@ export type Entry = {
     default: unknown,
     studio: unknown?,
     validate: (value: unknown) -> boolean,
+    -- Where a value the inferred validator refuses first differs from the default (A2); nil for a
+    -- validator the game gave, which says only yes or no.
+    explain: ((value: unknown) -> string?)?,
     totals: { [string]: (data: unknown) -> number },
     uniques: ((data: unknown) -> { [string]: boolean })?,
     migrations: { PlayerDataTypes.Migration },
