@@ -5,8 +5,9 @@
 --   lune run spec -- --watchdog <seconds>       how long a file may stay suspended (120 by default)
 --   lune run spec -- --root <folder>            the spec files under one folder instead
 --
--- A spec file returns one function that takes the spec table and declares its tests. Folders named
--- `fixtures` hold spec files of the runner's own spec and are skipped, unless named by `--root`.
+-- A spec file returns one function that takes the spec table and declares its tests. The folder
+-- `bench/spec/fixtures` holds spec files of the runner's own spec and is skipped, unless named by
+-- `--root`; other folders named `fixtures` are collected.
 --
 -- The run ends with the summary line, and the exit code says what it holds (`SpecFormat.EXIT`):
 -- 0 when every file finished and every test passed, 1 when a test failed, 3 when a file did not

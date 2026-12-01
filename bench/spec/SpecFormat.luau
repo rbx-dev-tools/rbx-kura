@@ -21,7 +21,9 @@ SpecFormat.EXIT = {
     unfinished = 3,
 }
 
--- The folders a run of the whole suite skips: their spec files are run by a spec of their own.
-SpecFormat.SKIPPED_FOLDER = "fixtures"
+-- The folder a run of the whole suite skips, by its path from the repository root: its spec files
+-- are run by a spec of their own. Only this path: a folder elsewhere that happens to share its
+-- name, `fixtures` or another, is collected like any other.
+SpecFormat.SKIPPED_PATH = "bench/spec/fixtures"
 
 return SpecFormat
