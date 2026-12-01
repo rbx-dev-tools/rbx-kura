@@ -2779,9 +2779,17 @@ experience.
 
 - *The experience.* Its budget cannot be read from a server, so the library counts its own
   writes over the last minute (`createBudget`) against what the players of this server bring,
-  20 a minute each, less the reserve. If every server keeps to that, their sum keeps to it for
-  the experience. The 300 a minute every experience has are never counted: all its servers and
-  every Open Cloud tool share them.
+  20 a minute each, less the reserve. If every full server keeps to that, their sum keeps to it
+  for the experience. The 300 a minute every experience has are never added to what the players
+  bring: all its servers and every Open Cloud tool share them. They are the least a server
+  measures itself against (`EXPERIENCE_BASE`): under fifteen players the allowance is the
+  reserve's share of 300, because the periodic saves of so few players are a third of what they
+  bring at most, and a handful of saves that cannot wait (a trade, a receipt, a visit) would
+  otherwise fill an allowance of ten or twenty writes and stretch every renewal with no pressure
+  on any budget. On the bench that stretch showed as more data lost by a crash and more
+  transfers in doubt on small servers (`serverCrash`, `dataStoreOutage5Min`), with nothing
+  gained. A small server holds its renewals back only for what it can see: a low server budget
+  or a throttle code.
 - *The server.* The budget port (`services.budget`, `GetRequestBudgetForRequestType` in
   `createRobloxServices`, which needs the `Enum` global) is read before a write that can wait.
   A committing `UpdateAsync` draws on the `UpdateAsync` and `SetIncrementAsync` budgets; each is

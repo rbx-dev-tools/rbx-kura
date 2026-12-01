@@ -4,7 +4,11 @@
 --
 -- Two limits, because Roblox has two. The budget of the experience cannot be read from a server:
 -- the library counts its own writes over the last minute against what the players of this server
--- bring, less the reserve. If every server keeps to that, their sum keeps to it for the experience.
+-- bring, less the reserve. If every full server keeps to that, their sum keeps to it for the
+-- experience. A server with few players measures itself against the base of the experience
+-- instead (`EXPERIENCE_BASE`): its periodic saves are a third of what its players bring at most,
+-- and the count of so few writes says nothing of the pressure on the experience. What holds its
+-- renewals back is then what can be seen: a low server budget, or a throttle code.
 -- The budgets of the server are read through the port (`GetRequestBudgetForRequestType`) before a
 -- write that can wait, and left with the reserve of a few seconds of their rate.
 --
@@ -39,7 +43,8 @@ local function createBudget(services: ServiceTypes.Services, reserve: number): B
         if port == nil then
             return math.huge
         end
-        return (1 - reserve) * BudgetFormat.WRITES_PER_PLAYER * port.players()
+        local brought = BudgetFormat.WRITES_PER_PLAYER * port.players()
+        return (1 - reserve) * math.max(brought, BudgetFormat.EXPERIENCE_BASE)
     end
 
     -- How long until enough writes left the window for one more to fit under `limit`.

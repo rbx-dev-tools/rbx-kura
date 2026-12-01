@@ -114,9 +114,9 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a reserve the renewals do not fit under stretches them, within the lease", function(expect)
-        -- One player brings 20 writes a minute: a reserve of 0.8 leaves the library 4, where a
-        -- renewal every period takes 6.
-        local server = createServer(0.8, 1)
+        -- Twenty players bring 400 writes a minute: a reserve of 0.99 leaves the library 4, where
+        -- the renewal of the one record it holds takes 6.
+        local server = createServer(0.99, 20)
         expect.truthy(server.playerData.loadAsync(FIRST_USER).ok)
         local frozen = 0
         for _ = 1, 600 do
@@ -134,8 +134,9 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a save that carries changes goes before a renewal that carries none", function(expect)
-        -- Two players, a reserve of 0.7: 12 writes a minute for both, where their renewals take 12.
-        local server = createServer(0.7, 2)
+        -- Twenty players, a reserve of 0.97: 12 writes a minute, where the renewals of the two
+        -- records held take 12.
+        local server = createServer(0.97, 20)
         local busy, idle = FIRST_USER, FIRST_USER + 1
         expect.truthy(server.playerData.loadAsync(busy).ok)
         expect.truthy(server.playerData.loadAsync(idle).ok)
@@ -152,6 +153,32 @@ return function(spec: SpecTypes.Spec)
             longest <= SessionFormat.RENEW_STRETCH_SECONDS + 0.5,
             `the idle record kept its lease: {longest} s`
         )
+    end)
+
+    spec.test("on a small server the saves that cannot wait never stretch a renewal", function(expect)
+        -- One player and the default reserve: half of the 20 writes the player brings would be 10
+        -- a minute, which the renewals and a few visits fill. Nothing is under pressure: the
+        -- allowance is measured against the base of the experience, and no renewal waits.
+        local server = createServer(nil, 1)
+        expect.truthy(server.playerData.loadAsync(FIRST_USER).ok)
+        for round = 1, 30 do
+            server.world.advance(10)
+            -- A visit: a load and a release, two writes that cannot wait.
+            local visitor = server.playerData.loadAsync(FIRST_USER + round)
+            expect.truthy(visitor.ok)
+            if visitor.ok then
+                server.playerData.releaseAsync(visitor.value)
+            end
+        end
+        local longest, count = gaps(server, FIRST_USER)
+        expect.truthy(count >= 30, `a write every period, got {count} in 300 s`)
+        expect.truthy(longest <= SessionFormat.RENEW_PERIOD_SECONDS, `no renewal is late, got {longest} s`)
+        expect.equal(server.world.counts["budget.deferred"], nil)
+
+        -- A server budget that is low is real pressure: the renewals wait for it.
+        server.available = 1
+        server.world.advance(30)
+        expect.truthy((server.world.counts["budget.deferred"] or 0) > 0)
     end)
 
     spec.test("a low server budget holds the renewals back, and is not polled in a loop", function(expect)
@@ -238,7 +265,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(server.playerData.saveAsync(FIRST_USER), "Saved", "a minute later the game may save again")
 
         -- No room for a save with changes: the allowance of a minute is used.
-        local tight = createServer(0.8, 1)
+        local tight = createServer(0.99, 20)
         expect.truthy(tight.playerData.loadAsync(FIRST_USER).ok)
         earn(tight, FIRST_USER)
         expect.equal(tight.playerData.saveAsync(FIRST_USER), "Saved")

@@ -4,7 +4,7 @@
 -- type solvers, so the page never shows code that does not work.
 --
 -- In a game this file is a ModuleScript on the server, and `services` comes from
--- `PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })`.
+-- `PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })`.
 local PlayerData = require("../../src")
 
 export type Coins = { balance: number }

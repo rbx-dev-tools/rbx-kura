@@ -34,7 +34,7 @@ Read it once from top to bottom; the sections after it explain each part.
 -- type solvers, so the page never shows code that does not work.
 --
 -- In a game this file is a ModuleScript on the server, and `services` comes from
--- `PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })`.
+-- `PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })`.
 local PlayerData = require("../../src")
 
 export type Coins = { balance: number }
@@ -206,7 +206,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local PlayerData = require(ServerStorage.PlayerData)
 local createExampleGame = require(ServerStorage.Game.exampleGame)
 
-local services = PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })
+local services = PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })
 local exampleGame = createExampleGame(services)
 
 exampleGame.start()
@@ -358,10 +358,11 @@ Every option has a safe default, and an unknown name raises when the instance, t
 | Renewal every | Requests per player per minute | Lost at worst by a crash | A dead server's record is taken after |
 |---|---|---|---|
 | **10 s** (today) | 6 | about 10 s | about 35 s |
+| 20 s (today, only while the request budget is short) | 3 | about 20 s | about 35 s |
 | 30 s | 2 | about 30 s | about 1 min 45 |
 | 60 s | 1 | about 1 min | about 3 min 30 |
 
-A player brings 20 writes a minute to the budget of the experience. A normal handover (a teleport, a server change) does not wait for any of this: the holder is asked for the record and gives it, in 1.2 to 1.6 seconds as measured between live servers.
+A player brings 20 writes a minute to the budget of the experience. The library keeps its own writes within a share of it and leaves the rest to the data stores your game uses itself (a leaderboard, a global counter): the option `budgetReserve` is your share, half by default. To read the budget of the server it needs the `Enum` global, given to `createRobloxServices` (`Enum = Enum`); without it nothing is held back. When its share is short on a busy server, or when a server budget is low or a throttle code came back, a save waits longer, up to 20 seconds after the last one and never longer: the session must stay alive. A server with few players is never slowed for its own count alone. Leaving, joining, teleporting and purchases are never held back. A normal handover (a teleport, a server change) does not wait for any of this: the holder is asked for the record and gives it, in 1.2 to 1.6 seconds as measured between live servers.
 
 ## 12. The reasons a call can return
 

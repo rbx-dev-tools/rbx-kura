@@ -7,7 +7,7 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | Export | What it is |
 |---|---|
 | `createPlayerData(services, config)` | Builds an instance: the registry of slices and operations, the sessions of this server, the plug-ins. A game makes one. |
-| `createRobloxServices(engine, options?)` | The services over the real engine. The game passes `{ game, task, Instance, warn }`; the library names no Roblox global, so the same code runs in Lune. |
+| `createRobloxServices(engine, options?)` | The services over the real engine. The game passes `{ game, task, Instance, Enum, warn }` (`Enum` is what lets the library read the request budget); the library names no Roblox global, so the same code runs in Lune. |
 | `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. It also loads the record again on `TeleportInitFailed`, and releases a record the library loaded again for a player who left meanwhile. |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
 | `perItem(items, count)` | The measure of a total summed over the items of a list, for `slice.total`: each frozen item keeps what it adds, so an operation counts only the items it made. |

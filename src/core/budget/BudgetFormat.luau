@@ -3,10 +3,15 @@
 -- are named as such.
 
 return table.freeze({
-    -- What a connected player adds to the write budget of the experience, per minute. The 300 a
-    -- minute every experience has whatever its players are never counted: all its servers and
-    -- every Open Cloud tool share them, and one server cannot know its part.
+    -- What a connected player adds to the write budget of the experience, per minute.
     WRITES_PER_PLAYER = 20,
+    -- What every experience has a minute whatever its players are. All its servers and every Open
+    -- Cloud tool share it, and one server cannot know its part: a server never adds it to what
+    -- its players bring. It is the least a server measures itself against (`createBudget`): under
+    -- fifteen players a handful of saves that cannot wait would otherwise fill the allowance and
+    -- stretch the renewals with no pressure on any budget, which the bench showed as more data
+    -- lost by a crash and more transfers in doubt on small servers.
+    EXPERIENCE_BASE = 300,
     -- The default rate of a server for each request type, per minute: 60 + 40 x its players.
     SERVER_BASE = 60,
     SERVER_PER_PLAYER = 40,

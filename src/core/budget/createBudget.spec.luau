@@ -22,7 +22,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("the allowance is what the players bring, less the reserve, over the last minute", function(expect)
         local world = createMemoryWorld()
         local services = world.server("job-a")
-        local players = 10
+        local players = 20
         services.budget = {
             available = function(_: ServiceTypes.RequestType): number
                 return 1000000
@@ -31,7 +31,7 @@ return function(spec: SpecTypes.Spec)
                 return players
             end,
         }
-        local budget = createBudget(services, 0.25)
+        local budget = createBudget(services, 0.625)
         expect.equal(budget.allowance(), 150)
         for _ = 1, 127 do
             expect.equal(budget.waitFor("renewal"), 0)
@@ -52,7 +52,48 @@ return function(spec: SpecTypes.Spec)
         expect.equal(budget.waitFor("renewal"), 0)
 
         -- Players who leave take their part of the allowance with them.
+        players = 40
+        expect.equal(budget.allowance(), 300)
+        players = 20
+        expect.equal(budget.allowance(), 150)
+    end)
+
+    spec.test("a server with few players measures itself against the base of the experience", function(expect)
+        local world = createMemoryWorld()
+        local services = world.server("job-a")
+        local players, left = 1, 1000000
+        services.budget = {
+            available = function(_: ServiceTypes.RequestType): number
+                return left
+            end,
+            players = function(): number
+                return players
+            end,
+        }
+        local budget = createBudget(services, 0.5)
+        expect.equal(budget.allowance(), 150, "half of the base, not half of the 20 one player brings")
+        -- The renewals of one player and a dozen saves that cannot wait, in one minute: with an
+        -- allowance of 10 the renewals would wait, and nothing is under pressure.
+        for _ = 1, 20 do
+            budget.spend()
+        end
+        expect.equal(budget.waitFor("renewal"), 0)
+        expect.equal(budget.waitFor("changed"), 0)
         players = 0
-        expect.truthy(budget.waitFor("changed") >= BudgetFormat.LEAST_WAIT_SECONDS)
+        expect.equal(budget.allowance(), 150, "a server with no player too: a task of a tool")
+        expect.equal(budget.waitFor("renewal"), 0)
+        players = 15
+        expect.equal(budget.allowance(), 150)
+        players = 16
+        expect.equal(budget.allowance(), 160, "past fifteen players, what they bring")
+
+        -- Real pressure still holds a renewal back: a server budget that is low, a throttle code.
+        players = 1
+        left = 1
+        expect.equal(budget.waitFor("renewal"), BudgetFormat.RECHECK_SECONDS)
+        left = 1000000
+        expect.equal(budget.waitFor("renewal"), 0)
+        budget.throttled("experience")
+        expect.truthy(budget.waitFor("renewal") >= BudgetFormat.EXPERIENCE_PAUSE_SECONDS)
     end)
 end
