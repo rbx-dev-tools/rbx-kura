@@ -1764,9 +1764,10 @@ parseName: (name: Name) -> (Context, string, Subject?)?
 
 ### 11.8 Leaderboards
 
-Not in version 1 of the core: custom leaderboards are shared data (P6). The hook exists:
-`createLeaderboards` listens to `saved` and writes a declared total to an ordered store. It is
-derived data that the next save repairs, so it is the one place where `SetAsync` is acceptable.
+No module (requirement A4, decided 2026-12-01): custom leaderboards are shared data (P6), and a
+game feeds its own from `applied`, which carries the totals of the slice after each operation. An
+ordered store entry is derived data that the next write repairs, so it is the one place where
+`SetAsync` is acceptable.
 
 ### 11.9 Tools: support, restore, erasure (X2, X4, X5)
 
