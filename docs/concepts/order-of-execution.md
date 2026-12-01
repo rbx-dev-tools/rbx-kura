@@ -1,8 +1,80 @@
 # Order of execution
 
-This page follows a player's data through the library, step by step: what runs, in which order, and where your game code is called. Each section has one diagram and a short explanation; the pages it links to give the details.
+This page shows how a player's data moves through the library. Start with the short version: it needs no knowledge of the API. The sections after it show each step in detail, for when you write code that hooks into it.
 
-The diagrams use four participants:
+## The short version
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 40}}}%%
+flowchart LR
+    A["A player joins"] --> B["The library loads<br/>their saved data"]
+    B --> C["The data lives in memory<br/>on this server"]
+    C <--> D["Your game reads and changes it:<br/>instant, no waiting"]
+    C --> E["Saved on its own,<br/>about every 10 seconds"]
+    C --> F["The player leaves:<br/>last save, data let go"]
+```
+
+1. When a player joins, the library reads their saved data once and keeps it in the server's memory.
+2. Your game reads and changes that copy in memory. Nothing waits for the network, so a change is instant.
+3. The library writes the copy back on its own: about every 10 seconds, when the player buys something, and one last time when they leave.
+
+### Only one server at a time
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 40}}}%%
+flowchart LR
+    A["Server A holds<br/>the player's data"] --> B["Server B wants it:<br/>it asks A to let go,<br/>and waits"]
+    B --> C["Server A saves<br/>and lets go"]
+    C --> D["Server B loads<br/>the data"]
+```
+
+A player's data belongs to one server at a time. Every save checks that this server still holds it, and a server that wants the data must wait until the holder lets go. This is what stops an item from being copied: two servers can never both change the same player's data.
+
+### Words used below
+
+| Word | Meaning |
+|---|---|
+| **record** | everything saved for one player, in one DataStore key |
+| **slice** | one part of a record that your game declares: coins, inventory, settings |
+| **session** | this server holding a player's record, from the load to the release |
+| **operation** | a named change your game declares, such as "buy an item", run by `apply` |
+| **release** | the last save, after which another server may load the record |
+
+## Modules and plug-ins
+
+The core of the library only knows how to hold, change and save a player's data safely. Everything else is an add-on that your game turns on only if it needs it. There are three levels, from the lightest to the deepest:
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 60}}}%%
+flowchart LR
+    L1["Level 1: your own rule<br/>(anti-cheat, logs)"] --> H["The two hooks:<br/>allow, before a change<br/>applied, after a change"]
+    L2["Level 2: a plug-in<br/>(rateLimit)"] --> H
+    L3["Level 3: a module<br/>(Receipts, Game passes,<br/>Transfers, Trades, Audit)"] --> P["The plug-in points:<br/>load, save, after a save,<br/>value moving, shutdown"]
+    H --> C["The core:<br/>holds and saves<br/>the player's data"]
+    P --> C
+```
+
+- **Level 1, the hooks.** `allow` is asked before every change and may refuse it; `applied` hears every change after it happened. Enough for a rate limit, an anti-cheat rule or analytics.
+- **Level 2, a plug-in.** The same hooks, packaged with a name and its own tests (`plugins/rateLimit`). It keeps nothing in the record.
+- **Level 3, a module.** When something must be saved in the same write as the change it guards (the purchase id beside the item it granted), the module owns a zone of the record and the core calls it at fixed points. A module your game never turns on costs nothing and leaves no field in the record.
+
+### When the core calls a module
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 30}}}%%
+flowchart TB
+    A["A player joins"] --> B["At load: the module finishes what a previous server left<br/>(delivers a gift, ends a trade)"]
+    B --> C["While the player plays, a module may stop<br/>value from moving (a trade is being decided)"]
+    C --> D["At each save: the module's zone is written<br/>in the same write as the data"]
+    D --> E["After the save: the module answers the purchase<br/>to Roblox, or confirms a delivery"]
+    E --> F["The server shuts down: the module finishes<br/>or hands over its work"]
+```
+
+For example, a purchase: Roblox asks the receipts module to grant a product, the module changes the player's data, and the purchase id is saved in the same write as the item. Only after that save succeeds does the module tell Roblox the purchase is done, so a purchase is never granted twice and never lost. [Modules as plug-ins](modules.md) lists every point, and [Writing a small module](writing-a-module.md) shows the three levels in code.
+
+## In detail
+
+The diagrams below use four participants:
 
 | Participant | What it stands for |
 |---|---|
@@ -16,29 +88,29 @@ Two facts hold everywhere on this page:
 - **The data lives in memory.** `read`, `update`, `apply` and `applyAll` never touch the DataStore and never yield. A save writes what memory holds.
 - **Every write of a record is one `UpdateAsync`** whose transform checks that this server still owns the record ([Sessions and the lease](sessions.md)).
 
-## 1. A player joins
+### 1. A player joins
 
 With `bindPlayers`, the library loads each player who arrives. A game with its own policy calls `loadAsync(userId)` itself; the steps are the same.
 
 ```mermaid
+%%{init: {"sequence": {"wrap": true, "messageAlign": "left", "width": 180, "actorMargin": 110, "noteMargin": 14, "messageMargin": 40}}}%%
 sequenceDiagram
     autonumber
     participant R as Roblox
     participant G as Game code
     participant L as Library
     participant D as DataStore
-    R->>L: a player arrives (bindPlayers calls loadAsync)
+    R->>L: player arrives (loadAsync)
     L->>D: fresh read of the key
-    D-->>L: the record, or nothing for a new player
-    L->>D: UpdateAsync (write 1): take the record, or ask its holder for it
-    Note over L,D: inside the transform: refuse a record that is erased or newer,<br/>run the record migrations, then for each slice:<br/>decode, slice migrations, fill from the default, validate
-    D-->>L: the record is now owned by this session
-    L->>L: freeze every value, arm the periodic save
-    Note over L: modules finish what a previous server left (resolveOnLoad)
+    D-->>L: record, or nothing (new player)
+    L->>D: UpdateAsync (write 1): take the record
+    Note over L,D: in the transform: record migrations, then for each slice: decode, migrate, fill from the default, validate
+    D-->>L: record owned by this session
+    Note over L: freeze the values, arm the periodic save, modules resolve the load
     L->>G: signals.loaded(id)
-    L->>G: signals.canMoveValueChanged(id, true)
-    L->>G: each observe binder runs, and may return a cleanup
-    G->>L: read, update, apply: the player plays
+    L->>G: canMoveValueChanged(id, true)
+    L->>G: observe binders run
+    G->>L: read, update, apply
 ```
 
 **What happens.** The library reads the key without the cache, then sends write 1. Write 1 only changes the header of the record (the owner and the epoch); the migrated, filled and validated data stays in memory and reaches the key with the first save, so a load can never put a default over existing data. When another server holds the record, write 1 writes a release request instead, and the library polls the key until the record is free, or until the holder stayed still long enough to be taken over ([Changing server](sessions.md#changing-server)). A load gives up after 90 seconds.
@@ -55,27 +127,28 @@ A player who rejoins the same server while the old session is still releasing is
 | In a migration, `validate`, a codec | compute from the value it is given | yield, read a clock, a random number or another slice (a record migration reads several slices) |
 | In `loaded`, an `observe` binder | read, update, apply, start a system and return its cleanup | yield: the binder is stopped where it yields and reported |
 
-## 2. A write
+### 2. A write
 
 A write is an operation (`apply`, `applyAll`) or a plain `update` on a slice handle. Here, an operation:
 
 ```mermaid
+%%{init: {"sequence": {"wrap": true, "messageAlign": "left", "width": 180, "actorMargin": 110, "noteMargin": 14, "messageMargin": 40}}}%%
 sequenceDiagram
     autonumber
     participant G as Game code
     participant L as Library
     participant D as DataStore
-    G->>L: apply(userId, operation, args) or applyAll(steps)
-    L->>G: allow hooks, for each step (a reason refuses the call)
-    L->>G: run(data, args), twice in Studio and tests (doubleRun)
-    G-->>L: new value and result, or nil to refuse
-    Note over L: freeze the new value, measure the totals and uniques,<br/>check the slice: validate, codec, maxBytes, then the record size
-    Note over L: once every step ran: a slice a module reserves (Busy),<br/>and if value leaves, the canMoveValue rule (NotConfirmed, Closing, Closed)
-    L->>L: keep every new value in memory, mark the slices changed
-    L->>G: slice.changed(id, new, old, operation), for each slice
-    L->>G: signals.applied(event), for each step
-    L-->>G: the result: ok and value, or reason and detail
-    Note over D: not touched: the next save writes the change
+    G->>L: apply(...) or applyAll(steps)
+    L->>G: allow hooks, for each step
+    L->>G: run(data, args)
+    G-->>L: new value and result, or nil
+    Note over G,L: run twice in Studio and tests (doubleRun)
+    Note over L,D: checks: freeze, totals and uniques, validate, codec, maxBytes, record size, reserved slice (Busy), canMoveValue rule
+    Note over L: keep the new values in memory, mark the slices changed
+    L->>G: slice.changed(id, new, old, op)
+    L->>G: signals.applied(event)
+    L-->>G: ok and value, or reason
+    Note over D: not touched: the next save writes it
 ```
 
 **What happens.** Each step runs on what the steps before it made, on a working copy: nothing is kept until every step was accepted. In Studio and in tests `run` is called twice on the same input and the two answers must be equal (`doubleRun`); a difference raises, naming the first path that differs. The amounts that move are measured by the library from the totals and uniques declared on the slice, never declared by the operation.
@@ -90,29 +163,30 @@ A plain `update` follows the same road with three differences: the reservation o
 | In an allow hook | return a reason (`"Limited"`...) or `nil` | yield: a hook that raises or yields is reported and refuses nothing |
 | In `changed`, `applied` | send the new value to the client, call `update` or `apply` again | yield: the listener is stopped and reported, the change already happened |
 
-## 3. A save
+### 3. A save
 
 A save is the only moment the DataStore is written while a player plays.
 
 ```mermaid
+%%{init: {"sequence": {"wrap": true, "messageAlign": "left", "width": 180, "actorMargin": 110, "noteMargin": 14, "messageMargin": 40}}}%%
 sequenceDiagram
     autonumber
     participant G as Game code
     participant L as Library
     participant D as DataStore
-    Note over L: a trigger: the periodic timer (about every 10 s), saveAsync,<br/>a module (a purchase), a teleport or a release
-    L->>L: request budget: a periodic save that can wait is put back, at most 20 s after the last one
-    L->>G: beforeSave collectors, for each slice that has some
-    G-->>L: a new value for the slice, or nil
-    L->>L: snapshot: revision + 1, encode the slices (codecs)
+    Note over G,D: what starts a save: the periodic timer (about 10 s), saveAsync, a purchase, a teleport, a release
+    Note over L: budget: a save that can wait is delayed, 20 s at most
+    L->>G: beforeSave collectors
+    G-->>L: new slice value, or nil
+    Note over L: snapshot: revision + 1, encode the slices
     L->>D: UpdateAsync (write 2)
-    Note over D: transform: still this owner and epoch? this revision not written yet?<br/>replace the slices, merge the module zones, keep every other zone,<br/>refuse a record of 4 MiB or more
-    D-->>L: written, cancelled, an error, or no answer
-    L->>L: outcome: Saved, NotOwned, Failed or Unknown. Saved restarts the lease
-    L->>G: signals.saved(id, outcome, revision)
-    Note over L: modules hear the outcome (afterSave): a purchase is answered here
-    L->>G: signals.canMoveValueChanged(id, can), if the answer changed
-    L->>L: arm the next save: a period later, or a retry after 1, 2, 4, 8 s
+    Note over D: transform: still the owner? replace the slices, merge module zones, refuse 4 MiB or more
+    D-->>L: written, cancelled or error
+    Note over L: outcome: Saved, NotOwned, Failed or Unknown
+    L->>G: signals.saved(id, outcome, rev)
+    Note over L: modules hear afterSave (a purchase is answered here)
+    L->>G: canMoveValueChanged, if changed
+    Note over L: next save: one period later, or a retry after 1, 2, 4, 8 s
 ```
 
 **What triggers it.** A change does **not** trigger a save: it marks its slice changed, and the next save carries it. Saves come from:
@@ -133,26 +207,26 @@ A session sends one write at a time: a save asked while another is on its way is
 | In a `beforeSave` collector | return a new value for its slice, or `nil` | yield: the slice keeps its value, the save goes on, and it is reported |
 | In `saved` | log, count, update the interface | yield, so no `saveAsync` there (it yields) |
 
-## 4. The player leaves
+### 4. The player leaves
 
 ```mermaid
+%%{init: {"sequence": {"wrap": true, "messageAlign": "left", "width": 180, "actorMargin": 110, "noteMargin": 14, "messageMargin": 40}}}%%
 sequenceDiagram
     autonumber
     participant R as Roblox
     participant G as Game code
     participant L as Library
     participant D as DataStore
-    R->>L: the player leaves (bindPlayers calls releaseAsync)
-    L->>L: the session is Releasing: value stops moving, updates are refused
-    L->>G: signals.canMoveValueChanged(id, false), if value could move
-    Note over L: wait up to 5 s for a slice a module reserves (a trade being decided)
-    L->>G: beforeSave collectors, for the last time
-    L->>D: UpdateAsync (write 2): save and clear the owner, in one write
+    R->>L: player leaves (releaseAsync)
+    Note over L: session Releasing: value stops moving, updates are refused
+    L->>G: canMoveValueChanged(id, false)
+    Note over L: wait up to 5 s for a reserved slice (a trade being decided)
+    L->>G: beforeSave collectors, last time
+    L->>D: UpdateAsync: save and release
     D-->>L: Saved
-    L->>G: signals.saved(id, "Saved", revision)
-    Note over L: the session leaves the tables: read answers nil
-    Note over L: modules hear the outcome (afterSave)
-    L->>G: the cleanups the observe binders returned
+    L->>G: signals.saved(id, "Saved", rev)
+    Note over L: session removed: read answers nil, modules hear afterSave
+    L->>G: observe cleanups
     L->>G: signals.released(id, "Saved")
 ```
 
@@ -165,36 +239,38 @@ A release that fails is tried again with back-off for 25 seconds. If it still di
 | In a cleanup of `observe` | stop what the binder started, read the last state you kept | expect to change the record: the session is over |
 | In `released` | log, free what you kept for that player | `update` or `apply` for that player: `NotLoaded` |
 
-## 5. The server shuts down
+### 5. The server shuts down
 
-### Shutdown (`BindToClose`)
+#### Shutdown (`BindToClose`)
 
 The library registers its own `BindToClose` when the instance is created: there is nothing to write.
 
 ```mermaid
+%%{init: {"sequence": {"wrap": true, "messageAlign": "left", "width": 180, "actorMargin": 110, "noteMargin": 14, "messageMargin": 40}}}%%
 sequenceDiagram
     autonumber
     participant R as Roblox
     participant G as Game code
     participant L as Library
     participant D as DataStore
-    R->>L: BindToClose calls the library
-    L->>L: the server is closing: new loads answer Closing, value stops moving
-    L->>L: modules hand over what they hold (beforeClose), at most 5 s
-    loop every session, all at the same time
-        L->>G: beforeSave collectors, for the last time
-        L->>D: UpdateAsync (write 2): save and release
+    R->>L: BindToClose
+    Note over L: closing: new loads answer Closing, value stops moving
+    Note over L: modules hand over (beforeClose), 5 s at most
+    loop every session, in parallel
+        L->>G: beforeSave collectors, last time
+        L->>D: UpdateAsync: save and release
         D-->>L: Saved
-        L->>G: observe cleanups, then signals.released(id, "Saved")
+        L->>G: observe cleanups, released
     end
-    L-->>R: returns once every session ended, within 25 s
+    L-->>R: returns when all ended (25 s max)
 ```
 
 **What happens.** The closing mark is final: from here every load answers `Closing`, and every move of value is refused with `Closing`. The modules are told first (an audit flushes its last batch). Then every session is released as in section 4, all at once, including loads still running and releases already on their way. Every call and every wait is cut to what is left of 25 seconds, so the callback returns before Roblox stops waiting.
 
-### An announced restart (`ServerRestartScheduled`)
+#### An announced restart (`ServerRestartScheduled`)
 
 ```mermaid
+%%{init: {"sequence": {"wrap": true, "messageAlign": "left", "width": 180, "actorMargin": 110, "noteMargin": 14, "messageMargin": 40}}}%%
 sequenceDiagram
     autonumber
     participant R as Roblox
@@ -202,12 +278,12 @@ sequenceDiagram
     participant L as Library
     participant D as DataStore
     R->>L: ServerRestartScheduled(restartAt)
-    L->>D: save every held record now
+    L->>D: save every held record
     Note over L: nothing is closed or released, periodic saves go on
-    G->>L: the players keep playing: read, update, apply
-    L->>D: 10 s before restartAt: save every held record again
-    R->>L: the real shutdown, whenever it comes
-    L->>D: BindToClose, as above: save and release every record
+    G->>L: players keep playing
+    L->>D: at restartAt - 10 s: save all again
+    R->>L: the real shutdown
+    L->>D: BindToClose: save and release all
 ```
 
 **What happens.** A restart can come well after the time it announced, so the library keeps every session open and only makes sure little is lost: one save at the announcement, one shortly before. If your game wants the players elsewhere first, move them when the event fires, with `teleportAsync`.
@@ -217,9 +293,10 @@ sequenceDiagram
 | During a shutdown | let the library release everything | start a move of value or a load: both answer `Closing` |
 | During an announced restart | teleport players away, keep playing | expect the sessions to have been released: they are still held |
 
-## 6. A teleport to another place
+### 6. A teleport to another place
 
 ```mermaid
+%%{init: {"sequence": {"wrap": true, "messageAlign": "left", "width": 180, "actorMargin": 110, "noteMargin": 14, "messageMargin": 40}}}%%
 sequenceDiagram
     autonumber
     participant G as Game code
@@ -227,17 +304,17 @@ sequenceDiagram
     participant D as DataStore
     participant P as Other place
     G->>L: teleportAsync(userId, send, cancelled)
-    L->>L: the session is Teleporting: read-only, value stops moving, no periodic save
-    Note over L: wait up to 5 s for a slice a module reserves, or answer Busy
-    L->>G: beforeSave collectors, for the last time
-    L->>D: UpdateAsync (write 2): save and release, tried once
+    Note over L: session Teleporting: read-only, value stops moving, no periodic save
+    Note over L: wait up to 5 s for a reserved slice, or answer Busy
+    L->>G: beforeSave collectors, last time
+    L->>D: UpdateAsync: save and release, once
     alt Saved
         D-->>L: Saved
-        L->>G: observe cleanups, then signals.released(id, "Saved")
-        L->>G: send(): your TeleportService call, and only now
-        P->>D: the destination loads the record (section 1): it is free, no wait
+        L->>G: observe cleanups, released
+        L->>G: send(): your TeleportService call
+        P->>D: destination loads: the record is free
     else Failed or Unknown
-        L-->>G: SaveFailed or SaveUnknown: the player stays, with a session here
+        L-->>G: SaveFailed or SaveUnknown (player stays)
     end
 ```
 
