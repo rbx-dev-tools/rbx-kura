@@ -18,6 +18,7 @@ local askAllow = require("./askAllow")
 local callGame = require("../../libraries/callGame")
 local changeRefusal = require("../session/changeRefusal")
 local commitSlice = require("./commitSlice")
+local failureVerb = require("../../libraries/failureVerb")
 local logReplay = require("./logReplay")
 local originOf = require("./originOf")
 local reportImpure = require("./reportImpure")
@@ -62,14 +63,11 @@ local function update(
     local old = session.data[key]
     local settings: OperationTypes.WriteSettings =
         { writes = entry.writes, doubleRun = entry.doubleRun, clock = context.services.clocks.clock }
-    local caught = callGame(context.detectYields, runEdit, entry, old, edit, settings)
-    if not caught.ok then
-        local failure = caught.failure
-        local how = if failure.kind == "Yielded" then "yielded" else "raised"
-        context.raise(`an update of slice "{key}" {how}: {failure.traceback}`)
+    local failure, edited = callGame(context.detectYields, runEdit, entry, old, edit, settings)
+    if failure ~= nil then
+        context.raise(`an update of slice "{key}" {failureVerb(failure.kind)}: {failure.traceback}`)
         return refuse(failure.kind, failure)
     end
-    local edited = caught.value
     local written = edited.written
     local difference = written.difference
     if difference ~= nil then
@@ -92,6 +90,12 @@ local function update(
             error(`an update of slice "{key}" lowers {lowered}: value leaves through an operation`, 0)
         end
         context.services.report.count("update.loweredTotal", 1)
+        if not context.loweredWarned[key] then
+            context.loweredWarned[key] = true
+            context.services.report.warn(
+                `an update of slice "{key}" lowered {lowered}: applied in production, but value must leave through an operation (A3)`
+            )
+        end
     end
     commitSlice(context, session, key, new, old, nil)
     logReplay(context, session, { kind = "edit", slice = key, edit = edit, writes = entry.writes, after = new })

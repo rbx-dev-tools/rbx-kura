@@ -7,11 +7,11 @@
 local safeCall = require("../../libraries/safeCall")
 
 local function withPath<A, R>(path: string, run: (argument: A) -> R, argument: A): R
-    local caught = safeCall(run, argument)
-    if not caught.ok then
-        error(`{path}: {caught.failure.message}`, 0)
+    local failure, value = safeCall(run, argument)
+    if failure ~= nil then
+        error(`{path}: {failure.message}`, 0)
     end
-    return caught.value
+    return value
 end
 
 return withPath

@@ -2,13 +2,14 @@
 -- enough, every other part has a default. Raises on a declaration that cannot work: a key used
 -- twice, a default its own validator refuses or a data store would not take. Its totals and its
 -- uniques are declared afterwards, on its handle (`declareTotal`, `declareUniques`).
+local LibraryFormat = require("../../libraries/LibraryFormat")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
+local callGame = require("../../libraries/callGame")
 local checkSlice = require("./checkSlice")
+local failureVerb = require("../../libraries/failureVerb")
 local inferValidator = require("./inferValidator")
-
-local WEAK_KEYS = table.freeze({ __mode = "k" })
 
 local function declareSlice(registry: SliceTypes.Registry, definition: SliceTypes.Definition): SliceTypes.Entry
     local key = definition.key
@@ -40,12 +41,15 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         end
     end
     local codec = definition.codec
+    local inferred, explain = inferValidator(definition.default)
+    local validate: (value: unknown) -> boolean = definition.validate or inferred
     local entry: SliceTypes.Entry = {
         key = key,
         site = definition.site,
         default = definition.default,
         studio = definition.studio,
-        validate = definition.validate or inferValidator(definition.default),
+        validate = validate,
+        explain = if definition.validate == nil then explain else nil,
         totals = {},
         migrations = migrations,
         encode = if codec then codec.encode else nil,
@@ -61,14 +65,24 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         -- Weak keys: a table no value of the slice holds any more is forgotten (design 19.4).
         checked = {},
     }
-    setmetatable(entry.checked, WEAK_KEYS)
-    -- A default is checked whole, stored form included, whatever the option says (I6).
-    local reason, detail = checkSlice(entry, entry.default, true)
-    if reason == nil and entry.studio ~= nil then
-        reason, detail = checkSlice(entry, entry.studio, true)
-    end
-    if reason ~= nil then
-        error(`a default of slice "{key}" is refused ({reason}): {detail or ""}`, 0)
+    setmetatable(entry.checked, LibraryFormat.WEAK_KEYS)
+    -- A default is checked whole, stored form included, whatever the option says (I6). The check
+    -- runs the game's validator and codec: through the yield check, as everywhere else (A12).
+    for _, value in { entry.default, entry.studio } do
+        -- Kept through annotated upvalues: the old solver widens a literal union a generic returns.
+        local reason: SliceTypes.CheckRefusal? = nil
+        local detail: string? = nil
+        local failure = callGame(true, function()
+            reason, detail = checkSlice(entry, value, true)
+        end)
+        if failure ~= nil then
+            error(
+                `a default of slice "{key}" could not be checked: its code {failureVerb(failure.kind)}: {failure.traceback}`,
+                0
+            )
+        elseif reason ~= nil then
+            error(`a default of slice "{key}" is refused ({reason}): {detail or ""}`, 0)
+        end
     end
     registry.slices[key] = entry
     table.insert(registry.order, key)

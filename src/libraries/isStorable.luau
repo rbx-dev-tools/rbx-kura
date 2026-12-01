@@ -4,8 +4,8 @@
 -- and a table that contains itself. A buffer is accepted (a data store keeps its bytes, see
 -- measureBytes), unless `options.refuseBuffers` is set. Returns false with the reason.
 --
--- `options.known` holds frozen tables already checked whole (design 19.4, `checkSlice`): a frozen
--- table cannot have changed since, so the walk skips it. `options.maxDepth` refuses a value nested
+-- `options.known` holds tables frozen whole (`deepFrozen`) and already checked (design 19.4,
+-- `checkSlice`): none can have changed since, so the walk skips it. `options.maxDepth` refuses a value nested
 -- deeper than that many tables. With `options.located` the reason starts with the path of what is
 -- wrong, from the root of the value (`items[3].name: a string that is not valid UTF-8`); the path
 -- is built only on the way back from a refusal, so a value that passes pays nothing for it.

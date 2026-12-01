@@ -33,7 +33,8 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("the inferred validator follows the template, field by field", function(expect)
-        local validate = inferValidator({ balance = 0, name = "", tags = { "a" }, bag = {}, nested = { on = true } })
+        local validate, explain =
+            inferValidator({ balance = 0, name = "", tags = { "a" }, bag = {}, nested = { on = true } })
         local good = { balance = 5, name = "x", tags = { "b", "c" }, bag = { anything = 1 }, nested = { on = false } }
         expect.equal(validate(good), true)
         expect.equal(
@@ -44,6 +45,17 @@ return function(spec: SpecTypes.Spec)
         expect.equal(validate({ balance = 5, name = "x", tags = { 1 }, bag = {}, nested = { on = true } }), false)
         expect.equal(validate({ balance = 5, name = "x", tags = {}, bag = {} }), false, "a missing field")
         expect.equal(validate(12), false)
+        expect.equal(explain(12), "a table expected, got a number")
+        local mixed: { unknown } = { "b", 1 }
+        expect.equal(
+            explain({ balance = 5, name = "x", tags = mixed, bag = {}, nested = { on = true } }),
+            "tags[2]: a string expected, got a number"
+        )
+        expect.equal(
+            explain({ balance = 5, name = "x", tags = {}, bag = {}, nested = {} }),
+            "nested.on: a boolean expected, got nothing"
+        )
+        expect.equal(explain(good), nil)
     end)
 
     spec.test("missing fields are filled from the default, the others are kept", function(expect)

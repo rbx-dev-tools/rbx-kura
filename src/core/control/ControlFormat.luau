@@ -141,6 +141,12 @@ local FORCED_VALUE = true
 -- 6.4 ms on an inventory of 2,000 items).
 local COPY_WARN_SECONDS = 0.001
 
+-- Above this many writes kept in one record within `FAST_WRITES_SECONDS`, Studio warns once per
+-- record (requirement A5): a value that changes every frame belongs outside the record, or in one
+-- `applyAll`, not in a write per change. A write of several slices counts once per slice.
+local FAST_WRITES = 10
+local FAST_WRITES_SECONDS = 1
+
 -- The most entries the replay log of a session keeps between two confirmed saves (design 20.2).
 -- Past it the replay of that save is skipped, with a warning.
 local REPLAY_MAX_ENTRIES = 512
@@ -152,5 +158,7 @@ return table.freeze({
     SCOPES_LATER = SCOPES_LATER,
     FORCED_VALUE = FORCED_VALUE,
     COPY_WARN_SECONDS = COPY_WARN_SECONDS,
+    FAST_WRITES = FAST_WRITES,
+    FAST_WRITES_SECONDS = FAST_WRITES_SECONDS,
     REPLAY_MAX_ENTRIES = REPLAY_MAX_ENTRIES,
 })

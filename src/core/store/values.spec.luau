@@ -224,4 +224,75 @@ return function(spec: SpecTypes.Spec)
         expect.equal(heard, 0)
         expect.equal(rawequal(playerData.read(USER, slice), before), true)
     end)
+
+    spec.test("an update refused by the inferred validator names the part that differs", function(expect)
+        local playerData = start("live")
+        local slice = playerData.slice({ key = "bag", default = bag() })
+        playerData.loadAsync(USER)
+        local result = slice.update(USER, function(data: Bag): Bag?
+            local items = table.clone(data.items)
+            items[2] = ({ id = "b", count = "two" } :: unknown) :: Item -- a wrong item, on purpose
+            return { items = items }
+        end)
+        expect.equal(if result.ok then nil else result.reason, "Invalid")
+        local detail = if result.ok then "" else tostring(result.detail)
+        expect.truthy(string.find(detail, "items[2].count: a number expected, got a string", 1, true) ~= nil, detail)
+    end)
+
+    spec.test("in copy mode an edit that makes a cycle is refused, not walked for ever", function(expect)
+        local playerData = start("live")
+        local slice = playerData.slice({ key = "bag", default = bag() })
+        playerData.loadAsync(USER)
+        local result = slice.update(USER, function(data: Bag): Bag?
+            local looped = (data :: unknown) :: { [string]: unknown } -- a Bag with a field more, on purpose
+            looped.self = data
+            return data
+        end)
+        expect.equal(if result.ok then nil else result.reason, "Invalid")
+        expect.equal(playerData.read(USER, slice), bag())
+    end)
+
+    spec.test("in clone mode a live slice with its freeze off still gets a frozen value", function(expect)
+        local playerData = start("live")
+        local slice = playerData.slice({ key = "bag", default = bag(), freezeValues = false, writes = "clone" })
+        playerData.loadAsync(USER)
+        local result = slice.update(USER, function(data: Bag): Bag?
+            -- A forgotten clone: changed in place, and the same table returned.
+            data.items[1].count = 99
+            return data
+        end)
+        expect.equal(if result.ok then nil else result.reason, "Raised", "the change in place raises")
+        local held = playerData.read(USER, slice)
+        expect.equal(held and held.items[1].count, 1, "nothing changed unseen")
+    end)
+
+    spec.test("in Studio a record kept over a few writes a second warns once; spread out, never", function(expect)
+        for _, case in
+            {
+                { environment = "studio", gap = 0, warned = 1 },
+                { environment = "studio", gap = 0.2, warned = 0 },
+                { environment = "live", gap = 0, warned = 0 },
+            }
+        do
+            local environment: ControlTypes.Environment = if case.environment == "live" then "live" else "studio"
+            local playerData, world, time = start(environment)
+            local slice = playerData.slice({ key = "bag", default = bag() })
+            playerData.loadAsync(USER)
+            for count = 1, 30 do
+                time.now += case.gap
+                slice.update(USER, function(data: Bag): Bag?
+                    local items = table.clone(data.items)
+                    items[1] = { id = "a", count = count + 1 }
+                    return { items = items }
+                end)
+            end
+            local warned = 0
+            for _, warning in world.warnings do
+                if string.find(warning, "writes within", 1, true) ~= nil then
+                    warned += 1
+                end
+            end
+            expect.equal(warned, case.warned, `{case.environment}, {case.gap} s apart`)
+        end
+    end)
 end

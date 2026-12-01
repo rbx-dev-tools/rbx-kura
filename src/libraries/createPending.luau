@@ -5,12 +5,14 @@
 local LibraryTypes = require("./LibraryTypes")
 local PlayerDataTypes = require("../PlayerDataTypes")
 local createGate = require("./createGate")
-local safeRun = require("./safeRun")
+local createSignal = require("./createSignal")
 
 type Result = PlayerDataTypes.Result<nil>
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
 local createFlag: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<boolean> = createGate
+local createSettledSignal: (raise: (message: string) -> (), yielded: ((message: string) -> ())?) -> LibraryTypes.Signal<Result> =
+    createSignal
 
 local function createPending(
     id: string,
@@ -20,16 +22,8 @@ local function createPending(
     local arrived = createFlag(resume)
     local status: PlayerDataTypes.PendingStatus = "pending"
     local held: Result? = nil
-    local listeners: { (result: Result) -> () } = {}
-
-    local function call(listener: (result: Result) -> (), result: Result)
-        local failure = safeRun(function()
-            listener(result)
-        end)
-        if failure ~= nil then
-            raise(failure.traceback)
-        end
-    end
+    -- Each listener is called once, by the settle or at once when it came after.
+    local settledSignal = createSettledSignal(raise, nil)
 
     local function settle(settledAs: PlayerDataTypes.PendingStatus, result: Result)
         if status ~= "pending" or settledAs == "pending" then
@@ -37,27 +31,17 @@ local function createPending(
         end
         status = settledAs
         held = result
-        local waiting = listeners
-        listeners = {}
         arrived.open(true)
-        for _, listener in waiting do
-            call(listener, result)
-        end
+        settledSignal.fire(result)
     end
 
     local function settled(listener: (result: Result) -> ()): LibraryTypes.Cleanup
         local result = held
+        local connected = settledSignal.once(listener)
         if result ~= nil then
-            call(listener, result)
-            return function() end
+            settledSignal.fire(result)
         end
-        table.insert(listeners, listener)
-        return function()
-            local index = table.find(listeners, listener)
-            if index ~= nil then
-                table.remove(listeners, index)
-            end
-        end
+        return connected
     end
 
     local function await(): Result

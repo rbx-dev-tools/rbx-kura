@@ -18,19 +18,17 @@ end
 
 return function(spec: SpecTypes.Spec)
     spec.test("a function that returns gives its value", function(expect)
-        local caught = safeCall(outerCaller, 3)
-        expect.equal(caught.ok, true)
-        if caught.ok then
-            expect.equal(caught.value, 8)
-        end
+        local failure, value = safeCall(outerCaller, 3)
+        expect.equal(failure, nil)
+        expect.equal(value, 8)
     end)
 
     spec.test("an error raised three calls deep keeps the stack of the function that raised", function(expect)
-        local caught = safeCall(outerCaller, -1)
-        expect.equal(caught.ok, false)
-        if not caught.ok then
-            expect.equal(caught.failure.message, "a negative amount")
-            local traceback = caught.failure.traceback
+        local failure = safeCall(outerCaller, -1)
+        expect.truthy(failure ~= nil)
+        if failure ~= nil then
+            expect.equal(failure.message, "a negative amount")
+            local traceback = failure.traceback
             expect.truthy(string.find(traceback, "a negative amount", 1, true) == 1, traceback)
             expect.truthy(string.find(traceback, "deepestRaiser", 1, true) ~= nil, traceback)
             expect.truthy(string.find(traceback, "middleCaller", 1, true) ~= nil, traceback)
@@ -39,12 +37,27 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("an error that is not a string is turned into its text", function(expect)
-        local caught = safeCall(function(): number
+        local failure = safeCall(function(): number
             error({ code = 7 })
         end)
-        expect.equal(caught.ok, false)
-        if not caught.ok then
-            expect.truthy(string.find(caught.failure.message, "table", 1, true) ~= nil, caught.failure.message)
+        expect.truthy(failure ~= nil)
+        if failure ~= nil then
+            expect.truthy(string.find(failure.message, "table", 1, true) ~= nil, failure.message)
         end
+    end)
+
+    spec.test("every value a function returns comes back, and none after a raise", function(expect)
+        local failure, a, b, c = safeCall(function(): (number, string, boolean)
+            return 1, "two", true
+        end)
+        expect.equal(failure, nil)
+        expect.equal(a, 1)
+        expect.equal(b, "two")
+        expect.equal(c, true)
+        local raised = table.pack(safeCall(function(): (number, string)
+            error("no", 0)
+        end))
+        expect.truthy(raised[1] ~= nil, "the failure")
+        expect.equal(raised[2], nil, "no value after it")
     end)
 end

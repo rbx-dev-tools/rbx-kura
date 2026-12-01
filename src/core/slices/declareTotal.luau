@@ -2,10 +2,13 @@
 -- lowers it moves value. It is declared on the handle of the slice, where Luau types `measure`
 -- with no annotation (A16), and before the first load, so no session ever ran without it. Raises
 -- on a name taken twice, on a late declaration, on a measure that gives no number for the
--- default, and when a record migration declared earlier writes the slice with no totals of its
--- own (S6): it could then move value between slices uncounted.
+-- default (or yields or raises on it: it runs through the yield check, A12), and when a record
+-- migration declared earlier writes the slice with no totals of its own (S6): it could then move
+-- value between slices uncounted.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceTypes = require("./SliceTypes")
+local callGame = require("../../libraries/callGame")
+local failureVerb = require("../../libraries/failureVerb")
 
 local function declareTotal(
     entry: SliceTypes.Entry,
@@ -30,7 +33,14 @@ local function declareTotal(
             )
         end
     end
-    local measured: unknown = measure(entry.default)
+    -- The game's function, through the yield check as everywhere else (A12).
+    local failure, measured = callGame(true, measure, entry.default)
+    if failure ~= nil then
+        error(
+            `the total "{name}" of slice "{entry.key}" could not be checked: its code {failureVerb(failure.kind)}: {failure.traceback}`,
+            0
+        )
+    end
     if type(measured) ~= "number" or measured ~= measured then
         error(`the total "{name}" of slice "{entry.key}" measures no number on the default`, 0)
     end

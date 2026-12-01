@@ -15,12 +15,13 @@
 -- value never measures more in Roblox than estimated here, as far as the run of docs/values.md
 -- measured JSONEncode.
 --
--- `known`, when given, keeps the size of each frozen table measured (design 19.4, `checkSlice`):
--- a frozen table cannot change, so its size is taken from there the next time, and a value that
+-- `known`, when given, keeps the size of each table frozen whole (`deepFrozen`) it measured
+-- (design 19.4, `checkSlice`): such a table cannot change, so its size is taken from there the next time, and a value that
 -- shares most of its tables with the last one costs only its new tables. The caller gives it only
 -- tables already found storable.
 local LibraryFormat = require("./LibraryFormat")
 local asTable = require("./asTable")
+local deepFrozen = require("./deepFrozen")
 
 local BUFFER_OVERHEAD = #LibraryFormat.BUFFER_JSON_PREFIX + #LibraryFormat.BUFFER_JSON_SUFFIX
 
@@ -65,7 +66,7 @@ local function estimateBytes(value: unknown, known: { [unknown]: number }?): num
             end
         end
         bytes += math.max(count - 1, 0)
-        if known ~= nil and table.isfrozen(fields) then
+        if known ~= nil and deepFrozen[fields] then
             known[fields] = bytes
         end
         return bytes

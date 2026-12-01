@@ -715,6 +715,7 @@ little more than once a second, for about a minute and a half.
 | `keyThroughput` | Q3 | Three writes of 1.6 MB to one key, 25 s each to return | 3 |
 | `budgetRefill` | Q5 | Reads the budgets, waits 6 idle seconds, reads again | none |
 | `filterAbsentAuthor` | - | `TextService:FilterStringAsync` with an author who is not in the server (a Luau execution task has no player), in the contexts `PublicChat` and `PrivateChat`, for a made-up id and for 0, on a plain text and one with digits; then `GetNonChatStringForBroadcastAsync` and `GetNonChatStringForUserAsync` for another absent viewer and for the author. Keeps each answer or error (requirement E11, the player text module) | none |
+| `closedThreadResumed` | - | Parks a thread in `task.wait` and in a `GetAsync`, closes it at once with `coroutine.close` (what `callGame` does to game code that yields, requirement A12), then waits 3 s: whether the rest of the function ran when the engine resumed the thread, the status of the thread, and whether the task went on. An engine error, if any, is read in the task log between the two lines the case prints for each kind | 1 |
 
 How to read `staleCacheCommit`, round by round:
 

@@ -182,4 +182,52 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(anyHasText(failures, "a listener yielded"), "applied")
         expect.truthy(anyHasText(failures, "an allow hook yielded"), "allow")
     end)
+
+    spec.test("a yielding listener of loaded or saved, binder or afterSave is reported and stopped", function(expect)
+        local started = startInstance("live", nil)
+        local playerData = started.playerData
+        local slice = playerData.slice({ key = "wallet", default = EMPTY })
+        local rest: { string } = {}
+        local function pause(name: string)
+            coroutine.yield()
+            table.insert(rest, name)
+        end
+        playerData.host.register({
+            name = "spec-after-save",
+            zones = {},
+            afterSave = function()
+                pause("afterSave")
+            end,
+        })
+        playerData.signals.loaded.connect(function()
+            pause("loaded")
+        end)
+        playerData.signals.saved.connect(function()
+            pause("saved")
+        end)
+        playerData.observe(function(_: PlayerDataTypes.Id): PlayerDataTypes.Cleanup?
+            pause("observe")
+            return nil
+        end)
+        expect.truthy(playerData.loadAsync(USER).ok, "the load is not stopped")
+        expect.equal(
+            slice.update(USER, function(data: Wallet): Wallet?
+                return { balance = data.balance + 1 }
+            end).ok,
+            true
+        )
+        expect.equal(playerData.saveAsync(USER), "Saved", "the save is not stopped")
+        started.world.advance(60)
+        expect.equal(rest, {}, "the rest of a yielding function never runs, whoever resumes it")
+        local failures = started.world.failures
+        expect.truthy(anyHasText(failures, "a binder of observe yielded"), "observe")
+        expect.truthy(anyHasText(failures, 'afterSave of the plug-in "spec-after-save" yielded'), "afterSave")
+        local listeners = 0
+        for _, failure in failures do
+            if string.find(failure, "a listener yielded", 1, true) ~= nil then
+                listeners += 1
+            end
+        end
+        expect.truthy(listeners >= 2, `loaded and saved: {listeners}`)
+    end)
 end

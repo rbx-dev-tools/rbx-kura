@@ -191,6 +191,10 @@ export type Context = {
     detectYields: boolean,
     -- The slices whose slow copy Studio already warned of (design 19.2): once per slice.
     slowCopyWarned: { [string]: boolean },
+    -- The slices whose plain update lowered a total in production, warned of once each (A3).
+    loweredWarned: { [string]: boolean },
+    -- The writes of each session in the current window of the Studio warning of A5, by session.
+    writeRates: { [Session]: WriteRate },
     collectors: { [string]: { Collector } },
     listeners: { [string]: { Listener } },
     binders: { Binder },
@@ -198,9 +202,15 @@ export type Context = {
     allowHooks: { PlayerDataTypes.AllowHook },
     -- The origin `host.within` gives the operations of a thread while it runs (A14), by thread.
     origins: { [thread]: PlayerDataTypes.Origin },
+    -- Whether a change was kept in the memory of a session while that thread of `host.within` ran:
+    -- a grant that fails after it changed memory still keeps its receipt (design 11.2).
+    moved: { [thread]: boolean },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
 }
+
+-- The writes a session kept since `start`, and whether Studio warned of their rate (A5).
+export type WriteRate = { start: number, count: number, warned: boolean }
 
 -- What a call that reads a key answers.
 export type Read = { value: unknown, info: ServiceTypes.KeyInfo? }

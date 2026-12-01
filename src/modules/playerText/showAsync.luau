@@ -30,11 +30,11 @@ local function showAsync(state: PlayerTextTypes.State, entry: PlayerTextTypes.En
     local result = filtered.result
     local shown: string? = nil
     if result ~= nil then
-        local read = safeCall(function(): unknown
+        local failure, read = safeCall(function(): unknown
             return if viewer ~= nil then result.forUser(viewer) else result.broadcast()
         end)
-        local answer: unknown = if read.ok then read.value else read.failure.traceback
-        if read.ok and type(answer) == "string" then
+        local answer: unknown = if failure == nil then read else failure.traceback
+        if failure == nil and type(answer) == "string" then
             shown = answer
             filtered.shown[viewerKey] = answer
         else

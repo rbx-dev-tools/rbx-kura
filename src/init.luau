@@ -21,6 +21,7 @@ local SwitchTypes = require("@self/modules/switches/SwitchTypes")
 local TransactionTypes = require("@self/modules/transactions/TransactionTypes")
 local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
+local callGame = require("@self/libraries/callGame")
 local codecs = require("@self/modules/codecs/codecs")
 local createAnalyticsSink = require("@self/modules/audit/createAnalyticsSink")
 local createAudit = require("@self/modules/audit/createAudit")
@@ -34,6 +35,7 @@ local createRobloxTextFilter = require("@self/modules/playerText/createRobloxTex
 local createSwitches = require("@self/modules/switches/createSwitches")
 local createTransactions = require("@self/modules/transactions/createTransactions")
 local exhaustiveMatch = require("@self/libraries/exhaustiveMatch")
+local noYield = require("@self/libraries/noYield")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 
@@ -111,4 +113,9 @@ return {
     createAnalyticsSink = createAnalyticsSink,
     -- Codecs of Roblox datatypes and their combinators, for the `codec` of a slice (S4).
     codecs = codecs,
+    -- Runs a function that must not yield (A12): `noYield` raises "Yielding is not allowed"
+    -- with the stack when it yields, and its rest never runs; `callGame(true, fn, ...)` answers
+    -- the failure first instead, as the library does for every function of the game it calls.
+    noYield = noYield,
+    callGame = callGame,
 }

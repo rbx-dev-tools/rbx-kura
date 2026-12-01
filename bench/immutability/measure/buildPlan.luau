@@ -6,7 +6,6 @@ local ImmutFormat = require("../ImmutFormat")
 local ImmutTypes = require("../ImmutTypes")
 local collectTables = require("./collectTables")
 local countChanged = require("./countChanged")
-local createCachedTotals = require("./createCachedTotals")
 local createRunners = require("./createRunners")
 local deepFreeze = require("../../../src/libraries/deepFreeze")
 local draftOps = require("../styles/draftOps")
@@ -16,6 +15,7 @@ local makeInventory = require("../fixtures/makeInventory")
 local makeQuests = require("../fixtures/makeQuests")
 local manualOps = require("../styles/manualOps")
 local mutableOps = require("../styles/mutableOps")
+local perItem = require("../../../src/core/slices/perItem")
 local smallOps = require("../styles/smallOps")
 
 type Inventory = ImmutTypes.Inventory
@@ -78,7 +78,12 @@ local function buildPlan(): ImmutTypes.Plan
 
     local wear = createRunners(manualOps.wear, mutableOps.wear, draftOps.wear)["A-nofreeze"]
     local worn: Inventory = wear(inventory, targets, stats)
-    local cached = createCachedTotals()
+    -- The materials total as a game declares it with the library's `perItem`, cached per item table.
+    local cached = perItem(function(data: Inventory): { ImmutTypes.Item }
+        return data.items
+    end, function(item: ImmutTypes.Item): number
+        return if string.sub(item.kind, 1, 9) == "material-" then item.count else 0
+    end)
     cached(inventory)
     local function compare(row: string, run: () -> ())
         table.insert(measures, { group = "compare", row = row, option = "-", run = run })

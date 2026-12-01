@@ -15,8 +15,7 @@ return table.freeze({
     COUNT_NOT_CONFIRMED = "receipts.refused.notConfirmed",
     COUNT_NO_HANDLER = "receipts.refused.unknownProduct",
     COUNT_GRANT_REFUSED = "receipts.refused.grant",
-    -- A grant that raised, and one that yielded and was stopped (A12): bugs of the game.
-    COUNT_GRANT_RAISED = "receipts.grant.raised",
-    COUNT_GRANT_YIELDED = "receipts.grant.yielded",
+    -- A grant that raised, yielded or refused after it changed the data: its receipt is kept.
+    COUNT_PARTIAL_GRANT = "receipts.partialGrant",
     COUNT_NOT_SAVED = "receipts.refused.notSaved",
 })

@@ -22,6 +22,7 @@ local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local callGame = require("../../libraries/callGame")
 local deepCopy = require("../../libraries/deepCopy")
+local failureVerb = require("../../libraries/failureVerb")
 local validateSerialized = require("./validateSerialized")
 
 type RecordMigration = PlayerDataTypes.RecordMigration
@@ -52,13 +53,11 @@ local function measure(
         for key, value in view do
             copy[key] = deepCopy(value)
         end
-        local counted = callGame(detect, total, copy)
-        if not counted.ok then
-            local yielded = counted.failure.kind == "Yielded"
-            local how = if yielded then "yielded" else "raised"
-            return nil, `its total "{name}" {how} {counted.failure.traceback}`, yielded
+        local failure, counted = callGame(detect, total, copy)
+        if failure ~= nil then
+            return nil, `its total "{name}" {failureVerb(failure.kind)} {failure.traceback}`, failure.kind == "Yielded"
         end
-        local amount: unknown = counted.value
+        local amount: unknown = counted
         if type(amount) ~= "number" or amount ~= amount then
             return nil, `its total "{name}" is not a number`, false
         end
@@ -112,13 +111,13 @@ local function runRecordMigrations(
             for _, key in migration.reads do
                 input[key] = deepCopy(slices[key])
             end
-            local moved = callGame(detect, migration.up, input)
-            if not moved.ok then
-                local yielded = moved.failure.kind == "Yielded"
-                local how = if yielded then "yielded" else "raised"
-                return removed, writtenBy, `{failed} {how} {moved.failure.traceback}`, yielded
+            local failure, output = callGame(detect, migration.up, input)
+            if failure ~= nil then
+                return removed,
+                    writtenBy,
+                    `{failed} {failureVerb(failure.kind)} {failure.traceback}`,
+                    failure.kind == "Yielded"
             end
-            local output = moved.value
             if type(output) ~= "table" then
                 return removed, writtenBy, `{failed} returned no table`, false
             end

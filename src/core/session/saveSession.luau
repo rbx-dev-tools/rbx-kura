@@ -154,13 +154,13 @@ local function saveSession(
     -- The codecs are game code (A12): one that raises or yields fails this save, and is reported.
     -- A slice that did not change since the last confirmed write goes out in the stored form of
     -- that write: a renewal with nothing changed runs no codec (E10).
-    local encoded = callGame(context.detectYields, function(): Encoded
+    local encodeFailure, encoded = callGame(context.detectYields, function(): Encoded
         local stored, kept = encodeSlices(context.slices, session.data, session.forms)
         return { stored = stored, forms = kept }
     end)
-    local forms: { [string]: SliceTypes.StoredForm } = if encoded.ok then encoded.value.forms else session.forms
-    if encoded.ok then
-        local slices = encoded.value.stored
+    local forms: { [string]: SliceTypes.StoredForm } = if encodeFailure == nil then encoded.forms else session.forms
+    if encodeFailure == nil then
+        local slices = encoded.stored
         sent = send(context, session, {
             mergeZones = function(stored: { [string]: unknown }): { [string]: unknown }
                 return mergeZones(plugins, save, stored)
@@ -181,7 +181,7 @@ local function saveSession(
             written = stampWritten(services),
         }, seconds)
     else
-        services.report.warn(`the save of {session.name.key} could not encode its slices: {encoded.failure.traceback}`)
+        services.report.warn(`the save of {session.name.key} could not encode its slices: {encodeFailure.traceback}`)
     end
     if session.state == "Ended" then
         -- The session ended while the call was away: its answer changes nothing any more.

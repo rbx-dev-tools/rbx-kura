@@ -8,6 +8,7 @@
 -- handle they are given. Every cast in this file is that one step, and each value that comes back
 -- was checked at run time against the declaration its handle came from.
 local ControlTypes = require("../control/ControlTypes")
+local LibraryFormat = require("../../libraries/LibraryFormat")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
@@ -37,8 +38,6 @@ type Id = PlayerDataTypes.Id
 type Slice<T> = PlayerDataTypes.Slice<T>
 type Operation<A, R> = PlayerDataTypes.Operation<A, R>
 type Result<R> = PlayerDataTypes.Result<R>
-
-local WEAK_KEYS = table.freeze({ __mode = "k" })
 
 local function createPlayerData(
     services: ServiceTypes.Services,
@@ -83,15 +82,20 @@ local function createPlayerData(
         strictUpdates = settings.strictUpdates,
         detectYields = settings.detectYields,
         slowCopyWarned = {},
+        loweredWarned = {},
+        writeRates = {},
         collectors = {},
         listeners = {},
         binders = {},
         allowHooks = {},
         origins = {},
+        moved = {},
         raise = services.report.fail,
     }
     -- Weak keys: the thread of a grant stopped where it yielded is forgotten with it.
-    setmetatable(context.origins, WEAK_KEYS)
+    setmetatable(context.origins, LibraryFormat.WEAK_KEYS)
+    -- Weak keys: an ended session nothing holds any more is forgotten.
+    setmetatable(context.writeRates, LibraryFormat.WEAK_KEYS)
     services.server.bindToClose(function()
         closeSessions(context)
     end)

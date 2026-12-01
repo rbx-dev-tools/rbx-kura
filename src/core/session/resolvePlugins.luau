@@ -13,11 +13,11 @@ local function resolvePlugins(
     for _, plugin in table.clone(context.plugins) do
         local resolve = plugin.resolveOnLoad
         if resolve ~= nil then
-            local caught = safeCall(resolve, session.handle, seen)
-            if not caught.ok then
-                context.raise(`resolveOnLoad of the plug-in "{plugin.name}": {caught.failure.traceback}`)
+            local failure, accepted = safeCall(resolve, session.handle, seen)
+            if failure ~= nil then
+                context.raise(`resolveOnLoad of the plug-in "{plugin.name}": {failure.traceback}`)
                 return false
-            elseif caught.value ~= true or session.state ~= "Held" then
+            elseif accepted ~= true or session.state ~= "Held" then
                 return false
             end
         end

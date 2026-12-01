@@ -1,6 +1,8 @@
 -- Constants of the libraries.
 
 return table.freeze({
+    -- The metatable of a cache whose keys are tables: a table nothing else holds is forgotten.
+    WEAK_KEYS = table.freeze({ __mode = "k" }),
     -- How HttpService:JSONEncode writes a buffer in base64: an object around the bytes. It writes
     -- the bytes compressed by zstd instead, under a "zbase64" key one byte longer, when the frame
     -- is at least 2 bytes shorter than the bytes (docs/values.md). Only the estimate of a size uses

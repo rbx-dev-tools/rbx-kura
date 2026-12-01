@@ -1,50 +1,23 @@
--- A validator made from a default value (requirement A2). A value passes when it has the type of
--- the template, field by field:
---
---   a number, a string, a boolean   the same type
---   an empty table                  any table
---   an array                        every element passes the template's first element
---   a table with named fields       every field of the template is there and passes; fields the
---                                   template lacks are kept and not looked at
+-- A validator made from a default value (requirement A2): a value passes when it has the shape of
+-- the template (`findMismatch` says what that means), and the second function says where the
+-- first mismatch is, for the refusal. Both share one weak cache of the frozen tables that already
+-- passed, so an edit of a big slice checks its new tables only (design 19.4).
 --
 -- A map from ids to values has no fixed field: declare its default empty, or give `validate`.
-local asTable = require("../../libraries/asTable")
+local LibraryFormat = require("../../libraries/LibraryFormat")
+local findMismatch = require("./findMismatch")
 
-local matches: (value: unknown, template: unknown) -> boolean
-
-function matches(value: unknown, template: unknown): boolean
-    local shape = asTable(template)
-    if shape == nil then
-        return type(value) == type(template)
+local function inferValidator(default: unknown): ((value: unknown) -> boolean, (value: unknown) -> string?)
+    local passed: { [unknown]: unknown } = {}
+    local function explain(value: unknown): string?
+        return findMismatch(value, default, passed)
     end
-    local fields = asTable(value)
-    if fields == nil then
-        return false
+    -- Set after the closure: the old solver gives `passed` the type of the metatable from here.
+    setmetatable(passed, LibraryFormat.WEAK_KEYS)
+    local function validate(value: unknown): boolean
+        return explain(value) == nil
     end
-    if next(shape) == nil then
-        return true
-    end
-    local first = shape[1]
-    if first ~= nil then
-        for _, item in fields do
-            if not matches(item, first) then
-                return false
-            end
-        end
-        return true
-    end
-    for name, part in shape do
-        if not matches(fields[name], part) then
-            return false
-        end
-    end
-    return true
-end
-
-local function inferValidator(default: unknown): (value: unknown) -> boolean
-    return function(value: unknown): boolean
-        return matches(value, default)
-    end
+    return validate, explain
 end
 
 return inferValidator

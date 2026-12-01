@@ -18,7 +18,6 @@
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local readReceipts = require("./readReceipts")
-local runGrant = require("./runGrant")
 local trimReceipts = require("./trimReceipts")
 
 local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
@@ -52,21 +51,24 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
             report.count(ReceiptFormat.COUNT_NO_HANDLER, 1)
             return "NotProcessedYet"
         end
-        -- A grant that raises or yields gave nothing the module can count on: nothing is recorded.
-        local granted = runGrant(host, grant, receipt)
-        if not granted.ok then
-            local how = if granted.failure.kind == "Yielded" then "yielded" else "raised"
-            report.warn(`receipts: the grant of the product {receipt.ProductId} {how}: {granted.failure.traceback}`)
-            report.count(
-                if granted.failure.kind == "Yielded"
-                    then ReceiptFormat.COUNT_GRANT_YIELDED
-                    else ReceiptFormat.COUNT_GRANT_RAISED,
-                1
-            )
+        -- A grant is a `receipt` for the core: no `allow` hook refuses a purchase already paid (A14).
+        -- It runs through the yield check: a grant that yields is stopped where it yields, so no
+        -- save can take its changes without the purchase id (A12).
+        local given: unknown = false
+        local failed, moved = host.within("receipt", function()
+            given = grant(receipt)
+        end)
+        if failed ~= nil then
+            report.warn(`receipts: the grant of the product {receipt.ProductId} {failed}`)
         end
-        if not granted.ok or granted.value ~= true then
+        if (failed ~= nil or given ~= true) and not moved then
             report.count(ReceiptFormat.COUNT_GRANT_REFUSED, 1)
             return "NotProcessedYet"
+        elseif failed ~= nil or given ~= true then
+            -- The grant changed the memory before it failed or refused: its purchase id is kept
+            -- with what it changed, so a replay of the receipt never grants it a second time.
+            report.warn(`receipts: the grant of the product {receipt.ProductId} failed after it changed the data`)
+            report.count(ReceiptFormat.COUNT_PARTIAL_GRANT, 1)
         end
         -- A new table: a zone is replaced, never changed in place.
         local memory = readReceipts(host.zone(session, ReceiptFormat.ZONE))

@@ -4,7 +4,8 @@
 -- through `raised` to decide what the doubt means; an answer that is not a reason (`true`, a table) refuses nothing, and is reported.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("./SessionTypes")
-local runGame = require("../../libraries/runGame")
+local callGame = require("../../libraries/callGame")
+local failureVerb = require("../../libraries/failureVerb")
 
 local function askHook(
     detect: boolean,
@@ -13,12 +14,11 @@ local function askHook(
     ask: () -> PlayerDataTypes.Reason?
 ): SessionTypes.HookAnswer
     local reason: PlayerDataTypes.Reason? = nil
-    local failure = runGame(detect, function()
+    local failure = callGame(detect, function()
         reason = ask()
     end)
     if failure ~= nil then
-        local how = if failure.kind == "Yielded" then "yielded" else "raised"
-        raise(`{label} {how}: {failure.traceback}`)
+        raise(`{label} {failureVerb(failure.kind)}: {failure.traceback}`)
         return { reason = nil, raised = true }
     end
     local answered: unknown = reason

@@ -83,4 +83,21 @@ return function(spec: SpecTypes.Spec)
         expect.equal(total(loose), 5, "a change in place of an unfrozen item is seen")
         expect.equal(counted, 2)
     end)
+
+    spec.test("a list the game froze itself, holding an item that still changes, is counted again", function(expect)
+        local total = perItem(function(bag: Bag): { Item }
+            return bag.items
+        end, function(item: Item): number
+            return item.count
+        end)
+        local item: Item = { kind = "material", count = 2 }
+        -- `table.freeze` is shallow: the list is frozen, the item in it is not.
+        local shallow: Bag = { items = table.freeze({ item }) }
+        expect.equal(total(shallow), 2)
+        item.count = 7
+        expect.equal(total(shallow), 7, "the sum of a list frozen by the game is not kept")
+        deepFreeze(shallow)
+        expect.truthy(table.isfrozen(item), "deepFreeze walks into a table the game froze")
+        expect.equal(total(shallow), 7)
+    end)
 end

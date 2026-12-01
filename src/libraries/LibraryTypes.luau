@@ -5,6 +5,8 @@ export type Cleanup = () -> ()
 -- A signal: any number of listeners, called in the order they connected.
 export type Signal<T...> = {
     connect: (listener: (T...) -> ()) -> Cleanup,
+    -- Connects for the next fire only; the cleanup disconnects it before that.
+    once: (listener: (T...) -> ()) -> Cleanup,
     fire: (T...) -> (),
 }
 

@@ -10,20 +10,21 @@
 -- immutable and an item a change did not touch keeps its identity (copy mode restores it), so only
 -- the new items are counted. On an inventory of 2,000 items the full pass of a total costs 235 us
 -- on a live server and the cached one 36 us (requirements, section 0). A table that is not frozen
--- (a slice whose freeze a live game turned off, an item an operation just made) is counted every
--- time, so the cache can never hold a count that changed. `items` and `count` must be pure.
+-- whole by the library (`deepFrozen`: a slice whose freeze a live game turned off, an item an
+-- operation just made, a table the game froze itself with `table.freeze`, which is shallow) is
+-- counted every time, so the cache can never hold a count that changed. `items` and `count` must be pure.
+local LibraryFormat = require("../../libraries/LibraryFormat")
 local asTable = require("../../libraries/asTable")
-
-local WEAK_KEYS = table.freeze({ __mode = "k" })
+local deepFrozen = require("../../libraries/deepFrozen")
 
 local function perItem<T, K, I>(items: (data: T) -> { [K]: I }, count: (item: I) -> number): (data: T) -> number
     local perTable: { [unknown]: number } = {}
-    setmetatable(perTable, WEAK_KEYS)
+    setmetatable(perTable, LibraryFormat.WEAK_KEYS)
     local perList: { [unknown]: number } = {}
-    setmetatable(perList, WEAK_KEYS)
+    setmetatable(perList, LibraryFormat.WEAK_KEYS)
     return function(data: T): number
         local list = items(data)
-        local frozenList = table.isfrozen(list)
+        local frozenList = deepFrozen[list] == true
         local known = if frozenList then perList[list] else nil
         if known ~= nil then
             return known
@@ -31,7 +32,7 @@ local function perItem<T, K, I>(items: (data: T) -> { [K]: I }, count: (item: I)
         local sum = 0
         for _, item in list do
             local fields = asTable(item)
-            local frozen = fields ~= nil and table.isfrozen(fields)
+            local frozen = fields ~= nil and deepFrozen[fields] == true
             local cached = if frozen then perTable[fields] else nil
             if cached ~= nil then
                 sum += cached

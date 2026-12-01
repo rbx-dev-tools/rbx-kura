@@ -394,6 +394,28 @@ world.stop("server-a") -- a crash
 
 `Testing.checkDeclarations(declare)` runs the declarations of the whole game on a test instance and raises on a collision (two slices with one key, two operations with one name, a slice named like the zone of a module), naming both declarations with their file and line.
 
+## 14. Game code must not yield
+
+Every function of yours the library calls runs to its end in one go: `run`, an edit, `validate`, a codec, a migration, `totals`, `uniques`, a `beforeSave` collector, a listener of `changed` or of `playerData.signals`, a binder of `observe`, the hooks of a plug-in, the grant of a receipt. Each runs in a coroutine of its own; one that yields (`task.wait`, a data store call, an event's `Wait`) is stopped where it yields, its thread is closed, and the rest of it never runs (requirement A12). What that means for each kind:
+
+| Kind | When it yields |
+|---|---|
+| `run`, edit, validator, codec, total, unique list | the operation or the update is refused with `Yielded`, and nothing changes |
+| codec, migration or validator at a load | the load is refused with `Yielded` |
+| `beforeSave` collector | its slice keeps its value, the save goes on, and it is reported |
+| listener, binder, plug-in hook | the change already happened: it is reported, and the other listeners run |
+| grant of a receipt | the purchase is not acknowledged; if the grant changed the data before it yielded, its purchase id is kept with what it changed, so it is never granted twice |
+
+Your own handlers that must not yield can use the same check: `PlayerData.noYield(fn, ...)` returns what `fn` returned, and raises "Yielding is not allowed" with the stack of the place it yielded. A Lune spec of the game calls each of these functions once, on the defaults or on samples you give, and fails on a yield or an error:
+
+```luau
+Testing.checkGameCode(function(playerData)
+    Inventory.declare(playerData)
+    Shop.declare(playerData)
+end)
+```
+
+
 ## Before you release
 
 Set up Roblox's native alerts first ([documentation](https://create.roblox.com/docs/production/analytics/alerts)): in the Creator Hub, **Configure > Alerts**, with a webhook, on the data store metrics (requests, errors, storage). They need no code and see what the game's own reports cannot: a server that crashed, a store whose requests fail everywhere at once. The counters the library reports (the option `count` of `createRobloxServices`) come next.

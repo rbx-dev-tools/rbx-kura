@@ -13,11 +13,12 @@ local SessionTypes = require("../session/SessionTypes")
 local StoreFormat = require("./StoreFormat")
 local applyNamed = require("./applyNamed")
 local askHook = require("../session/askHook")
+local callGame = require("../../libraries/callGame")
+local failureVerb = require("../../libraries/failureVerb")
 local locateRecord = require("../naming/locateRecord")
 local logStep = require("../report/logStep")
 local moveRefusal = require("../session/moveRefusal")
 local recordName = require("../naming/recordName")
-local safeRun = require("../../libraries/safeRun")
 local trySteps = require("./trySteps")
 
 type Handle = PlayerDataTypes.Session
@@ -143,18 +144,28 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             end
             return applyNamed(context, session, operation, args, counterpart, origin)
         end,
-        within = function(origin: PlayerDataTypes.Origin, run: () -> ())
-            local thread = coroutine.running()
-            local outer: PlayerDataTypes.Origin? = context.origins[thread]
-            context.origins[thread] = origin
-            local failure = safeRun(run)
-            context.origins[thread] = nil
-            if outer ~= nil then
-                context.origins[thread] = outer
+        within = function(origin: PlayerDataTypes.Origin, run: () -> ()): (string?, boolean)
+            -- Always through the yield check: a grant must not yield before its receipt is kept
+            -- (design 11.2). The run has a thread of its own, where its origin is looked up.
+            local inner: thread? = nil
+            local failure = callGame(true, function()
+                local thread = coroutine.running()
+                inner = thread
+                context.origins[thread] = origin
+                context.moved[thread] = false
+                run()
+            end)
+            local moved = false
+            local thread = inner
+            if thread ~= nil then
+                moved = context.moved[thread] == true
+                context.origins[thread] = nil
+                context.moved[thread] = nil
             end
             if failure ~= nil then
-                error(failure.traceback, 0)
+                return `{failureVerb(failure.kind)}: {failure.traceback}`, moved
             end
+            return nil, moved
         end,
         steps = function(
             handle: Handle,

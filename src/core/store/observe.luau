@@ -3,8 +3,9 @@
 -- session ends, for any reason. Returns the function that stops binding new sessions; the
 -- sessions already bound keep their cleanup.
 local SessionTypes = require("../session/SessionTypes")
+local callGame = require("../../libraries/callGame")
+local failureVerb = require("../../libraries/failureVerb")
 
-local safeCall = require("../../libraries/safeCall")
 local function observe(context: SessionTypes.Context, bind: SessionTypes.Binder): () -> ()
     table.insert(context.binders, bind)
     local ids: { SessionTypes.Id } = {}
@@ -14,10 +15,10 @@ local function observe(context: SessionTypes.Context, bind: SessionTypes.Binder)
     for _, id in ids do
         local session = context.held[id]
         if session ~= nil then
-            local caught = safeCall(bind, id)
-            local cleanup = if caught.ok then caught.value else nil
-            if not caught.ok then
-                context.raise(caught.failure.traceback)
+            -- Game code (A12): a binder that yields is reported and stopped there.
+            local failure, cleanup = callGame(context.detectYields, bind, id)
+            if failure ~= nil then
+                context.raise(`a binder of observe {failureVerb(failure.kind)}: {failure.traceback}`)
             elseif cleanup ~= nil then
                 table.insert(session.cleanups, cleanup)
             end

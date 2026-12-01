@@ -5,8 +5,8 @@ local encodeRobloxJson = require("./encodeRobloxJson")
 local safeCall = require("../../src/libraries/safeCall")
 
 local function storedSize(value: unknown): number?
-    local encoded = safeCall(encodeRobloxJson, value)
-    return if encoded.ok then #encoded.value else nil
+    local failure, encoded = safeCall(encodeRobloxJson, value)
+    return if failure == nil then #encoded else nil
 end
 
 return storedSize
