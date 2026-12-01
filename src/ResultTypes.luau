@@ -76,11 +76,33 @@ export type StepsResult =
         ok: false,
         reason: Reason,
         detail: unknown?,
+        -- The step that refused, when one did: nil when the steps were refused as a whole (no
+        -- session, several records, a reservation, or value that may not leave the record now).
+        step: StepRefusal?,
     }
 
 -- What `detail` holds when game code raised ("Raised"): the message and the stack of the place
 -- that raised.
 export type Failure = LibraryTypes.Failure
+
+-- Why one step of `applyAll` was refused (requirement A19), with what the library knows of it:
+--   "refused"  the operation's `run` returned nil: `result` is its second result, of the type the
+--              operation declared, which the erased step cannot carry
+--   "failed"   game code raised or yielded (`Raised`, `Yielded`): the failure, with its stack
+--   "invalid"  the slice refused the new value (`Invalid`, `TooLarge`): what is wrong, in words
+--   "rule"     a rule refused the step before it ran: an `allow` hook, or a slice of another
+--              kind of record (`WrongKind`); `reason` says which
+-- Each member has its own shape, so both solvers keep `kind` a literal; a match on it ends with
+-- `exhaustiveMatch(cause.kind)`.
+export type StepCause =
+    { kind: "refused", result: unknown }
+    | { kind: "failed", failure: Failure }
+    | { kind: "invalid", message: string }
+    | { kind: "rule" }
+
+-- The step of `applyAll` that refused: its position in the list, the name of its operation (nil
+-- for an update step), its slice, and why.
+export type StepRefusal = { index: number, operation: string?, slice: string, cause: StepCause }
 
 export type PendingStatus = "pending" | "done" | "failed" | "unresolved"
 

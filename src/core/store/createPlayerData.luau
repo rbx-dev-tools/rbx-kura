@@ -236,7 +236,7 @@ local function createPlayerData(
         if outcome.ok then
             return { ok = true, value = results, data = data }
         end
-        return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
+        return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail, step = outcome.step }
     end
 
     local function saveAsync(id: Id): PlayerDataTypes.SaveOutcome

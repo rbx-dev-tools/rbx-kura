@@ -53,6 +53,7 @@ local moveRefusal = require("../session/moveRefusal")
 local originOf = require("./originOf")
 local planStep = require("./planStep")
 local recordRefusal = require("../session/recordRefusal")
+local refuseStep = require("./refuseStep")
 local reportImpure = require("./reportImpure")
 local reportLowered = require("./reportLowered")
 local reservationOf = require("../session/reservationOf")
@@ -102,7 +103,7 @@ local function applySteps(
         local key = planned.slice
         local wrongKind: PlayerDataTypes.Reason? = kindRefusal(context, session, key)
         if wrongKind ~= nil then
-            return refuse(wrongKind), results, applied
+            return refuseStep(wrongKind, nil, index, planned, { kind = "rule" }), results, applied
         end
         if #context.allowHooks > 0 and mode ~= "decided" then
             local refused: PlayerDataTypes.Reason? = askAllow(context, {
@@ -115,7 +116,7 @@ local function applySteps(
                 origin = origin,
             })
             if refused ~= nil then
-                return refuse(refused), results, applied
+                return refuseStep(refused, nil, index, planned, { kind = "rule" }), results, applied
             end
         end
         local entry = planned.entry
@@ -133,7 +134,9 @@ local function applySteps(
             callGame(context.detectYields, runStep, planned.run, once, entry, old, planned.args, settings)
         if failure ~= nil then
             context.raise(`{planned.what} {failureVerb(failure.kind)}: {failure.traceback}`)
-            return refuse(failure.kind, failure), results, applied
+            return refuseStep(failure.kind, failure, index, planned, { kind = "failed", failure = failure }),
+                results,
+                applied
         end
         local outcome = ran.outcome
         local impure = outcome.difference
@@ -142,16 +145,25 @@ local function applySteps(
         end
         warnSlowCopy(context, key, outcome.seconds)
         if not outcome.applied then
-            return refuse("Refused", outcome.result), results, applied
+            local result = outcome.result
+            return refuseStep("Refused", result, index, planned, { kind = "refused", result = result }),
+                results,
+                applied
         end
         local reason: PlayerDataTypes.Reason? = ran.refusal
         if reason ~= nil then
-            return refuse(reason, ran.detail), results, applied
+            local message: string = ran.detail or reason
+            return refuseStep(reason, ran.detail, index, planned, { kind = "invalid", message = message }),
+                results,
+                applied
         end
         if outcome.changed then
             local tooLarge: PlayerDataTypes.Reason?, why = recordRefusal(context, session, key, outcome.data, working)
             if tooLarge ~= nil then
-                return refuse(tooLarge, why), results, applied
+                local message: string = why or tooLarge
+                return refuseStep(tooLarge, why, index, planned, { kind = "invalid", message = message }),
+                    results,
+                    applied
             end
         end
         -- An operation answers its result, an update the value it leaves (A19).

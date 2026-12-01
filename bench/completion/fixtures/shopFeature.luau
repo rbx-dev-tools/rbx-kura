@@ -126,6 +126,18 @@ return function(services: PlayerData.Services, userId: number)
         local _kind = added.value.--[[@result.value]]kind
     end
     local _earned = playerData.apply(userId, earn, --[[@wrong.args="ten")]]10)
+    -- Several steps: a refusal names the step that refused, and why, typed by its cause.
+    local both = playerData.applyAll({ playerData.step(userId, earn, 1), playerData.step(userId, spend, 2) })
+    if not both.ok then
+        local refusedStep = both.step
+        if refusedStep ~= nil then
+            local _index = refusedStep.--[[@steps.refusal]]index
+            local cause = refusedStep.cause
+            if cause.kind == "failed" then
+                local _stack = cause.failure.--[[@steps.failure]]traceback
+            end
+        end
+    end
     local raised = coinsSlice.update(userId, function(data)
         return { balance = data.--[[@update.data]]balance + 1, history = data.history }
     end)

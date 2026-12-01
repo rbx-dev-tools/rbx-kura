@@ -196,6 +196,16 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = COINS, exact = true, hover = "balance: number" },
             },
             {
+                marker = "steps.refusal",
+                what = "the step a refusal of `applyAll` names (A19)",
+                expect = { items = { "cause", "index", "operation", "slice" }, exact = true },
+            },
+            {
+                marker = "steps.failure",
+                what = "the failure of a step that raised, once `cause.kind` is checked",
+                expect = { items = { "kind", "message", "traceback" }, exact = true },
+            },
+            {
                 marker = "observe.value",
                 what = "the value in an `observe` watcher of a slice, not annotated (A22)",
                 expect = { items = COINS, exact = true, hover = COINS_TYPE },

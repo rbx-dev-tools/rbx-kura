@@ -14,6 +14,8 @@ export type Outcome = {
     detail: unknown?,
     -- Set when ok: the new value of an update, the result of an operation.
     value: unknown,
+    -- Set when one step of several was refused (`refuseStep`, A19).
+    step: PlayerDataTypes.StepRefusal?,
 }
 
 -- One change of a slice, ready to be kept: what `applyAll` gathers before it commits anything. A

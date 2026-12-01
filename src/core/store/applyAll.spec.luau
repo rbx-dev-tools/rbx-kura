@@ -5,6 +5,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 
 type Bag = { items: { [string]: boolean } }
 
@@ -203,5 +204,73 @@ return function(spec: SpecTypes.Spec)
         expect.equal(events[2].data, { balance = 10 }, "each event the value its step left")
         expect.equal(events[3].args, 4)
         expect.equal(events[3].data, { balance = 6 })
+    end)
+
+    spec.test("a refusal of applyAll names the step, its operation, and why, typed by its cause", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local playerData = game.playerData
+        local function causeOf(result: PlayerDataTypes.StepsResult): string
+            if result.ok then
+                return "ok"
+            end
+            local step = result.step
+            if step == nil then
+                return `whole {result.reason}`
+            end
+            local cause = step.cause
+            local what = `{step.index} {step.operation or "update"} {step.slice} {result.reason}`
+            if cause.kind == "refused" then
+                return `{what} refused {tostring(cause.result)}`
+            elseif cause.kind == "failed" then
+                return `{what} failed {cause.failure.message}`
+            elseif cause.kind == "invalid" then
+                return `{what} invalid {#cause.message > 0}`
+            elseif cause.kind == "rule" then
+                return `{what} rule`
+            else
+                return exhaustiveMatch(cause.kind)
+            end
+        end
+        local broken = game.coins.operation({
+            name = "Coins.broken",
+            run = function(_, _: number): ({ balance: number }?, number)
+                error("broken on purpose", 0)
+            end,
+        })
+        local score = playerData.slice({
+            key = "score",
+            default = { points = 0 },
+            validate = function(value: unknown): boolean
+                local fields = asTable(value)
+                return fields ~= nil and type(fields.points) == "number" and fields.points >= 0
+            end,
+        })
+        local negative = score.operation({
+            name = "Score.negative",
+            run = function(_, amount: number)
+                return { points = -amount }, amount
+            end,
+        })
+        game.coins.allow(function(request)
+            return if request.operation == nil then "Closed" else nil
+        end)
+        expect.equal(causeOf(playerData.applyAll({ playerData.step(USER_ID, game.earn, 1) })), "whole NotLoaded")
+        playerData.loadAsync(USER_ID)
+        local function earnThen(second: PlayerDataTypes.Step): string
+            return causeOf(playerData.applyAll({ playerData.step(USER_ID, game.earn, 5), second }))
+        end
+        expect.equal(earnThen(playerData.step(USER_ID, game.spend, 50)), "2 Coins.spend coins Refused refused 5")
+        expect.equal(
+            earnThen(playerData.step(USER_ID, broken, 1)),
+            "2 Coins.broken coins Raised failed broken on purpose"
+        )
+        expect.equal(earnThen(playerData.step(USER_ID, negative, 1)), "2 Score.negative score Invalid invalid true")
+        local edited = earnThen(playerData.edit(USER_ID, game.coins, function(data: { balance: number })
+            return { balance = data.balance + 1 }
+        end))
+        expect.equal(edited, "2 update coins Closed rule", "an update step refused by an allow hook")
+        expect.equal(game.balance(USER_ID), 0, "nothing changed")
+        expect.equal(#world.failures, 1, "the raise is reported")
     end)
 end

@@ -1013,7 +1013,7 @@ export type PlayerData = {
     apply: <A, R, T>(id: Id, operation: Operation<A, R, T>, args: A) -> ApplyResult<R, T>, -- `data` (31.1)
     step: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step,
     edit: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Step, -- an update step (29.4)
-    applyAll: (steps: { Step }) -> StepsResult, -- one record, all or nothing, synchronous (31.1, 31.3)
+    applyAll: (steps: { Step }) -> StepsResult, -- one record, all or nothing, synchronous (31.1, 31.2)
     canMoveValue: (id: Id) -> boolean,
 
     saveAsync: (id: Id) -> SaveOutcome, -- yields
@@ -4522,3 +4522,25 @@ fn)`: neither solver types `value` from a generic of the same call (9.4), and `p
 already takes a binder of sessions. Nothing is called at the end of a session, which
 `playerData.observe` tells. Watchers are game code (A12), run through the yield check, and one
 that raises is reported and stops nothing else.
+
+### 31.2 Which step of `applyAll` refused (A19)
+
+A refusal of `applyAll` said only the reason, so a game could not tell which part of a change
+failed. The refusal now carries `step`, a `StepRefusal`: `index`, the position of the step in the
+list, `operation`, its name (nil for an update step), `slice`, and `cause`, why, typed by what
+refused it. `cause` is a union tagged by `kind`, each member with its own shape so that both
+solvers keep the tag a literal, and a match on it ends with `exhaustiveMatch(cause.kind)`:
+
+| `kind` | Reasons | What it holds |
+|---|---|---|
+| `refused` | `Refused` | `result`, the second result of `run`. Its type is the operation's R, which an erased step cannot carry: `unknown`, the one place the library does not know the shape |
+| `failed` | `Raised`, `Yielded` | `failure`, the `Failure` with its message and stack |
+| `invalid` | `Invalid`, `TooLarge` | `message`, what the slice's check or the size limit found |
+| `rule` | a reason of an `allow` hook, `WrongKind` | nothing more: `reason` says which rule |
+
+`step` is nil when the steps were refused as a whole: no session (`NotLoaded`, `Releasing`), steps
+on several records, a slice a plug-in reserves (`Busy`, `NotReserved`), or value that may not leave
+the record now (`NotConfirmed`, `Closing`, a plug-in's reason). These are decided on what all the
+steps did together, after every step ran, and naming one step would be a guess. `detail` keeps
+what it held, so a game that read it is unchanged. `apply`, one step, answers a `Result` as
+before: its one step is the operation it was given.
