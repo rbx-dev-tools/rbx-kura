@@ -3,16 +3,21 @@
 -- so a later call finds the result. Never yields.
 local PlayerTextTypes = require("./PlayerTextTypes")
 local cacheKeys = require("./cacheKeys")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local readShown = require("./readShown")
 local showAsync = require("./showAsync")
 
 local function show(state: PlayerTextTypes.State, entry: PlayerTextTypes.Entry, viewer: number?): string?
     local key, viewerKey, call = cacheKeys(entry, viewer)
-    local known, text = readShown(state, key, viewerKey)
-    if known == "missing" and state.showing[call] == nil then
-        state.spawn(function()
-            showAsync(state, entry, viewer)
-        end)
+    local known: PlayerTextTypes.Known, text = readShown(state, key, viewerKey)
+    if known == "missing" then
+        if state.showing[call] == nil then
+            state.spawn(function()
+                showAsync(state, entry, viewer)
+            end)
+        end
+    elseif known ~= "shown" and known ~= "failed" then
+        exhaustiveMatch(known)
     end
     return text
 end

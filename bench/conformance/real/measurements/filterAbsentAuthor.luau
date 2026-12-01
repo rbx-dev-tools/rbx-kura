@@ -9,6 +9,7 @@
 -- the service gives for an author that cannot exist.
 local PlayerTextTypes = require("../../../../src/modules/playerText/PlayerTextTypes")
 local RealTypes = require("../RealTypes")
+local safeCall = require("../../../../src/libraries/safeCall")
 
 local AUTHORS = { 1234567890, 0 }
 -- A viewer who is not in the server either.
@@ -20,12 +21,12 @@ local TEXTS: { { name: string, text: string } } = {
 -- How much of an error text is kept.
 local ERROR_LENGTH = 160
 
-local function attempt(call: () -> string): string
-    local ok, answer = pcall(call)
-    if ok then
-        return `ok: {answer}`
+local function describeCall(call: () -> string): string
+    local caught = safeCall(call)
+    if caught.ok then
+        return `ok: {caught.value}`
     end
-    return `raised: {string.sub(tostring(answer), 1, ERROR_LENGTH)}`
+    return `raised: {string.sub(caught.failure.message, 1, ERROR_LENGTH)}`
 end
 
 -- Every author and text in one context: what each call gave, and whether the plain text of the
@@ -40,18 +41,21 @@ local function inContext(
         local byAuthor: { [string]: unknown } = {}
         byContext[tostring(author)] = byAuthor
         for _, sample in TEXTS do
-            local ok, result = pcall(filter.filter, sample.text, author, filterContext)
-            if not ok then
-                byAuthor[sample.name] = { filter = `raised: {string.sub(tostring(result), 1, ERROR_LENGTH)}` }
+            local filtered = safeCall(function(): PlayerTextTypes.FilteredText
+                return filter.filter(sample.text, author, filterContext)
+            end)
+            if not filtered.ok then
+                byAuthor[sample.name] = { filter = `raised: {string.sub(filtered.failure.message, 1, ERROR_LENGTH)}` }
                 continue
             end
+            local result = filtered.value
             byAuthor[sample.name] = {
                 filter = "ok",
-                broadcast = attempt(result.broadcast),
-                forViewer = attempt(function(): string
+                broadcast = describeCall(result.broadcast),
+                forViewer = describeCall(function(): string
                     return result.forUser(VIEWER)
                 end),
-                forAuthor = attempt(function(): string
+                forAuthor = describeCall(function(): string
                     return result.forUser(author)
                 end),
             }
