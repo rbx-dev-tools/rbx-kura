@@ -59,7 +59,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the takers wait the whole lease and its margin, and the first hands over to the second", function(expect)
         local judgement = judgeRun((run(1, CoreRunFormat.ROLES)))
-        local crash = judgement.reports[5]
+        local crash = judgement.reports[table.find(CoreRunFormat.SCENARIOS, "crashTakeover") or 0]
         expect.equal(crash.scenario, "crashTakeover")
         expect.truthy(crash.measures.takeoverSeconds >= 35, "never before the bound")
         expect.truthy(crash.measures.takeoverSeconds < 49, "and not long after it")
@@ -75,7 +75,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("with one taker the takeover is still judged, and says the hand-over was not played", function(expect)
         local judgement = judgeRun((run(1, { "A", "B" })))
-        local crash = judgement.reports[5]
+        local crash = judgement.reports[table.find(CoreRunFormat.SCENARIOS, "crashTakeover") or 0]
         expect.equal(crash.verdict, "pass", table.concat(crash.failures, "; ") .. table.concat(crash.doubts, "; "))
         expect.equal(#crash.notes, 1)
         expect.equal(crash.measures.playerEpochs, 2)
