@@ -105,6 +105,32 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - A record loaded again for a player who left meanwhile is released.
 - A value nested too deep is refused at the edit, not at every later save.
 - Only tables frozen whole are trusted by the caches of values; a cyclic edit is refused.
+- Receipts: a grant whose only change is a gift (`handleWith` and `inbox.send` with an empty
+  debit) keeps its purchase id when it then fails, and the save `inbox.send` asks during the
+  grant waits for the purchase id, so the gift and its purchase id always leave in one write.
+  `host.within` takes a `settle` callback, run before any save takes its snapshot, and answers
+  the `Failure` instead of a text.
+- The request budget no longer raises when a second leaves its window between two readings of
+  the clock (a periodic save stopped renewing), and every instance made over the same services
+  counts against one allowance for the server.
+- `bindPlayers` runs one load at a time per player: it waits for a reload of the library instead
+  of racing it, releases a departed player's record only when the library reloaded it (never a
+  session the game loads itself), loads nothing on `TeleportInitFailed` with `IsTeleporting`,
+  and kicks nobody for a load answered `Cancelled`. The `teleportFailed` port of the services
+  now gives the `TeleportResult` by name. `host.reloading(id)` is new.
+- The manifest of store names no longer refuses a production start for a tester override with
+  its own data version, or for a second place that names its stores by place.
+- A slice whose value is a string is measured once for the size of the record, not at every
+  edit of another slice.
+- Game passes: `argsOf` runs through the yield check, and a grant the library refused is tried
+  again while the player stays.
+- The same restart announced again saves nothing again.
+
+### Changed in the stored format
+
+- A record migration is now listed as `<slice>/@<name>` for each slice it touches (it was
+  `<slice>/<name>`). A record a build of `main` migrated is read as written by a newer build and
+  refused; no game has stored records yet, so nothing was converted.
 
 ### Known limits
 
