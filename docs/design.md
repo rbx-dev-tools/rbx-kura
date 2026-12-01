@@ -246,6 +246,8 @@ export type Services = {
         spawn: (fn: () -> ()) -> (),
         delay: (seconds: number, fn: () -> ()) -> () -> (), -- returns its cancel
         wait: (seconds: number) -> number,
+        -- task.spawn(thread, arrived): how every wait of the library is woken (23.3)
+        resume: (waiter: thread, arrived: boolean) -> (),
     },
     server: {
         jobId: string, -- made up in Studio, where JobId is empty
@@ -455,6 +457,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `LEASE_SECONDS` | 30 | Long enough to survive two failed renewals. Short enough that taking a dead holder's record (35 s) beats the baseline's 46.7 s. |
 | `RENEW_PERIOD_SECONDS` | 10 | The renewal is the periodic save (E3), so this is also the most a crash loses (baseline: 270 s, or 62 s with a 60 s auto-save) and the longest a holder takes to see a release request. 6 commits a minute per player. Measured on the real service: a commit draws one `UpdateAsync` and one write and no read, a cancelled call draws nothing, and a server with no player starts with 120 of each type. |
 | `RENEW_JITTER` | 0.2 | Spreads the renewals of players who joined together. |
+| `RENEW_BUDGET_SHARE` | 0.35 | The most the renewals may take of the 20 writes a minute a player brings to the budget of the experience (E10). With the jitter a period lasts 9 s on average: 6.7 renewals a minute, a third of 20. Measured on the bench for a full server (23.2). |
 | `EXIT_MARGIN_SECONDS` | 5 | The holder stops letting value out 5 s before its lease ends. Covers clock rate differences (1 percent of 30 s is 0.3 s), a frame, and slack. |
 | `TAKEOVER_MARGIN_SECONDS` | 5 | The taker waits the whole lease plus this. With the exit margin, a holder stops at 25 s and a taker takes at 35 s: 10 s between them. |
 | `SERVICE_CLOCK_TOLERANCE_SECONDS` | 2 | Taken off the age credit of 7.5, for stamps of the service that would disagree. |
@@ -467,6 +470,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `REJOIN_WAIT_SECONDS` | 30 | How long a load waits for this server's own release in flight. |
 | `RELEASE_GIVE_UP_SECONDS` | 25 | A release that cannot land is abandoned; the lease then ends by itself. |
 | `CLOSE_BUDGET_SECONDS` | 25 | Of the 30 s of `BindToClose`. |
+| `CLOSE_POLL_SECONDS` | 0.1 | Between two looks of the shutdown at the sessions it waits for (23.3): the most the close of a server is late on its last release. |
 | `IMMEDIATE_WRITES_PER_MINUTE` | 6, burst 3 | Per player, for the gestures that write at once (E6). |
 | `BREAKER_WINDOW_SECONDS`, `BREAKER_MIN_LOADS`, `BREAKER_RATE`, `BREAKER_COOLDOWN_SECONDS` | 60, 20, 0.3, 300 | I4: above this rate of refused loads, the code is what is wrong. |
 
@@ -684,6 +688,12 @@ resume.
 | `Held`, `Frozen` | yes: the player keeps playing | refused, `Frozen` | write 2, retried with back-off |
 | `Releasing` | reads only | refused | write 2 with release |
 | ended | none | none | none |
+
+A teleport (23.1) adds two states between `Held` and the end, both read-only with the exits
+closed, as `Releasing` is: `Teleporting`, while its one write that saves and releases is asked for
+or in flight, and `Resolving`, once that write answered `Unknown` and until an ordinary save
+tells whether the release landed. From either the session goes back to `Held`, ends, or is
+released by the game or the shutdown like a held one.
 
 ### 7.2 Events and transitions
 
@@ -2106,6 +2116,8 @@ sizes; it proves nothing about the Luau code.
 | `Session_large.cfg` | 3 servers, 1 owned write per session | pass | 73,412,216 |
 | `Session_live.cfg` | 2 servers, at most 2 faults, fairness, `EventuallyLoads` | pass | 383,959 |
 | `Session_altfix.cfg` | as `Session.cfg`, with the alternative fix of 6.2 | pass | 475,306 |
+| `Session_teleport.cfg` | 2 servers, 2 owned writes per session, a holder may teleport (23.1) | pass | 2,434,474 |
+| `Session_teleport_late.cfg` | the same with late writes | pass | 58,931,129 |
 | `Transfer.cfg` | 1 gift, 1 transaction, 2 copies of a message in flight | pass | 12,060,334 |
 | `Transfer_gifts.cfg` | 3 gifts, 2 copies in flight | pass | 1,948 |
 | `Transfer_large.cfg` | 2 transactions, 1 copy in flight | pass | 29,768,450 |
@@ -2137,6 +2149,14 @@ It also confirmed the two readings of the clock (the lease from before the send,
 from the reply), the margin condition `(lease + margin) / (lease - margin) >= fastest / slowest
 clock`, which the 35 s against 25 s of section 5 meet up to a ratio of 1.4, the abort written
 before a lock is lifted, and the marker that outlives every prepared participant.
+
+**The teleport (23.1).** A release that can be cancelled changes the steps of the protocol, so the
+model has it since version 7: one try to save and release, cancelled when the call is known not to
+have left, and resolved by ordinary saves when its outcome is unknown. Both teleport models pass
+every invariant, the five older models keep their state counts with teleports off, and the
+variant that cancels on an unknown outcome and keeps serving (`Session_TeleportCancelBlind`)
+fails. The same mutation in the Luau code is caught by the bench: `teleportSaveUnknown` breaches
+P4 in 4 seeds of 12 and E1 in 3.
 
 **What it does not cover.** The data and its migrations, the load timeout, giving up a release,
 shutdown, quotas, parked entries, the sweepers, budgets, and the age credit of 7.5, which
@@ -2437,42 +2457,92 @@ What a slice is between `JSONDecode` and its codec, and between its codec and `J
 
 ### 23.1 Teleport (E9)
 
-`teleportAsync(id, send)` where `send` is the game's call to `TeleportService` (the library names
-no Roblox API, so the game passes the call):
+`teleportAsync(id, send, cancelled)` where `send` is the game's call to `TeleportService` (the
+library names no Roblox API, so the game passes the call), and `cancelled` says that the player
+left this server meanwhile. It yields and returns a `Result` whose reason, a `TeleportRefusal`,
+says which step stopped:
 
-1. Close the exits and make the profile read-only (`update` and `apply` answer `Closing`).
-2. Save and release in one write (6.2), as P4 does on a request.
-3. On `Saved`, call `send`. If it raises, or `TeleportInitFailed` arrives for this player, load
-   the record again on this server: it is free, so the load does not wait.
-4. On `Failed`, cancel: the session is still held; it reopens its exits after its next `Saved`.
-5. On `Unknown`, cancel: the next write says whether the release landed (8.2). If it did, the
-   session ends and the record is loaded again here; if not, the session goes on.
+1. Close the exits and make the profile read-only (`update` and `apply` answer `Releasing`, the
+   reason of a session that releases). The session is `Teleporting`.
+2. Save and release in one write (6.2), as P4 does on a request, tried **once**: the lane carries
+   it as its own kind, `teleport`, behind a save in flight and merged with a queued one.
+3. On `Saved`, call `send`. If it raises, load the record again on this server: it is free, so
+   the load does not wait. The answer is `SendFailed`, or `ReloadFailed` when that load failed;
+   the player then has no session here, which `sessionLost` announces.
+4. On `Failed`, cancel (`SaveFailed`): the write cannot have landed, the session is `Held` again
+   at once and reopens its exits after its next `Saved`, as after any failed save.
+5. On `Unknown`, cancel (`SaveUnknown`), and settle in the background (`resolveTeleport`): the
+   session is `Resolving` and sends ordinary saves at the pace of the retries of a failed save.
+   One that commits proves the release had not landed, and the revision check keeps it from
+   landing later: the session is `Held` again. One that finds its own release in the key (8.2)
+   ends the session, and the record is loaded again here. **Until then the profile stays
+   read-only**: what the player did in between would be lost with a session that turns out to be
+   over, and "nothing lost" is what E9 asks of this path. An outage that starts on the write of a
+   teleport therefore keeps that one profile read-only until the service answers.
 
-The result is a `Result` whose reasons say which step stopped. Nothing of value goes in
-`TeleportData`.
+The game learns of a record loaded again through `loaded`, and reads the new session with
+`sessionOf(id)`; `bindPlayers` does so for the visit it follows. On `TeleportInitFailed` for a
+player a teleport had sent, the game calls `loadAsync` again. A release asked for while a
+teleport is not settled (the player leaves, the server closes) takes the record like any release,
+and nothing is loaded again after it. Nothing of value goes in `TeleportData`.
+
+**In the model** (17). A release that can be cancelled is a step the session protocol did not
+have, so `Session.tla` has it: `Teleport`, the reply that is known not to have left, and the
+phase `resolving`. Cancelling on an unknown outcome while keeping the lease is the broken variant
+`Session_TeleportCancelBlind`, which TLC fails in eight states: the release had landed, and the
+former holder still passed its lease check on a record that no longer named it.
 
 ### 23.2 Renewal without rewriting (E10)
 
 `saveSession` keeps, per slice, the stored form written by the last confirmed write and the live
-value it came from. At a renewal, a slice whose live value is the same table as then (identity is
-enough, values being immutable) reuses its stored form: no codec, no `checkSlice`, no
-`measureBytes`. The write still carries the whole record, so it stays a complete state. A spec
-counts codec calls during a renewal with nothing changed: zero.
+value it came from (`session.forms`). At a renewal, a slice whose live value is the same table as
+then (identity is enough, values being immutable) reuses its stored form: no codec, no
+`checkSlice`, no `measureBytes`. The write still carries the whole record, so it stays a complete
+state. A spec counts codec calls during a renewal with nothing changed: zero.
 
-The budget: a renewal every `SessionFormat.RENEW_SECONDS` costs `60 / RENEW_SECONDS` writes per
-player per minute. The scenario `fullServerRenewals` records the share of the server's and the
-experience's write budgets renewals take, under the budgets of section 0 of the requirements, and
-`RENEW_SECONDS` is chosen so that share stays under `SessionFormat.RENEW_BUDGET_SHARE`.
+Identity is only enough while nothing can change a value in place, which the freeze of values
+enforces. An instance that does not freeze what it hands out (`freezeValues` off, a tunable in
+production) encodes a table at every save, as before: a change made in place would otherwise
+never reach the key. A slice with no codec has no form to keep: its live value is what is stored.
+A slice that changed is still encoded twice, once by the check of the edit and once by the write
+that follows; keeping the form of the check is left for the day a measure asks for it.
+
+The budget: a renewal every `SessionFormat.RENEW_PERIOD_SECONDS` costs `60 / RENEW_PERIOD_SECONDS`
+writes per player per minute, a little more with the jitter. The scenario `fullServerRenewals`
+records the share of the server's and the experience's write budgets renewals take, under the
+budgets of section 0 of the requirements, and the period is chosen so that share stays under
+`SessionFormat.RENEW_BUDGET_SHARE`, 0.35.
+
+Measured on the bench, 40 seeds: fifty records held for an hour with nobody playing take
+**26.3 % of the writes of the experience** at most (1,300 a minute with fifty players) and
+**16.6 % of the `UpdateAsync` budget of the server** (2,060 a minute), with no throttle code. The share of the
+experience grows with the number of players towards a third, the 6.7 renewals a minute against
+the 20 writes a player brings, and never passes it: the base of 300 writes is what keeps a small
+server under. An Open Cloud tool draws on the same budget (requirements, section 0), so what is
+left for saves on demand, transfers and tools is about two thirds. The same measure on the real
+service is the `renewals` part of the core suite (`bench.md`).
 
 ### 23.3 Threads the library wakes (E12)
 
-`createGate` wakes a waiter with `tasks.spawn(thread, arrived)` instead of `coroutine.resume`.
-`task.spawn` on Roblox resumes the thread at once, so the order the gate promises (a waiter runs
-before `open` returns) is kept; `task.defer` would break it. The waiter's thread is then resumed
-by the engine, and when it ends the engine knows. The `Tasks` port gains the thread form of
-`spawn`, which the memory world and the bench's engine implement. `closeSessions` waits with
-`tasks.wait` until its releases settle, so it returns on the thread `BindToClose` gave it. The
+`createGate` wakes a waiter with `tasks.resume(thread, arrived)` instead of `coroutine.resume`.
+The `Tasks` port gains that member, the thread form of `spawn`: on Roblox it is
+`task.spawn(thread, arrived)`, which resumes the thread at once, so the order the gate promises (a
+waiter runs before `open` returns) is kept; `task.defer` would break it. The waiter's thread is
+then resumed by the engine, and when it ends the engine knows. The memory world, the manual
+ports of the modules and the bench implement it with `resumeThread`, which sends what the thread
+raises to their report. Every gate of the library takes it: the lanes, `callWithin`, the end of a
+session, the shutdown of the plug-ins, and `Pending.await` of the transfers.
+
+`closeSessions` parks on no gate at all: it looks at the sessions it waits for every
+`CLOSE_POLL_SECONDS` with `tasks.wait`, so the thread `BindToClose` called is only ever resumed by
+a wait of the engine and returns on it, at most a tenth of a second after its last release. The
 real-server measure of section 16 says what the shutdown cost before.
+
+Proved by `runApart.spec` on its fake engine (a waiter woken through the port returns to the
+engine, also when its wait ran out; one woken by `coroutine.resume` does not), by
+`closeSessions.spec` (the callback comes back from `tasks.wait`, and a thread parked in
+`releaseAsync` is woken through the port), and on real servers by role C of the core suite, which
+ends on `releaseAsync` with no thread apart.
 
 ## 24. Migrations per step and across slices
 

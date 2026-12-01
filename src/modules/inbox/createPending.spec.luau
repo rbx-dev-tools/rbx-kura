@@ -2,11 +2,12 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createPending = require("./createPending")
 local refusedPending = require("./refusedPending")
+local resumeNow = require("../../../bench/spec/resumeNow")
 
 return function(spec: SpecTypes.Spec)
     spec.test("a pending settles once and tells everybody who asked", function(expect)
         local raised: { string } = {}
-        local control = createPending("a>b#1", function(message: string)
+        local control = createPending("a>b#1", resumeNow, function(message: string)
             table.insert(raised, message)
         end)
         local pending = control.pending
@@ -47,7 +48,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a listener that throws does not stop the others", function(expect)
         local raised: { string } = {}
-        local control = createPending("a>b#2", function(message: string)
+        local control = createPending("a>b#2", resumeNow, function(message: string)
             table.insert(raised, message)
         end)
         local called = false
@@ -65,7 +66,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a refusal is a pending that failed from the start", function(expect)
-        local pending = refusedPending("a>b", function() end, "Frozen", "why")
+        local pending = refusedPending("a>b", resumeNow, function() end, "Frozen", "why")
         expect.equal(pending.status(), "failed")
         expect.equal(pending.result(), { ok = false, reason = "Frozen", detail = "why" })
     end)

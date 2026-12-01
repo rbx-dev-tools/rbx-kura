@@ -1,11 +1,16 @@
 -- A value that arrives once, and the threads waiting for it. A waiter is a parked coroutine,
--- resumed directly by `open`: it runs at once, before `open` returns, so what it records comes
--- before anything the opener does next. An error in a resumed waiter goes to `raise`.
+-- woken by `open` through `resume`, the thread form of the injected `task.spawn` (requirement
+-- E12): the engine resumes the thread itself, so when a script, a task or a `BindToClose`
+-- callback ends in it, the engine sees it end. A `coroutine.resume` from the thread that opens
+-- the gate would take the end of the waiter for itself, and the engine would never learn of it.
+--
+-- `task.spawn` runs the thread at once, before `open` returns, so what a waiter records comes
+-- before anything the opener does next. An error in a woken waiter is the port's to report.
 local LibraryTypes = require("./LibraryTypes")
 
 type Waiter = { thread: thread, waiting: boolean }
 
-local function createGate<T>(raise: (message: string) -> ()): LibraryTypes.Gate<T>
+local function createGate<T>(resume: LibraryTypes.Resume): LibraryTypes.Gate<T>
     local opened = false
     local held: T? = nil
     local waiters: { Waiter } = {}
@@ -15,10 +20,7 @@ local function createGate<T>(raise: (message: string) -> ()): LibraryTypes.Gate<
             return
         end
         waiter.waiting = false
-        local ok, problem = coroutine.resume(waiter.thread, arrived)
-        if not ok then
-            raise(debug.traceback(waiter.thread, tostring(problem)))
-        end
+        resume(waiter.thread, arrived)
     end
 
     local function park(): Waiter

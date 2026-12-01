@@ -94,7 +94,7 @@ local function acquireRecord(
                 end)
                 return value ~= nil
             end
-            local answer = callWithin(tasks.spawn, tasks.delay, context.raise, SessionFormat.CALL_TIMEOUT_SECONDS, call)
+            local answer = callWithin(tasks.spawn, tasks.delay, tasks.resume, SessionFormat.CALL_TIMEOUT_SECONDS, call)
             local saw = last.seen
             if answer.status ~= "returned" or saw == nil then
                 -- It may have landed: the next turn carries the same session id and finds out.

@@ -71,6 +71,10 @@ export type Build = {
     leak: number,
 }
 
+-- What becomes of a teleport once the game calls TeleportService: the player arrives at the other
+-- server, the call raises, or it returns and `TeleportInitFailed` comes a moment later.
+export type TeleportFate = "arrive" | "raise" | "initFailed"
+
 export type ReceiptAnswer = "PurchaseGranted" | "NotProcessedYet"
 
 -- The game of one server.
@@ -87,6 +91,12 @@ export type Game = {
     processReceipt: (userId: number, purchaseId: string) -> ReceiptAnswer,
     -- One action of the player, picked by the seeded source. Scenarios may also call it directly.
     act: (userId: number, action: string, args: ActionArgs?) -> (),
+    -- Sends the player of that visit to another server through the library (requirement E9):
+    -- `send` stands for TeleportService, and the library calls it only once the record is
+    -- released. Yields. "Sent", or why the player stays.
+    teleport: (userId: number, instance: string, send: () -> ()) -> string,
+    -- TeleportInitFailed for a player this server had sent: they never left, and are loaded again.
+    teleportFailed: (userId: number, instance: string) -> (),
     -- PlayerRemoving for everyone, then BindToClose. Yields until the server is gone.
     shutdown: () -> (),
 }
@@ -102,6 +112,9 @@ export type Platform = {
     -- The player disconnects. With `unnoticed`, the server is not told: it keeps the session until
     -- `notice` (a lagging server, or one that resumes from a freeze).
     leave: (userId: number, unnoticed: boolean?) -> (),
+    -- The player asks to go to another server, through the game of the server they are on.
+    -- Returns at once. `fate` is what the platform makes of the call to TeleportService.
+    teleport: (userId: number, to: string, fate: TeleportFate?) -> (),
     -- The old server learns that the player left.
     notice: (userId: number, server: string) -> (),
     -- The server sent the player away (failed load, lost session).

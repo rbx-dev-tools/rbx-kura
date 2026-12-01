@@ -7,6 +7,7 @@
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local encodeRobloxJson = require("../fakes/encodeRobloxJson")
+local resumeThread = require("../../src/libraries/resumeThread")
 
 local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Services
     local stores: { [string]: ServiceTypes.DataStore } = {}
@@ -38,6 +39,14 @@ local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Serv
         return server.getFresh(name, key)
     end
 
+    -- A defect of the game or of the library, not an outcome: it becomes a thread that threw, which
+    -- the checker reports.
+    local function fail(message: string)
+        server.spawn(function()
+            error(message, 0)
+        end)
+    end
+
     return {
         dataStores = { get = get, getFresh = getFresh },
         clocks = { clock = server.clock.clock, time = server.clock.time },
@@ -58,6 +67,9 @@ local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Serv
                 end
             end,
             wait = server.sleep,
+            resume = function(waiter: thread, arrived: boolean)
+                resumeThread(waiter, arrived, fail)
+            end,
         },
         server = {
             jobId = server.jobId,
@@ -80,12 +92,7 @@ local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Serv
             warn = function(message: string)
                 table.insert(server.log, "warn: " .. message)
             end,
-            fail = function(message: string)
-                -- A defect, not an outcome: it becomes a thread that threw, which the checker reports.
-                server.spawn(function()
-                    error(message, 0)
-                end)
-            end,
+            fail = fail,
             count = function(name: string, amount: number)
                 table.insert(server.log, `count: {name} {amount}`)
             end,

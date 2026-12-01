@@ -333,7 +333,10 @@ Adapters today:
   chest deposit is a debit and an outbox entry in one write, delivered once by sequence number.
   The chests are world records of the core, which `world` reads; no server of the test game holds
   one, so a deposit waits in the inbox of its chest and counts as in transit. `readStored` and
-  `world.read` report what waits in the outbox, the inbox and the parked entries of a record. It
+  `world.read` report what waits in the outbox, the inbox and the parked entries of a record. Its
+  `teleport` is `teleportAsync` (capability `teleport`): the test game hands it the call to the
+  platform, and a record the library loads again by itself, after a teleport that did not
+  happen, reaches the game through the hooks `onReloading` and `onReloaded`. It
   has no transaction, no audit, no tool and no limit yet: a trade is still four changes made by
   hand, and the scenarios that need one of those are not applicable to it.
 - `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
@@ -387,6 +390,26 @@ every scenario (C4), with the default writing mode `copy`. The 40-seed sweep of 
 the same violations on the same seeds as without them (T1 and I1 in the 9 scenarios above, none
 elsewhere) and no thread error: no operation of the test game or of the modules is impure, none
 yields, and no replay at a save found a difference.
+**The edges of a session, 40 seeds** (version 7: the renewal that reuses the stored form, the
+teleport, the gate woken through the tasks port). The nineteen scenarios of the session protocol
+were swept before and after the change of the renewal, on the same seeds: every figure is the
+same, row for row. The stale window stays at 1.5 s at most in `frozenServer` (median 0.3 s), and
+the most a crash loses at 19.1 s of play in `serverCrash` (median 9.5 s), under two renewal
+periods. No violation of P1 to P4, E1 to E5 in any of them; T1 and I1 remain where the paragraph
+above says.
+
+| Scenario | Violations | Stale window max / median (s) | Data lost max (s) | Slowest load (s) | Measure |
+|---|---|---|---|---|---|
+| `fullServerRenewals` | none | 0.0 / 0.0 | 0.0 | - | 26.3 % of the experience's writes, 16.6 % of the server's `UpdateAsync` budget, 0 throttled |
+| `teleportSaved` | none | 0.1 / 0.1 | 0.0 | 0.6 | 624 loads, none waited |
+| `teleportSaveFailed` | none | 0.1 / 0.1 | 0.0 | 0.6 | |
+| `teleportSaveUnknown` | none | 1.4 / 1.2 | 0.0 | 0.6 | 83 writes landed while their call raised |
+| `teleportInitFailed` | none | 0.1 / 0.1 | 0.0 | 0.6 | |
+
+The stale window of `teleportSaveUnknown` is the time between a release that landed behind an
+error and the write that finds it: the profile is read-only and its exits are closed all along,
+so nothing is served from it. A full sweep of every scenario was not run again: the other
+scenarios do not go through the code that changed.
 
 ## The test game
 
@@ -440,6 +463,8 @@ the amount.
 | E5 | A failed load destroys nothing | A session that loaded less than the key held never writes the key |
 | A1, E6 | An ordinary action is free | A run of earns bracketed by a scenario neither moves the clock (it never yields) nor sends a data store request. A burst of actions that write at once leaves at least one request in the budgets of the server |
 | E7 | A record does not grow until it breaks | The data store never refuses a value of the profile store (too large, or not valid UTF-8) |
+| E9 | A teleported player is sent only once released, and finds a session | The call to TeleportService comes while the source no longer holds the record, and never in a teleport the library answered as cancelled. The destination loads within 5 s (the record was free). A player who was not sent after all (the call raised, `TeleportInitFailed`) gets a session on the source again within 60 s. What the player had is judged by the loss measure (`checkTeleports`) |
+| E10 | The renewals of a full server stay within their share of the write budget | In a span a scenario brackets (`budgetStart`, `budgetEnd`), the writes of the server to the profile keys stay under 35 % of what the experience may write with that many players, no request of the server meets a throttle code (the fake records them), and every record is still held at the end. Measures: the share of the experience's writes and of the server's own budget (`checkRenewalBudget`) |
 | S1 | Unknown slices are kept | Once a key holds a slice the game does not declare, every later write of a game server still holds it |
 | S2, S3, I4 | A refused load changes nothing | After a load refused with `MigrationFailed`, `NewerData` or `Corrupt`, no write of that server changes the player data of the key. No server writes over a record migrated by a build it does not know (S3). No session is opened on data the game cannot read, and such data is never replaced (I4) |
 | I2, I3 | The audit tells the truth | For a library with an audit: in a `lossless` scenario the coins it reported add up to the coins stored (I2); a bug that creates value shows in it within a day (I3) |
@@ -455,8 +480,8 @@ there, and otherwise the last server that loaded the profile.
 The specs prove that the checks bite. In `bench/invariants/checkHistory.spec.luau` the naive
 adapter is caught on P1, P2, P4, T1, I1, I4, S1, S2, E4, E5, E7, T5, on T2 with its two-write
 transaction, and on T3, T6, X1, X5, N4, N5 and I2 with its modules; ProfileStore is caught on P2,
-P3 and E6. The rules no adapter of the bench breaks by itself (A1, I3, S3, a record left prepared,
-value in transit) have a spec next to their check that hands it the exact history
+P3 and E6. The rules no adapter of the bench breaks by itself (A1, I3, S3, E9, E10, a record left
+prepared, value in transit) have a spec next to their check that hands it the exact history
 (`bench/spec/checkSynthetic.luau`).
 
 ## The scenarios
@@ -490,6 +515,11 @@ capabilities without which it is not run.
 | `dataStoreOutage1Hour` | P5, E5 |  | Every data store call of the experience fails for an hour. |
 | `failedRead` | E5 |  | A player arrives on a server that can neither read nor write that player's key for a while: nothing may be written over the data it could not read. |
 | `shutdownFiftyPlayers` | E4 |  | A server with fifty players shuts down while every data store call takes one to three seconds; eight players had just left, so their releases are still in flight. |
+| `fullServerRenewals` | E10, E3 |  | A server holds the records of fifty players for an hour and nobody plays: every write is a renewal, under the request budgets of a full server. |
+| `teleportSaved` | E9, P4 | teleport | Players are teleported between three servers through the library: each is sent once their record is saved and released, and the destination loads it with no wait. |
+| `teleportSaveFailed` | E9, E1 | teleport | The write that saves and releases a teleported player is dropped before it leaves (a full throttle queue): the teleport is cancelled, the player plays on, and is sent later. |
+| `teleportSaveUnknown` | E9, E1, E2 | teleport | The write that saves and releases a teleported player raises, landed or not: the teleport is cancelled, and the player keeps a session here, loaded again when the release had landed. |
+| `teleportInitFailed` | E9, P4 | teleport | A teleport fails after the record was released: the call to the platform raises, or it returns and TeleportInitFailed follows. The player never left and is loaded again here. |
 | `ordinaryActionSpam` | A1, E6 |  | A player earns two thousand times in a row, in one thread of the server: no earn may yield, and the run may not cost a single data store request. |
 | `tradeSpam` | E6 |  | One player asks for nine hundred deposits of one coin in a minute, an action that writes at once: the request budget every player of the server saves with must not run dry. |
 | `unboundedList` | E7 |  | A player keeps writing notes of 400 KB until the profile passes the 4 MB a key can hold, then changes server. |
@@ -759,8 +789,10 @@ The runner builds the same place as the conformance suite, now with `src` and `b
 it, saves it as a version of the test place, and starts **three Luau execution tasks at once** on
 that version: three real servers of one universe, on the same data stores. Each task runs
 `bench/cloud/task/realcore.luau`, which builds the ports with the core's own
-`createRobloxServices` and hands them to `runRole`, which plays the role in a thread of its own
-(see "First results of the core suite" for why). Everything else is plain Luau, the same files
+`createRobloxServices` and hands them to `runRole`. Roles A and B are played in a thread of their
+own (see "First results of the core suite" for why); role C is played in the main thread of its
+task and ends on `releaseAsync`, which is the check of requirement E12 on a real server: its task
+completes only if the core wakes that thread through the engine. Everything else is plain Luau, the same files
 the simulation runs.
 
 - **No player is needed.** A role drives sessions by record id through the public API of the core
@@ -793,13 +825,14 @@ the simulation runs.
 | `erroredSave` | A, B | A save of A lands and its call raises: it must answer `Unknown`, then be recognised as saved at the next write through `lastSession` and the revision. The release is made to raise the same way and must still be reported saved; B must find the record free |
 | `leaseUnconfirmed` | A | The acquisition lands and raises, so the load adopts the record with no lease, and the write that confirms it is held back 3 s: the exits must be closed at every look until it is saved, and open after. A save that fails must close them again |
 | `crashTakeover` | A, B, C | A is cut off without a release. B and C load the record: neither may get it before 35 s on its own clock. The exits of A must have closed by themselves before that. The first taker is then asked for the record by the second and hands it over. A, reconnected, saves: it must be refused, and the 1000 coins it believed in must never reach the key |
+| `renewals` | A, B, C | Each server holds five records of its own for 40 s with nothing changed, all three at the same time, and reads its request budgets every 5 s. Every renewal must answer `Saved` (a throttle code shows as a save that failed) and no budget may read empty. Measured: renewals per record and per minute, the lowest `UpdateAsync` budget, and how the budget moved (requirement E10) |
 
 ### What is judged
 
 `judgeRun` reads the events of the three tasks and gives each scenario a verdict: **pass**,
 **fail** with the evidence, or **inconclusive** (a role did not get that far, an injection did not
-take, or two wall clocks are too close to order). Besides the check of each scenario, all five are
-held to:
+take, or two wall clocks are too close to order). Besides the check of each scenario, the five
+that two servers play on one record are held to:
 
 - **no two owners** (`checkOwners`): the spans in which two servers had their exits open on the
   same record never overlap. They are read on two wall clocks, so an overlap under 2 s is
@@ -853,8 +886,8 @@ gh run download --name core-results
 ```
 
 It reads the same three secrets and needs the same key as the conformance suite. One run is one
-saved place version, three tasks of two to three minutes, about 150 data store requests a server,
-and three small stores that are deleted. Locally, with the key in the environment:
+saved place version, three tasks of three to four minutes, about 200 data store requests a
+server, and three small stores that are deleted. Locally, with the key in the environment:
 `lune run realcore`; without one, `lune run realcore -- simulate [--seed <n>]`.
 
 ### What the core suite cannot tell
@@ -866,8 +899,12 @@ and three small stores that are deleted. Locally, with the key in the environmen
 - **Nobody freezes.** A task cannot stop the threads of its server and resume them.
 - **Two clocks.** "No two owners" compares wall clocks of two servers, with 2 s of tolerance. The
   takeover bound and the lease of the holder are each read on one clock and need none.
-- **No player, no shutdown with players, no budget pressure**: a server with no player has the
-  smallest request budgets, and the run stays far below them.
+- **No player, no shutdown with players**: a server with no player has the smallest request
+  budgets, 60 requests a minute and a type. The `renewals` measurement takes about half of that
+  on each server (33 renewals a minute for five records) and a third of the 300 writes a minute
+  of an experience with nobody connected: it shows what a renewal draws and whether a throttle
+  code appears at that share, not the budgets of a full server, which grow with its players
+  (scenario `fullServerRenewals` on the bench).
 
 ### First results of the core suite
 
@@ -927,11 +964,20 @@ gate wakes its waiters with `coroutine.resume` from the thread that opens it, he
 session. The main thread of the task was then running inside that `coroutine.resume`: when it
 returned, its results went back to the lane's thread, not to the engine, which never learned that
 the script had ended. A and B ended on a read of the data stores, which the engine resumes, and
-their tasks completed. The fix is in the suite: `runRole` plays the role in a thread of its own,
-and the main thread only waits for it with `task.wait` (`runApart`, whose spec plays both cases).
-The same property of the gate touches a game in one place: `closeSessions` is the `BindToClose`
-callback, and it returns on the thread of the last session to end. Whether the engine then waits
-for the full 30 s is not known (design, section 16).
+their tasks completed. The first fix was in the suite: `runRole` plays the role in a thread of its
+own, and the main thread only waits for it with `task.wait` (`runApart`, whose spec plays both
+cases). The same property of the gate touched a game in one place: `closeSessions` is the
+`BindToClose` callback, and it returned on the thread of the last session to end. Whether the
+engine then waited for the full 30 s is not known (design, section 16).
+
+**The fix in the core (requirement E12, design 23.3).** A gate now wakes its waiters through the
+tasks port (`tasks.resume`, which is `task.spawn(thread, arrived)` on Roblox), never by
+`coroutine.resume` from the thread that opens it, and `closeSessions` waits with `tasks.wait`, so
+the thread `BindToClose` called returns from a wait of the engine. On the fake engine of
+`runApart.spec` a waiter woken through the port returns to the engine, and one woken by
+`coroutine.resume` still does not. Role C of the suite is played without `runApart` again and
+ends on `releaseAsync`: the next run on real servers says whether its task completes. It has not
+run there since the fix (the key is the coordinator's).
 
 ## Speed
 

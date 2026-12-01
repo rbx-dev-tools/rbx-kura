@@ -39,6 +39,12 @@ export type Reason =
     | "Erased"
     | "Unresolved" -- a plug-in could not settle what the record held
     | "OtherMode" -- the record belongs to an instance of another mode (C3)
+    -- The core, on a teleport (E9); `TeleportRefusal` says which reasons `teleportAsync` answers.
+    | "SaveFailed" -- the write that saves and releases did not land: the session goes on
+    | "SaveUnknown" -- that write may have landed: read-only until the next write tells
+    | "NotOwned" -- another server took the record meanwhile
+    | "SendFailed" -- `send` raised: the record was loaded again on this server
+    | "ReloadFailed" -- `send` raised and the record could not be loaded again
     -- The modules: transfers (inbox) and drops.
     | "SameRecord"
     | "NoTarget"
@@ -68,6 +74,29 @@ export type Pending<R> = {
     -- Calls `listener` once it settles, at once when it already has.
     settled: (listener: (result: Result<R>) -> ()) -> Cleanup,
 }
+
+-- Why `teleportAsync` did not send the player (requirement E9), by the step that stopped it:
+--   "NotLoaded"     no session is held for the id
+--   "Closing"       the server is shutting down
+--   "Releasing"     a release or another teleport of the session is under way
+--   "SaveFailed"    the write cannot have landed: the session goes on, and its exits reopen
+--                   after its next confirmed save
+--   "SaveUnknown"   the write may have landed: the profile stays read-only until the next write
+--                   tells, then the session goes on, or the record is loaded again here
+--   "NotOwned"      the record went to another server: the session is over
+--   "SendFailed"    saved and released, then the teleport raised (`detail` is its error): the
+--                   record was loaded again on this server
+--   "ReloadFailed"  the same, and the record could not be loaded again: the player has no
+--                   session here, which `sessionLost` announced
+export type TeleportRefusal =
+    "NotLoaded"
+    | "Closing"
+    | "Releasing"
+    | "SaveFailed"
+    | "SaveUnknown"
+    | "NotOwned"
+    | "SendFailed"
+    | "ReloadFailed"
 
 -- What a save did (requirement E1). `Failed` cannot have landed; `Unknown` may have.
 export type SaveOutcome = "Saved" | "NotOwned" | "Failed" | "Unknown"
@@ -260,6 +289,16 @@ export type PlayerData = {
     saveAsync: (id: Id) -> SaveOutcome,
     loadAsync: (id: Id, cancelled: (() -> boolean)?) -> Result<Session>,
     releaseAsync: (session: Session) -> SaveOutcome,
+    -- Sends a player to another place or server (requirement E9). Yields. `send` is the game's
+    -- call to `TeleportService`, made only once the record is saved and released, so the
+    -- destination finds it free; nothing of value goes in `TeleportData`. When the teleport does
+    -- not happen the reason is a `TeleportRefusal`, and the player keeps a session here: the same
+    -- one, or the record loaded again (`loaded` fires, `sessionOf` gives the new session).
+    -- `cancelled` says that the player left meanwhile: nothing is loaded again for a player who
+    -- is gone. On `TeleportInitFailed` for a player this call sent, call `loadAsync` again.
+    teleportAsync: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> Result<nil>,
+    -- The session this server holds for an id, nil when it holds none.
+    sessionOf: (id: Id) -> Session?,
 
     -- `bind` is called for every session held and every session loaded later; what it returns is
     -- called when that session ends, for any reason.

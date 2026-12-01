@@ -52,6 +52,9 @@ local function summariseSeeds(
         releases = 0,
         releasesMisreported = 0,
         threadErrors = 0,
+        maxWriteShare = 0,
+        maxServerWriteShare = 0,
+        throttled = 0,
         virtualSeconds = 0,
         steps = 0,
     }

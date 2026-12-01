@@ -10,11 +10,11 @@ local createGate = require("../../libraries/createGate")
 local safeRun = require("../../libraries/safeRun")
 
 -- Instantiated through a typed variable: one solver does not infer T from the annotation alone.
-local createDone: (raise: (message: string) -> ()) -> LibraryTypes.Gate<boolean> = createGate
+local createDone: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<boolean> = createGate
 
 local function closePlugins(context: SessionTypes.Context)
     local services = context.services
-    local done = createDone(context.raise)
+    local done = createDone(services.tasks.resume)
     local running = 0
     for _, plugin in table.clone(context.plugins) do
         local beforeClose = plugin.beforeClose

@@ -10,6 +10,7 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
+local SliceTypes = require("../slices/SliceTypes")
 local announceExits = require("./announceExits")
 local callGame = require("../../libraries/callGame")
 local callWithin = require("../../libraries/callWithin")
@@ -26,6 +27,7 @@ local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
 local readFresh = require("./readFresh")
 local readStamp = require("../../libraries/readStamp")
+local reopenSession = require("./reopenSession")
 local resolveUnknown = require("./resolveUnknown")
 local scheduleSaves = require("./scheduleSaves")
 local settleReplay = require("./settleReplay")
@@ -37,6 +39,9 @@ local writeRecord = require("../record/writeRecord")
 type Sent = { seen: SessionTypes.SaveSeen?, committed: boolean, outcome: SessionTypes.SaveOutcome }
 
 -- Sends the write and says what became of it. `Failed` cannot have landed; `Unknown` may have.
+-- What the codecs made of the live values: the stored slices, and the form of each to keep.
+type Encoded = { stored: { [string]: unknown }, forms: { [string]: SliceTypes.StoredForm } }
+
 local function send(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
@@ -67,7 +72,7 @@ local function send(
         end)
         return value ~= nil
     end
-    local answer = callWithin(services.tasks.spawn, services.tasks.delay, context.raise, seconds, call)
+    local answer = callWithin(services.tasks.spawn, services.tasks.delay, services.tasks.resume, seconds, call)
     if answer.status == "raised" then
         return { seen = nil, committed = false, outcome = classifyError(answer.message) }
     elseif answer.status == "timeout" then
@@ -139,9 +144,15 @@ local function saveSession(
         end
     end
     -- The codecs are game code (A12): one that raises or yields fails this save, and is reported.
-    local encoded = callGame(context.detectYields, encodeSlices, context.slices, session.data)
+    -- A slice that did not change since the last confirmed write goes out in the stored form of
+    -- that write: a renewal with nothing changed runs no codec (E10).
+    local encoded = callGame(context.detectYields, function(): Encoded
+        local stored, kept = encodeSlices(context.slices, session.data, session.forms)
+        return { stored = stored, forms = kept }
+    end)
+    local forms: { [string]: SliceTypes.StoredForm } = if encoded.ok then encoded.value.forms else session.forms
     if encoded.ok then
-        local slices = encoded.value
+        local slices = encoded.value.stored
         sent = send(context, session, {
             mergeZones = function(stored: { [string]: unknown }): { [string]: unknown }
                 return mergeZones(plugins, save, stored)
@@ -178,6 +189,7 @@ local function saveSession(
         session.failures = 0
         if sent.committed then
             session.savedRevision = revision
+            session.forms = forms
             session.lastOutcome = "Saved"
             session.leaseStart = sentAt
         end
@@ -217,10 +229,17 @@ local function saveSession(
     end
     if outcome == "NotOwned" then
         endSession(context, session, if session.state == "Releasing" then "NotOwned" else "lost", "NotOwned", tell)
-    elseif outcome == "Saved" and release then
+    elseif outcome == "Saved" and (release or (seen ~= nil and seen.releaseLanded)) then
+        -- This write released the record, or found in the key the release of a teleport whose
+        -- outcome was unknown (design 23.1): either way the session is over.
         endSession(context, session, session.releaseReason, "Saved", tell)
     else
         tell()
+        if outcome == "Saved" then
+            -- A write of the session committed after the unknown release of a teleport, which
+            -- can therefore no longer land: the session is held again.
+            reopenSession(context, session, "Resolving")
+        end
         if outcome == "Saved" and seen ~= nil and seen.requested then
             -- Another server asked for the record: exits close now, then the save that releases.
             startRelease(context, session, "Requested")

@@ -101,6 +101,11 @@ local function createStage(
     for scenario, userId in CoreRunFormat.PLAYERS do
         scenarios[userId] = scenario
     end
+    for _, first in CoreRunFormat.RENEWAL_FIRST_ID do
+        for index = 0, CoreRunFormat.RENEWAL_RECORDS - 1 do
+            scenarios[first + index] = CoreRunFormat.RENEWALS
+        end
+    end
     local function scenarioOf(id: Id): string
         return scenarios[id] or CoreRunFormat.RUN
     end
@@ -245,6 +250,10 @@ local function createStage(
         end,
         wait = function(seconds: number)
             tasks.wait(seconds)
+        end,
+        budget = function(requestType: string): number?
+            local budget = engine.budget
+            return if budget ~= nil then budget(requestType) else nil
         end,
         load = load,
         save = save,

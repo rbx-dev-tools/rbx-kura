@@ -27,11 +27,14 @@ local startRelease = require("./startRelease")
 
 type Lane = LibraryTypes.Lane<SessionTypes.SaveKind, SessionTypes.Answer>
 
--- What a queued request and a new one become: a release wins, then a save asked for, which renews
--- the lease all the same; two renewals stay one.
+-- What a queued request and a new one become: a release wins, then the write of a teleport, then
+-- a save asked for, which renews the lease all the same (each carries the save); two renewals
+-- stay one.
 local function merge(queued: SessionTypes.SaveKind, asked: SessionTypes.SaveKind): SessionTypes.SaveKind
     if queued == "release" or asked == "release" then
         return "release"
+    elseif queued == "teleport" or asked == "teleport" then
+        return "teleport"
     elseif queued == "save" or asked == "save" then
         return "save"
     end
@@ -82,9 +85,15 @@ local function loadSession(
         elseif kind == "release" or session.state == "Releasing" then
             return { outcome = releaseSession(context, session) }
         end
-        return { outcome = saveSession(context, session, kind, SessionFormat.CALL_TIMEOUT_SECONDS) }
+        -- A teleport saves and releases in one try: it is cancelled when that write does not land.
+        -- One that was cancelled before its turn is a save like any other.
+        local sent: SessionTypes.SaveKind = kind
+        if kind == "teleport" then
+            sent = if session.state == "Teleporting" then "release" else "save"
+        end
+        return { outcome = saveSession(context, session, sent, SessionFormat.CALL_TIMEOUT_SECONDS) }
     end
-    local lane: Lane = createLane(services.tasks.spawn, context.raise, perform, merge)
+    local lane: Lane = createLane(services.tasks.spawn, services.tasks.resume, perform, merge)
     session.lane = lane
     -- Each value is frozen, not the table that holds them: a change replaces a value. A slice whose
     -- freeze a live game turned off keeps its value unfrozen (A10).

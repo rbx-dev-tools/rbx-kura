@@ -11,7 +11,7 @@ local function readFresh(context: SessionTypes.Context, name: NamingTypes.Name, 
         local value, info = services.dataStores.getFresh(name.store, name.key)
         return { value = value, info = info }
     end
-    local answer = callWithin(services.tasks.spawn, services.tasks.delay, context.raise, seconds, read)
+    local answer = callWithin(services.tasks.spawn, services.tasks.delay, services.tasks.resume, seconds, read)
     if answer.status == "returned" then
         return answer.value
     end

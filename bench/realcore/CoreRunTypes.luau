@@ -17,6 +17,9 @@ export type Engine = {
     nowMs: () -> number,
     encode: (value: unknown) -> string,
     print: (line: string) -> (),
+    -- What is left of the request budget of this server for a request type ("UpdateAsync",
+    -- "SetIncrementAsync", "GetAsync"), when the engine can tell.
+    budget: ((requestType: string) -> number)?,
 }
 
 export type Options = {
@@ -82,6 +85,8 @@ export type Stage = {
     elapsed: () -> number,
     left: () -> number,
     wait: (seconds: number) -> (),
+    -- What is left of a request budget of this server, nil when the engine cannot tell.
+    budget: (requestType: string) -> number?,
     -- Each of these makes the call and sends an event with what it answered and how long it took.
     load: (scenario: string, id: Id) -> PlayerDataTypes.Session?,
     save: (scenario: string, id: Id) -> string,

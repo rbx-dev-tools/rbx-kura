@@ -11,12 +11,14 @@ local checkOwnerWrites = require("./checkOwnerWrites")
 local checkPlayersServed = require("./checkPlayersServed")
 local checkReceipts = require("./checkReceipts")
 local checkRefusedLoads = require("./checkRefusedLoads")
+local checkRenewalBudget = require("./checkRenewalBudget")
 local checkSavedOnKey = require("./checkSavedOnKey")
 local checkSchema = require("./checkSchema")
 local checkShutdown = require("./checkShutdown")
 local checkStaleServing = require("./checkStaleServing")
 local checkStoreRefusals = require("./checkStoreRefusals")
 local checkTakeovers = require("./checkTakeovers")
+local checkTeleports = require("./checkTeleports")
 local checkTemplateOverwrite = require("./checkTemplateOverwrite")
 local checkThreadErrors = require("./checkThreadErrors")
 local checkTools = require("./checkTools")
@@ -45,6 +47,8 @@ local CHECKS: { InvariantTypes.Check } = {
     checkTools,
     checkAudit,
     checkNaming,
+    checkRenewalBudget,
+    checkTeleports,
     measureDataLost,
     checkLossless,
     measureErroredWrites,

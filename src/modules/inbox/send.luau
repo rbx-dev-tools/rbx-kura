@@ -32,7 +32,7 @@ local function refused(
     reason: PlayerDataTypes.Reason,
     detail: unknown?
 ): PlayerDataTypes.Pending<nil>
-    return refusedPending(id, state.raise, reason, detail)
+    return refusedPending(id, state.host.services.tasks.resume, state.raise, reason, detail)
 end
 
 local function send(
@@ -114,7 +114,7 @@ local function send(
     host.setZone(session, InboxFormat.ZONE_OUTBOX, outbox)
     host.log("transfer", session, { outcome = "Sent", operation = transfer.name, counterpart = to })
 
-    local control = createPending(`{from}>{key}`, state.raise)
+    local control = createPending(`{from}>{key}`, state.host.services.tasks.resume, state.raise)
     local source = sourceOf(state, session)
     source.pendings[key] = control
     requestSave(state, source)

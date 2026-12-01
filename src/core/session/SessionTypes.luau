@@ -13,8 +13,20 @@ export type Id = PlayerDataTypes.Id
 export type SaveOutcome = PlayerDataTypes.SaveOutcome
 
 -- "Held" has two faces, open and frozen, and the difference is not a state: it is what
--- `exitsOpen` computes from the clocks at every call.
-export type State = "Loading" | "Held" | "Releasing" | "Ended"
+-- `exitsOpen` computes from the clocks at every call. A teleport (design 23.1) has two states of
+-- its own, both read-only with the exits closed, as "Releasing" is: "Teleporting" while its one
+-- write that saves and releases is asked for or in flight, and "Resolving" once that write
+-- answered `Unknown`, until a later write tells whether the release landed.
+export type State =
+    "Loading"
+    | "Held"
+    | "Teleporting"
+    | "Resolving"
+    | "Releasing"
+    | "Ended"
+    | "Held"
+    | "Releasing"
+    | "Ended"
 
 -- A holder as a taker observed it. Liveness is the counter, never a date.
 export type Holder = { sessionId: string, epoch: number, renewCount: number }
@@ -27,8 +39,9 @@ export type Observation = { holder: Holder, since: LibraryTypes.Stamp }
 export type Answer = { outcome: SaveOutcome }
 
 -- What a lane carries: a save the game or a module asked for, the periodic save that renews the
--- lease (the same write, told apart in the log, X7), or the save that releases.
-export type SaveKind = "save" | "renew" | "release"
+-- lease (the same write, told apart in the log, X7), the one try of a teleport to save and
+-- release, or the save that releases and is tried until it lands.
+export type SaveKind = "save" | "renew" | "teleport" | "release"
 
 -- When the next periodic save or retry is due: `after` seconds from `from`.
 export type Due = { from: LibraryTypes.Stamp, after: number }
@@ -55,6 +68,9 @@ export type Session = {
     changed: { [string]: number },
     -- Migrations the load ran, which the saves list in the record.
     migrations: { string },
+    -- The stored form of each slice that has a codec, as the last confirmed write sent it, with
+    -- the live value it came from (E10): a renewal with nothing changed writes these again.
+    forms: { [string]: SliceTypes.StoredForm },
     -- The zones of the plug-ins in memory, by name (design 11.1): as the record held them at the
     -- load, then as the plug-ins replace them. A zone is replaced as a whole, never changed in
     -- place, so a shallow copy of this table is the snapshot of a save.

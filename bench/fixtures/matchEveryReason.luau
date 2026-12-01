@@ -59,6 +59,16 @@ local function explain(result: PlayerDataTypes.Result<number>): string
         return "your data was erased"
     elseif reason == "OtherMode" then
         return "your data is kept by another part of the game"
+    elseif reason == "SaveFailed" then
+        return "the trip was cancelled, try again"
+    elseif reason == "SaveUnknown" then
+        return "the trip was cancelled, your data is being checked"
+    elseif reason == "NotOwned" then
+        return "your data is open on another server"
+    elseif reason == "SendFailed" then
+        return "the trip failed, you stay here"
+    elseif reason == "ReloadFailed" then
+        return "the trip failed and your data could not be loaded again"
     elseif reason == "Unresolved" then
         return "your data is not settled yet"
     elseif reason == "SameRecord" then

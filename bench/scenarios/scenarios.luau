@@ -13,6 +13,7 @@ local failingMigration = require("./stories/failingMigration")
 local floodedInbox = require("./stories/floodedInbox")
 local frozenServer = require("./stories/frozenServer")
 local frozenServerBuffered = require("./stories/frozenServerBuffered")
+local fullServerRenewals = require("./stories/fullServerRenewals")
 local gameUpdate = require("./stories/gameUpdate")
 local giftThenCrash = require("./stories/giftThenCrash")
 local isolatedTester = require("./stories/isolatedTester")
@@ -43,6 +44,10 @@ local shutdownFiftyPlayers = require("./stories/shutdownFiftyPlayers")
 local soup = require("./stories/soup")
 local stolenReleasedThenOldWrites = require("./stories/stolenReleasedThenOldWrites")
 local switchOffDuringTrade = require("./stories/switchOffDuringTrade")
+local teleportInitFailed = require("./stories/teleportInitFailed")
+local teleportSaveFailed = require("./stories/teleportSaveFailed")
+local teleportSaveUnknown = require("./stories/teleportSaveUnknown")
+local teleportSaved = require("./stories/teleportSaved")
 local tradeSpam = require("./stories/tradeSpam")
 local transactionInterleaved = require("./stories/transactionInterleaved")
 local unboundedList = require("./stories/unboundedList")
@@ -73,6 +78,11 @@ local scenarios: { ScenarioTypes.Scenario } = {
     dataStoreOutage1Hour,
     failedRead,
     shutdownFiftyPlayers,
+    fullServerRenewals,
+    teleportSaved,
+    teleportSaveFailed,
+    teleportSaveUnknown,
+    teleportInitFailed,
     ordinaryActionSpam,
     tradeSpam,
     unboundedList,

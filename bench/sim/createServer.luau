@@ -41,6 +41,9 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
         refused = function(op: string, store: string, key: string)
             history.record({ kind = "storeRefused", server = name, store = store, key = key, id = op })
         end,
+        throttled = function(op: string, store: string, key: string, level: DataStoreTypes.ThrottleLevel)
+            history.record({ kind = "throttled", server = name, store = store, key = key, id = op, detail = level })
+        end,
         scheduler = scheduler,
         backend = parts.backend,
         faults = parts.faults,

@@ -101,6 +101,12 @@ export type Metrics = {
     releasesMisreported: number,
     releases: number,
     threadErrors: number,
+    -- Over the spans a scenario brackets for it (`checkRenewalBudget`): the largest share the
+    -- writes of a server took of the write budget of the experience and of its own budget, and
+    -- the requests that met a throttle code.
+    writeShare: number,
+    serverWriteShare: number,
+    throttled: number,
 }
 
 -- One measure of `Metrics` and how the summary of a sweep folds it over the seeds, into the field

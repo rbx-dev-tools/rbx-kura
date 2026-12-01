@@ -86,6 +86,10 @@ export type Prepared = {
     migrations: { string },
 }
 
+-- What a slice became in a write: the live value that was encoded, and the stored form its codec
+-- gave. While the live value is that same table, the stored form is still the one to write (E10).
+export type StoredForm = { live: unknown, stored: unknown }
+
 -- What the declared totals and uniques give for one value of a slice.
 export type Measure = { totals: { [string]: number }, uniques: { [string]: boolean } }
 

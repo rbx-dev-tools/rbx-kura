@@ -8,7 +8,7 @@ local createGate = require("../../libraries/createGate")
 local deliverRound = require("./deliverRound")
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
-local createWake: (raise: (message: string) -> ()) -> LibraryTypes.Gate<boolean> = createGate
+local createWake: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<boolean> = createGate
 
 local function run(state: InboxTypes.State, source: InboxTypes.Source)
     local host = state.host
@@ -20,7 +20,7 @@ local function run(state: InboxTypes.State, source: InboxTypes.Source)
             break
         end
         if not progressed and not source.stirred then
-            local wake = createWake(state.raise)
+            local wake = createWake(services.tasks.resume)
             source.wake = wake
             wake.awaitFor(services.tasks.delay, wait)
             if source.wake == wake then

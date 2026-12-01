@@ -123,6 +123,9 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
             wait = function(seconds: number): number
                 return task.wait(seconds)
             end,
+            resume = function(waiter: thread, arrived: boolean)
+                task.spawn(waiter, arrived)
+            end,
         },
         server = {
             jobId = jobId,

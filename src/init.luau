@@ -19,6 +19,7 @@ export type Result<R> = PlayerDataTypes.Result<R>
 export type Reason = PlayerDataTypes.Reason
 export type Failure = PlayerDataTypes.Failure
 export type SaveOutcome = PlayerDataTypes.SaveOutcome
+export type TeleportRefusal = PlayerDataTypes.TeleportRefusal
 export type Slice<T> = PlayerDataTypes.Slice<T>
 export type SliceDefinition<T> = PlayerDataTypes.SliceDefinition<T>
 export type Operation<A, R> = PlayerDataTypes.Operation<A, R>

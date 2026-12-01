@@ -64,6 +64,23 @@ Shutdown is handled by the instance itself: it binds to `BindToClose`, stops val
 
 A game that wants another policy than `bindPlayers` calls `loadAsync(userId)` and `releaseAsync(session)` itself. A release takes the session a load returned, not the player, so the handler of an old visit can never release a new one.
 
+## Teleport a player
+
+A game that sends players to another place or server teleports through the library, so a player is never sent while their data is unsaved, and the destination finds the record free:
+
+```luau
+local result = playerData.teleportAsync(player.UserId, function()
+    TeleportService:TeleportAsync(placeId, { player })
+end, function()
+    return player.Parent == nil -- the player left meanwhile
+end)
+if not result.ok then
+    -- "SaveFailed", "SaveUnknown", "SendFailed"...: the player stays, with a session on this server
+end
+```
+
+The library saves and releases the record in one write and calls the function only when that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`loaded` fires, and `bindPlayers` follows it). On `TeleportService.TeleportInitFailed` for a player it had sent, the game calls `loadAsync(userId)` again. Nothing of value goes in `TeleportData`.
+
 ## Declare a slice
 
 A slice is the part of the player's record that one feature owns. All the slices of a player live in one key; a slice is declared with a key and a default, and the rest is optional.

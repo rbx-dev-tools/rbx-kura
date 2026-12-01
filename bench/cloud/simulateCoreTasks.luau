@@ -46,6 +46,9 @@ local function simulateCoreTasks(
                     print = function(line: string)
                         table.insert(printed, line)
                     end,
+                    budget = function(requestType: string): number
+                        return math.floor(server.budget.available(requestType))
+                    end,
                 }
                 server.spawn(function()
                     server.sleep(skew)

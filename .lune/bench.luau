@@ -145,6 +145,16 @@ local function main()
                     metrics.maxLoadSeconds
                 )} s\n`
             )
+            if metrics.writeShare > 0 then
+                stdio.write(
+                    string.format(
+                        "  write budget taken while holding: %.1f %% of the experience, %.1f %% of the server; %d throttled\n",
+                        metrics.writeShare * 100,
+                        metrics.serverWriteShare * 100,
+                        metrics.throttled
+                    )
+                )
+            end
             stdio.write(`  history written to {path}\n`)
             process.exit(if stated > 0 then 1 else 0)
         end

@@ -81,7 +81,7 @@ return function(spec: SpecTypes.Spec)
             },
         })
         local entry = registry.slices.position
-        local encoded = encodeSlices(registry, { position = { x = 3, y = -4 } })
+        local encoded = encodeSlices(registry, { position = { x = 3, y = -4 } }, {})
         expect.equal(encoded, { position = "3;-4" })
         local decode = entry.decode
         expect.equal(if decode then decode(encoded.position) else nil, { x = 3, y = -4 })
@@ -112,7 +112,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal((checkSlice(packed, { data = buffer.create(8) })), "Invalid", "even with a codec")
         local bytes, registry = declare("bytes", recordCodec(default, { data = bytesCodec }))
         expect.equal((checkSlice(bytes, { data = "\0\255 any bytes" })), nil, "bytes in a string")
-        local stored = asTable(encodeSlices(registry, { bytes = { data = "\0\255" } }).bytes)
+        local stored = asTable(encodeSlices(registry, { bytes = { data = "\0\255" } }, {}).bytes)
         expect.equal(if stored then type(stored.data) else nil, "buffer", "stored as a buffer")
         expect.fails(function()
             declare("strict", recordCodec(default, { data = bytesCodec }), true)

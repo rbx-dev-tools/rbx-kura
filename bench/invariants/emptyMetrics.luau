@@ -25,6 +25,9 @@ local function emptyMetrics(): InvariantTypes.Metrics
         releasesMisreported = 0,
         releases = 0,
         threadErrors = 0,
+        writeShare = 0,
+        serverWriteShare = 0,
+        throttled = 0,
     }
     return metrics
 end

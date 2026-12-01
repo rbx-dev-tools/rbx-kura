@@ -35,6 +35,10 @@ export type Tasks = {
     -- Runs `fn` after `seconds`; returns its cancel.
     delay: (seconds: number, fn: () -> ()) -> () -> (),
     wait: (seconds: number) -> number,
+    -- The thread form of `task.spawn`: resumes a thread parked with `coroutine.yield`, at once,
+    -- with `arrived`. Every wait of the library is woken through it, never by `coroutine.resume`,
+    -- so the engine sees a thread of the game end when it returns (requirement E12).
+    resume: (waiter: thread, arrived: boolean) -> (),
 }
 
 export type Server = {

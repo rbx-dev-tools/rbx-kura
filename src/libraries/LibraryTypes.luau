@@ -11,6 +11,10 @@ export type Signal<T...> = {
 -- Starts `fn` after `seconds` and returns the function that cancels it.
 export type Delay = (seconds: number, fn: () -> ()) -> Cleanup
 
+-- Resumes a thread parked with `coroutine.yield`, at once, and passes it `arrived`: the thread form
+-- of `task.spawn`, so the engine is the one that resumes it (requirement E12).
+export type Resume = (waiter: thread, arrived: boolean) -> ()
+
 -- A value that arrives once. Threads that wait for it are resumed when it does.
 export type Gate<T> = {
     isOpen: () -> boolean,
