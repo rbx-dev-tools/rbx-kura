@@ -1,0 +1,181 @@
+-- The game-pass module on the real core (requirement T7): a free trial never becomes a permanent
+-- good, what a trial unlocks is recomputed at each load, and a failed check is never "not owned".
+local GamePassFormat = require("./GamePassFormat")
+local GamePassTypes = require("./GamePassTypes")
+local SpecTypes = require("../../../bench/spec/SpecTypes")
+local TestingTypes = require("../../testing/TestingTypes")
+local asTable = require("../../libraries/asTable")
+local createCoinsGame = require("../../testing/createCoinsGame")
+local createGamePasses = require("./createGamePasses")
+local createMemoryWorld = require("../../testing/createMemoryWorld")
+local readRecord = require("../../core/record/readRecord")
+
+local USER = 1234567890
+local VIP = 98765
+-- The coins the permanent good of the pass gives.
+local GOOD = 1000
+
+-- What the platform answers for the pass: owned, in a trial, neither, or a check that raises.
+type Answer = "owned" | "trial" | "none" | "raise"
+
+type Server = {
+    game: createCoinsGame.CoinsGame,
+    passes: GamePassTypes.GamePasses,
+    checks: () -> number,
+}
+
+local function startServer(world: TestingTypes.MemoryWorld, job: string, answers: { Answer }): Server
+    local game = createCoinsGame(world, job)
+    local checks = 0
+    local passes = createGamePasses(game.playerData, {
+        passes = { vip = VIP },
+        check = function(_: number, _: number): GamePassTypes.Ownership
+            checks += 1
+            local answer = answers[1]
+            if answer == "raise" then
+                error("HTTP 500 (Internal Server Error)", 0)
+            end
+            return { owned = answer == "owned", active = answer == "owned" or answer == "trial" }
+        end,
+    })
+    passes.onOwned("vip", game.earn, function(_: number): number
+        return GOOD
+    end)
+    return {
+        game = game,
+        passes = passes,
+        checks = function(): number
+            return checks
+        end,
+    }
+end
+
+local function load(world: TestingTypes.MemoryWorld, server: Server): boolean
+    local result = server.game.startLoad(USER)
+    for _ = 1, 120 do
+        if result() ~= nil then
+            break
+        end
+        world.advance(1)
+    end
+    local loaded = result()
+    return loaded ~= nil and loaded.ok
+end
+
+local function leave(server: Server)
+    local session = server.game.playerData.sessionOf(USER)
+    if session == nil then
+        error("the record is not held", 0)
+    end
+    server.game.playerData.releaseAsync(session)
+end
+
+local function storedCoins(world: TestingTypes.MemoryWorld, server: Server): (number?, unknown)
+    local name = server.game.playerData.nameOf(USER)
+    local record = readRecord(world.stored(name.store, name.key))
+    if record == nil then
+        return nil, nil
+    end
+    local data = asTable(record.data.coins)
+    local balance = if data ~= nil then data.balance else nil
+    return if type(balance) == "number" then balance else nil, record.zones[GamePassFormat.ZONE]
+end
+
+return function(spec: SpecTypes.Spec)
+    spec.test("a trial unlocks for its session only, and ends with the player offline", function(expect)
+        local world = createMemoryWorld()
+        local answers: { Answer } = { "trial" }
+        local a = startServer(world, "a", answers)
+        expect.truthy(load(world, a))
+        expect.equal(a.passes.status(USER, "vip"), "Trial")
+        expect.truthy(a.passes.active(USER, "vip"), "the trial unlocks now")
+        expect.equal(a.passes.owns(USER, "vip"), false, "a trial is not a purchase")
+        expect.equal(a.game.balance(USER), 0, "no permanent good on a trial")
+        expect.equal(a.game.playerData.saveAsync(USER), "Saved")
+        local coins, zone = storedCoins(world, a)
+        expect.equal(coins, 0)
+        expect.equal(zone, nil, "nothing of the trial is stored")
+
+        leave(a)
+        -- The trial ends while the player is away; no event says so.
+        answers[1] = "none"
+        local b = startServer(world, "b", answers)
+        expect.truthy(load(world, b))
+        expect.equal(b.passes.status(USER, "vip"), "None", "checked again at the load")
+        expect.equal(b.passes.active(USER, "vip"), false)
+        expect.equal(b.game.balance(USER), 0)
+    end)
+
+    spec.test("a trial converted to a purchase grants the good once, in the same write as the pass", function(expect)
+        local world = createMemoryWorld()
+        local answers: { Answer } = { "trial" }
+        local a = startServer(world, "a", answers)
+        expect.truthy(load(world, a))
+        expect.equal(a.game.balance(USER), 0)
+        answers[1] = "owned"
+        expect.equal(a.passes.refresh(USER), { vip = "Owned" })
+        expect.equal(a.game.balance(USER), GOOD)
+        a.passes.refresh(USER)
+        expect.equal(a.game.balance(USER), GOOD, "a second check grants nothing")
+        expect.equal(world.counts[GamePassFormat.COUNT_GRANTED], 1)
+        expect.equal(a.game.playerData.saveAsync(USER), "Saved")
+        local coins, zone = storedCoins(world, a)
+        expect.equal(coins, GOOD)
+        expect.equal(zone, { [tostring(VIP)] = true })
+
+        leave(a)
+        local b = startServer(world, "b", answers)
+        expect.truthy(load(world, b))
+        expect.equal(b.game.balance(USER), GOOD, "granted once per record, not once per server")
+        expect.truthy(b.passes.owns(USER, "vip"))
+    end)
+
+    spec.test("a failed check is tried again, then Unknown, and never takes a bought pass away", function(expect)
+        local world = createMemoryWorld()
+        local answers: { Answer } = { "owned" }
+        local a = startServer(world, "a", answers)
+        expect.truthy(load(world, a))
+        expect.equal(a.game.playerData.saveAsync(USER), "Saved")
+        leave(a)
+
+        answers[1] = "raise"
+        local b = startServer(world, "b", answers)
+        expect.truthy(load(world, b))
+        expect.equal(b.passes.status(USER, "vip"), "Unknown", "not answered yet")
+        world.advance(30)
+        expect.equal(b.checks(), #GamePassFormat.CHECK_RETRY_SECONDS + 1, "every try was made")
+        expect.equal(b.passes.status(USER, "vip"), "Unknown", "never None")
+        expect.truthy(b.passes.owns(USER, "vip"), "the record holds the pass")
+        expect.truthy(b.passes.active(USER, "vip"))
+        expect.equal(b.game.balance(USER), GOOD)
+    end)
+
+    spec.test("a check that fails once and then answers is a purchase like any other", function(expect)
+        local world = createMemoryWorld()
+        local answers: { Answer } = { "raise" }
+        local a = startServer(world, "a", answers)
+        expect.truthy(load(world, a))
+        expect.equal(a.passes.owns(USER, "vip"), false, "not known yet, not owned")
+        answers[1] = "owned"
+        world.advance(GamePassFormat.CHECK_RETRY_LAST_SECONDS * 2)
+        expect.equal(a.passes.status(USER, "vip"), "Owned")
+        expect.equal(a.game.balance(USER), GOOD)
+    end)
+
+    spec.test("a pass is declared with a pass id, and a good only for a declared pass", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "a")
+        local check = function(_: number, _: number): GamePassTypes.Ownership
+            return { owned = false, active = false }
+        end
+        expect.fails(function()
+            createGamePasses(game.playerData, { passes = { vip = 1.5 }, check = check })
+        end)
+        local passes = createGamePasses(game.playerData, { passes = { vip = VIP }, check = check })
+        expect.fails(function()
+            passes.onOwned("other", game.earn, function(_: number): number
+                return 1
+            end)
+        end)
+    end)
+end

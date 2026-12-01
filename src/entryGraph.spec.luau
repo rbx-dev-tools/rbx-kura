@@ -8,7 +8,8 @@ local SpecTypes = require("../bench/spec/SpecTypes")
 local requireGraph = require("../bench/libraries/requireGraph")
 local testing = require("./testing")
 
-local MODULES = { "audit", "codecs", "drops", "inbox", "playerText", "receipts", "switches", "transactions" }
+local MODULES =
+    { "audit", "codecs", "drops", "gamePasses", "inbox", "playerText", "receipts", "switches", "transactions" }
 
 local function graphOf(entry: string): { [string]: boolean }
     return requireGraph({ entry }).files
@@ -51,6 +52,7 @@ return function(spec: SpecTypes.Spec)
         local Audit = require("./modules/audit")
         local Codecs = require("./modules/codecs")
         local Drops = require("./modules/drops")
+        local GamePasses = require("./modules/gamePasses")
         local Inbox = require("./modules/inbox")
         local PlayerText = require("./modules/playerText")
         local Switches = require("./modules/switches")
@@ -60,6 +62,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(type(Audit.createAnalyticsSink), "function")
         expect.equal(type(Codecs.record), "function")
         expect.equal(type(Drops.createDrops), "function")
+        expect.equal(type(GamePasses.createGamePasses), "function")
         expect.equal(type(Inbox.createInbox), "function")
         expect.equal(type(PlayerText.createPlayerText), "function")
         expect.equal(type(Switches.createSwitches), "function")

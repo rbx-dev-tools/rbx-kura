@@ -5,6 +5,7 @@ The core knows ownership, conditional writes, slices and operations, and nothing
 | Module | For which games | Requirements |
 |---|---|---|
 | [Receipts](../modules/receipts.md) | Any game that sells developer products | T5, T6 |
+| [Game passes](../modules/game-passes.md) | Games that sell game passes | T7 |
 | [Transfers and dropped items](../modules/transfers.md) | Games with gifts, items another player can pick up, deposits into another key | T1, T3, T4, I1 |
 | [Trades](../modules/trades.md) | Games where two players exchange items, all or nothing | T2, T6 |
 | [Audit events](../modules/audit-and-switches.md#audit-events) | Every game in production, to see its economy | A4, I2, I5 |
@@ -27,6 +28,7 @@ local receipts = Receipts.createReceipts(playerData)
 | Entry | What it gives |
 |---|---|
 | `modules.receipts` | `createReceipts` |
+| `modules.gamePasses` | `createGamePasses` |
 | `modules.inbox` | `createInbox`, and `sweepOutbox` for a tool |
 | `modules.drops` | `createDrops` |
 | `modules.transactions` | `createTransactions`, and `sweepTransactions` for a tool |

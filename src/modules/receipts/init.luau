@@ -10,6 +10,7 @@ export type Receipts = ReceiptTypes.Receipts
 export type Config = ReceiptTypes.Config
 export type ReceiptInfo = ReceiptTypes.ReceiptInfo
 export type Answer = ReceiptTypes.Answer
+export type Decision = ReceiptTypes.Decision
 export type Grant = ReceiptTypes.Grant
 
 return table.freeze({

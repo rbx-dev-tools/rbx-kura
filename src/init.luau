@@ -6,6 +6,7 @@
 -- code of the modules it turns on and nothing else (docs/concepts/modules.md):
 --
 --   modules/receipts      createReceipts                 (T5)
+--   modules/gamePasses    createGamePasses               (T7)
 --   modules/inbox         createInbox, sweepOutbox       (T1, T3)
 --   modules/drops         createDrops                    (T4)
 --   modules/transactions  createTransactions, sweepTransactions (T2, T6)

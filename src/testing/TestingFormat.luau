@@ -1,5 +1,6 @@
 -- Constants of the testing helpers.
 local DropFormat = require("../modules/drops/DropFormat")
+local GamePassFormat = require("../modules/gamePasses/GamePassFormat")
 local InboxFormat = require("../modules/inbox/InboxFormat")
 local ReceiptFormat = require("../modules/receipts/ReceiptFormat")
 local TestingTypes = require("./TestingTypes")
@@ -15,6 +16,7 @@ local MODULE_ZONES: { { module: TestingTypes.ModuleName, zone: string } } = {
     { module = "inbox", zone = InboxFormat.ZONE_PARKED },
     { module = "inbox", zone = InboxFormat.ZONE_INBOX },
     { module = "drops", zone = DropFormat.ZONE_GROUND },
+    { module = "gamePasses", zone = GamePassFormat.ZONE },
 }
 for _, entry in MODULE_ZONES do
     table.freeze(entry)

@@ -123,7 +123,8 @@ nav:
       - Compared with ProfileStore: comparison.md
   - Reference:
       - API (in progress): reference/api.md
-      - Receipts (in progress): modules/receipts.md
+      - Receipts: modules/receipts.md
+      - Game passes: modules/game-passes.md
       - Transfers and dropped items (in progress): modules/transfers.md
       - Trades (in progress): modules/trades.md
       - Audit and switches (in progress): modules/audit-and-switches.md
