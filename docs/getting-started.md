@@ -41,8 +41,6 @@ export type Coins = { balance: number }
 export type Item = { kind: string, level: number }
 export type Inventory = { items: { [string]: Item } }
 
-local NO_COINS: Coins = { balance = 0 }
-local NO_ITEMS: Inventory = { items = {} }
 local SWORD_PRICE = 100
 -- The id of the developer product "500 coins" (a made-up id).
 local COINS_PRODUCT = 1234567890
@@ -57,11 +55,11 @@ local function createExampleGame(services: PlayerData.Services)
     local receipts = PlayerData.createReceipts(playerData)
     local inbox = PlayerData.createInbox(playerData)
 
-    -- Coins: a slice is a key and a default. The balance is value, so it is declared as a total:
-    -- the library then knows when coins leave a record.
-    local coins = playerData.slice({
+    -- Coins: a slice is a key and a default, and `<<Coins>>` gives it a named type. The balance is
+    -- value, so it is declared as a total: the library then knows when coins leave a record.
+    local coins = playerData.slice<<Coins>>({
         key = "coins",
-        default = NO_COINS,
+        default = { balance = 0 },
         studio = { balance = 10000 }, -- what a new profile starts with in Studio
     })
     coins.total("coins", function(data)
@@ -70,7 +68,7 @@ local function createExampleGame(services: PlayerData.Services)
 
     -- The inventory: each item has an id of its own, declared as unique, so an item can never be
     -- in two records at once.
-    local inventory = playerData.slice({ key = "inventory", default = NO_ITEMS })
+    local inventory = playerData.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
     inventory.uniques(function(data)
         local held: { [string]: boolean } = {}
         for id in data.items do
@@ -225,7 +223,7 @@ A slice is the part of a player's record that one feature owns. All the slices o
 local settings = playerData.slice({ key = "settings", default = { music = true, language = "en" } })
 ```
 
-- The type of the slice is the type of its default: annotate the default (`local NO_COINS: Coins = ...`) when you want a name for it.
+- The type of the slice is the type of its default. To give it a name, write the type at the call: `playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })`. The default is then checked against `Coins` and may leave out its optional fields; without `<<Coins>>`, the default alone sets the type.
 - The validator is inferred from the default when you give none. Fields the stored value lacks are filled from the default at load, and fields the default lacks are kept.
 - Slices this build does not declare (a removed feature, another place of the universe) are kept untouched in the record.
 - What is **value** is declared on the handle: `coins.total(name, measure)` for a quantity, `inventory.uniques(list)` for items that exist once. The library measures them before and after every change, so it knows when value leaves a record. A slice with nothing of value declares neither.

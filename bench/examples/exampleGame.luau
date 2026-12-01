@@ -11,8 +11,6 @@ export type Coins = { balance: number }
 export type Item = { kind: string, level: number }
 export type Inventory = { items: { [string]: Item } }
 
-local NO_COINS: Coins = { balance = 0 }
-local NO_ITEMS: Inventory = { items = {} }
 local SWORD_PRICE = 100
 -- The id of the developer product "500 coins" (a made-up id).
 local COINS_PRODUCT = 1234567890
@@ -27,11 +25,11 @@ local function createExampleGame(services: PlayerData.Services)
     local receipts = PlayerData.createReceipts(playerData)
     local inbox = PlayerData.createInbox(playerData)
 
-    -- Coins: a slice is a key and a default. The balance is value, so it is declared as a total:
-    -- the library then knows when coins leave a record.
-    local coins = playerData.slice({
+    -- Coins: a slice is a key and a default, and `<<Coins>>` gives it a named type. The balance is
+    -- value, so it is declared as a total: the library then knows when coins leave a record.
+    local coins = playerData.slice<<Coins>>({
         key = "coins",
-        default = NO_COINS,
+        default = { balance = 0 },
         studio = { balance = 10000 }, -- what a new profile starts with in Studio
     })
     coins.total("coins", function(data)
@@ -40,7 +38,7 @@ local function createExampleGame(services: PlayerData.Services)
 
     -- The inventory: each item has an id of its own, declared as unique, so an item can never be
     -- in two records at once.
-    local inventory = playerData.slice({ key = "inventory", default = NO_ITEMS })
+    local inventory = playerData.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
     inventory.uniques(function(data)
         local held: { [string]: boolean } = {}
         for id in data.items do
