@@ -1,6 +1,5 @@
 -- The default link between players and sessions: load on arrival, release on departure, and a
 -- player sent away when the load fails (requirements E5, P4).
-local ServiceTypes = require("../services/ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local StoreTypes = require("./StoreTypes")
 local TestingTypes = require("../../testing/TestingTypes")
@@ -8,6 +7,7 @@ local asTable = require("../../libraries/asTable")
 local bindPlayers = require("./bindPlayers")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local createPlayersPort = require("../../testing/createPlayersPort")
 local interceptCalls = require("../../testing/interceptCalls")
 
 local USER_ID = 1234567890
@@ -22,63 +22,12 @@ local function ownerOf(world: TestingTypes.MemoryWorld): string?
     return if owner and type(owner.sessionId) == "string" then owner.sessionId else nil
 end
 
--- A players port the spec drives: `join` and `leave` stand for PlayerAdded and PlayerRemoving.
-local function createPlayers()
-    local joined: ((userId: number, left: (onLeft: () -> ()) -> ()) -> ())? = nil
-    local leaving: { [number]: () -> () } = {}
-    local kicks: { string } = {}
-    local failed: ((userId: number) -> ())? = nil
-    local port: ServiceTypes.PlayersPort = {
-        teleportFailed = function(callback: (userId: number) -> ()): () -> ()
-            failed = callback
-            return function()
-                failed = nil
-            end
-        end,
-        observe = function(callback)
-            joined = callback
-            return function()
-                joined = nil
-            end
-        end,
-        kick = function(userId: number, message: string)
-            table.insert(kicks, `{userId} {message}`)
-        end,
-    }
-    return {
-        port = port,
-        kicks = kicks,
-        join = function(userId: number)
-            local callback = joined
-            if callback ~= nil then
-                callback(userId, function(onLeft: () -> ())
-                    leaving[userId] = onLeft
-                end)
-            end
-        end,
-        leave = function(userId: number)
-            local onLeft = leaving[userId]
-            leaving[userId] = nil
-            if onLeft ~= nil then
-                onLeft()
-            end
-        end,
-        -- TeleportInitFailed for a player.
-        failTeleport = function(userId: number)
-            local callback = failed
-            if callback ~= nil then
-                callback(userId)
-            end
-        end,
-    }
-end
-
 return function(spec: SpecTypes.Spec)
     spec.test("a player who arrives is loaded, and released when they leave", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local players = createPlayers()
         local services = world.server("job-a")
+        local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayers(game.playerData, services, MESSAGES)
 
@@ -95,8 +44,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a visit follows the session loaded again after a teleport that did not happen", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local players = createPlayers()
         local services = world.server("job-a")
+        local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayers(game.playerData, services, MESSAGES)
 
@@ -131,8 +80,8 @@ return function(spec: SpecTypes.Spec)
                 end
             end)
             local game = createCoinsGame(world, "job-a")
-            local players = createPlayers()
             local services = world.server("job-a")
+            local players = createPlayersPort(services.tasks.spawn)
             services.players = players.port
             bindPlayers(game.playerData, services, MESSAGES)
             leave = function()
@@ -165,8 +114,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a session the game loads for an absent player is left alone", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local players = createPlayers()
         local services = world.server("job-a")
+        local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayers(game.playerData, services, MESSAGES)
 
@@ -179,8 +128,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("TeleportInitFailed loads the record again for the visit of a player who was sent", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local players = createPlayers()
         local services = world.server("job-a")
+        local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayers(game.playerData, services, MESSAGES)
         local loads = 0
@@ -214,8 +163,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player whose load fails is sent away, and nothing is written", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local players = createPlayers()
         local services = world.server("job-a")
+        local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayers(game.playerData, services, MESSAGES)
 

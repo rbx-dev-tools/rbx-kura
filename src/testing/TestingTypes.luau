@@ -12,6 +12,19 @@ export type FailWhen = "before" | "after"
 -- "after" it answered, with the name of the call ("UpdateAsync", "GetAsync") and its key.
 export type CallStep = (when: FailWhen, op: string, key: string) -> ()
 
+-- A players port a spec drives (`createPlayersPort`).
+export type PlayersStage = {
+    port: ServiceTypes.PlayersPort,
+    -- Every kick, in order: "<userId> <message>".
+    kicks: { string },
+    -- Whether a visit of the player is under way.
+    present: (userId: number) -> boolean,
+    join: (userId: number) -> (),
+    leave: (userId: number) -> (),
+    -- TeleportInitFailed for a player.
+    failTeleport: (userId: number) -> (),
+}
+
 -- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`).
 export type ModuleName = "receipts" | "inbox" | "drops"
 
