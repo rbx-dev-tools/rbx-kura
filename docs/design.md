@@ -2070,7 +2070,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | C3 | the mode component; `unlocked` (18.2) | to add: spec of the refusals of `unlocked`; the core's scenarios per mode |
 | A10 | `deepFreeze` everywhere, `writes`, `copyWithOrigins`, `restoreByOrigin`, `perItem`, incremental `checkSlice` (19) | bench: frozen and unfrozen summaries identical (mission 17); specs `values`, `restoreByOrigin`, `perItem` (random edits), `checkSlice` (property); `lune run devchecks` |
 | A11 | double run, `replayLog` (20.1, 20.2) | specs `doubleRun` (clock, random, captured counter, outside table) and `replay` (outside state, buffer written in place, total kept outside, bound); the sweep runs both, forced in the test world |
-| A12 | `callGame`, `runGame` (20.3) | specs `callGame` and `yields` (each kind of game function); `lune run devchecks` for its cost |
+| A12 | `callGame`, `noYield` (20.3) | specs `callGame` and `yields` (each kind of game function); `lune run devchecks` for its cost |
 | A13 | one `Result`, the `Reason` union, `safeCall` (21) | to add: analysis of the matching fixture under both solvers; traceback spec |
 | E8 | `restartSessions`, the `restartScheduled` port (23.6) | spec `restartSessions`; `restartAnnounced`, `restartAnnouncedSlowStore`, invariant E8 (`checkRestart`); `serverCrash` for a close with no `BindToClose` |
 | E9 | `teleportAsync` (23.1), `bindPlayers` for `TeleportInitFailed` | specs `teleportSession`, `teleportEdges`, `bindPlayers`, `quickRejoin`; `teleportSaved`, `teleportSaveFailed`, `teleportSaveUnknown`, `teleportInitFailed`, `quickRejoinEveryStep` |
@@ -2625,10 +2625,10 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
   the core calls goes through one of them. An `edit` or a `run` that raises is refused with
   `Raised`, the `Failure` in `detail` and its traceback to `report.fail`; nothing raises through
   the core. An operation's `totals` and `uniques` run inside the same call as its `run`.
-  `callGame` and `runGame` (20.3) are the same two helpers with the yield check in front: game
-  code goes through them, and what is not game code (a sink, a cleanup, a module's own call)
-  through `safeCall` and `safeRun`. These four are the only functions of `src/` that catch an
-  error for its stack; `askHook` is the one place a hook that answers a reason is asked (the
+  `callGame` (20.3) is `safeCall` with the yield check in front, and the thread of what yielded
+  closed: game code goes through it, and what is not game code (a sink, a cleanup, a module's
+  own call) through `safeCall` and `safeRun`. These three are the only functions of `src/` that
+  catch an error for its stack; `askHook` is the one place a hook that answers a reason is asked (the
   game's `allow`, a plug-in's `allow`, `moveBlocked` and `changeBlocked`).
 
 ## 22. The stored form

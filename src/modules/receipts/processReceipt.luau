@@ -6,8 +6,9 @@
 --   3. The purchase id is in memory and not known saved: no second grant, go to 5.
 --   4. Grant in memory and record the purchase id in the zone, with no yield between the two:
 --      they are one change of memory, so one snapshot and one write carry both. A grant that
---      yields is stopped where it stands (`runGrant`), and one that raises is caught: either
---      way NotProcessedYet, and no purchase id is recorded.
+--      yields is stopped where it stands (`callGame`, through `host.within`), and one that
+--      raises is caught: NotProcessedYet. If it had changed nothing, no purchase id is
+--      recorded; if it had already changed the data, its purchase id is kept with the change.
 --   5. Save. `Saved`, by a write that carried the purchase id: PurchaseGranted. Anything else:
 --      NotProcessedYet, and the platform asks again.
 --
