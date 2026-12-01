@@ -12,12 +12,38 @@ The core knows ownership, conditional writes, slices and operations, and nothing
 
 The pages of each module are in progress: the modules are written and tested, and their wiring to the core is under way.
 
+## Turning a module on
+
+Each module is an entry of its own, a folder of `modules/` the game requires by name. The main entry (`PlayerData`) loads none of them, so a game loads the code of the modules it uses and nothing else:
+
+```luau
+local PlayerData = require(ServerStorage.PlayerData)
+local Receipts = require(ServerStorage.PlayerData.modules.receipts)
+
+local playerData = PlayerData.createPlayerData(PlayerData.createRobloxServices(), config)
+local receipts = Receipts.createReceipts(playerData)
+```
+
+| Entry | What it gives |
+|---|---|
+| `modules.receipts` | `createReceipts` |
+| `modules.inbox` | `createInbox`, and `sweepOutbox` for a tool |
+| `modules.drops` | `createDrops` |
+| `modules.transactions` | `createTransactions`, and `sweepTransactions` for a tool |
+| `modules.audit` | `createAudit`, `createAnalyticsSink`, `mapEconomyEvents` |
+| `modules.switches` | `createSwitches` |
+| `modules.playerText` | `createPlayerText`, `createRobloxTextFilter` |
+| `modules.codecs` | the codecs of Roblox datatypes and their combinators |
+| `testing` | `createMemoryWorld` and `checkDeclarations`, for the game's specs only |
+
+Each entry also exports the types of its module (`Receipts.Receipts`, `Receipts.Config`...). A file inside a module folder is not an entry: its path may change from one version to the next. The plug-in `rateLimit` is a package of its own, outside the library (`plugins/`).
+
 ## How a module plugs in
 
 A module is built on an instance:
 
 ```luau
-local receipts = createReceipts(playerData, config)
+local receipts = Receipts.createReceipts(playerData, config)
 ```
 
 It registers a **plug-in** with the core and returns its own API. The core calls a plug-in at a few fixed points and knows nothing else about it:

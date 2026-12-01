@@ -64,7 +64,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     end
 
     -- Fails the call when the test asked for it. Returns true when the failure comes after the write.
-    local function faultOf(op: string, key: string): boolean
+    local function faultOf(op: TestingTypes.FailOp, key: string): boolean
         if outage then
             error("502: API Services rejected request with error. HTTP 500 (Internal Server Error)", 0)
         end
@@ -235,7 +235,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
         put = function(storeName: string, key: string, value: unknown)
             write(storeName .. "/" .. key, value, nil)
         end,
-        failNext = function(op: string, key: string, when: TestingTypes.FailWhen)
+        failNext = function(op: TestingTypes.FailOp, key: string, when: TestingTypes.FailWhen)
             local name = op .. "/" .. key
             local queue = failing[name] or {}
             failing[name] = queue

@@ -238,6 +238,38 @@ Testing.checkDeclarations(function(playerData)
 end)
 ```
 
+## Test your operations
+
+The same entry gives the memory world the library's own specs run on (requirement A8): data stores in memory, as many servers as the test wants over them, and one clock that only the test moves. Nothing waits for real, so a failed save or a handover between two servers runs in no time and the same way every time.
+
+```luau
+local PlayerData = require("../vendor/rbx-playerdata/src")
+local Testing = require("../vendor/rbx-playerdata/src/testing")
+
+local world = Testing.createMemoryWorld()
+local playerData = PlayerData.createPlayerData(world.server("server-a"), {
+    game = "mygame",
+    dataVersion = 1,
+    environment = "test",
+})
+Coins.declare(playerData)
+playerData.loadAsync(1234567890)
+
+-- The next write of that key lands, then its call fails: the save says it does not know.
+world.failNext("UpdateAsync", playerData.nameOf(1234567890).key, "after")
+assert(playerData.saveAsync(1234567890) == "Unknown")
+```
+
+| Member | What it does |
+|---|---|
+| `server(jobId)` | the services of one more server, to give to `createPlayerData` |
+| `advance(seconds)` | moves the clock and runs what became due: retries, periodic saves, leases |
+| `failNext(op, key, when)` | the next `"UpdateAsync"`, `"GetAsync"` or `"SetAsync"` on `key` fails once, `"before"` with nothing written or `"after"` the write landed |
+| `setOutage(down)` | every call of every server fails while it is set |
+| `stop(jobId)`, `freeze(jobId)`, `thaw(jobId)`, `close(jobId)` | a crash, a server that hangs then wakes, a shutdown |
+| `stored(store, key)`, `put(store, key, value)` | what a key holds, and a write from outside, as a tool would make |
+| `warnings`, `failures`, `counts`, `logs` | what the servers reported |
+
 ## Before you release: Roblox's own alerts
 
 Set up Roblox's native alerts before anything else that watches the game (requirement X3). They need no code, and they see what the game's own reports cannot: a server that crashed or never reports, a store whose requests fail everywhere at once.

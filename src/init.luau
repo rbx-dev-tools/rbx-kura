@@ -1,6 +1,21 @@
 -- rbx-playerdata: the public table, re-exports only. A game builds one instance with
 -- `createPlayerData(services, config)` and declares its slices and operations on it.
 -- What its specs use is the entry `testing/` (`init.luau` there), which this file does not load.
+--
+-- The modules are entries of their own, which this file does not load either, so a game loads the
+-- code of the modules it turns on and nothing else (docs/concepts/modules.md):
+--
+--   modules/receipts      createReceipts                 (T5)
+--   modules/inbox         createInbox, sweepOutbox       (T1, T3)
+--   modules/drops         createDrops                    (T4)
+--   modules/transactions  createTransactions, sweepTransactions (T2, T6)
+--   modules/audit         createAudit, createAnalyticsSink, mapEconomyEvents (A4, I2, I5)
+--   modules/switches      createSwitches                 (X1)
+--   modules/playerText    createPlayerText, createRobloxTextFilter (E11)
+--   modules/codecs        the codecs of Roblox datatypes (S4)
+--   testing               createMemoryWorld, checkDeclarations (A8, A15), for specs only
+--
+-- `require(PlayerData.modules.receipts)` in a game, `require("@self/modules/receipts")` here.
 local NamingTypes = require("@self/core/naming/NamingTypes")
 local PlayerDataTypes = require("@self/PlayerDataTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
