@@ -2,7 +2,10 @@
 --
 -- A scenario brackets a span in which a server only holds its records between `budgetStart`, with
 -- the number of players it holds, and `budgetEnd`, with the number of records still held. Every
--- write of that server to a profile key in the span is then a renewal of the library. They are
+-- write of that server in the span, to a profile or to another record of a player (N7), is then
+-- a renewal of the library. A `budgetStart` whose detail is "measure" holds more than one record
+-- per player: its shares are measured and reported, and only the throttle codes and the records
+-- held are judged, since the share of E10 is stated for one record per player. They are
 -- counted against what the experience may write in that time with that many players
 -- (300 + 20 x players a minute) and against the budget of the server (60 + 40 x players): the
 -- two shares are measured, the first must stay under `RENEW_BUDGET_SHARE`, no request of the
@@ -36,11 +39,14 @@ local checkRenewalBudget: InvariantTypes.Check = function(facts, report)
             local players = start.amount or 0
             local minutes = (event.t - start.t) / 60
             local writes = 0
-            for _, commits in facts.commits do
-                for _, commit in commits do
-                    if commit.server == server and commit.t >= start.t and commit.t < event.t then
-                        writes += 1
-                    end
+            for _, commit in facts.events do
+                if
+                    commit.kind == "commit"
+                    and commit.server == server
+                    and commit.t >= start.t
+                    and commit.t < event.t
+                then
+                    writes += 1
                 end
             end
             local ofExperience = writes
@@ -48,7 +54,7 @@ local checkRenewalBudget: InvariantTypes.Check = function(facts, report)
             local ofServer = writes / (minutes * (limits.serverBase + limits.serverPerPlayer * players))
             metrics.writeShare = math.max(metrics.writeShare, ofExperience)
             metrics.serverWriteShare = math.max(metrics.serverWriteShare, ofServer)
-            if ofExperience > InvariantFormat.RENEW_BUDGET_SHARE then
+            if start.detail ~= "measure" and ofExperience > InvariantFormat.RENEW_BUDGET_SHARE then
                 table.insert(report.violations, {
                     id = "E10",
                     rule = "the renewals of a full server took more than their share of the write budget",

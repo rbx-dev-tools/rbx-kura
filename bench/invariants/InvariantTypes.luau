@@ -1,6 +1,7 @@
 -- Types of the invariant checker: the facts read once from a recorded history, and the report the
 -- checks fill.
 local AdapterTypes = require("../adapters/AdapterTypes")
+local DataStoreTypes = require("../fakes/DataStoreTypes")
 local GameTypes = require("../game/GameTypes")
 local SimTypes = require("../sim/SimTypes")
 
@@ -68,6 +69,9 @@ export type Facts = {
     -- The players whose record a tool erased, with the sequence number of the erasure. What they
     -- owned is gone on purpose: it is neither lost data nor a broken transfer.
     erasedAt: { [number]: number },
+    -- The stores at rest, for the checks that read keys no event names: the records of a player
+    -- beyond the profile (N8). Absent from facts a spec builds by hand.
+    backend: DataStoreTypes.Backend?,
     -- The server holding the profile of `user` at time `t` (after the events of sequence `seq` at
     -- most): the lock in the key when the library keeps one there, else the last server that
     -- loaded the profile.

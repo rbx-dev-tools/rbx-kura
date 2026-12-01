@@ -38,6 +38,12 @@ local CoreAdapterFormat = {
     PICK_UP_TRANSFER = "pickUp",
     DECISION_STORE = "bench.decisions",
     UNLOCKED_STATES = UNLOCKED_STATES,
+    -- The bounds of the kinds of records the adapter declares in the session mode (N7, N8), and
+    -- the keys of their one slice each.
+    MAX_SLOTS = 3,
+    MAX_MEMBER_RECORDS = 10,
+    SLOT_SLICE_KEY = "build",
+    MEMBER_SLICE_KEY = "plot",
 }
 
 return table.freeze(CoreAdapterFormat)

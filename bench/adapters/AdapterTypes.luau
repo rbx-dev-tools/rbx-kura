@@ -122,6 +122,8 @@ export type Library = {
     send: Send?,
     -- Optional capability `drops`: the items a player drops stay in their record until picked up.
     drops: Drops?,
+    -- The records of a player beyond the profile (capability `records`).
+    records: GameTypes.RecordsPort?,
 }
 
 -- What the library last wrote, when it records it in the key (requirement E1).
@@ -198,8 +200,25 @@ export type Adapter = {
     -- it the game writes the chests by hand.
     world: { store: string, read: (value: unknown) -> StoredWorld }?,
     tools: Tools,
+    -- Capability `records` (N7, N8): where the records beyond the profile are kept, and how to
+    -- read the index of a profile and the members of a world, for the invariants of N8.
+    records: RecordsLayout?,
     -- Starts the library on one server. It runs in a thread of that server.
     boot: (server: WorldTypes.Server, options: BootOptions) -> Library,
+}
+
+-- Where a library keeps the records of a player beyond the profile (N7), and how its index and
+-- its members read (N8), each entry with its state.
+export type RecordsLayout = {
+    ownStore: (userId: number) -> string,
+    -- The key of a world record in `world.store`.
+    worldKey: (worldId: string) -> string,
+    -- The world of a key of a player's own store; nil for a slot.
+    worldOf: (key: string) -> string?,
+    -- By key of the player's own store.
+    index: (storedProfile: unknown) -> { [string]: string },
+    -- By user id.
+    members: (storedWorld: unknown) -> { [number]: string },
 }
 
 export type ProfileStoreOptions = {
