@@ -64,6 +64,7 @@ export type RecordMigration = PlayerDataTypes.RecordMigration
 export type Codec<T> = PlayerDataTypes.Codec<T>
 export type Step = PlayerDataTypes.Step
 export type Session = PlayerDataTypes.Session
+export type View = PlayerDataTypes.View
 export type Applied = PlayerDataTypes.Applied
 export type Request = PlayerDataTypes.Request
 export type AllowHook = PlayerDataTypes.AllowHook

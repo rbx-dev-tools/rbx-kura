@@ -58,6 +58,9 @@ export type Settings = {
     replayCheck: boolean,
     detectYields: boolean,
     validateEveryWrite: boolean,
+    viewSeconds: number,
+    viewEntries: number,
+    viewReadsPerMinute: number,
 }
 
 return nil

@@ -100,6 +100,9 @@ local function resolveOptions(
         replayCheck = flag("replayCheck"),
         detectYields = flag("detectYields"),
         validateEveryWrite = flag("validateEveryWrite"),
+        viewSeconds = amount("viewSeconds"),
+        viewEntries = amount("viewEntries"),
+        viewReadsPerMinute = amount("viewReadsPerMinute"),
     }
 end
 

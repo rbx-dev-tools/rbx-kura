@@ -36,6 +36,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "slice",
                         "step",
                         "teleportAsync",
+                        "viewAsync",
                     },
                     exact = true,
                 },
@@ -147,6 +148,11 @@ local cases: { CompletionTypes.Fixture } = {
                     exact = true,
                     hover = "spawn: { x: number, y: number, z: number }",
                 },
+            },
+            {
+                marker = "view.read",
+                what = "the value a view gives of a slice, after a nil check (A17)",
+                expect = { items = COINS, exact = true, hover = COINS_TYPE },
             },
             {
                 marker = "result",

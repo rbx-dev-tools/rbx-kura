@@ -6,6 +6,7 @@ local BudgetFormat = require("../budget/BudgetFormat")
 local ControlTypes = require("./ControlTypes")
 local SessionFormat = require("../session/SessionFormat")
 local SliceFormat = require("../slices/SliceFormat")
+local ViewFormat = require("../view/ViewFormat")
 
 local OPTIONS: { [string]: ControlTypes.Option } = {
     -- The rules of the kind of record this instance holds (C3).
@@ -59,6 +60,17 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
     },
     -- The events of every protocol step, at the level `debug` (X7). Also switched live.
     debug = { scopes = { "instance" }, kind = "boolean", default = false, development = "asSet" },
+    -- How long a view is answered from the memory of this server, in seconds (A17, design 29.1).
+    viewSeconds = { scopes = { "instance" }, kind = "number", default = ViewFormat.SECONDS, development = "asSet" },
+    -- How many records the views of this server keep at most (A17).
+    viewEntries = { scopes = { "instance" }, kind = "number", default = ViewFormat.ENTRIES, development = "asSet" },
+    -- How many reads the views of this server send in a minute at most (A17).
+    viewReadsPerMinute = {
+        scopes = { "instance" },
+        kind = "number",
+        default = ViewFormat.READS_PER_MINUTE,
+        development = "asSet",
+    },
 }
 for _, option in OPTIONS do
     table.freeze(option.scopes)
@@ -150,6 +162,13 @@ local ROWS: { ControlTypes.Row } = {
         options = { "validateEveryWrite" },
     },
     { row = "Debug events of the log (X7)", kind = "options", options = { "debug" } },
+    { row = "How long a view is kept, `viewSeconds` (A17)", kind = "options", options = { "viewSeconds" } },
+    { row = "How many records the views keep, `viewEntries` (A17)", kind = "options", options = { "viewEntries" } },
+    {
+        row = "Reads of the views per minute, `viewReadsPerMinute` (A17)",
+        kind = "options",
+        options = { "viewReadsPerMinute" },
+    },
 }
 table.freeze(ROWS)
 

@@ -1,0 +1,86 @@
+-- The views of one instance (requirement A17, design 29.1): `viewAsync`. A record this server
+-- holds is answered from memory first, with no request (`viewHeld`). Otherwise a view this server
+-- read less than `viewSeconds` ago is answered again, the calls for one record that come while its
+-- read is in flight wait on that one read (`createGate`, woken through the tasks port, E12), and
+-- only then is the key read (`readView`). The answer of a read that answered is kept, a refusal of
+-- the record included; the oldest leaves once `viewEntries` are kept. A read that failed and a
+-- view refused before its read are not kept.
+local LibraryTypes = require("../../libraries/LibraryTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
+local SessionTypes = require("../session/SessionTypes")
+local ViewTypes = require("./ViewTypes")
+local createGate = require("../../libraries/createGate")
+local elapsedSince = require("../../libraries/elapsedSince")
+local nameRecord = require("../naming/nameRecord")
+local readStamp = require("../../libraries/readStamp")
+local readView = require("./readView")
+local safeCall = require("../../libraries/safeCall")
+local viewHeld = require("./viewHeld")
+
+type Result = PlayerDataTypes.Result<PlayerDataTypes.View>
+
+local function createViews(context: SessionTypes.Context): (id: PlayerDataTypes.Id) -> Result
+    local services = context.services
+    local clocks = services.clocks
+    local views: ViewTypes.Views = { entries = {}, count = 0, ranks = 0, inFlight = {}, reads = {}, pausedUntil = 0 }
+
+    local function keep(path: string, result: Result, at: LibraryTypes.Stamp)
+        if views.entries[path] == nil then
+            views.count += 1
+        end
+        views.ranks += 1
+        views.entries[path] = { result = result, at = at, rank = views.ranks }
+        while views.count > context.settings.viewEntries do
+            local oldest: string? = nil
+            local oldestRank = math.huge
+            for kept, entry in views.entries do
+                if entry.rank < oldestRank then
+                    oldest, oldestRank = kept, entry.rank
+                end
+            end
+            if oldest == nil then
+                break
+            end
+            views.entries[oldest] = nil
+            views.count -= 1
+        end
+    end
+
+    return function(id: PlayerDataTypes.Id): Result
+        local session = context.held[id]
+        if session ~= nil then
+            return { ok = true, value = viewHeld(context, session) }
+        end
+        local name = nameRecord(context.naming, id, services.server.isStudio)
+        local path = name.store .. "/" .. name.key
+        local entry = views.entries[path]
+        if entry ~= nil and elapsedSince(entry.at, clocks) < context.settings.viewSeconds then
+            return entry.result
+        end
+        local flight = views.inFlight[path]
+        if flight ~= nil then
+            return flight.await()
+        end
+        local gate = createGate<<Result>>(services.tasks.resume)
+        views.inFlight[path] = gate
+        local at = readStamp(clocks)
+        -- The gate must open whatever happens, or the callers waiting on it would wait for ever.
+        local failure, result, answered = safeCall(readView, context, views, name)
+        views.inFlight[path] = nil
+        local answer: Result
+        if failure ~= nil then
+            context.raise(`a view of {name.key} raised: {failure.traceback}`)
+            local detail: unknown = failure.message
+            answer = { ok = false, reason = "ReadFailed", detail = detail }
+        else
+            answer = result
+            if answered then
+                keep(path, answer, at)
+            end
+        end
+        gate.open(answer)
+        return answer
+    end
+end
+
+return createViews
