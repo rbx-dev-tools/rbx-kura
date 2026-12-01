@@ -39,11 +39,11 @@ local tradeItem: GameContextTypes.Action = function(context, slot, session, args
     if library.transact then
         -- Recorded before the changes: a transaction yields.
         context.record(slot.userId, event)
-        local done = library.transact(steps)
+        local outcome = library.transact(steps)
         context.record(slot.userId, {
             kind = "tradeEnd",
             id = id,
-            result = if done then "done" else "abandoned",
+            result = outcome,
             detail = "trades",
         })
         return

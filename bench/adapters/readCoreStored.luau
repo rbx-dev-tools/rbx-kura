@@ -1,16 +1,19 @@
 -- What a stored value of the core means to the invariant checker: the game's slice as its data,
 -- under either key a build keeps it (`coreSliceOf`), the job id of `owner.sessionId` as the holder,
 -- the epoch, the last session (its revision as text), the transfers waiting in its zones (in
--- transit), and what the checks of the schema read. A slice the test game does not declare is a
--- slice of the record other than the game's, or a field of the game's slice the game does not know.
+-- transit), the transaction it is prepared for, and what the checks of the schema read. A slice
+-- the test game does not declare is a slice of the record other than the game's, or a field of the
+-- game's slice the game does not know.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
+local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
 local coreSliceOf = require("./coreSliceOf")
 local inspectGameData = require("../game/inspectGameData")
 local parseSessionId = require("../../src/core/naming/parseSessionId")
 local readCoreTransit = require("./readCoreTransit")
 local readGameData = require("../game/readGameData")
 local readRecord = require("../../src/core/record/readRecord")
+local readZone = require("../../src/modules/transactions/readZone")
 
 local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
     local record = readRecord(value)
@@ -31,12 +34,17 @@ local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
         end
     end
     table.sort(unknown)
+    -- A transaction the record is prepared for and that is not resolved yet (T6), or a pending
+    -- state this build cannot read, which is just as unresolved.
+    local tx = readZone(record.zones[TransactionFormat.ZONE])
+    local pending = if tx.pending ~= nil then tx.pending.id elseif tx.foreign ~= nil then "foreign" else nil
     return {
         data = if stored ~= nil then readGameData(stored) else nil,
         holder = holder,
         epoch = owner.epoch,
         lastSession = if last then { session = last.session, revision = tostring(last.revision) } else nil,
         inTransit = readCoreTransit(record.zones),
+        pending = pending,
         migrations = inspection.migrations,
         unknown = unknown,
         -- The game's slice under both keys doubles the player's value: no build can read that.

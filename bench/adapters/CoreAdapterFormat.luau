@@ -6,6 +6,8 @@ local CHANNELS: { [string]: string } = {
     gift = "gifts",
     depositCoins = "deposits",
     depositItem = "deposits",
+    -- A pick-up hands an item from one player to another: a channel of its own.
+    pickUp = "drops",
 }
 table.freeze(CHANNELS)
 
@@ -29,6 +31,12 @@ local CoreAdapterFormat = {
     -- the game names with each receipt, so one product stands for all.
     PRODUCT = 501,
     CHANNELS = CHANNELS,
+    -- The kind of dropped item of the test game and the transfer of its pick-up (drops module),
+    -- and the store of the decision keys of the transactions module, which the naming function
+    -- does not name yet (docs/transactions.md).
+    DROP_KIND = "Game.item",
+    PICK_UP_TRANSFER = "pickUp",
+    DECISION_STORE = "bench.decisions",
     UNLOCKED_STATES = UNLOCKED_STATES,
 }
 

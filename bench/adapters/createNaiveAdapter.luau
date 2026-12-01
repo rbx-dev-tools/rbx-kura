@@ -128,10 +128,10 @@ local function createNaiveAdapter(variant: NaiveTypes.Variant): AdapterTypes.Ada
 
         -- Every step in memory, then one write per profile: nothing ties the writes together, and a
         -- step that refuses leaves the earlier ones applied.
-        local function transact(steps: { AdapterTypes.Step }): boolean
+        local function transact(steps: { AdapterTypes.Step }): AdapterTypes.TransactOutcome
             for _, step in steps do
                 if not step.session.apply(step.operation, step.args) then
-                    return false
+                    return "abandoned"
                 end
             end
             local written: { [AdapterTypes.Session]: boolean } = {}
@@ -142,7 +142,7 @@ local function createNaiveAdapter(variant: NaiveTypes.Variant): AdapterTypes.Ada
                     state.write()
                 end
             end
-            return true
+            return "done"
         end
 
         return {

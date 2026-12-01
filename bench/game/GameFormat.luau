@@ -17,6 +17,8 @@ return table.freeze({
     CHEST_COUNT = 8,
     -- How many times the game tries a chest write before it leaves the outcome unknown.
     CHEST_ATTEMPTS = 3,
+    -- The fields of the data a profile may lack: a list the game reads as empty when absent.
+    OPTIONAL_LISTS = table.freeze({ "ground" }),
     -- The actions a turn picks from, with their weights. The order is the order of the draw.
     ACTIONS = table.freeze({
         table.freeze({ name = "earn", weight = 50 }),

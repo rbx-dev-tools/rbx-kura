@@ -1,5 +1,7 @@
--- Whether a value is the data of the test game: every count a number, every list a table. This is
--- the validation a build runs on a record it loads (requirement I4).
+-- Whether a value is the data of the test game: every count a number, every list a table, and an
+-- optional list absent or a table. This is the validation a build runs on a record it loads
+-- (requirement I4).
+local GameFormat = require("./GameFormat")
 local asTable = require("../../src/libraries/asTable")
 
 local COUNTS = { "rev", "earned", "coins" }
@@ -17,6 +19,11 @@ local function validateGameData(value: unknown): boolean
     end
     for _, name in LISTS do
         if asTable(fields[name]) == nil then
+            return false
+        end
+    end
+    for _, name in GameFormat.OPTIONAL_LISTS do
+        if fields[name] ~= nil and asTable(fields[name]) == nil then
             return false
         end
     end

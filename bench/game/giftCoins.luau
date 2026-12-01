@@ -45,14 +45,14 @@ local giftCoins: GameContextTypes.Action = function(context, slot, session, args
     if library.transact then
         -- Recorded before the changes: a transaction yields.
         context.record(slot.userId, { kind = "gift", other = target, id = id, amount = amount })
-        local done = library.transact({
+        local outcome = library.transact({
             { session = session, operation = "giftDebit", args = change },
             { session = receiving, operation = "giftCredit", args = change },
         })
         context.record(slot.userId, {
             kind = "giftEnd",
             id = id,
-            result = if done then "done" else "abandoned",
+            result = outcome,
             detail = "gifts",
         })
     elseif session.apply("giftDebit", change) then

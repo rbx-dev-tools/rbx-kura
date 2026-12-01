@@ -10,6 +10,11 @@ export type GameData = {
     coins: number,
     -- Unique items held, by item id.
     items: { [string]: boolean },
+    -- Items the player dropped that lie on the ground of a server, by item id, on a library with
+    -- the capability `drops`: still the player's, out of `items` so that no other action spends
+    -- them, until a pick-up takes them or they come back. Absent on a profile that never dropped
+    -- through such a library, so the profiles of the other libraries keep their shape.
+    ground: { [string]: boolean }?,
     -- Coins given to another player, by gift id; coins received, by gift id. A credit applied
     -- twice shows as twice the amount.
     sent: { [string]: number },

@@ -53,6 +53,26 @@ export type Step = {
     args: GameTypes.OperationArgs,
 }
 
+-- What became of a transaction (capability `transactions`): every step happened in every record;
+-- none did and none ever will; or the records cannot say yet, and the library settles it later.
+export type TransactOutcome = "done" | "abandoned" | "unresolved"
+
+-- Capability `drops`: an item on the ground stays in the record of whoever dropped it, marked as
+-- dropped, until someone picks it up, and the pick-up is a transfer from the dropper to the
+-- picker. A library without it leaves the game to take the item out of the profile and keep it
+-- in the memory of the server.
+export type Drops = {
+    -- Puts an item of the session's profile on the ground of this server. Never yields. False
+    -- when it was refused: nothing changed.
+    drop: (session: Session, item: string) -> boolean,
+    -- The player of the session picks up an item lying on the ground of this server. Never
+    -- yields. True when it was accepted: the item left the ground, and its delivery is the
+    -- library's business.
+    pickUp: (session: Session, item: string) -> boolean,
+    -- The items lying on the ground of this server, sorted.
+    onGround: () -> { string },
+}
+
 -- Where a transfer goes: the profile of a player, or a world record (a chest) by its key.
 export type Target = {
     userId: number?,
@@ -90,13 +110,15 @@ export type Library = {
         args: GameTypes.OperationArgs
     ) -> GameTypes.ReceiptAnswer,
     -- Optional capability `transactions`: applies steps on several profiles as one, all or
-    -- nothing, durably. Returns false when it was refused or abandoned. A library without it
-    -- leaves the game to change each profile in memory.
-    transact: ((steps: { Step }) -> boolean)?,
+    -- nothing, durably. Yields until it settles; "abandoned" when it was refused or aborted. A
+    -- library without it leaves the game to change each profile in memory.
+    transact: ((steps: { Step }) -> TransactOutcome)?,
     -- Optional capability `transfers`: sends a transfer of `gameTransfers` from a session to
     -- another record. True when it was accepted: the debit is then in the source, and the
     -- delivery is the library's business. False when it was refused: nothing changed.
     send: Send?,
+    -- Optional capability `drops`: the items a player drops stay in their record until picked up.
+    drops: Drops?,
 }
 
 -- What the library last wrote, when it records it in the key (requirement E1).
@@ -152,7 +174,8 @@ export type Adapter = {
     -- What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`,
     -- `schema` (it validates and migrates a record itself, inside the load), `audit`, `limits` (a
     -- size limit per record and a rate limit per player), `teleport` (it sends a player to another
-    -- server itself, once the record is released), and the capabilities of the tools.
+    -- server itself, once the record is released), `drops` (it keeps a dropped item in the record
+    -- of its owner until a pick-up moves it), and the capabilities of the tools.
     capabilities: { [string]: boolean },
     -- The data store the library keeps profiles in.
     store: string,
