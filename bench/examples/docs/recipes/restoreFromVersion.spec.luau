@@ -1,0 +1,33 @@
+local PlayerData = require("../../../../src")
+local SpecTypes = require("../../../spec/SpecTypes")
+local Testing = require("../../../../src/testing")
+local declareCoins = require("./coins")
+local restoreFromVersion = require("./restoreFromVersion")
+
+local USER = 1234567890
+
+return function(spec: SpecTypes.Spec)
+    spec.test("an admin lists the times of a player's record and restores an earlier one", function(expect)
+        local world = Testing.createMemoryWorld()
+        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local game = declareCoins(playerData)
+        local loaded = playerData.loadAsync(USER)
+        assert(loaded.ok, "loaded")
+        playerData.apply(USER, game.earn, 30)
+        expect.equal(playerData.releaseAsync(loaded.value), "Saved")
+        world.advance(2 * 3600)
+        local again = playerData.loadAsync(USER)
+        assert(again.ok, "loaded again")
+        playerData.apply(USER, game.spend, 30)
+
+        local times = restoreFromVersion.listTimes(playerData, USER)
+        expect.equal(#times, 2, "one version per hour")
+        local playing = restoreFromVersion.restorePlayer(playerData, USER, times[1])
+        expect.equal(playing, "Not restored: the player is playing, kick them first.")
+        expect.equal(playerData.releaseAsync(again.value), "Saved")
+        expect.equal(restoreFromVersion.restorePlayer(playerData, USER, times[1]), "Restored (save: Saved).")
+        expect.truthy(playerData.loadAsync(USER).ok, "loaded after the restore")
+        expect.equal(playerData.read(USER, game.coins), { balance = 30 })
+        expect.equal(world.failures, {})
+    end)
+end

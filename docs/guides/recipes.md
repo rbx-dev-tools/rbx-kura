@@ -524,7 +524,7 @@ local function repairPlayer(
         local erased = playerData.eraseAsync(userId)
         return if erased.ok then "Erased." else `Not erased: {erased.reason}.`
     end
-    local restored = playerData.restoreAsync(userId, fixed)
+    local restored = playerData.repairCorruptAsync(userId, fixed)
     if not restored.ok then
         return `Not restored: {restored.reason} {tostring(restored.detail)}`
     end
@@ -532,7 +532,64 @@ local function repairPlayer(
 end
 ```
 
-`restoreAsync` writes only a record that loads, and only over a value a load still refuses as `Corrupt`: a record that loads again (fixed by someone else, or by a new build) is never overwritten. The copy is written once per record, whatever the number of loads tried; the key always holds the newest value. `eraseAsync` removes the record and its copy.
+`repairCorruptAsync` writes only a record that loads, and only over a value a load still refuses as `Corrupt`: a record that loads again (fixed by someone else, or by a new build) is never overwritten. The copy is written once per record, whatever the number of loads tried; the key always holds the newest value. `eraseAsync` removes the record and its copy.
+
+## Export a player's data
+
+A request to see one's data is answered with `exportAsync`: every record of the player, the profile then the slots and member records it lists, each slice in its stored form, the plain tables a data store keeps, so `HttpService:JSONEncode` takes it whatever the codecs decode to. It reads and never takes: the player may be playing on any server, and a record held elsewhere gives what that server last saved.
+
+<!-- example: recipes/exportOnRequest -->
+```luau
+-- Yields. `encode` is `HttpService:JSONEncode` in a game: every slice comes in its stored form,
+-- plain tables that JSON holds, whatever its codec decodes to.
+local function exportPlayer(playerData: PlayerData.PlayerData, userId: number, encode: (unknown) -> string): string
+    local exported = playerData.exportAsync(userId)
+    if not exported.ok then
+        return `Not exported: {exported.reason}, try again later.` -- "Closing": the server is stopping
+    end
+    for _, record in exported.value.records do
+        if record.status == "refused" then
+            -- A record that could not be read: say which, rather than hand over part of the data.
+            return `Not exported: {record.id} gave {record.reason}, try again later.`
+        end
+    end
+    return encode(exported.value)
+end
+```
+
+## Restore a player
+
+When a bug or an exploit spoiled a player's data, an admin brings back the version their record held before it. `listVersionsAsync` gives the times Roblox kept, one per hour; `restoreAsync` reads the version current at the chosen time, migrates it as a load would, and puts it in the record through a session, so no server ever writes over it. The purchase ids and the markers of now stay, so nothing paid or granted once is granted again. A restore never takes a record a server holds: the player leaves first.
+
+<!-- example: recipes/restoreFromVersion -->
+```luau
+-- Yields. The admin picks a time from the list, then restores the version current then.
+local function listTimes(playerData: PlayerData.PlayerData, userId: number): { number }
+    local listed = playerData.listVersionsAsync(userId)
+    local times: { number } = {}
+    if listed.ok then
+        for _, version in listed.value do
+            if not version.deleted then
+                table.insert(times, version.createdMs) -- milliseconds since the Unix epoch
+            end
+        end
+    end
+    return times
+end
+
+local function restorePlayer(playerData: PlayerData.PlayerData, userId: number, atMs: number): string
+    -- A restore replaces what the player plays with: the record must be free on every server.
+    local restored = playerData.restoreAsync(userId, atMs)
+    if restored.ok then
+        return `Restored (save: {restored.value}).`
+    elseif restored.reason == "Held" then
+        return "Not restored: the player is playing, kick them first."
+    end
+    return `Not restored: {restored.reason}.` -- "Erased": the key holds nothing now
+end
+```
+
+A key that holds nothing now is refused with `Erased`, since Roblox's automatic erasure leaves no mark: when you know the player was not erased, pass `{ notErased = true }`.
 
 ## Read a record in Studio
 

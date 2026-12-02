@@ -27,7 +27,7 @@ local function repairPlayer(
         local erased = playerData.eraseAsync(userId)
         return if erased.ok then "Erased." else `Not erased: {erased.reason}.`
     end
-    local restored = playerData.restoreAsync(userId, fixed)
+    local restored = playerData.repairCorruptAsync(userId, fixed)
     if not restored.ok then
         return `Not restored: {restored.reason} {tostring(restored.detail)}`
     end

@@ -11,9 +11,9 @@
 -- member records is erased after them (design 31.9).
 -- It also removes the quarantine copy of the record.
 --
--- `readQuarantineAsync(id)` and `restoreAsync(id, record)` are the repair of a record a load
+-- `readQuarantineAsync(id)` and `repairCorruptAsync(id, record)` are the repair of a record a load
 -- refused as `Corrupt` (I4, design 32.4): read the copy, write a fixed record in place of the
--- corrupt one (`readQuarantine`, `restoreRecord`).
+-- corrupt one (`readQuarantine`, `repairCorruptRecord`).
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
@@ -23,7 +23,7 @@ local loadSession = require("../session/loadSession")
 local readQuarantine = require("../records/readQuarantine")
 local releaseHere = require("../records/releaseHere")
 local resetSession = require("./resetSession")
-local restoreRecord = require("../records/restoreRecord")
+local repairCorruptRecord = require("../records/repairCorruptRecord")
 local subjectOf = require("../naming/subjectOf")
 
 type Id = PlayerDataTypes.Id
@@ -86,11 +86,11 @@ local function createAdminApi(
         return { ok = true, value = nil }
     end
 
-    local function restoreAsync(id: Id, record: unknown): Result<nil>
+    local function repairCorruptAsync(id: Id, record: unknown): Result<nil>
         if context.closing then
             return { ok = false, reason = "Closing" }
         end
-        local refused: PlayerDataTypes.Reason?, detail = restoreRecord(context, id, record)
+        local refused: PlayerDataTypes.Reason?, detail = repairCorruptRecord(context, id, record)
         if refused ~= nil then
             return { ok = false, reason = refused, detail = detail }
         end
@@ -103,7 +103,7 @@ local function createAdminApi(
         readQuarantineAsync = function(id: Id): Result<PlayerDataTypes.QuarantineCopy?>
             return readQuarantine(context, id)
         end,
-        restoreAsync = restoreAsync,
+        repairCorruptAsync = repairCorruptAsync,
     }
 end
 

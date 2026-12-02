@@ -164,7 +164,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   or a trade that would be refused with `"Closing"`.
 - **Corrupt records** (I4): a load refused as `Corrupt` copies the raw value once to a quarantine
   key (store `quarantine`) and fires `signals.corrupt(id, detail)`; the record's key is never
-  written. `readQuarantineAsync(id)` reads the copy, `restoreAsync(id, record)` puts a fixed record
+  written. `readQuarantineAsync(id)` reads the copy, `repairCorruptAsync(id, record)` puts a fixed record
   back, and `eraseAsync` now removes the copy too. Type `QuarantineCopy`.
 - **Gifts bought for another player** (A33): `createGifts(playerData, receipts, inbox)`. `gifts.prepareAsync(giver,
   receiver, product)` saves the receiver in the giver's record before the prompt, and
@@ -173,6 +173,14 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Recipes**: perks granted and taken back, with a checked example.
 - **Recipes**: cooldowns kept in the record, refused with `Limited` by an `allow` hook, with `peek`
   and `clear`, and a checked example.
+- **Export a player** (X5): `exportAsync(userId)` answers every record of a player, read only,
+  each slice in its stored form, for a data-access request. Types `PlayerExport`,
+  `ExportedRecord`, `ExportStatus`.
+- **Versions and restore** (X2): `listVersionsAsync(id, fromMs?, toMs?)` lists a record's versions,
+  and `restoreAsync(id, atMs, options?)` brings one back through a quiet load and a release,
+  refused while any server holds the record. The data store port gains `listVersions` and
+  `versionAt`, and the memory world keeps versions by the hour. Types `RecordVersion`,
+  `RestoreOptions`, `VersionInfo`; `failNext` takes `ListVersionsAsync` and `GetVersionAtTimeAsync`.
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.

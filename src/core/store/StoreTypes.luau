@@ -104,7 +104,7 @@ export type AdminApi = {
     resetAsync: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Result<PlayerDataTypes.SaveOutcome>,
     eraseAsync: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Result<nil>,
     readQuarantineAsync: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Result<PlayerDataTypes.QuarantineCopy?>,
-    restoreAsync: (id: PlayerDataTypes.Id, record: unknown) -> PlayerDataTypes.Result<nil>,
+    repairCorruptAsync: (id: PlayerDataTypes.Id, record: unknown) -> PlayerDataTypes.Result<nil>,
 }
 
 return nil

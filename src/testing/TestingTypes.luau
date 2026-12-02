@@ -85,7 +85,13 @@ export type PlayersStage = {
 
 -- The calls of a data store the memory world can fail on demand: a name it does not know would
 -- never fail, so the name is checked by the analysis.
-export type FailOp = "UpdateAsync" | "GetAsync" | "SetAsync" | "RemoveAsync"
+export type FailOp =
+    "UpdateAsync"
+    | "GetAsync"
+    | "SetAsync"
+    | "RemoveAsync"
+    | "ListVersionsAsync"
+    | "GetVersionAtTimeAsync"
 
 -- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`).
 export type ModuleName = "receipts" | "inbox" | "drops" | "gamePasses"

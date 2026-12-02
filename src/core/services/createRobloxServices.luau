@@ -9,6 +9,7 @@
 -- analysis; the spec next to this file runs it on a fake engine. On Roblox it carries the core
 -- suite on real servers (docs/bench.md, "The core on real servers"): three real servers with
 -- real job ids, every call of the core going through these ports.
+local LibraryTypes = require("../../libraries/LibraryTypes")
 local ServiceTypes = require("./ServiceTypes")
 local cancelThread = require("../../libraries/cancelThread")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
@@ -126,6 +127,19 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
             getFresh = function(name: string, key: string): (unknown, ServiceTypes.KeyInfo?)
                 get(name)
                 return dataStoreService:GetDataStore(name):GetAsync(key, uncached)
+            end,
+            -- Oldest first: Ascending is the engine's default when no Enum was handed over.
+            listVersions = function(
+                name: string,
+                key: string,
+                minMs: number,
+                maxMs: number
+            ): LibraryTypes.Pages<ServiceTypes.VersionInfo>
+                local ascending = if engine.Enum ~= nil then engine.Enum.SortDirection.Ascending else nil
+                return dataStoreService:GetDataStore(name):ListVersionsAsync(key, ascending, minMs, maxMs)
+            end,
+            versionAt = function(name: string, key: string, atMs: number): (unknown, ServiceTypes.KeyInfo?)
+                return dataStoreService:GetDataStore(name):GetVersionAtTimeAsync(key, atMs)
             end,
         },
         clocks = {

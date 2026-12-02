@@ -3,7 +3,7 @@
 -- key, or the reason nothing was written:
 --
 --   1. `value` must load: a record of this library, not erased, that this build prepares as a
---      load would (`prepareLoad`). Otherwise `Invalid`, with why: a restore never writes a value
+--      load would (`prepareLoad`). Otherwise `Invalid`, with why: a repair never writes a value
 --      the next load would refuse.
 --   2. One conditional write puts it in the key, and only while the key still holds a value a
 --      load refuses as `Corrupt`: a record that loads, one refused for another reason (a newer
@@ -11,7 +11,7 @@
 --      cleared and the epoch is the larger of both, never lower, so the next load takes the record
 --      at once and no older session can save over it (P1).
 --   3. The quarantine copy is removed, so a later corruption is copied again. A removal that fails
---      is warned about: the record is restored all the same.
+--      is warned about: the record is repaired all the same.
 local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
@@ -30,9 +30,9 @@ local safeCall = require("../../libraries/safeCall")
 local subjectOf = require("../naming/subjectOf")
 local writeRecord = require("../record/writeRecord")
 
-type Seen = "Restored" | "Absent" | "NotCorrupt"
+type Seen = "Repaired" | "Absent" | "NotCorrupt"
 
-local function restoreRecord(
+local function repairCorruptRecord(
     context: SessionTypes.Context,
     id: PlayerDataTypes.Id,
     value: unknown
@@ -100,7 +100,7 @@ local function restoreRecord(
                     },
                     zones = good.zones,
                 }
-                seen.outcome = "Restored"
+                seen.outcome = "Repaired"
                 local userIds, metadata = carryKeyInfo(info, userId)
                 return writeRecord(restored), userIds, metadata
             end)
@@ -111,16 +111,16 @@ local function restoreRecord(
     if answer.status ~= "returned" or outcome == nil then
         return "SaveFailed", "the write gave no answer: read the quarantine and the key before trying again"
     elseif outcome == "Absent" then
-        return "Invalid", "the key holds nothing: there is no corrupt record to restore"
+        return "Invalid", "the key holds nothing: there is no corrupt record to repair"
     elseif outcome == "NotCorrupt" then
         return "Invalid", "the key holds a value no load refuses as Corrupt: nothing was written"
     end
-    services.report.count("records.restored", 1)
+    services.report.count("records.repaired", 1)
     local unnamed, quarantine = safeCall(nameQuarantine, context.naming, id, isStudio)
     if unnamed == nil and quarantine ~= nil and not removeKey(context, quarantine) then
-        services.report.warn(`the quarantine copy of {name.key} was not removed after its restore`)
+        services.report.warn(`the quarantine copy of {name.key} was not removed after its repair`)
     end
     return nil, nil
 end
 
-return restoreRecord
+return repairCorruptRecord

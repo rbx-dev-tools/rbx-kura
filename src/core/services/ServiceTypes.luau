@@ -1,6 +1,8 @@
 -- The ports of the core (design 3). The core never names a Roblox global: every service comes in
 -- through this table, so the same code runs in Roblox, in Lune specs and in the bench (A8).
 
+local LibraryTypes = require("../../libraries/LibraryTypes")
+
 -- DataStoreKeyInfo, as much of it as the core reads.
 export type KeyInfo = {
     Version: string,
@@ -30,6 +32,24 @@ export type DataStores = {
     -- GetAsync with UseCache = false: the value the service holds now, not the one this server
     -- cached (design 6.5).
     getFresh: (name: string, key: string) -> (unknown, KeyInfo?),
+    -- ListVersionsAsync, oldest first, between two times in milliseconds since the Unix epoch on
+    -- the service's clock (0: no bound): the pages of the versions the key keeps, one per UTC
+    -- hour (requirements section 0). Absent from a port that keeps no versions (the memory stores
+    -- of Studio): the tools on versions then answer `ReadFailed` (X2, design 32.8).
+    listVersions: ((name: string, key: string, minMs: number, maxMs: number) -> LibraryTypes.Pages<VersionInfo>)?,
+    -- GetVersionAtTimeAsync: the value of the version that was current at a time, in milliseconds
+    -- since the Unix epoch, and its key info; nil when the key held nothing then. Absent with
+    -- `listVersions`.
+    versionAt: ((name: string, key: string, atMs: number) -> (unknown, KeyInfo?))?,
+}
+
+-- One item of the pages of `ListVersionsAsync`, a DataStoreObjectVersionInfo, with its names.
+export type VersionInfo = {
+    Version: string,
+    -- Milliseconds since the Unix epoch, on the clock of the data store service.
+    CreatedTime: number,
+    -- The version a removal left: the key held nothing from then on.
+    IsDeleted: boolean,
 }
 
 export type Tasks = {

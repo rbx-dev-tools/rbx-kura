@@ -52,6 +52,21 @@ local function createEngine(jobId: string, isStudio: boolean)
             table.insert(calls, "SetAsync " .. key)
             return "1"
         end,
+        ListVersionsAsync = function(_: unknown, key: string, direction: any, minMs: number, maxMs: number)
+            local name = if direction ~= nil then direction.Name else "nil"
+            table.insert(calls, `ListVersionsAsync {key} {name} {minMs} {maxMs}`)
+            return {
+                IsFinished = true,
+                GetCurrentPage = function(_: unknown)
+                    return { { Version = "07", CreatedTime = 1_800_000_000_000, IsDeleted = false } }
+                end,
+                AdvanceToNextPageAsync = function(_: unknown) end,
+            }
+        end,
+        GetVersionAtTimeAsync = function(_: unknown, key: string, atMs: number): (unknown, unknown)
+            table.insert(calls, `GetVersionAtTimeAsync {key} {atMs}`)
+            return 40, nil
+        end,
     }
     local services: { [string]: any } = {
         DataStoreService = {
@@ -154,6 +169,7 @@ local function createEngine(jobId: string, isStudio: boolean)
                 SetIncrementAsync = { Name = "SetIncrementAsync" },
                 UpdateAsync = { Name = "UpdateAsync" },
             },
+            SortDirection = { Ascending = { Name = "Ascending" } },
         },
     }
     return {
@@ -201,6 +217,28 @@ return function(spec: SpecTypes.Spec)
         expect.equal((services.dataStores.getFresh("mygame.player.prod.v1", "u1234567890")), 41)
         expect.equal(fake.calls[2], "UpdateAsync u1234567890")
         expect.equal(fake.calls[#fake.calls], "GetAsync u1234567890 UseCache=false")
+    end)
+
+    spec.test("the version calls list a key's versions oldest first and read one at a time", function(expect)
+        local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
+        local dataStores = createRobloxServices(fake.engine).dataStores
+        local list, versionAt = dataStores.listVersions, dataStores.versionAt
+        if list == nil or versionAt == nil then
+            error("the engine port has no version calls")
+        end
+        local pages = list("mygame.player.prod.v1", "u1234567890", 0, 1_900_000_000_000)
+        expect.equal(fake.calls[#fake.calls], "ListVersionsAsync u1234567890 Ascending 0 1900000000000")
+        expect.equal(pages:GetCurrentPage()[1].Version, "07")
+        expect.equal((versionAt("mygame.player.prod.v1", "u1234567890", 1_800_000_000_000)), 40)
+        expect.equal(fake.calls[#fake.calls], "GetVersionAtTimeAsync u1234567890 1800000000000")
+
+        local bare = table.clone(fake.engine)
+        bare.Enum = nil
+        local bareList = createRobloxServices(bare).dataStores.listVersions
+        if bareList ~= nil then
+            bareList("mygame.player.prod.v1", "u1234567890", 0, 0)
+        end
+        expect.equal(fake.calls[#fake.calls], "ListVersionsAsync u1234567890 nil 0 0", "the engine's default order")
     end)
 
     spec.test("the server port reads the job, the place and the build, and binds the close", function(expect)

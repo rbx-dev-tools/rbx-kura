@@ -119,6 +119,7 @@ Put such a file next to your sources and run it with `lune run`. The library shi
 | `freeze(jobId)`, `thaw(jobId)` | The server's threads are held while the clocks go on, then resume. |
 | `close(jobId)` | Runs the `BindToClose` callbacks of a server. |
 | `stored(store, key)`, `put(store, key, value)` | Reads or writes a key as a tool would. |
+| (versions) | Each key keeps its versions as Roblox does, one per UTC hour of the world's clock and one for a removal, so `listVersionsAsync` and `restoreAsync` run in a spec; `failNext` takes `"ListVersionsAsync"` and `"GetVersionAtTimeAsync"` too. |
 | `players(jobId)` | The players of a server, which its services carry: `join(userId)` and `leave(userId)` stand for `PlayerAdded` and `PlayerRemoving`, `failTeleport(userId, result?)` for `TeleportInitFailed`, and `kicks` lists who was sent away. |
 | `warnings`, `failures`, `counts`, `logs` | What the servers reported. |
 
