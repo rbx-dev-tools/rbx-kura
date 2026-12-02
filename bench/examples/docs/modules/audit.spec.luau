@@ -11,7 +11,7 @@ return function(spec: SpecTypes.Spec)
         local services = world.server("a")
         local playerData = PlayerData.createPlayerData({ services = services, game = "docs", dataVersion = 1 })
         local posted: { unknown } = {}
-        local audit = createAudit(playerData, services, {
+        local audit = createAudit(playerData, {
             GetService = function(_: unknown, _: string)
                 return {
                     JSONEncode = function(_: unknown, batch: unknown): unknown

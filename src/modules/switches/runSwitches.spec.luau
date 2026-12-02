@@ -6,7 +6,7 @@ local TestingTypes = require("../../testing/TestingTypes")
 local createManualPorts = require("../createManualPorts")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayerData = require("../../core/store/createPlayerData")
-local createSwitches = require("./createSwitches")
+local runSwitches = require("./runSwitches")
 local watchPlugins = require("../../testing/watchPlugins")
 
 local POLL = SwitchFormat.SWITCH_POLL_SECONDS
@@ -37,7 +37,7 @@ local function createBench(config: SwitchTypes.Config?, first: unknown, down: bo
         dataVersion = 1,
         environment = "test",
     }))
-    local switches = createSwitches(playerData, {
+    local switches = runSwitches(playerData, {
         read = function(): unknown
             reads += 1
             local held, fails = value, failing

@@ -1854,7 +1854,7 @@ export type OperationEvent = {
 }
 ```
 
-`createAudit(playerData, ports, sink)` listens to the `applied` signal of the core and hands
+`createAudit(playerData, sink)` listens to the `applied` signal of the core and hands
 events to a sink in batches, once a minute, when a batch is
 full and at shutdown. Adding an event never yields and never raises; the sink runs in threads of
 the module, two at a time, each with a timeout, and the buffer is bounded, so a sink that stops

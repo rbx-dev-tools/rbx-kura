@@ -1,6 +1,8 @@
--- The audit module (design 11.5, requirements A4, I2, I5): every operation applied becomes one
--- event, kept in memory and handed to a sink in batches, once a period, when a batch is full and
--- at shutdown.
+-- The audit module (design 11.5, requirements A4, I2, I5) on the ports it is given: what
+-- `createAudit` runs on the services of the instance, and what its specs run on manual ports.
+--
+-- Every operation applied becomes one event, kept in memory and handed to a sink in batches, once
+-- a period, when a batch is full and at shutdown.
 --
 -- It never blocks the game. Adding an event makes no request, never yields and never raises. The
 -- sink runs in threads of the module, a few at a time, each with a timeout. Memory is bounded:
@@ -14,7 +16,7 @@ local AuditTypes = require("./AuditTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local buildEvent = require("./buildEvent")
 
-local function createAudit(
+local function runAudit(
     playerData: PlayerDataTypes.PlayerData,
     ports: AuditTypes.Ports,
     sink: AuditTypes.Sink,
@@ -163,4 +165,4 @@ local function createAudit(
     }
 end
 
-return createAudit
+return runAudit

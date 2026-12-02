@@ -1,14 +1,10 @@
 -- Player text page: a sign a player writes and others read.
 local PlayerData = require("../../../../src")
 
--- `game` and `Enum` are `any` here: the standard platform the analysis runs on knows no Roblox
--- global.
-return function(playerData: PlayerData.PlayerData, game: any, Enum: any)
+return function(playerData: PlayerData.PlayerData)
     --- page
-    local playerText = PlayerData.createPlayerText(playerData, {
-        filter = PlayerData.createRobloxTextFilter(game:GetService("TextService"), Enum.TextFilterContext),
-        maxLength = 80,
-    })
+    -- Filters with TextService, at display.
+    local playerText = PlayerData.createPlayerText(playerData, { maxLength = 80 })
     -- The slice stores the raw text and its author.
     local sign = playerData.slice({
         key = "sign",

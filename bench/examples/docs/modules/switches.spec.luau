@@ -12,7 +12,7 @@ return function(spec: SpecTypes.Spec)
         local services = world.server("a")
         services.server.isStudio = true
         local playerData = PlayerData.createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
-        local game = declareSwitches(playerData, services)
+        local game = declareSwitches(playerData)
         local receipts = PlayerData.createReceipts(playerData)
         receipts.handleWith(501, function(_): boolean
             return true
@@ -48,7 +48,7 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local services = world.server("a")
         local playerData = PlayerData.createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
-        local game = declareSwitches(playerData, services)
+        local game = declareSwitches(playerData)
         expect.equal(game.switches.get("deposits"), false)
         game.switches.stop()
     end)

@@ -6,26 +6,22 @@
 -- counts one of its batches as lost for one bad event.
 local AuditFormat = require("./AuditFormat")
 local AuditTypes = require("./AuditTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local mapEconomyEvents = require("./mapEconomyEvents")
 
 local function createAnalyticsSink(
-    analytics: AuditTypes.Analytics,
+    playerData: PlayerDataTypes.PlayerData,
     config: AuditTypes.AnalyticsConfig?
 ): AuditTypes.Sink
     local settings: AuditTypes.AnalyticsConfig = config or {}
+    local services = playerData.host.services
+    local given = settings.analytics or services.analytics
+    if given == nil then
+        error(AuditFormat.NO_ANALYTICS, 0)
+    end
+    local analytics: AuditTypes.Analytics = given
+    local count, warn = services.report.count, services.report.warn
     local warned = false
-
-    local function count(name: string, amount: number)
-        if settings.count ~= nil then
-            settings.count(name, amount)
-        end
-    end
-
-    local function warn(message: string)
-        if settings.warn ~= nil then
-            settings.warn(message)
-        end
-    end
 
     local function log(call: AuditTypes.EconomyCall)
         analytics.logEconomyEvent(

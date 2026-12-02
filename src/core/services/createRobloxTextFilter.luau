@@ -1,22 +1,18 @@
--- The filter port over Roblox's `TextService` (design 25): the only file of the module that touches
--- the engine. The game hands over the service and the enum:
+-- The text port of the services over Roblox's `TextService` (design 25), which the player text
+-- module filters with. `createRobloxServices` builds it over the engine; a game may build it itself:
 --
 --   createRobloxTextFilter(game:GetService("TextService"), Enum.TextFilterContext)
 --
 -- Both are `any` here for the reason `createRobloxServices` gives: this repository is analysed on
 -- the standard platform, which knows no Roblox type, and the library must load in Lune.
-local PlayerTextTypes = require("./PlayerTextTypes")
+local ServiceTypes = require("./ServiceTypes")
 
 local function createRobloxTextFilter(
     textService: any, -- TextService: the standard platform has no Roblox type
     contexts: any -- Enum.TextFilterContext: likewise
-): PlayerTextTypes.TextFilter
+): ServiceTypes.TextFilter
     return {
-        filter = function(
-            text: string,
-            author: number,
-            context: PlayerTextTypes.FilterContext
-        ): PlayerTextTypes.FilteredText
+        filter = function(text: string, author: number, context: ServiceTypes.FilterContext): ServiceTypes.FilteredText
             local result = textService:FilterStringAsync(text, author, contexts[context])
             return {
                 broadcast = function(): string

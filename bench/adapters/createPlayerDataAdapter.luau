@@ -129,7 +129,7 @@ local function createPlayerDataAdapter(
         })
         -- A build that writes in two steps asks the switches which pair each slice is saved in.
         if options.build.rollout == "twoStep" then
-            createCoreSwitches(playerData, services, naming)
+            createCoreSwitches(playerData)
         end
         local gameSlice = declareCoreSlice(playerData, options.build)
         -- Every server of the build declares the slices of its slots and member records, the tool

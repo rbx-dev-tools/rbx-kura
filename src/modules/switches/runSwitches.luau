@@ -1,4 +1,5 @@
--- The switches module (design 11.6, requirement X1): features a game can turn off live.
+-- The switches module (design 11.6, requirement X1) on the ports it is given: what `createSwitches`
+-- runs on the services of the instance, and what its specs run on manual ports.
 --
 -- One key of a global store holds `{ [name]: boolean }`, written by a tool and never by a game
 -- server. Each server reads it every SWITCH_POLL_SECONDS, without the read cache, and `get`
@@ -26,7 +27,7 @@ local readSwitches = require("./readSwitches")
 
 type Stamp = LibraryTypes.Stamp
 
-local function createSwitches(
+local function runSwitches(
     playerData: PlayerDataTypes.PlayerData,
     ports: SwitchTypes.Ports,
     config: SwitchTypes.Config?
@@ -172,4 +173,4 @@ local function createSwitches(
     }
 end
 
-return createSwitches
+return runSwitches

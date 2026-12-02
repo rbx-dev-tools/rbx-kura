@@ -11,10 +11,8 @@ For any game that saves text a player wrote: a name, a sign, a message left for 
 
 <!-- example: modules/playerText -->
 ```luau
-local playerText = PlayerData.createPlayerText(playerData, {
-    filter = PlayerData.createRobloxTextFilter(game:GetService("TextService"), Enum.TextFilterContext),
-    maxLength = 80,
-})
+-- Filters with TextService, at display.
+local playerText = PlayerData.createPlayerText(playerData, { maxLength = 80 })
 -- The slice stores the raw text and its author.
 local sign = playerData.slice({
     key = "sign",

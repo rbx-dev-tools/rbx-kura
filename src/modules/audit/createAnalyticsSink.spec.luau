@@ -2,6 +2,8 @@ local AuditFormat = require("./AuditFormat")
 local AuditTypes = require("./AuditTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createAnalyticsSink = require("./createAnalyticsSink")
+local createMemoryWorld = require("../../testing/createMemoryWorld")
+local createPlayerData = require("../../core/store/createPlayerData")
 
 local function eventOf(userId: number, delta: number, balance: number?): AuditTypes.OperationEvent
     return {
@@ -33,7 +35,17 @@ local function createBench(broken: number?): Bench
     local logged: { string } = {}
     local counts: { [string]: number } = {}
     local warnings: { string } = {}
-    local sink = createAnalyticsSink({
+    local services = createMemoryWorld().server("job")
+    local report = table.clone(services.report)
+    report.warn = function(message: string)
+        table.insert(warnings, message)
+    end
+    report.count = function(name: string, amount: number)
+        counts[name] = (counts[name] or 0) + amount
+    end
+    services.report = report
+    local playerData = createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
+    local analytics: AuditTypes.Analytics = {
         logEconomyEvent = function(
             userId: number,
             flow: "Source" | "Sink",
@@ -48,14 +60,8 @@ local function createBench(broken: number?): Bench
             end
             table.insert(logged, `{userId} {flow} {amount} {currency} -> {endingBalance} {transactionType}`)
         end,
-    }, {
-        warn = function(message: string)
-            table.insert(warnings, message)
-        end,
-        count = function(name: string, amount: number)
-            counts[name] = (counts[name] or 0) + amount
-        end,
-    })
+    }
+    local sink = createAnalyticsSink(playerData, { analytics = analytics })
     return { sink = sink, logged = logged, counts = counts, warnings = warnings }
 end
 
@@ -85,22 +91,12 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#bench.warnings, 1)
     end)
 
-    spec.test("the sink works with no report", function(expect)
-        local logged = 0
-        local sink = createAnalyticsSink({
-            logEconomyEvent = function(
-                _userId: number,
-                _flow: "Source" | "Sink",
-                _currency: string,
-                _amount: number,
-                _endingBalance: number,
-                _transactionType: string,
-                _itemSku: string?
-            )
-                logged += 1
-            end,
-        })
-        sink.send(batchOf({ eventOf(1234567890, 25, 125), eventOf(1234567890, 5) }))
-        expect.equal(logged, 1)
+    spec.test("with no AnalyticsService in the services and none given, it raises", function(expect)
+        local playerData =
+            createPlayerData({ services = createMemoryWorld().server("job"), game = "mygame", dataVersion = 1 })
+        local message = expect.fails(function()
+            createAnalyticsSink(playerData, nil)
+        end)
+        expect.equal(message, AuditFormat.NO_ANALYTICS)
     end)
 end

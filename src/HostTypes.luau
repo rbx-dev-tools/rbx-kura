@@ -141,6 +141,9 @@ export type Host = {
     -- game cannot place.
     recordOf: (id: Id) -> string,
     locate: (record: string) -> NamingTypes.Name?,
+    -- The data store the naming of this instance gives a kind of global data (the switches),
+    -- in Studio and live alike: Studio never names a production store (N3).
+    storeName: (kind: string) -> string,
     -- The session this server holds on a record, from `loaded` until a release is asked for.
     sessionOf: (record: string) -> Session?,
     -- Whether that very session still holds its record: from `resolveOnLoad` until its end.
