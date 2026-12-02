@@ -433,4 +433,12 @@ export type HookAnswer = { reason: KuraTypes.Reason?, raised: boolean }
 -- Why a session releases its record (A30): what `released` and the last `beforeSave` say.
 export type ReleaseReason = KuraTypes.EndReason
 
+-- What the serializers made of the live values (`saveSession`): the stored slices, and the form of
+-- each to keep.
+export type Encoded = {
+    stored: { [string]: unknown },
+    forms: { [string]: SliceTypes.StoredForm },
+    failures: { string },
+}
+
 return nil

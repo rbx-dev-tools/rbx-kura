@@ -49,4 +49,7 @@ export type Reconciled = { unlisted: { string }, missing: { string } }
 -- What the fence of a deletion found in the key (`fenceRecord`).
 export type Fenced = "Fenced" | "Absent" | "Held" | "Busy" | "Failed"
 
+-- What the write of a repair found in the key (`repairCorruptRecord`).
+export type RepairSeen = "Repaired" | "Absent" | "NotCorrupt"
+
 return nil

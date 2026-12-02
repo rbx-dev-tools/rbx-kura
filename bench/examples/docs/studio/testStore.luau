@@ -7,7 +7,7 @@ return function(game: any, library: TutorialTypes.Library): Library.Store
     --- page
     local RunService = game:GetService("RunService")
     local _storage = game:GetService("ServerStorage") -- shown: local ServerStorage = game:GetService("ServerStorage")
-    local Kura = library -- shown: local Kura = require(ServerStorage.Kura)
+    local Kura = library -- shown: local Kura = require(ServerStorage.Packages.Kura)
 
     local TEST_PLACE_ID = 1234567890 -- the id of your test place
 

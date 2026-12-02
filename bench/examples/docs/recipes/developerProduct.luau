@@ -2,9 +2,9 @@
 local Kura = require("../../../../src")
 local Receipts = require("../../../../modules/receipts")
 
--- `game` and `Enum` are `any` here: the standard platform the analysis runs on knows no Roblox
+-- `game` is `any` here: the standard platform the analysis runs on knows no Roblox
 -- global.
-return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, game: any, Enum: any)
+return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, game: any, Enum: RobloxEnums)
     --- page
     local COINS_500 = 1234567890 -- the id of your developer product
 
@@ -23,7 +23,9 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, game:
 
     game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
         -- "PurchaseGranted" once that write is saved, else "NotProcessedYet": Roblox asks again.
-        return Enum.ProductPurchaseDecision[receipts.process(receiptInfo)]
+        return if receipts.process(receiptInfo) == "PurchaseGranted"
+            then Enum.ProductPurchaseDecision.PurchaseGranted
+            else Enum.ProductPurchaseDecision.NotProcessedYet
     end
     --- end
 end

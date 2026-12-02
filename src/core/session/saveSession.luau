@@ -37,13 +37,6 @@ local tellSaved = require("./tellSaved")
 
 type Sent = SessionTypes.Sent
 
--- What the serializers made of the live values: the stored slices, and the form of each to keep.
-type Encoded = {
-    stored: { [string]: unknown },
-    forms: { [string]: SliceTypes.StoredForm },
-    failures: { string },
-}
-
 local function saveSession(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
@@ -100,7 +93,7 @@ local function saveSession(
     -- A slice that did not change since the last confirmed write goes out in the stored form of
     -- that write: a renewal with nothing changed runs no serializer (E10). Each slice is written in the
     -- pair of versions the rollout gives it (design 30.5), and carries its numbers.
-    local encodeFailure, encoded = callGame(context.detectYields, function(): Encoded
+    local encodeFailure, encoded = callGame(context.detectYields, function(): SessionTypes.Encoded
         local stored, kept, failures = encodeSlices(context.slices, session.data, session.forms, session.held)
         return { stored = stored, forms = kept, failures = failures }
     end)

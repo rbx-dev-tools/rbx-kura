@@ -7,22 +7,22 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, game:
     local Players = game:GetService("Players")
     local remote = game:GetService("ReplicatedStorage").CoinsChanged -- a RemoteEvent
 
-    local function show(userId: Kura.Id, balance: number)
-        local player = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+    local function show(id: Kura.Id, balance: number)
+        local player = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
         if player ~= nil then
             remote:FireClient(player, balance)
         end
     end
 
     -- Every change after the load.
-    coins.changed(function(userId, new)
-        show(userId, new.balance)
+    coins.changed(function(id, new)
+        show(id, new.balance)
     end)
     -- The value at the load, which fires no `changed`.
-    store.observe(function(userId)
-        local held = store.read(userId, coins)
+    store.observe(function(id)
+        local held = store.read(id, coins)
         if held ~= nil then
-            show(userId, held.balance)
+            show(id, held.balance)
         end
         return nil
     end)

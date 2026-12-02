@@ -16,16 +16,6 @@
 local SliceTypes = require("./SliceTypes")
 local listsOf = require("./listsOf")
 
-type Node = {
-    key: string,
-    version: number,
-    rank: number,
-    waiting: number,
-    after: { Node },
-    before: { Node },
-    placed: boolean,
-}
-
 -- How a message names a step of a slice: `step 1 ("opened")`.
 local function words(registry: SliceTypes.Registry, key: string, version: number): string
     local lists = listsOf(registry, key)
@@ -40,20 +30,20 @@ local function orderSteps(
 ): ({ SliceTypes.StepRef }?, string?)
     local keys: { string } = table.clone(registry.retiredOrder or {})
     table.move(registry.order, 1, #registry.order, #keys + 1, keys)
-    local nodes: { [string]: { Node } } = {}
-    local all: { Node } = {}
+    local nodes: { [string]: { SliceTypes.OrderNode } } = {}
+    local all: { SliceTypes.OrderNode } = {}
     for rank, key in keys do
         local lists = listsOf(registry, key)
-        local chain: { Node } = {}
+        local chain: { SliceTypes.OrderNode } = {}
         for version = 1, if lists ~= nil then #lists.migrations else 0 do
-            local node: Node =
+            local node: SliceTypes.OrderNode =
                 { key = key, version = version, rank = rank, waiting = 0, after = {}, before = {}, placed = false }
             table.insert(chain, node)
             table.insert(all, node)
         end
         nodes[key] = chain
     end
-    local function link(from: Node?, to: Node?)
+    local function link(from: SliceTypes.OrderNode?, to: SliceTypes.OrderNode?)
         if from ~= nil and to ~= nil and table.find(from.after, to) == nil then
             table.insert(from.after, to)
             table.insert(to.before, from)
@@ -78,7 +68,7 @@ local function orderSteps(
 
     local order: { SliceTypes.StepRef } = {}
     while #order < #all do
-        local best: Node? = nil
+        local best: SliceTypes.OrderNode? = nil
         for _, node in all do
             if not node.placed and node.waiting == 0 and (best == nil or node.rank < best.rank) then
                 best = node
@@ -98,8 +88,8 @@ local function orderSteps(
     end
 
     -- A cycle: walk back from a step left out, through steps left out, until one repeats.
-    local walked: { Node } = {}
-    local current: Node? = nil
+    local walked: { SliceTypes.OrderNode } = {}
+    local current: SliceTypes.OrderNode? = nil
     for _, node in all do
         if not node.placed then
             current = node
@@ -108,7 +98,7 @@ local function orderSteps(
     end
     while current ~= nil and table.find(walked, current) == nil do
         table.insert(walked, current)
-        local previous: Node? = nil
+        local previous: SliceTypes.OrderNode? = nil
         for _, before in current.before do
             if not before.placed then
                 previous = before
@@ -117,21 +107,21 @@ local function orderSteps(
         end
         current = previous
     end
-    local cycle: { Node } = {}
+    local cycle: { SliceTypes.OrderNode } = {}
     if current ~= nil then
         for index = table.find(walked, current) or 1, #walked do
             table.insert(cycle, walked[index])
         end
     end
     -- The moves on the cycle, once each, in the order their slices were declared.
-    local moves: { Node } = {}
+    local moves: { SliceTypes.OrderNode } = {}
     for _, node in cycle do
         local sources = if reads[node.key] ~= nil then reads[node.key][node.version] else nil
         if sources ~= nil and table.find(moves, node) == nil then
             table.insert(moves, node)
         end
     end
-    table.sort(moves, function(a: Node, b: Node): boolean
+    table.sort(moves, function(a: SliceTypes.OrderNode, b: SliceTypes.OrderNode): boolean
         return if a.rank ~= b.rank then a.rank < b.rank else a.version < b.version
     end)
     local parts: { string } = {}

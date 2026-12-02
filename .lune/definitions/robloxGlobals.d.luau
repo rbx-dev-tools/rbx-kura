@@ -7,3 +7,26 @@ declare task: unknown
 declare Instance: unknown
 declare Enum: unknown
 declare function warn(message: string): ()
+
+-- The enums the documentation examples answer Roblox with, shaped as in the Roblox definitions: a
+-- type of its own per enum, so that an item looked up by a computed name does not analyse, as in a
+-- game. The examples take `Enum` as a parameter of type `RobloxEnums`.
+declare extern type EnumProductPurchaseDecision with end
+declare extern type EnumProductPurchaseDecisionList with
+    PurchaseGranted: EnumProductPurchaseDecision
+    NotProcessedYet: EnumProductPurchaseDecision
+end
+declare extern type EnumReceiptDecision with end
+declare extern type EnumReceiptDecisionList with
+    Processed: EnumReceiptDecision
+    NotProcessedYet: EnumReceiptDecision
+end
+declare extern type EnumReceiptType with end
+declare extern type EnumReceiptTypeList with
+    DeveloperProduct: EnumReceiptType
+end
+declare extern type RobloxEnums with
+    ProductPurchaseDecision: EnumProductPurchaseDecisionList
+    ReceiptDecision: EnumReceiptDecisionList
+    ReceiptType: EnumReceiptTypeList
+end

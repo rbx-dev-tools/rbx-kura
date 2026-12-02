@@ -10,7 +10,7 @@ return function(
     game: any,
     task: any,
     Instance: any,
-    Enum: any,
+    Enum: RobloxEnums,
     warn: (message: string) -> (),
     _workspace: any,
     library: TutorialTypes.Library

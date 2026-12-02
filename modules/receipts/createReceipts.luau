@@ -5,14 +5,18 @@
 --   local receipts = createReceipts(store)
 --   receipts.handle(COINS_PRODUCT, grantCoins, function(receipt) return { amount = 500 } end)
 --   MarketplaceService.ProcessReceipt = function(receipt)
---       return Enum.ProductPurchaseDecision[receipts.process(receipt)]
+--       return if receipts.process(receipt) == "PurchaseGranted"
+--           then Enum.ProductPurchaseDecision.PurchaseGranted
+--           else Enum.ProductPurchaseDecision.NotProcessedYet
 --   end
 --
 -- or, with the per-product handlers of the platform (requirement T5, section 0), the same handling
 -- over the same received ids, so a game that moves from one to the other grants nothing twice:
 --
 --   MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receipt)
---       return Enum.ReceiptDecision[receipts.processBound(receipt)]
+--       return if receipts.processBound(receipt) == "Processed"
+--           then Enum.ReceiptDecision.Processed
+--           else Enum.ReceiptDecision.NotProcessedYet
 --   end, receipts.products())
 --
 -- The purchase id and the grant go in the same write, and the answer is PurchaseGranted only

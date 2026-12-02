@@ -5,13 +5,14 @@ local Receipts = require("../../../../modules/receipts")
 -- The library, as a script requires it from ServerStorage.
 export type Library = typeof(require("../../../../src"))
 
--- One step of the tutorial. The globals are `any`: the standard platform the analysis runs on
--- knows no Roblox global. `library` is what the script requires from ServerStorage.
+-- One step of the tutorial. The globals are `any`, as the standard platform the analysis runs on
+-- knows none, except `Enum`, shaped as the Roblox one (`.lune/definitions`). `library` is what the
+-- script requires from ServerStorage.
 export type Script = (
     game: any,
     task: any,
     Instance: any,
-    Enum: any,
+    Enum: RobloxEnums,
     warn: (message: string) -> (),
     workspace: any,
     library: Library

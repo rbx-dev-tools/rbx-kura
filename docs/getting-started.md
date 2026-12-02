@@ -159,7 +159,7 @@ end)
 
 ## 4. Sell coins for Robux
 
-Create a developer product in the Creator Hub and note its id. The **receipts** module handles purchases. Create it right after `createStore`:
+Create a developer product in the Creator Hub and note its id. The **receipts** module handles purchases. Add `local Receipts = require(ServerStorage.Packages.Receipts)` at the top, and create it right after `createStore`:
 
 <!-- example: tutorial/robux.receipts -->
 ```luau
@@ -181,7 +181,9 @@ Give Roblox the function that processes purchases. Add `local MarketplaceService
 <!-- example: tutorial/robux.process -->
 ```luau
 MarketplaceService.ProcessReceipt = function(receiptInfo)
-    return Enum.ProductPurchaseDecision[receipts.process(receiptInfo)]
+    return if receipts.process(receiptInfo) == "PurchaseGranted"
+        then Enum.ProductPurchaseDecision.PurchaseGranted
+        else Enum.ProductPurchaseDecision.NotProcessedYet
 end
 ```
 
@@ -219,7 +221,7 @@ The one rule: put in `valuables` what a player can buy, trade or lose, and nothi
 
 ### Send the gift
 
-The **inbox** module carries the gift. Create it next to `receipts`:
+The **inbox** module carries the gift. Add `local Inbox = require(ServerStorage.Packages.Inbox)` at the top, and create it next to `receipts`:
 
 <!-- example: tutorial/gifts.inbox -->
 ```luau
@@ -422,7 +424,9 @@ Every step put together, as the tests of the library run it:
     })
 
     MarketplaceService.ProcessReceipt = function(receiptInfo)
-        return Enum.ProductPurchaseDecision[receipts.process(receiptInfo)]
+        return if receipts.process(receiptInfo) == "PurchaseGranted"
+            then Enum.ProductPurchaseDecision.PurchaseGranted
+            else Enum.ProductPurchaseDecision.NotProcessedYet
     end
 
     -- Each loaded player gets leaderstats, kept up to date, removed when their session ends.

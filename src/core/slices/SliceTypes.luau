@@ -231,4 +231,15 @@ export type Measure = { amounts: { [string]: number }, uniques: { [string]: { [s
 -- by value, so one pair per slice and session serves every edit of the other slices.
 export type ScalarSize = { value: unknown, bytes: number }
 
+-- One step in the graph that orders the steps of a load (`orderSteps`).
+export type OrderNode = {
+    key: string,
+    version: number,
+    rank: number,
+    waiting: number,
+    after: { OrderNode },
+    before: { OrderNode },
+    placed: boolean,
+}
+
 return nil
