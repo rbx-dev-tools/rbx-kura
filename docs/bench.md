@@ -1060,11 +1060,12 @@ passes there before it is sent anywhere.
 
 The stores of a run come out of the core's own naming function (requirement N3), for the game
 `rbxpd-ci`, the environment `test`, and the run id as the test run:
-`rbxpd-ci.player.test.v1.r<run id>`, the same with `world`, with `shared-ctr` for the counter of `shared`, and with `sync` for the marks. The run
-id is the one of the conformance suite (`gh-<run>-<attempt>` or `local-<random>`). At the end the
-runner deletes these four, plus any other store the experience lists that the naming function
-built for that run, and never a store of another name. The next step of the workflow does it again
-for a runner that was killed (`lune run realcore -- cleanup`, same run id).
+`rbxpd-ci.player.test.v1.r<run id>`, the same with `world`, with `shared-ctr` for the counter of
+`shared`, with `decisions` for the built-in decision store of the trade, and with `sync` for the
+marks. The run id is the one of the conformance suite (`gh-<run>-<attempt>` or `local-<random>`).
+At the end the runner deletes these five, plus any other store the experience lists that the
+naming function built for that run, and never a store of another name. The next step of the
+workflow does it again for a runner that was killed (`lune run realcore -- cleanup`, same run id).
 
 Nothing identifies the experience in what is printed or kept: the key and the ids are replaced in
 every line, the report names servers by digest, and the artifact holds the report and the events
