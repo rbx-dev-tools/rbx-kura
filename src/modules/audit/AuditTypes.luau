@@ -1,5 +1,6 @@
 -- Types of the audit module (design 11.5, requirements A4, I2, I5).
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local ServiceTypes = require("../../core/services/ServiceTypes")
 
 export type Id = PlayerDataTypes.Id
 export type Cleanup = PlayerDataTypes.Cleanup
@@ -104,21 +105,8 @@ export type Audit = {
     stop: () -> (),
 }
 
--- AnalyticsService, as much of it as the default sink uses. A game gives a table that looks the
--- player up and calls `AnalyticsService:LogEconomyEvent(player,
--- Enum.AnalyticsEconomyFlowType[flow], currency, amount, endingBalance, transactionType, itemSku)`;
--- it does nothing for a player who left.
-export type Analytics = {
-    logEconomyEvent: (
-        userId: number,
-        flow: "Source" | "Sink",
-        currency: string,
-        amount: number,
-        endingBalance: number,
-        transactionType: string,
-        itemSku: string?
-    ) -> (),
-}
+-- AnalyticsService, as the default sink uses it: defined with the services of the core.
+export type Analytics = ServiceTypes.Analytics
 
 -- One call of `logEconomyEvent`.
 export type EconomyCall = {
@@ -137,9 +125,9 @@ export type AnalyticsConfig = {
     currencies: { [string]: string }?,
     -- The SKU to log an event with. The platform accepts a hundred per experience.
     skuOf: ((event: OperationEvent) -> string?)?,
-    -- `report.warn` and `report.count` of the core's services.
-    warn: ((message: string) -> ())?,
-    count: ((name: string, amount: number) -> ())?,
+    -- AnalyticsService to log to. Absent: the one of the services of the instance
+    -- (`services.analytics`); a spec on the memory world gives a fake.
+    analytics: Analytics?,
 }
 
 return nil

@@ -21,7 +21,7 @@ function announceCanMoveValue(context: SessionTypes.Context, session: SessionTyp
     local leaseStart = session.leaseStart
     if can and leaseStart ~= nil then
         local elapsed = elapsedSince(leaseStart, context.services.clocks)
-        local left = SessionFormat.LEASE_SECONDS - SessionFormat.MOVE_MARGIN_SECONDS - elapsed
+        local left = context.times.lease - SessionFormat.MOVE_MARGIN_SECONDS - elapsed
         session.cancelMoveTimer = context.services.tasks.delay(math.max(left, 0), function()
             session.cancelMoveTimer = nil
             announceCanMoveValue(context, session)

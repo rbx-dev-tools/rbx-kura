@@ -17,7 +17,8 @@
 -- report is the same byte for byte. Each run may take `--run-seconds` of real time and `--run-mb`
 -- of heap before it is abandoned. The adapters are those of `adapterFactories`: `profilestore`
 -- (the default), `profilestore-60`, `naive`, `naive-transact`, `naive-modules`, and the core,
--- `playerdata`, `playerdata-unlocked` and `playerdata-unfrozen`. `--cache off` runs without the
+-- `playerdata`, `playerdata-unlocked`, `playerdata-unfrozen`, `playerdata-modules`,
+-- `playerdata-renew20` and `playerdata-renew30`. `--cache off` runs without the
 -- read cache of the servers, to tell what the cache changes; its files are named `-nocache`.
 -- Exits with 1 on a breach, 3 when a run failed (it is listed, and left out of the summaries) or
 -- when the bench itself raised an error, and 2 when the command is refused. With `--expected`, a

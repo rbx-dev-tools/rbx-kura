@@ -17,7 +17,7 @@ return table.freeze({
     -- A creation that has not started the load of its record this long after its first save
     -- gives up: a creating entry of a world is then known to be stale once its key is still
     -- absent `MEMBER_STALE_SECONDS` after it was written (the load itself ends within
-    -- `LOAD_TIMEOUT_SECONDS`, 90 s, and the clocks of two servers may disagree by minutes).
+    -- the load timeout, 90 to 150 s with the renewal period, and the clocks of two servers may disagree by minutes).
     CREATE_DEADLINE_SECONDS = 60,
     MEMBER_STALE_SECONDS = 600,
     -- How long the completion of an index waits between two tries of a deletion that found its

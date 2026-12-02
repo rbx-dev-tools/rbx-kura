@@ -8,15 +8,28 @@ local createProfileStoreAdapter = require("./createProfileStoreAdapter")
 local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
     -- The core of this repository, session mode.
     playerdata = function(): AdapterTypes.Adapter
-        return createPlayerDataAdapter("session", nil)
+        return createPlayerDataAdapter("session", nil, nil, nil)
     end,
     -- The same core in the `unlocked` mode, judged on what that mode states (C3).
     ["playerdata-unlocked"] = function(): AdapterTypes.Adapter
-        return createPlayerDataAdapter("unlocked", nil)
+        return createPlayerDataAdapter("unlocked", nil, nil, nil)
     end,
     -- The same with values left unfrozen, the default before docs/values.md measured the freeze.
     ["playerdata-unfrozen"] = function(): AdapterTypes.Adapter
-        return createPlayerDataAdapter("session", false)
+        return createPlayerDataAdapter("session", false, nil, nil)
+    end,
+    -- The core with a renewal period of 20 s and of 30 s, the longest the option accepts: the
+    -- lease and renewal scenarios measure the range of `renewSeconds` (docs/bench.md).
+    -- The core with its switches and audit on every server: the scenarios of the switches
+    -- (`setSwitch`, X1) and of the audit (I2, I3) run on it.
+    ["playerdata-modules"] = function(): AdapterTypes.Adapter
+        return createPlayerDataAdapter("session", nil, nil, true)
+    end,
+    ["playerdata-renew20"] = function(): AdapterTypes.Adapter
+        return createPlayerDataAdapter("session", nil, 20, nil)
+    end,
+    ["playerdata-renew30"] = function(): AdapterTypes.Adapter
+        return createPlayerDataAdapter("session", nil, 30, nil)
     end,
     -- ProfileStore 1.0.3 as patched by Scribe, with the library's own settings.
     profilestore = function(): AdapterTypes.Adapter

@@ -257,6 +257,9 @@ export type Adapter = {
     -- The requirements the mode of the library states it keeps (C3), by id: a breach of another one
     -- is counted apart and fails nothing. Nil for a library that claims every requirement.
     states: { string }?,
+    -- The renewal period of the library, in seconds, when it is not the core's default (the
+    -- option `renewSeconds`): the checks that allow one period of delay allow this one.
+    renewSeconds: number?,
     -- Whether the session lock lives in the key, so `holder` tells the rightful owner. Without it
     -- the checker takes the last server that loaded the profile as its owner.
     locksInKey: boolean,

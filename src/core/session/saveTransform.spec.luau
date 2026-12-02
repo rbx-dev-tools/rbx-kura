@@ -12,6 +12,7 @@ local function input(revision: number, release: boolean): SessionTypes.SaveInput
     return {
         sessionId = MINE,
         epoch = 3,
+        lease = 30,
         revision = revision,
         slices = { coins = { balance = revision } },
         -- The session mode writes every declared slice, changed or not.
@@ -57,7 +58,7 @@ return function(spec: SpecTypes.Spec)
             error("the owner's save wrote nothing")
         end
         expect.equal(record.data, { coins = { balance = 5 }, seasonPass = { tier = 3 } }, "unknown slices stay")
-        expect.equal(record.meta.owner, { sessionId = MINE, epoch = 3, renewCount = 8 })
+        expect.equal(record.meta.owner, { sessionId = MINE, epoch = 3, renewCount = 8, lease = 30 })
         expect.equal(record.meta.lastSession, { session = MINE, revision = 5 })
         expect.equal(record.meta.versions, { coins = 2, seasonPass = 4 }, "each slice written carries its numbers")
         expect.equal(record.meta.codecs, { coins = 1, seasonPass = 2 }, "and the others keep theirs")

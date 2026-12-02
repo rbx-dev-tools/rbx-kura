@@ -15,6 +15,10 @@ local CHANNELS: { [string]: string } = {
     pickUp = "drops",
 }
 table.freeze(CHANNELS)
+-- The debits the plug-in `rateLimit` counts on the adapter with its modules (E6): a gift and a
+-- chest deposit of coins or of an item, each a gesture that writes at once.
+local LIMITED_OPERATIONS: { string } = { "giftDebit", "depositDebit", "takeItem" }
+table.freeze(LIMITED_OPERATIONS)
 
 -- What the `unlocked` mode keeps, as requirement C3 states it: complete states saved (E1, E2),
 -- the schema (S1 to S6) and its views (A17). Not E5: its checker judges a load by the key at
@@ -37,6 +41,7 @@ local CoreAdapterFormat = {
     -- the game names with each receipt, so one product stands for all.
     PRODUCT = 501,
     CHANNELS = CHANNELS,
+    LIMITED_OPERATIONS = LIMITED_OPERATIONS,
     -- The kind of dropped item of the test game and the transfer of its pick-up (drops module),
     -- and the store of the decision keys the built-in decision store of the transactions module
     -- names for this game (design 11.4).

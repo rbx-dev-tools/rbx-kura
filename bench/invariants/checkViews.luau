@@ -17,6 +17,7 @@
 -- need, so no load waits behind them.
 local InvariantFormat = require("./InvariantFormat")
 local InvariantTypes = require("./InvariantTypes")
+local SessionFormat = require("../../src/core/session/SessionFormat")
 local SimTypes = require("../sim/SimTypes")
 local createTemplate = require("../game/createTemplate")
 local readGameData = require("../game/readGameData")
@@ -25,6 +26,10 @@ local stableEncode = require("../fakes/stableEncode")
 type State = { exists: boolean, held: boolean, text: string }
 
 local checkViews: InvariantTypes.Check = function(facts, report)
+    -- A holder's save trails its memory by one renewal period: the adapter's, when it sets one.
+    local staleSeconds = InvariantFormat.VIEW_STALE_SECONDS
+        + (facts.adapter.renewSeconds or SessionFormat.RENEW_PERIOD_SECONDS)
+        - SessionFormat.RENEW_PERIOD_SECONDS
     local function breach(event: SimTypes.Event, rule: string, detail: string, user: number?)
         table.insert(report.violations, {
             id = "A17",
@@ -99,7 +104,7 @@ local checkViews: InvariantTypes.Check = function(facts, report)
                 text = if event.value ~= nil then stableEncode(readGameData(event.value)) else "",
             }
             local matched = false
-            for _, state in statesBetween(facts.adapter.keyOf(user), from - InvariantFormat.VIEW_STALE_SECONDS, event.t) do
+            for _, state in statesBetween(facts.adapter.keyOf(user), from - staleSeconds, event.t) do
                 if
                     state.exists == seen.exists
                     and state.held == seen.held

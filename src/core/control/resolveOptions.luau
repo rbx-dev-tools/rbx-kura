@@ -6,6 +6,7 @@
 -- wrong kind raises: a setting is never silently replaced by its default.
 local ControlFormat = require("./ControlFormat")
 local ControlTypes = require("./ControlTypes")
+local SessionFormat = require("../session/SessionFormat")
 local asTable = require("../../libraries/asTable")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local takesScope = require("./takesScope")
@@ -33,6 +34,12 @@ local function checked(name: string, option: ControlTypes.Option, value: unknown
         if type(value) == "number" and value >= 0 and value < 1 then
             return value
         end
+    elseif kind == "period" then
+        local low, high = SessionFormat.RENEW_PERIOD_MIN_SECONDS, SessionFormat.RENEW_PERIOD_MAX_SECONDS
+        if type(value) == "number" and value >= low and value <= high then
+            return value
+        end
+        error(`the option "{name}" takes a number of seconds from {low} to {high}, not {tostring(value)}`, 0)
     elseif kind == "mode" then
         if value == "session" or value == "unlocked" then
             return value
@@ -118,6 +125,7 @@ local function resolveOptions(
         strictUpdates = flag("strictUpdates"),
         maxBytes = amount("maxBytes"),
         budgetReserve = amount("budgetReserve"),
+        renewSeconds = amount("renewSeconds"),
         refuseBuffers = flag("refuseBuffers"),
         debug = flag("debug"),
         writes = writes,

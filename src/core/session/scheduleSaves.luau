@@ -11,7 +11,6 @@
 -- save that can wait is armed again for the time the budget names, never past what the lease
 -- allows (`saveClass`): a renewal is stretched, not skipped, and a low budget is looked at again
 -- after a wait, never in a loop.
-local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local elapsedSince = require("../../libraries/elapsedSince")
 local saveClass = require("./saveClass")
@@ -39,7 +38,7 @@ local function scheduleSaves(context: SessionTypes.Context, session: SessionType
         local wait = context.budget.waitFor(saveClass(context, session))
         if wait > 0 then
             services.report.count("budget.deferred", 1)
-            local stretch = SessionFormat.RENEW_STRETCH_SECONDS - elapsedSince(due.from, services.clocks)
+            local stretch = context.times.stretch - elapsedSince(due.from, services.clocks)
             arm(math.min(wait, stretch))
         else
             lane.ask("renew")

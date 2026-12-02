@@ -24,5 +24,7 @@ return table.freeze({
     COUNT_LOST_BATCHES = "audit.batches.lost",
     COUNT_LOST_EVENTS = "audit.events.lost",
     COUNT_ANALYTICS_FAILED = "audit.analytics.failed",
+    -- What `createAnalyticsSink` raises with on a server with no AnalyticsService (a memory world).
+    NO_ANALYTICS = "createAnalyticsSink: no AnalyticsService here: pass `analytics`",
     COUNT_ANALYTICS_SKIPPED = "audit.analytics.skipped",
 })

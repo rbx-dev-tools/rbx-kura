@@ -5,8 +5,6 @@ local asTable = require("../../../../src/libraries/asTable")
 
 return function(services: PlayerData.Services)
     --- page
-    local isStudio = services.server.isStudio
-    local environment: "studio" | "production" = if isStudio then "studio" else "production"
     local playerData = PlayerData.createPlayerData({
         services = services,
         game = "mygame",
@@ -14,19 +12,7 @@ return function(services: PlayerData.Services)
         rollout = "twoStep",
     })
     -- Before any player is loaded: the switches say which pair of versions each slice is saved in.
-    local name =
-        PlayerData.buildName({ game = "mygame", environment = environment, dataVersion = 1 }, "switches", nil, isStudio)
-    PlayerData.createSwitches(playerData, {
-        read = function(): unknown -- without the read cache
-            return (services.dataStores.getFresh(name.store, "switches"))
-        end,
-        clock = services.clocks.clock,
-        time = services.clocks.time,
-        spawn = services.tasks.spawn,
-        wait = services.tasks.wait,
-        warn = services.report.warn,
-        count = services.report.count,
-    })
+    PlayerData.createSwitches(playerData)
 
     type Inventory = { coins: number }
     local inventory = playerData.slice<<Inventory>>({

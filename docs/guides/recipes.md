@@ -433,6 +433,45 @@ remote:FireServer() -- ask for the current value
 
 The client is only told; it never writes data.
 
+## Settings on any server: the `unlocked` mode
+
+Data with no value (a volume, a language, a key binding) needs no lock: an instance in the [`unlocked` mode](../reference/options.md#mode) loads a record on any server at once, and a player who changes server never waits for it.
+
+<!-- example: recipes/settings -->
+```luau
+local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+
+type Settings = { music: number, language: string }
+
+return function(services: PlayerData.Services)
+    -- A second instance beside the game's, for data with no value: no owner and no lease, so a
+    -- player who changes server never waits for it. Its own `game` prefix: an unlocked instance
+    -- never takes a record of the session mode.
+    local settingsData = PlayerData.createPlayerData({
+        services = services,
+        game = "mysettings",
+        dataVersion = 1,
+        mode = "unlocked",
+    })
+    local settings = settingsData.slice<<Settings>>({
+        key = "settings",
+        default = { music = 0.5, language = "en" },
+    })
+
+    -- Never yields. The last server to save a change of this slice wins.
+    local function setMusic(userId: number, volume: number): PlayerData.Reason?
+        local changed = settings.update(userId, function(data)
+            return { music = math.clamp(volume, 0, 1), language = data.language }
+        end)
+        return if changed.ok then nil else changed.reason
+    end
+
+    return { playerData = settingsData, settings = settings, setMusic = setMusic }
+end
+```
+
+Two servers may hold the record at the same time; a save writes only the slices its server changed, and the last such save wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. The instance refuses anything that moves value (`totals`, `uniques`, receipts, transfers), so keep coins and items in the instance of the `session` mode.
+
 ## Reset a player in Studio
 
 Stop the playtest, then in the command bar (the session needs [a universe](studio-and-testing.md#studio-setup)):

@@ -16,7 +16,8 @@ type Seen = SessionTypes.AcquireSeen
 
 local function acquireUnlocked(input: SessionTypes.AcquireInput, value: unknown): (RecordTypes.Record?, Seen)
     -- A record that does not exist yet is prepared from the defaults, and is written by the first save.
-    local record: RecordTypes.Record?, problem: RecordTypes.Problem? = createRecord(input.sessionId, input.written), nil
+    local record: RecordTypes.Record?, problem: RecordTypes.Problem? =
+        createRecord(input.sessionId, input.written, nil), nil
     if value ~= nil then
         record, problem = readRecord(value)
         if record ~= nil and isSessionRecord(record) then

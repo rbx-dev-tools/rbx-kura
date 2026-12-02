@@ -25,6 +25,7 @@ local foldClock = require("../record/foldClock")
 local kindOf = require("../naming/kindOf")
 local logStep = require("../report/logStep")
 local nextBackoff = require("../../libraries/nextBackoff")
+local observedLease = require("./observedLease")
 local prepareLoad = require("../slices/prepareLoad")
 local quarantineRecord = require("./quarantineRecord")
 local readFresh = require("./readFresh")
@@ -69,13 +70,21 @@ local function acquireRecord(
             return "Closing"
         elseif session.superseded or (cancelled ~= nil and cancelled()) then
             return "Cancelled"
-        elseif clocks.clock() - started.clock >= SessionFormat.LOAD_TIMEOUT_SECONDS then
+        elseif
+            clocks.clock() - started.clock
+            >= math.max(
+                context.times.loadTimeout,
+                observedLease(context.times.lease, if observation then observation.holder else nil)
+                    + SessionFormat.LOAD_TIMEOUT_BEYOND_LEASE_SECONDS
+            )
+        then
             return "Timeout"
         end
         local input: SessionTypes.AcquireInput = {
             sessionId = session.sessionId,
+            lease = context.times.lease,
             observed = if observation then observation.holder else nil,
-            due = observation ~= nil and takeoverDue(observation, clocks),
+            due = observation ~= nil and takeoverDue(observation, clocks, context.times.lease),
             request = mode ~= "quiet",
             written = stampWritten(services),
             prepare = function(record)
@@ -175,7 +184,7 @@ local function acquireRecord(
             end
             -- An adopted record earns its lease with a save at once; an unlocked one has none to earn.
             local earned = committed or context.mode == "unlocked"
-            session.due = { from = sentAt, after = if earned then SessionFormat.RENEW_PERIOD_SECONDS else 0 }
+            session.due = { from = sentAt, after = if earned then context.times.renew else 0 }
             if context.debug then
                 logStep(context, if input.due and committed then "takeover" else "acquire", session, {
                     outcome = if seen.adopted then "Adopted" elseif committed then "Acquired" else "Read",

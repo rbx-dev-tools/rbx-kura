@@ -3,11 +3,11 @@
 -- audit only listens, so what it is told is what the core tells of an applied operation.
 local AuditTypes = require("./AuditTypes")
 local TestingTypes = require("../../testing/TestingTypes")
-local createAudit = require("./createAudit")
 local createManualPorts = require("../createManualPorts")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayerData = require("../../core/store/createPlayerData")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local runAudit = require("./runAudit")
 local watchPlugins = require("../../testing/watchPlugins")
 
 type Mode = TestingTypes.AuditBenchMode
@@ -43,7 +43,7 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
     signals.applied = applied
     playerData.signals = signals
 
-    local audit = createAudit(playerData, {
+    local audit = runAudit(playerData, {
         time = ports.clocks.time,
         spawn = ports.tasks.spawn,
         delay = ports.tasks.delay,

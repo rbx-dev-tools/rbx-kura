@@ -67,19 +67,7 @@ return function(spec: SpecTypes.Spec)
             dataVersion = 1,
             rollout = "twoStep",
         })
-        local name =
-            PlayerData.buildName({ game = "mygame", environment = "studio", dataVersion = 1 }, "switches", nil, true)
-        PlayerData.createSwitches(previous, {
-            read = function(): unknown
-                return (previousServices.dataStores.getFresh(name.store, "switches"))
-            end,
-            clock = previousServices.clocks.clock,
-            time = previousServices.clocks.time,
-            spawn = previousServices.tasks.spawn,
-            wait = previousServices.tasks.wait,
-            warn = previousServices.report.warn,
-            count = previousServices.report.count,
-        })
+        PlayerData.createSwitches(previous)
         local gold = previous.slice<<Gold>>({ key = "inventory", default = { gold = 0 } })
 
         -- 1. The previous build is live: its pairs are switched on before the new build is published.

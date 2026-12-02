@@ -1,5 +1,7 @@
+local PlayerData = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
+local createRobloxAnalytics = require("../../../../src/core/services/createRobloxAnalytics")
 local createSink = require("./analyticsSink")
 
 local USER = 1234567890
@@ -8,20 +10,18 @@ return function(spec: SpecTypes.Spec)
     spec.test("a total that moved is logged as a source or a sink", function(expect)
         local world = Testing.createMemoryWorld()
         local logged: { string } = {}
-        local game = {
-            GetService = function(_: unknown, _: string)
-                return {
-                    GetPlayerByUserId = function(_: unknown, _: number)
-                        return "the player"
-                    end,
-                    LogEconomyEvent = function(_: unknown, _: unknown, flow: string, currency: string, amount: number)
-                        table.insert(logged, `{flow} {amount} {currency}`)
-                    end,
-                }
+        local roblox = {
+            GetPlayerByUserId = function(_: unknown, _: number)
+                return "the player"
+            end,
+            LogEconomyEvent = function(_: unknown, _: unknown, flow: string, currency: string, amount: number)
+                table.insert(logged, `{flow} {amount} {currency}`)
             end,
         }
-        local enum = { AnalyticsEconomyFlowType = { Source = "Source", Sink = "Sink" } }
-        local sink = createSink(world.server("a"), game, enum)
+        -- AnalyticsService as the services of a Roblox server carry it.
+        local services = world.server("a")
+        services.analytics = createRobloxAnalytics(roblox, roblox, { Source = "Source", Sink = "Sink" })
+        local sink = createSink(PlayerData.createPlayerData({ services = services, game = "docs", dataVersion = 1 }))
         sink.send({
             server = "a",
             build = "test",

@@ -49,7 +49,7 @@ local function releaseSession(context: SessionTypes.Context, session: SessionTyp
         attempt += 1
         local pause = nextBackoff(
             SessionFormat.SAVE_RETRY_SECONDS,
-            SessionFormat.RENEW_PERIOD_SECONDS,
+            context.times.renew,
             attempt,
             SessionFormat.SAVE_RETRY_JITTER,
             services.random.next()

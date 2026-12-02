@@ -2,7 +2,6 @@
 -- (N8): nil when there was none or it ended with the record saved, otherwise the reason a step
 -- that needs the record free cannot go on. Yields.
 local PlayerDataTypes = require("../../PlayerDataTypes")
-local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
 local startRelease = require("../session/startRelease")
 local stateOf = require("../session/stateOf")
@@ -18,7 +17,7 @@ local function releaseHere(
     local release = startRelease(context, session, reason)
     if release == nil then
         -- Still loading: it ends by itself, or holds the record, within the bound of a load.
-        session.ended.awaitFor(context.services.tasks.delay, SessionFormat.LOAD_TIMEOUT_SECONDS)
+        session.ended.awaitFor(context.services.tasks.delay, context.times.loadTimeout)
         return if stateOf(session) == "Ended" then nil else "Busy"
     end
     local outcome = release.await().outcome

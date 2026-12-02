@@ -13,6 +13,7 @@ local function input(revision: number, changed: { [string]: boolean }?): Session
     return {
         sessionId = MINE,
         epoch = 0,
+        lease = 30,
         revision = revision,
         slices = { settings = { volume = revision }, keybinds = { jump = "W" } },
         changed = changed or { settings = true },

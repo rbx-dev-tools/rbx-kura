@@ -148,9 +148,9 @@ local function bindPlayers(
             end
             if visits[userId] == nil and playerData.sessionOf(userId) ~= loaded then
                 -- That session ended before the player left. A load gives up within
-                -- `LOAD_TIMEOUT_SECONDS`, so the visit is forgotten after it.
+                -- `LOAD_TIMEOUT_MAX_SECONDS` at any period, so the visit is forgotten after it.
                 departed[userId] = visit
-                services.tasks.delay(SessionFormat.LOAD_TIMEOUT_SECONDS, function()
+                services.tasks.delay(SessionFormat.LOAD_TIMEOUT_MAX_SECONDS, function()
                     if departed[userId] == visit then
                         departed[userId] = nil
                     end

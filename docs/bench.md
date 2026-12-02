@@ -377,7 +377,9 @@ Adapters today:
   after a failure; `restoreAsync` at the time of a version of the key (`restore`); and the repair
   of a corrupt record from its quarantined copy (`repair`). Its game passes (`passes`,
   `createCorePasses`) grant the good of the pass on the check the platform answers. It has no
-  audit and no limit yet: the scenarios that need one are not applicable to it.
+  audit and no limit: the scenarios that need one run on `playerdata-modules`.
+- `--adapter playerdata-modules`: the same core in the session mode with its modules on every server, through their public calls: the switches (`createSwitches`, capability `switches`, the tool `setSwitch` writing the key with `setCoreSwitch`), the audit (`createAudit`, capability `audit`: the game's slice declares its coins as a total, batches every second) and the plug-in `rateLimit` on the debits of gifts and deposits (`CoreAdapterFormat.LIMITED_OPERATIONS`). `switchOffDuringTrade`, `conservationAudit` and `valueCreatingBug` run on it; in `tradeSpam` seed 1 the plug-in lets 10 of the 900 deposits through (the burst) where the plain adapter sends 100 (the outbox quota), with 260 commits instead of 429.
+- `--adapter playerdata-renew20` and `playerdata-renew30`: the core with the option `renewSeconds` at 20 and 30 s, for the lease and renewal scenarios (see "The renewal period" below).
 - `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
   refuses. The game plays on whatever `canMoveValue` says, since the data holds no value the mode
@@ -620,6 +622,7 @@ capabilities without which it is not run.
 | `lostReleaseMessage` | P2, P3, P4 |  | The same departure, but every message between servers is lost: the old server only learns from the key. |
 | `clockSkew` | P3 |  | The same departure with working messages, but the wall clocks of the two servers are each off by up to 10 minutes, and their rates by up to 1 percent. |
 | `renewalFailing` | P3 |  | A holder that is alive and serving cannot write, so its sign of life stops; one of its players joins another server without the holder noticing. It must not be taken from while it still lets value leave. |
+| `renewalPeriodMixed` | P3, P2, P1 |  | A game update changes the renewal period (`renewSeconds`): servers of 10 s and of 30 s run side by side, and each freezes in turn while a player of it joins the other one, then resumes within the lease of 30 s. Neither may be taken from while it still lets value leave: a taker waits the lease the holder wrote in the record. |
 | `stolenReleasedThenOldWrites` | P1 |  | The record is taken from a holder that does not know it, the taker releases it, and only then does the old holder save: an absent lock is not its own. |
 | `massDepartures` | E3, P3 |  | Twenty-six of thirty players leave within seconds and join another server; the four who stay must still be saved on time, and one of them is later taken by another server. |
 | `repeatedSaveFailures` | E1, E2, E3 |  | Four writes out of five fail on one server for fifteen minutes, some after they landed; players leave it for another server, and half the time it then crashes. |
@@ -658,6 +661,7 @@ capabilities without which it is not run.
 | `sameItemTwoTrades` | T2, I1 | transactions | Two players buy the same item from a third at the same instant, and half the time the server then crashes: the item ends in one place and each trade is whole or absent. |
 | `orphanTransaction` | T6, T2 | transactions, sweep | A server crashes in the middle of a trade; one of the two players comes back, the other never does, and a day later the sweep runs: no record may stay prepared. |
 | `switchOffDuringTrade` | X1, T2 | switches, transactions | The switch of the trades is turned off while players of two servers keep asking for trades: once it has taken effect, no trade goes through until it is on again. |
+| `switchesUnreadable` | S3, X1 | twoStep | During a two-step rollout one server of the new build cannot read the switch key for two to five minutes, past the two minutes after which every switch is closed, while the pair of the new build is switched on: it keeps the pair it last wrote (`switchOn` answers nothing while the switches are unreadable) and lets no value move until a read succeeds; the old server is then drained. Without the rule that keeps the last pair, seeds 2 and 4 write the new pair before it is switched on (S3). |
 | `conservationAudit` | A4, I2 | audit | Ten minutes of ordinary play on two servers, with one change of server and no failure: the coins the audit reported add up to what the store holds. |
 | `valueCreatingBug` | I3 | audit | One server runs a build whose earns give a thousand coins that nothing accounts for: the audit must show it within a day. |
 | `corruptSlice` | I4 |  | The coins of a stored profile are replaced by text; the player joins a server, then another: the record must stay as it is, and nobody plays on it. |
@@ -1310,6 +1314,42 @@ player nobody plays for costs 6.8 of them; the 13 left over are not used by that
 writes a heartbeat saves are those of idle players, whose budget is idle too; when the budget is
 tight, the players are active and their renewals carry changes. The heartbeat is not built (the
 report of mission 84 says why); the counts stay, for a real game to measure its own share.
+
+## The renewal period
+
+The range the option `renewSeconds` accepts (10 to 30 s, `SessionFormat`) is the range the lease
+and renewal scenarios ran at with no violation. Measured on 2026-12-02, mission 102, seeds 1 to 10
+of each scenario on the factories `playerdata` (10 s), `playerdata-renew20` and
+`playerdata-renew30`:
+
+    lune run bench -- sweep --seeds 10 --adapter playerdata-renew30 --scenario renewalFailing
+
+Scenarios run at 20 s and at 30 s: `clockSkew`, `frozenServer`, `frozenServerBuffered`,
+`fullServerRenewals`, `lostReleaseMessage`, `renewalFailing`, `renewalPeriodMixed`,
+`reserveKept50`, `reserveKept100`, `serverCrash`, `stolenReleasedThenOldWrites`,
+`unnoticedDeparture`, `restartAnnounced`, `restartAnnouncedSlowStore`, `shutdownFiftyPlayers`,
+`gameUpdate`, `massDepartures` and `soup`. Violations: none, except one at 30 s, seed 9 of
+`restartAnnouncedSlowStore` (T2): a trade prepared one second before the shutdown, its abort
+written 4.7 s after the release began on the slow store, and the release, which waits 5 s for the
+decision to reach memory, wrote the record still prepared. Nothing was lost: the next holder read
+the abort from the decision key and resolved it. Seed 9 passes at 10 s and at 20 s; the wait of a
+release for a decision is not tied to the period, and stays open.
+
+| Period | Share of the experience's writes (`fullServerRenewals`) | Of the server's requests | Data lost at worst | Slowest load after a crash or freeze |
+|---|---|---|---|---|
+| 10 s | 26.3 % | 16.6 % | about 10 s | about 35 s |
+| 20 s | 12.9 % | 8.1 % | 17 s | 67 to 70 s |
+| 30 s | 8.6 % | 5.4 % | 32.7 s (`renewalFailing`) | about 100 s (142.5 s once in `soup`) |
+
+The two ends of the range: under 10 s the renewals of a full server alone take more than the 35 %
+of a player's writes the library allows itself (E10); over 30 s the wait of a crashed server's
+players nears two minutes, and no run covers it. `renewalPeriodMixed` runs servers of 10 s and of
+30 s side by side and freezes each in turn while one of its players moves: without the lease
+written in the record (`owner.lease`), a 10 s taker takes the record after its own 35 s while the
+30 s holder still lets value leave, and seeds 1, 3 and 5 breach P2. The checker of E8
+(`checkRestart`) takes the period of the adapter as its lead: with a fixed 10 s it reported a
+breach at 20 s on every seed of `restartAnnounced`, though the library saved one period ahead as
+it should.
 
 ## Record overhead
 

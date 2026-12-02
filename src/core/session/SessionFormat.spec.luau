@@ -3,7 +3,10 @@
 -- takeover.
 local DataStoreFormat = require("../../../bench/fakes/DataStoreFormat")
 local SessionFormat = require("./SessionFormat")
+local SessionTypes = require("./SessionTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local sessionTimes = require("./sessionTimes")
+local takeoverDue = require("./takeoverDue")
 
 return function(spec: SpecTypes.Spec)
     spec.test("the renewals of a player stay under the stated share of the writes that player brings", function(expect)
@@ -27,5 +30,65 @@ return function(spec: SpecTypes.Spec)
     spec.test("the second save of an announced restart is asked for within one renewal period", function(expect)
         expect.truthy(SessionFormat.RESTART_SAVE_LEAD_SECONDS > 0)
         expect.truthy(SessionFormat.RESTART_SAVE_LEAD_SECONDS <= SessionFormat.RENEW_PERIOD_SECONDS)
+    end)
+
+    spec.test("every period of the allowed range keeps the order of the lease", function(expect)
+        for _, period in { SessionFormat.RENEW_PERIOD_MIN_SECONDS, 20, SessionFormat.RENEW_PERIOD_MAX_SECONDS } do
+            local times = sessionTimes(period)
+            local movesClose = times.lease - SessionFormat.MOVE_MARGIN_SECONDS
+            expect.truthy(times.renew * 2 < movesClose, `two failed renewals fit in the lease at {period} s`)
+            expect.truthy(
+                times.stretch < movesClose,
+                `a stretched save still lands before the exits close at {period} s`
+            )
+            expect.truthy(times.restartLead <= times.renew)
+            expect.truthy(
+                times.loadTimeout > times.lease + SessionFormat.TAKEOVER_MARGIN_SECONDS + 30,
+                `a load outlasts a takeover after BindToClose at {period} s`
+            )
+            expect.truthy(times.lease <= SessionFormat.LEASE_MAX_SECONDS)
+            expect.truthy(times.loadTimeout <= SessionFormat.LOAD_TIMEOUT_MAX_SECONDS)
+        end
+        local default = sessionTimes(SessionFormat.RENEW_PERIOD_SECONDS)
+        expect.equal(default.lease, SessionFormat.LEASE_SECONDS)
+        expect.equal(default.stretch, SessionFormat.RENEW_STRETCH_SECONDS)
+        expect.equal(default.loadTimeout, SessionFormat.LOAD_TIMEOUT_SECONDS)
+    end)
+
+    spec.test("the shortest period allowed keeps the renewals under their share", function(expect)
+        local period = SessionFormat.RENEW_PERIOD_MIN_SECONDS * (1 - SessionFormat.RENEW_JITTER / 2)
+        expect.truthy(60 / period <= SessionFormat.RENEW_BUDGET_SHARE * DataStoreFormat.LIMITS.experienceWritePerPlayer)
+    end)
+
+    spec.test("a taker waits the longer of its own lease and the holder's", function(expect)
+        local now = 1000
+        local clocks = {
+            clock = function(): number
+                return now
+            end,
+            time = function(): number
+                return now
+            end,
+        }
+        local function observation(lease: number?): SessionTypes.Observation
+            return {
+                holder = { sessionId = "job-1:1", epoch = 2, renewCount = 4, lease = lease },
+                since = { clock = 1000, time = 1000 },
+            }
+        end
+        local margin = SessionFormat.TAKEOVER_MARGIN_SECONDS
+        now = 1000 + 30 + margin
+        expect.truthy(takeoverDue(observation(nil), clocks, 30), "no stored lease: the taker's own")
+        expect.truthy(takeoverDue(observation(20), clocks, 30), "a shorter stored lease changes nothing")
+        expect.equal(takeoverDue(observation(60), clocks, 30), false, "a holder with a longer lease is not taken early")
+        now = 1000 + 60 + margin
+        expect.truthy(takeoverDue(observation(60), clocks, 30))
+        expect.equal(
+            takeoverDue(observation(1e9), clocks, 30),
+            false,
+            "a stored lease counts up to the longest allowed"
+        )
+        now = 1000 + SessionFormat.LEASE_MAX_SECONDS + margin
+        expect.truthy(takeoverDue(observation(1e9), clocks, 30))
     end)
 end

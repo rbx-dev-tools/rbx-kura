@@ -39,8 +39,6 @@ spec), and hands the same ones to the instance.
 
 <!-- example: rollout/twoStepGame -->
 ```luau
-local isStudio = services.server.isStudio
-local environment: "studio" | "production" = if isStudio then "studio" else "production"
 local playerData = PlayerData.createPlayerData({
     services = services,
     game = "mygame",
@@ -48,19 +46,7 @@ local playerData = PlayerData.createPlayerData({
     rollout = "twoStep",
 })
 -- Before any player is loaded: the switches say which pair of versions each slice is saved in.
-local name =
-    PlayerData.buildName({ game = "mygame", environment = environment, dataVersion = 1 }, "switches", nil, isStudio)
-PlayerData.createSwitches(playerData, {
-    read = function(): unknown -- without the read cache
-        return (services.dataStores.getFresh(name.store, "switches"))
-    end,
-    clock = services.clocks.clock,
-    time = services.clocks.time,
-    spawn = services.tasks.spawn,
-    wait = services.tasks.wait,
-    warn = services.report.warn,
-    count = services.report.count,
-})
+PlayerData.createSwitches(playerData)
 
 type Inventory = { coins: number }
 local inventory = playerData.slice<<Inventory>>({

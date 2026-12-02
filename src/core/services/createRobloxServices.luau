@@ -14,6 +14,8 @@ local LibraryTypes = require("../../libraries/LibraryTypes")
 local ServiceFormat = require("./ServiceFormat")
 local ServiceTypes = require("./ServiceTypes")
 local cancelThread = require("../../libraries/cancelThread")
+local createRobloxAnalytics = require("./createRobloxAnalytics")
+local createRobloxTextFilter = require("./createRobloxTextFilter")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local findRobloxEngine = require("./findRobloxEngine")
 local readTeleportResult = require("./readTeleportResult")
@@ -114,6 +116,49 @@ local function createRobloxServices(options: Options?): ServiceTypes.Services
             end
         end,
     }
+
+    -- TextService and AnalyticsService (E11, A4), reached at the first call: a server that runs
+    -- neither module never asks for them.
+    local enums = engine.Enum
+    local text: ServiceTypes.TextFilter? = if enums ~= nil
+        then {
+            filter = function(
+                written: string,
+                author: number,
+                context: ServiceTypes.FilterContext
+            ): ServiceTypes.FilteredText
+                local service = game:GetService("TextService")
+                return createRobloxTextFilter(service, enums.TextFilterContext).filter(written, author, context)
+            end,
+        }
+        else nil
+    local analytics: ServiceTypes.Analytics? = if enums ~= nil
+        then {
+            logEconomyEvent = function(
+                userId: number,
+                flow: "Source" | "Sink",
+                currency: string,
+                amount: number,
+                endingBalance: number,
+                transactionType: string,
+                itemSku: string?
+            )
+                createRobloxAnalytics(
+                    game:GetService("AnalyticsService"),
+                    playersService,
+                    enums.AnalyticsEconomyFlowType
+                ).logEconomyEvent(
+                    userId,
+                    flow,
+                    currency,
+                    amount,
+                    endingBalance,
+                    transactionType,
+                    itemSku
+                )
+            end,
+        }
+        else nil
 
     -- The budget of each request type, read from the engine at every call (E3).
     local requestTypes = if engine.Enum ~= nil then engine.Enum.DataStoreRequestType else nil
@@ -229,6 +274,8 @@ local function createRobloxServices(options: Options?): ServiceTypes.Services
             end,
         },
         players = players,
+        text = text,
+        analytics = analytics,
         json = {
             encode = function(value: unknown): string
                 return httpService:JSONEncode(value)

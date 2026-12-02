@@ -312,6 +312,25 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - The plug-in interface names a store of a module (`host.storeName(kind)`).
 - Recipe: a two-player trade window ([Trades](docs/modules/trades.md#recipe-a-trade-window)).
 
+### Switches, audit, player text, `rateLimit`, `unlocked` and the renewal period ready to use
+
+- **`createSwitches(playerData, config?)`** and **`createAudit(playerData, sink, config?)`** take
+  the instance and run on its services: the switches read the store the naming of the instance
+  gives the kind `switches`, the audit its clocks, tasks and reports. No `ports` argument any more.
+- **`createAnalyticsSink(playerData, config?)`** logs to the `AnalyticsService` of the services,
+  or to `config.analytics`; **`createPlayerText(playerData, config?)`** filters with the
+  `TextService` of the services, or with `config.filter`. `createRobloxServices` builds both.
+- A server that cannot read the switches during a two-step rollout keeps the last pair of versions
+  it wrote, and refuses moves of value until a read succeeds (scenario `switchesUnreadable`).
+- **The option `renewSeconds`**, 10 by default, accepted from 10 to 30: the renewal period, from
+  which the lease, the stretch of a save waiting for the budget, the lead of a save before an
+  announced restart and the load timeout follow. `createPlayerData` raises on another value. A
+  record now keeps the lease of its holder (`owner.lease`), and a server waiting for a record waits
+  the longer of its own lease and that one, so servers of two periods can run side by side during
+  an update ([options](docs/reference/options.md#renewseconds)).
+- The `unlocked` mode is ready to use: a case of the core suite on live servers loads a record
+  of it written by another server.
+
 ### Fixed
 
 - Gifts: a record erased and created again restarted the numbers of its pairs at 1, and a player

@@ -15,6 +15,7 @@ local PAGES: { string } = {
     "docs/modules/trades.md",
     "docs/modules/audit-and-switches.md",
     "docs/modules/player-text.md",
+    "docs/modules/rate-limit.md",
     "docs/guides/recipes.md",
     "docs/guides/roblox-codecs.md",
     "docs/guides/deploying-a-format-change.md",

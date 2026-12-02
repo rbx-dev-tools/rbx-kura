@@ -11,13 +11,38 @@ table.freeze(LOAD_POLL_SECONDS)
 local LOAD_RETRY_SECONDS: { number } = { 1, 2, 4 }
 table.freeze(LOAD_RETRY_SECONDS)
 
+-- The renewal period a game may choose (option `renewSeconds`): the range the bench ran its
+-- lease and renewal scenarios at with no violation (docs/bench.md, "The renewal period"). Under
+-- 10 s the renewals of a full server would take more than `RENEW_BUDGET_SHARE` of the writes a
+-- player brings; over 30 s a player whose server crashed waits more than 100 s to load.
+local RENEW_PERIOD_MIN_SECONDS = 10
+local RENEW_PERIOD_MAX_SECONDS = 30
+-- The default period: the most a crash loses, and the longest a holder takes to see a release
+-- request.
+local RENEW_PERIOD_SECONDS = 10
+-- The lease is this many periods: long enough to survive two failed renewals.
+local LEASE_PERIODS = 3
+-- A periodic save may wait for the request budget up to this many periods after the last one.
+local STRETCH_PERIODS = 2
+-- A load gives up this long after the lease of a holder it waits for: the 30 s of BindToClose,
+-- the margin of a takeover, and retries.
+local LOAD_TIMEOUT_BEYOND_LEASE_SECONDS = 60
+
 return table.freeze({
-    -- Long enough to survive two failed renewals; short enough that a dead holder's record is
-    -- taken in 35 s.
-    LEASE_SECONDS = 30,
-    -- The renewal is the periodic save (E3): this is also the most a crash loses, and the longest
-    -- a holder takes to see a release request.
-    RENEW_PERIOD_SECONDS = 10,
+    RENEW_PERIOD_MIN_SECONDS = RENEW_PERIOD_MIN_SECONDS,
+    RENEW_PERIOD_MAX_SECONDS = RENEW_PERIOD_MAX_SECONDS,
+    LEASE_PERIODS = LEASE_PERIODS,
+    STRETCH_PERIODS = STRETCH_PERIODS,
+    LOAD_TIMEOUT_BEYOND_LEASE_SECONDS = LOAD_TIMEOUT_BEYOND_LEASE_SECONDS,
+    -- The lease a taker accepts from a record at most (`owner.lease`): that of the longest period.
+    -- A larger stored value is read as this one, so a corrupt field cannot keep a record for ever.
+    LEASE_MAX_SECONDS = RENEW_PERIOD_MAX_SECONDS * LEASE_PERIODS,
+    -- The load timeout of the longest period.
+    LOAD_TIMEOUT_MAX_SECONDS = RENEW_PERIOD_MAX_SECONDS * LEASE_PERIODS + LOAD_TIMEOUT_BEYOND_LEASE_SECONDS,
+    -- The durations below at the default period; an instance uses those of its own period
+    -- (`sessionTimes`, `context.times`). A dead holder's record is taken in 35 s.
+    LEASE_SECONDS = RENEW_PERIOD_SECONDS * LEASE_PERIODS,
+    RENEW_PERIOD_SECONDS = RENEW_PERIOD_SECONDS,
     -- The most the renewals may take of the writes a player brings to the budget of the
     -- experience, 20 a minute (requirements section 0, E10): `RENEW_PERIOD_SECONDS` is chosen so
     -- that 60 / period stays under this share of them. The bench measures it on a full server
@@ -26,7 +51,7 @@ return table.freeze({
     -- While the request budget is low (E3), a periodic save waits for it, at most until this long
     -- after the last one: one retry still fits before the exits close, at the lease less its
     -- margin, and a taker, which waits the lease plus its margin, still sees a live holder.
-    RENEW_STRETCH_SECONDS = 20,
+    RENEW_STRETCH_SECONDS = RENEW_PERIOD_SECONDS * STRETCH_PERIODS,
     -- Spreads the renewals of players who joined together: a period is shortened by up to this.
     RENEW_JITTER = 0.2,
     -- The holder stops letting value out this long before its lease ends.
@@ -51,8 +76,8 @@ return table.freeze({
     -- A fresh read before every write that may commit. Off since run 2 on the real service showed
     -- a commit from a cached read to be refused and run again; an instance can turn it on.
     FRESH_READ_BEFORE_WRITE = false,
-    -- More than the 30 s of BindToClose plus a takeover plus retries (P4).
-    LOAD_TIMEOUT_SECONDS = 90,
+    -- More than the 30 s of BindToClose plus a takeover plus retries (P4), at the default period.
+    LOAD_TIMEOUT_SECONDS = RENEW_PERIOD_SECONDS * LEASE_PERIODS + LOAD_TIMEOUT_BEYOND_LEASE_SECONDS,
     -- How long a load waits for this server's own release of the same record.
     REJOIN_WAIT_SECONDS = 30,
     -- A release that cannot land is abandoned; the lease then ends by itself.
@@ -69,7 +94,7 @@ return table.freeze({
     -- time (E8): one renewal period, so the save lands before that time on a slow data store and
     -- with a wall clock that disagrees with the platform's by some seconds. Nothing is released
     -- then: the restart may come much later, and the sessions go on until BindToClose.
-    RESTART_SAVE_LEAD_SECONDS = 10,
+    RESTART_SAVE_LEAD_SECONDS = RENEW_PERIOD_SECONDS,
     -- How long a release waits for a plug-in to free a slice that has collectors, as a
     -- transaction does once it is decided, and how often it looks. The same few seconds a
     -- shutdown gives the plug-ins.

@@ -31,6 +31,8 @@ local function seqAt(events: { SimTypes.Event }, t: number): number
 end
 
 local checkRestart: InvariantTypes.Check = function(facts, report)
+    -- One renewal period before the announced time: the adapter's period, when it sets one.
+    local lead = facts.adapter.renewSeconds or InvariantFormat.RESTART_SAVE_LEAD_SECONDS
     local announcements: { Announced } = {}
     local last: { [string]: Announced } = {}
     local loaded: { [string]: { [number]: boolean } } = {}
@@ -44,7 +46,7 @@ local checkRestart: InvariantTypes.Check = function(facts, report)
         end
         if event.kind == "restartAnnounced" then
             local earlier = last[server]
-            if earlier ~= nil and earlier.restartAt - InvariantFormat.RESTART_SAVE_LEAD_SECONDS > event.t then
+            if earlier ~= nil and earlier.restartAt - lead > event.t then
                 earlier.replaced = true
             end
             local announced: Announced = {
@@ -116,7 +118,7 @@ local checkRestart: InvariantTypes.Check = function(facts, report)
     for _, announced in announcements do
         local server = announced.server
         judge(announced, announced.t, "a record was not saved when the restart was announced")
-        local second = announced.restartAt - InvariantFormat.RESTART_SAVE_LEAD_SECONDS
+        local second = announced.restartAt - lead
         if announced.replaced or second <= announced.t then
             continue
         end

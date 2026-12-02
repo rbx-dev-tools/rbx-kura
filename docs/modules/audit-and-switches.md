@@ -1,8 +1,5 @@
 # Audit and switches
 
-!!! warning "Still hardening"
-    Both modules are written with their specs and plug into the core (`PlayerData.createAudit`, `PlayerData.createSwitches`); no game runs on them yet, and their signatures may still move.
-
 Two modules for every game in production: one to turn a feature off while it is live, one to see the economy. Both are created **before any player is loaded**.
 
 ## Switches
@@ -11,29 +8,15 @@ One key of a global store holds `{ [name]: boolean }`, written by a tool and nev
 
 ### What a game writes
 
-The module below is given your instance and the services it runs on, `playerData.host.services`.
+The module below is given your instance: the switches run on its services and read the store its naming gives them.
 
 <!-- example: modules/switches -->
 ```luau
 local PlayerData = require(game:GetService("ServerStorage").PlayerData)
 
-return function(playerData: PlayerData.PlayerData, services: PlayerData.Services)
-    local isStudio = services.server.isStudio
-    local environment: "studio" | "production" = if isStudio then "studio" else "production"
-    local name =
-        PlayerData.buildName({ game = "mygame", environment = environment, dataVersion = 1 }, "switches", nil, isStudio)
+return function(playerData: PlayerData.PlayerData)
     -- Before any player is loaded.
     local switches = PlayerData.createSwitches(playerData, {
-        read = function(): unknown -- without the read cache
-            return (services.dataStores.getFresh(name.store, "switches"))
-        end,
-        clock = services.clocks.clock,
-        time = services.clocks.time,
-        spawn = services.tasks.spawn,
-        wait = services.tasks.wait,
-        warn = services.report.warn,
-        count = services.report.count,
-    }, {
         -- What a switch is while the key does not name it. A channel left out is closed: name
         -- the channel of every module you use.
         defaults = { shop = true, gifts = true, trades = true, doubleCoins = false },
@@ -83,7 +66,7 @@ The key is `switches` in the store `<game>.switches.<environment>.v<dataVersion>
 
 ### The calls
 
-`createSwitches(playerData, ports, config?)`. The ports are members of the services, as above. `config.defaults` is what a switch is while the key does not name it; `config.blockMovesWhenUnreadable` (true by default) refuses moves of value while the key cannot be read.
+`createSwitches(playerData, config?)`, on the services of the instance: the key `switches` of the store its naming gives the kind `switches`, read without the cache. `config.defaults` is what a switch is while the key does not name it; `config.blockMovesWhenUnreadable` (true by default) refuses moves of value while the key cannot be read.
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -105,7 +88,7 @@ Every [named operation](../concepts/operations.md) that is applied produces one 
 
 ### What a game writes
 
-In the two blocks below, `PlayerData` is the module, `playerData` your instance, `services` the services it runs on (`playerData.host.services`), and `game` and `Enum` the engine's.
+In the two blocks below, `PlayerData` is the module, `playerData` your instance, and `game` the engine's.
 
 For a large economy, a **sink** that posts the batches to your own collector (turn on HTTP requests in the game's settings):
 
@@ -120,50 +103,22 @@ local collector: PlayerData.AuditSink = {
     end,
 }
 -- Before any player is loaded.
-local audit = PlayerData.createAudit(playerData, {
-    time = services.clocks.time,
-    spawn = services.tasks.spawn,
-    delay = services.tasks.delay,
-    wait = services.tasks.wait,
-    warn = services.report.warn,
-    count = services.report.count,
-    server = services.server.jobId,
-    build = services.server.build,
-}, collector)
+local audit = PlayerData.createAudit(playerData, collector)
 ```
 
 For a modest game, the sink of `AnalyticsService`: each total that moved becomes an economy event, a source when it rose and a sink when it fell.
 
 <!-- example: modules/analyticsSink -->
 ```luau
-local Players = game:GetService("Players")
-local AnalyticsService = game:GetService("AnalyticsService")
-local sink = PlayerData.createAnalyticsSink({
-    logEconomyEvent = function(userId, flow, currency, amount, endingBalance, transactionType, itemSku)
-        local player = Players:GetPlayerByUserId(userId)
-        if player ~= nil then
-            local flowType = Enum.AnalyticsEconomyFlowType[flow]
-            AnalyticsService:LogEconomyEvent(
-                player,
-                flowType,
-                currency,
-                amount,
-                endingBalance,
-                transactionType,
-                itemSku
-            )
-        end
-    end,
-}, {
+-- Logs to AnalyticsService.
+local sink = PlayerData.createAnalyticsSink(playerData, {
     currencies = { coins = "Coins" }, -- total name -> currency name; others are not logged
-    warn = services.report.warn,
-    count = services.report.count,
 })
 ```
 
 ### The calls
 
-`createAudit(playerData, ports, sink, config?)`. `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults.
+`createAudit(playerData, sink, config?)`, on the services of the instance (its clocks, tasks, reports, job id and build). `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults.
 
 | Call | What it does |
 |---|---|
@@ -172,7 +127,7 @@ local sink = PlayerData.createAnalyticsSink({
 | `stats()` | `emitted`, `sent`, `dropped`, `lostBatches`, `lostEvents`, `waiting`. |
 | `stop()` | Stops listening. What waits is not sent. |
 
-`createAnalyticsSink(analytics, config?)`: `currencies` maps a total name to a currency name (a total left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
+`createAnalyticsSink(playerData, config?)`: logs to the AnalyticsService of the services of the instance, or to `config.analytics`; `currencies` maps a total name to a currency name (a total left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
 
 ### What is guaranteed, and the limits
 

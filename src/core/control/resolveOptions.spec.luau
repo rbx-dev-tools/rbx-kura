@@ -37,6 +37,7 @@ return function(spec: SpecTypes.Spec)
             strictUpdates = true,
             maxBytes = 1000,
             budgetReserve = 0.25,
+            renewSeconds = 20,
             refuseBuffers = true,
             debug = true,
             writes = "clone",
@@ -57,6 +58,7 @@ return function(spec: SpecTypes.Spec)
             strictUpdates = true,
             maxBytes = 1000,
             budgetReserve = 0.25,
+            renewSeconds = 20,
             refuseBuffers = true,
             debug = true,
             writes = "clone",
@@ -107,6 +109,9 @@ return function(spec: SpecTypes.Spec)
             { rollout = "oneStep" },
             { unknownSlices = "drop" },
             { budgetReserve = 1 },
+            { renewSeconds = 9 },
+            { renewSeconds = 31 },
+            { renewSeconds = "10" },
         }
         for _, instance in wrong do
             local name = next(instance)

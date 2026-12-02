@@ -41,7 +41,8 @@ export type UnknownKeys = "keep" | "refuse"
 
 -- The kind of value an option takes.
 -- A `share` is a number from 0 to under 1.
-export type Kind = "boolean" | "number" | "share" | "mode" | "writes" | "storage" | "rollout" | "unknownKeys"
+-- `period` is a renewal period, in seconds, within the range the bench proved (`renewSeconds`).
+export type Kind = "boolean" | "number" | "share" | "period" | "mode" | "writes" | "storage" | "rollout" | "unknownKeys"
 
 -- One option, declared once in `ControlFormat`.
 export type Option = {
@@ -68,6 +69,7 @@ export type Settings = {
     strictUpdates: boolean,
     maxBytes: number,
     budgetReserve: number,
+    renewSeconds: number,
     refuseBuffers: boolean,
     debug: boolean,
     writes: Writes,

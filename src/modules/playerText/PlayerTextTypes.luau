@@ -2,32 +2,21 @@
 -- with its author, and shown to others only through the filter of the moment, at display.
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local ServiceTypes = require("../../core/services/ServiceTypes")
 
 -- What a slice stores: the raw text and the user id of its author. Never filtered text: the filter
 -- changes, and a stored result would be wrong for ever.
 export type Entry = { text: string, author: number }
 
--- The `Enum.TextFilterContext` a text is filtered with, by name.
-export type FilterContext = "PublicChat" | "PrivateChat"
-
--- What `TextService:FilterStringAsync` returns, as the module uses it. Both calls yield, and raise
--- when the service fails.
-export type FilteredText = {
-    -- `GetNonChatStringForBroadcastAsync`: the text as every player may see it.
-    broadcast: () -> string,
-    -- `GetNonChatStringForUserAsync`: the text as that viewer may see it.
-    forUser: (viewer: number) -> string,
-}
-
--- The filter port: `TextService:FilterStringAsync(text, author, context)`. Yields, and raises when
--- the service fails or refuses the author.
-export type TextFilter = {
-    filter: (text: string, author: number, context: FilterContext) -> FilteredText,
-}
+-- The filter port and what it answers, defined with the services of the core (TextService).
+export type FilterContext = ServiceTypes.FilterContext
+export type FilteredText = ServiceTypes.FilteredText
+export type TextFilter = ServiceTypes.TextFilter
 
 export type Config = {
-    -- The service that filters: `createRobloxTextFilter` in a game, a fake in tests.
-    filter: TextFilter,
+    -- The service that filters. Absent: TextService, through the services of the instance
+    -- (`services.text`); a spec on the memory world gives a fake.
+    filter: TextFilter?,
     -- The context text is filtered in (PlayerTextFormat.DEFAULT_CONTEXT when absent).
     context: FilterContext?,
     -- The longest text an entry may hold, in characters.

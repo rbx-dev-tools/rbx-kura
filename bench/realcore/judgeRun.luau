@@ -16,6 +16,7 @@ local checkReleaseRequest = require("./checks/checkReleaseRequest")
 local checkRenewals = require("./checks/checkRenewals")
 local checkSupport = require("./checks/checkSupport")
 local checkTrade = require("./checks/checkTrade")
+local checkUnlocked = require("./checks/checkUnlocked")
 local checkView = require("./checks/checkView")
 local createFindings = require("./checks/createFindings")
 local pickEvents = require("./checks/pickEvents")
@@ -35,6 +36,7 @@ local CHECKS: { [string]: Check } = {
     renewals = checkRenewals,
     budgetHold = checkBudgetHold,
     support = checkSupport,
+    unlocked = checkUnlocked,
 }
 
 local function judgeRun(events: { CoreRunTypes.Event }): CoreRunTypes.Judgement
@@ -44,7 +46,7 @@ local function judgeRun(events: { CoreRunTypes.Event }): CoreRunTypes.Judgement
         CHECKS[scenario](events, findings)
         -- In `renewals` each role holds records of its own, which the events name alike: there
         -- is no record two servers share to judge.
-        if scenario ~= CoreRunFormat.RENEWALS and scenario ~= CoreRunFormat.BUDGET_HOLD then
+        if scenario ~= CoreRunFormat.RENEWALS and scenario ~= CoreRunFormat.BUDGET_HOLD and scenario ~= "unlocked" then
             checkOwners(events, scenario, findings)
             checkRecords(events, scenario, findings)
         end

@@ -48,23 +48,7 @@ local function startBuild(
         environment = "test",
         rollout = "twoStep",
     })
-    local name = PlayerData.buildName(
-        { game = "mygame", environment = "test", dataVersion = 1 },
-        SwitchFormat.STORE_KIND,
-        nil,
-        services.server.isStudio
-    )
-    PlayerData.createSwitches(playerData, {
-        read = function(): unknown
-            return (services.dataStores.getFresh(name.store, SwitchFormat.KEY))
-        end,
-        clock = services.clocks.clock,
-        time = services.clocks.time,
-        spawn = services.tasks.spawn,
-        wait = services.tasks.wait,
-        warn = services.report.warn,
-        count = services.report.count,
-    })
+    PlayerData.createSwitches(playerData)
     local counted: Encodes = encodes or {}
     local function count(version: number)
         counted[version] = (counted[version] or 0) + 1

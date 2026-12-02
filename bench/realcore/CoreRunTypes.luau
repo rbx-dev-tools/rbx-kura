@@ -48,6 +48,9 @@ export type Event = {
 -- The one slice of the run.
 export type Progress = { coins: number, visits: { string } }
 
+-- The slice of the instance in the `unlocked` mode (C3): data with no value, no owner, no lease.
+export type Settings = { volume: number, by: string }
+
 -- What the wire does to one `UpdateAsync` of a key: "landThenRaise" lets the write land and makes
 -- the call raise, "hold" keeps the call back for some seconds before it is sent.
 export type WireStep = { kind: string, seconds: number }
@@ -78,6 +81,9 @@ export type Stage = {
     engine: Engine,
     playerData: PlayerDataTypes.PlayerData,
     progress: PlayerDataTypes.Slice<Progress>,
+    -- A second instance of the core on the same server, in the `unlocked` mode, and its slice.
+    unlocked: PlayerDataTypes.PlayerData,
+    settings: PlayerDataTypes.Slice<Settings>,
     wire: Wire,
     sync: Sync,
     emit: (scenario: string, name: string, fields: Fields) -> (),

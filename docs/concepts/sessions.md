@@ -89,9 +89,9 @@ When a player joins server B while server A still holds their record:
 2. A's next write sees the request. A stops value moving at once, then saves and releases in one write.
 3. B, polling with reads that bypass the read cache, sees a free record and acquires it with a new epoch.
 
-If A is dead (crashed, or frozen for good), B waits until the renewal counter stayed unchanged for the lease plus a margin (35 seconds with the starting values), measured on **B's own clock**, from the moment its observation returned. B then takes the record only if the stored owner is still exactly the one it observed. A live holder renews every 10 seconds and stops letting value out at 25 seconds, so it is never taken: the counter moves before B's wait ends.
+If A is dead (crashed, or frozen for good), B waits until the renewal counter stayed unchanged for the lease plus a margin (35 seconds at the default period), measured on **B's own clock**, from the moment its observation returned. B then takes the record only if the stored owner is still exactly the one it observed. A live holder renews every period (10 seconds by default, the option [`renewSeconds`](../reference/options.md#renewseconds)) and stops letting value out five seconds before its lease of three periods ends, so it is never taken: the counter moves before B's wait ends. The holder writes its lease in the record, and B waits the longer of its own and that one, so servers of two periods, during an update, never take from each other early.
 
-A load that cannot finish within its bound (90 seconds to start with) gives up: the arriving player is sent away with a message, and nothing was written but the request. A failed load never writes a default over existing data.
+A load that cannot finish within its bound (90 seconds at the default period, 60 seconds past the lease of the holder it waits for) gives up: the arriving player is sent away with a message, and nothing was written but the request. A failed load never writes a default over existing data.
 
 Rejoining the **same** server is handled locally: a new load waits for the release already in flight instead of asking the service who holds the record.
 

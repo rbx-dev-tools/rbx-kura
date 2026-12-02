@@ -25,9 +25,8 @@ export type Config = {
     acknowledgedReset: number?,
     -- The kinds of records beyond the profile and the world a game uses (N7, N8), with their
     -- bounds: `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`. Absent: none, and no
-    -- index nor members zone exists. Every record of a kind renews at the period of the profile
-    -- (`SessionFormat.RENEW_PERIOD_SECONDS`): the lease is not written in the record, so a
-    -- longer period for one kind would need every server to agree on it.
+    -- index nor members zone exists. Every record of a kind renews at the period of the instance
+    -- (`renewSeconds`); a period of its own per kind is not built yet.
     kinds: RecordsTypes.KindsConfig?,
     -- The options below are declared with their scopes and defaults in `ControlFormat` (C1, C2);
     -- an unknown name is refused. "Forced": always on in Studio and under the test world (C4).
@@ -51,6 +50,13 @@ export type Config = {
     -- 0.5 by default. The library keeps its writes within the rest: when that is short, the
     -- periodic saves wait, up to twice their period, and `saveAsync` answers `Failed`.
     budgetReserve: number?,
+    -- The renewal period, in seconds, from 10 (the default) to 30 (E3, E10): the periodic save of
+    -- every record, so the most a crash loses. The lease is three periods, so a player whose
+    -- server crashed waits up to three periods and 5 s to load; a longer period writes less.
+    -- Outside that range, `createPlayerData` raises. Servers that run different periods at once,
+    -- during an update, stay safe: the lease is written in the record and a taker waits the
+    -- longer one.
+    renewSeconds: number?,
     -- Deep-freezes every value handed out, so a change in place raises. On by default, in Studio
     -- and in production alike (docs/values.md measures the cost); false turns it off outside
     -- Studio and the test world, where it is forced; a slice may set its own.

@@ -138,6 +138,7 @@ local function saveSession(
             end,
             sessionId = session.sessionId,
             epoch = session.epoch,
+            lease = context.times.lease,
             revision = revision,
             slices = slices,
             changed = changed,
@@ -181,7 +182,7 @@ local function saveSession(
             session.leaseStart = sentAt
         end
         local jitter = SessionFormat.RENEW_JITTER * services.random.next()
-        session.due = { from = sentAt, after = SessionFormat.RENEW_PERIOD_SECONDS * (1 - jitter) }
+        session.due = { from = sentAt, after = context.times.renew * (1 - jitter) }
     elseif outcome ~= "NotOwned" then
         session.failures += 1
         session.lastOutcome = outcome
@@ -190,7 +191,7 @@ local function saveSession(
         end
         local after = nextBackoff(
             SessionFormat.SAVE_RETRY_SECONDS,
-            SessionFormat.RENEW_PERIOD_SECONDS,
+            context.times.renew,
             session.failures,
             SessionFormat.SAVE_RETRY_JITTER,
             services.random.next()

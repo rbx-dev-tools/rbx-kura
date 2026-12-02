@@ -23,7 +23,8 @@ export type SaveOutcome = PlayerDataTypes.SaveOutcome
 export type State = "Loading" | "Held" | "Teleporting" | "Resolving" | "Releasing" | "Ended"
 
 -- A holder as a taker observed it. Liveness is the counter, never a date.
-export type Holder = { sessionId: string, epoch: number, renewCount: number }
+-- `lease` is the one the holder wrote in the record, when it did (`owner.lease`).
+export type Holder = { sessionId: string, epoch: number, renewCount: number, lease: number? }
 
 -- What a taker has watched: a holder, and the local instant its observation returned.
 export type Observation = { holder: Holder, since: LibraryTypes.Stamp }
@@ -39,6 +40,21 @@ export type SaveKind = "save" | "renew" | "teleport" | "release"
 
 -- When the next periodic save or retry is due: `after` seconds from `from`.
 export type Due = { from: LibraryTypes.Stamp, after: number }
+
+-- The durations of the protocol at the renewal period of an instance, in seconds (`sessionTimes`).
+export type Times = {
+    -- Between two periodic saves; the most a crash loses.
+    renew: number,
+    -- From a time read before a renewal is sent, while it is confirmed (P2); what a taker waits,
+    -- plus its margin, when the record names no longer lease (P3).
+    lease: number,
+    -- The longest a periodic save waits for the request budget after the last one (E3).
+    stretch: number,
+    -- How long before an announced restart every record is saved a second time (E8).
+    restartLead: number,
+    -- How long a load waits before it answers `Timeout`.
+    loadTimeout: number,
+}
 
 export type Session = {
     id: Id,
@@ -229,6 +245,8 @@ export type Context = {
     -- The restart time of the last announcement, so the same announcement repeated saves nothing
     -- again (E8).
     restartAt: number?,
+    -- The durations that follow from the option `renewSeconds`.
+    times: Times,
     -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).
     mode: ControlTypes.Mode,
     environment: ControlTypes.Environment,
@@ -287,6 +305,8 @@ export type Read = { value: unknown, info: ServiceTypes.KeyInfo? }
 export type AcquireInput = {
     -- Made before the first call and kept for every retry.
     sessionId: string,
+    -- The lease of this instance, written with the owner when the record is taken.
+    lease: number,
     -- The holder watched so far, and whether it stayed still long enough (design 7.5).
     observed: Holder?,
     due: boolean,
@@ -322,6 +342,8 @@ export type AcquireSeen = {
 export type SaveInput = {
     sessionId: string,
     epoch: number,
+    -- The lease of this instance, written with the owner at every write that keeps it.
+    lease: number,
     -- One more than the last revision sent.
     revision: number,
     -- The declared slices, encoded, by key.

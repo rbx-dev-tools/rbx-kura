@@ -43,6 +43,7 @@ local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
+local coreCapabilities = require("./coreCapabilities")
 local createBenchServices = require("./createBenchServices")
 local createCoreModules = require("./createCoreModules")
 local createCorePasses = require("./createCorePasses")
@@ -60,6 +61,8 @@ local parseName = require("../../src/core/naming/parseName")
 local readCoreStored = require("./readCoreStored")
 local readCoreWorld = require("./readCoreWorld")
 local readGameData = require("../game/readGameData")
+local setCoreSwitch = require("./setCoreSwitch")
+local startCoreModules = require("./startCoreModules")
 local tamperCoreRecord = require("./tamperCoreRecord")
 
 -- One loaded profile, as the adapter follows it.
@@ -91,7 +94,15 @@ type Held = {
 -- default, which freezes every value handed out; false turns it off (docs/values.md compares the
 -- two). The bench marks its servers as the test world, which forces the freeze (C4): with false,
 -- the servers are left unmarked so the option is taken as set, as on a live server.
-local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: boolean?): AdapterTypes.Adapter
+-- `renewSeconds` is the option of the core: nil keeps its default period. `withModules` runs the
+-- switches and the audit on every server of the session mode (capabilities `switches` and `audit`).
+local function createPlayerDataAdapter(
+    mode: ControlTypes.Mode,
+    freezeValues: boolean?,
+    renewSeconds: number?,
+    withModules: boolean?
+): AdapterTypes.Adapter
+    local modulesOn = withModules == true and mode ~= "unlocked"
     local unlocked = mode == "unlocked"
     local naming: NamingTypes.Context = {
         game = CoreAdapterFormat.GAME,
@@ -116,6 +127,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             freezeValues = freezeValues,
             rollout = options.build.rollout,
             budgetReserve = options.budgetReserve,
+            renewSeconds = options.build.renewSeconds or renewSeconds,
             viewReadsPerMinute = options.viewReadsPerMinute,
             -- Slots and member records (N7, N8): an unlocked instance holds no value and no lease,
             -- so it keeps to profiles.
@@ -127,8 +139,8 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 },
         })
         -- A build that writes in two steps asks the switches which pair each slice is saved in.
-        if options.build.rollout == "twoStep" then
-            createCoreSwitches(playerData, services, naming)
+        if options.build.rollout == "twoStep" or modulesOn then
+            createCoreSwitches(playerData)
         end
         local gameSlice = declareCoreSlice(playerData, options.build)
         -- Every server of the build declares the slices of its slots and member records, the tool
@@ -153,6 +165,9 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
 
     local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
         local _, playerData, gameSlice, operations, records = start(server, options)
+        if modulesOn then
+            startCoreModules(playerData, gameSlice, options.audit)
+        end
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The hooks of the last load of each player, and the loads the game asked for that are
@@ -452,29 +467,16 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         }
     end
 
+    -- The tools of the session mode, and the switch tool when the modules run.
+    local function coreTools(): AdapterTypes.Tools
+        local tools = createCoreTools(naming, start)
+        tools.setSwitch = if modulesOn then setCoreSwitch(naming) else nil
+        return tools
+    end
+
     return {
-        name = `rbx-playerdata core ({mode} mode)`,
-        capabilities = if unlocked
-            then { schema = true, view = true }
-            else {
-                schema = true,
-                transfers = true,
-                teleport = true,
-                restart = true,
-                transactions = true,
-                drops = true,
-                sweep = true,
-                view = true,
-                records = true,
-                twoStep = true,
-                awayTime = true,
-                erasure = true,
-                refunds = true,
-                orders = true,
-                restore = true,
-                repair = true,
-                passes = true,
-            },
+        name = if modulesOn then `rbx-playerdata core ({mode} mode, modules)` else `rbx-playerdata core ({mode} mode)`,
+        capabilities = coreCapabilities(unlocked, modulesOn),
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
         store = store,
@@ -486,12 +488,13 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             return if subject ~= nil and subject.kind == "player" then subject.userId else nil
         end,
         locksInKey = not unlocked,
+        renewSeconds = renewSeconds,
         readStored = readCoreStored,
         tamper = tamperCoreRecord,
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
         decisions = if unlocked then nil else CoreAdapterFormat.DECISION_STORE,
         records = if unlocked then nil else createCoreRecordsLayout(naming),
-        tools = if unlocked then {} else createCoreTools(naming, start),
+        tools = if unlocked then {} else coreTools(),
         boot = boot,
     }
 end

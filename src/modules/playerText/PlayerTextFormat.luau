@@ -19,4 +19,6 @@ return table.freeze({
     FAILURE_RETRY_SECONDS = 30,
     -- The viewer key of the text everyone may see.
     EVERYONE = "*",
+    -- What `createPlayerText` raises with on a server with no TextService (a memory world).
+    NO_FILTER = "createPlayerText: no TextService here: pass `filter`",
 })
