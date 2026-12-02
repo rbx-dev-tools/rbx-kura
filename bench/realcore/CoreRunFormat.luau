@@ -10,6 +10,7 @@ local PLAYERS: { [string]: number } = {
     crashTakeover = 1234567894,
     taskEnd = 1234567895,
     view = 1234567896,
+    unlocked = 1234567897,
 }
 table.freeze(PLAYERS)
 
@@ -57,6 +58,7 @@ return table.freeze({
         "leaseUnconfirmed",
         "crashTakeover",
         "renewals",
+        "unlocked",
         "budgetHold",
     }),
     -- Events that belong to no scenario: the start, the end, what the library reported.
@@ -87,6 +89,11 @@ return table.freeze({
     -- The second record of the hand-over: a record of the world, named by a string.
     WORLD_ID = "chest",
     SLICE_KEY = "progress",
+    -- The slice of the `unlocked` instance (scenario `unlocked`, C3).
+    SETTINGS_KEY = "settings",
+    UNLOCKED_VOLUME = 7,
+    -- The longest a load of an unlocked record may take: a few calls, never a lease.
+    UNLOCKED_LOAD_SECONDS = 10,
 
     -- A role stops starting scenarios when less than their need is left of this. Open Cloud stops
     -- a task at 300 seconds.

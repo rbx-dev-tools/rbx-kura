@@ -92,6 +92,19 @@ local function createStage(
     })
     local default: CoreRunTypes.Progress = { coins = 0, visits = {} }
     local progress = playerData.slice({ key = CoreRunFormat.SLICE_KEY, default = default })
+    -- The `unlocked` mode (C3) on the same services and store: its records hold no owner.
+    local unlocked = createPlayerData({
+        services = wire.services,
+        game = CoreRunFormat.GAME,
+        dataVersion = CoreRunFormat.DATA_VERSION,
+        environment = "test",
+        testRun = options.runId,
+        mode = "unlocked",
+    })
+    local settings = unlocked.slice<<CoreRunTypes.Settings>>({
+        key = CoreRunFormat.SETTINGS_KEY,
+        default = { volume = 0, by = "" },
+    })
 
     local naming: NamingTypes.Context = {
         game = CoreRunFormat.GAME,
@@ -251,6 +264,8 @@ local function createStage(
         engine = engine,
         playerData = playerData,
         progress = progress,
+        unlocked = unlocked,
+        settings = settings,
         wire = wire,
         sync = sync,
         emit = emit,
