@@ -493,7 +493,7 @@ local cases: { CompletionTypes.Fixture } = {
         },
     },
     -- The example game of the getting started page: no mark, it must analyse clean as it is.
-    { path = "bench/examples/exampleGame.luau", cases = {} },
+    { path = "bench/examples/docs/game/exampleGame.luau", cases = {} },
     {
         path = "bench/completion/fixtures/solverFacts.luau",
         cases = {

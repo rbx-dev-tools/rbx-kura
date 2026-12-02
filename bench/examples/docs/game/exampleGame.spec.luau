@@ -1,16 +1,15 @@
--- The example game of the getting started page, run on the memory world through the two public
--- entries only (the main one and `testing`), and compared with the copy the page shows.
-local PlayerData = require("../../src")
-local SpecTypes = require("../spec/SpecTypes")
-local Testing = require("../../src/testing")
+-- The example game page: the game run on the memory world through the two public entries only
+-- (the main one and `testing`), and its server Script run over a fake of the Roblox globals.
+local PlayerData = require("../../../../src")
+local SpecTypes = require("../../../spec/SpecTypes")
+local Testing = require("../../../../src/testing")
 local createExampleGame = require("./exampleGame")
-local fs = require("@lune/fs")
+local createFakeRoblox = require("../createFakeRoblox")
+local exampleMain = require("./exampleMain")
 
 local ALICE = 1234567890
 local BOB = 1234567891
 local COINS_PRODUCT = 1234567890
-local PAGE = "docs/getting-started.md"
-local EXAMPLE = "bench/examples/exampleGame.luau"
 
 local function receipt(purchaseId: string, userId: number): PlayerData.ReceiptInfo
     return { PurchaseId = purchaseId, PlayerId = userId, ProductId = COINS_PRODUCT }
@@ -88,10 +87,18 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#world.failures, 0, table.concat(world.failures, "\n"))
     end)
 
-    spec.test("the getting started page shows this very file", function(expect)
-        local example = string.gsub(fs.readFile(EXAMPLE), "\r\n", "\n")
-        local page = string.gsub(fs.readFile(PAGE), "\r\n", "\n")
-        local shown = string.find(page, "```luau\n" .. example .. "```", 1, true)
-        expect.truthy(shown ~= nil, `{PAGE} must hold {EXAMPLE} word for word, in one luau block`)
+    spec.test("the server Script starts the game and answers ProcessReceipt", function(expect)
+        local world = Testing.createMemoryWorld()
+        local server = createFakeRoblox(world, "server-a")
+        server.run(exampleMain)
+        server.join(ALICE)
+        expect.equal(server.purchase(receipt("purchase-1", ALICE)), "PurchaseGranted")
+        expect.equal(server.purchase(receipt("purchase-1", ALICE)), "PurchaseGranted", "asked again")
+        server.leave(ALICE)
+        world.advance(10)
+        local b = createExampleGame(world.server("server-b"))
+        expect.truthy(b.playerData.loadAsync(ALICE).ok)
+        expect.equal(b.balanceOf(ALICE), 500, "granted once, and saved at the departure")
+        expect.equal(world.failures, {})
     end)
 end

@@ -1,0 +1,176 @@
+-- One server of the memory world seen as a Roblox server, for the specs of the getting started
+-- page: the few Roblox globals its scripts touch (Players, leaderstats, a ProximityPrompt, two
+-- RemoteEvents, MarketplaceService, `task.wait`), faked over the services of the memory world.
+-- The library the script receives is the real one, with `createRobloxServices` answering the
+-- memory world's services once it has checked that the script handed over its globals.
+--
+-- The fake engine is `any` on purpose, as the real engine is for this repository: the standard
+-- platform the analysis runs on knows no Roblox type.
+local PlayerData = require("../../../src")
+local ServiceTypes = require("../../../src/core/services/ServiceTypes")
+local TestingTypes = require("../../../src/testing/TestingTypes")
+local TutorialTypes = require("./tutorial/TutorialTypes")
+
+type Listener = (...any) -> ()
+
+local function createFakeRoblox(world: TestingTypes.MemoryWorld, jobId: string): TutorialTypes.FakeServer
+    local services = world.server(jobId)
+    local stage = world.players(jobId)
+    local instances: { any } = {}
+    local players: { any } = {}
+    local told: { [number]: { string } } = {}
+    local script: thread? = nil
+
+    local function event(): any
+        local listeners: { Listener } = {}
+        return {
+            Connect = function(_: any, listener: Listener)
+                table.insert(listeners, listener)
+            end,
+            fire = function(...: any)
+                for _, listener in table.clone(listeners) do
+                    listener(...)
+                end
+            end,
+        }
+    end
+
+    local function newInstance(className: string): any
+        local instance: any = { ClassName = className, Name = className }
+        instance.FindFirstChild = function(self: any, name: string): any
+            for _, other in instances do
+                if other.Parent == self and other.Name == name then
+                    return other
+                end
+            end
+            return nil
+        end
+        table.insert(instances, instance)
+        return instance
+    end
+
+    local function playerOf(userId: number): any
+        for _, player in players do
+            if player.UserId == userId then
+                return player
+            end
+        end
+        return nil
+    end
+
+    local Players = {
+        PlayerAdded = event(),
+        PlayerRemoving = event(),
+        GetPlayerByUserId = function(_: any, userId: number): any
+            return playerOf(userId)
+        end,
+        GetPlayers = function(_: any): { any }
+            return table.clone(players)
+        end,
+    }
+    local shopMessage = {
+        FireClient = function(_: any, player: any, text: string)
+            told[player.UserId] = told[player.UserId] or {}
+            table.insert(told[player.UserId], text)
+        end,
+    }
+    local remotes: { [string]: any } = {
+        GiftCoins = { OnServerEvent = event() },
+        ToggleMusic = { OnServerEvent = event() },
+        ShopMessage = shopMessage,
+        GetSettings = {},
+    }
+    local MarketplaceService: any = {}
+    local roots: { [string]: any } = {
+        Players = Players,
+        ServerStorage = {},
+        ReplicatedStorage = remotes,
+        MarketplaceService = MarketplaceService,
+    }
+    local game = {
+        GetService = function(_: any, name: string): any
+            return assert(roots[name], `the fake has no service {name}`)
+        end,
+    }
+    local prompt = { Triggered = event() }
+    local workspace = { Shop = { ProximityPrompt = prompt } }
+    local task = {
+        wait = function(seconds: number): number
+            assert(coroutine.running() == script, "only the script waits")
+            coroutine.yield()
+            return seconds
+        end,
+    }
+    local Instance = { new = newInstance }
+    local Enum = {
+        ProductPurchaseDecision = { PurchaseGranted = "PurchaseGranted", NotProcessedYet = "NotProcessedYet" },
+    }
+    local function warn(message: string)
+        table.insert(world.warnings, message)
+    end
+
+    local library = table.clone(PlayerData)
+    library.createRobloxServices = function(engine: ServiceTypes.RobloxEngine, _options: ServiceTypes.RobloxOptions?)
+        assert(engine.game == game and engine.task == task and engine.Instance == Instance, "the globals")
+        assert(engine.Enum == Enum and engine.warn == warn, "Enum and warn")
+        return services
+    end
+
+    local function resume()
+        local running = assert(script, "no script runs")
+        local ok, problem = coroutine.resume(running)
+        if not ok then
+            error(debug.traceback(running, tostring(problem)), 0)
+        end
+    end
+
+    return {
+        run = function(step: TutorialTypes.Script)
+            script = coroutine.create(function()
+                step(game, task, Instance, Enum, warn, workspace, library)
+            end)
+            resume()
+        end,
+        minute = function()
+            world.advance(60)
+            resume()
+        end,
+        join = function(userId: number)
+            local player = newInstance("Player")
+            player.Name = `Player{userId}`
+            player.UserId = userId
+            table.insert(players, player)
+            Players.PlayerAdded.fire(player)
+            stage.join(userId)
+        end,
+        leave = function(userId: number)
+            local player = playerOf(userId)
+            Players.PlayerRemoving.fire(player)
+            stage.leave(userId)
+            table.remove(players, table.find(players, player))
+        end,
+        stat = function(userId: number, name: string): number?
+            local player = playerOf(userId)
+            local leaderstats = player and player:FindFirstChild("leaderstats")
+            local value = leaderstats and leaderstats:FindFirstChild(name)
+            return value and value.Value
+        end,
+        prompt = function(userId: number)
+            prompt.Triggered.fire(playerOf(userId))
+        end,
+        fire = function(userId: number, name: string, ...: unknown)
+            remotes[name].OnServerEvent.fire(playerOf(userId), ...)
+        end,
+        invoke = function(userId: number, name: string, ...: unknown): unknown
+            return remotes[name].OnServerInvoke(playerOf(userId), ...)
+        end,
+        purchase = function(receipt: PlayerData.ReceiptInfo): unknown
+            return MarketplaceService.ProcessReceipt(receipt)
+        end,
+        told = function(userId: number): { string }
+            return told[userId] or {}
+        end,
+    }
+end
+
+return createFakeRoblox
