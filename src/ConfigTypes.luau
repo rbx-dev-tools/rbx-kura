@@ -78,6 +78,11 @@ export type Config = {
     viewSeconds: number?,
     viewEntries: number?,
     viewReadsPerMinute: number?,
+    -- What a load does with a record that holds a slice, or a field of a slice, this build does
+    -- not declare (A21, design 29.6): "keep" by default, today's behaviour; "refuse" answers
+    -- `UnknownKeys` before the lock and writes nothing. A slice may set its own `unknownFields`.
+    unknownSlices: ControlTypes.UnknownKeys?,
+    unknownFields: ControlTypes.UnknownKeys?,
 }
 
 return nil

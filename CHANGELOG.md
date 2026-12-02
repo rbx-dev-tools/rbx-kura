@@ -235,6 +235,17 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `ROBLOX_API_KEY` or `--api-key` and is never printed.
 - **`applied` says where a change came from**: the event carries `origin`.
 
+### Refusing unknown slices and fields (A21)
+
+- Two opt-in options, `unknownSlices` on the instance and `unknownFields` on the instance or a
+  slice, each `"keep"` (default, unchanged) or `"refuse"`. A load of a record that holds a slice
+  or a field the build does not declare then answers the new reason `UnknownKeys`, with the slice
+  and the path, before the lock; nothing is written. Maps, lists and slices with their own
+  `validate` are not searched. A `match` over `Reason` ended by `exhaustiveMatch` needs the new
+  branch.
+- `Testing.checkMigrations` takes the same two options: an old sample that holds a field the
+  build dropped without a migration fails there, with the slice and the path.
+
 ### Fixed
 
 - A view of a slot or a member record decodes only the slices of its kind, as its load does,

@@ -3158,7 +3158,7 @@ follows what depends on what (36 and 37 need 35, 38 needs 37). Built: item 28 (t
 item 30 (update steps in `applyAll`), and items 34 to 37, as
 [29.3.1](#2931-as-built-and-the-members-of-a-world) says, with the members of a world beside them.
 Of item 33 the case `storePerPlayer` is written and not yet run on the real service, and
-`erasureTemplates` is not written; items 31, 32 and 38 are not built.
+`erasureTemplates` is not written; items 31 and 38 are not built.
 
 | # | Work | Requirement | Design | Proved by |
 |---|---|---|---|---|
@@ -3166,7 +3166,7 @@ Of item 33 the case `storePerPlayer` is written and not yet run on the real serv
 | 29 | `createMemoryStores` in `core/services`, `chooseStorage` with its probe, the option `storage`, `storage()`, the warning and the log event | A18 | 29.2 | specs on the fake engine: the five cases of A18; `entryGraph.spec` still finds no file of `testing/` behind the main entry; layer 3 on an experience with API access off; case `studioWithoutAccess` |
 | 30 | Update steps: `edit`, the tagged `Step` union, `applySteps` running both kinds on one trial state | A19, A1 | 29.4 | specs of A19; analysis under both solvers of a match on `step.kind` ended by `exhaustiveMatch`; the sweep with mixed steps. **Built**: `applySteps.spec`, `planStep`, the `playerdata` adapter (29.4) |
 | 31 | `meta.clock`, the flag `written.owner`, the fold in the three transforms, `timesOf`, the bench invariant on the time away | A20 | 29.5 | specs of A20; scenario `awayTimeSkewedClocks`, 40 seeds; case `keyInfoInTransform` on the real service before a game relies on it; mutation: a fold that copies the stamp of a third-party write is caught |
-| 32 | `unknownSlices`, `unknownFields`, `findUnknownKeys`, the reason `UnknownKeys`, the refusal before the lock | A21 | 29.6 | specs of A21; a fixture game matching every reason still passes analysis under both solvers |
+| 32 | `unknownSlices`, `unknownFields`, `findUnknownKeys`, the reason `UnknownKeys`, the refusal before the lock | A21 | 29.6 | specs of A21; a fixture game matching every reason still passes analysis under both solvers. **Built** (`findUnknownKeys.spec`, `matchEveryReason`) |
 | 33 | Conformance cases `storePerPlayer` (stores by the hundred, `ListKeysAsync` cost and delay) and `erasureTemplates` (dummy account on the test experience); their answers go to section 0 of the requirements | N6, N7 | 29.3 | the run ids in section 0; a refusal there selects the fallback naming of 29.3 before item 35 is built |
 | 34 | `generateErasureTemplates`: key template of the profile, data store template of the player's store, per environment and data version of the manifest, counted against 100; the check of a game's declaration | N6 | 29.3 | generation spec: every key the bench writes for a player matches a template; over 100 refused; a key with a random part refused |
 | 35 | The kinds `slot` and `member`: `Subject`, `buildName`, `parseName`, `nameRecord`, `recordName`, `locateRecord`, `idOf`, `subjectOf`, the declaration of kinds in the configuration, a period per kind | N7 | 29.3 | round trip of every subject; specs of N7; the scenarios of the core on a slot and on a member record; `fullServerRenewals` with two records per player |
@@ -3288,8 +3288,7 @@ here. Where it differs from the text above, and why:
   `BUDGET_FLOOR` requests stay after it.
 - **A record held here** is answered from memory; a slice whose freeze a live game turned off is
   copied and frozen first, so the view never shares a value the session may change in place.
-- **Not built.** `times` (29.5): the owner made the times of A20 a module for later. The options
-  of 29.6, which do not exist yet.
+- **Not built.** `times` (29.5): the owner made the times of A20 a module for later.
 - **The third invariant of the bench** is not a second run of the seed without views: views draw
   on the random sources of the fake (the latency of each call), so the two runs would not be the
   same run. It is what makes a load late instead: on a server whose library views, no `GetAsync`
@@ -3662,6 +3661,25 @@ unknown migration refuses (10): the new refusal sits beside it, with the reason 
 and `detail = { slice, path }`. Nothing is written, not even a release request. `bindPlayers`
 sends the player away with its message for a failed load; the breaker of I4 counts it. A view
 (29.1) runs the same check.
+
+**Built** (2026-12-02, item 32). The choices made:
+
+- The two options are `unknownSlices` (instance) and `unknownFields` (instance or slice), each
+  `"keep" | "refuse"` (`ControlTypes.UnknownKeys`). `resolveOptions` resolves the slice's over the
+  instance's, so the registry carries `unknownSlices` and each entry its own `unknownFields`.
+- `findUnknownKeys(record, registry, { kind, values })` takes the values of the live slices once
+  the steps ran (the decoded, migrated and filled copy), so a field a migration dropped is gone and
+  a field the fill added is in the default. It looks at fields only where the default has named
+  fields, and at any depth of such records; a map, an array, and a slice whose `validate` the game
+  wrote (the shape is the game's) are skipped. A slice not held by the kind of the record counts as
+  unknown for that record. It answers the first in the order of the sorted names.
+- `detail` of the refusal is a message naming the slice and the path, like every other reason; the
+  pair `{ slice, path }` is what `findUnknownKeys` returns.
+- The reason `UnknownKeys` is in `ResultTypes.Reason`, and the reasons page and the example
+  `adviceFor` class it as `operator`. A view answers it too: `decodeView` runs `prepareLoad`.
+- `Testing.checkMigrations` takes `unknownSlices` and `unknownFields` (the instance's, which a
+  slice's own wins over): an old sample with a field the build dropped fails as a refused load
+  `(UnknownKeys)`, naming the file, the sample, the slice and the path.
 
 **Existing records**: untouched; `keep` is today's behaviour. A game that turns `refuse` on while
 its records hold fields from an old build must first drop them by a migration, and the page of
