@@ -16,67 +16,15 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 
 ## Handling a reason
 
-Match on `result.reason`, never on `result`: the old type solver narrows a tag only. End the match with a call to a three-line helper of your own, `exhaustiveMatch`, whose argument is `never`: a reason your game forgot is then an error of the analysis under both solvers, today and when the library adds one. The library does not export it, so a game copies it where it matches. This function sorts every reason by what a game does about it:
+`Kura.advice(result.reason)` says what a game does about a reason, as one of five answers (`Kura.Advice`):
 
-<!-- example: reference/adviceFor -->
-```luau
-local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+- `"retry"`: try again in a moment.
+- `"tell"`: tell the player.
+- `"ignore"`: nothing to do.
+- `"fix"`: a bug of the game. In Studio, find it and correct it.
+- `"operator"`: a person must look. Never reset the data.
 
--- "retry": try again in a moment. "tell": tell the player. "ignore": nothing to do.
--- "fix": a bug of the game. "operator": a person must look, and the data stays as it is.
-type Advice = "retry" | "tell" | "ignore" | "fix" | "operator"
-
--- Called after the last case: its argument is `never` once every case is handled, so a reason
--- added to the union and to no branch is an error of the analysis, under both solvers.
-local function exhaustiveMatch(value: never): never
-    error(`no case for {tostring(value)}`)
-end
-
-local function adviceFor(reason: Kura.Reason): Advice
-    if reason == "NotLoaded" or reason == "NotConfirmed" or reason == "Busy" then
-        return "retry"
-    elseif reason == "SaveFailed" or reason == "Held" or reason == "Unresolved" then
-        return "retry"
-    elseif reason == "ReadFailed" then
-        return "retry"
-    elseif reason == "Refused" or reason == "Closed" or reason == "Limited" then
-        return "tell"
-    elseif reason == "Timeout" or reason == "NewerData" or reason == "Erased" then
-        return "tell"
-    elseif reason == "SendFailed" or reason == "SameRecord" or reason == "OutboxFull" then
-        return "tell"
-    elseif reason == "SessionEnded" or reason == "NotOnGround" or reason == "Aborted" then
-        return "tell"
-    elseif reason == "NotListed" or reason == "TooMany" then
-        return "tell"
-    elseif reason == "TooLate" or reason == "OnHold" then
-        return "tell"
-    elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" or reason == "Left" then
-        return "ignore"
-    elseif reason == "SaveUnknown" or reason == "NotOwned" or reason == "ReloadFailed" then
-        return "ignore"
-    elseif reason == "Duplicate" or reason == "AlreadyDropped" then
-        return "ignore"
-    elseif reason == "Withdrawn" then
-        return "ignore"
-    elseif reason == "Invalid" or reason == "TooLarge" or reason == "SeveralRecords" then
-        return "fix"
-    elseif reason == "Raised" or reason == "Yielded" or reason == "UnknownOperation" then
-        return "fix"
-    elseif reason == "PluginFailed" or reason == "NotReserved" or reason == "NoTarget" then
-        return "fix"
-    elseif reason == "OtherMode" or reason == "WrongKind" then
-        return "fix"
-    elseif reason == "NotGranted" or reason == "TooOld" then
-        return "operator"
-    elseif reason == "Corrupt" or reason == "MigrationFailed" or reason == "UnknownKeys" then
-        return "operator"
-    end
-    return exhaustiveMatch(reason)
-end
-```
-
-and this is a call that uses it:
+The library keeps this complete: a reason it adds comes with its advice. A game names only the few reasons it treats in its own way. Match on `result.reason`, never on `result`: the old type solver narrows a tag only.
 
 <!-- example: reference/useReason -->
 ```luau
@@ -87,14 +35,18 @@ return function(store: Kura.Store, buy: Kura.Operation<number, number>, show: (u
             show(userId, `{result.value} coins left`)
             return
         end
-        -- Match on `result.reason`, never on `result`.
-        local advice = adviceFor(result.reason)
-        if advice == "tell" then
+        -- Match on `result.reason`, never on `result`. Name the few cases the game cares
+        -- about, and let `Kura.advice` sort the others.
+        local reason: Kura.Reason = result.reason
+        local advice = Kura.advice(reason)
+        if reason == "Refused" then
             show(userId, "You cannot buy this right now.")
+        elseif reason == "NotConfirmed" then
+            show(userId, "The shop is closed for a moment.")
         elseif advice == "retry" then
             show(userId, "Try again in a moment.")
         elseif advice == "fix" or advice == "operator" then
-            warn(`{result.reason}: {tostring(result.detail)}`)
+            warn(`{reason}: {tostring(result.detail)}`)
         end
     end
 end
@@ -102,13 +54,7 @@ end
 
 ## What each reason means
 
-The last column starts with the advice of `adviceFor` above:
-
-- **Retry**: try again in a moment.
-- **Tell**: tell the player.
-- **Ignore**: nothing to do.
-- **Fix**: a bug of the game. In Studio, find it and correct it.
-- **Operator**: a person must look. Never reset the data.
+The last column starts with what `Kura.advice` answers for the reason, capitalised.
 
 ### A call on a record
 

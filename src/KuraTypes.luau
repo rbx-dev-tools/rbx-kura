@@ -35,6 +35,7 @@ export type Signal<T...> = LibraryTypes.Signal<T...>
 -- The answers of the library, defined in `ResultTypes.luau` and named from here: every reason a
 -- call can fail with (A13), the one `Result`, what crosses a key (`Pending`), and what a save did.
 export type Reason = ResultTypes.Reason
+export type Advice = ResultTypes.Advice
 export type Result<R> = ResultTypes.Result<R>
 export type ApplyResult<R, T> = ResultTypes.ApplyResult<R, T>
 export type StepsResult = ResultTypes.StepsResult

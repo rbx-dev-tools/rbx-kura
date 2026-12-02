@@ -20,6 +20,7 @@ local NamingTypes = require("@self/core/naming/NamingTypes")
 local RecordTypes = require("@self/core/record/RecordTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
 local TestingTypes = require("@self/testing/TestingTypes")
+local advice = require("@self/advice")
 local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
 local callGame = require("@self/libraries/callGame")
@@ -50,6 +51,7 @@ export type StepRefusal = KuraTypes.StepRefusal
 export type StepCause = KuraTypes.StepCause
 export type PlayerHandle = KuraTypes.PlayerHandle
 export type Reason = KuraTypes.Reason
+export type Advice = KuraTypes.Advice
 export type Failure = KuraTypes.Failure
 export type SaveOutcome = KuraTypes.SaveOutcome
 export type Health = KuraTypes.Health
@@ -155,6 +157,8 @@ return {
     -- `createRobloxServices({ count = ..., fail = ..., log = ... })`.
     createRobloxServices = createRobloxServices,
     bindPlayers = bindPlayers,
+    -- What a game does about a reason: retry, tell, ignore, fix or operator (A13).
+    advice = advice,
     buildName = buildName,
     parseName = parseName,
     -- The key patterns to declare for Roblox's automatic erasure, from the manifest (N6).

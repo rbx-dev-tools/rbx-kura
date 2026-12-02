@@ -11,6 +11,7 @@ A **record** is what one data store key holds: a player's profile (all their sli
 | `createStore(options)` | Builds an instance: the registry of slices and operations, the sessions of this server, the plug-ins. A game makes one. On Roblox the library finds the engine itself; [`services`](options.md#what-is-not-an-option) in the options gives it other services (a memory world's in a spec). |
 | `createRobloxServices(options?)` | The services over the engine the script runs on, which `createStore` builds itself when given none. A game calls it only to hand over its own sinks, and gives the result as `services`. In Lune, where there is no engine, it raises. |
 | `bindPlayers(store, messages?)` | The default link between players and sessions, over the services of the instance: load on arrival, release on departure, send away on a failed load or a lost session, with `messages.loadFailed` and `messages.sessionLost` (a default text each when absent). |
+| `advice(reason)` | What a game does about a refusal, a `Kura.Advice`: `"retry"`, `"tell"`, `"ignore"`, `"fix"` or `"operator"` ([Reasons](reasons.md#handling-a-reason)). Pure, never yields. |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
 | `perItem(items, count)` | An amount summed over the items of a list, for the `valuables` of a slice: each frozen item keeps what it adds, so an operation counts only the items it made. Kept for its cost: on 2,000 items a full count takes 235 µs on a live server, the cached one 36 µs. |
 | `idOf(subject)`, `subjectOf(id)` | The id of a record from its subject, and back: `{ kind = "player", userId }`, `{ kind = "world", id }`, `{ kind = "slot", userId, slot }`, `{ kind = "member", userId, world }`. A number stays a player and a plain string a world. |
@@ -174,7 +175,7 @@ A crash at any step leaves an entry that says what was under way: the next load 
 
 Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. `Reason` is one closed union of all of them (`Kura.Reason`): when each one happens, and what a game does about it, is in [Reasons](reasons.md).
 
-A match on `result.reason` ends with a helper of the game's own, `exhaustiveMatch(value: never): never` ([Reasons](reasons.md#handling-a-reason) shows its three lines), so a reason added to the library is an error of the game's analysis, not a blank message in production. Match on `result.reason`, never on the table: the old solver narrows a tag only.
+`Kura.advice(reason)` says what a game does about each one ([Reasons](reasons.md#handling-a-reason)). A game names the few reasons it treats in its own way and asks for the others. Match on `result.reason`, never on the table: the old solver narrows a tag only.
 
 ## Save outcomes
 

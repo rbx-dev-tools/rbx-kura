@@ -5,8 +5,9 @@
 local LibraryTypes = require("./libraries/LibraryTypes")
 
 -- Every reason a call of the core or of a module can fail with (requirement A13): one closed
--- union, so a game that matches on `result.reason` ends with a helper taking `never` (the three
--- lines of docs/reference/reasons.md) and both solvers report a missing case. A reason is added here, never as a plain string elsewhere.
+-- union, so a match on `result.reason` can end with a helper taking `never` (`advice.luau` does)
+-- and both solvers report a missing case. A reason is added here, never as a plain string
+-- elsewhere.
 export type Reason =
     -- The core, on a call about a record.
     "NotLoaded" -- no session of this server holds the record
@@ -67,6 +68,11 @@ export type Reason =
     | "NotGranted" -- a refund names a purchase the record never granted: recorded, nothing done
     -- The transactions module.
     | "Aborted" -- the transaction was aborted and nothing changed; `detail` says why
+
+-- What a game does about a reason (`Kura.advice`): "retry" try again in a moment, "tell" tell the
+-- player, "ignore" nothing to do, "fix" a bug of the game, "operator" a person must look, and the
+-- data stays as it is.
+export type Advice = "retry" | "tell" | "ignore" | "fix" | "operator"
 
 -- The answer of every call that can be refused, for the core and for every module (A6). The
 -- match is on `reason`, never on the table: the old solver narrows a tag and not a table.

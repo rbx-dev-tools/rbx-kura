@@ -1,6 +1,5 @@
 -- Reasons page: a call and what the game does with its answer.
 local Kura = require("../../../../src")
-local adviceFor = require("./adviceFor")
 
 -- The standard platform the analysis runs on knows no `warn`.
 local warn: (message: string) -> () = print
@@ -13,14 +12,18 @@ return function(store: Kura.Store, buy: Kura.Operation<number, number>, show: (u
             show(userId, `{result.value} coins left`)
             return
         end
-        -- Match on `result.reason`, never on `result`.
-        local advice = adviceFor(result.reason)
-        if advice == "tell" then
+        -- Match on `result.reason`, never on `result`. Name the few cases the game cares
+        -- about, and let `Kura.advice` sort the others.
+        local reason: Kura.Reason = result.reason
+        local advice = Kura.advice(reason)
+        if reason == "Refused" then
             show(userId, "You cannot buy this right now.")
+        elseif reason == "NotConfirmed" then
+            show(userId, "The shop is closed for a moment.")
         elseif advice == "retry" then
             show(userId, "Try again in a moment.")
         elseif advice == "fix" or advice == "operator" then
-            warn(`{result.reason}: {tostring(result.detail)}`)
+            warn(`{reason}: {tostring(result.detail)}`)
         end
     end
 end

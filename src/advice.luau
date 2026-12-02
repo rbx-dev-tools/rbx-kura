@@ -1,20 +1,10 @@
--- Reasons page: what a game does about each reason. A reason added to the library, and to no
--- branch here, is an error of the analysis.
+-- `Kura.advice(reason)` (requirement A13): what a game does about a refusal, so a game does not
+-- sort the reasons itself. A reason added to the union and to no branch is an error of the
+-- analysis, under both solvers. Pure, never yields.
+local ResultTypes = require("./ResultTypes")
+local exhaustiveMatch = require("./libraries/exhaustiveMatch")
 
---- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
-
--- "retry": try again in a moment. "tell": tell the player. "ignore": nothing to do.
--- "fix": a bug of the game. "operator": a person must look, and the data stays as it is.
-type Advice = "retry" | "tell" | "ignore" | "fix" | "operator"
-
--- Called after the last case: its argument is `never` once every case is handled, so a reason
--- added to the union and to no branch is an error of the analysis, under both solvers.
-local function exhaustiveMatch(value: never): never
-    error(`no case for {tostring(value)}`)
-end
-
-local function adviceFor(reason: Kura.Reason): Advice
+local function advice(reason: ResultTypes.Reason): ResultTypes.Advice
     if reason == "NotLoaded" or reason == "NotConfirmed" or reason == "Busy" then
         return "retry"
     elseif reason == "SaveFailed" or reason == "Held" or reason == "Unresolved" then
@@ -56,6 +46,5 @@ local function adviceFor(reason: Kura.Reason): Advice
     end
     return exhaustiveMatch(reason)
 end
---- end
 
-return adviceFor
+return advice
