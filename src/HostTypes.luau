@@ -141,6 +141,9 @@ export type Host = {
     -- game cannot place.
     recordOf: (id: Id) -> string,
     locate: (record: string) -> NamingTypes.Name?,
+    -- The store and key of a kind of data that is not a record of this instance (the shared mode,
+    -- design 34.3), in the stores of this server's context: `buildName` with that store kind.
+    nameStore: (storeKind: string, subject: NamingTypes.Subject?) -> NamingTypes.Name,
     -- The session this server holds on a record, from `loaded` until a release is asked for.
     sessionOf: (record: string) -> Session?,
     -- Whether that very session still holds its record: from `resolveOnLoad` until its end.

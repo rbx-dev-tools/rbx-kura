@@ -5808,8 +5808,6 @@ local deposit = guilds.operation({
         guild.bank += args.amount
         return guild, nil
     end,
-    take = takeCoins,                        -- an operation of the player's record, run first
-    giveBack = giveCoins,                    -- run on the player if the shared write refused
 })
 local withdraw = guilds.operation({
     name = "Guild.withdraw",
@@ -5820,8 +5818,10 @@ local withdraw = guilds.operation({
         guild.bank -= args.amount
         return guild, nil
     end,
-    give = giveCoins,                        -- run on the player once the shared write applied
 })
+-- The side of each on the player's record: operations of the player instance, same arguments.
+guilds.withPlayer(deposit, { take = takeCoins, giveBack = giveCoins })
+guilds.withPlayer(withdraw, { give = giveCoins })
 guilds.forget(function(guild, userId) guild.members[tostring(userId)] = nil return guild end)
 
 guilds.applyFor(player.UserId, guildId, deposit, { amount = 50 })  -- Pending<nil>, never yields
@@ -5830,12 +5830,15 @@ local guild = guilds.read(guildId)                                    -- cached,
 local fresh = guilds.readAsync(guildId)                               -- Result<T>, yields when stale
 ```
 
-- `operation({ name, run, take?, give?, giveBack? })`: `run` is pure and never yields (A12), on a
-  private copy, as an operation of a slice. Nil refuses, its second result is the `detail` of the
-  `Refused` (it must be storable: it is kept in the key for a replay). `take`, `give` and
-  `giveBack` are operations of the player instance, run with the same arguments: `take` with the
-  intent, in one change (a move of value out of the player, refused unless `canMoveValue`),
-  `give` once the shared write applied, `giveBack` once it was refused.
+- `operation({ name, run })`: `run` is pure and never yields (A12), on a private copy, as an
+  operation of a slice. Nil refuses, its second result is the `detail` of the `Refused` (it must
+  be storable: it is kept in the key for a replay).
+- `withPlayer(operation, { take?, give?, giveBack? })`: the side of an operation on the player's
+  record, operations of the player instance run with the same arguments: `take` with the intent,
+  in one change (a move of value out of the player, refused unless `canMoveValue`), `give` once
+  the shared write applied, `giveBack` once it was refused. A call of its own rather than fields
+  of `operation`: LuauSolverV2 types no parameter of `run` when the same table holds a field read
+  from a local (`take = game.spend`), measured with luau-lsp 1.69.0 (requirements, section 0).
 - `applyFor(id, sharedId, operation, args)`: the player path (34.5). Exactly once, across
   crashes. Settles `done` when the shared write applied and `give` ran; `failed` with `Refused`
   and the operation's detail, or with the reason `take` answered; `unresolved` with
@@ -5907,8 +5910,12 @@ order:
    it was.
 
 The writer's entry then holds the highest `seq` of the call, `at` the new version, and the
-refusals of this call only (a writer resolves a call before it sends operations past it, so the
-refusals of earlier calls are never asked for again: 34.5 says why that holds for a player too).
+refusals its owner may still ask for: every call carries `ack`, the highest `seq` whose answer
+the writer keeps for good (for a player, the intents below the lowest one a saved snapshot of the
+record still holds; for the server path, every answer it settled), and the log forgets the
+refusals at or below it. Without `ack`, an intent answered `Refused` in memory, then a new intent
+sent after a save that still carried the first one waiting, then a crash, would read "applied"
+at the next load: the refusal would have gone with the second call.
 When the log has more than `maxWriters` entries, the oldest by `at` go, and `floor` keeps the
 highest `at` evicted. A call where every operation was answered from the log writes nothing (the
 transform cancels); a cancelled transform may have read this server's cache (6.5), but the cache
@@ -5948,11 +5955,11 @@ The zone `shared.<kind>` of the player's record (an owner zone: memory wins at t
    deposit reaches the bank even when the player leaves at once. Their answer is applied at the
    next load of the record.
 
-Why the refusals of one call are enough: a player's intents are sent only after a save carried
-them, by the server that holds the record. A server that held it before and lost it (P1) may
-replay an older call, and read "applied" for an intent that was refused; the change it makes
-then is in its memory only, which its writes can never save (P1). The record the key keeps is
-answered by its holder, whose calls always carry every intent still waiting in the record.
+Why `ack` is enough: a player's intents are sent only after a save carried them, by the server
+that holds the record, and `ack` comes from what a saved snapshot holds. A server that held it
+before and lost it (P1) may replay an older call with an older `ack`, and read "applied" for an
+intent the log forgot; the change it makes then is in its memory only, which its writes can
+never save (P1). The record the key keeps is answered by its holder.
 
 ### 34.6 Faults
 

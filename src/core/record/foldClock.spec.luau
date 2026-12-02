@@ -32,6 +32,8 @@ local CALLS: { [string]: string | false } = {
     ["src/modules/inbox/deposit.luau"] = "src/modules/inbox/depositTransform.luau",
     ["src/modules/orders/placeOrder.luau"] = "src/modules/orders/orderTransform.luau",
     ["src/modules/receipts/createReceiptBench.luau"] = false, -- a port of the bench: passes it on
+    ["src/modules/shared/eraseShared.luau"] = false, -- a shared key (design 34.3), not a record
+    ["src/modules/shared/pumpQueue.luau"] = false, -- a shared key (design 34.3), not a record
     ["src/testing/interceptCalls.luau"] = false, -- a port of the specs: passes it on
 }
 

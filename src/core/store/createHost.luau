@@ -14,6 +14,7 @@ local SessionTypes = require("../session/SessionTypes")
 local StoreFormat = require("./StoreFormat")
 local applyNamed = require("./applyNamed")
 local askHook = require("../session/askHook")
+local buildName = require("../naming/buildName")
 local locateRecord = require("../naming/locateRecord")
 local logStep = require("../report/logStep")
 local markMoved = require("./markMoved")
@@ -110,6 +111,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             return recordName(context.naming, id, isStudio)
         end,
         locate = locate,
+        nameStore = function(storeKind: string, subject: NamingTypes.Subject?): NamingTypes.Name
+            return buildName(context.naming, storeKind, subject, isStudio)
+        end,
         sessionOf = sessionOf,
         reloading = function(id: PlayerDataTypes.Id): boolean
             return context.reloads[id] ~= nil
