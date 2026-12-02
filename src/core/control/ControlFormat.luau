@@ -82,8 +82,9 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
         default = ViewFormat.READS_PER_MINUTE,
         development = "asSet",
     },
-    -- Where the records live (A18, design 29.2): Roblox's data stores, or memory stores when Studio
-    -- has no access to them. Taken as set in Studio; a live server never serves memory.
+    -- Where the records live (A18, design 29.2, 35.3): Roblox's data stores, memory stores when Studio
+    -- has no access to them, or the real records never written (`readOnly`). Taken as set in Studio;
+    -- a live server never serves memory nor readOnly.
     storage = {
         scopes = { "instance" },
         kind = "storage",

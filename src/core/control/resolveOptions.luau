@@ -49,7 +49,7 @@ local function checked(name: string, option: ControlTypes.Option, value: unknown
             return value
         end
     elseif kind == "storage" then
-        if value == "auto" or value == "roblox" or value == "memory" then
+        if value == "auto" or value == "roblox" or value == "memory" or value == "readOnly" then
             return value
         end
     elseif kind == "rollout" then
@@ -115,6 +115,7 @@ local function resolveOptions(
     local storage: ControlTypes.StorageOption = if values.storage == "roblox"
         then "roblox"
         elseif values.storage == "memory" then "memory"
+        elseif values.storage == "readOnly" then "readOnly"
         else "auto"
     local unknownSlices: ControlTypes.UnknownKeys = if values.unknownSlices == "refuse" then "refuse" else "keep"
     local rollout: ControlTypes.Rollout = if values.rollout == "twoStep" then "twoStep" else "atOnce"

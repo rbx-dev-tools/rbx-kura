@@ -9,6 +9,8 @@
 --                       own so that making the instance never yields. Every call of the port waits
 --                       for its answer: the probe comes before any load.
 --   "memory"            memory stores, announced; on a live server it raises.
+--   "readOnly"          the real records, read once each from Roblox and never written there
+--                       (`createReadOnlyStores`), announced; on a live server it raises.
 --
 -- Before the probe answers, `get` hands out a store that waits for the choice: in a place that
 -- was never published, `GetDataStore` itself raises, so no store of Roblox is asked for until the
@@ -20,6 +22,7 @@ local announceStorage = require("./announceStorage")
 local chooseStorage = require("./chooseStorage")
 local createGate = require("../../libraries/createGate")
 local createMemoryStores = require("./createMemoryStores")
+local createReadOnlyStores = require("./createReadOnlyStores")
 
 type DataStores = ServiceTypes.DataStores
 
@@ -53,8 +56,17 @@ local function createStoragePort(
         if environment == "live" then
             error(`storage = "memory" is refused on a live server: its data would be lost at every stop (A18)`, 0)
         end
-        announceStorage(services, `storage = "memory"`)
+        announceStorage(services, `storage = "memory"`, "memory")
         return fixed(memoryStoresOf(services), "memory")
+    elseif option == "readOnly" then
+        if environment == "live" then
+            error(
+                `storage = "readOnly" is refused on a live server: every change of its players would be lost (A18)`,
+                0
+            )
+        end
+        announceStorage(services, `storage = "readOnly"`, "readOnly")
+        return fixed(createReadOnlyStores(services.dataStores, services.clocks.time), "readOnly")
     elseif option == "roblox" or environment ~= "studio" then
         return fixed(services.dataStores, "roblox")
     end
@@ -78,7 +90,7 @@ local function createStoragePort(
         chosen = if memory then memoryStoresOf(services) else services.dataStores
         gate.open(choice)
         if memory then
-            announceStorage(services, cause or "Studio has no access to the data stores")
+            announceStorage(services, cause or "Studio has no access to the data stores", "memory")
         end
     end)
 

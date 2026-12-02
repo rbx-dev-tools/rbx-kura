@@ -192,10 +192,12 @@ Where the records of this instance live, chosen once when the instance is made a
 
 - `"auto"`: Roblox's data stores. In Studio the instance first makes one probing read; when its error says Studio has no access to the data stores (API access off, or a place never published), the instance uses **memory stores** for the life of the server, and says so once: a warning that names the cause, the answer of `store.storage()`, and an event `storage` of the log at the level `info`. A throttle or an outage in Studio is no reason: the data stores stay. On a live server nothing is probed.
 - `"roblox"`: Roblox's data stores, whatever Studio says. Without access a load then fails as it would in an outage.
-- `"memory"`: memory stores, in Studio and tests. On a live server it raises when the instance is made.
+- `"memory"`: memory stores, in-process tables, in Studio and tests: **every Play starts from the defaults**, and nothing is kept when the server stops. On a live server it raises when the instance is made.
+- `"readOnly"`: the real records, loaded from Roblox's data stores, and **nothing ever written** there: no lease, no save, no release. A record a live server holds loads at once, without asking that server for it. Changes live in memory and are dropped when the server stops. For a Studio session that looks at live data, or a test that must not touch it. On a live server it raises when the instance is made, as `"memory"` does: the players' changes would be lost.
 
 ```text
 memory stores in use (Studio API access is off): nothing is saved to Roblox's data stores, and the data of this server lasts until it stops (A18)
+read-only storage (storage = "readOnly"): records are read from Roblox's data stores and never written, and the changes of this server last until it stops (A18)
 ```
 
 Memory stores start empty at every server start, and two instances of one server share them. **Leave it** at `"auto"`, and turn Studio access on (Game Settings, Security) when a test must keep data between sessions.

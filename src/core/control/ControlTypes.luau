@@ -24,8 +24,9 @@ export type Writes = "copy" | "clone"
 
 -- Where the records of an instance live (A18, design 29.2): `auto`, Roblox's data stores, and
 -- memory stores when one probing read in Studio says Studio has no access to them; `roblox`, the
--- data stores whatever the probe would say; `memory`, memory stores, in Studio and tests only.
-export type StorageOption = "auto" | "roblox" | "memory"
+-- data stores whatever the probe would say; `memory`, memory stores, in Studio and tests only;
+-- `readOnly`, the real records read from Roblox and never written, in Studio and tests only.
+export type StorageOption = "auto" | "roblox" | "memory" | "readOnly"
 
 -- How new codec entries and migration steps reach the stored data (S3, design 30.5). `atOnce`
 -- writes each slice at the end of both its lists at once. `twoStep` writes each slice in the

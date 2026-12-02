@@ -182,9 +182,10 @@ export type BudgetPort = {
 -- the server's, not an instance's. `createBudget` makes it on first use.
 export type WriteWindow = { sent: { [number]: number }, pausedUntil: number }
 
--- Where the records of an instance live (A18, design 29.2): Roblox's data stores, or memory
--- stores, which last as long as the server.
-export type StorageChoice = "roblox" | "memory"
+-- Where the records of an instance live (A18, design 29.2): Roblox's data stores; memory stores,
+-- which last as long as the server; or the records of Roblox's data stores read once each and
+-- never written, whose changes last in memory as long as the server (`readOnly`, design 35.3).
+export type StorageChoice = "roblox" | "memory" | "readOnly"
 
 -- What `store.storage()` answers: the choice, or `probing` while the one read of the probe in
 -- Studio has not answered yet (the instants after the instance is made).

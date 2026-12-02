@@ -6101,3 +6101,16 @@ run id (`coreStoreName`), and the Studio layer with its run and scenario.
   place) is a new name too and is acknowledged the same way, at its first live start.
 - **A negative user id** (a Studio test player) is accepted when the server is Studio, read from
   `isStudio` and no longer from a naming environment.
+
+### 35.3 A read-only storage
+
+`storage = "readOnly"` joins `"auto"`, `"roblox"` and `"memory"` (A18). It is a data store port,
+`createReadOnlyStores`, so the session protocol does not change: the first call on a key reads it
+once from Roblox with `getFresh` and puts a released copy of it (`releasedCopy`: no holder, no
+lease, no release request) into memory stores of the instance; every call after that, the lease,
+the saves and the release included, goes to those memory stores. A record a live server holds
+therefore loads at once, that server is never asked for it, and nothing is ever written to
+Roblox. Changes live in memory and are dropped with the server. Listing versions and reading one
+are reads and go to Roblox. It is refused on a live server, as `"memory"` is: the changes of its
+players would be lost. `"memory"` stays in-process tables, so every Play starts from the
+defaults; the docs say so.

@@ -392,7 +392,7 @@ export type Store = {
     checkManifestAsync: () -> NamingTypes.ManifestSeen,
     -- What a module is built on (design 11.1). A game that loads no module never reads it.
     host: Host,
-    -- Where the records of this instance live (A18): "roblox" or "memory", chosen once when the
+    -- Where the records of this instance live (A18): "roblox", "memory" or "readOnly", chosen once when the
     -- instance was made, or "probing" while the one read of the probe in Studio has not answered.
     storage: () -> ServiceTypes.StorageState,
     -- The health of the data stores as this instance sees them (A32), judged now. Never yields.

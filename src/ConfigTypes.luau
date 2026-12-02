@@ -37,7 +37,9 @@ export type Config = {
     -- Where the records live (A18): "auto" by default, Roblox's data stores, and memory stores when
     -- one probing read in Studio says Studio has no access to them; "roblox", the data stores
     -- whatever Studio says (a load then fails as on an outage); "memory", memory stores, in Studio
-    -- and tests only. Never memory on a live server.
+    -- and tests only. Every Play then starts from the defaults. "readOnly", the real
+    -- records read from Roblox and never written (no lease, no save, no release), changes kept in
+    -- memory and dropped, in Studio and tests only. Never memory nor readOnly on a live server.
     storage: ControlTypes.StorageOption?,
     -- A fresh read before every write that may commit (design 6.5). Off by default.
     freshReadBeforeWrite: boolean?,

@@ -26,6 +26,7 @@ local CALLS: { [string]: string | false } = {
     ["src/core/records/repairCorruptRecord.luau"] = "src/core/records/repairCorruptRecord.luau",
     ["src/core/services/createRobloxServices.luau"] = false, -- the port: sends the caller's transform
     ["src/core/services/createStoragePort.luau"] = false, -- the port: sends the caller's transform
+    ["src/core/services/createReadOnlyStores.luau"] = false, -- the read-only port: sends the caller's transform
     ["src/core/session/acquireRecord.luau"] = "src/core/session/acquireRecord.luau",
     ["src/core/session/quarantineRecord.luau"] = false, -- the quarantine copy, written once
     ["src/core/session/sendSave.luau"] = "src/core/session/sendSave.luau",
