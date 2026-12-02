@@ -1186,6 +1186,64 @@ These timings predate the measured stored size of the values (batch 2): each wri
 encodes twice, once to refuse what the service refuses and once to measure the stored form, so
 re-measure the table before comparing a later speed-up with it.
 
+## Empty renewals
+
+How many of the data store writes of the core carry no change: the number that says whether a
+heartbeat elsewhere (a MemoryStore key per server) could take over the renewal of the lease
+(E3, E10, P2, P3) and leave the data store only the writes that change data. Measured on
+2026-12-02, mission 84, at commit `5bd3d54`, five seeds of each scenario:
+
+    lune run renewals -- 5 <scenario> [<scenario> ...]
+
+The core counts each write it sends (`saveSession`): `saves.empty` when no slice changed since the
+last confirmed write (the write only renews the lease), `saves.changed` for a periodic renewal
+that carries changes, `saves.asked` for a save asked for that carries changes (a move of value, a
+purchase, a teleport, `saveAsync`), `saves.release` for a release. A change a plug-in made to its
+zone alone counts as empty. The minutes of the sessions come from the commits of each player key
+(`bench/sweep/countSaves.luau`). "Saved" is what a heartbeat would take off the data store: the
+empty writes, per player and per minute of held session.
+
+| Scenario | Writes / player / min | Empty share | Renewal changed | Asked | Saved / player / min |
+|---|---|---|---|---|---|
+| `fullServerRenewals` (nobody plays) | 6.79 | 99.5 % | 0 | 0 | 6.75 |
+| `fullServerSlotRenewals` (two records each) | 9.58 | 99.5 % | 0 | 0 | 9.54 |
+| `reserveKept50` (players come and go, no play) | 6.95 | 93.2 % | 0 | 0 | 6.47 |
+| `reserveKept100` (renewals stretched by the reserve) | 5.85 | 94.2 % | 0 | 0 | 5.51 |
+| `changeOfServer` (test game) | 14.80 | 4.5 % | 832 | 4,297 | 0.67 |
+| `gameUpdate` (test game) | 15.97 | 4.9 % | 768 | 5,097 | 0.78 |
+| `teleportSaved` (test game) | 13.97 | 4.7 % | 742 | 3,280 | 0.65 |
+| `massDepartures` (test game) | 12.51 | 6.3 % | 6,263 | 29,186 | 0.79 |
+| `restartAnnounced` (test game) | 12.51 | 6.7 % | 6,000 | 36,351 | 0.84 |
+| `rapidRejoinSameServer` (test game) | 15.73 | 5.3 % | 216 | 1,379 | 0.83 |
+| `scopedIdPlayer` (test game) | 9.71 | 1.6 % | 303 | 516 | 0.15 |
+| `slotLifecycle` (test game, slots and worlds) | 20.78 | 32.2 % | 708 | 4,616 | 6.68 |
+
+Two regimes and nothing between. A held record nobody plays on writes only renewals, 6.8 a
+minute (one every 10 s less the jitter), every one of them empty. A player of the test game, who
+acts every one to three seconds, writes 14 to 16 times a minute and about 95 % of those carry a
+change: most are saves asked for, since every move of value (gift, deposit, trade, purchase) is
+saved before it leaves (A9), and the periodic renewal almost always finds a changed slice. A
+heartbeat would save 0.15 to 0.85 writes per active player per minute, 2 to 7 % of their writes.
+The one mixed case is `slotLifecycle`, where a player holds several records (a profile, slots,
+worlds) and the play changes only some of them at a time: a third of its writes are empty.
+
+The test game is far busier than a real player, so the active rows are a lower bound on the share
+of a real game. For a real one, voxel-engine (read on 2026-12-02, no run): its player save holds
+`position`, `rotation`, `dimension`, `inventory`, `palette`, vitals, effects and experience, and
+its own saver rewrites it every 30 s with `lastSeenAt` set to the time, so as it stands every
+write is a change. Moved onto the core with `lastSeenAt` left to the record's own stamp, a player
+idle in a menu or AFK at full health with no effect running changes nothing (nearly 100 % empty,
+6.75 writes a minute saved); a player who explores moves at every period, and one who builds also
+changes the inventory, so both are dirty at every renewal (close to 0 % empty). A field written by
+a timer, as `lastSeenAt` is today, would make every record dirty at its own period: at 30 s, one
+renewal in three.
+
+What the saving is worth: the experience write budget grows by 20 per player per minute, and a
+player nobody plays for costs 6.8 of them; the 13 left over are not used by that player either. The
+writes a heartbeat saves are those of idle players, whose budget is idle too; when the budget is
+tight, the players are active and their renewals carry changes. The heartbeat is not built (the
+report of mission 84 says why); the counts stay, for a real game to measure its own share.
+
 ## Known limits
 
 - **The services are models.** Latency is a uniform draw; errors are injected, never emergent;
@@ -1226,7 +1284,7 @@ re-measure the table before comparing a later speed-up with it.
 ## Layout
 
 ```
-.lune/bench.luau, .lune/spec.luau   the commands
+.lune/bench.luau, .lune/spec.luau   the commands; .lune/renewals.luau, the empty renewals
 bench/sim                           scheduler, clocks, servers, world, history
 bench/fakes                         data stores, budgets, faults, messaging, engine globals
 bench/conformance                   the data store conformance suite
@@ -1239,7 +1297,7 @@ bench/adapters                      the adapter interface and the adapters
 bench/game                          the test game and the platform
 bench/invariants                    the checks
 bench/scenarios                     the scenario runner and the stories
-bench/sweep                         the sweep: its workers, its summary, its fingerprints
+bench/sweep                         the sweep: its workers, its summary, its fingerprints, countSaves
 bench/reference/profilestore        the baseline library (third-party)
 bench/spec                          the tiny spec runner and its helpers, its fixtures in fixtures/
 bench/libraries                     small helpers of the bench that know nothing of it
