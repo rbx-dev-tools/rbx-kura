@@ -43,7 +43,8 @@ export type Reason =
     -- The core, on the records of a player (N7, N8).
     | "WrongKind" -- the slice belongs to another kind of record, or the kind is not declared
     | "NotListed" -- the index of the player's profile has no ready entry for the record
-    | "TooMany" -- the player has as many records of that kind as the game allows
+    | "TooMany" -- the player has as many records of that kind as the game allows; also a record
+    -- that holds as many markers (A26) or items on the ground as it keeps, `detail` saying which
     -- The core, on a teleport (E9); `TeleportRefusal` says which reasons `teleportAsync` answers.
     | "SaveFailed" -- the write that saves and releases did not land: the session goes on
     | "SaveUnknown" -- that write may have landed: read-only until the next write tells

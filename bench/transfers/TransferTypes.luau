@@ -84,6 +84,8 @@ export type NodeOptions = {
     orders: OrdersTypes.Config?,
     -- Seconds before an item nobody picked up goes back to its owner.
     returnSeconds: number?,
+    -- Items one record may have on the ground at once, when not the default.
+    maxItems: number?,
 }
 
 -- What a scenario script works with. It runs as the director thread of the world. Every action

@@ -18,7 +18,11 @@ local function createNode(
     local server = world.addServer(name)
     local core, store = createCore(server, world)
     local inbox = createInbox(store, options and options.limits)
-    local drops = createDrops(store, inbox, { returnSeconds = options and options.returnSeconds })
+    local drops = createDrops(
+        store,
+        inbox,
+        { returnSeconds = options and options.returnSeconds, maxItems = options and options.maxItems }
+    )
     local orders = createOrders(store, options and options.orders)
     local knowsBonus = options == nil or options.knowsBonus ~= false
     local coins = declareCoins(core, inbox, knowsBonus)
