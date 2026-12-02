@@ -113,7 +113,7 @@ local function restoreRecord(
         return refuse(reason or "Held", nil)
     end
     local refused: PlayerDataTypes.Reason? = putBack(context, taken, data)
-    local unreleased: PlayerDataTypes.Reason? = releaseHere(context, taken)
+    local unreleased: PlayerDataTypes.Reason? = releaseHere(context, taken, "Released")
     if refused ~= nil then
         return refuse(refused, nil)
     elseif unreleased ~= nil then
