@@ -228,6 +228,13 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   reason, and the hold. The recipe "An admin gives coins" now places an order.
 - **Getting started** is a tutorial in seven runnable steps; the whole example game has its own page
   ([The example game](docs/guides/example-game.md)), and teleports are a recipe.
+- **Orders from outside the game** (design 33.1): `lune run order -- <universeId> <store>
+  <userId> <operation> <argsJson> <orderId>` places the same order through the data store API of
+  Open Cloud, for a support bot, a web service or the refund webhook's endpoint, with the same
+  transform and the same answers; `placeCloudOrder` and `refundCloudOrder` (`tools/orders`) are
+  the functions behind it for a game's own Lune tool. The write is conditioned on the etag it
+  read, never a blind set, and keeps the key's user ids and attributes. The API key comes from
+  `ROBLOX_API_KEY` or `--api-key` and is never printed.
 - **`applied` says where a change came from**: the event carries `origin`.
 
 ### Refusing unknown slices and fields (A21)

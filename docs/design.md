@@ -240,7 +240,8 @@ bench/adapters/createPlayerDataAdapter.luau     the third adapter (section 12), 
                                                 and readCoreWorld
 bench/completion/                                 completion and type errors under both solvers (9.4)
 tools/                              Lune tools over Open Cloud: read, decode, hold, order,
-                                    restore, erase, sweep (X2, X4, X5)
+                                    restore, erase, sweep (X2, X4, X5); built: orders/
+                                    (placeCloudOrder, refundCloudOrder: 33.1)
 ```
 
 Every file above has its spec next to it. A spec of `core` runs on `testing/createMemoryServices`;
@@ -5484,10 +5485,54 @@ on every server that may hold a record, since the owner is who applies.
 **Decided: refused orders are kept, the last 50.** A tool lists them with their reason; past the
 bound the oldest go, while their ids stay done for as long as the 500 most recent.
 
-**Left.** An Open Cloud tool that places an order from outside the game (the refund webhook's
-endpoint) uses `orderTransform` with its own data store port; it is not written yet. Orders are
-not applied by a sweeping tool: a record nobody loads keeps its orders until a load, a quiet load
-of a tool included (T4).
+**Built: placing an order from outside the game** (`tools/orders`, `lune run order`). A support
+bot, a web service or the refund webhook's endpoint places the same order with no Roblox server,
+through the data store entries of Open Cloud (v2, `universes/<u>/data-stores/<store>/entries`),
+with the transform a server runs. The choices:
+
+- **Where it lives.** In `tools/` at the root, the place section 2 gives the Lune tools over Open
+  Cloud (read, hold, order, restore, erase, sweep), the first of them built: it runs in Lune, never
+  in a place, so not under `src`, and neither entry loads it. What it shares with a server stays
+  in `src/modules/orders`: `checkOrder`, `buildOrder`, `orderTransform`, and `answerPlacement`,
+  the table of answers `placeOrder` now uses too. The transport, `send`, `redact` and
+  `decodeJson` are those of the Open Cloud runner (`bench/cloud`). `tools` is a root of the
+  specs, of the analysis under both solvers and of the lints.
+- **The port is not `DataStore`.** Open Cloud has no `UpdateAsync`, so the tool runs the
+  transform itself (`sendCloudOrder`): a read of the entry with its etag, its user ids
+  (`users/<id>`) and its attributes; the pure transform on that value; a write conditioned on the
+  etag read (an update with the etag, or for an absent key a creation, which the service refuses
+  when the key exists). Never a blind set. The user ids and the attributes are sent back with the
+  value, since an update clears those it does not carry (the reference, read 2026-12-02).
+- **Conflicts.** A write refused (400, 404, 409 or 412) sends the tool back to a fresh read, at
+  most 5 writes (`CloudOrderFormat.WRITE_TRIES`). A refusal counts as a conflict only when that
+  read finds the entry changed: refused against the same etag twice, the call answers
+  `SaveFailed` at once, so a request the service turns down for good never loops. Every read is
+  fresh, so a refusal of the transform (`Duplicate`, `TooMany`, `Erased`, `Corrupt`, `NewerData`)
+  is final: no confirmation read as in a server (6.5). A 429 or 5xx on a read is asked again
+  (`send`); on a write a 5xx answers `SaveFailed`, since the write may have landed: the retry
+  with the same id answers `Duplicate`, as in a server.
+- **The same answers.** The checks before any request, the quotas and the size bound are the
+  server's (`limits`, defaults of `OrdersFormat`); a store, a key or a universe id that is not a
+  plain name is `Invalid`. A record placed from outside is the one a server writes, but for
+  `meta.written`: `{ build = "order-tool", server = "open-cloud", place = 0, at }`. A new record
+  carries no user id, as a server's placement.
+- **The key.** From `--api-key` or `ROBLOX_API_KEY`, sent in the `x-api-key` header and nowhere
+  else; every detail quoted from an answer goes through `redact`. It needs read, create and update
+  on the universe's data stores.
+- **Not verified on the real service yet**: that an update whose etag is stale is refused (the
+  reference says the etag "may be sent on update ... to ensure the client has an up-to-date
+  value" and gives no status), with which status, and that `value` comes back as the JSON value a
+  server stored. A record whose value came back as text reads as `Corrupt` and is not written.
+
+Specs: `sendCloudOrder.spec` against a fake of the entries API (`createFakeCloud`): the order
+lands as `placeOrder` writes it on the same record of a memory world, an absent record created
+as a server creates it, a lost race retried, a bound on conflicts, duplicates pending and done,
+a refund, the quotas and checks, `Corrupt`, `NewerData` and `Erased` never written over, a
+refusal against an unchanged entry, the key in no answer; `parseOrderArgs.spec`.
+
+**Left.** Orders are not applied by a sweeping tool: a record nobody loads keeps its orders until
+a load, a quiet load of a tool included (T4). The order tool lists nothing: reading a record's
+orders from outside (`list`) is still a server's call.
 
 Specs: `createOrders.spec` (away, held elsewhere, crash between apply and save), `placeOrder.spec`
 (duplicate pending and done, quotas, refusals before any request), `applyOrder.spec` (hold then
