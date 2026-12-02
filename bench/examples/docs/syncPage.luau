@@ -1,10 +1,11 @@
 -- Writes into a page what its examples show. A `luau` block follows a line
 -- `<!-- example: <group>/<name> -->`, invisible on the site and on GitHub, and holds what that
--- fixture shows. Every `luau` block of the page needs such a line: what has none is a problem, as
--- is a line with no block after it and a name `shownOf` does not know. Pure.
+-- fixture shows, or one piece of it (`<group>/<name>.<piece>`). Every `luau` block of the page
+-- needs such a line: what has none is a problem, as is a line with no block after it and a name
+-- `shownOf` does not know. Pure.
 local DocsTypes = require("./DocsTypes")
 
-local MARKER = "^%s*<!%-%- example: ([%w_/]+) %-%->%s*$"
+local MARKER = "^%s*<!%-%- example: ([%w_/%.]+) %-%->%s*$"
 
 local function syncPage(page: string, shownOf: (name: string) -> string?): DocsTypes.Synced
     local lines = string.split((string.gsub(page, "\r\n", "\n")), "\n")

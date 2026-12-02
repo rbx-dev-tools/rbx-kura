@@ -235,6 +235,8 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   per purchase, refused with the new reason `NotGranted` when the record never granted that
   purchase. `orders.list(id)` reads the orders pending, those the owner refused with their
   reason, and the hold. The recipe "An admin gives coins" now places an order.
+- **Getting started** is a tutorial in seven runnable steps; the whole example game has its own page
+  ([The example game](docs/guides/example-game.md)), and teleports are a recipe.
 - **Orders from outside the game** (design 33.1): `lune run order -- <universeId> <store>
   <userId> <operation> <argsJson> <orderId>` places the same order through the data store API of
   Open Cloud, for a support bot, a web service or the refund webhook's endpoint, with the same

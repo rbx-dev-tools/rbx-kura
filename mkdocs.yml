@@ -113,6 +113,7 @@ nav:
   - Home: index.md
   - Getting started: getting-started.md
   - Guides:
+      - The example game: guides/example-game.md
       - Recipes: guides/recipes.md
       - Studio and testing: guides/studio-and-testing.md
       - Codecs for Roblox types: guides/roblox-codecs.md

@@ -1,6 +1,6 @@
 # API reference
 
-The public API of version 0.1.0, as a game uses it from the one entry `require(ServerStorage.PlayerData)`. The types in `src/PlayerDataTypes.luau` and `src/ResultTypes.luau` are the authority; [Getting started](../getting-started.md) shows every call in one game file that the specs run.
+The public API of version 0.1.0, as a game uses it from the one entry `require(ServerStorage.PlayerData)`. The types in `src/PlayerDataTypes.luau` and `src/ResultTypes.luau` are the authority; [Getting started](../getting-started.md) builds a game with them step by step, and [the example game](../guides/example-game.md) puts the same game in one module the specs run.
 
 ## The package
 

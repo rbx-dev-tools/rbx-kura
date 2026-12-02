@@ -34,9 +34,11 @@ This library starts from that list of failures rather than from an API:
 
 ## Status
 
-Start with [Getting started](docs/getting-started.md): install, one complete game
-file, and every call explained. Then [the recipes](docs/guides/recipes.md), [Studio
-and testing](docs/guides/studio-and-testing.md),
+Start with [Getting started](docs/getting-started.md): a small game built one step at a
+time, from a first saved value to a shop, a developer product and gifts. Then [the
+example game](docs/guides/example-game.md), the same game structured so its own specs
+can run it, [the recipes](docs/guides/recipes.md), [Studio and
+testing](docs/guides/studio-and-testing.md),
 [troubleshooting](docs/guides/troubleshooting.md), and the references of the
 [options](docs/reference/options.md) and [reasons](docs/reference/reasons.md).
 
@@ -45,32 +47,33 @@ It has run in Lune (specs and the fault-injection bench), on live Roblox servers
 [requirements, section 0](docs/requirements.md#0-platform-constraints)) and in
 Studio playtests with real clients (the
 [`test/studio` branch](https://github.com/rbx-dev-tools/rbx-playerdata/tree/test/studio),
-not merged yet). A Studio test with several players is
-[refused in this version](docs/guides/studio-and-testing.md#test-players-in-studio):
-play solo.
+not merged yet). A Studio test with several players works: its players have
+negative ids, accepted in the `studio` environment only
+([Test players in Studio](docs/guides/studio-and-testing.md#test-players-in-studio)).
 
 **Ready to use today**
 
 | Part | What it gives | Proof |
 |---|---|---|
-| Core, session mode | slices, named operations, `read` / `update` / `apply` / `applyAll`, sessions with the handover between servers, `bindPlayers`, `teleportAsync`, signals, the options and the closed set of reasons | specs next to each file; the fault-injection bench (`lune run bench -- sweep --adapter playerdata`, [`docs/bench.md`](docs/bench.md)); the core suite on live servers through Open Cloud |
+| Core, session mode | slices, named operations, `read` / `update` / `apply` / `applyAll`, sessions with the handover between servers, `bindPlayers`, `teleportAsync`, signals, the options and the closed set of reasons; game code that yields is refused and its thread closed | specs next to each file; the fault-injection bench (`lune run bench -- sweep --adapter playerdata`, [`docs/bench.md`](docs/bench.md)); the core suite on live servers through Open Cloud |
 | Typed API | `data` typed with no annotation and completion on every value, under both Luau solvers | `lune run completion` (luau-lsp as a language server) |
 | Receipts | developer products: a purchase never lost, never granted twice; a grant that yields or raises is refused | specs and seeded stories on the core |
 | Gifts (the inbox) | value from one record to another, delivered exactly once | specs and scenarios on the core ([`docs/transfers.md`](docs/transfers.md)) |
 | Values and codecs | values frozen by default, buffers, the codec combinators, an opt-in compact codec; codecs of Roblox types as a [recipe page](docs/guides/roblox-codecs.md) | [`docs/values.md`](docs/values.md) |
-| Testing entry | the memory world with failure injection and `checkDeclarations`, for a game's own Lune specs | the example game's spec runs on it |
-| User documentation | every option and reason, each module, recipes, troubleshooting | each code block is a fixture the specs run or `lune run analyze` checks ([`bench/examples/docs`](bench/examples/docs)) |
+| Testing entry | the memory world with failure injection, `checkDeclarations`, `checkGameCode`, the snapshot test and `checkMigrations`, for a game's own Lune specs | the specs of the example game and of every page's examples run on it |
+| User documentation | a step-by-step tutorial, every option and reason, each module, recipes, troubleshooting | each code block is a fixture the specs run or `lune run analyze` checks ([`bench/examples/docs`](bench/examples/docs)) |
 
-**Still hardening** (written, tested on the core, signatures may still move)
+**Still hardening** (written and specified, signatures may still move)
 
 | Part | State |
 |---|---|
 | Trades (transactions), dropped items | run on the core in their own scenarios ([`docs/transactions.md`](docs/transactions.md)); the game supplies the decision store |
+| Orders, holds and refunds | built on 2026-12-02 ([module page](docs/modules/orders.md)): an order placed from any server is applied once by the owner; a refund is an order, refused with `NotGranted` for a purchase never granted; specs only, no bench scenario yet |
+| Support tools of requirements section 7 | restore from a past version, export and erasure on request, the repair of a corrupt record ([recipes](docs/guides/recipes.md)); specs only |
+| Game passes | a permanent good only on a pass bought, never on a free trial; `observe` of a pass; specs only |
 | Audit events, switches, player text, the `rateLimit` plug-in | specs only; no game runs on them yet |
 | The `unlocked` mode | specs and bench scenarios; for data with no value |
-| Yield detection outside receipts | a yield in game code is refused, but the yielded thread is closed only for the grant of a purchase |
 | The renewal period | a constant (10 s), not an option yet |
-| Refunds, game passes, the support tools of requirements section 7 | not started |
 | A game with live players, a published package | not started |
 
 ## License
