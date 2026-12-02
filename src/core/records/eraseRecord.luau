@@ -7,6 +7,7 @@
 --      save. A record another server holds is taken first by a quiet load, which waits until its
 --      holder is gone and never takes it from a live one ("Held").
 --   3. The key is removed.
+--   4. The quarantine copy of the record, if any, is removed (I4, design 32.4).
 --
 -- `userId` is the player the key belongs to, carried in its key info until it is removed.
 local PlayerDataTypes = require("../../PlayerDataTypes")
@@ -15,9 +16,11 @@ local SessionTypes = require("../session/SessionTypes")
 local deletionBlocked = require("./deletionBlocked")
 local fenceRecord = require("./fenceRecord")
 local loadSession = require("../session/loadSession")
+local nameQuarantine = require("../naming/nameQuarantine")
 local nameRecord = require("../naming/nameRecord")
 local releaseHere = require("./releaseHere")
 local removeKey = require("./removeKey")
+local safeCall = require("../../libraries/safeCall")
 
 local function eraseRecord(
     context: SessionTypes.Context,
@@ -61,6 +64,12 @@ local function eraseRecord(
     elseif fenced == "Failed" then
         return "SaveFailed"
     elseif fenced == "Fenced" and not removeKey(context, name) then
+        return "SaveFailed"
+    end
+    -- The copy a corrupt load left in quarantine goes too (I4): it holds the same player's data.
+    -- A record whose copy would have a key over the limit never had one (`quarantineRecord`).
+    local unnamed, quarantine = safeCall(nameQuarantine, context.naming, id, context.services.server.isStudio)
+    if unnamed == nil and quarantine ~= nil and not removeKey(context, quarantine) then
         return "SaveFailed"
     end
     return nil

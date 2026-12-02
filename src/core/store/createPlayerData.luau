@@ -412,6 +412,8 @@ local function createPlayerData(
         deleteRecordAsync = records.deleteRecordAsync,
         resetAsync = admin.resetAsync,
         eraseAsync = admin.eraseAsync,
+        readQuarantineAsync = admin.readQuarantineAsync,
+        restoreAsync = admin.restoreAsync,
         listRecords = records.listRecords,
         listMembers = records.listMembers,
         idOf = records.idOf,

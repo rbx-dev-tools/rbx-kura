@@ -18,6 +18,7 @@ local createMoveSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signa
 local createReleasedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, string, PlayerDataTypes.EndReason> =
     createSignal
 local createClosingSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<()> = createSignal
+local createCorruptSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, string> = createSignal
 local createAppliedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<PlayerDataTypes.Applied> =
     createSignal
 local createHealthSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<PlayerDataTypes.Health> =
@@ -37,6 +38,7 @@ local function createSignals(raise: Raise, detectYields: boolean): PlayerDataTyp
         applied = createAppliedSignal(raise, yielded),
         closing = createClosingSignal(raise, yielded),
         healthChanged = createHealthSignal(raise, yielded),
+        corrupt = createCorruptSignal(raise, yielded),
     }
 end
 

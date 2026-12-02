@@ -7,6 +7,8 @@
 --   own     the store of one player's slots and member records (N7): the store above, then
 --           .t<tester> when set and .u<userId> last; the key s<slot> or w<world>
 --   manifest  <game>.manifest, key "manifest" (N5)
+--   quarantine  the store above; the key of the record it copies (I4), and for a slot or a
+--           member record u<userId>, then .t<tester> when set, then .s<slot> or .w<world>
 --
 -- It raises on a part that holds a separator, on a name over the 50 characters a data store
 -- accepts, and when `isStudio` is true for a production context: Studio never touches production,
@@ -100,6 +102,23 @@ local function buildName(
     elseif subject ~= nil and subject.kind == "world" then
         checkPart("world id", subject.id)
         key = NamingFormat.WORLD_PREFIX .. subject.id
+    elseif subject ~= nil and storeKind == NamingFormat.QUARANTINE_KIND then
+        -- The copy of a slot or a member record (I4): one quarantine store for every player, so
+        -- the user id moves from the store name into the key.
+        local userId, last = 0, ""
+        if subject.kind == "slot" then
+            checkPart("slot", subject.slot)
+            userId, last = subject.userId, NamingFormat.SLOT_PREFIX .. subject.slot
+        elseif subject.kind == "member" then
+            checkPart("world id", subject.world)
+            userId, last = subject.userId, NamingFormat.WORLD_PREFIX .. subject.world
+        end
+        key = userPart(context, userId)
+        if context.tester ~= nil then
+            checkPart("tester", context.tester)
+            key ..= separator .. NamingFormat.TESTER_PREFIX .. context.tester
+        end
+        key ..= separator .. last
     elseif subject ~= nil then
         error(`a {subject.kind} record lives in the store of its player's own records`, 0)
     end

@@ -1,0 +1,126 @@
+-- Puts a fixed record in place of a corrupt one (I4, design 32.4), for an admin who inspected the
+-- quarantine copy (`readQuarantine`) and repaired it. Yields. Nil once the fixed record is in the
+-- key, or the reason nothing was written:
+--
+--   1. `value` must load: a record of this library, not erased, that this build prepares as a
+--      load would (`prepareLoad`). Otherwise `Invalid`, with why: a restore never writes a value
+--      the next load would refuse.
+--   2. One conditional write puts it in the key, and only while the key still holds a value a
+--      load refuses as `Corrupt`: a record that loads, one refused for another reason (a newer
+--      build's), an erased one or an absent key are left as they are (`Invalid`). The owner is
+--      cleared and the epoch is the larger of both, never lower, so the next load takes the record
+--      at once and no older session can save over it (P1).
+--   3. The quarantine copy is removed, so a later corruption is copied again. A removal that fails
+--      is warned about: the record is restored all the same.
+local NamingTypes = require("../naming/NamingTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
+local RecordTypes = require("../record/RecordTypes")
+local SessionFormat = require("../session/SessionFormat")
+local SessionTypes = require("../session/SessionTypes")
+local callWithin = require("../../libraries/callWithin")
+local carryKeyInfo = require("../record/carryKeyInfo")
+local kindOf = require("../naming/kindOf")
+local nameQuarantine = require("../naming/nameQuarantine")
+local nameRecord = require("../naming/nameRecord")
+local ownerOf = require("../naming/ownerOf")
+local prepareLoad = require("../slices/prepareLoad")
+local readRecord = require("../record/readRecord")
+local removeKey = require("./removeKey")
+local safeCall = require("../../libraries/safeCall")
+local subjectOf = require("../naming/subjectOf")
+local writeRecord = require("../record/writeRecord")
+
+type Seen = "Restored" | "Absent" | "NotCorrupt"
+
+local function restoreRecord(
+    context: SessionTypes.Context,
+    id: PlayerDataTypes.Id,
+    value: unknown
+): (PlayerDataTypes.Reason?, string?)
+    local services = context.services
+    local isStudio = services.server.isStudio
+    local kind: NamingTypes.RecordKind? = kindOf(id)
+    local fixed, problem = readRecord(value)
+    if fixed == nil then
+        return "Invalid", `the value is not a record this build reads ({problem or "Corrupt"})`
+    elseif fixed.meta.erased ~= nil then
+        return "Invalid", "the value carries the erasure mark"
+    end
+    local prepared = prepareLoad(context.slices, fixed, isStudio, kind)
+    if not prepared.ok then
+        return "Invalid", `the value does not load ({prepared.reason or "Corrupt"}): {prepared.detail or ""}`
+    end
+    local good: RecordTypes.Record = fixed
+
+    local name = nameRecord(context.naming, id, isStudio)
+    local userId = ownerOf(subjectOf(id))
+    local store = services.dataStores.get(name.store)
+    local seen: { outcome: Seen? } = { outcome = nil }
+    context.budget.spend()
+    local answer = callWithin(
+        services.tasks.spawn,
+        services.tasks.delay,
+        services.tasks.resume,
+        SessionFormat.CALL_TIMEOUT_SECONDS,
+        function(): boolean
+            store:UpdateAsync(name.key, function(stored, info)
+                if stored == nil then
+                    seen.outcome = "Absent"
+                    return nil, nil, nil
+                end
+                local current, currentProblem = readRecord(stored)
+                local corrupt: boolean
+                if current == nil then
+                    corrupt = currentProblem ~= "NewerData"
+                elseif current.meta.erased ~= nil then
+                    corrupt = false
+                else
+                    local now = prepareLoad(context.slices, current, isStudio, kind)
+                    corrupt = not now.ok and (now.reason == nil or now.reason == "Corrupt")
+                end
+                if not corrupt then
+                    seen.outcome = "NotCorrupt"
+                    return nil, nil, nil
+                end
+                local epoch = good.meta.owner.epoch
+                if current ~= nil and current.meta.owner.epoch > epoch then
+                    epoch = current.meta.owner.epoch
+                end
+                local restored: RecordTypes.Record = {
+                    format = good.format,
+                    data = good.data,
+                    meta = {
+                        owner = { sessionId = nil, epoch = epoch, renewCount = 0 },
+                        lastSession = good.meta.lastSession,
+                        release = nil,
+                        versions = good.meta.versions,
+                        codecs = good.meta.codecs,
+                        written = good.meta.written,
+                        erased = nil,
+                    },
+                    zones = good.zones,
+                }
+                seen.outcome = "Restored"
+                local userIds, metadata = carryKeyInfo(info, userId)
+                return writeRecord(restored), userIds, metadata
+            end)
+            return true
+        end
+    )
+    local outcome: Seen? = seen.outcome
+    if answer.status ~= "returned" or outcome == nil then
+        return "SaveFailed", "the write gave no answer: read the quarantine and the key before trying again"
+    elseif outcome == "Absent" then
+        return "Invalid", "the key holds nothing: there is no corrupt record to restore"
+    elseif outcome == "NotCorrupt" then
+        return "Invalid", "the key holds a value no load refuses as Corrupt: nothing was written"
+    end
+    services.report.count("records.restored", 1)
+    local unnamed, quarantine = safeCall(nameQuarantine, context.naming, id, isStudio)
+    if unnamed == nil and quarantine ~= nil and not removeKey(context, quarantine) then
+        services.report.warn(`the quarantine copy of {name.key} was not removed after its restore`)
+    end
+    return nil, nil
+end
+
+return restoreRecord

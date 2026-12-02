@@ -235,6 +235,22 @@ export type Applied = {
 
 export type Config = ConfigTypes.Config
 
+-- The copy of a record a load refused as `Corrupt` (I4, design 32.4), as `readQuarantineAsync`
+-- reads it from its quarantine key. `raw` is the stored value as the data store gave it, before
+-- any decoding; `version` and `updatedTime` are those of the key when it was copied.
+export type QuarantineCopy = {
+    -- Where the record lives (N1).
+    store: string,
+    key: string,
+    raw: unknown,
+    detail: string,
+    version: string?,
+    updatedTime: number?,
+    -- When it was copied (seconds, `os.time`), and by which server.
+    at: number,
+    server: string,
+}
+
 export type PlayerDataSignals = {
     -- With whether this is the first player session of the record (`isNew`) and its count of
     -- sessions, this one included (A31).
@@ -256,6 +272,9 @@ export type PlayerDataSignals = {
     applied: Signal<Applied>,
     -- The answer of `health()` changed (A32), with the new one.
     healthChanged: Signal<Health>,
+    -- A load refused as `Corrupt` (I4), with what is wrong: once per refused load, after the raw
+    -- value went to quarantine (`readQuarantineAsync`). For the game's monitoring.
+    corrupt: Signal<Id, string>,
 }
 
 -- A record read with no session (requirement A17, design 29.1): a copy, frozen, that grants
@@ -402,6 +421,12 @@ export type PlayerData = {
     -- slots and member records are erased before the profile.
     resetAsync: (id: Id) -> Result<SaveOutcome>,
     eraseAsync: (id: Id) -> Result<nil>,
+    -- The quarantine of a record a load refused as `Corrupt` (I4). `readQuarantineAsync` reads its
+    -- copy, nil when there is none. `restoreAsync` writes a fixed record in place of the corrupt
+    -- one, in one conditional write, only while the key still holds a value refused as `Corrupt`
+    -- and only when `record` loads; it then removes the copy. `eraseAsync` removes the copy too.
+    readQuarantineAsync: (id: Id) -> Result<QuarantineCopy?>,
+    restoreAsync: (id: Id, record: unknown) -> Result<nil>,
     -- No request: from the profile and the world record this server holds; empty otherwise.
     listRecords: (userId: number) -> { ListedRecord },
     listMembers: (worldId: string) -> { Member },

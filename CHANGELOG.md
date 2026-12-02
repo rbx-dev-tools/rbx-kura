@@ -162,6 +162,10 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **The shutdown, told to the game** (E4): `playerData.closing()` and `signals.closing`, fired once
   when the shutdown begins, before the plug-ins and the releases, so a game stops starting a shop
   or a trade that would be refused with `"Closing"`.
+- **Corrupt records** (I4): a load refused as `Corrupt` copies the raw value once to a quarantine
+  key (store `quarantine`) and fires `signals.corrupt(id, detail)`; the record's key is never
+  written. `readQuarantineAsync(id)` reads the copy, `restoreAsync(id, record)` puts a fixed record
+  back, and `eraseAsync` now removes the copy too. Type `QuarantineCopy`.
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.

@@ -5141,3 +5141,59 @@ or watches a record grow toward the limit of a key. Decided here, each the small
   E7), nil before the first save of the session: nothing is measured at the load.
 - Nil for a record not held here: a view (A17) tells nothing of saves, and another server's
   saves are its own.
+
+### 32.4 Corrupt records: signal and quarantine (I4)
+
+What existed: a load refused a record that does not load as a record of this library, or a slice
+that does not decode or validate, with `Corrupt`, took no lock and wrote nothing (section 10, S3).
+The key stayed as it was, which kept the bytes, but nothing told the game, the `quarantine` kind
+of `NamingFormat` was declared and used nowhere, and an admin had no way back but a hand-written
+`UpdateAsync`.
+
+**The copy.** `acquireRecord` decides every refusal on a fresh read (a refusal inside write 1
+cancels and reads again), so the raw value is the one that fresh read returned. Before the load
+answers, `quarantineRecord` writes it to the quarantine key of the record with the key's
+`Version` and `UpdatedTime`, the detail of the refusal, the time and the job id. One
+`UpdateAsync` that writes only on an absent key: the first copy of a record stays, and a load
+tried again, on this server or another, writes nothing more (`records.quarantined` counts one).
+The record's own key is never written by a refused load, so the newest corrupt value is always
+the one it holds; the copy keeps the first. The copy carries the player's user id in its key
+info, so Roblox's erasure tools find it. Best effort: a copy that fails or gives no answer is
+warned about and counted (`records.quarantineFailed`), the load answers `Corrupt` all the same,
+and the next load copies. A key that held nothing (a fresh record its validator refuses: a
+broken build) has nothing to copy. A view (A17) still neither copies nor fires: it never stood
+for a load.
+
+**The name.** `nameQuarantine` names it through `buildName` with the kind `quarantine`: store
+`<game>.quarantine.<env>.v<dataVersion>`, with the place and the test run when set, and the key
+of the record for a profile (`u<userId>`, with `.t<tester>`) and a world (`w<id>`); a slot or a
+member record, whose user id is in its store name, gets `u<userId>[.t<tester>].s<slot>` or
+`.w<world>`. One copy per record, not one per `UpdatedTime` as section 10 first said: a key per
+version would need a list to be found again, and the record's key already holds the newest
+value. An isolated tester (N4) gets the copies of their override. A copy whose key would pass
+50 characters (a long slot name under a tester) is not written, and warned about.
+
+**The signal.** `signals.corrupt` fires `(id, detail)` once per refused load, after the copy, for
+the game's monitoring: an alert on a rate, not a kick (the load already answered `Corrupt`, and
+`bindPlayers` sends the player away as for any refusal). Counted as `records.corrupt`.
+
+**The repair.** Three calls of the instance, in the recipe "Repair a corrupt record":
+`readQuarantineAsync(id)` reads the copy fresh (nil when there is none, `ReadFailed` when the read
+fails). `restoreAsync(id, record)` puts a fixed record back: the value must load as this build
+would load it (`readRecord`, not erased, `prepareLoad`), else `Invalid` with why; then one
+conditional write puts it in the key only while the key still holds a value a load refuses as
+`Corrupt`, so it never writes over a record that loads, an erased one, a newer build's one or an
+absent key (`Invalid`). The owner is cleared and the epoch is the larger of the two, so the next
+load takes the record at once and no older session can save over it (P1). The copy is then
+removed, so a later corruption is copied again. `eraseAsync` erases the record as before and
+removes its copy, which holds the same player's data (X5).
+
+**Choices left open by the row.** No reason was added: a restore refused for the state of the key
+is `Invalid` with a detail, and a write with no answer is `SaveFailed`, after which a second try
+answers `Invalid` if the first one landed. `restoreAsync` writes the record the admin gives as it
+is, apart from the owner and the release request: repairing it is the admin's work, the library
+only refuses what would not load. The erasure templates of N6 do not name the quarantine store:
+`eraseAsync` and the user id in the key info cover it. A record whose slice is corrupt while its owner
+field still names a session (a server that crashed holding it) is not erased: the quiet load
+that waits for that holder answers `Corrupt`; the admin restores it first, or removes the key by
+hand.
