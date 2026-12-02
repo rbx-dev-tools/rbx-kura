@@ -41,7 +41,16 @@ local sealDeclarations = require("./sealDeclarations")
 local validateSerialized = require("./validateSerialized")
 
 local function refuse(reason: SliceTypes.LoadRefusal, detail: string): SliceTypes.Prepared
-    return { ok = false, reason = reason, detail = detail, data = {}, versions = {}, codecs = {}, migrated = {} }
+    return {
+        ok = false,
+        reason = reason,
+        detail = detail,
+        data = {},
+        versions = {},
+        codecs = {},
+        held = {},
+        migrated = {},
+    }
 end
 
 -- Where a live slice the record does not hold starts: before its first move, unless that move
@@ -103,6 +112,7 @@ local function prepareLoad(
     local versions: { [string]: number } = {}
     local codecs: { [string]: number } = {}
     local holdsAny = false
+    local held: { [string]: SliceTypes.Pair } = {}
     for _, key in keys do
         local lists = listsOf(registry, key)
         if lists == nil then
@@ -141,6 +151,9 @@ local function prepareLoad(
         walk.positions[key] = version
         walk.held[key] = true
         holdsAny = true
+        if not retired then
+            held[key] = { codec = codecVersion, version = version }
+        end
     end
     -- Where each slice the record does not hold starts.
     for _, key in keys do
@@ -197,6 +210,7 @@ local function prepareLoad(
         data = data,
         versions = versions,
         codecs = codecs,
+        held = held,
         migrated = migrated,
         removed = if #retiredKeys > 0 then table.clone(retiredKeys) else nil,
     }

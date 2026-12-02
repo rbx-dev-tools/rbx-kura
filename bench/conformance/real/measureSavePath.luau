@@ -54,7 +54,9 @@ local function measureSavePath(
             lastSession = { session = "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20#12", revision = 41 },
         },
     }
-    local known: { [string]: SliceTypes.StoredForm } = { inventory = { live = inventory, stored = inventory } }
+    local known: { [string]: SliceTypes.StoredForm } = {
+        inventory = { live = inventory, stored = inventory, pair = { codec = 0, version = 0 } },
+    }
     recordBytes(record, known, encode)
 
     local function timed(step: () -> ()): number
@@ -76,7 +78,9 @@ local function measureSavePath(
         validateSerialized(inventory)
     end)
     measured.sizeChanged = timed(function()
-        recordBytes(record, { inventory = { live = inventory, stored = inventory } }, encode)
+        recordBytes(record, {
+            inventory = { live = inventory, stored = inventory, pair = { codec = 0, version = 0 } },
+        }, encode)
     end)
     measured.sizeRenewal = timed(function()
         recordBytes(record, known, encode)

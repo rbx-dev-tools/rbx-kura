@@ -11,8 +11,9 @@ local NamingTypes = require("./core/naming/NamingTypes")
 -- optional and unique in its slice; it names the step in errors (S5), and a move of another slice
 -- reads this slice right after it. `validate` checks the output of the step before the next step
 -- runs (S5): a step with none is checked by the next one that has one, and the last by the slice's
--- own `validate`. `down` is the way back of the two-step deployment (S3), which the core does not
--- run yet (`rollout = "atOnce"`); a move cannot declare one.
+-- own `validate`. `down` is the way back of the two-step deployment (S3, `rollout = "twoStep"`):
+-- the value at this version to the value at the version before, pure, never yields, given a copy.
+-- A move cannot declare one, nor can the step after a label a move reads.
 --
 -- A move (S6) takes data from other slices into this one. `reads` names, for each source slice, a
 -- label of that slice (`"retired"` for a slice declared with `retiredSlice`), and `move` is given
@@ -57,8 +58,10 @@ export type RetiredSliceDefinition = {
 }
 
 -- The newest pair of versions of each slice of a build, by key (design 30.5): the length of its
--- codec list and of its migration list. A retired slice has none: it is never written.
-export type Schema = { [string]: { codec: number, version: number } }
+-- codec list and of its migration list, and the switch the tool that rolls the build out turns on
+-- once every server runs it, `schema.<slice>.codec<c>.v<m>`. A retired slice has none: it is never
+-- written.
+export type Schema = { [string]: { codec: number, version: number, switch: string } }
 
 export type SliceDefinition<T> = {
     key: string,

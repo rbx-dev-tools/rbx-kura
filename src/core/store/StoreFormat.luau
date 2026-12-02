@@ -10,6 +10,7 @@ local PLUGIN_HOOKS: { [string]: boolean } = {
     changeBlocked = true,
     allow = true,
     beforeClose = true,
+    switchOn = true,
 }
 table.freeze(PLUGIN_HOOKS)
 

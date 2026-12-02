@@ -152,6 +152,7 @@ local function acquireRecord(
             session.data = prepared.data
             session.versions = prepared.versions
             session.codecs = prepared.codecs
+            session.held = prepared.held
             -- A slice the steps reshaped is a change: the unlocked mode writes it with its first save.
             for _, key in prepared.migrated do
                 session.changed[key] = 0

@@ -44,7 +44,8 @@ return function(spec: SpecTypes.Spec)
             return encodeRobloxJson(value)
         end
         local stored = { balance = 12 }
-        local forms: { [string]: SliceTypes.StoredForm } = { coins = { live = stored, stored = stored } }
+        local forms: { [string]: SliceTypes.StoredForm } =
+            { coins = { live = stored, stored = stored, pair = { codec = 0, version = 0 } } }
         local record: { [string]: unknown } = { format = 2, data = { coins = stored }, meta = meta }
         local first = recordBytes(record, forms, counting)
         expect.equal(first, #encodeRobloxJson(record))

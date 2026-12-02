@@ -45,7 +45,7 @@ local function checked(name: string, option: ControlTypes.Option, value: unknown
             return value
         end
     elseif kind == "rollout" then
-        if value == "atOnce" then
+        if value == "atOnce" or value == "twoStep" then
             return value
         end
     else
@@ -104,7 +104,7 @@ local function resolveOptions(
         then "roblox"
         elseif values.storage == "memory" then "memory"
         else "auto"
-    local rollout: ControlTypes.Rollout = "atOnce"
+    local rollout: ControlTypes.Rollout = if values.rollout == "twoStep" then "twoStep" else "atOnce"
     return {
         mode = mode,
         freshReadBeforeWrite = flag("freshReadBeforeWrite"),

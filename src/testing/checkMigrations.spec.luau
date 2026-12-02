@@ -246,4 +246,42 @@ return function(spec: SpecTypes.Spec)
         local build: { [unknown]: unknown } = asTable(json.decode(memory.contents["snapshots/build/v0.json"])) or {}
         expect.equal(build.others, {})
     end)
+
+    spec.test("each sample is written back in the previous pair and comes back the same (S3)", function(expect)
+        local memory = createMemoryFiles()
+        local function withDown(down: (new: unknown) -> unknown): Declare
+            return function(playerData)
+                playerData.slice({
+                    key = "coins",
+                    default = { coins = 0 },
+                    migrations = { { up = toTable, down = down } },
+                })
+            end
+        end
+        both(memory, coinsGame(), { coins = { 120 } })
+        both(
+            memory,
+            withDown(function(new: unknown): unknown
+                return coinsOf(new)
+            end),
+            { coins = { { coins = 120 } } }
+        )
+        local message = expect.fails(function()
+            both(
+                memory,
+                withDown(function(): unknown
+                    return 0
+                end)
+            )
+        end)
+        expect.truthy(
+            string.find(
+                message,
+                "snapshots/coins/v0.json, sample 2: slice coins does not come back from codec 0 version 0",
+                1,
+                true
+            ),
+            message
+        )
+    end)
 end

@@ -74,6 +74,12 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
                 )
             end
         end
+        if plugin.switchOn ~= nil then
+            if context.slices.switchOn ~= nil then
+                error(`the plug-in "{plugin.name}" answers the switches, and another plug-in already does`, 0)
+            end
+            context.slices.switchOn = plugin.switchOn
+        end
         table.insert(context.plugins, plugin)
     end
 
