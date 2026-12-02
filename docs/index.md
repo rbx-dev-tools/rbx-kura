@@ -14,7 +14,7 @@ hide:
 
 <p class="pd-hero__tagline">A data library for Roblox games. Coins, items and purchases are saved, never lost and never duplicated, even when servers fail.</p>
 
-[Get started](getting-started.md){ .md-button .md-button--primary } [Recipes](guides/recipes.md){ .md-button } [GitHub](https://github.com/rbx-dev-tools/rbx-kura){ .md-button }
+[Get started](getting-started.md){ .md-button .md-button--primary } [Cheat sheet](cheat-sheet.md){ .md-button } [GitHub](https://github.com/rbx-dev-tools/rbx-kura){ .md-button }
 
 </div>
 <div class="pd-hero__image" markdown>
@@ -70,10 +70,16 @@ local earn = coins.operation({
 })
 
 store.loadAsync(player.UserId) -- in a game, `bindPlayersAsync` loads each player who joins
-store.apply(player.UserId, earn, 10)
+local result = store.apply(player.UserId, earn, 10) -- { ok = true, data = { balance = 10 } }
 ```
 
-The [getting started](getting-started.md) page builds a whole game from here, one step at a time.
+After the next save, a few seconds later, the player's data store key holds:
+
+```json
+{ "data": { "coins": { "balance": 10 } } }
+```
+
+The [getting started](getting-started.md) page builds a whole game from here, one step at a time, after [Installation](installation.md). The [cheat sheet](cheat-sheet.md) lists the calls a game uses most.
 
 **Status:** version {{ kura.version }}, before 1.0. The API is the one these pages show; no game with live players runs on it yet, so start with a game in development.
 

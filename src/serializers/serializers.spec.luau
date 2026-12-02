@@ -1,10 +1,10 @@
 -- The serializers table as a game uses it: a record holding every Roblox datatype through the serializers of
--- the recipe page (docs/guides/roblox-serializers.md), arrays and maps of them, and a nested record,
+-- bench/libraries/robloxSerializers, arrays and maps of them, and a nested record,
 -- goes to a storable form and back equal.
 local SerializerTypes = require("./SerializerTypes")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local isStorable = require("../libraries/isStorable")
-local robloxSerializers = require("../../bench/examples/docs/serializers/robloxSerializers")
+local robloxSerializers = require("../../bench/libraries/robloxSerializers")
 local serializers = require("./serializers")
 
 -- The typings Lune ships for `@lune/roblox` declare none of its datatypes, so the module is read

@@ -4,7 +4,14 @@
 -- block that nothing analyses.
 local PAGES: { string } = {
     "docs/index.md",
+    "docs/installation.md",
     "docs/getting-started.md",
+    "docs/cheat-sheet.md",
+    "docs/concepts/sessions.md",
+    "docs/concepts/operations.md",
+    "docs/concepts/moving-value.md",
+    "docs/concepts/modules.md",
+    "docs/concepts/order-of-execution.md",
     "docs/guides/example-game.md",
     "docs/reference/options.md",
     "docs/reference/reasons.md",

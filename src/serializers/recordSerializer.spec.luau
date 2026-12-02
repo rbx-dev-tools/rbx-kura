@@ -5,7 +5,7 @@ local SpecTypes = require("../../bench/spec/SpecTypes")
 local asTable = require("../libraries/asTable")
 local isStorable = require("../libraries/isStorable")
 local recordSerializer = require("./recordSerializer")
-local robloxSerializers = require("../../bench/examples/docs/serializers/robloxSerializers")
+local robloxSerializers = require("../../bench/libraries/robloxSerializers")
 
 -- The typings Lune ships for `@lune/roblox` declare none of its datatypes, so the module is read
 -- as `any`; the serializer under test then infers its value type as `any` too.

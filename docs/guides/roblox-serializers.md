@@ -1,369 +1,202 @@
-# Serializers for Roblox types
+# Saving Roblox types (serializers)
 
-A DataStore keeps JSON: numbers, strings, booleans and tables of them. A `Vector3`, a `CFrame` or an
-`Enum` item cannot be written as it is, so a slice that holds one declares a **serializer**, two pure
-functions that turn the value into a form a DataStore keeps and back
-([order of execution](../concepts/order-of-execution.md#what-is-saved-serialization)).
+A data store keeps JSON: numbers, strings, booleans and tables of them. A `Vector3`, a `CFrame`, a `Color3`, an `EnumItem` or an Instance cannot be written as they are. This page shows what happens if you try, the two ways to save such a value, and how to change the stored form later. The [slices and operations](../concepts/operations.md) page comes first.
 
-The library ships the mechanism, not the formats: the `serializer` field of a slice, the combinators
-`serializers.record`, `serializers.array` and `serializers.map`, `serializers.bytes` for binary data and the opt-in
-`serializers.compact`. It ships **no serializer of a Roblox type**. A stored format the library shipped would
-bind every game that used it for as long as its records live, and a fix or an improvement of it
-would change the bytes of every one of those games at once. Instead, this page holds code you copy
-into your game: from then on the format is yours, and only you change it, by appending an entry.
+## What you see if you try
 
-## The module to copy
-
-Save it as a ModuleScript of your game, `robloxSerializers`. Each builder takes the constructor of its
-type (`robloxSerializers.vector3(Vector3.new)`), so the same file runs in your Lune specs, where the
-types come from `@lune/roblox`.
-
-<!-- example: serializers/robloxSerializers -->
+<!-- example: serializers/refusedSpawn -->
 ```luau
--- robloxSerializers.luau: serializers for ten Roblox datatypes, copied from the Kura docs. Once
--- an entry of a slice's serializer list uses one of them, its stored form must never change: edit a
--- copy under a new name instead, and append a new entry.
-local Kura = require(path.to.Kura)
-
-type Serializer<V> = Kura.Serializer<V>
-
-local function isFinite(value: unknown): boolean
-    return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
-end
-
--- One property of a datatype, nil when it has none. The module is analysed with no Roblox type,
--- so a Vector3 is an opaque `V` that Luau will not index: hence the one cast, which every caller
--- checks the result of.
-local function readField(value: unknown, name: string): unknown
-    local ok, field = pcall(function(): unknown
-        return (value :: any)[name] -- a datatype Luau cannot name here; the result is checked
-    end)
-    return if ok then field else nil
-end
-
--- `typeof` takes the name as a parameter: a literal `typeof(value) == "CFrame"` would make the
--- analyser look for a type CFrame where there is none.
-local function checkDatatype(value: unknown, datatype: string)
-    if typeof(value) ~= datatype then
-        error(`expected a {datatype}, got a {typeof(value)}`, 0)
-    end
-end
-
--- The numeric properties of a datatype, in order, for an encoder.
-local function readNumbers(value: unknown, datatype: string, names: { string }): { number }
-    checkDatatype(value, datatype)
-    local numbers: { number } = {}
-    for _, name in names do
-        local field = readField(value, name)
-        if type(field) ~= "number" or not isFinite(field) then
-            error(`a {datatype} whose {name} is not a finite number`, 0)
-        end
-        table.insert(numbers, field)
-    end
-    return numbers
-end
-
--- A stored array of finite numbers of one of the given lengths, for a decoder.
-local function storedNumbers(stored: unknown, lengths: { number }, what: string): { number }
-    if type(stored) ~= "table" then
-        error(`{what}: expected an array of numbers, got a {type(stored)}`, 0)
-    end
-    local items = stored :: { [unknown]: unknown } -- a table, checked above
-    local count = 0
-    for key in items do
-        if type(key) ~= "number" or key % 1 ~= 0 or key < 1 or key > #items then
-            error(`{what}: expected an array, got the key {tostring(key)}`, 0)
-        end
-        count += 1
-    end
-    if count ~= #items or table.find(lengths, count) == nil then
-        error(`{what}: expected {table.concat(lengths, " or ")} numbers, got {count}`, 0)
-    end
-    local numbers: { number } = {}
-    for position = 1, count do
-        local item = items[position]
-        if type(item) ~= "number" or not isFinite(item) then
-            error(`{what}: item {position} is not a finite number`, 0)
-        end
-        numbers[position] = item
-    end
-    return numbers
-end
-
-local function whole(value: number, what: string)
-    if value % 1 ~= 0 then
-        error(`{what} is not a whole number`, 0)
-    end
-end
-
-local robloxSerializers = {}
-
--- Vector2 as { x, y }.
-function robloxSerializers.vector2<V>(new: (x: number, y: number) -> V): Serializer<V>
-    return {
-        serialize = function(value: V): unknown
-            return readNumbers(value, "Vector2", { "X", "Y" })
-        end,
-        deserialize = function(stored: unknown): V
-            local n = storedNumbers(stored, { 2 }, "a stored Vector2")
-            return new(n[1], n[2])
-        end,
-    }
-end
-
--- Vector3 as { x, y, z }.
-function robloxSerializers.vector3<V>(new: (x: number, y: number, z: number) -> V): Serializer<V>
-    return {
-        serialize = function(value: V): unknown
-            return readNumbers(value, "Vector3", { "X", "Y", "Z" })
-        end,
-        deserialize = function(stored: unknown): V
-            local n = storedNumbers(stored, { 3 }, "a stored Vector3")
-            return new(n[1], n[2], n[3])
-        end,
-    }
-end
-
--- CFrame as { x, y, z } when it does not rotate, else its twelve components (GetComponents),
--- which give it back exactly.
-local IDENTITY = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
-type CFrameNew<V> = (
-    x: number,
-    y: number,
-    z: number,
-    r00: number,
-    r01: number,
-    r02: number,
-    r10: number,
-    r11: number,
-    r12: number,
-    r20: number,
-    r21: number,
-    r22: number
-) -> V
-function robloxSerializers.cframe<V>(new: CFrameNew<V>): Serializer<V>
-    return {
-        serialize = function(value: V): unknown
-            checkDatatype(value, "CFrame")
-            local c = { (value :: any):GetComponents() } -- the cast of readField, for a method
-            for position, component in c do
-                if not isFinite(component) then
-                    error(`a CFrame whose component {position} is not a finite number`, 0)
-                end
-            end
-            for position, expected in IDENTITY do
-                if c[3 + position] ~= expected then
-                    return c
-                end
-            end
-            return { c[1], c[2], c[3] }
-        end,
-        deserialize = function(stored: unknown): V
-            local n = storedNumbers(stored, { 3, 12 }, "a stored CFrame")
-            local r = if #n == 3 then IDENTITY else { table.unpack(n, 4, 12) }
-            return new(n[1], n[2], n[3], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
-        end,
-    }
-end
-
--- Color3 as { r, g, b }, the channels as Roblox holds them.
-function robloxSerializers.color3<V>(new: (r: number, g: number, b: number) -> V): Serializer<V>
-    return {
-        serialize = function(value: V): unknown
-            return readNumbers(value, "Color3", { "R", "G", "B" })
-        end,
-        deserialize = function(stored: unknown): V
-            local n = storedNumbers(stored, { 3 }, "a stored Color3")
-            return new(n[1], n[2], n[3])
-        end,
-    }
-end
-
--- UDim as { scale, offset }, the offset whole.
-function robloxSerializers.udim<V>(new: (scale: number, offset: number) -> V): Serializer<V>
-    return {
-        serialize = function(value: V): unknown
-            return readNumbers(value, "UDim", { "Scale", "Offset" })
-        end,
-        deserialize = function(stored: unknown): V
-            local n = storedNumbers(stored, { 2 }, "a stored UDim")
-            whole(n[2], "a stored UDim offset")
-            return new(n[1], n[2])
-        end,
-    }
-end
-
--- UDim2 as { xScale, xOffset, yScale, yOffset }, the offsets whole.
-function robloxSerializers.udim2<V>(
-    new: (xScale: number, xOffset: number, yScale: number, yOffset: number) -> V
-): Serializer<V>
-    return {
-        serialize = function(value: V): unknown
-            checkDatatype(value, "UDim2")
-            local x = readNumbers(readField(value, "X"), "UDim", { "Scale", "Offset" })
-            local y = readNumbers(readField(value, "Y"), "UDim", { "Scale", "Offset" })
-            return { x[1], x[2], y[1], y[2] }
-        end,
-        deserialize = function(stored: unknown): V
-            local n = storedNumbers(stored, { 4 }, "a stored UDim2")
-            whole(n[2], "a stored UDim2 offset")
-            whole(n[4], "a stored UDim2 offset")
-            return new(n[1], n[2], n[3], n[4])
-        end,
-    }
-end
-
--- An item of one enum, by name: `robloxSerializers.enum(Enum.Material:GetEnumItems(), fallback)`. A
--- name the enum lost since the save decodes as `fallback` when given, and is refused otherwise.
-function robloxSerializers.enum<V>(items: { V }, fallback: V?): Serializer<V>
-    local byName: { [string]: V } = {}
-    for _, item in items do
-        local name = readField(item, "Name")
-        if type(name) ~= "string" then
-            error("an enum serializer takes the items of one enum, as GetEnumItems() returns them", 0)
-        end
-        byName[name] = item
-    end
-    return {
-        serialize = function(value: V): unknown
-            local name = readField(value, "Name")
-            if type(name) ~= "string" or byName[name] ~= value then
-                error(`expected an item of the enum, got {tostring(value)}`, 0)
-            end
-            return name
-        end,
-        deserialize = function(stored: unknown): V
-            local item = if type(stored) == "string" then byName[stored] or fallback else nil
-            if item == nil then
-                error(`a stored enum item: {tostring(stored)} is not the name of an item of the enum`, 0)
-            end
-            return item
-        end,
-    }
-end
-
--- DateTime as its Unix time in milliseconds: `robloxSerializers.dateTime(DateTime.fromUnixTimestampMillis)`.
-function robloxSerializers.dateTime<V>(fromUnixTimestampMillis: (millis: number) -> V): Serializer<V>
-    return {
-        serialize = function(value: V): unknown
-            local millis = readField(value, "UnixTimestampMillis")
-            if type(millis) ~= "number" or not isFinite(millis) or millis % 1 ~= 0 then
-                error(`expected a DateTime, got a {typeof(value)}`, 0)
-            end
-            return millis
-        end,
-        deserialize = function(stored: unknown): V
-            if type(stored) ~= "number" or not isFinite(stored) or stored % 1 ~= 0 then
-                error(`a stored DateTime: expected whole milliseconds, got {tostring(stored)}`, 0)
-            end
-            return fromUnixTimestampMillis(stored)
-        end,
-    }
-end
-
--- NumberRange as { min, max }; a stored minimum above the maximum is refused.
-function robloxSerializers.numberRange<V>(new: (min: number, max: number) -> V): Serializer<V>
-    return {
-        serialize = function(value: V): unknown
-            return readNumbers(value, "NumberRange", { "Min", "Max" })
-        end,
-        deserialize = function(stored: unknown): V
-            local n = storedNumbers(stored, { 2 }, "a stored NumberRange")
-            if n[1] > n[2] then
-                error("a stored NumberRange: the minimum is above the maximum", 0)
-            end
-            return new(n[1], n[2])
-        end,
-    }
-end
-
--- BrickColor as its number; a number that names no BrickColor is refused (Roblox would quietly
--- give another color).
-function robloxSerializers.brickColor<V>(new: (number: number) -> V): Serializer<V>
-    return {
-        serialize = function(value: V): unknown
-            return readNumbers(value, "BrickColor", { "Number" })[1]
-        end,
-        deserialize = function(stored: unknown): V
-            if type(stored) ~= "number" or stored % 1 ~= 0 then
-                error(`a stored BrickColor: expected a whole number, got {tostring(stored)}`, 0)
-            end
-            local color = new(stored)
-            if readField(color, "Number") ~= stored then
-                error(`a stored BrickColor: {stored} is not the number of a BrickColor`, 0)
-            end
-            return color
-        end,
-    }
-end
-
-return table.freeze(robloxSerializers)
+-- A Vector3 straight in the default: refused when the slice is declared.
+local spawn = store.slice({ key = "spawn", default = { position = Vector3.new(0, 5, 0) } })
 ```
 
-| Type | Builder | Stored as |
-|---|---|---|
-| Vector2 | `robloxSerializers.vector2(Vector2.new)` | `{ x, y }` |
-| Vector3 | `robloxSerializers.vector3(Vector3.new)` | `{ x, y, z }` |
-| CFrame | `robloxSerializers.cframe(CFrame.new)` | `{ x, y, z }` with no rotation, else its 12 components |
-| Color3 | `robloxSerializers.color3(Color3.new)` | `{ r, g, b }` |
-| UDim | `robloxSerializers.udim(UDim.new)` | `{ scale, offset }` |
-| UDim2 | `robloxSerializers.udim2(UDim2.new)` | `{ xScale, xOffset, yScale, yOffset }` |
-| EnumItem | `robloxSerializers.enum(Enum.Material:GetEnumItems(), fallback?)` | its name |
-| DateTime | `robloxSerializers.dateTime(DateTime.fromUnixTimestampMillis)` | Unix time in milliseconds |
-| NumberRange | `robloxSerializers.numberRange(NumberRange.new)` | `{ min, max }` |
-| BrickColor | `robloxSerializers.brickColor(BrickColor.new)` | its number |
+```text
+a default of slice "spawn" is refused (Invalid): slice "spawn": a Vector3 at position cannot be stored.
+Keep numbers ({ x = 1, y = 2, z = 3 }), or give the slice serializer = { serialize = function(value) ... end,
+deserialize = function(stored) ... end }
+```
 
-Every decoder raises on a malformed stored value, and the library turns that into a load refused
-as `Corrupt`: a player's data is never replaced by the default. An enum item is stored by name, so
-a change of its number in a later engine version does not move it. An item Roblox removes or
-renames no longer decodes: give `enum` a `fallback` (one of the items) for an enum whose items come
-and go, such as materials or fonts, and the name decodes as the fallback; leave it out where a
-wrong item would be worse than a refused load.
+The same message comes back as the `detail` of an `update` or an operation that puts a Roblox value in a slice (`reason = "Invalid"`), at the change, not at the save. For an Instance it says to save its name or an id instead: an Instance is never saved, only what lets you build it again. There are two ways out.
 
-## A slice that uses them
+## Option 1: keep plain numbers
 
-A serializer is a list: the position of an entry is its version, a load decodes each slice with the
-entry that wrote it, and a save writes with the last one. **An entry that wrote data is never
-edited.** Build each entry from a shape written next to it, never from the slice's current default:
-an entry built from the default would change when the default does. Annotate each entry
-`Kura.AnySerializer`, which the old type solver needs for a list of entries of different shapes.
+The simplest: the slice holds numbers, and your game turns them into a `Vector3` and back.
 
-<!-- example: serializers/homeSerializers -->
+<!-- example: serializers/plainSpawn -->
 ```luau
--- homeSerializers.luau. Append only: an entry that wrote data is never changed.
-local Kura = require(path.to.Kura)
-local robloxSerializers = require(path.to.robloxSerializers)
+local spawn = store.slice({ key = "spawn", default = { x = 0, y = 5, z = 0 } })
 
+-- Saving: the Vector3 becomes three numbers.
+local function setSpawn(position: Vector3)
+    spawn.update(player.UserId, function()
+        return { x = position.X, y = position.Y, z = position.Z }
+    end)
+end
+
+-- Loading: the three numbers become a Vector3 again.
+local function getSpawn(): Vector3?
+    local saved = store.read(player.UserId, spawn)
+    return if saved then Vector3.new(saved.x, saved.y, saved.z) else nil
+end
+
+setSpawn(Vector3.new(10, 5, 2))
+local back = getSpawn() -- the Vector3 10, 5, 2
+```
+
+**Stored**:
+
+```json
+{ "data": { "spawn": { "x": 10, "y": 5, "z": 2 } } }
+```
+
+## Option 2: a serializer
+
+When the rest of your code should see a real `Vector3` in the slice, give the slice a **serializer**: two functions the library calls for you, one at each save and one at each load.
+
+<!-- example: serializers/spawnSerializer -->
+```luau
+type Spawn = { position: Vector3 }
+
+local spawn = store.slice<<Spawn>>({
+    key = "spawn",
+    default = { position = Vector3.new(0, 5, 0) },
+    serializer = {
+        -- At each save: what the game holds becomes what the data store keeps.
+        serialize = function(value: Spawn): unknown
+            local p = value.position
+            return { x = p.X, y = p.Y, z = p.Z }
+        end,
+        -- At each load: what the data store kept becomes what the game holds.
+        deserialize = function(stored: unknown): Spawn
+            local p = stored :: { x: number, y: number, z: number } -- what serialize wrote
+            assert(type(p.x) == "number" and type(p.y) == "number" and type(p.z) == "number", "a damaged spawn")
+            return { position = Vector3.new(p.x, p.y, p.z) }
+        end,
+    },
+})
+```
+
+=== "In the game"
+
+    ```text
+    store.read(player.UserId, spawn)  -->  { position = Vector3.new(10, 5, 2) }
+    ```
+
+=== "Stored"
+
+    ```json
+    { "data": { "spawn": { "x": 10, "y": 5, "z": 2 } }, "meta": { "serializers": { "spawn": 1 } } }
+    ```
+
+`meta.serializers` records which serializer wrote each slice (here the first and only one). Like `run`, both functions never wait and read only what they are given. A `deserialize` that raises refuses the load (`Corrupt`): a damaged record is never replaced by the default.
+
+## When the stored form changes: a list
+
+A serializer that wrote data is never edited: the records it wrote must still load. To store the slice another way, give `serializer` a list, the old entry first and the new one last. The position of an entry is its version.
+
+<!-- example: serializers/spawnVersions -->
+```luau
+type Spawn = { position: Vector3 }
+
+-- 1: the first format, as it wrote data. Never edited again.
+local asMap: Kura.AnySerializer = {
+    serialize = function(value: Spawn): unknown
+        local p = value.position
+        return { x = p.X, y = p.Y, z = p.Z }
+    end,
+    deserialize = function(stored: unknown): Spawn
+        local p = stored :: { x: number, y: number, z: number }
+        return { position = Vector3.new(p.x, p.y, p.z) }
+    end,
+}
+
+-- 2: the new format, appended: an array is shorter.
+local asArray: Kura.AnySerializer = {
+    serialize = function(value: Spawn): unknown
+        local p = value.position
+        return { p.X, p.Y, p.Z }
+    end,
+    deserialize = function(stored: unknown): Spawn
+        local p = stored :: { number }
+        return { position = Vector3.new(p[1], p[2], p[3]) }
+    end,
+}
+
+local spawn = store.slice<<Spawn>>({
+    key = "spawn",
+    default = { position = Vector3.new(0, 5, 0) },
+    serializer = { asMap, asArray },
+})
+```
+
+=== "Stored by the old build"
+
+    ```json
+    { "data": { "spawn": { "x": 10, "y": 5, "z": 2 } }, "meta": { "serializers": { "spawn": 1 } } }
+    ```
+
+=== "After the next save of the new build"
+
+    ```json
+    { "data": { "spawn": [10, 5, 2] }, "meta": { "serializers": { "spawn": 2 } } }
+    ```
+
+A load reads each slice with the entry that wrote it; a save writes with the last one. Annotate each entry `Kura.AnySerializer` and name the slice's type at the call (`store.slice<<Spawn>>`), which the old type solver needs for a list. A record written by a newer build than the server's list is refused with `NewerData` before anything is written ([Deploying a format change](deploying-a-format-change.md)). The snapshot test of your specs fails when an entry that wrote data is edited, removed or reordered ([Testing your steps](migrations.md#testing-your-steps)). A change of the data's shape (a field renamed) is a [migration](migrations.md), not a serializer.
+
+## Several fields: the combinators
+
+`Kura.serializers` builds the serializer of a table from the serializers of its fields: `record` sends the fields you name through theirs and keeps the others as they are, `array` applies one to every item of a list, and `map` to every value of a table with string keys.
+
+<!-- example: serializers/homeRecord -->
+```luau
 local serializers = Kura.serializers
 
--- 1: the spawn and the wall color. The shape is written here, once: an entry built from the
--- slice's current default would change with it.
-local v1: Kura.AnySerializer = serializers.record({ spawn = Vector3.zero, wall = Color3.new() }, {
-    spawn = robloxSerializers.vector3(Vector3.new),
-    wall = robloxSerializers.color3(Color3.new),
-})
+-- One Vector3, written once and used for every field that holds one.
+local vector3: Kura.Serializer<Vector3> = {
+    serialize = function(value: Vector3): unknown
+        return { value.X, value.Y, value.Z }
+    end,
+    deserialize = function(stored: unknown): Vector3
+        local p = stored :: { number }
+        return Vector3.new(p[1], p[2], p[3])
+    end,
+}
 
--- 2, appended when lamps joined the home: a record entry 1 wrote still decodes with entry 1, and
--- the slice's migration step adds the lamps.
-local v2: Kura.AnySerializer = serializers.record({ spawn = Vector3.zero, wall = Color3.new(), lamps = {} }, {
-    spawn = robloxSerializers.vector3(Vector3.new),
-    wall = robloxSerializers.color3(Color3.new),
-    lamps = serializers.array(robloxSerializers.vector3(Vector3.new)),
-})
+local DEFAULT_HOME = { name = "Home", spawn = Vector3.new(0, 5, 0), lamps = {} :: { Vector3 } }
 
-return { v1, v2 }
+local home = store.slice({
+    key = "home",
+    default = DEFAULT_HOME,
+    serializer = serializers.record(DEFAULT_HOME, {
+        spawn = vector3, -- one Vector3
+        lamps = serializers.array(vector3), -- a list of them
+        -- `name` is a string: stored as it is
+    }),
+})
 ```
 
-The slice names its type at the call, since the entries are `AnySerializer`:
-`store.slice<<Home>>({ key = "home", default = DEFAULT_HOME, serializer = require(script.homeSerializers), migrations = ... })`.
-A record written by entry 1 decodes with entry 1, its migration step adds the lamps, and its next
-save writes it with entry 2.
+**Stored**, with one lamp:
 
-## An outside serializer
+```json
+{ "data": { "home": { "name": "Home", "spawn": [0, 5, 0], "lamps": [[1, 2, 3]] } } }
+```
 
-A serializer library that turns a value into a buffer (or a string) plugs in as one entry: encode
-calls it, decode checks the stored form and calls it back. The data store keeps a buffer as
-`JSONEncode` writes one, compressed when that pays.
+## Binary data and outside formats
+
+A string of any bytes (a picture, a packed level) is stored as a buffer with `serializers.bytes`; the game keeps an ordinary string:
+
+<!-- example: serializers/bytesField -->
+```luau
+local DEFAULT_PLOT = { name = "My plot", thumbnail = "" } -- `thumbnail`: any bytes, in a string
+
+local plot = store.slice({
+    key = "plot",
+    default = DEFAULT_PLOT,
+    serializer = Kura.serializers.record(DEFAULT_PLOT, { thumbnail = Kura.serializers.bytes }),
+})
+```
+
+A serializer library that turns a value into a buffer plugs in as one entry, which checks the stored form and calls the library back:
 
 <!-- example: serializers/outsideSerializer -->
 ```luau
@@ -386,13 +219,32 @@ local serialized: Kura.AnySerializer = {
 return serialized
 ```
 
-The serializer's format is now part of your stored data. Pin its version: an upgrade that writes
-other bytes for the same value is an edit of the entry. Append a new entry that uses the new version
-instead, and keep the old one, with the old version of the serializer, for the records it wrote.
+Its format is now part of your stored data: pin its version, and when an upgrade writes other bytes, append a new entry that uses it and keep the old one for the records it wrote.
 
-## Keeping the formats fixed
+## Making a big slice smaller
 
-The snapshot test of the testing entry keeps the stored form of each entry of each slice in your
-repository and fails when an entry no longer gives it back: an edited, removed or reordered entry,
-or a serializer upgraded under an old entry. Wire it in your specs and CI as
-[Studio and testing](studio-and-testing.md#snapshots-and-past-records) shows.
+`serializers.compact` packs a slice into one buffer (each key written once, small numbers in one byte), which Roblox also compresses when that is shorter. The game still reads and changes a plain table.
+
+<!-- example: serializers/compactInventory -->
+```luau
+local serializers = Kura.serializers
+local DEFAULT_INVENTORY = { items = {} :: { string } }
+
+local inventory = store.slice({
+    key = "inventory",
+    default = DEFAULT_INVENTORY,
+    serializer = serializers.compact(serializers.plain(DEFAULT_INVENTORY)),
+})
+```
+
+| Measured on game-like profiles | Plain JSON | Packed and compressed |
+|---|---:|---:|
+| new player, 5 items | 1 092 bytes | 704 bytes (64 %) |
+| regular, 150 items | 18 231 bytes | 4 648 bytes (25 %) |
+| veteran, 1 500 items | 178 462 bytes | 35 212 bytes (20 %) |
+
+Plain JSON stays the default, because any tool can read it. Turn `compact` on for a slice that grows toward its size limit; a slice can switch to it at any time with no migration, since it still reads the plain form saved before. For a slice with a record serializer, pack that one: `serializers.compact(homeSerializer)`.
+
+## Why Kura ships no Roblox format
+
+A format the library shipped would be in the saved data of every game that used it, for as long as those records live: fixing or improving it would change the stored bytes of all those games at once. Your own serializer, or plain numbers, is a format only you change, by appending an entry. [Values, buffers and serializers](../values.md) has the measurements behind these choices.

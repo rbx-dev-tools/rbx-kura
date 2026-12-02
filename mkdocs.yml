@@ -132,20 +132,28 @@ extra:
       link: https://github.com/rbx-dev-tools/rbx-kura
       name: KuraStore on GitHub
 
-# The pages a game developer reads come first; the design and its proofs are
-# left out of the sidebar and listed on the Internals page, the last entry.
+# The order a newcomer reads in: install, build a first game, the concepts the guides and the
+# modules build on, then the reference. The design and its proofs are left out of the sidebar and
+# listed on the Internals page, the last entry.
 nav:
   - Home: index.md
-  - Getting started: getting-started.md
   - Installation: installation.md
+  - Getting started: getting-started.md
+  - Cheat sheet: cheat-sheet.md
+  - Concepts:
+      - Sessions: concepts/sessions.md
+      - Slices and operations: concepts/operations.md
+      - When value can move: concepts/moving-value.md
+      - Modules: concepts/modules.md
+      - Order of execution: concepts/order-of-execution.md
   - Guides:
       - "Migrations: changing your data": guides/migrations.md
+      - Saving Roblox types: guides/roblox-serializers.md
       - Reading data: guides/reading-data.md
       - Testing and resetting: guides/studio-and-testing.md
+      - Deploying a format change: guides/deploying-a-format-change.md
       - Recipes: guides/recipes.md
       - Writing a plug-in: guides/writing-a-plugin.md
-      - Serializers for Roblox types: guides/roblox-serializers.md
-      - Deploying a format change: guides/deploying-a-format-change.md
       - The example game: guides/example-game.md
       - Troubleshooting: guides/troubleshooting.md
   - Modules:
@@ -158,17 +166,11 @@ nav:
       - Audit and switches: modules/audit-and-switches.md
       - Player text: modules/player-text.md
       - Rate limit: modules/rate-limit.md
-  - Concepts:
-      - Sessions: concepts/sessions.md
-      - Operations: concepts/operations.md
-      - When value can move: concepts/moving-value.md
-      - Modules as plug-ins: concepts/modules.md
-      - Order of execution: concepts/order-of-execution.md
-  - Why Kura:
-      - What is guaranteed: guarantees.md
-      - Compared with ProfileStore: comparison.md
   - Reference:
       - API: reference/api.md
       - Options: reference/options.md
       - Reasons: reference/reasons.md
+  - Why Kura:
+      - What is guaranteed: guarantees.md
+      - Compared with ProfileStore: comparison.md
   - Internals: internals.md

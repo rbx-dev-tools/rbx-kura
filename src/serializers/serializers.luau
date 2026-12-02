@@ -2,13 +2,13 @@
 -- Combinators compose the serializer of a slice from the serializers of its fields, `bytes` stores binary
 -- data, and the opt-in `compact` form packs a slice into one buffer. The library ships no serializer of
 -- a Roblox datatype: a stored format it shipped would bind every game that used it for its
--- lifetime. The page "Serializers for Roblox types" (docs/guides/roblox-serializers.md) holds the code a
--- game copies for them, and how to plug in an outside serializer.
+-- lifetime. A game writes its own serializer for a Roblox value (docs/concepts/operations.md, "Saving
+-- Roblox types"), or keeps plain numbers in the slice.
 --
 --     local serializers = Kura.serializers
 --     local DEFAULT_HOME = { spawn = Vector3.zero, lamps = {} :: { Vector3 }, note = "" }
 --     local homeSerializer = serializers.record(DEFAULT_HOME, {
---         spawn = robloxSerializers.vector3(Vector3.new), -- copied from the recipe page
+--         spawn = robloxSerializers.vector3(Vector3.new), -- the game's own
 --         lamps = serializers.array(robloxSerializers.vector3(Vector3.new)),
 --     })
 --     store.slice({ key = "home", default = DEFAULT_HOME, serializer = homeSerializer })
