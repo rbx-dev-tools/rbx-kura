@@ -3,8 +3,7 @@
 -- twice (also as a retired slice), a default its own validator refuses or a data store would not
 -- take, a serializer that is neither one serializer nor a list of them, a migration list that fails the
 -- checks of one declaration (`checkSteps`, design 30.6), a slice declared once the declarations
--- are sealed. Its totals and its uniques are declared afterwards, on its handle (`declareTotal`,
--- `declareUniques`).
+-- are sealed, and valuables that cannot work (`declareValuables`).
 local LibraryFormat = require("../../libraries/LibraryFormat")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
@@ -12,6 +11,7 @@ local callGame = require("../../libraries/callGame")
 local checkNewKey = require("./checkNewKey")
 local checkSlice = require("./checkSlice")
 local checkSteps = require("./checkSteps")
+local declareValuables = require("./declareValuables")
 local failureVerb = require("../../libraries/failureVerb")
 local inferValidator = require("./inferValidator")
 local serializerList = require("./serializerList")
@@ -35,7 +35,7 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         studio = definition.studio,
         validate = validate,
         explain = if definition.validate == nil then explain else nil,
-        totals = {},
+        valuables = {},
         migrations = migrations,
         serializers = serializers,
         serialize = if last ~= nil then last.serialize else nil,
@@ -73,6 +73,7 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
             error(`a default of slice "{key}" is refused ({reason}): {detail or ""}`, 0)
         end
     end
+    declareValuables(registry, entry, definition.valuables)
     registry.slices[key] = entry
     table.insert(registry.order, key)
     return entry

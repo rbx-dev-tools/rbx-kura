@@ -141,7 +141,7 @@ local function createKuraAdapter(
         if options.build.rollout == "twoStep" or modulesOn then
             createCoreSwitches(store)
         end
-        local gameSlice = declareCoreSlice(store, options.build)
+        local gameSlice = declareCoreSlice(store, options.build, modulesOn)
         -- Every server of the build declares the slices of its slots and member records, the tool
         -- servers too, so that no instance holds a record whose slices it does not know.
         local records = if unlocked
@@ -165,7 +165,7 @@ local function createKuraAdapter(
     local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
         local _, store, gameSlice, operations, records = start(server, options)
         if modulesOn then
-            startCoreModules(store, gameSlice, options.audit)
+            startCoreModules(store, options.audit)
         end
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}

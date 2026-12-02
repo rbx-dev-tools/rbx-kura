@@ -121,6 +121,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         migrations = true,
         serializer = true,
         kind = true,
+        valuables = true,
     },
     operation = { name = true, run = true, category = true, once = true, marker = true },
 }

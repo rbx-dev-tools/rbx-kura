@@ -17,14 +17,24 @@ return function(store: Kura.Store)
     -- Before any player is loaded. The decisions go to the built-in store.
     local transactions = Kura.createTransactions(store)
 
-    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
-    local swords = store.slice<<Swords>>({ key = "swords", default = { owned = {} } })
-    swords.uniques(function(data)
-        return data.owned
-    end)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
+    local swords = store.slice<<Swords>>({
+        key = "swords",
+        default = { owned = {} },
+        valuables = {
+            swords = function(data)
+                return data.owned
+            end,
+        },
+    })
 
     local pay = coins.operation({
         name = "Coins.pay",

@@ -91,16 +91,23 @@ Press Play and wait a minute: the leaderboard shows 10 coins, then 20. Stop, pre
 
 ## 3. An inventory and a shop
 
-Now coins can be spent. First, tell the library that coins are worth something. Add these lines right after the line that creates `coins`:
+Now coins can be spent. First, tell the library that coins are worth something. Replace the line that creates `coins` with these:
 
 <!-- example: tutorial/shop.total -->
 ```luau
-coins.total("coins", function(data)
-    return data.balance
-end)
+type Coins = { balance: number }
+local coins = store.slice<<Coins>>({
+    key = "coins",
+    default = { balance = 0 },
+    valuables = {
+        coins = function(data)
+            return data.balance
+        end,
+    },
+})
 ```
 
-This declares a **total**: a number the library measures before and after every change. When a total goes down, value leaves the player, and that must happen through an operation, which the library can check and count.
+This declares coins as a **valuable**: the library measures it before and after every change. When it goes down, value leaves the player, and that must happen through an operation, which the library can check and count. Put in `valuables` what a player can buy, trade or lose; leave everything else out. A valuable gives a number (an amount, like coins) or a set of ids (unique items, such as numbered pets), and its name is what the logs and the `applied` signal report. `<<Coins>>` names the type of the slice, so `data` in those functions is typed.
 
 Next, the inventory and two operations. Add them after `earn`, before `bindPlayers`. Every slice and every operation must exist before the first player is loaded.
 
@@ -165,10 +172,16 @@ end)
 
     local store = Kura.createStore({ storeName = "mygame" })
 
-    local coins = store.slice({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    type Coins = { balance: number }
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
 
     local earn = coins.operation({
         name = "Coins.earn",
@@ -283,10 +296,16 @@ A purchase is never lost and never granted twice. The coins and the id of the pu
     local store = Kura.createStore({ storeName = "mygame" })
     local receipts = Kura.createReceipts(store)
 
-    local coins = store.slice({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    type Coins = { balance: number }
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
 
     local earn = coins.operation({
         name = "Coins.earn",
@@ -428,10 +447,16 @@ The coins leave the sender at once. They reach the receiver exactly once: right 
     local receipts = Kura.createReceipts(store)
     local inbox = Kura.createInbox(store)
 
-    local coins = store.slice({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    type Coins = { balance: number }
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
 
     local earn = coins.operation({
         name = "Coins.earn",
@@ -585,10 +610,16 @@ Every reason is listed with what to do in [Reasons](reference/reasons.md).
     local receipts = Kura.createReceipts(store)
     local inbox = Kura.createInbox(store)
 
-    local coins = store.slice({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    type Coins = { balance: number }
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
 
     local earn = coins.operation({
         name = "Coins.earn",
@@ -731,7 +762,7 @@ end
 
 `update` works like an operation with no name: it gets a copy of the data and returns the new data. `read` answers the data of a player, or `nil` when it is not loaded. Neither waits. The data `read` gives you is frozen: change a copy through `update`, never the table itself.
 
-`update` must not lower a total: in Studio it raises. To take coins away, write an operation, as `spend` does.
+`update` must not lower a valuable: in Studio it raises. To take coins away, write an operation, as `spend` does.
 
 ??? example "The whole script after this step"
     <!-- example: tutorial/settings -->
@@ -746,10 +777,16 @@ end
     local receipts = Kura.createReceipts(store)
     local inbox = Kura.createInbox(store)
 
-    local coins = store.slice({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    type Coins = { balance: number }
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
 
     local earn = coins.operation({
         name = "Coins.earn",

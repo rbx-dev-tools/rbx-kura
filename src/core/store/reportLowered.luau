@@ -1,4 +1,4 @@
--- What becomes of a plain update that lowers a declared total or drops a unique item (requirement
+-- What becomes of a plain update that lowers an amount or drops a unique item (requirement
 -- A3): value leaves through operations. With `strictUpdates` (Studio and tests) it raises, before
 -- anything is kept; elsewhere it is counted and warned of once per slice, and applied, because
 -- refusing it in production would turn a missed test into a broken game. `update` and the update

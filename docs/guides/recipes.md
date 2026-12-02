@@ -13,11 +13,17 @@ The recipes start from a slice of coins that are value, with an operation that e
 type Coins = { balance: number }
 
 local function declareCoins(store: Kura.Store)
-    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 }, studio = { balance = 10000 } })
-    -- Coins are value: lowering this total is a move of value, which an operation does.
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        studio = { balance = 10000 },
+        -- Coins are value: lowering them is a move of value, which an operation does.
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
     local earn = coins.operation({
         name = "Coins.earn",
         category = "Gameplay",
@@ -258,7 +264,7 @@ return function(store: Kura.Store, spend: Kura.Operation<number, number>)
 end
 ```
 
-`applyAll` runs both steps on one player, all or nothing. If the items exist once (a numbered pet, a unique skin), declare them with [`bag.uniques`](../modules/transfers.md) so the library can follow each id.
+`applyAll` runs both steps on one player, all or nothing. If the items exist once (a numbered pet, a unique skin), give their ids in the [`valuables`](../modules/transfers.md) of the slice so the library can follow each id.
 
 ## A developer product
 
@@ -379,7 +385,7 @@ task.spawn(function()
 end)
 ```
 
-`applied` tells you each operation that changed something, with the totals after it, so no record is read to feed the board. It does not fire at a load nor for a plain `update`. An ordered data store is yours: name it per environment if Studio must not write the production board.
+`applied` tells you each operation that changed something, with the amounts after it, so no record is read to feed the board. It does not fire at a load nor for a plain `update`. An ordered data store is yours: name it per environment if Studio must not write the production board.
 
 ## A display on the client
 
@@ -469,7 +475,7 @@ return function(services: Kura.Services)
 end
 ```
 
-Two servers may hold the record at the same time; a save writes only the slices its server changed, and the last such save wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. The instance refuses anything that moves value (`totals`, `uniques`, receipts, transfers), so keep coins and items in the instance of the `session` mode.
+Two servers may hold the record at the same time; a save writes only the slices its server changed, and the last such save wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. The instance refuses anything that moves value (`valuables`, receipts, transfers), so keep coins and items in the instance of the `session` mode.
 
 ## Reset a player in Studio
 

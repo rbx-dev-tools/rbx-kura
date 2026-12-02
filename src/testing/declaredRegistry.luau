@@ -33,14 +33,9 @@ local function declaredRegistry(
         local handle = store.slice(definition)
         -- T is erased for the registry, as `createStore` erases it.
         local erased = table.clone((definition :: unknown) :: SliceTypes.Definition)
-        local entry = declareSlice(registry, erased)
-        -- Its totals too: the seal refuses a move with no totals into a slice that declares some.
-        local watched = table.clone(handle)
-        watched.total = function(name: string, measure: (data: T) -> number)
-            handle.total(name, measure)
-            entry.totals[name] = (measure :: unknown) :: (data: unknown) -> number -- T erased, as above
-        end
-        return watched
+        -- Its valuables with it: the seal refuses a move with no totals into a slice with amounts.
+        declareSlice(registry, erased)
+        return handle
     end
     declared.retiredSlice = function(definition: KuraTypes.RetiredSliceDefinition)
         store.retiredSlice(definition)

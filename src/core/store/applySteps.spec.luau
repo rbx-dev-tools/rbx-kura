@@ -32,17 +32,20 @@ local function withItem(data: Bag, id: string, present: boolean): Bag
     return { items = items }
 end
 
--- The three slices of a profile as the voxel engine keeps them: coins with a total, an inventory
--- of unique items, and settings with a validator.
+-- The three slices of a profile as the voxel engine keeps them: coins with an amount, an inventory
+-- and a bank of unique items under one name, and settings with a validator.
 local function declareProfile(store: KuraTypes.Store)
-    local coins = store.slice<<Coins>>({ key = "coins", default = NO_COINS })
-    coins.total("coins", function(data: Coins): number
-        return data.balance
-    end)
-    local inventory = store.slice<<Bag>>({ key = "inventory", default = NO_ITEMS })
-    inventory.uniques(itemsOf)
-    local bank = store.slice<<Bag>>({ key = "bank", default = NO_ITEMS })
-    bank.uniques(itemsOf)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = NO_COINS,
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
+    local inventory = store.slice<<Bag>>({ key = "inventory", default = NO_ITEMS, valuables = { items = itemsOf } })
+    local bank = store.slice<<Bag>>({ key = "bank", default = NO_ITEMS, valuables = { items = itemsOf } })
     local settings = store.slice<<Settings>>({
         key = "settings",
         default = QUIET,
@@ -187,7 +190,7 @@ return function(spec: SpecTypes.Spec)
         local raised = expect.fails(function()
             tested.store.applyAll({ lowering })
         end)
-        expect.truthy(string.find(raised, 'slice "coins" lowers the total "coins"', 1, true) ~= nil, raised)
+        expect.truthy(string.find(raised, 'slice "coins" lowers the valuable "coins"', 1, true) ~= nil, raised)
         expect.equal(tested.store.read(USER, profile.coins), { balance = 50 }, "nothing changed")
 
         local live = startInstance("live", nil)

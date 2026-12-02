@@ -58,7 +58,7 @@ local function drop<A>(
     end)
     state.ground[item] = { item = item, id = id, session = session, kind = kind, args = carried, cancel = cancel }
 
-    if next(marked.deltas) ~= nil or #marked.uniquesIn > 0 or #marked.uniquesOut > 0 then
+    if next(marked.deltas) ~= nil or next(marked.uniquesIn) ~= nil or next(marked.uniquesOut) ~= nil then
         -- The item must stay in the record: an operation that moves value is not a mark.
         local message = `drops: the operation "{kind.drop}" moved value, a drop must only mark the item`
         host.services.report.count("drops.moved", 1)

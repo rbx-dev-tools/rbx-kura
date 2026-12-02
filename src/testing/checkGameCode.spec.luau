@@ -22,6 +22,12 @@ local function game(broken: string?): (store: KuraTypes.Store) -> ()
         local wallet = store.slice({
             key = "wallet",
             default = EMPTY,
+            valuables = {
+                coins = function(data: Wallet): number
+                    fault("total")
+                    return data.coins
+                end,
+            },
             serializer = {
                 serialize = function(value: Wallet): unknown
                     fault("encode")
@@ -48,10 +54,6 @@ local function game(broken: string?): (store: KuraTypes.Store) -> ()
                 },
             },
         })
-        wallet.total("coins", function(data: Wallet): number
-            fault("total")
-            return data.coins
-        end)
         wallet.changed(function()
             fault("listener")
         end)

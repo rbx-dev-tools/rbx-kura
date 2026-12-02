@@ -17,10 +17,15 @@ local function createRecordsGame(
         storeName = "spec",
         kinds = kinds or { slot = { maxSlots = 2 }, member = {} },
     })
-    local coins = store.slice<<TestingTypes.RecordsCoins>>({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    local coins = store.slice<<TestingTypes.RecordsCoins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
     local build = store.slice<<TestingTypes.RecordsBuild>>({ key = "build", default = { blocks = 0 }, kind = "slot" })
     local plot = store.slice<<TestingTypes.RecordsPlot>>({ key = "plot", default = { score = 0 }, kind = "member" })
 

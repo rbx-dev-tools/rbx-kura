@@ -22,10 +22,15 @@ local function createOverheadGame(coreOnly: boolean): OverheadTypes.Game
     local receipts = if coreOnly then nil else createReceipts(store)
     local inbox = if coreOnly then nil else createInbox(store)
     local orders = if coreOnly then nil else createOrders(store)
-    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data: Coins): number
-        return data.balance
-    end)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data: Coins, args: Amount): (Coins?, nil)

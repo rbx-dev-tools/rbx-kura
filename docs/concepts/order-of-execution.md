@@ -243,7 +243,7 @@ A player who rejoins the same server while the old session is still releasing is
 
 | | Your game code may | Your game code may not |
 |---|---|---|
-| Before `loaded` | declare slices, operations, totals and uniques (totals and uniques before the first load) | expect data: `read` answers `nil`, `update` and `apply` answer `NotLoaded` |
+| Before `loaded` | declare slices (with their valuables) and operations | expect data: `read` answers `nil`, `update` and `apply` answer `NotLoaded` |
 | In a migration, `validate`, a serializer | compute from the value it is given | yield, read a clock, a random number or another slice |
 | In `loaded`, an `observe` binder | read, update, apply, start a system and return its cleanup | yield: the binder is stopped where it yields and reported |
 
@@ -263,7 +263,7 @@ sequenceDiagram
     L->>G: run(data, args)
     G-->>L: new value and result, or nil
     Note over G,L: run twice in Studio and tests (doubleRun)
-    Note over L,D: checks: freeze, totals and uniques, validate, serializer, maxBytes, record size, reserved slice (Busy), canMoveValue rule
+    Note over L,D: checks: freeze, valuables, validate, serializer, maxBytes, record size, reserved slice (Busy), canMoveValue rule
     Note over L: keep the new values in memory, mark the slices changed
     L->>G: slice.changed(id, new, old, op)
     L->>G: signals.applied(event)
@@ -271,11 +271,11 @@ sequenceDiagram
     Note over D: not touched: the next save writes it
 ```
 
-**What happens.** Each step runs on what the steps before it made, on a working copy: nothing is kept until every step was accepted. In Studio and in tests `run` is called twice on the same input and the two answers must be equal (`doubleRun`); a difference raises, naming the first path that differs. The amounts that move are measured by the library from the totals and uniques declared on the slice, never declared by the operation.
+**What happens.** Each step runs on what the steps before it made, on a working copy: nothing is kept until every step was accepted. In Studio and in tests `run` is called twice on the same input and the two answers must be equal (`doubleRun`); a difference raises, naming the first path that differs. The amounts that move are measured by the library from the valuables of the slice, never declared by the operation.
 
-Once every step passed its checks, the library looks at the change as a whole. If it lowers a total or drops a unique item, **value leaves the record**, and that is allowed only while this server's ownership is confirmed ([When value can move](moving-value.md)). Then all the slices are kept, and only then are the listeners told: a `changed` listener finds the record as all the steps left it. `changed` and `applied` fire synchronously, before `apply` returns.
+Once every step passed its checks, the library looks at the change as a whole. If it lowers an amount or drops a unique item, **value leaves the record**, and that is allowed only while this server's ownership is confirmed ([When value can move](moving-value.md)). Then all the slices are kept, and only then are the listeners told: a `changed` listener finds the record as all the steps left it. `changed` and `applied` fire synchronously, before `apply` returns.
 
-A plain `update` follows the same road with three differences: the reservation of a module is checked first (before the allow hooks, which an operation asks before its `run`, and `edit` is then not called), it fires `changed` but not `applied`, and it is not checked against the canMoveValue rule. An update that lowers a total raises in Studio and in tests (`strictUpdates`); in production it is applied, counted and reported, because value must leave through an operation ([Named operations](operations.md)).
+A plain `update` follows the same road with three differences: the reservation of a module is checked first (before the allow hooks, which an operation asks before its `run`, and `edit` is then not called), it fires `changed` but not `applied`, and it is not checked against the canMoveValue rule. An update that lowers a valuable raises in Studio and in tests (`strictUpdates`); in production it is applied, counted and reported, because value must leave through an operation ([Named operations](operations.md)).
 
 | | Your game code may | Your game code may not |
 |---|---|---|
@@ -472,8 +472,7 @@ Every function you give the library, when it runs, and its rule. **No yield** me
 | `validate` | `slice` | at a load, and at every write of the slice (also on a collector's value) | pure, no yield, returns `true` to accept |
 | `serializer` (`serialize`, `deserialize`), or each entry of a serializer list | `slice` | `deserialize` of the entry that wrote the stored form at a load, `serialize` of the last entry at every write check and every save | pure, no yield |
 | `migrations` of a slice (each step's `up` or `move`, its `validate` and `totals`) | `slice`, `retiredSlice` | at a load, the steps above the stored version, inside the transform of write 1, possibly more than once | pure, no yield |
-| `measure` | `slice.total` | before and after every write of the slice | pure, no yield |
-| `list` | `slice.uniques` | before and after every write of the slice | pure, no yield |
+| each function of `valuables` | `slice` | on the default when declared, then before and after every write of the slice | pure, no yield |
 | `run` | `slice.operation` | at each `apply`, `applyAll` step and module transfer; twice in Studio and tests | pure, no yield; returns the new value (or `nil`) and a result |
 | `once` | `slice.operation` | after `run`, when the step passed its checks | pure, no yield; returns the id of the step |
 | `edit` | `slice.update` | at the call, twice in Studio and tests | no yield; returns the new value or `nil` |

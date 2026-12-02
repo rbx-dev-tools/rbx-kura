@@ -1,6 +1,6 @@
--- The unique items of the test game: the slice, its `uniques`, and the operations of a hand-over
--- and of a drop. An item on the ground is still in `items`, so it stays among the uniques of the
--- record: dropping moves nothing, picking up is the transfer.
+-- The unique items of the test game: the slice, its valuable `items`, and the operations of a
+-- hand-over and of a drop. An item on the ground is still in `items`, so it stays among the unique
+-- items of the record: dropping moves nothing, picking up is the transfer.
 local DropTypes = require("../../src/modules/drops/DropTypes")
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
 local TransferGameTypes = require("./TransferGameTypes")
@@ -62,13 +62,15 @@ local function declareBag(core: TransferTypes.Core, inbox: InboxTypes.Inbox, dro
     core.slice({
         key = "bag",
         default = DEFAULT,
-        uniques = function(data: unknown): { [string]: boolean }
-            local held: { [string]: boolean } = {}
-            for id in shaped(DEFAULT, data).items do
-                held[id] = true
-            end
-            return held
-        end,
+        valuables = {
+            items = function(data: unknown): { [string]: boolean }
+                local held: { [string]: boolean } = {}
+                for id in shaped(DEFAULT, data).items do
+                    held[id] = true
+                end
+                return held
+            end,
+        },
     })
     core.operation({ name = "Bag.mint", slice = "bag", run = mint })
     local give = core.operation({ name = "Bag.give", slice = "bag", run = turn("held", nil, true) })

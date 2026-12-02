@@ -23,22 +23,30 @@ return function(spec: SpecTypes.Spec)
             strictUpdates = true,
         })
 
-        -- A feature declares its slice: a key and a default are enough.
-        local noCoins: Coins = { balance = 0 }
-        local coinsSlice = store.slice({ key = "coins", default = noCoins })
-        -- Its totals and its uniques go on the handle, which types `data` with no annotation.
-        coinsSlice.total("coins", function(data)
-            return data.balance
-        end)
-        local noItems: Inventory = { items = {} }
-        local inventorySlice = store.slice({ key = "inventory", default = noItems })
-        inventorySlice.uniques(function(data)
-            local held: { [string]: boolean } = {}
-            for id in data.items do
-                held[id] = true
-            end
-            return held
-        end)
+        -- A feature declares its slice: a key and a default are enough. What a player can buy,
+        -- trade or lose goes in `valuables`, typed with no annotation once the call names its type.
+        local coinsSlice = store.slice<<Coins>>({
+            key = "coins",
+            default = { balance = 0 },
+            valuables = {
+                coins = function(data)
+                    return data.balance
+                end,
+            },
+        })
+        local inventorySlice = store.slice<<Inventory>>({
+            key = "inventory",
+            default = { items = {} },
+            valuables = {
+                items = function(data)
+                    local held: { [string]: boolean } = {}
+                    for id in data.items do
+                        held[id] = true
+                    end
+                    return held
+                end,
+            },
+        })
         local firstSettings: Settings = { music = true, language = "en" }
         local settingsSlice = store.slice({ key = "settings", default = firstSettings })
 

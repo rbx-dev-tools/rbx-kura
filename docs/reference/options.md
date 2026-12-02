@@ -94,7 +94,7 @@ On a live server your value is used. What decides is where the code runs, as the
 The rules the records of this instance follow.
 
 - `"session"`: one server owns a record at a time, and value is protected. **Keep it** for anything a player owns.
-- `"unlocked"`: no owner and no lease, for data with no value, such as settings. A save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. `canMoveValue` is always false, and a total, uniques or a module that moves value is refused.
+- `"unlocked"`: no owner and no lease, for data with no value, such as settings. A save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. `canMoveValue` is always false, and a slice with `valuables` or a module that moves value is refused.
 
 An `unlocked` instance never takes a record a `session` instance wrote (the load answers `OtherMode`): a game that uses both gives each instance its own `game` prefix.
 
@@ -157,7 +157,7 @@ Every value the library hands out is deep-frozen, so a change in place raises `a
 
 ### `detectYields`
 
-Runs each function of the game (operations, edits, validators, serializers, totals, migrations, listeners) in a coroutine made for the call, so a yield refuses the call with `Yielded`. **Leave it on**: without it, a yield inside an operation lets other code run in the middle of a change. The grant of a purchase is checked whatever this option says.
+Runs each function of the game (operations, edits, validators, serializers, valuables, migrations, listeners) in a coroutine made for the call, so a yield refuses the call with `Yielded`. **Leave it on**: without it, a yield inside an operation lets other code run in the middle of a change. The grant of a purchase is checked whatever this option says.
 
 ### `strictUpdates`
 
@@ -210,7 +210,7 @@ These fields describe a declaration; they are not trade-offs.
 | Where | Fields |
 |---|---|
 | instance | `storeName` (required), `testers`, `acknowledgedReset`, `kinds`, `services` |
-| slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `serializer`, `kind` |
+| slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `serializer`, `kind`, `valuables` |
 | operation, action | `name` and `run` (required), `category`, `once`, `marker` |
 
 - `storeName` is the name of the data store of the instance, used as is: its records live in the store of that name, and every other store of the instance derives from it, `<storeName>.world`, `<storeName>.quarantine`, `<storeName>.own.u<userId>` for slots and member records, `<storeName>.decisions` for trades. It holds letters, digits, underscores and dashes, and `createStore` refuses one too long for `<storeName>.quarantine` to fit in the 50 characters of a data store name (39 characters at most). A new name starts every record from its default: that is how a game resets its data before release.
