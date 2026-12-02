@@ -53,7 +53,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         lane = nil,
         releaseGate = nil,
         releaseStart = nil,
-        releaseReason = "Saved",
+        releaseReason = "Released",
         finalCollected = false,
         uncollected = {},
         superseded = false,

@@ -4907,7 +4907,7 @@ The API parity table compares the calls a game finds in the libraries it could h
 the calls of this one. Each subsection here builds one or more of its missing rows, with the same
 shape as section 31: a requirement, the smallest design that answers it, and what it leaves out.
 
-### 32.1 The lifecycle of a session as the game sees it (A29)
+### 32.1 The lifecycle of a session as the game sees it (A29, A30)
 
 **Where a record stands.** A game could ask `sessionOf(id)`, which is nil both while a record
 loads and after its session ended, so a script could not tell "not yet" from "gone", nor see that
@@ -4931,3 +4931,31 @@ see them under way. The phase is an answer of the same call and not a field of a
 common test stays `playerData.state(id) == "Held"`; the old solver widens the literals a call
 answers when they are bound to a local with no annotation (requirements, section 0), as it does
 for `saveAsync`, so the guide annotates the local.
+
+**Why a session ended.** `released(id, how)` said how the write of the release ended (`Saved`,
+`Requested`, `NotOwned`, `Unknown`), and a shutdown gave `Saved` as a leave did, so a game could
+not tell a player who left from a server that closed, and the last call of a `beforeSave` hook
+(31.8) had no reason at all, where ProfileStore's `OnLastSave` has one. The reason is now an
+`EndReason`, set on the session when its release is asked for, by the code that asks: `Left`
+(`bindPlayers`, or the game), `Released` (the game, the default of `releaseAsync`, and the release
+of a reset), `Shutdown` (`closeSessions`), `Teleported` (the write of `teleportSession`, before
+its state changes), `Requested` (a save that saw another server's request), `Replaced` (a newer
+load of the same record here), `Erased` (`eraseRecord`, for `eraseAsync` and the deletion of a
+record), and `LoadStopped` (a load that took the record and gives it back before `loaded`). The
+slots and member records of a player take the reason of their profile (`releaseOwned`). It goes
+to `startRelease`, which passes it to the hooks (`runSaveHooks` gives it only with `last`) and
+keeps it, and `endSession` fires `released(id, how, reason)`.
+
+**Choices.** The reason is a third value and not a new meaning of the second: a game that
+compares `how` with `"Saved"` sees what it saw, as A22 appended `args` to `changed`. A release
+asked for during a teleport replaces `Teleported`, since that release takes the record and the
+player is not sent. The reason does not change with the outcome: a release for `Left` whose write
+found the record taken is `NotOwned` and `Left`. A session lost to another server without a
+release keeps `sessionLost` and no reason: nothing of it was asked, and no hook runs for it, so
+"taken by another server" is told by that signal, or by `how` being `NotOwned`. A load refused
+before it took the record has no session to end; its reason is the load's (`loadAsync`,
+`waitForLoad`). A game gives `releaseAsync` only `Left` or `Released` (`GameReleaseReason`),
+checked when called, since a `Requested` given by a game would make a teleport answer `NotOwned`.
+This is the one narrow change of this subsection: `releaseAsync` takes a second, optional
+argument, so a call is unchanged, but under LuauSolverV2 the function itself no longer fits a
+field typed `(Session) -> SaveOutcome`; the bench's sweep of transactions wraps it.

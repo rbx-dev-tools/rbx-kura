@@ -104,7 +104,7 @@ export type Session = {
     -- Set once a release was asked for: the answer of the call that serves it.
     releaseGate: LibraryTypes.Gate<Answer>?,
     releaseStart: LibraryTypes.Stamp?,
-    -- What `released` will say when the release is saved: asked by the game, or by another server.
+    -- Why the session ends, which `released` will say (A30): set when its release is asked for.
     releaseReason: ReleaseReason,
     -- The data was collected for the snapshot that releases: later tries send the same, and call
     -- no collector a second time.
@@ -163,7 +163,7 @@ export type Collector = (id: Id, data: unknown) -> unknown
 export type Listener = (id: Id, new: unknown, old: unknown, operation: string?, args: unknown) -> ()
 -- A game's hook before each save of a record (A27): `last` is true for the save that ends the
 -- session here.
-export type SaveHook = (id: Id, last: boolean) -> ()
+export type SaveHook = (id: Id, last: boolean, reason: PlayerDataTypes.EndReason?) -> ()
 
 -- One caller of `waitForLoad` (A23): its thread, parked until `answer` is set, and the cancel of
 -- its time limit.
@@ -357,7 +357,7 @@ export type Transforms = {
 -- What one hook answered (`askHook`): the reason it gave, and whether it raised instead.
 export type HookAnswer = { reason: PlayerDataTypes.Reason?, raised: boolean }
 
--- Why a session releases its record: the game asked (`Saved`), or another server did.
-export type ReleaseReason = "Saved" | "Requested"
+-- Why a session releases its record (A30): what `released` and the last `beforeSave` say.
+export type ReleaseReason = PlayerDataTypes.EndReason
 
 return nil

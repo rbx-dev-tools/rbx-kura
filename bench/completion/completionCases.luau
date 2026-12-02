@@ -350,6 +350,17 @@ local cases: { CompletionTypes.Fixture } = {
                 },
             },
             {
+                marker = "end.typo",
+                what = "the reason `released` gives, compared with a text that is no reason (A30)",
+                expect = { error = "Leftt" },
+                new = { noError = true },
+            },
+            {
+                marker = "release.wrong",
+                what = "a reason of the library's own given to `releaseAsync` is a type error (A30)",
+                expect = { error = "Shutdown" },
+            },
+            {
                 marker = "state.typo",
                 what = "a state of a record compared with a text that is no state is a type error (A29)",
                 expect = { error = "Loadin" },

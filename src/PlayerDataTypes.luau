@@ -178,6 +178,23 @@ export type RecordState = "None" | "Loading" | "Held" | "Teleporting" | "Releasi
 -- record (asked to release it, or watched until its lease runs out), "Resolving" once the record
 -- is taken, while the plug-ins resolve it before `loaded`.
 export type LoadPhase = "Reading" | "Waiting" | "Resolving"
+-- Why a session ends on this server (A30, design 32.1), told by `released` and by the last call
+-- of the `beforeSave` hooks: "Left", the player left (`bindPlayers`, or a game's
+-- `releaseAsync(session, "Left")`); "Released", the game released it; "Shutdown"; "Teleported",
+-- the write of a teleport released it; "Requested", another server asked for it; "Replaced", a
+-- newer load of the same record on this server; "Erased", by `eraseAsync` or the deletion of a
+-- record; "LoadStopped", a load that took the record and gave it back before `loaded`.
+export type EndReason =
+    "Left"
+    | "Released"
+    | "Shutdown"
+    | "Teleported"
+    | "Requested"
+    | "Replaced"
+    | "Erased"
+    | "LoadStopped"
+-- What a game may give `releaseAsync` as its reason (A30): the rest are the library's own.
+export type GameReleaseReason = "Left" | "Released"
 
 -- What an applied operation moved, measured from the declared totals and uniques (A4).
 export type Applied = {
@@ -215,7 +232,8 @@ export type PlayerDataSignals = {
     canMoveValueChanged: Signal<Id, boolean>,
     sessionLost: Signal<Id>,
     -- "Saved", "Requested" (another server asked for the record), "NotOwned" or "Unknown".
-    released: Signal<Id, string>,
+    -- Then why the session ended (A30): how the release's write ended does not change it.
+    released: Signal<Id, string, EndReason>,
     applied: Signal<Applied>,
 }
 
@@ -272,7 +290,9 @@ export type PlayerData = {
     -- These three yield.
     saveAsync: (id: Id) -> SaveOutcome,
     loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> Result<Session>,
-    releaseAsync: (session: Session) -> SaveOutcome,
+    -- `reason` says why, for `released` and the `beforeSave` hooks (A30): "Released" when omitted,
+    -- "Left" for a player who left (as `bindPlayers` does).
+    releaseAsync: (session: Session, reason: GameReleaseReason?) -> SaveOutcome,
     -- Reads a record without taking it (A17): one read of the key, never a write, kept
     -- `viewSeconds` for every caller of this server. Yields, unless this server holds the record,
     -- which is answered from memory, or the view is kept. `Limited` when the read budget is low:
@@ -332,8 +352,9 @@ export type PlayerData = {
     -- Calls `hook(id, last)` before each save of a record this server holds, while its session is
     -- held (A27): what it changes goes through `apply`, `update` or `applyAll` and fires `changed`,
     -- and that save carries it. `last` is true for the save that ends the session here (a release,
-    -- a teleport, the shutdown). Never yields. What it returns removes the hook.
-    beforeSave: (hook: (id: Id, last: boolean) -> ()) -> Cleanup,
+    -- a teleport, the shutdown). Never yields. What it returns removes the hook. With `last`, the
+    -- hook also gets why the session ends (A30), the reason `released` will give; nil otherwise.
+    beforeSave: (hook: (id: Id, last: boolean, reason: EndReason?) -> ()) -> Cleanup,
     -- Switches the `debug` events of every protocol step on or off on this server, live (X7): from
     -- a switch, ConfigService or an admin command. Starts as the option `debug`.
     setDebug: (on: boolean) -> (),

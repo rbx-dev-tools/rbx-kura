@@ -51,7 +51,7 @@ local function saveSession(
     -- The game's hooks before a save that keeps the session (A27); the release ran them when it
     -- was asked for, while the record was still held.
     if not release then
-        runSaveHooks(context, session, false)
+        runSaveHooks(context, session, false, nil)
     end
     if not session.finalCollected then
         local skipped = collectSlices(context, session, nil)
@@ -187,7 +187,13 @@ local function saveSession(
     elseif outcome == "Saved" and (release or (seen ~= nil and seen.releaseLanded)) then
         -- This write released the record, or found in the key the release of a teleport whose
         -- outcome was unknown (design 23.1): either way the session is over.
-        endSession(context, session, session.releaseReason, "Saved", tell)
+        endSession(
+            context,
+            session,
+            if session.releaseReason == "Requested" then "Requested" else "Saved",
+            "Saved",
+            tell
+        )
     else
         tell()
         if outcome == "Saved" then

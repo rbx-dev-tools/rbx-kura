@@ -29,7 +29,7 @@ local function eraseRecord(
     if here ~= nil and here.state == "Held" and deletionBlocked(context, here) then
         return "Busy"
     end
-    local unreleased: PlayerDataTypes.Reason? = releaseHere(context, here)
+    local unreleased: PlayerDataTypes.Reason? = releaseHere(context, here, "Erased")
     if unreleased ~= nil then
         return unreleased
     end
@@ -40,7 +40,7 @@ local function eraseRecord(
         local taken: SessionTypes.Session?, reason: PlayerDataTypes.Reason? = loadSession(context, id, nil, "quiet")
         if taken ~= nil then
             local blocked = deletionBlocked(context, taken)
-            unreleased = releaseHere(context, taken)
+            unreleased = releaseHere(context, taken, "Erased")
             if blocked then
                 return "Busy"
             elseif unreleased ~= nil then

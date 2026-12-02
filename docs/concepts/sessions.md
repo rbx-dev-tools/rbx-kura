@@ -63,6 +63,18 @@ end
 
 Annotate the local: the old type solver turns the literals a call answers into `string` in a local with no annotation.
 
+When a session ends, `released` says how its last write ended and why the session ended: `"Left"`, `"Released"`, `"Shutdown"`, `"Teleported"`, `"Requested"` (another server asked for the record), `"Replaced"`, `"Erased"` or `"LoadStopped"`. The `beforeSave` hooks get the same reason on the last save, so a game can, for example, close a round only on a real departure:
+
+```lua
+playerData.beforeSave(function(id, last, reason)
+    if last and reason ~= "Teleported" then
+        playerData.apply(id, endRound)
+    end
+end)
+```
+
+A game that binds its players itself releases a player who left with `releaseAsync(session, "Left")`.
+
 ## Outages
 
 When DataStore calls fail, sessions stay held: nobody is kicked and updates continue in memory. Saves are retried with jitter. Value cannot move until a save lands again (see [When value can move](moving-value.md)). When the service returns, the first `Saved` lets value move again; if another server took the record meanwhile, the answer is `NotOwned`, the session ends, and the progress made on the cut-off server is the only thing lost.

@@ -50,7 +50,7 @@ local function createAdminApi(
             return { ok = false, reason = reason or "Held" }
         end
         local refused: PlayerDataTypes.Reason? = resetSession(context, taken)
-        local unreleased: PlayerDataTypes.Reason? = releaseHere(context, taken)
+        local unreleased: PlayerDataTypes.Reason? = releaseHere(context, taken, "Released")
         if refused ~= nil then
             return { ok = false, reason = refused }
         elseif unreleased ~= nil then

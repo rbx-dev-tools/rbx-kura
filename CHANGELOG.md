@@ -154,6 +154,11 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Where a record stands** (A29): `state(id)` answers `"None"`, `"Loading"`, `"Held"`,
   `"Teleporting"` or `"Releasing"`, and while loading what the load waits for (`"Reading"`,
   `"Waiting"`, `"Resolving"`). Types `RecordState` and `LoadPhase`.
+- **Why a session ended** (A30): `released` gives a third value, the `EndReason` (`"Left"`,
+  `"Released"`, `"Shutdown"`, `"Teleported"`, `"Requested"`, `"Replaced"`, `"Erased"`,
+  `"LoadStopped"`), and a `beforeSave` hook gets it with `last`. `releaseAsync(session, reason?)`
+  takes `"Left"` or `"Released"`; `bindPlayers` gives `"Left"`. A function stored where
+  `(Session) -> SaveOutcome` is expected now needs a wrapper under LuauSolverV2.
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.

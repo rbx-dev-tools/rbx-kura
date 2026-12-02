@@ -66,7 +66,7 @@ local function loadSession(
         end
         waits += 1
         earlier.superseded = true
-        startRelease(context, earlier, "Saved")
+        startRelease(context, earlier, "Replaced")
         earlier.ended.awaitFor(services.tasks.delay, SessionFormat.REJOIN_WAIT_SECONDS)
     end
     context.sessions[session.path] = session
@@ -141,7 +141,7 @@ local function loadSession(
     if late ~= nil then
         -- Acquired too late to be of use, or refused by a plug-in: the record is given back
         -- before the load answers. A session that ended meanwhile has nothing to give back.
-        local release = startRelease(context, session, "Saved")
+        local release = startRelease(context, session, "LoadStopped")
         if release ~= nil then
             release.await()
         end

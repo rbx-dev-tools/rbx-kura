@@ -1,6 +1,6 @@
 -- Ends a session, once: nothing is read, changed or written through it again (design 7.1).
 -- `how` is "lost" when another server holds the record, or what the release ended with: "Saved",
--- "Requested", "NotOwned", "Unknown". The session leaves the tables of the instance before
+-- "Requested", "NotOwned", "Unknown"; `released` adds why it ended (A30). The session leaves the tables of the instance before
 -- anything is announced, so a listener that looks finds no session.
 --
 -- `between` runs once the session is out of the tables and before anyone is told: a save that
@@ -64,7 +64,7 @@ local function endSession(
         if how == "lost" then
             context.signals.sessionLost.fire(session.id)
         else
-            context.signals.released.fire(session.id, how)
+            context.signals.released.fire(session.id, how, session.releaseReason)
         end
     end
     session.ended.open(how)

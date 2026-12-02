@@ -63,7 +63,7 @@ local function teleportSession(
     end
 
     -- The game's last word before the snapshot (A27), while its changes are still accepted.
-    runSaveHooks(context, session, true)
+    runSaveHooks(context, session, true, "Teleported")
     if session.state ~= "Held" then
         return refuse(if context.closing then "Closing" else "Releasing")
     end
@@ -72,6 +72,9 @@ local function teleportSession(
     -- what the destination will load. The teleport drives the writes of the session until it is
     -- settled, so the periodic save is disarmed.
     session.state = "Teleporting"
+    -- What `released` says if this write releases the record; a release asked for meanwhile
+    -- replaces it (A30).
+    session.releaseReason = "Teleported"
     announceCanMoveValue(context, session)
     scheduleSaves(context, session)
 
@@ -111,7 +114,7 @@ local function teleportSession(
         -- A release was asked for meanwhile, by the game, by a newer load or by the shutdown: it
         -- has the record, even when the write that released it was the teleport's own.
         return refuse(if context.closing then "Closing" else "Releasing")
-    elseif session.endOutcome ~= "Saved" or session.releaseReason ~= "Saved" then
+    elseif session.endOutcome ~= "Saved" or session.releaseReason == "Requested" then
         -- Taken by another server, or handed over to one that asked for it.
         return refuse("NotOwned")
     elseif context.closing then
