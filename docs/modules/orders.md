@@ -100,3 +100,22 @@ The bounds are options of `createOrders(playerData, { maxPending, maxPerSender, 
 ## Refunds
 
 A refund comes from the refund webhook, outside the game. The endpoint hands it to a tool that calls `orders.refund(id, { purchase, operation, args, by })`. The order's id is `refund/<purchase>`, so a refund delivered twice is one order. The owner first looks for the purchase id among the purchases the receipts module granted: a refund of a purchase the record never granted is refused with `NotGranted`, recorded and does nothing.
+
+## Placing an order from outside the game
+
+A tool with no Roblox server (a support bot, a small web service, the endpoint of the refund webhook) places the same order through the data store API of Open Cloud. The tool lives in `tools/orders` of this repository and runs in [Lune](https://lune-org.github.io/docs), not in Roblox: a game copies nothing of it into a place.
+
+```sh
+export ROBLOX_API_KEY=...   # read, create and update on the universe's data stores
+lune run order -- <universeId> <store> <userId> <operation> <argsJson> <orderId>
+lune run order -- 1234567890 mygame.players.production.v1 1234567890 Admin.giveCoins 100 ticket-4521
+lune run order -- 1234567890 mygame.players.production.v1 1234567890 hold null ticket-4522 --note chargeback
+```
+
+`<store>` is the store of the player's records, as the game's naming names it (`<game>.players.<environment>.v<dataVersion>`); the key is `u<userId>`, or the one `--key` gives (a tester's profile, a world). `<operation>` is the name of a declared operation, or `hold` or `lift` with `null` arguments. `--by <sender>` sets the sender the quotas count (`support` by default), `--note <text>` the note. The key may also come from `--api-key`; it is sent in a request header and never printed. The command exits with 0 when the order is in the record (placed, or `Duplicate`: already there), 1 when it was refused or failed (run it again with the same order id), 2 when the command cannot be read.
+
+A game's own Lune tool calls the functions behind it: `placeCloudOrder(call, request, orderId)` and `refundCloudOrder(call, refund)` (`tools/orders`), where `call` holds the transport (`liveTransport()` of `bench/cloud`), the API key, the target (`universeId`, `store`, `key`), the stamp of the write (`cloudStamp(os.time())`) and, when the game changed them, the limits given to `createOrders`.
+
+**The record is the one a server would have written.** The tool runs the transform `orders.place` runs, `orderTransform`, on the value it reads, and answers with the same reasons. What changes is the write: Open Cloud has no `UpdateAsync`, so the tool reads the entry with its etag, runs the transform, and writes back only if the entry is still the one it read (an update conditioned on the etag, or a creation that fails when the key exists). Never a blind set. When a server saved the record in between, the write is refused and the tool reads again, up to 5 times. The user ids and attributes of the key are sent back with the value, since an update clears those it does not carry. A record that cannot be read (`Corrupt`, `NewerData`) or is erased is never written. Its writes carry `meta.written = { build = "order-tool", server = "open-cloud", place = 0 }`, so a reader sees where the last write came from.
+
+Every request of the tool is taken from the budget the game's servers share with Open Cloud (requirements, section 0): an order is two to four requests.
