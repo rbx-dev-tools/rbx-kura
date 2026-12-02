@@ -9,7 +9,7 @@ return function(game: any, Enum: any)
     local Kura = require("../../../../src") -- shown: local Kura = require(ServerStorage.Kura)
     local declareShop = declare -- shown: local declareShop = require(ServerStorage.Game.shop) -- the module above
 
-    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ storeName = "mygame" })
     local shop = declareShop(store) -- before any player is loaded
     Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",

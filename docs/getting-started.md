@@ -37,7 +37,7 @@ local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 local Kura = require(ServerStorage.Kura)
 
-local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+local store = Kura.createStore({ storeName = "mygame" })
 
 local coins = store.slice({ key = "coins", default = { balance = 0 } })
 
@@ -82,7 +82,7 @@ Press Play and wait a minute: the leaderboard shows 10 coins, then 20. Stop, pre
 
 ### What just happened
 
-- **`createStore`** creates the library for your game. `game` is a short name for your game, used in the names of its data stores. `dataVersion` starts at 1. The library finds the Roblox services it needs by itself; a test outside Roblox hands it others with the `services` option ([Studio and testing](guides/studio-and-testing.md)).
+- **`createStore`** creates a store for your game. `storeName` is the name of its data store, used as is: the other stores the library needs are named after it (`<storeName>.world`, `<storeName>.quarantine`...). Change it to start every player from empty data before release; in Studio, name another store if you want your tests apart from your live data (`if RunService:IsStudio() then "PlayerData-studio" else "PlayerData"`). The library finds the Roblox services it needs by itself; a test outside Roblox hands it others with the `services` option ([Studio and testing](guides/studio-and-testing.md)).
 - **A slice** is one part of a player's data, owned by one feature: here the coins. It has a key and a default. A new player starts with the default, `{ balance = 0 }`.
 - **An operation** is a named change of a slice. Its `run` function gets the current data and returns the new data. It must not wait, and it must not read anything but its arguments: the library may run it twice to check it. `store.apply(userId, earn, 10)` runs it on one player. It never waits either: the change is made in memory, and the library saves it a few seconds later.
 - **`bindPlayers`** loads the data of each player who joins and saves it when they leave. While a server holds a player's data, it has a **session** for that player: no other server can change that data. If the data cannot be loaded, or another server takes it over, the player is sent away with the message you gave.
@@ -163,7 +163,7 @@ end)
     local ServerStorage = game:GetService("ServerStorage")
     local Kura = require(ServerStorage.Kura)
 
-    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ storeName = "mygame" })
 
     local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
@@ -280,7 +280,7 @@ A purchase is never lost and never granted twice. The coins and the id of the pu
     local ServerStorage = game:GetService("ServerStorage")
     local Kura = require(ServerStorage.Kura)
 
-    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ storeName = "mygame" })
     local receipts = Kura.createReceipts(store)
 
     local coins = store.slice({ key = "coins", default = { balance = 0 } })
@@ -424,7 +424,7 @@ The coins leave the sender at once. They reach the receiver exactly once: right 
     local ServerStorage = game:GetService("ServerStorage")
     local Kura = require(ServerStorage.Kura)
 
-    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ storeName = "mygame" })
     local receipts = Kura.createReceipts(store)
     local inbox = Kura.createInbox(store)
 
@@ -581,7 +581,7 @@ Every reason is listed with what to do in [Reasons](reference/reasons.md).
     local ServerStorage = game:GetService("ServerStorage")
     local Kura = require(ServerStorage.Kura)
 
-    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ storeName = "mygame" })
     local receipts = Kura.createReceipts(store)
     local inbox = Kura.createInbox(store)
 
@@ -742,7 +742,7 @@ end
     local ServerStorage = game:GetService("ServerStorage")
     local Kura = require(ServerStorage.Kura)
 
-    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ storeName = "mygame" })
     local receipts = Kura.createReceipts(store)
     local inbox = Kura.createInbox(store)
 

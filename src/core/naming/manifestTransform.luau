@@ -1,12 +1,11 @@
 -- The check of the naming manifest, as a pure transform (N5). The manifest lists the store names
--- a game has used, by environment. A name that is not there when others are means the name
--- changed: a new data version, a renamed game. It is listed and reported, except in production
--- without `acknowledged`, where nothing is written and the start fails: a reset has to be a stated
--- decision.
+-- a game has used, by environment (Studio, the test world, live servers). A name that is not there
+-- when others are means the name changed: a reset, or a store added. It is listed and reported,
+-- except on a live server without `acknowledged`, where nothing is written and the start fails: a
+-- reset has to be a stated decision.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 local asTable = require("../../libraries/asTable")
-local placeOfStore = require("./placeOfStore")
 
 local function readManifest(value: unknown): NamingTypes.Manifest
     local manifest: NamingTypes.Manifest = { format = NamingFormat.MANIFEST_FORMAT, names = {} }
@@ -42,20 +41,15 @@ local function manifestTransform(
     if #missing == 0 then
         return nil, { outcome = "Known", changed = false }
     end
-    -- A rename is a main store missing while names of the same place are listed. The store of a
-    -- tester override is an addition, and a place the manifest has no name of starts its list.
+    -- A rename is a watched store missing while other names are listed; the first name of an
+    -- environment starts its list.
     local changed = false
     for _, store in missing do
-        if table.find(input.watched, store) ~= nil then
-            local place = placeOfStore(store)
-            for name in known do
-                if placeOfStore(name) == place then
-                    changed = true
-                end
-            end
+        if table.find(input.watched, store) ~= nil and next(known) ~= nil then
+            changed = true
         end
     end
-    if changed and input.environment == "production" and not input.acknowledged then
+    if changed and input.environment == "live" and not input.acknowledged then
         return nil, { outcome = "Refused", changed = true }
     end
     local listed = table.clone(known)

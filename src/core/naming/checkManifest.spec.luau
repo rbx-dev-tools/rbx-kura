@@ -1,6 +1,6 @@
 -- Requirement N5, scenario "name version changed": the manifest of store names is checked at start.
--- A name missing from it while others are there is reported, and in production the start fails
--- unless the configuration acknowledges the reset.
+-- A store name missing from it while others are there is reported, and on a live server the start
+-- fails unless `acknowledgedReset` names the new store name.
 local Kura = require("../..")
 local KuraTypes = require("../../KuraTypes")
 local NamingFormat = require("./NamingFormat")
@@ -18,8 +18,12 @@ type Start = {
 }
 
 -- One server of the game, with a players port that has one player waiting to join.
-local function startServer(world: Testing.MemoryWorld, job: string, config: KuraTypes.Config): Start
+-- `live`: the server says it is neither Studio nor the test world, as a live server does.
+local function startServer(world: Testing.MemoryWorld, job: string, config: KuraTypes.Config, live: boolean?): Start
     local services = world.server(job)
+    if live then
+        services.server.testWorld = nil
+    end
     local observed = false
     services.players = {
         observe = function(_: (userId: number, left: (onLeft: () -> ()) -> ()) -> ()): () -> ()
@@ -40,7 +44,7 @@ local function startServer(world: Testing.MemoryWorld, job: string, config: Kura
 end
 
 local function listed(world: Testing.MemoryWorld, environment: string): { string }
-    local stored = world.stored("mygame." .. NamingFormat.MANIFEST_KIND, NamingFormat.MANIFEST_KEY)
+    local stored = world.stored(NamingFormat.MANIFEST_STORE, NamingFormat.MANIFEST_KEY)
     local names: { string } = {}
     local fields = asTable(stored)
     local byEnvironment = if fields ~= nil then asTable(fields.names) else nil
@@ -55,89 +59,60 @@ local function listed(world: Testing.MemoryWorld, environment: string): { string
 end
 
 return function(spec: SpecTypes.Spec)
-    spec.test("in production a new data version fails the start until the reset is stated", function(expect)
+    spec.test("on a live server a new store name fails the start until the reset is stated", function(expect)
         local world = Testing.createMemoryWorld()
-        local first = startServer(world, "a", { game = "mygame", dataVersion = 1, environment = "production" })
+        local first = startServer(world, "a", { storeName = "PlayerData" }, true)
         Kura.bindPlayers(first.store, { loadFailed = "x", sessionLost = "y" })
-        expect.truthy(first.joined(), "the first start lists its names and binds the players")
-        expect.equal(listed(world, "production"), { "mygame.player.prod.v1", "mygame.world.prod.v1" })
+        expect.truthy(first.joined(), "the first start lists its name and binds the players")
+        expect.equal(listed(world, "live"), { "PlayerData" })
         expect.equal(first.store.checkManifestAsync(), { outcome = "Known", changed = false })
 
-        local renamed = startServer(world, "b", { game = "mygame", dataVersion = 2, environment = "production" })
+        local renamed = startServer(world, "b", { storeName = "PlayerData2" }, true)
         expect.fails(function()
             Kura.bindPlayers(renamed.store, { loadFailed = "x", sessionLost = "y" })
         end)
         expect.equal(renamed.joined(), false, "no player is loaded on a start that failed")
-        expect.equal(#listed(world, "production"), 2, "nothing written")
+        expect.equal(listed(world, "live"), { "PlayerData" }, "nothing written")
         expect.truthy(#world.warnings > 0, "reported")
 
-        local stated = startServer(world, "c", {
-            game = "mygame",
-            dataVersion = 2,
-            environment = "production",
-            acknowledgedReset = 2,
-        })
+        -- A reset that names another store name states nothing.
+        local other = startServer(world, "c", { storeName = "PlayerData2", acknowledgedReset = "PlayerData3" }, true)
+        expect.equal(other.store.checkManifestAsync(), { outcome = "Refused", changed = true })
+
+        local stated = startServer(world, "d", { storeName = "PlayerData2", acknowledgedReset = "PlayerData2" }, true)
         Kura.bindPlayers(stated.store, { loadFailed = "x", sessionLost = "y" })
         expect.truthy(stated.joined())
-        expect.equal(#listed(world, "production"), 4, "the new names are listed")
+        expect.equal(listed(world, "live"), { "PlayerData", "PlayerData2" }, "the new name is listed")
     end)
 
-    spec.test("outside production a changed name is reported and listed, and the start goes on", function(expect)
+    spec.test("Studio and the test world report and list a changed name, and the start goes on", function(expect)
         local world = Testing.createMemoryWorld()
-        local first = startServer(world, "a", { game = "mygame", dataVersion = 1, environment = "test" })
+        local first = startServer(world, "a", { storeName = "mygame" })
         expect.equal(first.store.checkManifestAsync(), { outcome = "Added", changed = false })
-        local renamed = startServer(world, "b", { game = "mygame", dataVersion = 2, environment = "test" })
+        local renamed = startServer(world, "b", { storeName = "mygame2" })
         local warnings = #world.warnings
         expect.equal(renamed.store.checkManifestAsync(), { outcome = "Added", changed = true })
         expect.equal(#world.warnings, warnings + 1, "reported")
-        expect.equal(listed(world, "production"), {}, "each environment is listed apart")
+        expect.equal(listed(world, "test"), { "mygame", "mygame2" })
+        expect.equal(listed(world, "live"), {}, "each environment is listed apart")
+        -- The names a test or Studio wrote never stop a live server.
+        local live = startServer(world, "c", { storeName = "PlayerData" }, true)
+        expect.equal(live.store.checkManifestAsync(), { outcome = "Added", changed = false })
     end)
 
-    spec.test("a tester's store is listed with the others", function(expect)
+    spec.test("a tester override changes no store name", function(expect)
         local world = Testing.createMemoryWorld()
         local server = startServer(world, "a", {
-            game = "mygame",
-            dataVersion = 1,
-            environment = "test",
-            testers = { [USER_ID] = { dataVersion = 9 } },
-        })
-        server.store.checkManifestAsync()
-        expect.equal(
-            listed(world, "test"),
-            { "mygame.player.test.v1", "mygame.player.test.v9", "mygame.world.test.v1" }
-        )
-    end)
-
-    spec.test("in production a tester override and a second place are additions, never a refusal", function(expect)
-        local world = Testing.createMemoryWorld()
-        local live = startServer(world, "a", { game = "mygame", dataVersion = 1, environment = "production" })
-        expect.equal(live.store.checkManifestAsync().outcome, "Added")
-        -- A QA account is given a fresh profile on the live configuration.
-        local tester = startServer(world, "b", {
-            game = "mygame",
-            dataVersion = 1,
-            environment = "production",
-            testers = { [USER_ID] = { dataVersion = 2 } },
-        })
-        Kura.bindPlayers(tester.store, { loadFailed = "x", sessionLost = "y" })
-        expect.truthy(tester.joined(), "the start goes on")
-        expect.equal(
-            listed(world, "production"),
-            { "mygame.player.prod.v1", "mygame.player.prod.v2", "mygame.world.prod.v1" }
-        )
-        -- The second place of the universe names its stores by place.
-        local placed =
-            startServer(world, "c", { game = "mygame", dataVersion = 1, environment = "production", place = 2 })
-        expect.equal(placed.store.checkManifestAsync(), { outcome = "Added", changed = false })
-        -- A new data version of that place is still a rename of it.
-        local renamed =
-            startServer(world, "d", { game = "mygame", dataVersion = 3, environment = "production", place = 2 })
-        expect.equal(renamed.store.checkManifestAsync(), { outcome = "Refused", changed = true })
+            storeName = "mygame",
+            testers = { [USER_ID] = { tester = "qa" } },
+        }, true)
+        expect.equal(server.store.checkManifestAsync(), { outcome = "Added", changed = false })
+        expect.equal(listed(world, "live"), { "mygame" })
     end)
 
     spec.test("a manifest that cannot be read is tried again, then left unchecked", function(expect)
         local world = Testing.createMemoryWorld()
-        local server = startServer(world, "a", { game = "mygame", dataVersion = 1, environment = "production" })
+        local server = startServer(world, "a", { storeName = "mygame" })
         world.setOutage(true)
         local seen: { value: unknown } = { value = nil }
         server.services.tasks.spawn(function()

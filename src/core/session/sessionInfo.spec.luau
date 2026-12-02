@@ -8,7 +8,7 @@ local createStore = require("../store/createStore")
 local writeRecord = require("../record/writeRecord")
 
 local USER = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 
 type Loaded = { isNew: boolean, sessions: number }
 
@@ -126,8 +126,7 @@ return function(spec: SpecTypes.Spec)
                 zones = {},
             })
         )
-        local store =
-            createStore({ services = world.server("a"), game = "spec", dataVersion = 1, environment = "test" })
+        local store = createStore({ services = world.server("a"), storeName = "spec" })
         store.slice({
             key = "level",
             default = { value = 0 },

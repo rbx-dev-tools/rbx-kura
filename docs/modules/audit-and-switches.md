@@ -38,7 +38,7 @@ To turn a feature off, a tool writes the whole value. In Studio, the command bar
 ```luau
 local Kura = require(game:GetService("ServerStorage").Kura)
 
-local name = Kura.buildName({ game = "mygame", environment = "studio", dataVersion = 1 }, "switches", nil, true)
+local name = Kura.buildName({ storeName = "mygame" }, "switches", nil, true)
 -- The whole value is replaced: write every switch that must not take its default.
 game:GetService("DataStoreService"):GetDataStore(name.store):SetAsync("switches", {
     shop = false, -- every purchase now answers NotProcessedYet
@@ -47,7 +47,7 @@ game:GetService("DataStoreService"):GetDataStore(name.store):SetAsync("switches"
 })
 ```
 
-The key is `switches` in the store `<game>.switches.<environment>.v<dataVersion>`, for example `mygame.switches.prod.v1`. For production, write it with your own tool (Open Cloud).
+The key is `switches` in the store `<storeName>.switches`, for example `mygame.switches`. For live servers, write it with your own tool (Open Cloud).
 
 ### The switches the library knows
 
@@ -79,7 +79,7 @@ The key is `switches` in the store `<game>.switches.<environment>.v<dataVersion>
 
 - The switches **fail closed**: until the first successful read, and after two minutes without one, every switch is off, and moves of value are refused unless `blockMovesWhenUnreadable` is false. That age is computed at each call, so a server that wakes from a freeze is closed before any of its threads acts.
 - A change takes effect within the poll period (30 seconds) plus one read, while reads succeed. A failed read is tried again after 5 seconds.
-- A new `dataVersion` names another store: the switches start from the defaults there.
+- A new `storeName` names another store: the switches start from the defaults there.
 
 ## Audit events
 

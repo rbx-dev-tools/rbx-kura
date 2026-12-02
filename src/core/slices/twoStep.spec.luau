@@ -43,9 +43,7 @@ local function startBuild(
     local services = world.server(jobId)
     local store = Kura.createStore({
         services = services,
-        game = "mygame",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "mygame",
         rollout = "twoStep",
     })
     Kura.createSwitches(store)
@@ -112,8 +110,7 @@ local function storedOf(world: Testing.MemoryWorld, build: Build, id: number): W
 end
 
 local function switchOn(world: Testing.MemoryWorld, names: { string })
-    local name =
-        Kura.buildName({ game = "mygame", environment = "test", dataVersion = 1 }, SwitchFormat.STORE_KIND, nil, false)
+    local name = Kura.buildName({ storeName = "mygame" }, SwitchFormat.STORE_KIND, nil, false)
     local value: { [string]: boolean } = {}
     for _, switch in names do
         value[switch] = true
@@ -241,9 +238,7 @@ return function(spec: SpecTypes.Spec)
         -- An older build kept the pets in their own slice.
         local older = Kura.createStore({
             services = world.server("older"),
-            game = "mygame",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "mygame",
         })
         local pets = older.slice<<Fields>>({ key = "pets", default = {} })
         local loaded = older.loadAsync(CLARA)
@@ -256,9 +251,7 @@ return function(spec: SpecTypes.Spec)
         local services = world.server("newer")
         local store = Kura.createStore({
             services = services,
-            game = "mygame",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "mygame",
             rollout = "twoStep",
         })
         local switched: { [string]: boolean } = { ["schema.companions.codec0.v0"] = true }
@@ -294,9 +287,7 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local store = Kura.createStore({
             services = world.server("job"),
-            game = "mygame",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "mygame",
             rollout = "twoStep",
         })
         store.slice({ key = "coins", default = { balance = 0 } })

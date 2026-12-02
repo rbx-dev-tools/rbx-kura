@@ -24,9 +24,7 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
 
     local made = createStore({
         services = createMemoryWorld().server("job"),
-        game = "mygame",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "mygame",
     })
     local store, plugins = watchPlugins(made)
     -- The same signal, counting who listens to it.

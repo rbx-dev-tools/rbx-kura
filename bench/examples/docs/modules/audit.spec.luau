@@ -9,7 +9,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("each operation becomes an event, posted in a batch", function(expect)
         local world = Testing.createMemoryWorld()
         local services = world.server("a")
-        local store = Kura.createStore({ services = services, game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = services, storeName = "docs" })
         local posted: { unknown } = {}
         local audit = createAudit(store, {
             GetService = function(_: unknown, _: string)

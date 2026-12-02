@@ -98,7 +98,7 @@ end
 
 ### Where the decisions are kept
 
-Each trade is decided by one write in a key of its own, outside the records. **The library keeps that key for you**: a data store of the instance, named by the naming function like the stores of the records (`<game>.decisions.<environment>.v<dataVersion>`, `mygame.decisions.prod.v1` in production). It goes through the storage the instance chose, so a Studio with no access to the data stores keeps its decisions in memory with its records. A key holds the names of the records of one trade and who decided, never game data, and is removed once every record is resolved.
+Each trade is decided by one write in a key of its own, outside the records. **The library keeps that key for you**: a data store of the instance, named by the naming function like the stores of the records (`<storeName>.decisions`, `mygame.decisions`). It goes through the storage the instance chose, so a Studio with no access to the data stores keeps its decisions in memory with its records. A key holds the names of the records of one trade and who decided, never game data, and is removed once every record is resolved.
 
 A game that wants its decisions somewhere else gives a `DecisionStore` of its own, `{ update, remove, read }`, as `config.decisions`: `update(id, transform)` is a compare and set (`UpdateAsync`, where a transform that returns nil writes nothing), `remove(id)` a removal, `read(id)` what the service holds now, never a cached value. Every call yields and may raise. It must be durable for as long as a player may stay away: a MemoryStore is not (its items expire after 45 days at most, and the service promises no durability).
 

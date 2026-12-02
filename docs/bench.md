@@ -1062,9 +1062,9 @@ passes there before it is sent anywhere.
 
 ### Store names and cleanup of the core suite
 
-The stores of a run come out of the core's own naming function (requirement N3), for the game
-`rbxpd-ci`, the environment `test`, and the run id as the test run:
-`rbxpd-ci.player.test.v1.r<run id>`, the same with `world`, with `shared-ctr` for the counter of
+The stores of a run come out of the core's own naming function (requirement N3), from the store
+name `rbxpd-ci-<run id>` (`bench/realcore/coreStoreName.luau`): that store, then
+`rbxpd-ci-<run id>.world`, the same with with `shared-ctr` for the counter of
 `shared`, with `decisions` for the built-in decision store of the trade, and with `sync` for the
 marks. The run id is the one of the conformance suite (`gh-<run>-<attempt>` or `local-<random>`).
 At the end the runner deletes these five, plus any other store the experience lists that the
@@ -1154,7 +1154,7 @@ The unknowns the suite was written to settle:
 - **Three tasks, three servers**: yes. The three digests differ.
 - **`JobId`**: real on all three (no made-up id), `IsStudio` false, and the place version is the
   build.
-- **Store names with dots** (`rbxpd-ci.player.test.v1.r<run id>`): accepted. Every load, save and
+- **Store names with dots** (`rbxpd-ci.player.test.v1.r<run id>`, the naming of that run): accepted. Every load, save and
   read went through, and the three stores were listed and deleted.
 - **The queue**: the three tasks started within 0.7 s of each other by their wall clocks; A found
   the mark of B at once and B found the mark of A at its first poll (2.3 s). The 90 s of the

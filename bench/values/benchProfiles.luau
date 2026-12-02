@@ -20,8 +20,7 @@ local function benchProfiles(seed: number): { ValuesTypes.Profile }
     end
     assert(soup ~= nil, "the bench has no soup scenario")
     local result = runScenario(soup, adapterFactories.kura(), seed)
-    local store =
-        buildName({ game = "bench", environment = "test", dataVersion = 1 }, NamingFormat.PLAYER_KIND, nil, false).store
+    local store = buildName({ storeName = "bench" }, NamingFormat.PLAYER_KIND, nil, false).store
     local profiles: { ValuesTypes.Profile } = {}
     for _, key in result.world.backend.keys(store) do
         local record = readRecord((result.world.backend.read(store, key)))

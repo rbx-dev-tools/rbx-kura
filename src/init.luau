@@ -4,7 +4,7 @@
 -- finds the engine itself; a spec passes `services` in the options:
 --
 --   local Kura = require(ServerStorage.Kura)
---   local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+--   local store = Kura.createStore({ storeName = "mygame" })
 --   local receipts = Kura.createReceipts(store)
 --
 -- A module a game never creates costs nothing: it registers no plug-in and its zone never appears

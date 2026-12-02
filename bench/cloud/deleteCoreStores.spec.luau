@@ -9,11 +9,11 @@ local CREDENTIALS: CloudTypes.Credentials = { key = "made-up-key", universeId = 
 local RUN = "gh-1234567890-1"
 local STORES = "https://apis.roblox.com/cloud/v2/universes/1234567890/data-stores"
 local OWN = {
-    "rbxpd-ci.player.test.v1.rgh-1234567890-1",
-    "rbxpd-ci.world.test.v1.rgh-1234567890-1",
-    "rbxpd-ci.sync.test.v1.rgh-1234567890-1",
-    "rbxpd-ci.shared-ctr.test.v1.rgh-1234567890-1",
-    "rbxpd-ci.decisions.test.v1.rgh-1234567890-1",
+    "rbxpd-ci-gh-1234567890-1",
+    "rbxpd-ci-gh-1234567890-1.world",
+    "rbxpd-ci-gh-1234567890-1.sync",
+    "rbxpd-ci-gh-1234567890-1.shared-ctr",
+    "rbxpd-ci-gh-1234567890-1.decisions",
 }
 
 local function encode(text: string): string
@@ -40,14 +40,17 @@ return function(spec: SpecTypes.Spec)
         local deleted: { string } = {}
         local fake = createFakeTransport(function(request)
             if request.method == "GET" then
-                expect.equal(request.url, `{STORES}?maxPageSize=100&filter=id.startsWith(%22rbxpd-ci.%22)`)
+                expect.equal(
+                    request.url,
+                    `{STORES}?maxPageSize=100&filter=id.startsWith(%22rbxpd-ci-gh-1234567890-1%22)`
+                )
                 return listing({
                     OWN[1],
-                    "rbxpd-ci.quarantine.test.v1.rgh-1234567890-1",
-                    "rbxpd-ci.player.test.v1.rgh-1234567890-2",
-                    "rbxpd-ci.player.prod.v1",
-                    "rbxpd-ci.player.test.v1",
-                    "othergame.player.test.v1.rgh-1234567890-1",
+                    "rbxpd-ci-gh-1234567890-1.quarantine",
+                    "rbxpd-ci-gh-1234567890-10",
+                    "rbxpd-ci-gh-1234567890-10.world",
+                    "rbxpd-ci",
+                    "othergame-gh-1234567890-1",
                     "rbxpd-ci_gh-1234567890-1_cases",
                     "PlayerData",
                 })
@@ -65,8 +68,8 @@ return function(spec: SpecTypes.Spec)
             `{STORES}/{OWN[3]}`,
             `{STORES}/{OWN[4]}`,
             `{STORES}/{OWN[5]}`,
-            `{STORES}/rbxpd-ci.quarantine.test.v1.rgh-1234567890-1`,
-        }, "another run, another environment, another game and the other suite are never touched")
+            `{STORES}/rbxpd-ci-gh-1234567890-1.quarantine`,
+        }, "another run, another game and the other suite are never touched")
         expect.equal(#cleanup.deleted, 6)
         expect.equal(cleanup.failed, {})
     end)
@@ -75,7 +78,7 @@ return function(spec: SpecTypes.Spec)
         local fake = createFakeTransport(function(request)
             if request.method == "GET" then
                 return { ok = false, statusCode = 400, body = "bad filter" }
-            elseif string.find(request.url, ".sync.", 1, true) then
+            elseif string.find(request.url, ".sync", 1, true) then
                 return { ok = false, statusCode = 403, body = "no permission" }
             end
             return { ok = false, statusCode = 404, body = "not found" }

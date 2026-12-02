@@ -11,8 +11,7 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local store = Kura.createStore({
             services = world.server("a"),
-            game = "docs",
-            dataVersion = 1,
+            storeName = "docs",
             kinds = { slot = { maxSlots = 2 } },
         })
         local game = declareCoins(store)

@@ -9,7 +9,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("the latest balance is written once per flush", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local shared = declareCoins(store)
         local written: { string } = {}
         local board = {

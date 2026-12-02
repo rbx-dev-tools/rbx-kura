@@ -76,14 +76,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
     local environment: ControlTypes.Environment = readEnvironment(services.server)
     local warnedOptions: { [string]: boolean } = {}
     local settings = resolveOptions(config, nil, nil, environment, warnedOptions, services.report.warn)
-    local naming = resolveContext({
-        game = config.game,
-        dataVersion = config.dataVersion,
-        environment = config.environment,
-        place = config.place,
-        testRun = config.testRun,
-        testers = config.testers,
-    }, isStudio)
+    local naming = resolveContext(config.storeName, config.testers, config.acknowledgedReset)
     -- The storage is chosen once, before any load (A18): every call of the instance, and of the
     -- modules built on its host, goes through this port. The services the game gave are left as
     -- they are; the budget they share between instances (`writes`) is the same table.
@@ -394,7 +387,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             return nameRecord(context.naming, id, isStudio)
         end,
         checkManifestAsync = function()
-            return checkManifest(stored, context.naming, isStudio, config.acknowledgedReset)
+            return checkManifest(stored, context.naming, environment, config.acknowledgedReset)
         end,
         host = host,
         storage = storage.state,

@@ -11,7 +11,7 @@ local createStore = require("../store/createStore")
 local readRecord = require("../record/readRecord")
 
 local USER = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 
 local function zonesOf(world: TestingTypes.MemoryWorld): { [string]: unknown }
     local record = readRecord(world.stored(STORE, KEY))
@@ -111,7 +111,7 @@ return function(spec: SpecTypes.Spec)
                 coroutine.resume(thread)
             end
         end
-        local store = createStore({ services = services, game = "spec", dataVersion = 1, environment = "test" })
+        local store = createStore({ services = services, storeName = "spec" })
         local plugin = createNotesPlugin(store)
         store.loadAsync(USER)
         local host = store.host

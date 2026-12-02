@@ -11,7 +11,7 @@ local createPlayersPort = require("../../testing/createPlayersPort")
 local interceptCalls = require("../../testing/interceptCalls")
 
 local USER_ID = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 local MESSAGES: StoreTypes.PlayerMessages = { loadFailed = "no data", sessionLost = "moved" }
 
 -- The session id that owns the key, nil when the record is free.
@@ -183,9 +183,9 @@ return function(spec: SpecTypes.Spec)
         services.players = players.port
         bindPlayers(game.store, MESSAGES)
 
-        world.put("spec.player.test.v1", "u1234567890", { format = 99 })
+        world.put("spec", "u1234567890", { format = 99 })
         players.join(USER_ID)
         expect.equal(players.kicks, { "1234567890 no data" })
-        expect.equal(world.stored("spec.player.test.v1", "u1234567890"), { format = 99 })
+        expect.equal(world.stored("spec", "u1234567890"), { format = 99 })
     end)
 end

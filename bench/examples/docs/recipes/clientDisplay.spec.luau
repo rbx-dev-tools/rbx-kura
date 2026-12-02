@@ -9,7 +9,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("the client is sent the value at the load, at each change and when it asks", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local shared = declareCoins(store)
         local sent: { number } = {}
         local asked: ((player: unknown) -> ())? = nil

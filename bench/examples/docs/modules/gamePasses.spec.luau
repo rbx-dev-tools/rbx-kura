@@ -9,7 +9,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a trial unlocks the bonus and grants nothing; the purchase grants the sword once", function(expect)
         local world = Testing.createMemoryWorld()
         local owned = false
-        local store = Kura.createStore({ services = world.server("game"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("game"), storeName = "docs" })
         local armory = store.slice<<{ swords: { string } }>>({ key = "armory", default = { swords = {} } })
         local game = createPasses(store, armory, function(_: number, _: number): Kura.PassOwnership
             return { owned = owned, active = true }

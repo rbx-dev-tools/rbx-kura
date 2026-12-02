@@ -3,7 +3,6 @@ local TransactionFormat = require("../../src/modules/transactions/TransactionFor
 local buildName = require("../../src/core/naming/buildName")
 
 local GAME = "bench"
-local DATA_VERSION = 1
 
 -- The channel of the core's `allow` each transfer of `gameTransfers` goes through, which the
 -- switch of that name closes (X1, design 11.6). Typed as a map: it is indexed by any name.
@@ -30,7 +29,6 @@ table.freeze(UNLOCKED_STATES)
 local CoreAdapterFormat = {
     -- The game prefix and the data version of the naming context (design 11.7).
     GAME = GAME,
-    DATA_VERSION = DATA_VERSION,
     -- The one slice the test game's data lives in.
     SLICE_KEY = "game",
     -- Where a build that renames the slice keeps it, and the migration that moves it there, a move
@@ -47,12 +45,7 @@ local CoreAdapterFormat = {
     -- names for this game (design 11.4).
     DROP_KIND = "Game.item",
     PICK_UP_TRANSFER = "pickUp",
-    DECISION_STORE = buildName(
-        { game = GAME, environment = "test", dataVersion = DATA_VERSION },
-        TransactionFormat.DECISION_KIND,
-        nil,
-        false
-    ).store,
+    DECISION_STORE = buildName({ storeName = GAME }, TransactionFormat.DECISION_KIND, nil, false).store,
     -- The shared values of the test game (capability `shared`, design 34): one guild, its bank and
     -- its members, which holds at most `GUILD_MAX_MEMBERS`, and one counter of eggs.
     GUILD_KIND = "guild",

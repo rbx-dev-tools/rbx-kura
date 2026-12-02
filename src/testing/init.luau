@@ -4,7 +4,7 @@
 --
 --   local Testing = require("../vendor/rbx-playerdata/src/testing")
 --   local world = Testing.createMemoryWorld()
---   local store = Kura.createStore({ services = world.server("server-a"), game = "spec", dataVersion = 1 })
+--   local store = Kura.createStore({ services = world.server("server-a"), storeName = "spec" })
 --   world.failNext("UpdateAsync", key, "after") -- the next write lands, and its call raises
 --
 -- `createMemoryWorld` gives several servers over one set of stores and one clock, with failures

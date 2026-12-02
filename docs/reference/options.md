@@ -14,8 +14,7 @@ return function(services: Kura.Services)
     -- The instance: for every slice that sets nothing itself.
     local store = Kura.createStore({
         services = services,
-        game = "mygame",
-        dataVersion = 1,
+        storeName = "mygame",
         maxBytes = 100000,
         debug = false, -- switched live with `store.setDebug(true)`
     })
@@ -50,7 +49,7 @@ end
 Two mistakes raise at the declaration, so a typo never keeps a default silently:
 
 ```text
-createStore: "freezeValue" is not an option; known here: dataVersion, debug, detectYields, ...
+createStore: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, debug, detectYields, ...
 the option "writes" takes a writes, not cloned
 ```
 
@@ -62,7 +61,7 @@ Some options are **development checks**: they catch a bug of the game before a p
 the option freezeValues = false is ignored in studio: this check stays on there (C4)
 ```
 
-On a live server your value is used. What decides is where the code runs, as the services say it, not the field `environment`, which only names the stores. "As set" in the table means Studio uses your value like a live server.
+On a live server your value is used. What decides is where the code runs, as the services say it, not the store name you give. "As set" in the table means Studio uses your value like a live server.
 
 ## Every option
 
@@ -207,17 +206,14 @@ These fields describe a declaration; they are not trade-offs.
 
 | Where | Fields |
 |---|---|
-| instance | `game` and `dataVersion` (required), `environment`, `place`, `testRun`, `testers`, `acknowledgedReset`, `kinds`, `services` |
+| instance | `storeName` (required), `testers`, `acknowledgedReset`, `kinds`, `services` |
 | slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `codec`, `kind` |
 | operation, action | `name` and `run` (required), `category`, `once`, `marker` |
 
-- `game` is a short prefix used in the store names, and `dataVersion` the version of your data: changing it starts every player from empty data, which is for before release.
-- `environment` is `"production"`, `"staging"`, `"test"` or `"studio"`; absent, it is `"studio"` in Studio and `"production"` elsewhere. Asking for `"production"` in Studio raises. The set is closed on purpose: each name is a class the library acts on (Studio never touches `production`, a silent rename of the stores stops the start in `production` only, negative test user ids exist in `studio` only), and a free name would say nothing of its class.
-  **Several deployments of one game.** Data stores belong to one experience: deployments in separate experiences (a `pvp-dev`, a `pvp-staging` and a `pvp-prod` experience) never share a store, and each keeps the default, `"production"` on its live servers and `"studio"` in Studio. Deployments that share one experience map each to its class, `{ game = "pvp", environment = "test" }`, `"staging"`, then `"production"`; a second deployment of one class goes in the `game` prefix (`{ game = "pvp-qa", environment = "staging" }`), never in the environment.
-
-- `place` names the stores of one place, for data a game keeps per place; `testRun` the stores of one integration run.
-- `testers` isolates players by configuration (N4), by user id: `{ [1234567890] = { tester = "fresh" } }` gives that player another profile under the same id, `{ dataVersion = 2 }` a fresh data version, both together both. No code change.
-- `acknowledgedReset` states a reset in production (N5): the data version whose new store names the manifest may list while it lists others. Without it, `bindPlayers` fails the start when the names changed.
+- `storeName` is the name of the data store of the instance, used as is: its records live in the store of that name, and every other store of the instance derives from it, `<storeName>.world`, `<storeName>.quarantine`, `<storeName>.own.u<userId>` for slots and member records, `<storeName>.decisions` for trades. It holds letters, digits, underscores and dashes, and `createStore` refuses one too long for `<storeName>.quarantine` to fit in the 50 characters of a data store name (39 characters at most). A new name starts every record from its default: that is how a game resets its data before release.
+  **Studio is the game's choice.** The library adds no suffix and refuses nothing in Studio: a game that keeps Studio apart from its live data says so in the name, `storeName = if RunService:IsStudio() then "PlayerData-studio" else "PlayerData"`. Deployments in separate experiences never share a store; deployments that share one experience give each its own name.
+- `testers` isolates players by configuration (N4), by user id: `{ [1234567890] = { tester = "qa" } }` gives that player another profile under the same id, in the same store, on a live server as in Studio. No code change.
+- `acknowledgedReset` states a reset on a live server (N5): a string, the new `storeName`. The library keeps the store names a game has used in a manifest (the fixed store `kura.manifest`), for live servers, Studio and tests apart; on a live server, a `storeName` the manifest does not list while it lists others fails the start in `bindPlayers` until `acknowledgedReset` names it. Studio and tests report the new name and go on. A second store of the same game (a settings store beside the players' one, a store per place) is a new name too: its first live start names it in `acknowledgedReset`, and `acknowledgedReset = storeName` states that every name the expression gives is wanted.
 - `kinds` declares the records a player has beside the profile (N7): `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. A slice says which kind holds it with `kind = "slot"` or `kind = "member"`; a slice with no `kind` is held by profiles and world records. See [Several records per player](api.md#several-records-per-player).
 - `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createStore` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `Kura.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#the-package)). `bindPlayers` and the modules use the services of the instance; a game that needs them itself (the ports of the switches or the audit) reads `store.host.services`.
 

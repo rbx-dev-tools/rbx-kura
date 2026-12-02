@@ -10,6 +10,7 @@ local NamingTypes = require("../../src/core/naming/NamingTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SharedFormat = require("../../src/modules/shared/SharedFormat")
 local buildName = require("../../src/core/naming/buildName")
+local coreStoreName = require("./coreStoreName")
 local createShared = require("../../src/modules/shared/createShared")
 local createStageTrade = require("./createStageTrade")
 local createStore = require("../../src/core/store/createStore")
@@ -87,10 +88,7 @@ local function createStage(
     local wire = createWire(reporting)
     local store = createStore({
         services = wire.services,
-        game = CoreRunFormat.GAME,
-        dataVersion = CoreRunFormat.DATA_VERSION,
-        environment = "test",
-        testRun = options.runId,
+        storeName = coreStoreName(options.runId),
         budgetReserve = if CoreRunFormat.BUDGET_ROLES[options.role] then CoreRunFormat.BUDGET_RESERVE else nil,
     })
     local default: CoreRunTypes.Progress = { coins = 0, visits = {} }
@@ -98,10 +96,7 @@ local function createStage(
     -- The `unlocked` mode (C3) on the same services and store: its records hold no owner.
     local unlocked = createStore({
         services = wire.services,
-        game = CoreRunFormat.GAME,
-        dataVersion = CoreRunFormat.DATA_VERSION,
-        environment = "test",
-        testRun = options.runId,
+        storeName = coreStoreName(options.runId),
         mode = "unlocked",
     })
     local settings = unlocked.slice<<CoreRunTypes.Settings>>({
@@ -125,10 +120,7 @@ local function createStage(
     local trade = if options.role == CoreRunFormat.TRADE_ROLE then createStageTrade(store, progress, services) else nil
 
     local naming: NamingTypes.Context = {
-        game = CoreRunFormat.GAME,
-        environment = "test",
-        dataVersion = CoreRunFormat.DATA_VERSION,
-        testRun = options.runId,
+        storeName = coreStoreName(options.runId),
     }
     local sync = createSync(engine, buildName(naming, CoreRunFormat.SYNC_KIND, nil, false).store)
     local counterName = buildName(

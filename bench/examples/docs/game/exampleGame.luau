@@ -19,8 +19,7 @@ local COINS_PER_PURCHASE = 500
 local function createExampleGame(services: Kura.Services?)
     local store = Kura.createStore({
         services = services,
-        game = "example", -- a short prefix for the store names
-        dataVersion = 1, -- change it to start from empty data, before release
+        storeName = "example", -- a new name starts every player from empty data, before release
     })
     -- The modules this game uses, created before any player is loaded.
     local receipts = Kura.createReceipts(store)

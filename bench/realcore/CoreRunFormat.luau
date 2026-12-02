@@ -43,7 +43,6 @@ return table.freeze({
     -- The naming context of the run: the stores come out of the core's own `buildName`, with the
     -- run id as the test run (N3).
     GAME = "rbxpd-ci",
-    DATA_VERSION = 1,
     -- The store of the marks the tasks leave for each other.
     SYNC_KIND = "sync",
     ROLES = table.freeze({ "A", "B", "C" }),

@@ -142,7 +142,7 @@ return function(spec: SpecTypes.Spec)
 
         local services = world.server("job-c")
         services.dataStores = { get = services.dataStores.get, getFresh = services.dataStores.getFresh }
-        local bare = createStore({ services = services, game = "spec", dataVersion = 1, environment = "test" })
+        local bare = createStore({ services = services, storeName = "spec" })
         bare.slice({ key = "coins", default = { balance = 0 } })
         local listed = bare.listVersionsAsync(USER_ID)
         expect.equal(listed.ok == false and listed.reason, "ReadFailed")

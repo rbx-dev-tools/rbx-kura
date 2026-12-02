@@ -19,9 +19,7 @@ type Game = {
 local function createGame(world: TestingTypes.MemoryWorld, jobId: string): Game
     local store = createStore({
         services = world.server(jobId),
-        game = "spec",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "spec",
         kinds = { slot = { maxSlots = 2 } },
     })
     local coins = store.slice({ key = "coins", default = { balance = 0 } })

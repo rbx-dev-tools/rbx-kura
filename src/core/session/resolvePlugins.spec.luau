@@ -9,7 +9,7 @@ local readRecord = require("../record/readRecord")
 type Session = KuraTypes.Session
 
 local USER = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 
 return function(spec: SpecTypes.Spec)
     spec.test("a load is resolved by the plug-ins with the zones the record held", function(expect)

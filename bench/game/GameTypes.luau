@@ -73,9 +73,9 @@ export type Rollout = "atOnce" | "twoStep"
 -- The build of the game one server runs: what a deployment changes.
 export type Build = {
     name: string,
-    -- The data version of the store names (requirement N5), and whether the game states that a
+    -- The store name version of the store names (requirement N5), and whether the game states that a
     -- new one is a reset.
-    dataVersion: number,
+    storeVersion: number,
     acknowledgedReset: boolean,
     -- The migrations of `gameMigrations` this build knows, in the order they run. A migration
     -- `<name>` declares a way back (S3) when the operation `migrationDown.<name>` exists.
@@ -161,7 +161,7 @@ export type RecordsPort = {
 export type Platform = {
     -- The game of a server, started with `build` the first time it is asked for.
     gameOf: (server: string, build: Build?) -> Game,
-    -- The newest build a game started with (the highest data version, then the most migrations):
+    -- The newest build a game started with (the highest store name version, then the most migrations):
     -- what a player coming back finds.
     newestBuild: () -> Build,
     -- The build a tool of the scenario rolled out last, or rolled back to (`rollOut`): the one
@@ -200,7 +200,7 @@ export type Platform = {
 
 export type BuildChanges = {
     name: string?,
-    dataVersion: number?,
+    storeVersion: number?,
     acknowledgedReset: boolean?,
     migrations: { string }?,
     codecs: number?,

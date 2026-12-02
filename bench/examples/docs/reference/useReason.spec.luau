@@ -9,7 +9,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("a refusal is shown to the player, a missing session is tried again", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local shared = declareCoins(store)
         local shown: { string } = {}
         local buy = useReason(store, shared.spend, function(_: number, message: string)

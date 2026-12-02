@@ -9,7 +9,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a hold, its lift, and a refund of a purchase the record never granted", function(expect)
         local world = Testing.createMemoryWorld()
         local function start(job: string)
-            local store = Kura.createStore({ services = world.server(job), game = "docs", dataVersion = 1 })
+            local store = Kura.createStore({ services = world.server(job), storeName = "docs" })
             local coins = store.slice<<{ balance: number }>>({ key = "coins", default = { balance = 0 } })
             return store, createTool(store, coins)
         end

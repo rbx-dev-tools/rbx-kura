@@ -312,7 +312,7 @@ them, not of the core.
 
 ### 3.1 The engine found by the library
 
-A game writes `createStore({ game = "mygame", dataVersion = 1 })` and nothing else: no line
+A game writes `createStore({ storeName = "mygame" })` and nothing else: no line
 hands the library `game`, `task`, `Instance`, `Enum` and `warn`. With no `services` in the options,
 `createStore` calls `createRobloxServices()`, which builds the ports over what
 `findRobloxEngine` answers. That file is the only one of `src/` that names a Roblox global, and
@@ -1183,8 +1183,7 @@ The game creates its instance once:
 local Kura = require("@pkg/kura")
 
 local store = Kura.createStore({
-    game = "mygame",
-    dataVersion = 1,
+    storeName = "mygame",
 })
 
 return store
@@ -1847,7 +1846,7 @@ keys: `createTransactions(store)` makes one, and `config.decisions` still takes 
 game's own (`DecisionStore`: `update`, `remove`, `read`).
 
 - *Where.* A data store of the instance, named by the naming function like the stores of the
-  records (N3): `<game>.decisions.<env>.v<n>`, then the place and the test run. The plug-in
+  records (N3): `<storeName>.decisions`. The plug-in
   interface gives a module that name (`host.storeName(kind)`), and the module reaches it through
   `host.services.dataStores`, the port of the storage the instance chose (A18): a Studio with no
   access to the data stores keeps its decisions in memory with its records, and Studio never
@@ -1932,49 +1931,56 @@ of its name for the modules, through `allow` (11.1): receipts ask for `shop`, a 
 ### 11.7 Naming (N1 to N5)
 
 One function builds the store name and the key, and one function reads them back. No other code
-concatenates a name or reads a user id out of a key.
+concatenates a name or reads a user id out of a key. Since 2026-12-02 (section 35) the game gives
+the name of its store, `storeName`, and the library uses it as is: no game prefix, no data
+version, no environment, no place and no test run in the name.
 
 ```luau
 export type Context = {
-    game: string, -- a short prefix chosen by the game
-    environment: "production" | "staging" | "test" | "studio",
-    dataVersion: number,
-    place: number?, -- only for data a game keeps per place
+    storeName: string, -- the name the game gives, used as is
     tester: string?, -- an isolated profile for one player (N4)
-    testRun: string?, -- stores of one integration run
 }
 export type Subject = { kind: "player", userId: number } | { kind: "world", id: string }
 export type Name = { store: string, key: string }
 
-buildName: (context: Context, storeKind: string, subject: Subject?) -> Name
+buildName: (context: Context, storeKind: string, subject: Subject?, isStudio: boolean?) -> Name
 parseName: (name: Name) -> (Context, string, Subject?)?
 ```
 
 | Part | Format | Example |
 |---|---|---|
-| store | `<game>.<kind>.<env>.v<dataVersion>` then `.p<place>` and `.r<testRun>` when set | `mygame.player.prod.v1`, `mygame.player.test.v1.r20261130a` |
-| player key | `u<userId>` then `.t<tester>` when set | `u1234567890`, `u1234567890.tfresh2` |
+| store of players, the main kind | `<storeName>` | `PlayerData`, `PlayerData-studio` |
+| store of any other kind | `<storeName>.<kind>` | `PlayerData.world`, `PlayerData.quarantine`, `PlayerData.decisions` |
+| player key | `u<userId>` then `.t<tester>` when set; `u-<n>` for a Studio test player | `u1234567890`, `u1234567890.tqa` |
 | world key | `w<id>` | `wplot-17` |
+| manifest | the fixed store `kura.manifest`, key `manifest` | |
 
 - **N1.** `u<userId>` is the only place a user id becomes a key, and `parseName` the only place it
   comes back. Scoped and global ids are both numbers and round-trip the same way.
 - **N2.** The key never leaves the experience and nothing in a record refers to another game.
-- **N3.** `resolveContext` decides the environment once at start. `buildName` raises when
-  `server.isStudio` and the environment is `production`: Studio never touches production, whatever
-  the configuration says. Both names are checked against the 50 character limits.
-- **N4.** `tester` and a fresh `dataVersion` for one player come from the option `testers` of the
-  instance (`{ [userId] = { tester = "fresh" } }`), so isolating a tester is a change of
-  configuration. `nameRecord` applies the override and `locateRecord` finds the record in its
-  store. Not from the switches store: a name read live could change during a session.
+- **N3.** `resolveContext` reads `storeName` once at start: required, letters, digits,
+  underscores and dashes, and short enough for its longest derived name (`<storeName>.quarantine`,
+  so 39 characters) to fit the 50 characters of a data store name; a name too long is refused
+  when the instance is created. The library adds no Studio suffix and refuses nothing in Studio:
+  Studio safety is the game's choice, made in the name (`if RunService:IsStudio() then
+  "PlayerData-studio" else "PlayerData"`). A negative user id, a test player of a local playtest,
+  is accepted only when `isStudio` is true.
+- **N4.** `tester` for one player comes from the option `testers` of the instance
+  (`{ [userId] = { tester = "qa" } }`), so isolating a tester is a change of configuration, on a
+  live server as in Studio: another profile under the same user id, in the same store. It is kept
+  because neither a new `storeName` (every player) nor `freshOnJoin` (every player of a place)
+  isolates one account. `nameRecord` applies the override and `locateRecord` finds the record in
+  its store. Not from the switches store: a name read live could change during a session.
 - **N5.** At start (`checkManifestAsync`, which `bindPlayers` calls first) the instance reads the
-  key `manifest` of the fixed store `<game>.manifest`: the store names this game has used per
-  environment. A name that is not there, when others are, is reported, and in
-  production the start fails unless the configuration states the reset
-  (`acknowledgedReset = dataVersion`). The new name is then added.
+  key `manifest` of the fixed store `kura.manifest`: the store names the game has used, listed
+  apart for Studio, the test world and live servers. A reset is a new `storeName`: a name that is
+  not listed, when others are, is reported, and on a live server the start fails until
+  `acknowledgedReset` names the new store name (a string). The new name is then added. Names
+  written from Studio or tests never stop a live server.
 - **N6.** `erasurePatterns(manifest, testers)` turns the manifest into the key patterns the game
-  declares for automatic erasure: every players' store it lists, in every environment and data
-  version, with the keys `u{UserId}` and `u{UserId}.t<tester>`. The record is the only key that
-  holds one player's data, so no other store has a pattern.
+  declares for automatic erasure: every players' store it lists, with the keys `u{UserId}` and
+  `u{UserId}.t<tester>`. The record is the only key that holds one player's data, so no other
+  store has a pattern.
 
 ### 11.8 Leaderboards
 
@@ -3471,12 +3477,12 @@ store template** can: it names every store whose name follows a pattern holding 
 
 | Record | Subject | Store | Key | Name between records |
 |---|---|---|---|---|
-| Profile (unchanged) | `{ kind = "player", userId }` | `<game>.player.<env>.v<n>` | `u<userId>` | `player/u<userId>` |
-| World (unchanged) | `{ kind = "world", id }` | `<game>.world.<env>.v<n>` | `w<id>` | `world/w<id>` |
-| Slot | `{ kind = "slot", userId, slot }` | `<game>.own.<env>.v<n>.u<userId>` | `s<slot>` | `slot/u<userId>.s<slot>` |
-| Member | `{ kind = "member", userId, world }` | `<game>.own.<env>.v<n>.u<userId>` | `w<world>` | `member/u<userId>.w<world>` |
+| Profile (unchanged) | `{ kind = "player", userId }` | `<storeName>` | `u<userId>` | `player/u<userId>` |
+| World (unchanged) | `{ kind = "world", id }` | `<storeName>.world` | `w<id>` | `world/w<id>` |
+| Slot | `{ kind = "slot", userId, slot }` | `<storeName>.own.u<userId>` | `s<slot>` | `slot/u<userId>.s<slot>` |
+| Member | `{ kind = "member", userId, world }` | `<storeName>.own.u<userId>` | `w<world>` | `member/u<userId>.w<world>` |
 
-- `.r<testRun>` and `.t<tester>` come before `.u<userId>` in the store name, which keeps the
+- `.t<tester>` comes before `.u<userId>` in the store name, which keeps the
   user id last; the 50 characters of a store name are checked as today, and a game whose prefix
   leaves no room is refused at creation, not at the first slot.
 - `slot` and `world` follow `PART_PATTERN`. A slot name is the game's (`"1"`, `"creative"`).
@@ -3486,9 +3492,9 @@ store template** can: it names every store whose name follows a pattern holding 
   `PART_PATTERN` forbids in a world id, so no existing id changes meaning.
   `idOf(subject)` and `subjectOf(id)` are the public pair; `nameRecord` goes through
   `locateRecord` for such an id.
-- **Erasure templates** (`generateErasureTemplates`): per environment and data version of the
-  manifest (N5), one key template `{ data_store_name = "<game>.player.<env>.v<n>", key_pattern =
-  "u{UserId}" }` and one data store template `{ data_store_pattern = "<game>.own.<env>.v<n>.u{UserId}" }`,
+- **Erasure templates** (`generateErasureTemplates`): per store name of the
+  manifest (N5), one key template `{ data_store_name = "<storeName>", key_pattern =
+  "u{UserId}" }` and one data store template `{ data_store_pattern = "<storeName>.own.u{UserId}" }`,
   plus the key templates of the modules that keep a key per player. Two per name of the
   manifest: fifty names fit in the limit.
 - **Fallback, if the conformance cases of item 33 refuse a store per player** (a limit on the
@@ -5243,7 +5249,7 @@ broken build) has nothing to copy. A view (A17) still neither copies nor fires: 
 for a load.
 
 **The name.** `nameQuarantine` names it through `buildName` with the kind `quarantine`: store
-`<game>.quarantine.<env>.v<dataVersion>`, with the place and the test run when set, and the key
+`<storeName>.quarantine`, and the key
 of the record for a profile (`u<userId>`, with `.t<tester>`) and a world (`w<id>`); a slot or a
 member record, whose user id is in its store name, gets `u<userId>[.t<tester>].s<slot>` or
 `.w<world>`. One copy per record, not one per `UpdatedTime` as section 10 first said: a key per
@@ -5906,10 +5912,9 @@ An `unlocked` instance refuses the module, as every module that moves value (C3,
 
 ### 34.3 The stored form and the name
 
-The store is `<game>.shared-<kind>.<env>.v<dataVersion>` (with the place and test run parts of
-11.7, through `buildName`), the key the id the game gives, built as a world's key (`w<id>`). The
-stores of a shared kind follow the game, environment and data version of the instance, so a
-change that renames the profile store renames them too, and the manifest (N5) watches the
+The store is `<storeName>.shared-<kind>` (11.7, through `buildName`), the key the id the game
+gives, built as a world's key (`w<id>`). The stores of a shared kind follow the store name of
+the instance, so a change that renames the profile store renames them too, and the manifest (N5) watches the
 profile store for both.
 
 ```
@@ -6056,3 +6061,43 @@ sequence number, is the inbox's own (11.3). The per-writer sequence number answe
 is the delivery of operation-based replicated data types (Shapiro et al., 2011), here with the
 service as the one replica. The owner's research notes were not reachable from this worktree:
 no idea of another library's code is taken here.
+
+## 35. Kura: the owner's API decisions of 2026-12-02
+
+A breaking change before 1.0, decided by the owner: no game ships on the library, so there is no
+compatibility layer, no deprecated alias and no guard for older builds. Each decision is one
+commit, green on its own.
+
+### 35.1 The name
+
+The library holds any data, players, worlds, regions, indexes, not only players: it is **Kura**.
+A game requires the module `Kura` and builds a store with `Kura.createStore(config)`, which
+replaces `createPlayerData`; the public type is `Kura.Store`, beside `Kura.Slice<T>`,
+`Kura.Result<T>` and the others, and the docs name the instance `store`. Words about players stay
+where they are about players (`bindPlayers`, `forPlayer`, user ids). Internal names follow
+(`KuraTypes.luau`, `createStore.luau`, the bench adapters `kura*`, the log prefix `[kura]`). The
+site and the README are titled KuraStore. The repository name and its URLs are left for the
+coordinator, who renames the repository later.
+
+### 35.2 One store name, used as is
+
+`storeName` is required and replaces `game`, `dataVersion`, `environment`, `place` and
+`testRun` (11.7). The main store has that name, every other store of the instance derives from it
+in `buildName` as `<storeName>.<kind>`, and `resolveContext` refuses at creation a name too long
+for its longest derived name, `<storeName>.quarantine` (39 characters at most). There is no
+default, no automatic Studio suffix and no refusal of Studio on a live name: Studio safety is the
+game's concern, which it states in the name (`storeName = if RunService:IsStudio() then
+"PlayerData-studio" else "PlayerData"`). The realcore suite builds its own store name with its
+run id (`coreStoreName`), and the Studio layer with its run and scenario.
+
+- **`testers` is kept**, with its `tester` field only: it isolates one account under its own
+  user id on a live server, which neither a new store name (every player) nor `freshOnJoin`
+  (every player who joins) does. Its `dataVersion` field went with the data version.
+- **A reset is a new store name.** The manifest moved to the fixed store `kura.manifest` and lists
+  the names apart for live servers, Studio and the test world (the environment of
+  `readEnvironment`). On a live server a name absent while others are listed fails the start until
+  `acknowledgedReset` names the new store name (a string); Studio and tests report and go on, and
+  their names never stop a live server. A second store of one game (a settings store, a store per
+  place) is a new name too and is acknowledged the same way, at its first live start.
+- **A negative user id** (a Studio test player) is accepted when the server is Studio, read from
+  `isStudio` and no longer from a naming environment.

@@ -20,7 +20,7 @@ local function locateRecord(context: NamingTypes.Context, record: string, isStud
         local userId = ownerOf(subjectOf(record))
         if userId == nil then
             return nil
-        elseif userId < 0 and context.environment ~= "studio" then
+        elseif userId < 0 and not isStudio then
             -- A Studio test player has no record anywhere else.
             return nil
         end

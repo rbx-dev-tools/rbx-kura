@@ -62,9 +62,7 @@ local function createServer(reserve: number?, players: number): Server
     }
     local store = createStore({
         services = services,
-        game = "spec",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "spec",
         budgetReserve = reserve,
     })
     local empty: Coins = { balance = 0 }

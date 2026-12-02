@@ -25,9 +25,7 @@ local function instance(
     services.server.testWorld = nil
     local store = createStore({
         services = services,
-        game = "spec",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "spec",
         validateEveryWrite = option,
     })
     local start: Level = { depth = 1 }

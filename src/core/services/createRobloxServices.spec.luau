@@ -209,12 +209,12 @@ return function(spec: SpecTypes.Spec)
     spec.test("the data store port passes the calls through, and the fresh read skips the cache", function(expect)
         local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
         local services = createRobloxServices({ engine = fake.engine })
-        local store = services.dataStores.get("mygame.player.prod.v1")
+        local store = services.dataStores.get("mygame")
         local value = store:UpdateAsync("u1234567890", function(stored: unknown)
             return if type(stored) == "number" then stored + 1 else nil, nil, nil
         end)
         expect.equal(value, 42)
-        expect.equal((services.dataStores.getFresh("mygame.player.prod.v1", "u1234567890")), 41)
+        expect.equal((services.dataStores.getFresh("mygame", "u1234567890")), 41)
         expect.equal(fake.calls[2], "UpdateAsync u1234567890")
         expect.equal(fake.calls[#fake.calls], "GetAsync u1234567890 UseCache=false")
     end)
@@ -226,17 +226,17 @@ return function(spec: SpecTypes.Spec)
         if list == nil or versionAt == nil then
             error("the engine port has no version calls")
         end
-        local pages = list("mygame.player.prod.v1", "u1234567890", 0, 1_900_000_000_000)
+        local pages = list("mygame", "u1234567890", 0, 1_900_000_000_000)
         expect.equal(fake.calls[#fake.calls], "ListVersionsAsync u1234567890 Ascending 0 1900000000000")
         expect.equal(pages:GetCurrentPage()[1].Version, "07")
-        expect.equal((versionAt("mygame.player.prod.v1", "u1234567890", 1_800_000_000_000)), 40)
+        expect.equal((versionAt("mygame", "u1234567890", 1_800_000_000_000)), 40)
         expect.equal(fake.calls[#fake.calls], "GetVersionAtTimeAsync u1234567890 1800000000000")
 
         local bare = table.clone(fake.engine)
         bare.Enum = nil
         local bareList = createRobloxServices({ engine = bare }).dataStores.listVersions
         if bareList ~= nil then
-            bareList("mygame.player.prod.v1", "u1234567890", 0, 0)
+            bareList("mygame", "u1234567890", 0, 0)
         end
         expect.equal(fake.calls[#fake.calls], "ListVersionsAsync u1234567890 nil 0 0", "the engine's default order")
     end)

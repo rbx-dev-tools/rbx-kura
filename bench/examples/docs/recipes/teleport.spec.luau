@@ -9,7 +9,7 @@ local PLACE = 1234567891
 return function(spec: SpecTypes.Spec)
     spec.test("the record is saved and released before the player is sent", function(expect)
         local world = Testing.createMemoryWorld()
-        local a = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local a = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         a.slice({ key = "coins", default = { balance = 0 } })
         expect.truthy(a.loadAsync(USER).ok)
         local sent: { number } = {}
@@ -24,7 +24,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(teleport(a, TeleportService, player, PLACE), true)
         expect.equal(sent, { PLACE })
 
-        local b = Kura.createStore({ services = world.server("b"), game = "docs", dataVersion = 1 })
+        local b = Kura.createStore({ services = world.server("b"), storeName = "docs" })
         b.slice({ key = "coins", default = { balance = 0 } })
         expect.truthy(b.loadAsync(USER).ok, "the destination finds the record free")
         expect.equal(world.failures, {})

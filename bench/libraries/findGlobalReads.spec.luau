@@ -42,7 +42,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("fields, keys, type fields and locals are not globals", function(expect)
         local source = table.concat({
-            'local config = { game = "mygame", dataVersion = 1 }',
+            'local config = { storeName = "mygame" }',
             "type Config = { game: string, Enum: unknown }",
             "local name = config.game .. engine:script()",
             "local x = value :: Instance",

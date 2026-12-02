@@ -8,7 +8,7 @@ type Coins = { balance: number }
 type Bag = { swords: { [string]: { dropped: boolean } } }
 
 return function(services: Kura.Services, sellerId: number, buyerId: number)
-    local store = Kura.createStore({ services = services, game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ services = services, storeName = "mygame" })
     local transactions = Kura.createTransactions(store)
     local inbox = Kura.createInbox(store)
     local drops = Kura.createDrops(store, inbox)

@@ -22,7 +22,7 @@ A game requires one entry, `Kura`, and turns a module on by calling its `create<
 ```luau
 local Kura = require(ServerStorage.Kura)
 
-local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+local store = Kura.createStore({ storeName = "mygame" })
 local receipts = Kura.createReceipts(store)
 ```
 

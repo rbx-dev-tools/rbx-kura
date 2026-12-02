@@ -19,7 +19,7 @@ local function startInstance(
     services.clocks.clock = function(): number
         return worldClock() + time.now
     end
-    local config: { [string]: unknown } = { services = services, game = "spec", dataVersion = 1 }
+    local config: { [string]: unknown } = { services = services, storeName = "spec" }
     if options ~= nil then
         for name, value in options do
             config[name] = value

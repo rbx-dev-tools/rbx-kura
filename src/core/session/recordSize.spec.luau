@@ -13,7 +13,7 @@ local createStore = require("../store/createStore")
 local encodeRobloxJson = require("../../../bench/fakes/encodeRobloxJson")
 
 local USER_ID = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 local MIB = 1024 * 1024
 
 type Text = { text: string }
@@ -30,9 +30,7 @@ local function createGame(
     end
     local store = createStore({
         services = services,
-        game = "spec",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "spec",
         maxBytes = 3 * MIB,
     })
     local empty: Text = { text = "" }
@@ -166,7 +164,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld(nil)
         local services = world.server("job-a")
         services.server.testWorld = nil
-        local store = createStore({ services = services, game = "spec", dataVersion = 1, environment = "test" })
+        local store = createStore({ services = services, storeName = "spec" })
         local encoded = 0
         store.slice({
             key = "build",

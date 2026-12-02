@@ -63,8 +63,7 @@ return function(spec: SpecTypes.Spec)
         previousServices.server.isStudio = true
         local previous = Kura.createStore({
             services = previousServices,
-            game = "mygame",
-            dataVersion = 1,
+            storeName = "mygame",
             rollout = "twoStep",
         })
         Kura.createSwitches(previous)

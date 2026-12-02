@@ -11,8 +11,7 @@ return function(services: Kura.Services)
     -- never takes a record of the session mode.
     local settingsData = Kura.createStore({
         services = services,
-        game = "mysettings",
-        dataVersion = 1,
+        storeName = "mysettings",
         mode = "unlocked",
     })
     local settings = settingsData.slice<<Settings>>({

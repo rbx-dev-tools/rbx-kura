@@ -47,7 +47,7 @@ local function generateErasureTemplates(manifest: unknown, testers: { string }?)
     if count > NamingFormat.MAX_ERASURE_TEMPLATES then
         error(
             `the erasure templates of this game number {count}, over the {NamingFormat.MAX_ERASURE_TEMPLATES} `
-                .. "an experience may declare: drop old data versions from the manifest, or tester names",
+                .. "an experience may declare: drop old store names from the manifest, or tester names",
             0
         )
     end

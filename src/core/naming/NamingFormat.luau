@@ -1,30 +1,17 @@
 -- Constants of the naming function (design 11.7).
 
--- How each environment is written in a store name. Typed as a map: it is indexed by a name only
--- known at run time.
-local ENVIRONMENT_NAMES: { [string]: string } = {
-    production = "prod",
-    staging = "staging",
-    test = "test",
-    studio = "studio",
-}
-table.freeze(ENVIRONMENT_NAMES)
-
 return table.freeze({
     SEPARATOR = ".",
     -- A data store name and a key name hold 50 characters at most.
     MAX_STORE_LENGTH = 50,
     MAX_KEY_LENGTH = 50,
-    ENVIRONMENT_NAMES = ENVIRONMENT_NAMES,
-    VERSION_PREFIX = "v",
-    PLACE_PREFIX = "p",
-    RUN_PREFIX = "r",
     PLAYER_PREFIX = "u",
     TESTER_PREFIX = "t",
     WORLD_PREFIX = "w",
     -- What a part of a name may hold: letters, digits, underscores and dashes, never a separator.
     PART_PATTERN = "^[%w_%-]+$",
-    -- The store kinds of the core.
+    -- The store kinds of the core. The main kind, players, is stored under the store name itself;
+    -- every other kind under `<storeName>.<kind>`.
     PLAYER_KIND = "player",
     WORLD_KIND = "world",
     QUARANTINE_KIND = "quarantine",
@@ -44,8 +31,10 @@ return table.freeze({
     MAX_ERASURE_TEMPLATES = 100,
     -- Between the kind and the key in the name of a record, "player/u1234567890".
     RECORD_SEPARATOR = "/",
-    -- The manifest lives in one fixed store per game, whatever the environment and the version.
+    -- The manifest lives in one fixed store, whatever the store names of the game (N5): a reset is
+    -- a new store name, and the manifest is what remembers the old one.
     MANIFEST_KIND = "manifest",
+    MANIFEST_STORE = "kura.manifest",
     MANIFEST_KEY = "manifest",
     MANIFEST_FORMAT = 1,
     -- Between two tries of the manifest check when the store cannot be reached, in seconds.

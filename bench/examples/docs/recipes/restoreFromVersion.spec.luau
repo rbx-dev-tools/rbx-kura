@@ -9,7 +9,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("an admin lists the times of a player's record and restores an earlier one", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local game = declareCoins(store)
         local loaded = store.loadAsync(USER)
         assert(loaded.ok, "loaded")

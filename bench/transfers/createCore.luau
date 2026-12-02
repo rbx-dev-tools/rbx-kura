@@ -22,9 +22,7 @@ local function createCore(server: WorldTypes.Server, world: WorldTypes.World): (
     local services = createNodeServices(server, world, counters, warnings)
     local store = createStore({
         services = services,
-        game = TransferFormat.GAME,
-        dataVersion = TransferFormat.DATA_VERSION,
-        environment = "test",
+        storeName = TransferFormat.GAME,
         freezeValues = true,
         strictUpdates = true,
     })

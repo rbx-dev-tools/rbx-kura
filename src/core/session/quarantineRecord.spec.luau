@@ -9,8 +9,8 @@ local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
-local QUARANTINE = "spec.quarantine.test.v1"
+local STORE, KEY = "spec", "u1234567890"
+local QUARANTINE = "spec.quarantine"
 local USER_ID = 1234567890
 
 local function reasonOf(result: KuraTypes.Result<KuraTypes.Session>): string
@@ -157,7 +157,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(if refused.ok then "ok" else refused.reason, "Invalid")
         local absent = game.store.repairCorruptAsync(1234567891, good)
         expect.equal(if absent.ok then "ok" else absent.reason, "Invalid", "nor on an absent key")
-        expect.equal(world.stored("spec.player.test.v1", "u1234567891"), nil)
+        expect.equal(world.stored("spec", "u1234567891"), nil)
     end)
 
     spec.test("an erasure removes the corrupt record and its copy", function(expect)

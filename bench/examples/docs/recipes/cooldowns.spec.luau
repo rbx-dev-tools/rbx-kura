@@ -10,7 +10,7 @@ local HOUR = 3600
 return function(spec: SpecTypes.Spec)
     spec.test("a chest opens once an hour, the wait is peeked, cleared and kept across servers", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local shared = declareCoins(store)
         local open = shared.coins.operation({
             name = "Chests.open",
@@ -39,7 +39,7 @@ return function(spec: SpecTypes.Spec)
         end
 
         -- Another server whose clock is an hour behind: the wait is never longer than an hour.
-        local other = Kura.createStore({ services = world.server("b"), game = "docs", dataVersion = 1 })
+        local other = Kura.createStore({ services = world.server("b"), storeName = "docs" })
         local otherCoins = declareCoins(other)
         local otherOpen = otherCoins.coins.operation({
             name = "Chests.open",

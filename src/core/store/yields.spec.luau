@@ -110,7 +110,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a yield in a codec, a migration or a validator at load refuses the load", function(expect)
         for _, part in { "decode", "migration", "validate" } do
             local world = createMemoryWorld()
-            local first = createStore({ services = world.server("job-a"), game = "spec", dataVersion = 1 })
+            local first = createStore({ services = world.server("job-a"), storeName = "spec" })
             -- The same codec, never armed here: the record is stored at codec version 1.
             local plain = first.slice(yieldingSlice({ on = false, part = part }))
             local loaded = first.loadAsync(USER)
@@ -121,7 +121,7 @@ return function(spec: SpecTypes.Spec)
                 first.releaseAsync(loaded.value)
             end
             local armed = { on = false, part = part }
-            local second = createStore({ services = world.server("job-b"), game = "spec", dataVersion = 1 })
+            local second = createStore({ services = world.server("job-b"), storeName = "spec" })
             local definition = yieldingSlice(armed)
             definition.migrations = {
                 {

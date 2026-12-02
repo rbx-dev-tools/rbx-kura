@@ -38,9 +38,7 @@ return function(spec: SpecTypes.Spec)
             local testers: { [number]: NamingTypes.Override } = { [TESTER] = { tester = "fresh" } }
             local store = Kura.createStore({
                 services = world.server(`server-{version}`),
-                game = "mygame",
-                dataVersion = version,
-                environment = "test",
+                storeName = if version == 1 then "mygame" else `mygame-v{version}`,
                 testers = testers,
             })
             local noCoins: Coins = { balance = 0 }
@@ -55,21 +53,21 @@ return function(spec: SpecTypes.Spec)
             end
         end
 
-        local manifest = world.stored("mygame." .. NamingFormat.MANIFEST_KIND, NamingFormat.MANIFEST_KEY)
+        local manifest = world.stored(NamingFormat.MANIFEST_STORE, NamingFormat.MANIFEST_KEY)
         local patterns = Kura.erasurePatterns(manifest, { "fresh" })
         expect.equal(patterns, {
-            { store = "mygame.player.test.v1", key = "u{UserId}" },
-            { store = "mygame.player.test.v1", key = "u{UserId}.tfresh" },
-            { store = "mygame.player.test.v2", key = "u{UserId}" },
-            { store = "mygame.player.test.v2", key = "u{UserId}.tfresh" },
+            { store = "mygame", key = "u{UserId}" },
+            { store = "mygame", key = "u{UserId}.tfresh" },
+            { store = "mygame-v2", key = "u{UserId}" },
+            { store = "mygame-v2", key = "u{UserId}.tfresh" },
         })
         expect.equal(#written, 4)
         for _, name in written do
             expect.truthy(matchesAny(patterns, name), `{name.store} {name.key} has a pattern`)
         end
-        local decision = { store = "mygame.tx.test.v1", key = "tx-8f14e45f" }
+        local decision = { store = "mygame.tx", key = "tx-8f14e45f" }
         expect.equal(matchesAny(patterns, decision), false, "a transaction decision has no pattern")
-        expect.equal(matchesAny(patterns, { store = "mygame.player.test.v1", key = "u12x" }), false)
+        expect.equal(matchesAny(patterns, { store = "mygame", key = "u12x" }), false)
     end)
 
     spec.test("a manifest that cannot be read gives no pattern, and a tester name is checked", function(expect)

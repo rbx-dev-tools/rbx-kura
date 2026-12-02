@@ -25,7 +25,7 @@ end
 local function createGame(): (KuraTypes.Store, KuraTypes.Slice<Tree>)
     local services = createMemoryWorld().server("job-a")
     services.server.testWorld = nil
-    local store = createStore({ services = services, game = "spec", dataVersion = 1, environment = "test" })
+    local store = createStore({ services = services, storeName = "spec" })
     local empty: Tree = {}
     local slice = store.slice({
         key = "tree",

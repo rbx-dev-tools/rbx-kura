@@ -18,9 +18,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local store = Kura.createStore({
             services = world.server("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20"),
-            game = "mygame",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "mygame",
             freezeValues = true,
             strictUpdates = true,
         })

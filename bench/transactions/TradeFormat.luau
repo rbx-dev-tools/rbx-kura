@@ -6,12 +6,7 @@ local buildName = require("../../src/core/naming/buildName")
 return table.freeze({
     -- The store of the decision keys, beside the stores of the records: the one the built-in
     -- decision store of the module names for the game of the scenarios.
-    DECISION_STORE = buildName(
-        { game = TransferFormat.GAME, environment = "test", dataVersion = TransferFormat.DATA_VERSION },
-        TransactionFormat.DECISION_KIND,
-        nil,
-        false
-    ).store,
+    DECISION_STORE = buildName({ storeName = TransferFormat.GAME }, TransactionFormat.DECISION_KIND, nil, false).store,
     -- Bringing a run to rest: rounds of "a fresh server loads every record, sweeps, releases".
     REST_ROUNDS = 4,
     RELEASE_SECONDS = 40,

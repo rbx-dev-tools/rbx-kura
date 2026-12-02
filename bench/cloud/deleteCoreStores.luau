@@ -2,8 +2,7 @@
 -- the experience lists that the core's naming function built for that run. Returns the stores
 -- deleted and those that could not be.
 local CloudTypes = require("./CloudTypes")
-local CoreRunFormat = require("../realcore/CoreRunFormat")
-local NamingFormat = require("../../src/core/naming/NamingFormat")
+local coreStoreName = require("../realcore/coreStoreName")
 local coreStoreNames = require("./coreStoreNames")
 local deleteNamedStores = require("./deleteNamedStores")
 local ownsCoreStore = require("./ownsCoreStore")
@@ -18,7 +17,7 @@ local function deleteCoreStores(
         transport,
         credentials,
         coreStoreNames(runId),
-        CoreRunFormat.GAME .. NamingFormat.SEPARATOR,
+        coreStoreName(runId),
         function(name: string): boolean
             return ownsCoreStore(name, runId)
         end,

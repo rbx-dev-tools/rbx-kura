@@ -84,9 +84,7 @@ return function(spec: SpecTypes.Spec)
         local function build(jobId: string, unknownSlices: ControlTypes.UnknownKeys?, withExtras: boolean)
             local store = createStore({
                 services = world.server(jobId),
-                game = "spec",
-                dataVersion = 1,
-                environment = "test",
+                storeName = "spec",
                 unknownSlices = unknownSlices,
             })
             local coins = store.slice({ key = "coins", default = { balance = 0 } })

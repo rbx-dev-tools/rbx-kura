@@ -21,7 +21,7 @@ return function(spec: SpecTypes.Spec)
         -- AnalyticsService as the services of a Roblox server carry it.
         local services = world.server("a")
         services.analytics = createRobloxAnalytics(roblox, roblox, { Source = "Source", Sink = "Sink" })
-        local sink = createSink(Kura.createStore({ services = services, game = "docs", dataVersion = 1 }))
+        local sink = createSink(Kura.createStore({ services = services, storeName = "docs" }))
         sink.send({
             server = "a",
             build = "test",

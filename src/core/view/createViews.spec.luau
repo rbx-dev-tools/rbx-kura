@@ -15,7 +15,7 @@ local interceptCalls = require("../../testing/interceptCalls")
 type Coins = createCoinsGame.Coins
 
 local USER = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 
 -- The calls the servers made through a watched world, by kind. A read may be held away.
 type Watched = {
@@ -47,9 +47,7 @@ local function startViewer(
 ): (KuraTypes.Store, KuraTypes.Slice<Coins>)
     local store = createStore({
         services = world.server(jobId),
-        game = "spec",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "spec",
         viewReadsPerMinute = readsPerMinute,
     })
     local empty: Coins = { balance = 0 }

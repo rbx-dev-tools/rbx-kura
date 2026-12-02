@@ -8,7 +8,7 @@ local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 
 local USER_ID = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 
 -- A field of the stored record's `meta.owner`.
 local function ownerField(world: TestingTypes.MemoryWorld, field: string): unknown

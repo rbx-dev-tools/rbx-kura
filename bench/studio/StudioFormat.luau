@@ -2,7 +2,6 @@
 return table.freeze({
     -- The prefix of the store names of the test game, and its data version.
     GAME = "st",
-    DATA_VERSION = 1,
     -- What a new profile starts with in Studio (the slice's `studio` value).
     STUDIO_COINS = 10000,
     -- Every line the harness prints starts with this.

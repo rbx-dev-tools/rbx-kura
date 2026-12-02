@@ -33,9 +33,7 @@ local function createBench(config: SwitchTypes.Config?, first: unknown, down: bo
     local failing, latency, reads = down == true, slow or 0.25, 0
     local store, plugins = watchPlugins(createStore({
         services = createMemoryWorld().server("job"),
-        game = "mygame",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "mygame",
     }))
     local switches = runSwitches(store, {
         read = function(): unknown

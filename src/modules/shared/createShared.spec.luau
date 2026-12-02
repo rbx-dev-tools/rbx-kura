@@ -13,8 +13,8 @@ local readSharedKey = require("./readSharedKey")
 type Guild = { bank: number, members: { [string]: boolean } }
 type Counter = { count: number }
 
-local STORE = "spec.shared-guild.test.v1"
-local COUNTER_STORE = "spec.shared-eggs.test.v1"
+local STORE = "spec.shared-guild"
+local COUNTER_STORE = "spec.shared-eggs"
 local ALICE, BOB = 1234567890, 1234567891
 
 type Server = {

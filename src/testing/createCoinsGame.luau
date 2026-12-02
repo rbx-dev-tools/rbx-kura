@@ -26,9 +26,7 @@ local function createCoinsGame(
     local services = world.server(jobId)
     local store = createStore({
         services = services,
-        game = "spec",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "spec",
         freshReadBeforeWrite = freshReadBeforeWrite,
     })
     local empty: Coins = { balance = 0 }

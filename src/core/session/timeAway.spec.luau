@@ -11,7 +11,7 @@ local createMemoryWorld = require("../../testing/createMemoryWorld")
 local deposit = require("../../modules/inbox/deposit")
 
 local USER = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 local HOUR = 3600
 
 -- The same world, where the servers made from it read `os.time` `offset` seconds ahead.

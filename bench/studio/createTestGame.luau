@@ -119,9 +119,7 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
     local function build(over: ServiceTypes.Services, freezeValues: boolean?): KuraTypes.Store
         return createStore({
             services = over,
-            game = StudioFormat.GAME,
-            dataVersion = StudioFormat.DATA_VERSION,
-            testRun = runId,
+            storeName = `{StudioFormat.GAME}-{runId}`,
             freezeValues = freezeValues,
         })
     end

@@ -32,8 +32,7 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 ```luau
 local store = Kura.createStore({
     services = Kura.createRobloxServices({ log = sendToMyLogger }),
-    game = "mygame",
-    dataVersion = 1,
+    storeName = "mygame",
 })
 ```
 
@@ -59,7 +58,7 @@ Tools that run in Lune over Open Cloud, outside any Roblox server, live in `tool
 
 ## Configuration
 
-`createStore` takes `game` and `dataVersion`, and optionally `environment`, `place`, `testRun` and the options. Every option, with the scopes it can be set at, its default and what Studio does with it, is in [Options](options.md).
+`createStore` takes `storeName`, and optionally `testers`, `acknowledgedReset`, `kinds` and the options. Every option, with the scopes it can be set at, its default and what Studio does with it, is in [Options](options.md).
 
 An unknown name, in the configuration or in a declaration, raises with the names that are known, so a typo never keeps a default silently.
 

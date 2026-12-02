@@ -9,7 +9,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("ProcessReceipt grants the product once", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local shared = declareCoins(store)
         local marketplace: { ProcessReceipt: ((info: Kura.ReceiptInfo) -> string)? } = {}
         local game = {

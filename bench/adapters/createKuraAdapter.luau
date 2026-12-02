@@ -107,9 +107,7 @@ local function createKuraAdapter(
     local modulesOn = withModules == true and mode ~= "unlocked"
     local unlocked = mode == "unlocked"
     local naming: NamingTypes.Context = {
-        game = CoreAdapterFormat.GAME,
-        environment = "test",
-        dataVersion = CoreAdapterFormat.DATA_VERSION,
+        storeName = CoreAdapterFormat.GAME,
     }
     local playerStore = buildName(naming, NamingFormat.PLAYER_KIND, nil, false).store
 
@@ -122,9 +120,7 @@ local function createKuraAdapter(
         end
         local store = createStore({
             services = services,
-            game = CoreAdapterFormat.GAME,
-            dataVersion = CoreAdapterFormat.DATA_VERSION,
-            environment = "test",
+            storeName = CoreAdapterFormat.GAME,
             mode = mode,
             freezeValues = freezeValues,
             rollout = options.build.rollout,

@@ -100,7 +100,7 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
             end
             builds[server] = {
                 name = event.id or "",
-                dataVersion = event.amount or 1,
+                storeVersion = event.amount or 1,
                 acknowledgedReset = event.result == "reset",
                 migrations = migrations,
                 steps = steps,

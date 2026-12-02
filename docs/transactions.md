@@ -29,7 +29,7 @@ end)
   record, or none does. What a step is given is checked against what its operation takes, under
   both type solvers.
 - The decisions go to a store the library keeps (design 11.4, "The built-in decision store"): a
-  data store of the instance named by the naming function, `<game>.decisions.<env>.v<n>`.
+  data store of the instance named by the naming function, `<storeName>.decisions`.
   `config.decisions` takes a store of the game's own instead.
 - `transact` never yields. What can be refused with nothing written is refused at once, with the
   reason of the refusal: `NotLoaded`, `NotConfirmed`, `Busy`, `Closing`, the reason of a closed switch,

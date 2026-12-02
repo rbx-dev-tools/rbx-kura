@@ -8,7 +8,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("coins are earned, spent, and refused when there are not enough", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local shared = declareCoins(store)
         expect.truthy(store.loadAsync(USER).ok)
         expect.truthy(store.apply(USER, shared.earn, 50).ok)

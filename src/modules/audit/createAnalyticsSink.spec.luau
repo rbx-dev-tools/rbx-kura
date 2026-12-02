@@ -9,7 +9,7 @@ local function eventOf(userId: number, delta: number, balance: number?): AuditTy
     return {
         operation = "Coins.earn",
         id = userId,
-        record = `mygame.player.test.v1/u{userId}`,
+        record = `mygame/u{userId}`,
         deltas = { coins = delta },
         balances = if balance ~= nil then { coins = balance } else nil,
         uniquesIn = {},
@@ -44,7 +44,7 @@ local function createBench(broken: number?): Bench
         counts[name] = (counts[name] or 0) + amount
     end
     services.report = report
-    local store = createStore({ services = services, game = "mygame", dataVersion = 1 })
+    local store = createStore({ services = services, storeName = "mygame" })
     local analytics: AuditTypes.Analytics = {
         logEconomyEvent = function(
             userId: number,
@@ -92,7 +92,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("with no AnalyticsService in the services and none given, it raises", function(expect)
-        local store = createStore({ services = createMemoryWorld().server("job"), game = "mygame", dataVersion = 1 })
+        local store = createStore({ services = createMemoryWorld().server("job"), storeName = "mygame" })
         local message = expect.fails(function()
             createAnalyticsSink(store, nil)
         end)

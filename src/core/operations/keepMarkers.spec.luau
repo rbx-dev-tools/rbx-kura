@@ -151,8 +151,7 @@ return function(spec: SpecTypes.Spec)
             message,
             'the operation "Coins.late" is the first to declare a marker, after the first load: declare it before'
         )
-        local unlocked =
-            createStore({ services = world.server("job-u"), game = "spec", dataVersion = 1, mode = "unlocked" })
+        local unlocked = createStore({ services = world.server("job-u"), storeName = "spec", mode = "unlocked" })
         local settings = unlocked.slice({ key = "settings", default = { music = true } })
         expect.fails(function()
             settings.action({

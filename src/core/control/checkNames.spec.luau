@@ -7,7 +7,7 @@ local fs = require("@lune/fs")
 
 return function(spec: SpecTypes.Spec)
     spec.test("the fields and options of a scope pass", function(expect)
-        checkNames("instance", { game = "g", dataVersion = 1, freezeValues = true, maxBytes = 10 }, "instance")
+        checkNames("instance", { storeName = "g", freezeValues = true, maxBytes = 10 }, "instance")
         checkNames("slice", { key = "coins", default = {}, maxBytes = 10, codec = nil }, "slice")
         checkNames("operation", { name = "Coins.earn", run = print, category = "Shop", writes = "clone" }, "operation")
         -- What left the declarations for the slice handle (A16) is refused like any unknown name.
@@ -44,7 +44,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a typo is refused at each scope, with the names that scope knows", function(expect)
         local instance = expect.fails(function()
-            checkNames("instance", { game = "g", dataVersion = 1, freezeValue = false }, "createStore")
+            checkNames("instance", { storeName = "g", freezeValue = false }, "createStore")
         end)
         expect.truthy(string.find(instance, '"freezeValue" is not an option', 1, true) ~= nil, instance)
         expect.truthy(string.find(instance, "freezeValues", 1, true) ~= nil, instance)

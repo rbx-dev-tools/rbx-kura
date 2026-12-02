@@ -11,7 +11,7 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local services = world.server("a")
         services.server.isStudio = true
-        local store = Kura.createStore({ services = services, game = "mygame", dataVersion = 1 })
+        local store = Kura.createStore({ services = services, storeName = "mygame" })
         declareCoins(store)
         expect.truthy(store.loadAsync(USER).ok)
         expect.equal(store.saveAsync(USER), "Saved")

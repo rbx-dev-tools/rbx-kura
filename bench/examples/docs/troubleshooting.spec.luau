@@ -12,7 +12,7 @@ local USER = 1234567890
 -- An instance with a slice of coins, loaded when `load` says so.
 local function start(load: boolean)
     local world = Testing.createMemoryWorld()
-    local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+    local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
     local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
@@ -60,7 +60,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("3: a renamed slice keeps its data, and a new player starts from the default", function(expect)
         local world = Testing.createMemoryWorld()
-        local before = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local before = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local setting = before.slice({ key = "setting", default = { music = true } })
         local session = before.loadAsync(USER)
         setting.update(USER, function()
@@ -69,7 +69,7 @@ return function(spec: SpecTypes.Spec)
         if session.ok then
             before.releaseAsync(session.value)
         end
-        local after = Kura.createStore({ services = world.server("b"), game = "docs", dataVersion = 1 })
+        local after = Kura.createStore({ services = world.server("b"), storeName = "docs" })
         local settings = renameSlice(after)
         expect.truthy(after.loadAsync(USER).ok)
         expect.equal(after.read(USER, settings), { music = false })
@@ -77,7 +77,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(after.read(USER + 1, settings), { music = true })
         expect.equal(world.failures, {})
 
-        local misspelt = Kura.createStore({ services = world.server("c"), game = "docs", dataVersion = 1 })
+        local misspelt = Kura.createStore({ services = world.server("c"), storeName = "docs" })
         misspelt.slice({
             key = "settings",
             default = { music = true },
@@ -128,7 +128,7 @@ return function(spec: SpecTypes.Spec)
         -- time, which is what this test is about.
         local unknown = expect.fails(function()
             local config: { [string]: unknown } =
-                { services = world.server("b"), game = "docs", dataVersion = 1, freezeValue = true }
+                { services = world.server("b"), storeName = "docs", freezeValue = true }
             Kura.createStore((config :: unknown) :: Kura.Config)
         end)
         expectQuoted(expect, quoted(unknown))
@@ -201,7 +201,7 @@ return function(spec: SpecTypes.Spec)
         end
         declareEarn()
         expectQuoted(expect, declaredTwice(declareEarn))
-        local elsewhere = Kura.createStore({ services = world.server("b"), game = "docs", dataVersion = 1 })
+        local elsewhere = Kura.createStore({ services = world.server("b"), storeName = "docs" })
         local foreign = expect.fails(function()
             elsewhere.read(USER, coins)
             assert(elsewhere.loadAsync(USER + 1).ok, "loaded")
@@ -226,16 +226,12 @@ return function(spec: SpecTypes.Spec)
             store.loadAsync(-1)
         end)
         expectQuoted(expect, quoted(negative))
-        local studio = world.server("c")
-        studio.server.isStudio = true
-        local production = expect.fails(function()
+        local long = expect.fails(function()
             Kura.createStore({
-                services = studio,
-                game = "docs",
-                dataVersion = 1,
-                environment = "production",
+                services = world.server("c"),
+                storeName = string.rep("s", 45),
             })
         end)
-        expectQuoted(expect, string.match(quoted(production), "^(.-):") or production)
+        expectQuoted(expect, string.match(long, "(is too long: the longest store name derived from it)") or long)
     end)
 end

@@ -18,7 +18,7 @@ type Amount = OverheadTypes.Amount
 local function createOverheadGame(coreOnly: boolean): OverheadTypes.Game
     local world = createMemoryWorld({ encode = encodeRobloxJson })
     local services = world.server(OverheadFormat.JOB)
-    local store = createStore({ services = services, game = "spec", dataVersion = 1, environment = "test" })
+    local store = createStore({ services = services, storeName = "spec" })
     local receipts = if coreOnly then nil else createReceipts(store)
     local inbox = if coreOnly then nil else createInbox(store)
     local orders = if coreOnly then nil else createOrders(store)

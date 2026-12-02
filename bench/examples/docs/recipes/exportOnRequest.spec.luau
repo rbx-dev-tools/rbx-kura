@@ -10,7 +10,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player's records are exported while the player plays on another server", function(expect)
         local world = Testing.createMemoryWorld()
         local function config(services: Kura.Services): Kura.Config
-            return { services = services, game = "docs", dataVersion = 1, kinds = { slot = { maxSlots = 2 } } }
+            return { services = services, storeName = "docs", kinds = { slot = { maxSlots = 2 } } }
         end
         local playing = Kura.createStore(config(world.server("a")))
         local game = declareCoins(playing)

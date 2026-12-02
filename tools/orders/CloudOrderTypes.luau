@@ -7,7 +7,7 @@ local RecordTypes = require("../../src/core/record/RecordTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 
 -- The entry of one record: the universe, the store and the key the game's naming function gives
--- (`u<userId>` in `<game>.players.<environment>.v<dataVersion>` for a player, design 11.7).
+-- (`u<userId>` in the store `<storeName>` for a player, design 11.7).
 export type Target = { universeId: string, store: string, key: string }
 
 -- What every call of the tool takes.

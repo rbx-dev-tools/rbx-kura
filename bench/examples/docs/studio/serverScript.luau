@@ -9,7 +9,7 @@ return function(game: any)
     local Kura = require("../../../../src") -- shown: local Kura = require(ServerStorage.Kura)
     local declareCoins = declare -- shown: local declareCoins = require(ServerStorage.Game.declareCoins)
 
-    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ storeName = "mygame" })
     declareCoins(store) -- every slice, operation and module, before any player is loaded
 
     Kura.bindPlayers(store, {

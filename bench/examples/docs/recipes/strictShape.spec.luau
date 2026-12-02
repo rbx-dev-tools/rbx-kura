@@ -9,7 +9,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("the optional fields load, and a field the type lacks is refused, never reset", function(expect)
         local world = Testing.createMemoryWorld()
         local function build(job: string): Kura.Store
-            return Kura.createStore({ services = world.server(job), game = "docs", dataVersion = 1 })
+            return Kura.createStore({ services = world.server(job), storeName = "docs" })
         end
 
         -- A build that does not check the shape saves a field the strict build does not know.

@@ -11,7 +11,7 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local welcomed: { number } = {}
         local function visit(jobId: string): Kura.Store
-            local store = Kura.createStore({ services = world.server(jobId), game = "docs", dataVersion = 1 })
+            local store = Kura.createStore({ services = world.server(jobId), storeName = "docs" })
             declareCoins(store)
             firstVisit(store, function(userId: number, _visits: number)
                 table.insert(welcomed, userId)

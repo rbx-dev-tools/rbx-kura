@@ -9,7 +9,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("two servers deposit, withdraw, join and count on shared keys", function(expect)
         local world = Testing.createMemoryWorld()
         local function start(job: string)
-            local store = Kura.createStore({ services = world.server(job), game = "docs", dataVersion = 1 })
+            local store = Kura.createStore({ services = world.server(job), storeName = "docs" })
             local coins = store.slice<<{ balance: number }>>({ key = "coins", default = { balance = 0 } })
             return store, coins, createGuild(store, coins)
         end

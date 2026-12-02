@@ -19,7 +19,7 @@ return function(
     local _storage = game:GetService("ServerStorage") -- shown: local ServerStorage = game:GetService("ServerStorage")
     local Kura = library -- shown: local Kura = require(ServerStorage.Kura)
 
-    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ storeName = "mygame" })
     local receipts = Kura.createReceipts(store)
     local inbox = Kura.createInbox(store)
 

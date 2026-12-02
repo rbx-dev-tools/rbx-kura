@@ -112,17 +112,14 @@ return function(spec: SpecTypes.Spec)
         expect.fails(function()
             createStore({
                 services = world.server("job-c"),
-                game = "spec",
-                dataVersion = 1,
+                storeName = "spec",
                 kinds = { guild = {} },
             })
         end, "a kind the core does not know")
 
         local store = createStore({
             services = world.server("job-a"),
-            game = "spec",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "spec",
             kinds = { slot = {} },
         })
         store.slice({ key = "build", default = { blocks = 0 }, kind = "slot" })

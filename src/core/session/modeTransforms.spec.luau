@@ -40,7 +40,7 @@ local function startServer(services: ServiceTypes.Services, mode: ControlTypes.M
             end,
         }
     end
-    local store = createStore({ services = services, game = "spec", dataVersion = 1, mode = mode or "unlocked" })
+    local store = createStore({ services = services, storeName = "spec", mode = mode or "unlocked" })
     local default: Settings = { music = true, volume = 5 }
     local settings = store.slice({ key = "settings", default = default })
     local keys: Keybinds = { jump = "Space" }

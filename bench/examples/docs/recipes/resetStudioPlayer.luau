@@ -4,10 +4,10 @@ return function(game: any)
     --- page
     local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
-    -- The same `game` and `dataVersion` as your `createStore`. The last argument says "this
-    -- is Studio", so a name of the production stores raises instead of being used.
+    -- The same `storeName` as your `createStore` in Studio. The last argument says "this is
+    -- Studio", which lets the negative ids of a local playtest name a key.
     local name = Kura.buildName(
-        { game = "mygame", environment = "studio", dataVersion = 1 },
+        { storeName = "mygame-studio" },
         "player",
         { kind = "player", userId = 1234567890 },
         true

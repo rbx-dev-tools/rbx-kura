@@ -103,11 +103,7 @@ table.freeze(OPTIONS)
 -- field of its scope nor an option of that scope is refused (C2).
 local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
     instance = {
-        game = true,
-        dataVersion = true,
-        environment = true,
-        place = true,
-        testRun = true,
+        storeName = true,
         testers = true,
         acknowledgedReset = true,
         kinds = true,
@@ -144,7 +140,7 @@ local ROWS: { ControlTypes.Row } = {
     {
         row = "Store and key naming (N3)",
         kind = "elsewhere",
-        where = "the fields `game`, `environment`, `place` and `testRun` of the instance",
+        where = "the field `storeName` of the instance, used as is",
     },
     {
         row = "Renewal period, `renewSeconds`, and the lease, the wait of a save for the budget and the load timeout that follow from it (P2 to P4, E3, E10)",

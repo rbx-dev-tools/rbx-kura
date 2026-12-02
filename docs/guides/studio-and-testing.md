@@ -19,7 +19,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Kura = require(ServerStorage.Kura)
 local declareCoins = require(ServerStorage.Game.declareCoins)
 
-local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+local store = Kura.createStore({ storeName = "mygame" })
 declareCoins(store) -- every slice, operation and module, before any player is loaded
 
 Kura.bindPlayers(store, {
@@ -30,8 +30,7 @@ Kura.bindPlayers(store, {
 
 ## What Studio does differently
 
-- **Studio never touches production data.** The stores are named for the environment `studio` (`mygame.player.studio.v1`), and asking for `production` there raises `Studio never touches the production stores: give another environment, or none`.
-- **A new profile starts with the `studio` value** of each slice that gives one (`studio = { balance = 10000 }`), instead of `default`. A record that exists keeps its data: [reset it](recipes.md#reset-a-player-in-studio) to start over.
+- **Studio uses the store you name.** The library adds no suffix in Studio: a game that keeps its Studio data apart names another store there, `storeName = if RunService:IsStudio() then "mygame-studio" else "mygame"`.- **A new profile starts with the `studio` value** of each slice that gives one (`studio = { balance = 10000 }`), instead of `default`. A record that exists keeps its data: [reset it](recipes.md#reset-a-player-in-studio) to start over.
 - **Every development check is on**, whatever the options say ([options](../reference/options.md#forced-in-studio-and-tests)):
 
 | Check | What it catches | What you see |
@@ -69,7 +68,7 @@ local USER = 1234567890
 local world = Testing.createMemoryWorld()
 
 local function startServer(jobId: string)
-    local store = Kura.createStore({ services = world.server(jobId), game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ services = world.server(jobId), storeName = "mygame" })
     return store, declareCoins(store)
 end
 
@@ -144,7 +143,7 @@ local declareCoins = require("../src/server/declareCoins")
 local USER = 1234567890
 local world = Testing.createMemoryWorld()
 local services = world.server("server-a") -- its players port is `world.players("server-a")`
-local store = Kura.createStore({ services = services, game = "mygame", dataVersion = 1 })
+local store = Kura.createStore({ services = services, storeName = "mygame" })
 local game = declareCoins(store)
 Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
@@ -159,7 +158,7 @@ assert(store.sessionOf(USER) == nil, "released")
 
 -- The same player on another server finds what the first one saved.
 local servicesB = world.server("server-b")
-local b = Kura.createStore({ services = servicesB, game = "mygame", dataVersion = 1 })
+local b = Kura.createStore({ services = servicesB, storeName = "mygame" })
 local again = declareCoins(b)
 Kura.bindPlayers(b, { loadFailed = "Rejoin.", sessionLost = "Moved." })
 world.players("server-b").join(USER)

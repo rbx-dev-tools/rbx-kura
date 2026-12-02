@@ -18,8 +18,7 @@ local NO_GUILD: Guild = { bank = 0, members = {} }
 return function(services: Kura.Services, userId: number)
     local store = Kura.createStore({
         services = services,
-        game = "mygame",
-        dataVersion = 1,
+        storeName = "mygame",
         --[[@config.options]]strictUpdates = true,
     })
     local _signals = store.--[[@store]]signals

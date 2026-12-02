@@ -11,7 +11,7 @@ local function eventOf(
         operation = "Shop.buySword",
         category = category,
         id = 1234567890,
-        record = "mygame.player.test.v1/u1234567890",
+        record = "mygame/u1234567890",
         deltas = deltas,
         balances = balances,
         uniquesIn = {},

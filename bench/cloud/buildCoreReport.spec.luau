@@ -4,7 +4,7 @@ local SpecTypes = require("../spec/SpecTypes")
 local buildCoreReport = require("./buildCoreReport")
 local formatCoreReport = require("./formatCoreReport")
 
-local CLEANED: CloudTypes.Cleanup = { deleted = { "rbxpd-ci.player.test.v1.rgh-1234567890-1" }, failed = {} }
+local CLEANED: CloudTypes.Cleanup = { deleted = { "rbxpd-ci.rgh-1234567890-1" }, failed = {} }
 
 local function event(role: string, scenario: string, name: string, fields: CoreRunTypes.Fields): CoreRunTypes.Event
     return { kind = "event", role = role, scenario = scenario, name = name, n = 1, at = 1000, t = 1, fields = fields }
@@ -58,7 +58,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a store left behind, or none found after tasks that wrote, fails the run", function(expect)
-        local left: CloudTypes.Cleanup = { deleted = {}, failed = { "rbxpd-ci.sync.test.v1.rgh-1234567890-1" } }
+        local left: CloudTypes.Cleanup = { deleted = {}, failed = { "rbxpd-ci.sync.rgh-1234567890-1" } }
         local none: CloudTypes.Cleanup = { deleted = {}, failed = {} }
         expect.equal(buildCoreReport("r", { task("A", "COMPLETE") }, quiet({ "A" }), 0, left, false).ok, false)
         expect.equal(buildCoreReport("r", { task("A", "COMPLETE") }, quiet({ "A" }), 0, none, false).ok, false)

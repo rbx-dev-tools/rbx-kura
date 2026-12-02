@@ -14,7 +14,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("a slice renamed by a move is reserved under its old name too", function(expect)
         local world = createMemoryWorld()
-        local store = createStore({ services = world.server("a"), game = "spec", dataVersion = 1 })
+        local store = createStore({ services = world.server("a"), storeName = "spec" })
         local reserved = true
         local asked: { string } = {}
         local owner: KuraTypes.Plugin = {

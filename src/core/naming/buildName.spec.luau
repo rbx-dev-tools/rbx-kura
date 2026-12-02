@@ -1,5 +1,6 @@
 -- The naming function and its inverse (requirements N1, N3): a table of contexts, round trips
--- with a global and a scoped user id, and Studio refused on production.
+-- with a global and a scoped user id, the store name used as is and every other store derived
+-- from it, and a store name too long for its longest derived name refused at creation.
 local NamingTypes = require("./NamingTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local buildName = require("./buildName")
@@ -9,42 +10,45 @@ local parseName = require("./parseName")
 local parseSessionId = require("./parseSessionId")
 local resolveContext = require("./resolveContext")
 
-local function contextIn(environment: NamingTypes.Environment): NamingTypes.Context
-    return { game = "mygame", environment = environment, dataVersion = 7 }
-end
-
 type Case = { context: NamingTypes.Context, kind: string, subject: NamingTypes.Subject?, store: string, key: string }
 
 local CASES: { Case } = {
     {
-        context = { game = "mygame", environment = "production", dataVersion = 1 },
+        context = { storeName = "PlayerData" },
         kind = "player",
         subject = { kind = "player", userId = 1234567890 },
-        store = "mygame.player.prod.v1",
+        store = "PlayerData",
         key = "u1234567890",
     },
     {
         -- A scoped user id is a number too, and a larger one.
-        context = { game = "mygame", environment = "staging", dataVersion = 12, tester = "fresh2" },
+        context = { storeName = "PlayerData-studio", tester = "fresh2" },
         kind = "player",
         subject = { kind = "player", userId = 9007199254740991 },
-        store = "mygame.player.staging.v12",
+        store = "PlayerData-studio",
         key = "u9007199254740991.tfresh2",
     },
     {
-        context = { game = "mygame", environment = "test", dataVersion = 1, place = 1234567890, testRun = "20261130a" },
+        context = { storeName = "Plots_1234567890" },
         kind = "world",
         subject = { kind = "world", id = "plot-17" },
-        store = "mygame.world.test.v1.p1234567890.r20261130a",
+        store = "Plots_1234567890.world",
         key = "wplot-17",
     },
     {
-        context = { game = "mygame", environment = "studio", dataVersion = 3 },
-        -- A store of the environment that names no subject: the switches (X1).
+        context = { storeName = "mygame" },
+        -- A store of the instance that names no subject: the switches (X1).
         kind = "switches",
         subject = nil,
-        store = "mygame.switches.studio.v3",
+        store = "mygame.switches",
         key = "",
+    },
+    {
+        context = { storeName = "mygame", tester = "qa" },
+        kind = "own",
+        subject = { kind = "slot", userId = 1234567890, slot = "main" },
+        store = "mygame.own.tqa.u1234567890",
+        key = "smain",
     },
 }
 
@@ -60,61 +64,76 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
-    spec.test("the manifest is one store per game, whatever the environment and the version", function(expect)
-        local fixed = { store = "mygame.manifest", key = "manifest" }
-        expect.equal(buildName(contextIn("production"), "manifest", nil, false), fixed)
-        expect.equal(buildName(contextIn("staging"), "manifest", nil, false), fixed)
-        expect.equal(buildName(contextIn("test"), "manifest", nil, false), fixed)
-        expect.equal(buildName(contextIn("studio"), "manifest", nil, false), fixed)
+    spec.test("the manifest is one fixed store, whatever the store name", function(expect)
+        local fixed = { store = "kura.manifest", key = "manifest" }
+        expect.equal(buildName({ storeName = "PlayerData" }, "manifest", nil, false), fixed)
+        expect.equal(buildName({ storeName = "PlayerData-studio" }, "manifest", nil, true), fixed)
+        expect.equal(buildName({ storeName = "Settings" }, "manifest", nil, false), fixed)
     end)
 
     spec.test("an id is a player when a number and a world record when a string", function(expect)
-        local context: NamingTypes.Context = { game = "mygame", environment = "test", dataVersion = 1 }
-        expect.equal(nameRecord(context, 1234567890, false), { store = "mygame.player.test.v1", key = "u1234567890" })
-        expect.equal(nameRecord(context, "plot-17", false), { store = "mygame.world.test.v1", key = "wplot-17" })
+        local context: NamingTypes.Context = { storeName = "mygame" }
+        expect.equal(nameRecord(context, 1234567890, false), { store = "mygame", key = "u1234567890" })
+        expect.equal(nameRecord(context, "plot-17", false), { store = "mygame.world", key = "wplot-17" })
     end)
 
-    spec.test("Studio never touches production, whatever the configuration says", function(expect)
-        local production: NamingTypes.Context = { game = "mygame", environment = "production", dataVersion = 1 }
+    spec.test("the store name is used as is, required, with no environment of its own", function(expect)
+        expect.equal(resolveContext("PlayerData", nil, nil), { storeName = "PlayerData", testers = nil })
+        expect.equal(resolveContext("PlayerData-studio", nil, nil).storeName, "PlayerData-studio")
         expect.fails(function()
-            buildName(production, "player", { kind = "player", userId = 1234567890 }, true)
-        end)
+            resolveContext(nil, nil, nil)
+        end, "no store name")
         expect.fails(function()
-            resolveContext({ game = "mygame", dataVersion = 1, environment = "production" }, true)
-        end)
-        expect.equal(resolveContext({ game = "mygame", dataVersion = 1 }, true).environment, "studio")
-        expect.equal(resolveContext({ game = "mygame", dataVersion = 1 }, false).environment, "production")
+            resolveContext("my.game", nil, nil)
+        end, "a separator in the store name")
+        expect.fails(function()
+            resolveContext("mygame", nil, 2)
+        end, "acknowledgedReset names a store name")
     end)
 
-    spec.test("a Studio test player has a negative user id, in the studio environment only", function(expect)
-        local studio: NamingTypes.Context = { game = "mygame", environment = "studio", dataVersion = 1 }
+    spec.test("a store name too long for its longest derived name is refused at creation", function(expect)
+        -- `<storeName>.quarantine` is the longest store the core derives: 39 characters fit.
+        local fits = string.rep("g", 39)
+        expect.equal(resolveContext(fits, nil, nil).storeName, fits)
+        expect.fails(function()
+            resolveContext(string.rep("g", 40), nil, nil)
+        end, "40 characters and .quarantine pass 50")
+        expect.fails(function()
+            buildName({ storeName = string.rep("g", 51) }, "player", nil, false)
+        end, "over 50 characters")
+    end)
+
+    spec.test("the testers override keeps only the tester name", function(expect)
+        local context = resolveContext("mygame", { [1234567890] = { tester = "qa" } }, nil)
+        expect.equal(nameRecord(context, 1234567890, false), { store = "mygame", key = "u1234567890.tqa" })
+        expect.fails(function()
+            resolveContext("mygame", { [1234567890] = { dataVersion = 2 } }, nil)
+        end, "a data version is no override")
+    end)
+
+    spec.test("a Studio test player has a negative user id, in Studio only", function(expect)
+        local studio: NamingTypes.Context = { storeName = "mygame" }
         local player: NamingTypes.Subject = { kind = "player", userId = -2 }
         local name = buildName(studio, "player", player, true)
-        expect.equal(name, { store = "mygame.player.studio.v1", key = "u-2" })
+        expect.equal(name, { store = "mygame", key = "u-2" })
         local context, _, subject = parseName(name)
         expect.equal(context, studio)
         expect.equal(subject, player)
-        local test: NamingTypes.Context = { game = "mygame", environment = "test", dataVersion = 1 }
         expect.fails(function()
-            buildName(test, "player", player, false)
+            buildName(studio, "player", player, false)
         end, "a negative id outside Studio")
-        expect.equal((parseName({ store = "mygame.player.test.v1", key = "u-2" })), nil)
-        expect.equal((parseName({ store = "mygame.player.studio.v1", key = "u-0" })), nil)
-        expect.equal((parseName({ store = "mygame.player.studio.v1", key = "u-02" })), nil)
+        expect.equal((parseName({ store = "mygame", key = "u-0" })), nil)
+        expect.equal((parseName({ store = "mygame", key = "u-02" })), nil)
     end)
 
     spec.test("a name that could not have been built is refused both ways", function(expect)
-        local context: NamingTypes.Context = { game = "my.game", environment = "test", dataVersion = 1 }
         expect.fails(function()
-            buildName(context, "player", nil, false)
+            buildName({ storeName = "my.game" }, "player", nil, false)
         end, "a separator in a part")
-        expect.fails(function()
-            local long: NamingTypes.Context = { game = string.rep("g", 45), environment = "test", dataVersion = 1 }
-            buildName(long, "player", nil, false)
-        end, "over 50 characters")
-        expect.equal((parseName({ store = "mygame.player.live.v1", key = "u1" })), nil)
-        expect.equal((parseName({ store = "mygame.player.test.v1", key = "x1" })), nil)
-        expect.equal((parseName({ store = "mygame.player.test.v01", key = "u1" })), nil)
+        expect.equal((parseName({ store = "mygame.player", key = "u1" })), nil)
+        expect.equal((parseName({ store = "mygame.world.x", key = "w1" })), nil)
+        expect.equal((parseName({ store = "mygame", key = "x1" })), nil)
+        expect.equal((parseName({ store = "mygame", key = "u01" })), nil)
     end)
 
     spec.test("a session id names its server and its load", function(expect)

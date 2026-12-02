@@ -9,7 +9,7 @@ local GEMS_GIFT = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("the receiver is saved before the prompt and gets the gems once", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local receipts = Kura.createReceipts(store)
         local prompted: { number } = {}
         local shop = giftProducts(store, receipts, function(_, productId: number)

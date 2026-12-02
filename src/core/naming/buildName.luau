@@ -1,18 +1,20 @@
 -- The one function that builds a store name and a key (N1, N3). No other code concatenates a
--- name or turns a user id into a key; `parseName` is its inverse.
+-- name or turns a user id into a key; `parseName` is its inverse. The store name the game gives
+-- (`storeName`) is used as is, and every other store of the instance derives from it here:
 --
---   store   <game>.<kind>.<env>.v<dataVersion>, then .p<place> and .r<testRun> when set
---   player  u<userId>, then .t<tester> when set; u-<n> for a Studio test player
---   world   w<id>
---   own     the store of one player's slots and member records (N7): the store above, then
+--   player  the store <storeName>; the key u<userId>, then .t<tester> when set; u-<n> for a
+--           Studio test player
+--   world   <storeName>.world; the key w<id>
+--   own     the store of one player's slots and member records (N7): <storeName>.own, then
 --           .t<tester> when set and .u<userId> last; the key s<slot> or w<world>
---   manifest  <game>.manifest, key "manifest" (N5)
---   quarantine  the store above; the key of the record it copies (I4), and for a slot or a
+--   quarantine  <storeName>.quarantine; the key of the record it copies (I4), and for a slot or a
 --           member record u<userId>, then .t<tester> when set, then .s<slot> or .w<world>
+--   any other kind  <storeName>.<kind>: a module's store (decisions, switches, shared-<kind>)
+--   manifest  kura.manifest, key "manifest", whatever the store name (N5)
 --
--- It raises on a part that holds a separator, on a name over the 50 characters a data store
--- accepts, and when `isStudio` is true for a production context: Studio never touches production,
--- whatever the configuration says.
+-- It raises on a part that holds a separator, and on a name over the 50 characters a data store
+-- accepts. A negative user id, the test players of a local Studio playtest, is accepted only when
+-- `isStudio` is true.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 
@@ -29,14 +31,23 @@ local function checkCount(what: string, count: number)
 end
 
 -- `u<userId>`. A local playtest of Studio gives its players the user ids -1, -2... (requirements,
--- section 0): accepted in the studio environment only, where no real player ever is.
-local function userPart(context: NamingTypes.Context, userId: number): string
-    if context.environment == "studio" and userId < 0 then
+-- section 0): accepted in Studio only, where no real player ever is.
+local function userPart(userId: number, isStudio: boolean?): string
+    if isStudio and userId < 0 then
         checkCount("user id", -userId)
     else
         checkCount("user id", userId)
     end
     return NamingFormat.PLAYER_PREFIX .. string.format("%d", userId)
+end
+
+local function testerSuffix(context: NamingTypes.Context): string
+    local tester = context.tester
+    if tester == nil then
+        return ""
+    end
+    checkPart("tester", tester)
+    return NamingFormat.SEPARATOR .. NamingFormat.TESTER_PREFIX .. tester
 end
 
 local function buildName(
@@ -45,32 +56,17 @@ local function buildName(
     subject: NamingTypes.Subject?,
     isStudio: boolean?
 ): NamingTypes.Name
-    if isStudio and context.environment == "production" then
-        error("Studio never touches the production stores", 0)
+    if storeKind == NamingFormat.MANIFEST_KIND then
+        -- One fixed store, whatever the store name (N5): it lists the names of every environment,
+        -- and holds no player data.
+        return { store = NamingFormat.MANIFEST_STORE, key = NamingFormat.MANIFEST_KEY }
     end
     local separator = NamingFormat.SEPARATOR
-    checkPart("game", context.game)
-    if storeKind == NamingFormat.MANIFEST_KIND then
-        -- One fixed store per game, whatever the environment and the version (N5): it lists the
-        -- names of every environment, and holds no player data.
-        return { store = context.game .. separator .. storeKind, key = NamingFormat.MANIFEST_KEY }
-    end
+    checkPart("store name", context.storeName)
     checkPart("store kind", storeKind)
-    checkCount("data version", context.dataVersion)
-    local parts: { string } = {
-        context.game,
-        storeKind,
-        NamingFormat.ENVIRONMENT_NAMES[context.environment],
-        NamingFormat.VERSION_PREFIX .. string.format("%d", context.dataVersion),
-    }
-    if context.place ~= nil then
-        checkCount("place", context.place)
-        table.insert(parts, NamingFormat.PLACE_PREFIX .. string.format("%d", context.place))
-    end
-    if context.testRun ~= nil then
-        checkPart("test run", context.testRun)
-        table.insert(parts, NamingFormat.RUN_PREFIX .. context.testRun)
-    end
+    local store = if storeKind == NamingFormat.PLAYER_KIND
+        then context.storeName
+        else context.storeName .. separator .. storeKind
 
     local key = ""
     if storeKind == NamingFormat.OWN_KIND then
@@ -88,17 +84,9 @@ local function buildName(
         else
             error("the store of a player's own records names a slot or a member record", 0)
         end
-        if context.tester ~= nil then
-            checkPart("tester", context.tester)
-            table.insert(parts, NamingFormat.TESTER_PREFIX .. context.tester)
-        end
-        table.insert(parts, userPart(context, userId))
+        store ..= testerSuffix(context) .. separator .. userPart(userId, isStudio)
     elseif subject ~= nil and subject.kind == "player" then
-        key = userPart(context, subject.userId)
-        if context.tester ~= nil then
-            checkPart("tester", context.tester)
-            key ..= separator .. NamingFormat.TESTER_PREFIX .. context.tester
-        end
+        key = userPart(subject.userId, isStudio) .. testerSuffix(context)
     elseif subject ~= nil and subject.kind == "world" then
         checkPart("world id", subject.id)
         key = NamingFormat.WORLD_PREFIX .. subject.id
@@ -113,16 +101,10 @@ local function buildName(
             checkPart("world id", subject.world)
             userId, last = subject.userId, NamingFormat.WORLD_PREFIX .. subject.world
         end
-        key = userPart(context, userId)
-        if context.tester ~= nil then
-            checkPart("tester", context.tester)
-            key ..= separator .. NamingFormat.TESTER_PREFIX .. context.tester
-        end
-        key ..= separator .. last
+        key = userPart(userId, isStudio) .. testerSuffix(context) .. separator .. last
     elseif subject ~= nil then
         error(`a {subject.kind} record lives in the store of its player's own records`, 0)
     end
-    local store = table.concat(parts, separator)
     if #store > NamingFormat.MAX_STORE_LENGTH then
         error(`the store name "{store}" is over {NamingFormat.MAX_STORE_LENGTH} characters`, 0)
     end

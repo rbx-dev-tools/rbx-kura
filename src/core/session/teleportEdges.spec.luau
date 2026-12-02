@@ -12,7 +12,7 @@ type Coins = createCoinsGame.Coins
 type Result = KuraTypes.Result<nil>
 
 local USER_ID = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 
 -- The session id that owns the key, nil when the record is free, and the balance it holds.
 local function stored(world: TestingTypes.MemoryWorld): (string?, number?)

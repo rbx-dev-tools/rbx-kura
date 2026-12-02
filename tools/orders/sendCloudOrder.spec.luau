@@ -19,7 +19,7 @@ local refundCloudOrder = require("./refundCloudOrder")
 local serde = require("@lune/serde")
 
 local API_KEY = "test-key-0000-not-a-real-key"
-local STORE = "mygame.players.test.v1"
+local STORE = "mygame.players"
 local KEY = "u1234567890"
 local LIMITS: OrdersTypes.Limits = {
     maxPending = OrdersFormat.ORDERS_MAX_PENDING,

@@ -8,12 +8,7 @@ return function(game: any)
     game:SetUniverseId(1234567890)
     game:SetPlaceId(1234567890)
 
-    local name = Kura.buildName(
-        { game = "mygame", environment = "studio", dataVersion = 1 },
-        "player",
-        { kind = "player", userId = 1234567890 },
-        true
-    )
+    local name = Kura.buildName({ storeName = "mygame" }, "player", { kind = "player", userId = 1234567890 }, true)
     local record = game:GetService("DataStoreService"):GetDataStore(name.store):GetAsync(name.key)
     -- { format = 2, data = { coins = ..., ... }, meta = { owner = ..., ... } }, or nil
     print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))

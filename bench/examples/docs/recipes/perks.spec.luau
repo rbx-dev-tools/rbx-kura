@@ -8,7 +8,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("a perk is granted once, taken back, and saved either way", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local vip = perks(store)
         local loaded = store.loadAsync(USER)
         expect.truthy(loaded.ok)
@@ -21,7 +21,7 @@ return function(spec: SpecTypes.Spec)
             store.releaseAsync(loaded.value)
         end
 
-        local other = Kura.createStore({ services = world.server("b"), game = "docs", dataVersion = 1 })
+        local other = Kura.createStore({ services = world.server("b"), storeName = "docs" })
         local there = perks(other)
         expect.truthy(other.loadAsync(USER).ok)
         expect.equal(there.has(USER, "vip"), true, "the grant was saved")

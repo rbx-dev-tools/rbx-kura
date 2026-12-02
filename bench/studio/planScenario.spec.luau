@@ -52,12 +52,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("the longest run id keeps every store name of every scenario within the limit", function(expect)
         local runId = string.rep("x", StudioFormat.MAX_RUN_ID_LENGTH)
         for _, scenario in studioScenarios do
-            local context: NamingTypes.Context = {
-                game = StudioFormat.GAME,
-                environment = "studio",
-                dataVersion = StudioFormat.DATA_VERSION,
-                testRun = `{runId}-{scenario.name}`,
-            }
+            local context: NamingTypes.Context = { storeName = `{StudioFormat.GAME}-{runId}-{scenario.name}` }
             for _, kind in { NamingFormat.PLAYER_KIND, NamingFormat.WORLD_KIND, NamingFormat.QUARANTINE_KIND } do
                 local name = buildName(context, kind, nil, true)
                 expect.truthy(#name.store <= NamingFormat.MAX_STORE_LENGTH, name.store)

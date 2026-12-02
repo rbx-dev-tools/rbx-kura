@@ -86,7 +86,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(type(testing.checkDeclarations), "function")
         expect.equal(type(testing.createMemoryWorld), "function")
         local world = testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("server-a"), game = "spec", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("server-a"), storeName = "spec" })
         local notes = store.slice({ key = "notes", default = { text = "" } })
         expect.truthy(store.loadAsync(1234567890).ok, "a game's spec loads a record in the memory world")
         expect.equal(store.read(1234567890, notes), { text = "" })
@@ -119,7 +119,7 @@ return function(spec: SpecTypes.Spec)
             getFresh = inner.getFresh,
         }
         services.dataStores = stores
-        local store = Kura.createStore({ services = services, game = "spec", dataVersion = 1 })
+        local store = Kura.createStore({ services = services, storeName = "spec" })
         store.slice({ key = "notes", default = { text = "" } })
         expect.truthy(store.loadAsync(1234567890).ok, "loaded through the game's stores")
         expect.equal(store.saveAsync(1234567890), "Saved")
@@ -130,9 +130,7 @@ return function(spec: SpecTypes.Spec)
         local world = testing.createMemoryWorld()
         local store = Kura.createStore({
             services = world.server("server-a"),
-            game = "mygame",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "mygame",
         })
         local noCoins: Coins = { balance = 0 }
         local coins = store.slice({ key = "coins", default = noCoins })

@@ -58,7 +58,7 @@ hide:
 
 <!-- example: home/savedValue -->
 ```luau
-local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+local store = Kura.createStore({ storeName = "mygame" })
 
 local coins = store.slice({ key = "coins", default = { balance = 0 } })
 

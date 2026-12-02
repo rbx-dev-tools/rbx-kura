@@ -20,8 +20,7 @@ local function checkDeclarations(declare: (store: KuraTypes.Store) -> ())
     local world = createMemoryWorld()
     local store = createStore({
         services = world.server(TestingFormat.CHECK_SERVER),
-        game = TestingFormat.CHECK_GAME,
-        dataVersion = 1,
+        storeName = TestingFormat.CHECK_GAME,
     })
     local realSlice = store.slice
     local checked = table.clone(store)

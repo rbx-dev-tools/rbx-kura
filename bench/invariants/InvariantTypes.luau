@@ -36,7 +36,7 @@ export type Interval = { from: number, to: number }
 -- The build a server runs, as its game recorded it.
 export type ServerBuild = {
     name: string,
-    dataVersion: number,
+    storeVersion: number,
     acknowledgedReset: boolean,
     migrations: { [string]: boolean },
     -- The same migrations, in the order the build runs them.

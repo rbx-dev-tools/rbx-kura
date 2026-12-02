@@ -70,9 +70,7 @@ local function createReceiptBench(): Bench
 
         local store, plugins = watchPlugins(createStore({
             services = services,
-            game = "spec",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "spec",
         }))
         naming = naming or store
         local empty: Wallet = { coins = 0, grants = {} }

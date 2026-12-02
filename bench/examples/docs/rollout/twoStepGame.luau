@@ -7,8 +7,7 @@ return function(services: Kura.Services)
     --- page
     local store = Kura.createStore({
         services = services,
-        game = "mygame",
-        dataVersion = 1,
+        storeName = "mygame",
         rollout = "twoStep",
     })
     -- Before any player is loaded: the switches say which pair of versions each slice is saved in.

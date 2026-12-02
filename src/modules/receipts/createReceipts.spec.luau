@@ -188,9 +188,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("the module is created before any record is loaded", function(expect)
         local store = createStore({
             services = createMemoryWorld().server("a"),
-            game = "spec",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "spec",
         })
         expect.truthy(store.loadAsync(USER).ok)
         expect.fails(function()

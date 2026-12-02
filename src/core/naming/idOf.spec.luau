@@ -14,26 +14,26 @@ local PLAYER = 1234567890
 
 type Case = { subject: NamingTypes.Subject, id: number | string, store: string, key: string }
 
-local CONTEXT: NamingTypes.Context = { game = "mygame", environment = "test", dataVersion = 2 }
+local CONTEXT: NamingTypes.Context = { storeName = "mygame-v2" }
 
 local CASES: { Case } = {
     {
         subject = { kind = "player", userId = PLAYER },
         id = PLAYER,
-        store = "mygame.player.test.v2",
+        store = "mygame-v2",
         key = "u1234567890",
     },
-    { subject = { kind = "world", id = "plot-17" }, id = "plot-17", store = "mygame.world.test.v2", key = "wplot-17" },
+    { subject = { kind = "world", id = "plot-17" }, id = "plot-17", store = "mygame-v2.world", key = "wplot-17" },
     {
         subject = { kind = "slot", userId = PLAYER, slot = "creative" },
         id = "slot/u1234567890.screative",
-        store = "mygame.own.test.v2.u1234567890",
+        store = "mygame-v2.own.u1234567890",
         key = "screative",
     },
     {
         subject = { kind = "member", userId = PLAYER, world = "plot-17" },
         id = "member/u1234567890.wplot-17",
-        store = "mygame.own.test.v2.u1234567890",
+        store = "mygame-v2.own.u1234567890",
         key = "wplot-17",
     },
 }
@@ -52,36 +52,29 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
-    spec.test("the user id closes the store name, after the place, the run and the tester", function(expect)
+    spec.test("the user id closes the store name, after the tester", function(expect)
         local context: NamingTypes.Context = {
-            game = "mg",
-            environment = "staging",
-            dataVersion = 3,
-            place = 12,
-            testRun = "run1",
+            storeName = "mg",
             testers = { [PLAYER] = { tester = "fresh" } },
         }
         local id = idOf({ kind = "slot", userId = PLAYER, slot = "1" })
         local name = nameRecord(context, id, false)
-        expect.equal(name, { store = "mg.own.staging.v3.p12.rrun1.tfresh.u1234567890", key = "s1" })
+        expect.equal(name, { store = "mg.own.tfresh.u1234567890", key = "s1" })
         local parsed, kind, subject = parseName(name)
         expect.equal(kind, "own")
         expect.equal(subject, { kind = "slot", userId = PLAYER, slot = "1" })
-        expect.truthy(
-            parsed ~= nil and parsed.tester == "fresh" and parsed.testRun == "run1",
-            "tester and run read back"
-        )
+        expect.truthy(parsed ~= nil and parsed.tester == "fresh", "the tester reads back")
         -- Another player is not isolated: no tester in their store.
         local other = nameRecord(context, idOf({ kind = "member", userId = 1234567892, world = "w1" }), false)
-        expect.equal(other.store, "mg.own.staging.v3.p12.rrun1.u1234567892")
+        expect.equal(other.store, "mg.own.u1234567892")
         expect.equal(locateRecord(context, "slot/u1234567890.s1", false), name)
     end)
 
-    spec.test("a Studio test player has its own store in the studio environment only", function(expect)
-        local studio: NamingTypes.Context = { game = "mygame", environment = "studio", dataVersion = 1 }
+    spec.test("a Studio test player has its own store in Studio only", function(expect)
+        local studio: NamingTypes.Context = { storeName = "mygame" }
         local id = idOf({ kind = "slot", userId = -1, slot = "1" })
         expect.equal(id, "slot/u-1.s1")
-        expect.equal(nameRecord(studio, id, true), { store = "mygame.own.studio.v1.u-1", key = "s1" })
+        expect.equal(nameRecord(studio, id, true), { store = "mygame.own.u-1", key = "s1" })
         expect.fails(function()
             nameRecord(CONTEXT, id, false)
         end, "a negative user id outside Studio")
@@ -101,9 +94,9 @@ return function(spec: SpecTypes.Spec)
             nameRecord(CONTEXT, "slot/u1.wplot", false)
         end, "a slot id with a world key")
         -- A key of the own store that names neither a slot nor a world, and a store with no user.
-        expect.equal((parseName({ store = "mygame.own.test.v2.u1234567890", key = "x1" })), nil)
-        expect.equal((parseName({ store = "mygame.own.test.v2", key = "s1" })), nil)
-        expect.equal((parseName({ store = "mygame.player.test.v2.u1234567890", key = "u1" })), nil)
+        expect.equal((parseName({ store = "mygame-v2.own.u1234567890", key = "x1" })), nil)
+        expect.equal((parseName({ store = "mygame-v2.own", key = "s1" })), nil)
+        expect.equal((parseName({ store = "mygame-v2.world.u1234567890", key = "u1" })), nil)
     end)
 
     spec.test("a world id never holds the separator, so no id of version 7 changes meaning", function(expect)

@@ -14,9 +14,7 @@ local function createRecordsGame(
     local services = world.server(jobId)
     local store = createStore({
         services = services,
-        game = "spec",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "spec",
         kinds = kinds or { slot = { maxSlots = 2 }, member = {} },
     })
     local coins = store.slice<<TestingTypes.RecordsCoins>>({ key = "coins", default = { balance = 0 } })

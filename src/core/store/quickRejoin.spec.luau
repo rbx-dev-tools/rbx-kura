@@ -18,7 +18,7 @@ local createPlayersPort = require("../../testing/createPlayersPort")
 local interceptCalls = require("../../testing/interceptCalls")
 
 local USER_ID = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 local MESSAGES: StoreTypes.PlayerMessages = { loadFailed = "no data", sessionLost = "moved" }
 local EARNED = 5
 -- Longer than a load, a release or the settling of a teleport may take.

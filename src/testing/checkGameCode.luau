@@ -31,7 +31,7 @@ type Definition = KuraTypes.SliceDefinition<unknown>
 local function checkGameCode(declare: (store: KuraTypes.Store) -> (), samples: { [string]: unknown }?)
     local world = createMemoryWorld()
     local services = world.server(TestingFormat.CHECK_SERVER)
-    local store = createStore({ services = services, game = TestingFormat.CHECK_GAME, dataVersion = 1 })
+    local store = createStore({ services = services, storeName = TestingFormat.CHECK_GAME })
     local problems: { string } = {}
     local definitions: { Definition } = {}
 
@@ -135,8 +135,7 @@ local function checkGameCode(declare: (store: KuraTypes.Store) -> (), samples: {
         store.releaseAsync(loaded.value)
         local again = createStore({
             services = world.server(TestingFormat.CHECK_OTHER_SERVER),
-            game = TestingFormat.CHECK_GAME,
-            dataVersion = 1,
+            storeName = TestingFormat.CHECK_GAME,
         })
         declare(again)
         again.loadAsync(TestingFormat.CHECK_USER)

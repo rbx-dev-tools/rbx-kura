@@ -17,7 +17,7 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
     local unnoticed: { [string]: { [number]: string } } = {}
     local owed: { [number]: { string } } = {}
     local answerLoss = 0
-    -- The newest build a game started with: the highest data version, then the most migrations,
+    -- The newest build a game started with: the highest store name version, then the most migrations,
     -- then the later one.
     local newest: GameTypes.Build? = nil
     -- The build a tool last rolled out, or rolled back to.
@@ -33,8 +33,8 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
             local known = newest
             if
                 known == nil
-                or started.dataVersion > known.dataVersion
-                or (started.dataVersion == known.dataVersion and #started.migrations >= #known.migrations)
+                or started.storeVersion > known.storeVersion
+                or (started.storeVersion == known.storeVersion and #started.migrations >= #known.migrations)
             then
                 newest = started
             end

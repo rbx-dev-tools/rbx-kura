@@ -4,7 +4,7 @@
 --   local switches = Kura.createSwitches(store, { defaults = { shop = true } })
 --
 -- It runs on the services of the instance (`store.host.services`), and reads the key
--- `switches` of the store its naming gives the kind `switches` (`mygame.switches.prod.v1`) without
+-- `switches` of the store its naming gives the kind `switches` (`mygame.switches`) without
 -- the read cache, every SWITCH_POLL_SECONDS. In Studio the naming gives the Studio store, never
 -- the production one (N3).
 local KuraTypes = require("../../KuraTypes")

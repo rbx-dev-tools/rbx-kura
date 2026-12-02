@@ -2,7 +2,7 @@
 --
 -- N1: the function that builds a player's key has an inverse. Every player who connected must
 -- come back from their own key, whatever the size of the id (a global id or a scoped one).
--- N5: changing a name loses nothing silently. A server whose build has another data version than
+-- N5: changing a name loses nothing silently. A server whose build has another store name version than
 -- the first build of the run must not open a session unless the build states the reset.
 local InvariantTypes = require("./InvariantTypes")
 
@@ -32,14 +32,14 @@ local checkNaming: InvariantTypes.Check = function(facts, report)
             end
         elseif event.kind == "loaded" and user and server and first ~= nil then
             local build = facts.builds[server]
-            if build ~= nil and build.dataVersion ~= first.dataVersion and not build.acknowledgedReset then
+            if build ~= nil and build.storeVersion ~= first.storeVersion and not build.acknowledgedReset then
                 table.insert(report.violations, {
                     id = "N5",
-                    rule = "a session was opened under a new data version with no stated reset",
+                    rule = "a session was opened under a new store name version with no stated reset",
                     t = event.t,
                     server = server,
                     user = user,
-                    detail = `data version {build.dataVersion} after {first.dataVersion}, {event.amount or 0} earns loaded`,
+                    detail = `store name version {build.storeVersion} after {first.storeVersion}, {event.amount or 0} earns loaded`,
                 })
             end
         end

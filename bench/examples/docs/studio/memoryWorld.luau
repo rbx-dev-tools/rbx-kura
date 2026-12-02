@@ -9,7 +9,7 @@ local USER = 1234567890
 local world = Testing.createMemoryWorld()
 
 local function startServer(jobId: string)
-    local store = Kura.createStore({ services = world.server(jobId), game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ services = world.server(jobId), storeName = "mygame" })
     return store, declareCoins(store)
 end
 

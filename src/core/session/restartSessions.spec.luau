@@ -8,7 +8,7 @@ local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 
-local STORE = "spec.player.test.v1"
+local STORE = "spec"
 local FIRST, SECOND, THIRD = 1234567890, 1234567891, 1234567892
 local NOTICE = 1800
 local LEAD = SessionFormat.RESTART_SAVE_LEAD_SECONDS

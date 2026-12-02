@@ -18,6 +18,6 @@ return function(spec: SpecTypes.Spec)
             end,
         }
         resetStudioPlayer(game)
-        expect.equal(removed, { "mygame.player.studio.v1/u1234567890" })
+        expect.equal(removed, { "mygame-studio/u1234567890" })
     end)
 end

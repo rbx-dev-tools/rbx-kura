@@ -12,7 +12,7 @@ local createStore = require("../store/createStore")
 local stableEncode = require("../../../bench/fakes/stableEncode")
 
 local USER_ID = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 
 type Point = { x: number, y: number }
 
@@ -32,9 +32,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local store = createStore({
             services = world.server("job-a"),
-            game = "spec",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "spec",
             freezeValues = true,
         })
         local encodes, decodes, checks = 0, 0, 0
@@ -95,9 +93,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local store = createStore({
             services = world.server("job-a"),
-            game = "spec",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "spec",
             freezeValues = true,
         })
         local coins = store.slice({ key = "coins", default = { balance = 0 } })
@@ -145,9 +141,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local store = createStore({
             services = world.server("job-a"),
-            game = "spec",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "spec",
             freezeValues = true,
         })
         local encodes = 0

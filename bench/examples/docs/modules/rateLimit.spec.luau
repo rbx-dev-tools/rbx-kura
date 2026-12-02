@@ -8,7 +8,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("three signs pass at once, the fourth is refused with Limited and changes nothing", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local signs = rateLimit(store)
         local loaded = store.loadAsync(USER)
         expect.truthy(loaded.ok)

@@ -11,18 +11,19 @@ export type Config = {
     -- (`world.server("server-a")`), a game that wants its own sinks the result of
     -- `createRobloxServices({ count = ..., fail = ..., log = ... })`.
     services: ServiceTypes.Services?,
-    -- A short prefix chosen by the game, and the version of its data (design 11.7).
-    game: string,
-    dataVersion: number,
-    environment: NamingTypes.Environment?,
-    place: number?,
-    testRun: string?,
-    -- Players isolated by configuration (N4), by user id: another profile under the same id
-    -- (`tester`), a fresh data version, or both. `{ [1234567890] = { tester = "fresh" } }`.
+    -- The name of the data store of this instance, required and used as is (N3, design 11.7):
+    -- the main store has this name, and every other store of the instance derives from it
+    -- (`<storeName>.world`, `<storeName>.quarantine`...). Letters, digits, underscores and dashes;
+    -- short enough for `<storeName>.quarantine` to fit in 50 characters. A reset is a new store
+    -- name. Studio safety is the game's choice: `if RunService:IsStudio() then "PlayerData-studio"
+    -- else "PlayerData"`.
+    storeName: string,
+    -- Players isolated by configuration (N4), by user id: another profile under the same id, on a
+    -- live server as in Studio, with no code change. `{ [1234567890] = { tester = "qa" } }`.
     testers: { [number]: NamingTypes.Override }?,
-    -- States a reset of the data in production (N5): the data version whose new store names the
-    -- manifest may list while it already lists others. Without it, the start fails there.
-    acknowledgedReset: number?,
+    -- States a reset of the data on a live server (N5): the new store name the manifest may list
+    -- while it already lists others. Without it, the start fails there.
+    acknowledgedReset: string?,
     -- The kinds of records beyond the profile and the world a game uses (N7, N8), with their
     -- bounds: `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`. Absent: none, and no
     -- index nor members zone exists. Every record of a kind renews at the period of the instance

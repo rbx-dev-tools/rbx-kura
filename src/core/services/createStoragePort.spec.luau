@@ -73,7 +73,7 @@ local function serverOf(world: TestingTypes.MemoryWorld, jobId: string, where: "
 end
 
 local function start(port: Port, storage: ("auto" | "roblox" | "memory")?): (KuraTypes.Store, KuraTypes.Slice<Coins>)
-    local store = createStore({ services = port.services, game = "spec", dataVersion = 1, storage = storage })
+    local store = createStore({ services = port.services, storeName = "spec", storage = storage })
     return store, store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
 end
 

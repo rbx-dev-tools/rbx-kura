@@ -13,7 +13,7 @@ local createPlayerText = require("./createPlayerText")
 local createStore = require("../../core/store/createStore")
 
 local AUTHOR, VIEWER, OTHER = 1234567890, 2345678901, 3456789012
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 local FILTER_SECONDS = 0.5
 
 type Calls = { filter: number, broadcast: number, forUser: number }
@@ -66,7 +66,7 @@ type Setup = {
 local function setup(config: { cacheSeconds: number?, maxEntries: number? }?): Setup
     local world = createMemoryWorld()
     local services = world.server("job-a")
-    local store = createStore({ services = services, game = "spec", dataVersion = 1, environment = "test" })
+    local store = createStore({ services = services, storeName = "spec" })
     local fake = createFake(services.tasks.wait)
     local text = createPlayerText(store, {
         filter = fake.port,

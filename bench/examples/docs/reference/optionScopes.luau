@@ -7,8 +7,7 @@ return function(services: Kura.Services)
     -- The instance: for every slice that sets nothing itself.
     local store = Kura.createStore({
         services = services,
-        game = "mygame",
-        dataVersion = 1,
+        storeName = "mygame",
         maxBytes = 100000,
         debug = false, -- switched live with `store.setDebug(true)`
     })

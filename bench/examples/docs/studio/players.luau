@@ -8,7 +8,7 @@ local declareCoins = require("../recipes/coins") -- shown: local declareCoins = 
 local USER = 1234567890
 local world = Testing.createMemoryWorld()
 local services = world.server("server-a") -- its players port is `world.players("server-a")`
-local store = Kura.createStore({ services = services, game = "mygame", dataVersion = 1 })
+local store = Kura.createStore({ services = services, storeName = "mygame" })
 local game = declareCoins(store)
 Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
@@ -23,7 +23,7 @@ assert(store.sessionOf(USER) == nil, "released")
 
 -- The same player on another server finds what the first one saved.
 local servicesB = world.server("server-b")
-local b = Kura.createStore({ services = servicesB, game = "mygame", dataVersion = 1 })
+local b = Kura.createStore({ services = servicesB, storeName = "mygame" })
 local again = declareCoins(b)
 Kura.bindPlayers(b, { loadFailed = "Rejoin.", sessionLost = "Moved." })
 world.players("server-b").join(USER)

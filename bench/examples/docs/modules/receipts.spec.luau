@@ -8,7 +8,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("each product is granted once, and the starter pack twice if bought twice", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local shop = declareShop(store)
         expect.truthy(store.loadAsync(USER).ok)
         local function buy(purchaseId: string, productId: number): string

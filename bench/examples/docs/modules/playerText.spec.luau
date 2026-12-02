@@ -24,7 +24,7 @@ return function(spec: SpecTypes.Spec)
         -- TextService as the services of a Roblox server carry it.
         local services = world.server("a")
         services.text = Kura.createRobloxTextFilter(textService, { PublicChat = "PublicChat" })
-        local store = Kura.createStore({ services = services, game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = services, storeName = "docs" })
         local signs = declareSigns(store)
         expect.truthy(store.loadAsync(OWNER).ok)
         expect.equal(signs.showTo(OWNER, VIEWER), "")

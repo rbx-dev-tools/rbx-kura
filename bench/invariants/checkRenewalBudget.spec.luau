@@ -58,7 +58,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a span that holds several records per player is measured, and counts every store", function(expect)
         local report = checkSynthetic(adapter, false, function(world)
             local server = world.addServer("A")
-            local profiles, slots = server.getDataStore(adapter.store), server.getDataStore("bench.own.test.v1.u1001")
+            local profiles, slots = server.getDataStore(adapter.store), server.getDataStore("bench.own.u1001")
             world.history.record({ kind = "budgetStart", server = "A", amount = 1, detail = "measure" })
             for count = 1, 20 do
                 profiles:SetAsync(adapter.keyOf(1001), { rev = count })

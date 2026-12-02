@@ -8,7 +8,7 @@ local ALICE, BOB = 1234567890, 1234567891
 return function(spec: SpecTypes.Spec)
     spec.test("a sword is dropped, picked up, taken back, and returned after a while", function(expect)
         local world = Testing.createMemoryWorld()
-        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local game = declareDrops(store, (Kura.createInbox(store)))
         expect.truthy(store.loadAsync(ALICE).ok)
         expect.truthy(store.loadAsync(BOB).ok)

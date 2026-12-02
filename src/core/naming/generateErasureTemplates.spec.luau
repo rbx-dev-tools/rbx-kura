@@ -40,18 +40,16 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("every record of a player matches a template, a world record none", function(expect)
         local context: NamingTypes.Context = {
-            game = "mygame",
-            environment = "test",
-            dataVersion = 2,
+            storeName = "mygame",
             testers = { [TESTER] = { tester = "fresh" } },
         }
-        local manifest = manifestOf({ "mygame.player.test.v1", "mygame.player.test.v2", "mygame.world.test.v2" })
+        local manifest = manifestOf({ "mygame", "mygame-v2", "mygame-v2.world" })
         local templates = generateErasureTemplates(manifest, { "fresh" })
         expect.equal(templates.stores, {
-            "mygame.own.test.v1.tfresh.u{UserId}",
-            "mygame.own.test.v1.u{UserId}",
-            "mygame.own.test.v2.tfresh.u{UserId}",
-            "mygame.own.test.v2.u{UserId}",
+            "mygame-v2.own.tfresh.u{UserId}",
+            "mygame-v2.own.u{UserId}",
+            "mygame.own.tfresh.u{UserId}",
+            "mygame.own.u{UserId}",
         })
         expect.equal(#templates.keys, 4, "two profile stores, with and without the tester")
         for _, userId in { PLAYER, TESTER } do
@@ -72,9 +70,9 @@ return function(spec: SpecTypes.Spec)
     spec.test("past the 100 templates of an experience the generation is refused", function(expect)
         local stores: { string } = {}
         for version = 1, 33 do
-            table.insert(stores, `mygame.player.test.v{version}`)
+            table.insert(stores, `mygame-v{version}`)
         end
-        -- 33 versions: 33 key templates and 33 store templates, 66.
+        -- 33 store names: 33 key templates and 33 store templates, 66.
         expect.equal(#generateErasureTemplates(manifestOf(stores), nil).stores, 33)
         local message = expect.fails(function()
             generateErasureTemplates(manifestOf(stores), { "fresh" })

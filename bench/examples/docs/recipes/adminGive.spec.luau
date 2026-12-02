@@ -11,7 +11,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("coins are given once to a player offline, here, and on another server", function(expect)
         local world = Testing.createMemoryWorld()
         local function start(job: string)
-            local store = Kura.createStore({ services = world.server(job), game = "docs", dataVersion = 1 })
+            local store = Kura.createStore({ services = world.server(job), storeName = "docs" })
             local shared = declareCoins(store)
             return store, shared.coins, adminGive(store, shared.coins)
         end

@@ -60,9 +60,7 @@ local function moduleZones(): { [string]: boolean }
     local world = createMemoryWorld()
     local store, plugins = watchPlugins(createStore({
         services = world.server("server-a"),
-        game = "spec",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "spec",
         kinds = { slot = {}, member = {} },
     }))
     local inbox = createInbox(store)

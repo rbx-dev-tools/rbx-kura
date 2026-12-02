@@ -1,22 +1,9 @@
 -- The inverse of `buildName`: the context, the store kind and the subject a name was built from,
 -- or nil for a name `buildName` could not have made. The only place a key or a store name becomes
--- a user id (N1).
+-- a user id (N1). A negative user id, `u-<n>`, is read in any case: only Studio writes one.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 local parseOwnKey = require("./parseOwnKey")
-
-local function environmentOf(text: string): NamingTypes.Environment?
-    if text == NamingFormat.ENVIRONMENT_NAMES.production then
-        return "production"
-    elseif text == NamingFormat.ENVIRONMENT_NAMES.staging then
-        return "staging"
-    elseif text == NamingFormat.ENVIRONMENT_NAMES.test then
-        return "test"
-    elseif text == NamingFormat.ENVIRONMENT_NAMES.studio then
-        return "studio"
-    end
-    return nil
-end
 
 -- The number written after `prefix`, when the part is that prefix and digits with no padding.
 local function countAfter(part: string, prefix: string): number?
@@ -40,21 +27,21 @@ local function textAfter(part: string, prefix: string): string?
 end
 
 -- The user id of `u<userId>`, and of `u-<n>` for a Studio test player (buildName).
-local function userOf(part: string, environment: NamingTypes.Environment): number?
+local function userOf(part: string): number?
     local userId = countAfter(part, NamingFormat.PLAYER_PREFIX)
-    if userId == nil and environment == "studio" then
+    if userId == nil then
         local count = countAfter(part, NamingFormat.PLAYER_PREFIX .. "-")
         userId = if count ~= nil and count > 0 then -count else nil
     end
     return userId
 end
 
-local function parseKey(key: string, environment: NamingTypes.Environment): (boolean, NamingTypes.Subject?, string?)
+local function parseKey(key: string): (boolean, NamingTypes.Subject?, string?)
     if key == "" then
         return true, nil, nil
     end
     local parts = string.split(key, NamingFormat.SEPARATOR)
-    local userId = userOf(parts[1], environment)
+    local userId = userOf(parts[1])
     if userId ~= nil and #parts <= 2 then
         local tester: string? = nil
         if #parts == 2 then
@@ -74,53 +61,31 @@ end
 
 local function parseName(name: NamingTypes.Name): (NamingTypes.Context?, string?, NamingTypes.Subject?)
     local parts = string.split(name.store, NamingFormat.SEPARATOR)
-    if #parts < 4 or #parts > 8 then
+    local storeName = parts[1]
+    if #parts > 4 or string.match(storeName, NamingFormat.PART_PATTERN) == nil then
         return nil, nil, nil
     end
-    local game, storeKind = parts[1], parts[2]
-    local environment: NamingTypes.Environment? = environmentOf(parts[3])
-    local dataVersion = countAfter(parts[4], NamingFormat.VERSION_PREFIX)
+    -- The store name alone is the main kind, players; any other kind follows it.
+    local storeKind = parts[2] or NamingFormat.PLAYER_KIND
     if
-        string.match(game, NamingFormat.PART_PATTERN) == nil
-        or string.match(storeKind, NamingFormat.PART_PATTERN) == nil
-        or environment == nil
-        or dataVersion == nil
+        string.match(storeKind, NamingFormat.PART_PATTERN) == nil
+        or (parts[2] ~= nil and storeKind == NamingFormat.PLAYER_KIND)
     then
         return nil, nil, nil
     end
-    -- Each optional part starts with its own letter, in the order `buildName` writes them.
-    local place: number? = nil
-    local testRun: string? = nil
     local tester: string? = nil
     local owner: number? = nil
-    local index = 5
-    local function starts(prefix: string): boolean
-        local part = parts[index]
-        return part ~= nil and string.sub(part, 1, #prefix) == prefix
-    end
-    if starts(NamingFormat.PLACE_PREFIX) then
-        place = countAfter(parts[index], NamingFormat.PLACE_PREFIX)
-        if place == nil then
-            return nil, nil, nil
-        end
-        index += 1
-    end
-    if starts(NamingFormat.RUN_PREFIX) then
-        testRun = textAfter(parts[index], NamingFormat.RUN_PREFIX)
-        if testRun == nil then
-            return nil, nil, nil
-        end
-        index += 1
-    end
+    local index = 3
     if storeKind == NamingFormat.OWN_KIND then
-        if starts(NamingFormat.TESTER_PREFIX) then
-            tester = textAfter(parts[index], NamingFormat.TESTER_PREFIX)
+        local part = parts[index]
+        if part ~= nil and #parts == 4 then
+            tester = textAfter(part, NamingFormat.TESTER_PREFIX)
             if tester == nil then
                 return nil, nil, nil
             end
             index += 1
         end
-        owner = if parts[index] ~= nil then userOf(parts[index], environment) else nil
+        owner = if parts[index] ~= nil then userOf(parts[index]) else nil
         if owner == nil then
             return nil, nil, nil
         end
@@ -136,20 +101,13 @@ local function parseName(name: NamingTypes.Name): (NamingTypes.Context?, string?
             return nil, nil, nil
         end
     else
-        local ok, read, keyTester = parseKey(name.key, environment)
+        local ok, read, keyTester = parseKey(name.key)
         if not ok then
             return nil, nil, nil
         end
         subject, tester = read, keyTester
     end
-    local context: NamingTypes.Context = {
-        game = game,
-        environment = environment,
-        dataVersion = dataVersion,
-        place = place,
-        tester = tester,
-        testRun = testRun,
-    }
+    local context: NamingTypes.Context = { storeName = storeName, tester = tester }
     return context, storeKind, subject
 end
 

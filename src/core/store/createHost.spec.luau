@@ -139,12 +139,12 @@ return function(spec: SpecTypes.Spec)
         local host = createCoinsGame(world, "a").store.host
         expect.equal(host.recordOf(USER), "player/u1234567890")
         expect.equal(host.recordOf("plot-17"), "world/wplot-17")
-        expect.equal(host.locate("player/u1234567890"), { store = "spec.player.test.v1", key = "u1234567890" })
-        expect.equal(host.locate("world/wplot-17"), { store = "spec.world.test.v1", key = "wplot-17" })
+        expect.equal(host.locate("player/u1234567890"), { store = "spec", key = "u1234567890" })
+        expect.equal(host.locate("world/wplot-17"), { store = "spec.world", key = "wplot-17" })
         expect.equal(host.locate("player/wplot-17"), nil, "a key of another kind")
         expect.equal(host.locate("guild/g1"), nil)
         expect.equal(host.locate("nothing"), nil)
-        expect.equal(host.storeName("decisions"), "spec.decisions.test.v1", "a store of a module")
+        expect.equal(host.storeName("decisions"), "spec.decisions", "a store of a module")
         expect.equal(
             string.find(tostring(select(2, pcall(host.storeName, "a.b"))), "may only hold", 1, true) ~= nil,
             true

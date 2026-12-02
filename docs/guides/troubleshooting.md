@@ -98,7 +98,7 @@ settings step 1 reads "settng", which is not a declared slice
 ## 4. An unknown option or field
 
 ```text
-createStore: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, renewSeconds, replayCheck, rollout, services, storage, strictUpdates, testRun, testers, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
+createStore: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, debug, detectYields, doubleRun, freezeValues, freshReadBeforeWrite, kinds, maxBytes, mode, refuseBuffers, renewSeconds, replayCheck, rollout, services, storage, storeName, strictUpdates, testers, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:
@@ -137,7 +137,7 @@ Every call answers `{ ok = false, reason = "NotLoaded" }` and `read` answers `ni
 
 <!-- example: troubleshooting/startupOrder -->
 ```luau
-local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+local store = Kura.createStore({ storeName = "mygame" })
 -- 1. Every module, then every slice, total and operation: no wait in between.
 local receipts = Kura.createReceipts(store)
 local inbox = Kura.createInbox(store)
@@ -214,5 +214,5 @@ To know it while it happens, read `store.health()` or listen to `store.signals.h
 | `the total "late" of slice "coins" is declared after the first load` | Declare totals and uniques with the slice. |
 | `late slice: "pets" at Pets.luau:4 is declared after the first load, of 1234567890 at Main.server.luau:30`, or `... after bindPlayers at Main.server.luau:12` | Every slice is declared before the first load, the first view and `bindPlayers`, which check the moves between slices once. Require the file that declares it before the call the message names. |
 | `the slice "coins" was not declared on this instance` | A handle of another instance: pass the handle this instance returned. |
-| `Studio never touches the production stores` | Give another `environment`, or none. |
+| `the store name "..." is too long: the longest store name derived from it, "....quarantine", is over 50 characters` | Shorten `storeName` to 39 characters at most. |
 | `the user id must be a whole number that is not negative, got -1` | A Studio test with several players: [play solo](studio-and-testing.md#test-players-in-studio). |

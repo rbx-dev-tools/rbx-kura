@@ -449,8 +449,7 @@ return function(services: Kura.Services)
     -- never takes a record of the session mode.
     local settingsData = Kura.createStore({
         services = services,
-        game = "mysettings",
-        dataVersion = 1,
+        storeName = "mysettings",
         mode = "unlocked",
     })
     local settings = settingsData.slice<<Settings>>({
@@ -480,10 +479,10 @@ Stop the playtest, then in the command bar (the session needs [a universe](studi
 ```luau
 local Kura = require(game:GetService("ServerStorage").Kura)
 
--- The same `game` and `dataVersion` as your `createStore`. The last argument says "this
--- is Studio", so a name of the production stores raises instead of being used.
+-- The same `storeName` as your `createStore` in Studio. The last argument says "this is
+-- Studio", which lets the negative ids of a local playtest name a key.
 local name = Kura.buildName(
-    { game = "mygame", environment = "studio", dataVersion = 1 },
+    { storeName = "mygame-studio" },
     "player",
     { kind = "player", userId = 1234567890 },
     true
@@ -492,7 +491,7 @@ game:GetService("DataStoreService"):GetDataStore(name.store):RemoveAsync(name.ke
 print("reset", name.store, name.key)
 ```
 
-The next load finds no record and starts from the `studio` value of each slice. To reset everyone at once, change `dataVersion`.
+The next load finds no record and starts from the `studio` value of each slice. To reset everyone at once, change `storeName`.
 
 ## Reset or erase a player
 
@@ -693,12 +692,7 @@ local Kura = require(game:GetService("ServerStorage").Kura)
 game:SetUniverseId(1234567890)
 game:SetPlaceId(1234567890)
 
-local name = Kura.buildName(
-    { game = "mygame", environment = "studio", dataVersion = 1 },
-    "player",
-    { kind = "player", userId = 1234567890 },
-    true
-)
+local name = Kura.buildName({ storeName = "mygame" }, "player", { kind = "player", userId = 1234567890 }, true)
 local record = game:GetService("DataStoreService"):GetDataStore(name.store):GetAsync(name.key)
 -- { format = 2, data = { coins = ..., ... }, meta = { owner = ..., ... } }, or nil
 print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))

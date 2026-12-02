@@ -52,7 +52,7 @@ local function createGame(
         kind = "build",
         server = server.name,
         id = build.name,
-        amount = build.dataVersion,
+        amount = build.storeVersion,
         result = if build.acknowledgedReset then "reset" else nil,
         detail = table.concat(build.migrations, ","),
     })

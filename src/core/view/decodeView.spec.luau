@@ -15,7 +15,7 @@ local createStore = require("../store/createStore")
 type Coins = { balance: number }
 
 local USER = 1234567890
-local STORE, KEY = "spec.player.test.v1", "u1234567890"
+local STORE, KEY = "spec", "u1234567890"
 
 -- A record of the session mode as a save leaves it, `coins` stored at migration version `version`
 -- and codec version `codec` (0 omitted, as a save omits it).
@@ -43,9 +43,7 @@ local function startViewer(
 ): (KuraTypes.Store, KuraTypes.Slice<Coins>)
     local store = createStore({
         services = world.server("job-view"),
-        game = "spec",
-        dataVersion = 1,
-        environment = "test",
+        storeName = "spec",
         mode = mode,
     })
     local coins = store.slice<<Coins>>({
@@ -108,9 +106,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(reasonOf(viewer.viewAsync(2)), "NewerData", "a codec this build does not declare")
         local loader = createStore({
             services = world.server("job-load"),
-            game = "spec",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "spec",
         })
         loader.slice<<Coins>>({ key = "coins", default = { balance = 0 }, migrations = { { up = double } } })
         local loaded = loader.loadAsync(1)
@@ -121,9 +117,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local viewer = createStore({
             services = world.server("job-view"),
-            game = "spec",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "spec",
         })
         local first: KuraTypes.AnyCodec = {
             encode = function(value: Coins): unknown
@@ -153,9 +147,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local viewer = createStore({
             services = world.server("job-view"),
-            game = "spec",
-            dataVersion = 1,
-            environment = "test",
+            storeName = "spec",
         })
         viewer.slice<<Coins>>({
             key = "coins",
@@ -209,8 +201,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         world.put(STORE, KEY, storedRecord({ balance = 2 }, 1, nil))
         local viewer = startViewer(world)
-        local other =
-            createStore({ services = createMemoryWorld().server("job-other"), game = "spec", dataVersion = 1 })
+        local other = createStore({ services = createMemoryWorld().server("job-other"), storeName = "spec" })
         local gems = other.slice<<{ count: number }>>({ key = "gems", default = { count = 0 } })
         local viewed = viewer.viewAsync(USER)
         expect.truthy(viewed.ok)
