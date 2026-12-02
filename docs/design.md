@@ -383,6 +383,7 @@ export type PreparedTransaction = {
 -- coordinator reports what the key holds. `order` counts up; the oldest are dropped.
 export type ResolvedTransaction = { outcome: "applied" | "aborted", order: number }
 
+-- The stored form and its owner zones (`ordersDone`, `ordersRefused`, `hold`) are in 33.1.
 export type SupportOrder = { kind: "apply" | "hold" | "lift", operation: string?, args: unknown? }
 
 return nil
@@ -409,7 +410,7 @@ metadata it was given (`carryKeyInfo`), because a transform that returns the val
 | `meta.owner` at acquisition | a taker | through write 1 only |
 | `meta.release` | any server | sets a request; never touches another field |
 | `meta.inbox` | any server, tools | adds an entry; never removes one |
-| `meta.orders` | tools | adds an order |
+| `meta.orders` | any server, tools | adds an order; never removes one (33.1) |
 | `meta.tx` | the coordinator, which in version 1 is the owner | see 11.4 |
 | `meta.erased` | the erasure tool | ignores the lock |
 | `meta.written` | every write | |
@@ -619,6 +620,14 @@ runs late can never put older data back.
 order, the erasure). Each reads the record, changes its own zone and `meta.written`, returns the
 key info it was given, and cancels on anything unexpected. None changes `renewCount`, so a
 third-party write never looks like a sign of life from the holder.
+
+The support order is `orderTransform` (33.1): it adds one order to `meta.orders`, keyed by an id
+the caller chooses, and refuses an id already there or among the ids the owner counted done, a
+full zone (100 orders, 10 of one sender) and a record erased or not readable. It never touches
+`data`, the owner, `renewCount` or the epoch, and needs no session: any server calls it, and a tool
+over Open Cloud runs the same transform. A cancel is believed only on a fresh read (6.5), the rule
+of the deposit. The owner's merge drops an order from the zone only in the write that carries its
+effect and its id among the done.
 
 ### 6.4 One lane per key
 
@@ -1553,7 +1562,9 @@ write is `Saved`; the delivery follows T3.
 
 **Refund (T6).** The refund webhook is outside the game. It ends as a support order
 `{ kind = "apply", operation = "<withdrawal>", args }` in `meta.orders`, keyed by the refund id.
-The owner applies an order like an inbox entry (below): effect and removal in one write.
+The owner applies an order like an inbox entry (below): effect and removal in one write. Built
+in 33.1: `orders.refund` places the order `refund/<purchase>`, so a refund delivered twice is one
+order, and the owner refuses it with `NotGranted` when its receipts do not hold the purchase.
 
 ### 11.3 Inbox and transfers (T1, T3, T4)
 
@@ -1888,7 +1899,8 @@ ordered store entry is derived data that the next write repairs, so it is the on
 Lune tools over Open Cloud, built on the same `readRecord`, `parseName` and transforms.
 
 - **Support (X4).** Read and decode; leave an order in `meta.orders`. The owner applies it like an
-  inbox entry. A `hold` order blocks moves of value for that record through `moveBlocked`.
+  inbox entry. A `hold` order blocks moves of value for that record through `moveBlocked`. Built in
+  33.1.
 - **Restore (X2).** Refuses a record with an owner (it leaves a release request and asks to retry)
   and one with a `tx` or an outbox. Writes the data of the chosen hourly version with
   `epoch + 1`, the union of the receipts, the larger of each `sent` and `applied`, and the current
@@ -5369,3 +5381,97 @@ that limits itself (X4).
 **Decided: the reason for a time with no version.** `Invalid` with a detail, the reason of a value
 the store does not accept, rather than a new reason: a match on `Reason` ended by
 `exhaustiveMatch` in a game keeps compiling.
+
+## 33. Orders and staged rollouts
+
+### 33.1 Orders: admin, support and refunds (T3, X4, T6)
+
+Designed since version 3 (4.1, 6.3, 11.2, 11.9) and built in the module `orders`. An admin, a
+tool or a system (an event reward, a compensation, a code, a refund) asks for a change of a record
+it does not hold: the player may be on this server, on another one, or offline.
+
+**API.** `createOrders(playerData, config?)` registers the plug-in and returns:
+
+- `place(id, { kind, by, operation?, args?, note? }, orderId) -> Result<nil>`, yields. The
+  caller chooses `orderId` (a ticket, an event and a user id, a code); a retry sends the same id.
+- `refund(id, { purchase, operation, args?, by, note? }) -> Result<nil>`, yields: `place` with
+  `kind = "apply"`, the purchase in the order and the id `refund/<purchase>`.
+- `list(id) -> Result<OrdersView>`, yields: one fresh read of the key, the orders pending (those
+  not counted done), the refused ones with their reason, and the hold.
+
+**Zones.** Third party: `orders`, order id -> `SupportOrder`
+`{ kind, by, operation?, args?, note?, purchase?, seq }`. Owner: `ordersDone`, order id -> order
+of arrival among the done, the last 500 kept (the rule of the receipts); `ordersRefused`, order
+id -> `{ order, reason, number }`, the last 50; `hold`, `{ order, by, note? }` or absent.
+
+**Write 3** (`orderTransform`, `decideOrder`, 6.3). Pure, run again at every retry of the service:
+
+| Stored value | Decision | Answer of `place` |
+|---|---|---|
+| absent | a record with no owner (epoch 0) and the order | ok |
+| not a record, or of a newer format | nothing | `Corrupt`, `NewerData` |
+| erased | nothing | `Erased` |
+| the id is in `ordersDone` | nothing | `Duplicate` |
+| the id is in `orders` | nothing | `Duplicate` |
+| 100 orders, or 10 of the same `by` | nothing | `TooMany` |
+| otherwise | the order, `seq` one more than the highest of the zone | ok |
+
+Before any request, `checkOrder` refuses an empty id or sender, an `apply` with no operation and
+arguments a data store does not keep (`Invalid`), and an order over 2000 bytes (`TooLarge`): with
+the quota, the zone stays under a few hundred kilobytes. A cancel is confirmed on a fresh read,
+and the call sent again when the key contradicts the cache (6.5). A call that raises answers
+`SaveFailed`; its retry answers `Duplicate` when it had landed, which counts as placed.
+
+**The owner applies** (`applyOrders`, `applyOrder`), at `resolveOnLoad` with the zone the load
+found, and at `afterSave` of a `Saved` write of a held session with the zone the transform saw,
+never with what a cancelled transform saw. The orders go by `seq`, then by id: every server runs
+a record the same way, and a hold and its lift keep their order. An order whose id is in memory's
+`ordersDone` was applied already and waits for the write that removes it.
+
+- `apply`: `host.apply(session, operation, args, nil, "order")`. The game's `allow` hooks are not
+  asked (support decided, A14); `applied` fires with `origin = "order"`. A refund first looks for
+  its purchase in the zone of the receipts, and is refused with `NotGranted` when it is not there.
+  A reason that passes (`NotConfirmed`, `Busy`, `Closed`, `Closing`, `Limited`, `NotLoaded`,
+  `Releasing`: the inbox's list) leaves the order, and every order after it, for the next save.
+  Any other reason refuses it: its id goes to `ordersDone` and the order, with the reason, to
+  `ordersRefused`, so a tool reads it and it is never tried again.
+- `hold`: sets the zone `hold`. `lift`: removes it.
+
+The effect and the id among the done are one change of memory with no yield between, so the next
+snapshot carries both. **The merge** keeps the stored `orders` less the ids the snapshot counts
+done, the union of the stored and the snapshot's `ordersDone` (trimmed), and memory's
+`ordersRefused` and `hold`. So:
+
+- an order to a player who is away is applied at the next load, before `loaded`;
+- an order to a record another server holds is applied after that server's next save, and leaves
+  the key with the write after it;
+- a crash between the apply and the save loses the change with the memory, and the order is still
+  in the key, not done: the next owner applies it once. A crash after the save finds it done.
+
+**Decided: a hold blocks moves of value only.** `moveBlocked` answers `OnHold` while the zone is
+set, so `canMoveValue` is false and every operation that lowers a total or moves a unique item out
+is refused; the game's other changes go on. A hold covers the time of an investigation (a
+chargeback, a suspected duplication): freezing every change would lose the progress of a player
+who may be innocent, and would need a second kind of refusal in every update of the core for a
+need no game has stated. Value leaving is what could hide the evidence (gifts, trades, drops,
+spending), and it is what `moveBlocked` already stops for switches and transactions. Support's own
+orders go through a hold (the plug-in lets the session it is applying an order to pass): support
+is who holds, and a refund on a held record must still land. The change of `canMoveValue` is
+announced with the next save, as for a switch (A9).
+
+**Decided: a module, not a call of the core.** Orders need a zone, a merge and the two hooks of a
+plug-in, like the inbox; a game without support tools carries none of it. `createOrders` must run
+on every server that may hold a record, since the owner is who applies.
+
+**Decided: refused orders are kept, the last 50.** A tool lists them with their reason; past the
+bound the oldest go, while their ids stay done for as long as the 500 most recent.
+
+**Left.** An Open Cloud tool that places an order from outside the game (the refund webhook's
+endpoint) uses `orderTransform` with its own data store port; it is not written yet. Orders are
+not applied by a sweeping tool: a record nobody loads keeps its orders until a load, a quiet load
+of a tool included (T4).
+
+Specs: `createOrders.spec` (away, held elsewhere, crash between apply and save), `placeOrder.spec`
+(duplicate pending and done, quotas, refusals before any request), `applyOrder.spec` (hold then
+lift, refunds, refused orders kept), `decideOrder.spec`, `mergeOrders.spec`; the docs example
+`supportTool.spec` and the recipe `adminGive.spec`.

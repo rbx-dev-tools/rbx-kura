@@ -152,9 +152,14 @@ local ROWS: { ControlTypes.Row } = {
     { row = "Fresh read before a write that may commit (P7)", kind = "options", options = { "freshReadBeforeWrite" } },
     { row = "Size limit, `maxBytes` (E7)", kind = "options", options = { "maxBytes" } },
     {
-        row = "Modules (receipts, inbox, transactions, audit, switches)",
+        row = "Modules (receipts, inbox, orders, transactions, audit, switches)",
         kind = "elsewhere",
         where = "a `create<Module>(playerData)` call per module",
+    },
+    {
+        row = "Bounds of the orders, `maxPending`, `maxPerSender`, `maxBytes` (T3, X4)",
+        kind = "elsewhere",
+        where = "the config of `createOrders(playerData, config)`",
     },
     {
         row = "Storage port (the injected services, A8)",
