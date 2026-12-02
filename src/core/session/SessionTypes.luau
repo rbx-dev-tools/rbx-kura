@@ -52,6 +52,8 @@ export type Times = {
     stretch: number,
     -- How long before an announced restart every record is saved a second time (E8).
     restartLead: number,
+    -- The longest a release or a teleport waits for a slice a plug-in reserves (design 7.2).
+    reservedWait: number,
     -- How long a load waits before it answers `Timeout`.
     loadTimeout: number,
 }

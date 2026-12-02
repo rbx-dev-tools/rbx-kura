@@ -42,6 +42,13 @@ return function(spec: SpecTypes.Spec)
                 `a stretched save still lands before the exits close at {period} s`
             )
             expect.truthy(times.restartLead <= times.renew)
+            -- A release that waits for a reserved slice: renewed at most a period ago, it waits at
+            -- most a period, then has its write time, and lands before a taker may take.
+            expect.truthy(
+                times.renew + times.reservedWait + SessionFormat.RELEASE_WRITE_SECONDS
+                    <= times.lease + SessionFormat.TAKEOVER_MARGIN_SECONDS,
+                `a release that waited still lands within the lease at {period} s`
+            )
             expect.truthy(
                 times.loadTimeout > times.lease + SessionFormat.TAKEOVER_MARGIN_SECONDS + 30,
                 `a load outlasts a takeover after BindToClose at {period} s`
@@ -53,6 +60,15 @@ return function(spec: SpecTypes.Spec)
         expect.equal(default.lease, SessionFormat.LEASE_SECONDS)
         expect.equal(default.stretch, SessionFormat.RENEW_STRETCH_SECONDS)
         expect.equal(default.loadTimeout, SessionFormat.LOAD_TIMEOUT_SECONDS)
+    end)
+
+    spec.test("a release keeps time for its write, and a shutdown still lets it wait", function(expect)
+        expect.truthy(SessionFormat.RELEASE_WRITE_SECONDS < SessionFormat.RELEASE_GIVE_UP_SECONDS)
+        local afterPlugins = SessionFormat.CLOSE_BUDGET_SECONDS - SessionFormat.PLUGIN_CLOSE_SECONDS
+        expect.truthy(
+            afterPlugins - SessionFormat.RELEASE_WRITE_SECONDS >= SessionFormat.RENEW_PERIOD_SECONDS,
+            "a release the shutdown starts after the plug-ins can wait a whole default period"
+        )
     end)
 
     spec.test("the shortest period allowed keeps the renewals under their share", function(expect)

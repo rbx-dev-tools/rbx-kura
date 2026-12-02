@@ -31,8 +31,9 @@ type Leaving = {
     payer: KuraTypes.Session,
     -- How many times the collector of the payer's coins was called.
     collected: () -> number,
-    -- Makes the next call to the decision store take two seconds, or run `before` first.
-    slowDecision: () -> (),
+    -- Makes the next call to the decision store take `seconds` (two when nil), or run `before`
+    -- first.
+    slowDecision: (seconds: number?) -> (),
     atDecision: (before: () -> ()) -> (),
     -- Starts the release of the payer in its own thread; nil while it is under way.
     leave: () -> () -> KuraTypes.SaveOutcome?,
@@ -77,9 +78,9 @@ local function leaving(): Leaving
         collected = function(): number
             return calls
         end,
-        slowDecision = function()
+        slowDecision = function(seconds: number?)
             once(function()
-                bench.host.services.tasks.wait(2)
+                bench.host.services.tasks.wait(seconds or 2)
             end)
         end,
         atDecision = once,
@@ -189,5 +190,27 @@ return function(spec: SpecTypes.Spec)
         expect.equal(bench.balance(PAYER), 37, "50, less the 20 of the trade, plus the 7 the counter held")
         expect.equal(bench.transactions.outcome(trade.id, { PAYER, PAYEE }), "applied")
         expect.equal(bench.world.counts["transactions.stuck"], nil)
+    end)
+
+    spec.test("a decision slower than a few seconds still reaches the release of a participant", function(expect)
+        -- A slow data store: the abort lands 7 s after the payer began to release, as the abort of a
+        -- trade prepared just before a shutdown did, 5.5 s after (bench, `restartAnnouncedSlowStore`
+        -- seed 5 at 20 s). The release waits up to one renewal period, so its write carries the abort.
+        local made = leaving()
+        local bench = made.bench
+        bench.world.failNext("UpdateAsync", PAYEE_KEY, "before")
+        made.slowDecision(7)
+        local trade = bench.transactions.transact({ bench.spend(PAYER, 20), bench.earn(PAYEE, 20) })
+        local left = made.leave()
+        bench.world.advance(6.8)
+        expect.equal(left(), nil, "the release still waits for the decision")
+        bench.world.advance(0.4)
+        expect.equal(left(), "Saved")
+        expect.equal(made.collected(), 1, "the collector ran once, for the release, after the abort")
+        bench.world.advance(10)
+        bench.load(PAYER)
+        expect.equal(bench.world.counts["transactions.loadResolved"], nil, "the release wrote the abort")
+        expect.equal(bench.balance(PAYER), 57, "nothing of the trade, and the 7 the counter held")
+        expect.equal(bench.transactions.outcome(trade.id, { PAYER, PAYEE }), "aborted")
     end)
 end

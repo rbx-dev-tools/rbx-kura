@@ -2,7 +2,12 @@
 -- 7.2, 11.4). Yields. The save that releases is the last call of those collectors: a slice it has
 -- to skip loses what they still held (ammunition kept on an instance, a counter not flushed yet).
 -- A reservation ends by itself, when the transaction it stands for is decided, so the release
--- waits for that: at most `RESERVED_RELEASE_SECONDS`, and never longer than the release has left.
+-- waits for that as long as it safely can: at most one renewal period (`times.reservedWait`), so
+-- that its write lands within the lease its last renewal began, and only while it has more than
+-- `RELEASE_WRITE_SECONDS` left for that write (of `RELEASE_GIVE_UP_SECONDS`, or of what a
+-- shutdown has left of its budget). A constant of 5 s was too short on a slow data store: a trade
+-- prepared just before a shutdown was decided 5.5 s after the release began, and the release
+-- wrote the record still prepared (bench, `restartAnnouncedSlowStore` seed 5 at 20 s).
 --
 -- The session is releasing meanwhile: value cannot move and nothing changes its data, so the
 -- wait lets nothing out. Whatever is still reserved at the end is skipped by the collection, and
@@ -41,7 +46,8 @@ local function awaitCollectable(
     local entered = session.state
     local waited = 0
     local free = not wouldSkip(context, session)
-    while not free and stateOf(session) == entered and waited < SessionFormat.RESERVED_RELEASE_SECONDS and left() > 0 do
+    local most = context.times.reservedWait
+    while not free and stateOf(session) == entered and waited < most and left() > SessionFormat.RELEASE_WRITE_SECONDS do
         if waited == 0 then
             services.report.count("release.heldForReserved", 1)
         end

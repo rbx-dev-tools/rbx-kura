@@ -197,8 +197,38 @@ return function(spec: SpecTypes.Spec)
         bench.ports.advance(AuditFormat.AUDIT_CLOSE_WAIT_SECONDS + 0.5)
         expect.equal(closed, true, "the wait is bounded: two batches never answered")
         expect.equal(#bench.landed, 3)
-        bench.apply(1234567890, 1)
-        expect.equal(bench.audit.stats().waiting, 0, "nothing is kept after the close")
+    end)
+
+    spec.test("an operation applied while the shutdown releases is sent when its session ends", function(expect)
+        -- A trade decided while its participants release: its steps are applied after the
+        -- plug-ins were told of the close, and before the release writes them (design 11.4).
+        local bench = createAuditBench()
+        bench.apply(1234567890, 5)
+        local plugin = bench.plugin
+        bench.ports.tasks.spawn(function()
+            local beforeClose = plugin.beforeClose
+            if beforeClose ~= nil then
+                beforeClose()
+            end
+        end)
+        expect.equal(#bench.received, 1, "what waited left at the close")
+        bench.apply(1234567890, -16)
+        expect.equal(bench.audit.stats().waiting, 1, "the event is kept, not dropped")
+        expect.equal(bench.audit.stats().dropped, 0)
+        bench.endSession()
+        expect.equal(#bench.received, 2, "and leaves when the session ends, before the server closes")
+        expect.equal(total(bench.received), -11, "the collector's sum is the store's")
+        bench.endSession()
+        expect.equal(#bench.received, 2, "a session that ends with nothing waiting sends nothing")
+    end)
+
+    spec.test("before the shutdown, the end of a session sends nothing by itself", function(expect)
+        local bench = createAuditBench()
+        bench.apply(1234567890, 5)
+        bench.endSession()
+        expect.equal(#bench.received, 0, "the batch waits for its period")
+        bench.ports.advance(PERIOD)
+        expect.equal(#bench.received, 1)
     end)
 
     spec.test("stop ends the listening and the flushing", function(expect)

@@ -1340,8 +1340,14 @@ Scenarios run at 20 s and at 30 s: `clockSkew`, `frozenServer`, `frozenServerBuf
 `restartAnnouncedSlowStore` (T2): a trade prepared one second before the shutdown, its abort
 written 4.7 s after the release began on the slow store, and the release, which waits 5 s for the
 decision to reach memory, wrote the record still prepared. Nothing was lost: the next holder read
-the abort from the decision key and resolved it. Seed 9 passes at 10 s and at 20 s; the wait of a
-release for a decision is not tied to the period, and stays open.
+the abort from the decision key and resolved it. Seed 9 passes at 10 s and at 20 s. **Fixed**
+(2026-12-02, mission 110): a release now waits for a reserved slice up to one renewal period,
+while it keeps `RELEASE_WRITE_SECONDS` (10 s) of its time for its write (design 7.2); seed 9 at
+30 s and seed 5 at 20 s, the same breach, replay with no violation. On `kura-modules` the same
+scenario breached I2 on seeds 2 to 5 (18 players): a trade committed while its participants
+released, after the audit had stopped at its `beforeClose`, so its two events never left; the
+audit now sends what waits as each session of a shutdown ends (design 11.5), and the four seeds
+replay with no violation.
 
 | Period | Share of the experience's writes (`fullServerRenewals`) | Of the server's requests | Data lost at worst | Slowest load after a crash or freeze |
 |---|---|---|---|---|

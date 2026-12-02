@@ -127,14 +127,26 @@ local function runAudit(
         end
     end)
 
-    store.host.register({
+    -- From the shutdown on, what waits leaves as soon as a session ends, whatever the sink holds.
+    local closing = false
+    local host = store.host
+    host.ended(function()
+        if closing and not stopped then
+            flush(0, true)
+        end
+    end)
+
+    host.register({
         name = AuditFormat.PLUGIN_NAME,
         zones = {},
-        -- The last batches leave before the releases, and get a moment to land. The events of
-        -- operations applied after this point are not kept.
+        -- The batches leave before the releases, and get a moment to land. Operations are still
+        -- applied after this point: the steps of a trade decided while its participants release
+        -- (design 11.4, step 3) change the memory each release then writes. Their events are kept,
+        -- and leave when their session ends: a shutdown in a game with no loss makes no hole in
+        -- the audit (I2, bench `restartAnnouncedSlowStore` with modules, seeds 2 to 5).
         beforeClose = function()
+            closing = true
             flush(0, true)
-            stopped = true
             local waited = 0
             while inFlight > 0 and waited < AuditFormat.AUDIT_CLOSE_WAIT_SECONDS do
                 ports.wait(AuditFormat.AUDIT_CLOSE_POLL_SECONDS)

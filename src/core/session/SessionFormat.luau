@@ -95,9 +95,12 @@ return table.freeze({
     -- with a wall clock that disagrees with the platform's by some seconds. Nothing is released
     -- then: the restart may come much later, and the sessions go on until BindToClose.
     RESTART_SAVE_LEAD_SECONDS = RENEW_PERIOD_SECONDS,
-    -- How long a release waits for a plug-in to free a slice that has collectors, as a
-    -- transaction does once it is decided, and how often it looks. The same few seconds a
-    -- shutdown gives the plug-ins.
-    RESERVED_RELEASE_SECONDS = 5,
+    -- A release waits for a plug-in to free a slice that has collectors, as a transaction does
+    -- once it is decided, at most one renewal period (`times.reservedWait`), and stops waiting
+    -- while it still has this long for its own write: two tries and the back-off between them
+    -- on a data store that answers in up to 3 s (3 + 1 + 3), and a margin. At the default
+    -- period a shutdown can wait the whole period and still keep this (design 7.2).
+    RELEASE_WRITE_SECONDS = 10,
+    -- How often a release looks at the reserved slices while it waits.
     RESERVED_RELEASE_POLL_SECONDS = 0.1,
 })

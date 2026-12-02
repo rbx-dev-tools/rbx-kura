@@ -40,6 +40,17 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
     local signals = table.clone(made.signals)
     signals.applied = applied
     store.signals = signals
+    -- The end of a session, which the spec announces when it wants (`endSession`).
+    local endedListeners: { (session: KuraTypes.Session) -> () } = {}
+    store.host.ended = function(listener: (session: KuraTypes.Session) -> ()): KuraTypes.Cleanup
+        table.insert(endedListeners, listener)
+        return function()
+            local at = table.find(endedListeners, listener)
+            if at ~= nil then
+                table.remove(endedListeners, at)
+            end
+        end
+    end
 
     local audit = runAudit(store, {
         time = ports.clocks.time,
@@ -97,6 +108,12 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
         end,
         listening = function(): boolean
             return listeners > 0
+        end,
+        endSession = function()
+            local session: KuraTypes.Session = { id = 1234567890, sessionId = "job#1", record = "player/u1234567890" }
+            for _, listener in table.clone(endedListeners) do
+                listener(session)
+            end
         end,
     }
 end

@@ -23,7 +23,6 @@
 -- free. `cancelled` says that the player left this server meanwhile; a record is not loaded again
 -- for a player who is gone.
 local KuraTypes = require("../../KuraTypes")
-local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local announceCanMoveValue = require("./announceCanMoveValue")
 local awaitCollectable = require("./awaitCollectable")
@@ -91,7 +90,7 @@ local function teleportSession(
             reopenSession(context, session, "Teleporting")
             return refuse(
                 "Busy",
-                `a plug-in still reserved a slice with collectors after {SessionFormat.RESERVED_RELEASE_SECONDS} s`
+                `a plug-in still reserved a slice with collectors after {context.times.reservedWait} s`
             )
         elseif outcome == "Unknown" then
             session.state = "Resolving"
