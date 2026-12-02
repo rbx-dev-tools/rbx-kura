@@ -37,7 +37,7 @@ Two other proofs back the bench:
 |---|---|---|
 | **A purchase is never lost and never granted twice.** `PurchaseGranted` is answered only once the grant is saved. | [T5](requirements.md#4-movements-of-value) | `receiptReplay`, `receiptGrantImpossible`, `shutdownDuringPurchase`, and seeded stories in the module's specs. |
 | **A gift's debit is durable before its credit**, even when the sender's server crashes. A dropped item belongs to a key at every instant. | [T1](requirements.md#4-movements-of-value) | `giftThenCrash`, `dropThenDropperCrashes`, `dropReturns`. |
-| **A gift is delivered exactly once**, in the order sent, and a credit that cannot be applied is parked, never lost. | [T3](requirements.md#4-movements-of-value) | `lateRedelivery`, `inboxFlood`, `outOfOrderDelivery`, `parkedCredit`, `transferSoup`. |
+| **A gift is delivered exactly once**, in the order sent, and a credit that cannot be applied is parked, never lost. | [T3](requirements.md#4-movements-of-value) | `lateRedelivery`, `inboxFlood`, `outOfOrderDelivery`, `parkedCredit`, `transferSoup`, `purgeUnderLoad`. |
 | **A trade is all or nothing.** In version 1, between records held by one server. | [T2](requirements.md#4-movements-of-value) | `transactionInterleaved`: a crash, a concurrent writer or a contender at every step. |
 | **A unique item is in one place**, a bag or an entry on its way. | [I1](requirements.md#5-integrity-and-detection) | An invariant of every transfer scenario. |
 

@@ -7,6 +7,7 @@ local inboxFlood = require("./stories/inboxFlood")
 local lateRedelivery = require("./stories/lateRedelivery")
 local outOfOrderDelivery = require("./stories/outOfOrderDelivery")
 local parkedCredit = require("./stories/parkedCredit")
+local purgeUnderLoad = require("./stories/purgeUnderLoad")
 local transferSoup = require("./stories/transferSoup")
 
 local transferScenarios: { TransferTypes.Scenario } = {
@@ -18,6 +19,7 @@ local transferScenarios: { TransferTypes.Scenario } = {
     dropThenDropperCrashes,
     dropReturns,
     transferSoup,
+    purgeUnderLoad,
 }
 
 return transferScenarios
