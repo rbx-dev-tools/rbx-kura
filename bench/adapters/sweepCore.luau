@@ -33,7 +33,9 @@ local function sweepCore(
             end
             return nil, result.reason
         end,
-        release = playerData.releaseAsync,
+        release = function(session: PlayerDataTypes.Session): PlayerDataTypes.SaveOutcome
+            return playerData.releaseAsync(session)
+        end,
     }
     local report = sweepTransactions(sweepPortsOf(core, decisions, server.sleep), ids)
     return #report.left == 0

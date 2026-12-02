@@ -45,6 +45,7 @@ local moveRefusal = require("../session/moveRefusal")
 local nameRecord = require("../naming/nameRecord")
 local observe = require("./observe")
 local readEnvironment = require("../control/readEnvironment")
+local recordState = require("../session/recordState")
 local releaseOwned = require("../records/releaseOwned")
 local resolveContext = require("../naming/resolveContext")
 local resolveKinds = require("../records/resolveKinds")
@@ -279,7 +280,15 @@ local function createPlayerData(
         return { ok = true, value = session.handle }
     end
 
-    local function releaseAsync(handle: PlayerDataTypes.Session): PlayerDataTypes.SaveOutcome
+    local function releaseAsync(
+        handle: PlayerDataTypes.Session,
+        given: PlayerDataTypes.GameReleaseReason?
+    ): PlayerDataTypes.SaveOutcome
+        local reason: PlayerDataTypes.GameReleaseReason = given or "Released"
+        if reason ~= "Left" and reason ~= "Released" then
+            -- The other reasons are the library's own: a game that passes one is told at once.
+            error(`releaseAsync: the reason must be "Left" or "Released", got {tostring(reason)}`, 2)
+        end
         local session = context.held[handle.id]
         if session == nil or session.sessionId ~= handle.sessionId then
             -- That session ended already: a release takes the session, never the id.
@@ -288,12 +297,12 @@ local function createPlayerData(
         local userId = handle.id
         if context.kinds ~= nil and type(userId) == "number" then
             -- A profile goes last: its slots and member records are released first (N7).
-            releaseOwned(context, userId)
+            releaseOwned(context, userId, reason)
             if context.held[handle.id] ~= session then
                 return session.endOutcome
             end
         end
-        local release = startRelease(context, session, "Saved")
+        local release = startRelease(context, session, reason)
         if release == nil then
             return session.endOutcome
         end
@@ -324,6 +333,9 @@ local function createPlayerData(
             local session = context.held[id]
             return session ~= nil and moveRefusal(context, session, nil) == nil
         end,
+        closing = function(): boolean
+            return context.closing
+        end,
         saveAsync = saveAsync,
         loadAsync = loadAsync,
         releaseAsync = releaseAsync,
@@ -333,7 +345,7 @@ local function createPlayerData(
                 context.kinds ~= nil
                 and type(id) == "number"
                 and context.held[id] ~= nil
-                and not releaseOwned(context, id)
+                and not releaseOwned(context, id, "Teleported")
             then
                 -- A slot or a member record of the player did not save: nobody is sent (N7).
                 return { ok = false, reason = "SaveFailed" }
@@ -347,13 +359,18 @@ local function createPlayerData(
             local session = context.held[id]
             return if session ~= nil then session.handle else nil
         end,
+        state = function(id: Id): (PlayerDataTypes.RecordState, PlayerDataTypes.LoadPhase?)
+            return recordState(context, id)
+        end,
         observe = function(bind: (id: Id) -> PlayerDataTypes.Cleanup?): PlayerDataTypes.Cleanup
             return observe(context, bind)
         end,
         allow = function(hook: PlayerDataTypes.AllowHook): PlayerDataTypes.Cleanup
             return addAllowHook(context, hook)
         end,
-        beforeSave = function(hook: (id: Id, last: boolean) -> ()): PlayerDataTypes.Cleanup
+        beforeSave = function(
+            hook: (id: Id, last: boolean, reason: PlayerDataTypes.EndReason?) -> ()
+        ): PlayerDataTypes.Cleanup
             return addRemovable(context.saveHooks, hook)
         end,
         setDebug = function(on: boolean)

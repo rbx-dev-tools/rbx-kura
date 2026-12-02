@@ -7,11 +7,15 @@ local SessionTypes = require("../session/SessionTypes")
 local startRelease = require("../session/startRelease")
 local stateOf = require("../session/stateOf")
 
-local function releaseHere(context: SessionTypes.Context, session: SessionTypes.Session?): PlayerDataTypes.Reason?
+local function releaseHere(
+    context: SessionTypes.Context,
+    session: SessionTypes.Session?,
+    reason: SessionTypes.ReleaseReason
+): PlayerDataTypes.Reason?
     if session == nil or session.state == "Ended" then
         return nil
     end
-    local release = startRelease(context, session, "Saved")
+    local release = startRelease(context, session, reason)
     if release == nil then
         -- Still loading: it ends by itself, or holds the record, within the bound of a load.
         session.ended.awaitFor(context.services.tasks.delay, SessionFormat.LOAD_TIMEOUT_SECONDS)

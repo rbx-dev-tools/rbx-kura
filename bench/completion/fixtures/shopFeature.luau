@@ -207,5 +207,25 @@ return function(services: PlayerData.Services, userId: number)
     local stopObserving = coinsSlice.observe(function(_, value)
         local _shown = value.--[[@observe.value]]balance
     end)
+    -- Why a session ended (A30): a union of literals in the listener, and the two a game may give.
+    local stopReleased = playerData.signals.released.connect(function(_, _how, reason)
+        local _gone = reason == --[[@end.typo="Leftt"]]"Left"
+    end)
+    stopReleased()
+    local releasing = playerData.sessionOf(userId)
+    if releasing ~= nil then
+        playerData.releaseAsync(releasing, --[[@release.wrong="Shutdown")]]"Left")
+    end
+    -- The shutdown, told to the game (E4): the signals, and the flag.
+    local closingSignal = playerData.signals.--[[@signals]]closing
+    local stopClosing = closingSignal.connect(function()
+        local _closing: boolean = playerData.closing()
+    end)
+    stopClosing()
+    -- Where the record stands on this server (A29): two unions of literals, annotated, since the
+    -- old solver widens the literals a call gives to an unannotated local.
+    local recordState: PlayerData.RecordState, loadPhase: PlayerData.LoadPhase? = playerData.state(userId)
+    local _loading = recordState == --[[@state.typo="Loadin"]]"Loading"
+    local _waiting = loadPhase == --[[@phase.typo="Wait"]]"Waiting"
     return stopListening, stopCollecting, stopAllowing, stopObserving
 end

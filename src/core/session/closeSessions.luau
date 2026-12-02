@@ -1,5 +1,5 @@
 -- The BindToClose callback (design 7.7, requirement E4). Marks the server closing, for good:
--- loads and moves of value are refused from here. Tells the plug-ins and answers the callers of
+-- loads and moves of value are refused from here. Tells the game (`signals.closing`), the plug-ins and answers the callers of
 -- `waitForLoad` with `Closing` (A23), then releases every held session, all at once, each through
 -- its lane, then waits for every session to end, including the releases that were already in
 -- flight when the shutdown began and the loads still running.
@@ -23,6 +23,9 @@ local function closeSessions(context: SessionTypes.Context)
     if not context.closing then
         context.closing = true
         context.closeStart = readStamp(context.services.clocks)
+        -- The game hears it first, at once, before anything yields: it stops starting new work
+        -- (a shop, a trade) that its calls would now refuse (E4, design 32.1).
+        context.signals.closing.fire()
         closePlugins(context)
         -- No record is loaded from here: every caller of `waitForLoad` is answered now (A23).
         local waiting: { SessionTypes.Id } = {}
@@ -44,7 +47,7 @@ local function closeSessions(context: SessionTypes.Context)
         if session ~= nil then
             table.insert(ends, session.ended)
             -- Held, or in a teleport: a session that loads or releases already ends by itself.
-            startRelease(context, session, "Saved")
+            startRelease(context, session, "Shutdown")
         end
     end
     local function settled(): boolean

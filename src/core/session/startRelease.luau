@@ -30,7 +30,7 @@ local function startRelease(
     end
     -- The game's last word before the snapshot (A27), while its changes are still accepted. A hook
     -- that released the record itself has started what this call would.
-    runSaveHooks(context, session, true)
+    runSaveHooks(context, session, true, reason)
     if session.releaseGate ~= nil then
         return session.releaseGate
     elseif session.state == "Ended" or session.state == "Releasing" then

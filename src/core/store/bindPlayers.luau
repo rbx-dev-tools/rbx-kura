@@ -91,7 +91,7 @@ local function bindPlayers(
         end)
         if ended(visit) then
             if result.ok then
-                playerData.releaseAsync(result.value)
+                playerData.releaseAsync(result.value, "Left")
             end
             return
         end
@@ -121,7 +121,7 @@ local function bindPlayers(
             if orphan ~= nil then
                 services.report.count("players.reloadReleased", 1)
                 services.tasks.spawn(function()
-                    playerData.releaseAsync(orphan)
+                    playerData.releaseAsync(orphan, "Left")
                 end)
             end
         end
@@ -151,7 +151,7 @@ local function bindPlayers(
                     end
                 end)
             end
-            playerData.releaseAsync(loaded)
+            playerData.releaseAsync(loaded, "Left")
         end)
         services.tasks.spawn(function()
             load(userId, visit)

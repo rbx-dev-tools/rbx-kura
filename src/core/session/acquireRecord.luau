@@ -164,6 +164,9 @@ local function acquireRecord(
             end
             observation = { holder = holder, since = readStamp(clocks) }
         end
+        -- What `playerData.state` tells of this load (A29): another server holds the record, or
+        -- nothing answered yet.
+        session.loadPhase = if holder ~= nil then "Waiting" else "Reading"
         polls += 1
         tasks.wait(SessionFormat.LOAD_POLL_SECONDS[polls] or SessionFormat.LOAD_POLL_LAST_SECONDS)
     end
