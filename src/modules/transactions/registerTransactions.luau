@@ -1,8 +1,8 @@
--- Builds the transactions module on an instance of the core (design 11.1, 11.4): registers its
--- plug-in and returns its API. A game without trades never calls this, and its records carry no
--- zone `tx`.
+-- Builds the transactions module on the host of an instance of the core (design 11.1, 11.4):
+-- registers its plug-in and returns its API. A game calls `createTransactions`, which passes the
+-- host of its instance; specs and the bench pass a host with members replaced.
 --
---   local transactions = createTransactions(host, { decisions = decisionStore })
+--   local transactions = registerTransactions(playerData.host)
 --   local trade = transactions.transact({
 --       transactions.step(sellerId, giveSword, { id = swordId }),
 --       transactions.step(buyerId, receiveSword, { id = swordId }),
@@ -20,6 +20,7 @@
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
+local createDecisionStore = require("./createDecisionStore")
 local mergeTransaction = require("./mergeTransaction")
 local outcomeOf = require("./outcomeOf")
 local reserves = require("./reserves")
@@ -27,14 +28,24 @@ local resolveLoad = require("./resolveLoad")
 local settleSave = require("./settleSave")
 local startTransaction = require("./startTransaction")
 
-local function createTransactions(
+local function registerTransactions(
     host: PlayerDataTypes.Host,
-    config: TransactionTypes.Config
+    config: TransactionTypes.Config?
 ): (TransactionTypes.Transactions, TransactionTypes.State)
+    local given: TransactionTypes.Config = config or {}
     for _, hook in TransactionFormat.REQUIRED_HOOKS do
         if not host.supports(hook) then
             error(`transactions: this core does not call "{hook}" of a plug-in, which the module cannot do without`, 0)
         end
+    end
+    -- The decision store the game gave, or the built-in one, named by the naming function.
+    local decisions: TransactionTypes.DecisionStore
+    local decisionStore: string? = nil
+    local supplied = given.decisions
+    if supplied ~= nil then
+        decisions = supplied
+    else
+        decisions, decisionStore = createDecisionStore(host)
     end
     -- The plug-in and the state name each other: the hooks read the state, and the state keeps
     -- the plug-in, which is how the core knows whose decided steps it is asked to run.
@@ -79,13 +90,14 @@ local function createTransactions(
     state = {
         host = host,
         plugin = plugin,
-        decisions = config.decisions,
+        decisions = decisions,
+        decisionStore = decisionStore,
         raise = host.services.report.fail,
         limits = {
-            channel = config.channel or TransactionFormat.CHANNEL,
-            abortSeconds = config.abortSeconds or TransactionFormat.ABORT_SECONDS,
-            outcomesKept = config.outcomesKept or TransactionFormat.OUTCOMES_KEPT,
-            maxParticipants = config.maxParticipants or TransactionFormat.MAX_PARTICIPANTS,
+            channel = given.channel or TransactionFormat.CHANNEL,
+            abortSeconds = given.abortSeconds or TransactionFormat.ABORT_SECONDS,
+            outcomesKept = given.outcomesKept or TransactionFormat.OUTCOMES_KEPT,
+            maxParticipants = given.maxParticipants or TransactionFormat.MAX_PARTICIPANTS,
         },
         holds = {},
         started = 0,
@@ -99,10 +111,10 @@ local function createTransactions(
     end)
 
     local transactions: TransactionTypes.Transactions = {
-        step = function(
+        step = function<A, R, T>(
             id: PlayerDataTypes.Id,
-            operation: TransactionTypes.OperationRef,
-            args: unknown
+            operation: PlayerDataTypes.Operation<A, R, T>,
+            args: A
         ): PlayerDataTypes.OperationStep
             return { kind = "operation", id = id, operation = operation.name, args = args }
         end,
@@ -121,4 +133,4 @@ local function createTransactions(
     return transactions, state
 end
 
-return createTransactions
+return registerTransactions

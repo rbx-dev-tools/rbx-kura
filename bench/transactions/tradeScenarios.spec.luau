@@ -38,10 +38,10 @@ return function(spec: SpecTypes.Spec)
         end
     end
 
-    spec.test("tradeSoup: the module passes", function(expect)
+    spec.test("tradeSoup and decisionStoreDown: the module passes", function(expect)
         for _, scenario in tradeScenarios do
-            if scenario.name == "tradeSoup" then
-                expect.equal(violationsOf(scenario, "ours", 1), {})
+            if scenario.name == "tradeSoup" or scenario.name == "decisionStoreDown" then
+                expect.equal(violationsOf(scenario, "ours", 1), {}, scenario.name)
             end
         end
     end)

@@ -6,16 +6,15 @@ local PlayerData = require("../../../../src") -- shown: local PlayerData = requi
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } }
 
--- `decisions` is the store of the next section; the call below gives it its type.
-return function(playerData: PlayerData.PlayerData, decisions)
-    -- Before any player is loaded. Note the argument: the host of the instance.
-    local transactions = PlayerData.createTransactions(playerData.host, { decisions = decisions })
+return function(playerData: PlayerData.PlayerData)
+    -- Before any player is loaded. The decisions go to the built-in store.
+    local transactions = PlayerData.createTransactions(playerData)
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
-    local swords = playerData.slice({ key = "swords", default = { owned = {} :: { [string]: boolean } } })
+    local swords = playerData.slice<<Swords>>({ key = "swords", default = { owned = {} } })
     swords.uniques(function(data)
         return data.owned
     end)
@@ -57,6 +56,7 @@ return function(playerData: PlayerData.PlayerData, decisions)
 
     -- Both players are on this server. Never yields.
     local function sell(sellerId: number, buyerId: number, swordId: string, price: number): PlayerData.Pending<nil>
+        -- Each step is checked against its operation: `pay` takes a number, `giveSword` a table.
         local trade = transactions.transact({
             transactions.step(sellerId, giveSword, { id = swordId }),
             transactions.step(buyerId, takeSword, { id = swordId }),
@@ -76,5 +76,14 @@ return function(playerData: PlayerData.PlayerData, decisions)
         return trade
     end
 
-    return { transactions = transactions, sell = sell, coins = coins, swords = swords, earn = earn, take = takeSword }
+    return {
+        transactions = transactions,
+        sell = sell,
+        coins = coins,
+        swords = swords,
+        pay = pay,
+        earn = earn,
+        give = giveSword,
+        take = takeSword,
+    }
 end
