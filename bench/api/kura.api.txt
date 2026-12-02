@@ -1,0 +1,1176 @@
+member Kura.Applied.args :: unknown
+member Kura.Applied.balances :: {[string]: number}
+member Kura.Applied.counterpart :: string?
+member Kura.Applied.data :: unknown
+member Kura.Applied.deltas :: {[string]: number}
+member Kura.Applied.id :: Id
+member Kura.Applied.operation :: string
+member Kura.Applied.origin :: Origin
+member Kura.Applied.record :: string
+member Kura.Applied.session :: string
+member Kura.Applied.slice :: string
+member Kura.Applied.uniquesIn :: {[string]: {string}}
+member Kura.Applied.uniquesOut :: {[string]: {string}}
+member Kura.BudgetPort.available :: (requestType: RequestType) -> number
+member Kura.BudgetPort.players :: () -> number
+member Kura.CheckMigrationsOptions.declare :: (store: KuraTypes.Store) -> ()
+member Kura.CheckMigrationsOptions.files :: SnapshotFiles
+member Kura.CheckMigrationsOptions.folder :: string
+member Kura.CheckMigrationsOptions.json :: Json
+member Kura.CheckMigrationsOptions.unknownSlices :: ControlTypes.UnknownKeys?
+member Kura.Config.budgetReserve :: number?
+member Kura.Config.debug :: boolean?
+member Kura.Config.detectYields :: boolean?
+member Kura.Config.doubleRun :: boolean?
+member Kura.Config.freezeValues :: boolean?
+member Kura.Config.freshOnJoin :: boolean?
+member Kura.Config.kinds :: RecordsTypes.KindsConfig?
+member Kura.Config.maxBytes :: number?
+member Kura.Config.mode :: ControlTypes.Mode?
+member Kura.Config.renewSeconds :: number?
+member Kura.Config.replayCheck :: boolean?
+member Kura.Config.rollout :: ControlTypes.Rollout?
+member Kura.Config.services :: ServiceTypes.Services?
+member Kura.Config.storage :: ControlTypes.StorageOption?
+member Kura.Config.storeName :: string
+member Kura.Config.storeNames :: NamingTypes.StoreNames?
+member Kura.Config.strictUpdates :: boolean?
+member Kura.Config.unknownSlices :: ControlTypes.UnknownKeys?
+member Kura.Config.validateEveryWrite :: boolean?
+member Kura.Config.viewReadsPerMinute :: number?
+member Kura.Config.writes :: ControlTypes.Writes?
+member Kura.DataStore.RemoveAsync :: ((self: DataStore, key: string) -> (unknown, KeyInfo?))?
+member Kura.DataStore.SetAsync :: (self: DataStore, key: string, value: unknown) -> string
+member Kura.DataStore.UpdateAsync :: (self: DataStore, key: string, transform: Transform) -> (unknown, KeyInfo?)
+member Kura.DataStores.get :: (name: string) -> DataStore
+member Kura.DataStores.getFresh :: (name: string, key: string) -> (unknown, KeyInfo?)
+member Kura.DataStores.listVersions :: ((name: string, key: string, minMs: number, maxMs: number) -> LibraryTypes.Pages<VersionInfo>)?
+member Kura.DataStores.versionAt :: ((name: string, key: string, atMs: number) -> (unknown, KeyInfo?))?
+member Kura.ErasureTemplates.keys :: {Name}
+member Kura.ErasureTemplates.stores :: {string}
+member Kura.ExportedRecord.data :: {[string]: unknown}
+member Kura.ExportedRecord.detail :: string?
+member Kura.ExportedRecord.id :: number | string
+member Kura.ExportedRecord.kind :: NamingTypes.RecordKind
+member Kura.ExportedRecord.reason :: ResultTypes.Reason?
+member Kura.ExportedRecord.status :: ExportStatus
+member Kura.Failure.kind :: FailureKind
+member Kura.Failure.message :: string
+member Kura.Failure.traceback :: string
+member Kura.Gate.awaitAsync :: () -> T
+member Kura.Gate.awaitForAsync :: (delay: Delay, seconds: number) -> T?
+member Kura.Gate.isOpen :: () -> boolean
+member Kura.Gate.open :: (value: T) -> ()
+member Kura.Gate.peek :: () -> T?
+member Kura.Host.allow :: (session: Session, channel: string) -> BlockReason?
+member Kura.Host.apply :: (session: Session, operation: string, args: unknown, counterpart: string?, origin: Origin) -> Moved
+member Kura.Host.canMoveValue :: (session: Session) -> boolean
+member Kura.Host.closing :: () -> boolean
+member Kura.Host.ended :: (listener: (session: Session) -> ()) -> Cleanup
+member Kura.Host.isHeld :: (session: Session) -> boolean
+member Kura.Host.locate :: (record: string) -> NamingTypes.Name?
+member Kura.Host.log :: (step: ServiceTypes.LogStep, session: Session?, fields: ServiceTypes.LogFields) -> ()
+member Kura.Host.nameStore :: (storeKind: string, subject: NamingTypes.Subject?) -> NamingTypes.Name
+member Kura.Host.recordOf :: (id: Id) -> string
+member Kura.Host.register :: (plugin: Plugin) -> ()
+member Kura.Host.reloading :: (id: Id) -> boolean
+member Kura.Host.saveAsync :: (session: Session) -> SaveOutcome
+member Kura.Host.sealDeclarations :: (what: string) -> ()
+member Kura.Host.services :: ServiceTypes.Services
+member Kura.Host.sessionOf :: (record: string) -> Session?
+member Kura.Host.setZone :: (session: Session, name: string, value: unknown) -> ()
+member Kura.Host.steps :: (session: Session, steps: {NamedStep}, mode: StepsMode, counterpart: string?, by: Plugin?) -> Tried
+member Kura.Host.storeName :: (kind: string, chosen: string?) -> string
+member Kura.Host.strict :: boolean
+member Kura.Host.supports :: (hook: string) -> boolean
+member Kura.Host.within :: (origin: Origin, run: () -> (), settle: ((failure: LibraryTypes.Failure?, moved: boolean) -> ())?) -> (LibraryTypes.Failure?, boolean)
+member Kura.Host.zone :: (session: Session, name: string) -> unknown
+member Kura.Json.encode :: (value: unknown) -> string
+member Kura.KeyInfo.CreatedTime :: number
+member Kura.KeyInfo.GetMetadata :: (self: KeyInfo) -> {[string]: unknown}
+member Kura.KeyInfo.GetUserIds :: (self: KeyInfo) -> {number}
+member Kura.KeyInfo.UpdatedTime :: number
+member Kura.KeyInfo.Version :: string
+member Kura.ListedRecord.id :: string
+member Kura.ListedRecord.state :: IndexState
+member Kura.ListedRecord.subject :: NamingTypes.Subject
+member Kura.LogEvent.counterpart :: string?
+member Kura.LogEvent.durations :: {[string]: number}?
+member Kura.LogEvent.epoch :: number?
+member Kura.LogEvent.level :: LogLevel
+member Kura.LogEvent.message :: string
+member Kura.LogEvent.operation :: string?
+member Kura.LogEvent.outcome :: string?
+member Kura.LogEvent.record :: string?
+member Kura.LogEvent.session :: string?
+member Kura.LogEvent.step :: LogStep
+member Kura.LogEvent.transaction :: string?
+member Kura.LogEvent.user :: (number | string)?
+member Kura.Member.state :: MemberState
+member Kura.Member.userId :: number
+member Kura.MemoryWorld.advance :: (seconds: number) -> ()
+member Kura.MemoryWorld.announceRestart :: (jobId: string, seconds: number) -> ()
+member Kura.MemoryWorld.close :: (jobId: string) -> ()
+member Kura.MemoryWorld.counts :: {[string]: number}
+member Kura.MemoryWorld.failNext :: (op: FailOp, key: string, when: FailWhen) -> ()
+member Kura.MemoryWorld.failures :: {string}
+member Kura.MemoryWorld.freeze :: (jobId: string) -> ()
+member Kura.MemoryWorld.logs :: {ServiceTypes.LogEvent}
+member Kura.MemoryWorld.players :: (jobId: string) -> PlayersStage
+member Kura.MemoryWorld.put :: (store: string, key: string, value: unknown) -> ()
+member Kura.MemoryWorld.server :: (jobId: string) -> ServiceTypes.Services
+member Kura.MemoryWorld.setOutage :: (down: boolean) -> ()
+member Kura.MemoryWorld.stop :: (jobId: string) -> ()
+member Kura.MemoryWorld.stored :: (store: string, key: string) -> unknown
+member Kura.MemoryWorld.thaw :: (jobId: string) -> ()
+member Kura.MemoryWorld.warnings :: {string}
+member Kura.Migration.down :: ((new: any) -> unknown)?
+member Kura.Migration.label :: string?
+member Kura.Migration.loses :: {[string]: boolean}?
+member Kura.Migration.move :: ((old: any, sources: {[string]: any}) -> unknown)?
+member Kura.Migration.reads :: {[string]: string}?
+member Kura.Migration.totals :: {[string]: (slices: {[string]: any}) -> number}?
+member Kura.Migration.up :: ((old: any) -> unknown)?
+member Kura.Migration.validate :: ((value: unknown) -> boolean)?
+member Kura.Moved.balances :: {[string]: number}
+member Kura.Moved.deltas :: {[string]: number}
+member Kura.Moved.detail :: unknown?
+member Kura.Moved.ok :: boolean
+member Kura.Moved.reason :: Reason?
+member Kura.Moved.uniquesIn :: {[string]: {string}}
+member Kura.Moved.uniquesOut :: {[string]: {string}}
+member Kura.Moved.value :: unknown
+member Kura.Name.key :: string
+member Kura.Name.store :: string
+member Kura.NamedStep.args :: unknown
+member Kura.NamedStep.operation :: string
+member Kura.OperationDefinition.name :: string
+member Kura.OperationDefinition.run :: (data: T, args: A) -> (T?, R)
+member Kura.OperationDefinition.writes :: ControlTypes.Writes?
+member Kura.OperationStep.args :: unknown
+member Kura.OperationStep.id :: Id
+member Kura.OperationStep.kind :: "operation"
+member Kura.OperationStep.operation :: string
+member Kura.Pending.awaitAsync :: () -> Result<R>
+member Kura.Pending.id :: string
+member Kura.Pending.result :: () -> Result<R>?
+member Kura.Pending.settled :: (listener: (result: Result<R>) -> ()) -> LibraryTypes.Cleanup
+member Kura.Pending.status :: () -> PendingStatus
+member Kura.PendingControl.pending :: Pending<R>
+member Kura.PendingControl.settle :: (status: PendingStatus, result: Result<R>) -> ()
+member Kura.PlayerExport.records :: {ExportedRecord}
+member Kura.PlayerExport.userId :: number
+member Kura.PlayerHandle.apply :: <A, R, T>(operation: Operation<A, R, T>, args: A) -> ApplyResult<R, T>
+member Kura.PlayerHandle.applyAll :: (steps: {Step}) -> StepsResult
+member Kura.PlayerHandle.edit :: <T>(slice: Slice<T>, edit: (data: T) -> T?) -> Step
+member Kura.PlayerHandle.read :: <T>(slice: Slice<T>) -> T?
+member Kura.PlayerHandle.step :: <A, R>(operation: Operation<A, R>, args: A) -> Step
+member Kura.PlayerHandle.userId :: number
+member Kura.PlayerHandle.waitForLoadAsync :: (maxSeconds: number?) -> ResultOf<Session, WaitReason>
+member Kura.PlayersPort.kick :: (userId: number, message: string) -> ()
+member Kura.PlayersPort.observe :: (joined: (userId: number, left: (onLeft: () -> ()) -> ()) -> ()) -> () -> ()
+member Kura.PlayersPort.teleportFailed :: ((failed: (userId: number, result: TeleportResult) -> ()) -> () -> ())?
+member Kura.PlayersStage.failTeleport :: (userId: number, result: ServiceTypes.TeleportResult?) -> ()
+member Kura.PlayersStage.join :: (userId: number) -> ()
+member Kura.PlayersStage.kicks :: {string}
+member Kura.PlayersStage.leave :: (userId: number) -> ()
+member Kura.PlayersStage.port :: ServiceTypes.PlayersPort
+member Kura.PlayersStage.present :: (userId: number) -> boolean
+member Kura.Plugin.afterSave :: ((session: Session, outcome: SaveOutcome, seen: {[string]: unknown}, save: SaveContext) -> ())?
+member Kura.Plugin.allow :: ((session: Session, channel: string) -> BlockReason?)?
+member Kura.Plugin.beforeClose :: (() -> ())?
+member Kura.Plugin.changeBlocked :: ((session: Session, slice: string) -> BlockReason?)?
+member Kura.Plugin.merge :: ((zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown)?
+member Kura.Plugin.moveBlocked :: ((session: Session, slice: string?) -> BlockReason?)?
+member Kura.Plugin.movesValue :: boolean?
+member Kura.Plugin.name :: string
+member Kura.Plugin.resolveOnLoad :: ((session: Session, seen: {[string]: unknown}) -> boolean)?
+member Kura.Plugin.switchOn :: ((name: string) -> boolean?)?
+member Kura.Plugin.zones :: {string}
+member Kura.QuarantineCopy.at :: number
+member Kura.QuarantineCopy.detail :: string
+member Kura.QuarantineCopy.key :: string
+member Kura.QuarantineCopy.raw :: unknown
+member Kura.QuarantineCopy.server :: string
+member Kura.QuarantineCopy.store :: string
+member Kura.QuarantineCopy.updatedTime :: number?
+member Kura.QuarantineCopy.version :: string?
+member Kura.RecordHolder.place :: number?
+member Kura.RecordHolder.server :: string?
+member Kura.RecordHolder.since :: number?
+member Kura.RecordInfo.awaySeconds :: number?
+member Kura.RecordInfo.cleared :: boolean
+member Kura.RecordInfo.created :: number?
+member Kura.RecordInfo.format :: number
+member Kura.RecordInfo.holder :: RecordHolder?
+member Kura.RecordInfo.isNew :: boolean
+member Kura.RecordInfo.lastOwnerWrite :: number?
+member Kura.RecordInfo.loaded :: number?
+member Kura.RecordInfo.metadata :: {[string]: unknown}
+member Kura.RecordInfo.serializers :: {[string]: number}
+member Kura.RecordInfo.sessions :: number
+member Kura.RecordInfo.updated :: number?
+member Kura.RecordInfo.userIds :: {number}
+member Kura.RecordInfo.versions :: {[string]: number}
+member Kura.RecordVersion.createdMs :: number
+member Kura.RecordVersion.deleted :: boolean
+member Kura.RecordVersion.version :: string
+member Kura.RecordWritten.owner :: boolean
+member Kura.Request.args :: unknown
+member Kura.Request.counterpart :: string?
+member Kura.Request.id :: Id
+member Kura.Request.mandatory :: boolean
+member Kura.Request.operation :: string?
+member Kura.Request.origin :: Origin
+member Kura.Request.record :: string
+member Kura.Request.slice :: string
+member Kura.RestoreOptions.notErased :: boolean?
+member Kura.RobloxEngine.Enum :: any?
+member Kura.RobloxEngine.Instance :: any
+member Kura.RobloxEngine.game :: any
+member Kura.RobloxEngine.task :: any
+member Kura.RobloxEngine.warn :: ((message: string) -> ())?
+member Kura.RobloxOptions.build :: string?
+member Kura.RobloxOptions.count :: ((name: string, amount: number) -> ())?
+member Kura.RobloxOptions.engine :: RobloxEngine?
+member Kura.RobloxOptions.fail :: ((message: string) -> ())?
+member Kura.RobloxOptions.log :: ((event: LogEvent) -> ())?
+member Kura.SaveContext.memory :: {[string]: unknown}
+member Kura.SaveContext.releases :: boolean
+member Kura.SaveContext.revision :: number
+member Kura.SaveContext.session :: Session
+member Kura.SaveContext.written :: boolean
+member Kura.SaveInfo.bytes :: number?
+member Kura.SaveInfo.dirty :: boolean
+member Kura.SaveInfo.outcome :: SaveOutcome?
+member Kura.SaveInfo.savedAt :: number?
+member Kura.Serializer.deserialize :: (stored: unknown) -> T
+member Kura.Serializer.serialize :: (value: T) -> unknown
+member Kura.Server.bindToClose :: (callback: () -> ()) -> ()
+member Kura.Server.build :: string
+member Kura.Server.isStudio :: boolean
+member Kura.Server.jobId :: string
+member Kura.Server.placeId :: number
+member Kura.Server.restartScheduled :: ((announced: (restartAt: number) -> ()) -> ())?
+member Kura.Server.testWorld :: boolean?
+member Kura.Services.budget :: BudgetPort?
+member Kura.Services.clocks :: {clock: () -> number, time: () -> number}
+member Kura.Services.dataStores :: DataStores
+member Kura.Services.json :: Json?
+member Kura.Services.memoryStores :: DataStores?
+member Kura.Services.messaging :: unknown?
+member Kura.Services.players :: PlayersPort?
+member Kura.Services.random :: {next: () -> number}
+member Kura.Services.report :: {warn: (message: string) -> (), fail: (message: string) -> (), count: (name: string, amount: number) -> (), log: ((event: LogEvent) -> ())?}
+member Kura.Services.server :: Server
+member Kura.Services.tasks :: Tasks
+member Kura.Services.writes :: WriteWindow?
+member Kura.Session.id :: Id
+member Kura.Session.record :: string
+member Kura.Session.sessionId :: string
+member Kura.Signal.connect :: (listener: (T...) -> ()) -> Cleanup
+member Kura.Signal.fire :: (T...) -> ()
+member Kura.Signal.once :: (listener: (T...) -> ()) -> Cleanup
+member Kura.Slice.action :: <R>(definition: ActionDefinition<T, R>) -> Operation<nil, R, T>
+member Kura.Slice.allow :: (hook: AllowHook) -> Cleanup
+member Kura.Slice.beforeSave :: (collect: (id: Id, data: T) -> T?) -> Cleanup
+member Kura.Slice.changed :: (listener: (id: Id, new: T, old: T, operation: string?, args: unknown) -> ()) -> Cleanup
+member Kura.Slice.default :: T
+member Kura.Slice.key :: string
+member Kura.Slice.observe :: (watch: (id: Id, value: T) -> ()) -> Cleanup
+member Kura.Slice.operation :: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R, T>
+member Kura.Slice.update :: (id: Id, edit: (data: T) -> T?) -> ResultOf<T, UpdateReason>
+member Kura.SliceDefinition.default :: T
+member Kura.SliceDefinition.doubleRun :: boolean?
+member Kura.SliceDefinition.freezeValues :: boolean?
+member Kura.SliceDefinition.key :: string
+member Kura.SliceDefinition.kind :: NamingTypes.RecordKind?
+member Kura.SliceDefinition.maxBytes :: number?
+member Kura.SliceDefinition.migrations :: {Migration}?
+member Kura.SliceDefinition.reconcile :: boolean?
+member Kura.SliceDefinition.replayCheck :: boolean?
+member Kura.SliceDefinition.serializer :: (Serializer<T> | {AnySerializer})?
+member Kura.SliceDefinition.validate :: ((value: unknown) -> boolean)?
+member Kura.SliceDefinition.validateEveryWrite :: boolean?
+member Kura.SliceDefinition.valuables :: {[string]: Valuable<T>}?
+member Kura.SliceDefinition.writes :: ControlTypes.Writes?
+member Kura.SnapshotFiles.list :: (folder: string) -> {string}
+member Kura.SnapshotFiles.read :: (path: string) -> string?
+member Kura.SnapshotFiles.write :: (path: string, contents: string) -> ()
+member Kura.SnapshotJson.decode :: (text: string) -> unknown
+member Kura.SnapshotJson.encode :: (value: unknown) -> string
+member Kura.SnapshotOptions.declare :: (store: KuraTypes.Store) -> ()
+member Kura.SnapshotOptions.files :: SnapshotFiles
+member Kura.SnapshotOptions.folder :: string
+member Kura.SnapshotOptions.json :: Json
+member Kura.SnapshotOptions.samples :: {[string]: {unknown}}?
+member Kura.SnapshotOptions.writeMissing :: boolean
+member Kura.Stamp.clock :: number
+member Kura.Stamp.time :: number
+member Kura.StepRefusal.cause :: StepCause
+member Kura.StepRefusal.index :: number
+member Kura.StepRefusal.operation :: string?
+member Kura.StepRefusal.slice :: string
+member Kura.Store.allow :: (hook: AllowHook) -> Cleanup
+member Kura.Store.apply :: <A, R, T>(id: Id, operation: Operation<A, R, T>, args: A) -> ApplyResult<R, T>
+member Kura.Store.applyAll :: (steps: {Step}) -> StepsResult
+member Kura.Store.beforeSave :: (hook: (id: Id, last: boolean, reason: EndReason?) -> ()) -> Cleanup
+member Kura.Store.canMoveValue :: (id: Id) -> boolean
+member Kura.Store.closing :: () -> boolean
+member Kura.Store.createRecordAsync :: (id: Id) -> ResultOf<Session, CreateRecordReason>
+member Kura.Store.deleteRecordAsync :: (id: Id) -> ResultOf<nil, DeleteRecordReason>
+member Kura.Store.edit :: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Step
+member Kura.Store.eraseAsync :: (id: Id) -> ResultOf<nil, EraseReason>
+member Kura.Store.exportAsync :: (userId: number) -> ResultOf<PlayerExport, ExportReason>
+member Kura.Store.forPlayer :: (player: unknown) -> PlayerHandle
+member Kura.Store.health :: () -> Health
+member Kura.Store.host :: Host
+member Kura.Store.idOf :: (subject: Subject) -> Id
+member Kura.Store.info :: (id: Id) -> RecordInfo?
+member Kura.Store.listMembers :: (worldId: string) -> {Member}
+member Kura.Store.listRecords :: (userId: number) -> {ListedRecord}
+member Kura.Store.listVersionsAsync :: (id: Id, fromMs: number?, toMs: number?) -> ResultOf<{RecordVersion}, VersionsReason>
+member Kura.Store.loadAsync :: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> ResultOf<Session, LoadReason>
+member Kura.Store.nameOf :: (id: Id) -> NamingTypes.Name
+member Kura.Store.observe :: (bind: (id: Id) -> Cleanup?) -> Cleanup
+member Kura.Store.read :: <T>(id: Id, slice: Slice<T>) -> T?
+member Kura.Store.readQuarantineAsync :: (id: Id) -> ResultOf<QuarantineCopy?, QuarantineReason>
+member Kura.Store.releaseAsync :: (session: Session, reason: GameReleaseReason?) -> SaveOutcome
+member Kura.Store.repairCorruptAsync :: (id: Id, record: unknown) -> ResultOf<nil, RepairReason>
+member Kura.Store.resetAsync :: (id: Id) -> ResultOf<SaveOutcome, ResetReason>
+member Kura.Store.restoreAsync :: (id: Id, atMs: number, options: RestoreOptions?) -> ResultOf<SaveOutcome, RestoreReason>
+member Kura.Store.retiredSlice :: (definition: RetiredSliceDefinition) -> ()
+member Kura.Store.saveAsync :: (id: Id) -> SaveOutcome
+member Kura.Store.saveInfo :: (id: Id) -> SaveInfo?
+member Kura.Store.schema :: () -> Schema
+member Kura.Store.sessionOf :: (id: Id) -> Session?
+member Kura.Store.setDebug :: (on: boolean) -> ()
+member Kura.Store.signals :: StoreSignals
+member Kura.Store.slice :: <T>(definition: SliceDefinition<T>) -> Slice<T>
+member Kura.Store.state :: (id: Id) -> (RecordState, LoadPhase?)
+member Kura.Store.step :: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step
+member Kura.Store.storage :: () -> ServiceTypes.StorageState
+member Kura.Store.subjectOf :: (id: Id) -> Subject?
+member Kura.Store.teleportAsync :: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> ResultOf<nil, TeleportRefusal>
+member Kura.Store.viewAsync :: (id: Id) -> ResultOf<View, ViewReason>
+member Kura.Store.waitForLoadAsync :: (id: Id, maxSeconds: number?) -> ResultOf<Session, WaitReason>
+member Kura.StoreNames.own :: string?
+member Kura.StoreNames.quarantine :: string?
+member Kura.StoreNames.world :: string?
+member Kura.StoredRecord.data :: {[string]: unknown}
+member Kura.StoredRecord.format :: number
+member Kura.StoredRecord.meta :: Meta
+member Kura.StoredRecord.zones :: {[string]: unknown}
+member Kura.Tasks.delay :: (seconds: number, fn: () -> ()) -> () -> ()
+member Kura.Tasks.resume :: (waiter: thread, arrived: boolean) -> ()
+member Kura.Tasks.spawn :: (fn: () -> ()) -> ()
+member Kura.Tasks.wait :: (seconds: number) -> number
+member Kura.Tried.detail :: unknown?
+member Kura.Tried.ok :: boolean
+member Kura.Tried.reason :: Reason?
+member Kura.Tried.slices :: {string}
+member Kura.UpdateStep.edit :: (data: unknown) -> unknown
+member Kura.UpdateStep.id :: Id
+member Kura.UpdateStep.kind :: "update"
+member Kura.UpdateStep.slice :: string
+member Kura.VersionInfo.CreatedTime :: number
+member Kura.VersionInfo.IsDeleted :: boolean
+member Kura.VersionInfo.Version :: string
+member Kura.View.exists :: boolean
+member Kura.View.held :: boolean
+member Kura.View.info :: RecordInfo?
+member Kura.View.read :: <T>(slice: Slice<T>) -> T?
+member audit.Analytics.logEconomyEvent :: (userId: number, flow: "Source" | "Sink", currency: string, amount: number, endingBalance: number, transactionType: string, itemSku: string?) -> ()
+member audit.AnalyticsConfig.analytics :: Analytics?
+member audit.AnalyticsConfig.currencies :: {[string]: string}?
+member audit.AnalyticsConfig.skuOf :: ((event: OperationEvent) -> string?)?
+member audit.Applied.args :: unknown
+member audit.Applied.balances :: {[string]: number}
+member audit.Applied.counterpart :: string?
+member audit.Applied.data :: unknown
+member audit.Applied.deltas :: {[string]: number}
+member audit.Applied.id :: Id
+member audit.Applied.operation :: string
+member audit.Applied.origin :: Origin
+member audit.Applied.record :: string
+member audit.Applied.session :: string
+member audit.Applied.slice :: string
+member audit.Applied.uniquesIn :: {[string]: {string}}
+member audit.Applied.uniquesOut :: {[string]: {string}}
+member audit.Audit.emit :: (event: OperationEvent) -> ()
+member audit.Audit.flush :: () -> ()
+member audit.Audit.stats :: () -> Stats
+member audit.Audit.stop :: () -> ()
+member audit.Batch.build :: string
+member audit.Batch.dropped :: number
+member audit.Batch.events :: {OperationEvent}
+member audit.Batch.sequence :: number
+member audit.Batch.server :: string
+member audit.Config.batchEvents :: number?
+member audit.Config.bufferEvents :: number?
+member audit.Config.category :: {[string]: string}?
+member audit.Config.flushSeconds :: number?
+member audit.Config.once :: {[string]: (args: any) -> string}?
+member audit.EconomyCall.amount :: number
+member audit.EconomyCall.currency :: string
+member audit.EconomyCall.endingBalance :: number
+member audit.EconomyCall.flow :: "Source" | "Sink"
+member audit.EconomyCall.itemSku :: string?
+member audit.EconomyCall.transactionType :: string
+member audit.EconomyCall.userId :: number
+member audit.EventContext.at :: number
+member audit.EventContext.build :: string
+member audit.EventContext.category :: string?
+member audit.EventContext.once :: string?
+member audit.EventContext.server :: string
+member audit.OperationEvent.at :: number
+member audit.OperationEvent.balances :: {[string]: number}?
+member audit.OperationEvent.build :: string
+member audit.OperationEvent.category :: string?
+member audit.OperationEvent.counterpart :: string?
+member audit.OperationEvent.deltas :: {[string]: number}
+member audit.OperationEvent.id :: Id
+member audit.OperationEvent.once :: string?
+member audit.OperationEvent.operation :: string
+member audit.OperationEvent.record :: string
+member audit.OperationEvent.server :: string
+member audit.OperationEvent.session :: string?
+member audit.OperationEvent.uniquesIn :: {[string]: {string}}
+member audit.OperationEvent.uniquesOut :: {[string]: {string}}
+member audit.Ports.build :: string
+member audit.Ports.count :: (name: string, amount: number) -> ()
+member audit.Ports.delay :: (seconds: number, fn: () -> ()) -> () -> ()
+member audit.Ports.server :: string
+member audit.Ports.spawn :: (fn: () -> ()) -> ()
+member audit.Ports.time :: () -> number
+member audit.Ports.wait :: (seconds: number) -> number
+member audit.Ports.warn :: (message: string) -> ()
+member audit.Sink.send :: (batch: Batch) -> ()
+member audit.Stats.dropped :: number
+member audit.Stats.emitted :: number
+member audit.Stats.lostBatches :: number
+member audit.Stats.lostEvents :: number
+member audit.Stats.sent :: number
+member audit.Stats.waiting :: number
+member drops.Config.maxItems :: number?
+member drops.Config.returnSeconds :: number?
+member drops.Dropped.args :: unknown
+member drops.Dropped.cancel :: () -> ()
+member drops.Dropped.id :: Kura.Id
+member drops.Dropped.item :: string
+member drops.Dropped.kind :: Stored
+member drops.Dropped.session :: Kura.Session
+member drops.Drops.drop :: <A>(id: Kura.Id, kind: Kind<A>, item: string, args: A) -> Kura.Result<nil>
+member drops.Drops.kind :: <A, D, R>(definition: KindDefinition<A, D, R>) -> Kind<A>
+member drops.Drops.onGround :: () -> {[string]: Kura.Id}
+member drops.Drops.pickUp :: (pickerId: Kura.Id, item: string) -> Kura.Pending<nil>
+member drops.Drops.takeBack :: (item: string) -> Kura.Result<nil>
+member drops.Grounded.args :: unknown
+member drops.Grounded.kind :: string
+member drops.Kind.accepts :: (args: A) -> ()
+member drops.Kind.name :: string
+member drops.Kind.stored :: Stored
+member drops.KindDefinition.drop :: Kura.Operation<A, D>
+member drops.KindDefinition.name :: string
+member drops.KindDefinition.restore :: Kura.Operation<A, R>
+member drops.KindDefinition.transfer :: Inbox.Transfer
+member drops.State.ground :: {[string]: Dropped}
+member drops.State.host :: Kura.Host
+member drops.State.inbox :: Inbox.Inbox
+member drops.State.kinds :: {[string]: Stored}
+member drops.State.maxItems :: number
+member drops.State.returnSeconds :: number
+member drops.Stored.drop :: string
+member drops.Stored.name :: string
+member drops.Stored.restore :: string
+member drops.Stored.transfer :: Inbox.Transfer
+member gamePasses.Config.check :: Check
+member gamePasses.Config.passes :: {[string]: number}
+member gamePasses.GamePasses.active :: (userId: number, name: string) -> boolean
+member gamePasses.GamePasses.observe :: (userId: number, name: string, listener: (status: Status, active: boolean) -> ()) -> Kura.Cleanup
+member gamePasses.GamePasses.onOwned :: <A, R>(name: string, operation: Kura.Operation<A, R>, argsOf: (passId: number) -> A) -> ()
+member gamePasses.GamePasses.owns :: (userId: number, name: string) -> boolean
+member gamePasses.GamePasses.refreshAsync :: (userId: number) -> {[string]: Status}
+member gamePasses.GamePasses.status :: (userId: number, name: string) -> Status
+member gamePasses.Ownership.active :: boolean
+member gamePasses.Ownership.owned :: boolean
+member gamePasses.SessionState.refusals :: {[string]: number}
+member gamePasses.SessionState.retries :: {[string]: () -> ()}
+member gamePasses.SessionState.statuses :: {[string]: Status}
+member gifts.Context.host :: Kura.Host
+member gifts.Context.inbox :: Inbox.Inbox
+member gifts.Context.products :: {[number]: GiftProduct}
+member gifts.Context.store :: Kura.Store
+member gifts.GiftProduct.argsOf :: (receipt: Receipts.ReceiptInfo, receiverId: Kura.Id) -> unknown
+member gifts.GiftProduct.transfer :: Inbox.Transfer
+member gifts.Gifts.intended :: (giverId: Kura.Id, productId: number) -> Kura.Id?
+member gifts.Gifts.prepareAsync :: (giverId: Kura.Id, receiverId: Kura.Id, productId: number) -> Kura.Result<nil>
+member gifts.Gifts.product :: (productId: number, transfer: Inbox.Transfer, argsOf: (receipt: Receipts.ReceiptInfo, receiverId: Kura.Id) -> unknown) -> () -> ()
+member gifts.Intent.to :: Kura.Id
+member inbox.Config.appliedKeepSeconds :: number?
+member inbox.Config.appliedMaxPartners :: number?
+member inbox.Config.inboxMaxEntries :: number?
+member inbox.Config.inboxMaxPerSender :: number?
+member inbox.Config.outboxMaxEntries :: number?
+member inbox.Config.parkedMaxEntries :: number?
+member inbox.Config.sentKept :: number?
+member inbox.Delivery.after :: number?
+member inbox.Delivery.amounts :: {[string]: number}
+member inbox.Delivery.args :: unknown
+member inbox.Delivery.from :: string
+member inbox.Delivery.operation :: string
+member inbox.Delivery.seq :: number
+member inbox.Delivery.to :: string
+member inbox.Delivery.uniques :: {string}?
+member inbox.DepositSeen.decision :: DepositDecision?
+member inbox.DepositSeen.problem :: string?
+member inbox.Inbox.outgoing :: (id: Kura.Id) -> {[string]: Delivery}
+member inbox.Inbox.parked :: (id: Kura.Id) -> {[string]: Delivery}
+member inbox.Inbox.send :: (fromId: Kura.Id, toId: Kura.Id, transfer: Transfer, args: unknown) -> Kura.Pending<nil>
+member inbox.Inbox.transfer :: (definition: TransferDefinition) -> Transfer
+member inbox.Inbox.withdraw :: (id: Kura.Id, key: string) -> Kura.Result<nil>
+member inbox.Limits.appliedKeepSeconds :: number
+member inbox.Limits.appliedMaxPartners :: number
+member inbox.Limits.inboxMaxEntries :: number
+member inbox.Limits.inboxMaxPerSender :: number
+member inbox.Limits.outboxMaxEntries :: number
+member inbox.Limits.parkedMaxEntries :: number
+member inbox.Limits.sentKept :: number
+member inbox.OperationRef.name :: string
+member inbox.Source.attempts :: {[string]: number}
+member inbox.Source.blocked :: {[string]: boolean}
+member inbox.Source.durable :: {[string]: boolean}
+member inbox.Source.pendings :: {[string]: Kura.PendingControl<nil>}
+member inbox.Source.retryAt :: {[string]: number}
+member inbox.Source.running :: boolean
+member inbox.Source.saving :: boolean
+member inbox.Source.session :: Kura.Session
+member inbox.Source.stirred :: boolean
+member inbox.Source.unsent :: {[string]: boolean}
+member inbox.Source.wake :: Kura.Gate<boolean>?
+member inbox.State.creditedAt :: {[string]: {[string]: number}}
+member inbox.State.firstSeq :: (id: Kura.Id) -> number
+member inbox.State.host :: Kura.Host
+member inbox.State.limits :: Limits
+member inbox.State.raise :: (message: string) -> ()
+member inbox.State.savedApplied :: {[string]: {[string]: number}}
+member inbox.State.sources :: {[string]: Source}
+member inbox.State.transfers :: {[string]: Transfer}
+member inbox.Swept.delivered :: number
+member inbox.Swept.outcome :: "Swept" | "Unreadable" | "Absent" | Kura.RecordProblem | "Erased" | "Held"
+member inbox.Swept.waiting :: number
+member inbox.Transfer.channel :: string
+member inbox.Transfer.credit :: string
+member inbox.Transfer.debit :: string
+member inbox.Transfer.name :: string
+member inbox.TransferDefinition.channel :: string?
+member inbox.TransferDefinition.credit :: OperationRef
+member inbox.TransferDefinition.debit :: OperationRef
+member inbox.TransferDefinition.name :: string
+member orders.Config.maxBytes :: number?
+member orders.Config.maxPending :: number?
+member orders.Config.maxPerSender :: number?
+member orders.Hold.by :: string
+member orders.Hold.note :: string?
+member orders.Hold.order :: string
+member orders.Limits.maxBytes :: number
+member orders.Limits.maxPending :: number
+member orders.Limits.maxPerSender :: number
+member orders.OrderRequest.args :: unknown?
+member orders.OrderRequest.by :: string
+member orders.OrderRequest.kind :: OrderKind
+member orders.OrderRequest.note :: string?
+member orders.OrderRequest.operation :: string?
+member orders.Orders.applyAsync :: <A, R>(id: Kura.Id, orderId: string, operation: Kura.Operation<A, R>, args: A, from: Sender) -> Kura.Result<nil>
+member orders.Orders.holdAsync :: (id: Kura.Id, orderId: string, from: Sender) -> Kura.Result<nil>
+member orders.Orders.liftAsync :: (id: Kura.Id, orderId: string, from: Sender) -> Kura.Result<nil>
+member orders.Orders.listAsync :: (id: Kura.Id) -> Kura.Result<OrdersView>
+member orders.Orders.refundAsync :: <A, R>(id: Kura.Id, purchase: string, operation: Kura.Operation<A, R>, args: A, from: Sender) -> Kura.Result<nil>
+member orders.OrdersView.hold :: Hold?
+member orders.OrdersView.pending :: {[string]: SupportOrder}
+member orders.OrdersView.refused :: {[string]: RefusedOrder}
+member orders.PlaceSeen.decision :: PlaceDecision?
+member orders.PlaceSeen.problem :: string?
+member orders.Refund.args :: unknown?
+member orders.Refund.by :: string
+member orders.Refund.note :: string?
+member orders.Refund.operation :: string
+member orders.Refund.purchase :: string
+member orders.RefusedOrder.at :: number
+member orders.RefusedOrder.by :: string
+member orders.RefusedOrder.kind :: OrderKind
+member orders.RefusedOrder.number :: number
+member orders.RefusedOrder.operation :: string?
+member orders.RefusedOrder.reason :: Kura.Reason
+member orders.Sender.by :: string
+member orders.Sender.note :: string?
+member orders.State.applying :: {[Kura.Session]: boolean}
+member orders.State.host :: Kura.Host
+member orders.State.limits :: Limits
+member orders.SupportOrder.args :: unknown?
+member orders.SupportOrder.by :: string
+member orders.SupportOrder.kind :: OrderKind
+member orders.SupportOrder.note :: string?
+member orders.SupportOrder.operation :: string?
+member orders.SupportOrder.purchase :: string?
+member orders.SupportOrder.seq :: number
+member playerText.Config.cacheSeconds :: number?
+member playerText.Config.context :: FilterContext?
+member playerText.Config.filter :: TextFilter?
+member playerText.Config.maxEntries :: number?
+member playerText.Config.maxLength :: number?
+member playerText.Entry.author :: number
+member playerText.Entry.text :: string
+member playerText.Filtered.at :: number
+member playerText.Filtered.refused :: {[string]: number}
+member playerText.Filtered.result :: FilteredText?
+member playerText.Filtered.shown :: {[string]: string}
+member playerText.FilteredText.broadcast :: () -> string
+member playerText.FilteredText.forUser :: (viewer: number) -> string
+member playerText.PlayerText.entry :: (text: string, author: number) -> Kura.Result<Entry>
+member playerText.PlayerText.isEntry :: (value: unknown) -> boolean
+member playerText.PlayerText.show :: (entry: Entry, viewer: number?) -> string?
+member playerText.PlayerText.showAsync :: (entry: Entry, viewer: number?) -> string?
+member playerText.Shown.text :: string?
+member playerText.State.cache :: {[string]: Filtered}
+member playerText.State.cacheSeconds :: number
+member playerText.State.clock :: () -> number
+member playerText.State.context :: FilterContext
+member playerText.State.filter :: TextFilter
+member playerText.State.filtering :: {[string]: Kura.Gate<Filtered>}
+member playerText.State.maxEntries :: number
+member playerText.State.maxLength :: number
+member playerText.State.order :: {string}
+member playerText.State.report :: {warn: (message: string) -> (), fail: (message: string) -> (), count: (name: string, amount: number) -> ()}
+member playerText.State.resume :: Kura.Resume
+member playerText.State.showing :: {[string]: Kura.Gate<Shown>}
+member playerText.State.spawn :: (fn: () -> ()) -> ()
+member playerText.TextFilter.filter :: (text: string, author: number, context: FilterContext) -> FilteredText
+member rateLimit.Bucket.at :: number
+member rateLimit.Bucket.tokens :: number
+member rateLimit.Config.burst :: number?
+member rateLimit.Config.operations :: {string}
+member rateLimit.Config.perMinute :: number?
+member rateLimit.RateLimit.remaining :: (id: Kura.Id) -> number
+member rateLimit.RateLimit.stop :: () -> ()
+member receipts.Config.kept :: number?
+member receipts.Config.retrySaves :: number?
+member receipts.Context.grants :: {[number]: Grant}
+member receipts.Context.host :: Kura.Host
+member receipts.Context.kept :: number
+member receipts.Context.retrySaves :: number
+member receipts.Context.states :: {[string]: SessionState}
+member receipts.ReceiptInfo.CurrencySpent :: number?
+member receipts.ReceiptInfo.PlaceIdWherePurchased :: number?
+member receipts.ReceiptInfo.PlayerId :: number
+member receipts.ReceiptInfo.ProductId :: number
+member receipts.ReceiptInfo.PurchaseId :: string
+member receipts.Receipts.handle :: <A, R>(productId: number, operation: Kura.Operation<A, R>, argsOf: (receipt: ReceiptInfo) -> A) -> () -> ()
+member receipts.Receipts.handleWith :: (productId: number, grant: Grant) -> () -> ()
+member receipts.Receipts.processAsync :: (receipt: ReceiptInfo) -> Answer
+member receipts.Receipts.processBoundAsync :: (receipt: ReceiptInfo) -> Decision
+member receipts.Receipts.products :: () -> {number}
+member receipts.SessionState.next :: number
+member receipts.SessionState.saved :: {[string]: boolean}
+member shared.Declared.give :: string?
+member shared.Declared.giveBack :: string?
+member shared.Declared.name :: string
+member shared.Declared.run :: (data: unknown, args: unknown) -> (unknown, unknown)
+member shared.Declared.take :: string?
+member shared.Definition.default :: T
+member shared.Definition.flushSeconds :: number?
+member shared.Definition.kind :: string
+member shared.Definition.maxBytes :: number?
+member shared.Definition.maxIntents :: number?
+member shared.Definition.maxPending :: number?
+member shared.Definition.maxWriters :: number?
+member shared.Definition.readSeconds :: number?
+member shared.Definition.storeName :: string?
+member shared.Intent.args :: unknown
+member shared.Intent.key :: string
+member shared.Intent.operation :: string
+member shared.Intent.seen :: number
+member shared.Operation.dataSample :: () -> T
+member shared.Operation.kind :: string
+member shared.Operation.name :: string
+member shared.Operation.sample :: (args: A) -> R
+member shared.OperationDefinition.name :: string
+member shared.OperationDefinition.run :: (data: T, args: A) -> (T?, R)
+member shared.PlayerSide.give :: Kura.Operation<A, any>?
+member shared.PlayerSide.giveBack :: Kura.Operation<A, any>?
+member shared.PlayerSide.take :: Kura.Operation<A, any>?
+member shared.Queue.failures :: number
+member shared.Queue.key :: string
+member shared.Queue.lastSent :: number?
+member shared.Queue.planned :: boolean
+member shared.Queue.sending :: boolean
+member shared.Queue.waiting :: {Waiting}
+member shared.Refusal.detail :: unknown
+member shared.Refusal.reason :: Reason
+member shared.Rules.default :: unknown
+member shared.Rules.maxBytes :: number
+member shared.Rules.maxWriters :: number
+member shared.Rules.measure :: (value: unknown) -> number
+member shared.Rules.run :: {[string]: (data: unknown, args: unknown) -> (unknown, unknown)}
+member shared.Rules.validate :: (value: unknown) -> boolean
+member shared.Seen.at :: number
+member shared.Seen.data :: unknown
+member shared.Seen.erased :: boolean
+member shared.Seen.version :: number
+member shared.Sent.ack :: number
+member shared.Sent.args :: unknown
+member shared.Sent.operation :: string
+member shared.Sent.retry :: boolean
+member shared.Sent.seen :: number
+member shared.Sent.seq :: number
+member shared.Sent.writer :: string
+member shared.Shared.apply :: <A, R>(sharedId: string, operation: Operation<A, R, T>, args: A) -> Pending<nil>
+member shared.Shared.applyFor :: <A, R>(id: Id, sharedId: string, operation: Operation<A, R, T>, args: A) -> Pending<nil>
+member shared.Shared.default :: T
+member shared.Shared.eraseAsync :: (sharedId: string) -> Result<nil>
+member shared.Shared.forget :: (fn: (data: T, userId: number) -> T?) -> ()
+member shared.Shared.forgetAsync :: (sharedId: string, userId: number) -> Result<nil>
+member shared.Shared.kind :: string
+member shared.Shared.operation :: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R, T>
+member shared.Shared.read :: (sharedId: string) -> T?
+member shared.Shared.readAsync :: (sharedId: string) -> Result<T>
+member shared.Shared.withPlayer :: <A, R>(operation: Operation<A, R, T>, player: PlayerSide<A>) -> ()
+member shared.State.acks :: {[string]: number}
+member shared.State.closing :: boolean
+member shared.State.controls :: {[string]: PendingControl<nil>}
+member shared.State.declared :: {[string]: Declared}
+member shared.State.forget :: ((data: unknown, userId: number) -> unknown)?
+member shared.State.handles :: {[string]: unknown}
+member shared.State.host :: Kura.Host
+member shared.State.keyOf :: (sharedId: string) -> string
+member shared.State.kind :: string
+member shared.State.limits :: {flushSeconds: number, readSeconds: number, maxPending: number, maxIntents: number}
+member shared.State.newWriter :: () -> string
+member shared.State.nextSeq :: number
+member shared.State.queued :: {[string]: {[string]: boolean}}
+member shared.State.queues :: {[string]: Queue}
+member shared.State.raise :: (message: string) -> ()
+member shared.State.reading :: {[string]: Kura.Gate<Result<unknown>>}
+member shared.State.requeue :: (session: Session) -> ()
+member shared.State.rules :: Rules
+member shared.State.saving :: {[string]: boolean}
+member shared.State.seen :: {[string]: Seen}
+member shared.State.settled :: {[number]: boolean}
+member shared.State.store :: string
+member shared.State.writer :: string
+member shared.State.zone :: string
+member shared.Stored.data :: unknown
+member shared.Stored.erased :: boolean?
+member shared.Stored.floor :: number
+member shared.Stored.shared :: number
+member shared.Stored.version :: number
+member shared.Stored.writers :: {[string]: WriterLog}
+member shared.Waiting.control :: PendingControl<nil>?
+member shared.Waiting.sent :: Sent
+member shared.Waiting.session :: Session?
+member shared.WriterLog.at :: number
+member shared.WriterLog.refused :: {[string]: Refusal}
+member shared.WriterLog.seq :: number
+member shared.Zone.intents :: {[string]: Intent}
+member shared.Zone.next :: number
+member shared.Zone.writer :: string
+member switches.Config.blockMovesWhenUnreadable :: boolean?
+member switches.Config.defaults :: {[string]: boolean}?
+member switches.Config.storeName :: string?
+member switches.Ports.clock :: () -> number
+member switches.Ports.count :: (name: string, amount: number) -> ()
+member switches.Ports.read :: () -> unknown
+member switches.Ports.spawn :: (fn: () -> ()) -> ()
+member switches.Ports.time :: () -> number
+member switches.Ports.wait :: (seconds: number) -> number
+member switches.Ports.warn :: (message: string) -> ()
+member switches.Switches.age :: () -> number?
+member switches.Switches.get :: (name: string) -> boolean
+member switches.Switches.onChanged :: (listener: (name: string, on: boolean) -> ()) -> Cleanup
+member switches.Switches.readable :: () -> boolean
+member switches.Switches.refreshAsync :: () -> boolean
+member switches.Switches.stop :: () -> ()
+member transactions.Config.abortSeconds :: number?
+member transactions.Config.channel :: string?
+member transactions.Config.decisions :: DecisionStore?
+member transactions.Config.maxParticipants :: number?
+member transactions.Config.outcomesKept :: number?
+member transactions.Config.storeName :: string?
+member transactions.Decision.acknowledged :: {[string]: boolean}
+member transactions.Decision.at :: number
+member transactions.Decision.by :: string
+member transactions.Decision.participants :: {string}
+member transactions.Decision.state :: DecisionState
+member transactions.DecisionStore.read :: (id: string) -> unknown
+member transactions.DecisionStore.remove :: (id: string) -> ()
+member transactions.DecisionStore.update :: (id: string, transform: (stored: unknown) -> unknown) -> ()
+member transactions.Grouped.participants :: {string}
+member transactions.Grouped.steps :: {[string]: {Kura.NamedStep}}
+member transactions.Hold.decision :: DecisionState?
+member transactions.Hold.found :: Outcome?
+member transactions.Hold.phase :: Phase
+member transactions.Hold.prepared :: Prepared
+member transactions.Hold.run :: Run?
+member transactions.Hold.session :: Kura.Session
+member transactions.Limits.abortSeconds :: number
+member transactions.Limits.channel :: string
+member transactions.Limits.maxParticipants :: number
+member transactions.Limits.outcomesKept :: number
+member transactions.Memory.count :: number
+member transactions.Memory.foreign :: unknown?
+member transactions.Memory.pending :: Prepared?
+member transactions.Memory.prepare :: Prepared?
+member transactions.Memory.resolve :: {id: string, outcome: Outcome}?
+member transactions.Memory.resolved :: {[string]: Recorded}
+member transactions.OperationRef.name :: string
+member transactions.Prepared.at :: number
+member transactions.Prepared.by :: string
+member transactions.Prepared.id :: string
+member transactions.Prepared.participants :: {string}
+member transactions.Prepared.slices :: {string}
+member transactions.Prepared.steps :: {Kura.NamedStep}
+member transactions.Recorded.n :: number
+member transactions.Recorded.outcome :: Outcome
+member transactions.Run.control :: Kura.PendingControl<nil>
+member transactions.Run.finished :: boolean
+member transactions.Run.holds :: {Hold}
+member transactions.Run.id :: string
+member transactions.Run.participants :: {string}
+member transactions.Run.reported :: boolean
+member transactions.State.active :: number
+member transactions.State.decisionStore :: string?
+member transactions.State.decisions :: DecisionStore
+member transactions.State.holds :: {[string]: Hold}
+member transactions.State.host :: Kura.Host
+member transactions.State.limits :: Limits
+member transactions.State.plugin :: Kura.Plugin
+member transactions.State.raise :: (message: string) -> ()
+member transactions.State.started :: number
+member transactions.SweepPorts.close :: (session: Kura.Session) -> ()
+member transactions.SweepPorts.decisions :: DecisionStore
+member transactions.SweepPorts.open :: (record: string) -> (Kura.Session?, string?)
+member transactions.SweepPorts.wait :: (seconds: number) -> number
+member transactions.SweepPorts.zone :: (session: Kura.Session, name: string) -> unknown
+member transactions.SweepReport.absent :: {string}
+member transactions.SweepReport.left :: {string}
+member transactions.SweepReport.removed :: {string}
+member transactions.Transactions.busy :: (id: Kura.Id, slice: string?) -> boolean
+member transactions.Transactions.outcomeAsync :: (id: string, ids: {Kura.Id}) -> Outcome?
+member transactions.Transactions.step :: <A, R, T>(id: Kura.Id, operation: Kura.Operation<A, R, T>, args: A) -> Kura.OperationStep
+member transactions.Transactions.transact :: (steps: {Kura.OperationStep}) -> Kura.Pending<nil>
+member transactions.Zone.count :: number
+member transactions.Zone.pending :: unknown
+member transactions.Zone.resolved :: {[string]: Recorded}
+type Kura.AcquireReason :: "Closing" | "Cancelled" | "Timeout" | "ReadFailed" | "Corrupt" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode" | "Held" | "Unresolved"
+type Kura.AllowHook :: (request: Request) -> AllowReason?
+type Kura.AllowReason :: "Limited" | "Closed" | "Refused"
+type Kura.AnySerializer :: Serializer<any>
+type Kura.Applied :: table
+type Kura.ApplyReason :: UpdateReason | "UnknownOperation" | "NotConfirmed" | "Closing"
+type Kura.ApplyResult<R, T> :: {ok: true, value: R, data: T} | {ok: false, reason: ApplyReason, detail: unknown?}
+type Kura.BlockReason :: "Busy" | "Closed" | "OnHold" | "Limited"
+type Kura.BudgetPort :: table
+type Kura.CheckMigrationsOptions :: table
+type Kura.Cleanup :: () -> ()
+type Kura.Config :: table
+type Kura.CreateRecordReason :: LoadReason | "Busy" | "Duplicate" | "TooMany" | "Raised" | "SaveFailed" | "SaveUnknown"
+type Kura.DataStore :: table
+type Kura.DataStores :: table
+type Kura.DeleteRecordReason :: "WrongKind" | "Closing" | "NotLoaded" | "Busy" | "NotListed" | "Raised" | "SaveFailed" | "SaveUnknown"
+type Kura.EndReason :: "Left" | "Released" | "Shutdown" | "Teleported" | "Requested" | "Replaced" | "Erased" | "LoadStopped"
+type Kura.EraseReason :: AcquireReason | "WrongKind" | "Busy" | "SaveFailed" | "SaveUnknown"
+type Kura.ErasureTemplates :: table
+type Kura.ExportReason :: "Closing" | "MigrationFailed"
+type Kura.ExportStatus :: "found" | "absent" | "refused"
+type Kura.ExportedRecord :: table
+type Kura.FailOp :: "UpdateAsync" | "GetAsync" | "SetAsync" | "RemoveAsync" | "ListVersionsAsync" | "GetVersionAtTimeAsync"
+type Kura.FailWhen :: "before" | "after"
+type Kura.Failure :: table
+type Kura.GameReleaseReason :: "Left" | "Released"
+type Kura.Gate<T> :: table
+type Kura.Health :: "Healthy" | "Degraded" | "Outage"
+type Kura.Host :: table
+type Kura.Id :: number | string
+type Kura.Json :: table
+type Kura.KeyInfo :: table
+type Kura.ListedRecord :: table
+type Kura.LoadMode :: "ask" | "quiet"
+type Kura.LoadPhase :: "Reading" | "Waiting" | "Resolving"
+type Kura.LoadReason :: AcquireReason | "WrongKind" | "NotLoaded" | "NotListed"
+type Kura.LogEvent :: table
+type Kura.LogLevel :: "debug" | "info" | "warn" | "error"
+type Kura.LogStep :: "acquire" | "takeover" | "releaseRequest" | "renew" | "save" | "release" | "canMoveValue" | "transfer" | "transaction" | "storage" | "collect" | "fresh" | "lowered" | "repair"
+type Kura.Member :: table
+type Kura.MemoryWorld :: table
+type Kura.Migration :: table
+type Kura.Moved :: table
+type Kura.Name :: table
+type Kura.NamedStep :: table
+type Kura.Operation<A, R, T :: any> = KuraTypes.Operation<A, R, T>
+type Kura.OperationDefinition<T, A, R> :: table
+type Kura.OperationStep :: table
+type Kura.Pending<R> :: table
+type Kura.PendingControl<R> :: table
+type Kura.PendingStatus :: "pending" | "done" | "failed" | "unresolved"
+type Kura.PlayerExport :: table
+type Kura.PlayerHandle :: table
+type Kura.PlayersPort :: table
+type Kura.PlayersStage :: table
+type Kura.Plugin :: table
+type Kura.QuarantineCopy :: table
+type Kura.QuarantineReason :: "Closing" | "ReadFailed"
+type Kura.Reason :: "NotLoaded" | "Releasing" | "Closing" | "Refused" | "NotConfirmed" | "Busy" | "Closed" | "Limited" | "Invalid" | "TooLarge" | "Duplicate" | "SeveralRecords" | "Raised" | "Yielded" | "UnknownOperation" | "PluginFailed" | "NotReserved" | "Cancelled" | "Timeout" | "Corrupt" | "NewerData" | "MigrationFailed" | "UnknownKeys" | "Erased" | "Unresolved" | "OtherMode" | "Held" | "Left" | "ReadFailed" | "WrongKind" | "NotListed" | "TooMany" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed" | "SameRecord" | "NoTarget" | "OutboxFull" | "SessionEnded" | "AlreadyDropped" | "NotOnGround" | "Withdrawn" | "TooLate" | "TooOld" | "OnHold" | "NotGranted" | "Aborted"
+type Kura.RecordHolder :: table
+type Kura.RecordInfo :: table
+type Kura.RecordKind :: "player" | "world" | "slot" | "member"
+type Kura.RecordProblem :: "Corrupt" | "NewerData"
+type Kura.RecordState :: "None" | "Loading" | "Held" | "Teleporting" | "Releasing"
+type Kura.RecordVersion :: table
+type Kura.RecordWritten :: table
+type Kura.RepairReason :: "Closing" | "Invalid" | "SaveFailed" | "Held" | "Busy"
+type Kura.Request :: table
+type Kura.RequestType :: "GetAsync" | "SetIncrementAsync" | "UpdateAsync"
+type Kura.ResetReason :: AcquireReason | "WrongKind" | "Releasing" | "Busy" | "SaveFailed" | "SaveUnknown"
+type Kura.RestoreOptions :: table
+type Kura.RestoreReason :: AcquireReason | "WrongKind" | "Invalid" | "Busy" | "SaveFailed" | "SaveUnknown"
+type Kura.Result<R> :: {ok: true, value: R} | {ok: false, reason: Reason, detail: unknown?}
+type Kura.ResultOf<R, E> :: {ok: true, value: R} | {ok: false, reason: E, detail: unknown?}
+type Kura.Resume :: (waiter: thread, arrived: boolean) -> ()
+type Kura.RobloxEngine :: table
+type Kura.RobloxOptions :: table
+type Kura.SaveContext :: table
+type Kura.SaveInfo :: table
+type Kura.SaveOutcome :: "Saved" | "NotOwned" | "Failed" | "Unknown"
+type Kura.Serializer<T> :: table
+type Kura.Server :: table
+type Kura.Services :: table
+type Kura.Session :: table
+type Kura.Signal<T...> :: table
+type Kura.Slice<T> :: table
+type Kura.SliceDefinition<T> :: table
+type Kura.SnapshotFiles :: table
+type Kura.SnapshotJson :: table
+type Kura.SnapshotOptions :: table
+type Kura.Stamp :: table
+type Kura.Step :: OperationStep | UpdateStep
+type Kura.StepCause :: {kind: "refused", result: unknown} | {kind: "failed", failure: Failure} | {kind: "invalid", message: string} | {kind: "rule"}
+type Kura.StepRefusal :: table
+type Kura.StepsMode :: "trial" | "decided"
+type Kura.StepsReason :: ApplyReason | "SeveralRecords"
+type Kura.StepsResult :: {ok: true, value: {unknown}, data: {unknown}} | {ok: false, reason: StepsReason, detail: unknown?, step: StepRefusal?}
+type Kura.StorageOption :: "auto" | "roblox" | "memory" | "readOnly"
+type Kura.StorageState :: "probing" | StorageChoice
+type Kura.Store :: table
+type Kura.StoreNames :: table
+type Kura.StoredRecord :: table
+type Kura.Subject :: {kind: "player", userId: number} | {kind: "world", id: string} | {kind: "slot", userId: number, slot: string} | {kind: "member", userId: number, world: string}
+type Kura.Tasks :: table
+type Kura.TeleportRefusal :: "NotLoaded" | "Closing" | "Releasing" | "Busy" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed"
+type Kura.TeleportResult :: "Success" | "Failure" | "GameNotFound" | "GameEnded" | "GameFull" | "Unauthorized" | "Flooded" | "IsTeleporting"
+type Kura.Transform :: (value: unknown, info: KeyInfo?) -> (unknown, {number}?, {[string]: unknown}?)
+type Kura.Tried :: table
+type Kura.UpdateReason :: "NotLoaded" | "Releasing" | "WrongKind" | "Busy" | "Closed" | "OnHold" | "PluginFailed" | "Limited" | "Refused" | "Raised" | "Yielded" | "Invalid" | "TooLarge"
+type Kura.UpdateStep :: table
+type Kura.VersionInfo :: table
+type Kura.VersionsReason :: "Closing" | "ReadFailed"
+type Kura.View :: table
+type Kura.ViewReason :: "Closing" | "Limited" | "ReadFailed" | "Corrupt" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode"
+type Kura.WaitReason :: LoadReason | "Left"
+type audit.Analytics :: table
+type audit.AnalyticsConfig :: table
+type audit.Applied :: table
+type audit.Audit :: table
+type audit.Batch :: table
+type audit.Cleanup :: () -> ()
+type audit.Config :: table
+type audit.EconomyCall :: table
+type audit.EventContext :: table
+type audit.Id :: number | string
+type audit.OperationEvent :: table
+type audit.Ports :: table
+type audit.Sink :: table
+type audit.Stats :: table
+type drops.Config :: table
+type drops.Dropped :: table
+type drops.Drops :: table
+type drops.Grounded :: table
+type drops.Kind<A> :: table
+type drops.KindDefinition<A, D, R> :: table
+type drops.State :: table
+type drops.Stored :: table
+type gamePasses.Check :: (userId: number, passId: number) -> Ownership
+type gamePasses.Config :: table
+type gamePasses.GamePasses :: table
+type gamePasses.Grant :: (session: Kura.Session) -> Kura.Moved
+type gamePasses.Ownership :: table
+type gamePasses.SessionState :: table
+type gamePasses.Status :: "Owned" | "Trial" | "None" | "Unknown"
+type gifts.Context :: table
+type gifts.GiftProduct :: table
+type gifts.Gifts :: table
+type gifts.Intent :: table
+type inbox.Config :: table
+type inbox.CreditOutcome :: "Applied" | "Parked" | "Later"
+type inbox.Delivery :: table
+type inbox.DeliveryAnswer :: DepositOutcome | "Later"
+type inbox.DepositDecision :: "Added" | "AlreadyApplied" | "AlreadyThere" | "InboxFull" | "Erased" | "TooOld" | "Corrupt"
+type inbox.DepositOutcome :: "Delivered" | "InboxFull" | "Erased" | "TooOld" | "Failed"
+type inbox.DepositSeen :: table
+type inbox.Inbox :: table
+type inbox.Limits :: table
+type inbox.OperationRef :: table
+type inbox.Source :: table
+type inbox.State :: table
+type inbox.Swept :: table
+type inbox.Transfer :: table
+type inbox.TransferDefinition :: table
+type orders.ApplyOutcome :: "Applied" | "Refused" | "Later"
+type orders.Config :: table
+type orders.Hold :: table
+type orders.Limits :: table
+type orders.OrderKind :: "apply" | "hold" | "lift"
+type orders.OrderRequest :: table
+type orders.Orders :: table
+type orders.OrdersView :: table
+type orders.PlaceDecision :: "Added" | "AlreadyThere" | "AlreadyDone" | "Full" | "Erased" | Kura.RecordProblem
+type orders.PlaceSeen :: table
+type orders.Refund :: table
+type orders.RefusedOrder :: table
+type orders.Sender :: table
+type orders.State :: table
+type orders.SupportOrder :: table
+type playerText.Config :: table
+type playerText.Entry :: table
+type playerText.EntryRefusal :: "Invalid" | "TooLarge"
+type playerText.FilterContext :: "PublicChat" | "PrivateChat"
+type playerText.Filtered :: table
+type playerText.FilteredText :: table
+type playerText.Known :: "shown" | "failed" | "missing"
+type playerText.PlayerText :: table
+type playerText.Shown :: table
+type playerText.State :: table
+type playerText.TextFilter :: table
+type rateLimit.Bucket :: table
+type rateLimit.Config :: table
+type rateLimit.RateLimit :: table
+type receipts.Answer :: "PurchaseGranted" | "NotProcessedYet"
+type receipts.Config :: table
+type receipts.Context :: table
+type receipts.Decision :: "Processed" | "NotProcessedYet"
+type receipts.Grant :: (receipt: ReceiptInfo) -> boolean
+type receipts.Id :: number | string
+type receipts.ReceiptInfo :: table
+type receipts.Receipts :: table
+type receipts.SessionState :: table
+type shared.Answer :: {kind: "applied"} | {kind: "refused", refusal: Refusal} | {kind: "unknown", floor: number}
+type shared.Declared :: table
+type shared.Definition<T> :: table
+type shared.Intent :: table
+type shared.Operation<A, R, T> :: table
+type shared.OperationDefinition<T, A, R> :: table
+type shared.PlayerSide<A> :: table
+type shared.Queue :: table
+type shared.Refusal :: table
+type shared.Rules :: table
+type shared.Seen :: table
+type shared.Sent :: table
+type shared.Shared<T> :: table
+type shared.State :: table
+type shared.Stored :: table
+type shared.Waiting :: table
+type shared.WriterLog :: table
+type shared.Zone :: table
+type switches.Cleanup :: () -> ()
+type switches.Config :: table
+type switches.Ports :: table
+type switches.Switches :: table
+type transactions.Config :: table
+type transactions.Decision :: table
+type transactions.DecisionState :: "committed" | "aborted"
+type transactions.DecisionStore :: table
+type transactions.Grouped :: table
+type transactions.Hold :: table
+type transactions.Limits :: table
+type transactions.Memory :: table
+type transactions.OperationRef :: table
+type transactions.Outcome :: "applied" | "aborted"
+type transactions.Phase :: "reserved" | "prepared" | "decided" | "applying" | "asked" | "resolved"
+type transactions.Prepared :: table
+type transactions.Recorded :: table
+type transactions.Run :: table
+type transactions.State :: table
+type transactions.SweepPorts :: table
+type transactions.SweepReport :: table
+type transactions.SweepResult :: "removed" | "left" | "absent"
+type transactions.Transactions :: table
+type transactions.Zone :: table
+value Kura.bindPlayersAsync :: bindPlayersAsync
+value Kura.buildName :: buildName
+value Kura.callGame :: callGame
+value Kura.containsBuffer :: containsBuffer
+value Kura.createRobloxServices :: createRobloxServices
+value Kura.createStore :: createStore
+value Kura.erasurePatterns :: erasurePatterns
+value Kura.generateErasureTemplates :: generateErasureTemplates
+value Kura.idOf :: idOf
+value Kura.loadTesting :: loadTesting
+value Kura.parseName :: parseName
+value Kura.perItem :: perItem
+value Kura.plugin :: pluginSurface
+value Kura.plugin.BUDGET_FLOOR :: ViewFormat.BUDGET_FLOOR
+value Kura.plugin.RECORD_FORMAT :: RecordFormat.FORMAT
+value Kura.plugin.asTable :: asTable
+value Kura.plugin.carryData :: carryData
+value Kura.plugin.carryKeyInfo :: carryKeyInfo
+value Kura.plugin.carryTypes :: carryTypes
+value Kura.plugin.copyLists :: copyLists
+value Kura.plugin.createGate :: createGate
+value Kura.plugin.createPending :: createPending
+value Kura.plugin.createSignal :: createSignal
+value Kura.plugin.deepCopy :: deepCopy
+value Kura.plugin.deepFreeze :: deepFreeze
+value Kura.plugin.estimateBytes :: estimateBytes
+value Kura.plugin.exhaustiveMatch :: exhaustiveMatch
+value Kura.plugin.failureVerb :: failureVerb
+value Kura.plugin.fillFromDefault :: fillFromDefault
+value Kura.plugin.findRobloxEngine :: findRobloxEngine
+value Kura.plugin.foldClock :: foldClock
+value Kura.plugin.inferValidator :: inferValidator
+value Kura.plugin.isStorable :: isStorable
+value Kura.plugin.keepNewest :: keepNewest
+value Kura.plugin.measureBytes :: measureBytes
+value Kura.plugin.mergeLists :: mergeLists
+value Kura.plugin.nextBackoff :: nextBackoff
+value Kura.plugin.readNumbers :: readNumbers
+value Kura.plugin.readRecord :: readRecord
+value Kura.plugin.refusedPending :: refusedPending
+value Kura.plugin.safeCall :: safeCall
+value Kura.plugin.safeRun :: safeRun
+value Kura.plugin.sortedKeys :: sortedKeys
+value Kura.plugin.stampWritten :: stampWritten
+value Kura.plugin.writeRecord :: writeRecord
+value Kura.readPagesAsync :: readPagesAsync
+value Kura.serializers :: serializers
+value Kura.serializers.array :: arraySerializer
+value Kura.serializers.bytes :: bytesSerializer
+value Kura.serializers.compact :: compactSerializer
+value Kura.serializers.map :: mapSerializer
+value Kura.serializers.plain :: plainSerializer
+value Kura.serializers.record :: recordSerializer
+value Kura.subjectOf :: subjectOf
+value audit.create :: createAudit
+value audit.createAnalyticsSink :: createAnalyticsSink
+value audit.mapEconomyEvents :: mapEconomyEvents
+value drops.create :: createDrops
+value gamePasses.create :: createGamePasses
+value gifts.create :: createGifts
+value inbox.create :: createInbox
+value inbox.sweepOutboxAsync :: sweepOutboxAsync
+value orders.create :: createOrders
+value playerText.create :: createPlayerText
+value rateLimit.create :: createRateLimit
+value receipts.create :: createReceipts
+value shared.create :: createShared
+value switches.create :: createSwitches
+value transactions.create :: createTransactions
+value transactions.sweepTransactionsAsync :: sweepTransactionsAsync
