@@ -389,6 +389,40 @@ local function exportPlayer(playerData: PlayerData.PlayerData, userId: number, e
 end
 ```
 
+## Restore a player
+
+When a bug or an exploit spoiled a player's data, an admin brings back the version their record held before it. `listVersionsAsync` gives the times Roblox kept, one per hour; `restoreAsync` reads the version current at the chosen time, migrates it as a load would, and puts it in the record through a session, so no server ever writes over it. The purchase ids and the markers of now stay, so nothing paid or granted once is granted again. A restore never takes a record a server holds: the player leaves first.
+
+<!-- example: recipes/restoreFromVersion -->
+```luau
+-- Yields. The admin picks a time from the list, then restores the version current then.
+local function listTimes(playerData: PlayerData.PlayerData, userId: number): { number }
+    local listed = playerData.listVersionsAsync(userId)
+    local times: { number } = {}
+    if listed.ok then
+        for _, version in listed.value do
+            if not version.deleted then
+                table.insert(times, version.createdMs) -- milliseconds since the Unix epoch
+            end
+        end
+    end
+    return times
+end
+
+local function restorePlayer(playerData: PlayerData.PlayerData, userId: number, atMs: number): string
+    -- A restore replaces what the player plays with: the record must be free on every server.
+    local restored = playerData.restoreAsync(userId, atMs)
+    if restored.ok then
+        return `Restored (save: {restored.value}).`
+    elseif restored.reason == "Held" then
+        return "Not restored: the player is playing, kick them first."
+    end
+    return `Not restored: {restored.reason}.` -- "Erased": the key holds nothing now
+end
+```
+
+A key that holds nothing now is refused with `Erased`, since Roblox's automatic erasure leaves no mark: when you know the player was not erased, pass `{ notErased = true }`.
+
 ## Read a record in Studio
 
 <!-- example: recipes/readStudioRecord -->

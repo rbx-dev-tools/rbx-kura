@@ -97,6 +97,7 @@ export type DataStores = ServiceTypes.DataStores
 export type DataStore = ServiceTypes.DataStore
 export type Transform = ServiceTypes.Transform
 export type KeyInfo = ServiceTypes.KeyInfo
+export type VersionInfo = ServiceTypes.VersionInfo
 export type Tasks = ServiceTypes.Tasks
 export type Server = ServiceTypes.Server
 export type PlayersPort = ServiceTypes.PlayersPort
@@ -117,6 +118,8 @@ export type ListedRecord = PlayerDataTypes.ListedRecord
 export type PlayerExport = PlayerDataTypes.PlayerExport
 export type ExportedRecord = PlayerDataTypes.ExportedRecord
 export type ExportStatus = PlayerDataTypes.ExportStatus
+export type RecordVersion = PlayerDataTypes.RecordVersion
+export type RestoreOptions = PlayerDataTypes.RestoreOptions
 export type Member = PlayerDataTypes.Member
 export type ErasureTemplates = NamingTypes.ErasureTemplates
 -- The modules: what each `create<Module>` returns, and what the game hands to it or gets from it.

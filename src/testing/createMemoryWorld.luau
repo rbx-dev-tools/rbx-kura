@@ -6,6 +6,13 @@
 -- A call answers inside the call, so a load, a save or a release that needs no wait returns
 -- without yielding. What waits (a retry, the poll of a held record, the periodic save) resumes
 -- when `advance` reaches its time.
+--
+-- A key keeps its versions as the bench's fake keeps them (`bench/fakes/createBackend`), after
+-- what was measured on the service (requirements section 0): one per UTC hour of the world's
+-- clock, holding the last value written in that hour and dated by its first write, and one more
+-- for each removal, marked deleted. `listVersions` lists them oldest first on one page, and
+-- `versionAt` answers the value of the one current at a time.
+local LibraryTypes = require("../libraries/LibraryTypes")
 local ServiceTypes = require("../core/services/ServiceTypes")
 local TestingTypes = require("./TestingTypes")
 local createPlayersPort = require("./createPlayersPort")
@@ -14,6 +21,8 @@ local resumeThread = require("../libraries/resumeThread")
 
 type Entry = { value: unknown, version: number, created: number, updated: number, userIds: { number } }
 type Timer = { at: number, order: number, owner: string, run: () -> () }
+-- One version of a key, with the UTC hour of the world's clock it belongs to.
+type Kept = { info: ServiceTypes.VersionInfo, value: unknown, hour: number }
 
 -- Unix time of second 0 of a world, so stamps look like dates.
 local EPOCH_SECONDS = 1_800_000_000
@@ -25,6 +34,8 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     local order = 0
     local timers: { Timer } = {}
     local entries: { [string]: Entry } = {}
+    local versions: { [string]: { Kept } } = {}
+    local versionCount = 0
     local failing: { [string]: { TestingTypes.FailWhen } } = {}
     -- Servers that stopped for good, and servers whose threads are held until `thaw`.
     local stopped: { [string]: boolean } = {}
@@ -81,8 +92,31 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
         return when == "after"
     end
 
+    -- A write or a removal (`value` nil) of a key, in its versions.
+    local function keepVersion(path: string, millis: number, value: unknown)
+        local list = versions[path] or {}
+        versions[path] = list
+        local hour = millis // 3_600_000
+        local last = list[#list]
+        local deleted = value == nil
+        versionCount += 1
+        local name = string.format("%08d", versionCount)
+        if last ~= nil and last.hour == hour and not last.info.IsDeleted and not deleted then
+            last.value = deepCopy(value)
+            last.info = { Version = name, CreatedTime = last.info.CreatedTime, IsDeleted = false }
+        else
+            local kept: Kept = {
+                info = { Version = name, CreatedTime = millis, IsDeleted = deleted },
+                value = deepCopy(value),
+                hour = hour,
+            }
+            table.insert(list, kept)
+        end
+    end
+
     local function write(path: string, value: unknown, userIds: { number }?)
         local millis = (EPOCH_SECONDS + now) * 1000
+        keepVersion(path, millis, value)
         local entry = entries[path]
         if entry == nil then
             entries[path] = { value = deepCopy(value), version = 1, created = millis, updated = millis, userIds = {} }
@@ -122,6 +156,9 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                 local path = storeName .. "/" .. key
                 local entry = entries[path]
                 entries[path] = nil
+                if entry ~= nil then
+                    keepVersion(path, (EPOCH_SECONDS + now) * 1000, nil)
+                end
                 return if entry then deepCopy(entry.value) else nil, nil
             end,
         }
@@ -142,6 +179,45 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                         return nil, nil
                     end
                     return deepCopy(entry.value), infoOf(entry)
+                end,
+                listVersions = function(
+                    storeName: string,
+                    key: string,
+                    minMs: number,
+                    maxMs: number
+                ): LibraryTypes.Pages<ServiceTypes.VersionInfo>
+                    faultOf("ListVersionsAsync", key)
+                    local page: { ServiceTypes.VersionInfo } = {}
+                    local list: { Kept } = versions[storeName .. "/" .. key] or {}
+                    for _, kept in list do
+                        local at = kept.info.CreatedTime
+                        if (minMs == 0 or at >= minMs) and (maxMs == 0 or at <= maxMs) then
+                            table.insert(page, table.clone(kept.info))
+                        end
+                    end
+                    local pages: LibraryTypes.Pages<ServiceTypes.VersionInfo> = {
+                        IsFinished = true,
+                        GetCurrentPage = function(_): { ServiceTypes.VersionInfo }
+                            return page
+                        end,
+                        AdvanceToNextPageAsync = function(_) end,
+                    }
+                    return pages
+                end,
+                -- The value only: no key info, which no caller of the library reads here.
+                versionAt = function(storeName: string, key: string, atMs: number): (unknown, ServiceTypes.KeyInfo?)
+                    faultOf("GetVersionAtTimeAsync", key)
+                    local current: Kept? = nil
+                    local list: { Kept } = versions[storeName .. "/" .. key] or {}
+                    for _, kept in list do
+                        if kept.info.CreatedTime <= atMs then
+                            current = kept
+                        end
+                    end
+                    if current == nil or current.info.IsDeleted then
+                        return nil, nil
+                    end
+                    return deepCopy(current.value), nil
                 end,
             },
             clocks = {

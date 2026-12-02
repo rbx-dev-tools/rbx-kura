@@ -154,6 +154,11 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Export a player** (X5): `exportAsync(userId)` answers every record of a player, read only,
   each slice in its stored form, for a data-access request. Types `PlayerExport`,
   `ExportedRecord`, `ExportStatus`.
+- **Versions and restore** (X2): `listVersionsAsync(id, fromMs?, toMs?)` lists a record's versions,
+  and `restoreAsync(id, atMs, options?)` brings one back through a quiet load and a release,
+  refused while any server holds the record. The data store port gains `listVersions` and
+  `versionAt`, and the memory world keeps versions by the hour. Types `RecordVersion`,
+  `RestoreOptions`, `VersionInfo`; `failNext` takes `ListVersionsAsync` and `GetVersionAtTimeAsync`.
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.

@@ -376,6 +376,8 @@ local function createPlayerData(
         resetAsync = admin.resetAsync,
         eraseAsync = admin.eraseAsync,
         exportAsync = tools.exportAsync,
+        listVersionsAsync = tools.listVersionsAsync,
+        restoreAsync = tools.restoreAsync,
         listRecords = records.listRecords,
         listMembers = records.listMembers,
         idOf = records.idOf,

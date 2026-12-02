@@ -4912,7 +4912,8 @@ shape is that of section 31: a requirement row, the design here, the code, specs
 **What existed.** A view (A17) reads one record with no session, `listRecords` lists a player's
 slots and member records from a profile held here, and `resetAsync` and `eraseAsync` act on one
 record (31.9). What was missing: one call that answers a player's data-access request with every
-record of theirs, without taking any of them.
+record of theirs, without taking any of them; and the restore X2 describes, which no call made:
+the versions of a key, and one of them brought back through a session.
 
 **`exportAsync(userId)`.** `exportPlayer` reads the profile, then every slot and member record
 its index lists, in the order they were created, and answers a `PlayerExport`: `userId` and one
@@ -4944,3 +4945,57 @@ owner, the epoch, the writer) is left out for the same reason.
 player's other records. Finding them without it would mean listing the keys of the player's
 store, a tool's job (X4), not a call of a game server. The other records of an export are read
 one after the other: a player has a handful, and the read budget check runs before each one.
+
+**The versions, in the port.** The data store port gains two optional calls (`ServiceTypes`):
+`listVersions(name, key, minMs, maxMs)`, the pages of `ListVersionsAsync` oldest first, whose
+items keep the engine's names (`Version`, `CreatedTime`, `IsDeleted`), and `versionAt(name, key,
+atMs)`, `GetVersionAtTimeAsync`. `createRobloxServices` passes both through. The memory world keeps
+versions as the bench's fake does (`createBackend`): one per UTC hour of its clock, holding the
+last value written in the hour and dated by its first write, and one marked deleted for each
+removal; `failNext` takes both calls. The memory stores of Studio keep no versions, so the port
+has neither call there and both tools answer `ReadFailed`: a store that lasts as long as the
+server has nothing to go back to. The bench's services do not offer them, as no bench scenario
+restores.
+
+**`listVersionsAsync(id, fromMs?, toMs?)`.** `listVersions` reads every page through
+`readPages`, each page tried again after a pause, and answers `RecordVersion`s, `{ version,
+createdMs, deleted }`. A page that could not be had after its tries refuses the whole list with
+`ReadFailed`: a list with a hole would let an admin pick a time it does not show. Read only.
+
+**`restoreAsync(id, atMs, options?)`.** `restoreRecord` follows X2 step by step:
+
+1. The version current at `atMs`, read with `versionAt`, not found by listing: the time is what
+   the admin decides on, and `GetVersionAtTimeAsync` answers exactly that (section 0). It is
+   decoded by `decodeView`, so the codecs and migrations of a load bring it to this build and a
+   version this build cannot hold is refused with a load's reason (`NewerData`, `Corrupt`,
+   `OtherMode`), one that holds the erasure mark with `Erased`, and a time when the key held
+   nothing with `Invalid`.
+2. The key as it is now, one fresh read. A key that holds nothing is refused with `Erased` unless
+   the operator passes `{ notErased = true }`: an automatic erasure leaves no mark, so only a
+   person can say it was not one (X5). A key that holds the mark is refused by the load.
+3. A quiet load, as `resetAsync` takes a record nobody holds (31.9): a record another server holds
+   is never taken (`Held`).
+4. `Busy` when a zone of the record holds value on its way (`inFlight`, the zones a deletion
+   checks): the old data does not show the debit of a transfer whose credit is still to come, so
+   restoring it would make that value twice. A slice a plug-in reserves refuses it with that
+   plug-in's reason, as a reset is refused.
+5. The old data in every slice the record holds (`replaceSlices`, now shared with the reset),
+   the zones of now kept: the purchase ids, the markers, the index. That is the merge of X2: a
+   restore grants no purchase and no marked grant a second time, and a profile keeps the list of
+   its slots. The epoch went up with the load. Each slice fires `changed` with no operation.
+   Then the release, whose save the call answers.
+
+**Decided: never a record this server holds.** A record held here is refused with `Held` too,
+where `resetAsync` goes through the session. A restore replaces the data a player is playing
+with, and the old data may lack what the session granted since; the admin releases the record
+first (a kick), which makes the step deliberate. A restore through a held session would also
+need the zones of a running session to be checked between two of its saves.
+
+**Decided: one record.** A profile and its slots are restored one by one, each at its own time:
+the versions of two keys are made at different instants, and no time is "the same" for both.
+`restoreAsync` is not a bulk tool either: a run over many players belongs to an Open Cloud tool
+that limits itself (X4).
+
+**Decided: the reason for a time with no version.** `Invalid` with a detail, the reason of a value
+the store does not accept, rather than a new reason: a match on `Reason` ended by
+`exhaustiveMatch` in a game keeps compiling.

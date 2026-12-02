@@ -24,9 +24,25 @@ export type ExportedRecord = {
 -- member records its index lists, in the order they were created.
 export type PlayerExport = { userId: number, records: { ExportedRecord } }
 
+-- One version a record's key keeps (X2): its name, when it was made, in milliseconds since the
+-- Unix epoch on the service's clock (one per UTC hour, requirements section 0), and whether it is
+-- the version a removal left.
+export type RecordVersion = { version: string, createdMs: number, deleted: boolean }
+
+-- What `restoreAsync` is told. `notErased`: the operator states that the player was not erased,
+-- which alone lets a key that holds nothing now be restored (X2, X5): Roblox's automatic erasure
+-- leaves no mark.
+export type RestoreOptions = { notErased: boolean? }
+
 -- The calls of an instance for an admin command (`createToolsApi`).
 export type ToolsApi = {
     exportAsync: (userId: number) -> ResultTypes.Result<PlayerExport>,
+    listVersionsAsync: (id: number | string, fromMs: number?, toMs: number?) -> ResultTypes.Result<{ RecordVersion }>,
+    restoreAsync: (
+        id: number | string,
+        atMs: number,
+        options: RestoreOptions?
+    ) -> ResultTypes.Result<ResultTypes.SaveOutcome>,
 }
 
 return nil

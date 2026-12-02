@@ -24,6 +24,9 @@ export type IndexState = RecordsTypes.IndexState
 export type PlayerExport = ToolTypes.PlayerExport
 export type ExportedRecord = ToolTypes.ExportedRecord
 export type ExportStatus = ToolTypes.ExportStatus
+-- The versions of a record and what a restore is told (X2, design 32.8).
+export type RecordVersion = ToolTypes.RecordVersion
+export type RestoreOptions = ToolTypes.RestoreOptions
 export type Cleanup = LibraryTypes.Cleanup
 export type Signal<T...> = LibraryTypes.Signal<T...>
 
@@ -314,6 +317,14 @@ export type PlayerData = {
     -- slots and member records it lists, each with its slices in their stored form (plain tables,
     -- what JSON holds). Yields, unless every record is held here.
     exportAsync: (userId: number) -> Result<PlayerExport>,
+    -- The versions a record's key keeps, oldest first, one per UTC hour, between two times in
+    -- milliseconds since the Unix epoch (X2). Read only. Yields.
+    listVersionsAsync: (id: Id, fromMs: number?, toMs: number?) -> Result<{ RecordVersion }>,
+    -- Restores one record to the version current at `atMs`, through a quiet load, the codecs and
+    -- migrations of a load, and a release: "Held" while any server holds it, "Busy" while value is
+    -- on its way, "Erased" for an erased version or, unless `notErased`, a key that holds nothing.
+    -- The zones of now stay. Answers the outcome of the save. Yields.
+    restoreAsync: (id: Id, atMs: number, options: RestoreOptions?) -> Result<SaveOutcome>,
     -- No request: from the profile and the world record this server holds; empty otherwise.
     listRecords: (userId: number) -> { ListedRecord },
     listMembers: (worldId: string) -> { Member },
