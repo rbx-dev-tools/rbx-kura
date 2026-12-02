@@ -64,6 +64,12 @@ negative ids, accepted in the `studio` environment only
 | Values and codecs | values frozen by default, buffers, the codec combinators, an opt-in compact codec; codecs of Roblox types as a [recipe page](docs/guides/roblox-codecs.md) | [`docs/values.md`](docs/values.md) |
 | Testing entry | the memory world with failure injection, `checkDeclarations`, `checkGameCode`, the snapshot test and `checkMigrations`, for a game's own Lune specs | the specs of the example game and of every page's examples run on it |
 | User documentation | a step-by-step tutorial, every option and reason, each module, recipes, troubleshooting | each code block is a fixture the specs run or `lune run analyze` checks ([`bench/examples/docs`](bench/examples/docs)) |
+| Switches | features turned off live; a two-step rollout keeps the last pair of versions it wrote while the switches cannot be read ([module page](docs/modules/audit-and-switches.md)) | specs; `switchOffDuringTrade` and `switchesUnreadable` on the core with its modules, ten seeds each |
+| Audit events | one event per operation applied, handed in batches to your collector or to `AnalyticsService` | specs; `conservationAudit` and `valueCreatingBug` on the core with its modules |
+| Player text | text stored raw with its author, shown only through the filter of the moment ([module page](docs/modules/player-text.md)) | specs and page fixtures on a fake filter; the real-service case `filterAbsentAuthor` is wired, its result not measured yet |
+| The `rateLimit` plug-in | a cap per player on named operations ([module page](docs/modules/rate-limit.md)) | specs; `tradeSpam` and `soup` on the core with its modules |
+| The `unlocked` mode | records with no owner and no lease, for data with no value such as settings | specs, the bench sweeps (`playerdata-unlocked`), a case of the core suite on live servers |
+| The renewal period | the option `renewSeconds`, 10 to 30 s: fewer writes against more lost on a crash ([options](docs/reference/options.md#renewseconds)) | the lease and renewal scenarios at 20 and 30 s, and servers of both periods side by side (`renewalPeriodMixed`), ten seeds each |
 
 **Still hardening** (written and specified, signatures may still move)
 
@@ -72,9 +78,6 @@ negative ids, accepted in the `studio` environment only
 | Orders, holds and refunds | built on 2026-12-02 ([module page](docs/modules/orders.md)): an order placed from any server is applied once by the owner; a refund is an order, refused with `NotGranted` for a purchase never granted; specs only, no bench scenario yet |
 | Support tools of requirements section 7 | restore from a past version, export and erasure on request, the repair of a corrupt record ([recipes](docs/guides/recipes.md)); specs only |
 | Game passes | a permanent good only on a pass bought, never on a free trial; `observe` of a pass; specs only |
-| Audit events, switches, player text, the `rateLimit` plug-in | specs only; no game runs on them yet |
-| The `unlocked` mode | specs and bench scenarios; for data with no value |
-| The renewal period | a constant (10 s), not an option yet |
 | A game with live players, a published package | not started |
 
 ## License
