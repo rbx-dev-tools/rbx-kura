@@ -191,6 +191,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "codecs",
                         "created",
                         "format",
+                        "holder",
                         "isNew",
                         "metadata",
                         "sessions",
@@ -200,6 +201,11 @@ local cases: { CompletionTypes.Fixture } = {
                     },
                     exact = true,
                 },
+            },
+            {
+                marker = "view.holder",
+                what = "the holder of a record a view reads, read only (A31)",
+                expect = { items = { "place", "server", "since" }, exact = true },
             },
             {
                 marker = "result",

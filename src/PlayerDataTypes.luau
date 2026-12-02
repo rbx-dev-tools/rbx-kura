@@ -223,13 +223,27 @@ export type View = {
     held: boolean,
     -- The value of a slice this instance declares, decoded and migrated as a load would, frozen.
     read: <T>(slice: Slice<T>) -> T?,
+    -- What the key says of the record (A31): its count of sessions, its times, the numbers of each
+    -- slice as stored, the key info, and its holder when another server holds it. Nil when the
+    -- key holds nothing; answered from the session for a record held here.
+    info: RecordInfo?,
+}
+
+-- The holder of a record another server holds, as a view reads it in the key (A31): the job id of
+-- its server, from its session id; its place; and when it took the record, read on that server's
+-- own clock. `place` and `since` are nil when the holder took it with a build older than A31.
+export type RecordHolder = {
+    server: string?,
+    place: number?,
+    since: number?,
 }
 
 -- What a game can know about a record (A31, design 32.2), read only. Times are seconds on the clock of
 -- the data store service, never a server's: dates to show, not to measure a duration with.
 export type RecordInfo = {
     -- The session held here is the first player session of the record: the load that created it,
-    -- or the first after a tool or a module made it. Always false in a view.
+    -- or the first after a tool or a module made it. False in a view, unless answered from the
+    -- session held here.
     isNew: boolean,
     -- The player sessions the record had, this one included. A tool's quiet load does not count;
     -- a record from before the count started from its number of acquisitions.
@@ -245,6 +259,9 @@ export type RecordInfo = {
     -- The user ids and the metadata of the key info, as the last write carried them (N6).
     userIds: { number },
     metadata: { [string]: unknown },
+    -- Who holds the record, in a view of a record another server holds; nil otherwise. Read only:
+    -- nothing takes a record from its holder but the load protocol (P3).
+    holder: RecordHolder?,
 }
 
 -- The calls of an instance bound to one player's profile (A24), from `forPlayer(player)`: each is

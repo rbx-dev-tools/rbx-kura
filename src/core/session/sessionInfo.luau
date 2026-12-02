@@ -19,6 +19,8 @@ local function sessionInfo(session: SessionTypes.Session): PlayerDataTypes.Recor
         codecs = table.clone(session.codecs),
         userIds = if facts ~= nil then table.clone(facts.userIds) else {},
         metadata = if facts ~= nil then table.clone(facts.metadata) else {},
+        -- This server holds it: no other holder to name.
+        holder = nil,
     }
     deepFreeze(info)
     return info

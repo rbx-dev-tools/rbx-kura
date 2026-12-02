@@ -14,7 +14,14 @@ local function readClock(zones: { [string]: unknown }): RecordTypes.Clock?
     if type(sessions) ~= "number" or sessions < 0 or sessions ~= math.floor(sessions) then
         return nil
     end
-    return { sessions = sessions }
+    local holder = asTable(fields.holder)
+    local session = if holder then holder.session else nil
+    local place = if holder then holder.place else nil
+    local since = if holder then holder.since else nil
+    if type(session) == "string" and type(place) == "number" and type(since) == "number" then
+        return { sessions = sessions, holder = { session = session, place = place, since = since } }
+    end
+    return { sessions = sessions, holder = nil }
 end
 
 return readClock

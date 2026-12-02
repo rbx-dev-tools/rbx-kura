@@ -110,6 +110,11 @@ return function(services: PlayerData.Services, userId: number)
         if seen ~= nil then
             local _seen = seen.--[[@view.read]]balance
         end
+        local held = viewed.value.info
+        local holder = if held ~= nil then held.holder else nil
+        if holder ~= nil then
+            local _server = holder.--[[@view.holder]]server
+        end
     end
     local info = playerData.info(userId)
     if info ~= nil then

@@ -4928,7 +4928,10 @@ export type RecordInfo = {
     codecs: { [string]: number },
     userIds: { number }, -- the key info's, as the last write carried them
     metadata: { [string]: unknown },
+    holder: RecordHolder?, -- in a view of a record another server holds
 }
+export type RecordHolder = { server: string?, place: number?, since: number? }
+-- View gains `info: RecordInfo?`, nil when the key holds nothing}
 loaded: Signal<Id, boolean, number> -- id, isNew, sessions
 info: (id: Id) -> RecordInfo? -- no yield; nil when no session is held here
 ```
@@ -4967,6 +4970,20 @@ info: (id: Id) -> RecordInfo? -- no yield; nil when no session is held here
 - **The key info** carried (`carryKeyInfo`): the user ids and the metadata of the last write, or
   of the read the record was adopted on, copied once into `KeyFacts`. A copy, frozen: nothing a
   game does with it reaches the key, and the core never writes metadata of its own.
+- **Who holds it** (row 20). A view already said `held`; it now carries the same `RecordInfo`
+  (`storedInfo`, pure, in `decodeView`), from the key and the key info of its read: the numbers
+  as stored, every slice of the key included, and the count of the zone, or the epoch for a
+  record from before it. `holder` is nil unless a session owns the record. Its `server` is the
+  job id in the session id (`parseSessionId`), nil for an id this library did not make. Its
+  `place` and `since` come from the zone: write 1 stamps `clock.holder = { session, place, since
+  }` when it takes a record, quiet loads included, with the place and the date of `written`. They
+  are given only when the stamp names the session that owns the record now, so a holder of an
+  older build is never described by the stamp of the session before it. `since` is the holder
+  server's own clock, as `written.at`: a date for people, never for a duration (A20). The stamp
+  stays after a release and is replaced at the next acquisition; nothing reads it but a view.
+  A view of a record held here answers the session's info, with no holder. Nothing in it can
+  take a record: it is frozen, and a takeover stays the load's (7.5, P3). This is the `times` 29.1
+  left unbuilt, without the time away.
 
 **Proofs.** `sessionInfo.spec.luau`: a created record is new, the next load on another server is
 not and counts 2, with `created` kept and `updated` moved by the service's clock; a quiet load
@@ -4974,4 +4991,8 @@ does not count and the next player load is new; an acquisition that landed and r
 once; a record from before the zone with epoch 3 counts 4 and is not new; a plug-in cannot claim
 the zone; the numbers of a slice migrated at the load (1 stored, 2 after), its codec, the user
 id the first write gave the key, and a frozen `versions`. The completion case `info` under both
-solvers, and the fixture types `loaded`'s arguments.
+solvers, and the fixture types `loaded`'s arguments. `storedInfo.spec.luau`: a view of a record held on
+another server names that server, its place and the date it took it, frozen; a free record and
+one held here name none; an absent key has no info; a stamp of another session, or none, gives
+the server alone, and a record from before the zone counts its epoch. Completion case
+`view.holder`.

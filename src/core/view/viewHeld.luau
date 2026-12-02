@@ -7,6 +7,7 @@ local SessionTypes = require("../session/SessionTypes")
 local buildView = require("./buildView")
 local deepCopy = require("../../libraries/deepCopy")
 local deepFreeze = require("../../libraries/deepFreeze")
+local sessionInfo = require("../session/sessionInfo")
 
 local function viewHeld(context: SessionTypes.Context, session: SessionTypes.Session): PlayerDataTypes.View
     local registry = context.slices
@@ -19,7 +20,7 @@ local function viewHeld(context: SessionTypes.Context, session: SessionTypes.Ses
         end
         data[key] = value
     end
-    return buildView(registry, true, false, data)
+    return buildView(registry, true, false, data, sessionInfo(session))
 end
 
 return viewHeld

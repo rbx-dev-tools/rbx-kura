@@ -10,6 +10,7 @@
 local BudgetFormat = require("../budget/BudgetFormat")
 local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
 local ViewTypes = require("./ViewTypes")
@@ -18,23 +19,30 @@ local callWithin = require("../../libraries/callWithin")
 local classifyThrottle = require("../budget/classifyThrottle")
 local decodeView = require("./decodeView")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local readKeyFacts = require("../record/readKeyFacts")
 local viewRefusal = require("./viewRefusal")
 
 type Result = PlayerDataTypes.Result<PlayerDataTypes.View>
-type Read = { value: unknown }
+type Read = { value: unknown, info: ServiceTypes.KeyInfo? }
 
 local function failed(reason: PlayerDataTypes.Reason, detail: unknown): Result
     return { ok = false, reason = reason, detail = detail }
 end
 
 -- The answer a read that answered gives: the view, or the refusal a load would give.
-local function answerOf(context: SessionTypes.Context, value: unknown, kind: NamingTypes.RecordKind?): Result
+local function answerOf(
+    context: SessionTypes.Context,
+    value: unknown,
+    kind: NamingTypes.RecordKind?,
+    info: ServiceTypes.KeyInfo?
+): Result
     local registry = context.slices
-    local decoded = decodeView(registry, context.mode, value, context.services.server.isStudio, kind)
+    local decoded =
+        decodeView(registry, context.mode, value, context.services.server.isStudio, kind, readKeyFacts(info))
     if decoded.kind == "absent" then
-        return { ok = true, value = buildView(registry, false, false, {}) }
+        return { ok = true, value = buildView(registry, false, false, {}, nil) }
     elseif decoded.kind == "found" then
-        return { ok = true, value = buildView(registry, true, decoded.held, decoded.data) }
+        return { ok = true, value = buildView(registry, true, decoded.held, decoded.data, decoded.info) }
     elseif decoded.kind == "refused" then
         return failed(decoded.reason, decoded.detail)
     end
@@ -61,12 +69,12 @@ local function readView(
         tasks.resume,
         SessionFormat.CALL_TIMEOUT_SECONDS,
         function(): Read
-            local value = services.dataStores.getFresh(name.store, name.key)
-            return { value = value }
+            local value, info = services.dataStores.getFresh(name.store, name.key)
+            return { value = value, info = info }
         end
     )
     if answer.status == "returned" then
-        return answerOf(context, answer.value.value, kind), true
+        return answerOf(context, answer.value.value, kind, answer.value.info), true
     elseif answer.status == "raised" then
         local level = classifyThrottle(answer.failure.message)
         if level ~= nil then

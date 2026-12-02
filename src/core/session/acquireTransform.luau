@@ -57,10 +57,15 @@ local function with(
     }
 end
 
+-- The session that takes the record, as the zone `meta.clock` keeps it (A31).
+local function holderOf(input: Input): RecordTypes.ClockHolder
+    return { session = input.sessionId, place = input.written.place, since = input.written.at }
+end
+
 local function acquireTransform(input: Input, value: unknown): (RecordTypes.Record?, Seen)
     if value == nil then
         local created = createRecord(input.sessionId, input.written)
-        local zones, sessions = countSession(created.zones, 0, input.request)
+        local zones, sessions = countSession(created.zones, 0, input.request, holderOf(input))
         created.zones = zones
         local fresh = input.prepare(created)
         if not fresh.ok then
@@ -115,7 +120,7 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
         and observed.renewCount == owner.renewCount
     if holderId == nil or (input.due and still) then
         local mine: RecordTypes.Owner = { sessionId = input.sessionId, epoch = owner.epoch + 1, renewCount = 0 }
-        local zones, sessions = countSession(record.zones, owner.epoch, input.request)
+        local zones, sessions = countSession(record.zones, owner.epoch, input.request, holderOf(input))
         local taken = with(record, mine, nil, input.written, zones)
         local took: Seen = {
             outcome = "Acquired",

@@ -7,7 +7,7 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 -- decode it, or the reason a load would give to refuse it.
 export type Decoded =
     { kind: "absent" }
-    | { kind: "found", held: boolean, data: { [string]: unknown } }
+    | { kind: "found", held: boolean, data: { [string]: unknown }, info: PlayerDataTypes.RecordInfo }
     | { kind: "refused", reason: PlayerDataTypes.Reason, detail: string? }
 
 -- A view this server keeps: the answer, when the read that made it was sent, and its rank among
