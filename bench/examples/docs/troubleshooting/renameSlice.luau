@@ -5,7 +5,7 @@ local Kura = require("../../../../src")
 return function(store: Kura.Store)
     -- The slice was declared with `key = "setting"` before: it is now retired.
     store.retiredSlice({ key = "setting" })
-    -- The first step of the new slice moves the old data in, on every record that holds it.
+    -- The first step of the new slice moves the old data in, for every player who has it.
     return store.slice({
         key = "settings",
         default = { music = true },

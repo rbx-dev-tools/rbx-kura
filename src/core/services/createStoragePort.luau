@@ -54,16 +54,13 @@ local function createStoragePort(
 ): ServiceTypes.StoragePort
     if option == "memory" then
         if environment == "live" then
-            error(`storage = "memory" is refused on a live server: its data would be lost at every stop (A18)`, 0)
+            error(`storage = "memory" is refused on a live server: its data would be lost at every stop`, 0)
         end
         announceStorage(services, `storage = "memory"`, "memory")
         return fixed(memoryStoresOf(services), "memory")
     elseif option == "readOnly" then
         if environment == "live" then
-            error(
-                `storage = "readOnly" is refused on a live server: every change of its players would be lost (A18)`,
-                0
-            )
+            error(`storage = "readOnly" is refused on a live server: every change of its players would be lost`, 0)
         end
         announceStorage(services, `storage = "readOnly"`, "readOnly")
         return fixed(createReadOnlyStores(services.dataStores, services.clocks.time), "readOnly")

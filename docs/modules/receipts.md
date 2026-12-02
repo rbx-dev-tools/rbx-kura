@@ -1,6 +1,6 @@
 # Receipts
 
-For any game that sells developer products. It keeps the promise of requirement T5: **a purchase is never lost and never granted twice.**
+For any game that sells developer products. Its promise: **a purchase is never lost and never granted twice.**
 
 ## What a game writes
 
@@ -10,15 +10,22 @@ A ModuleScript declares the products. Each is bound to a grant, and a grant is a
 ```luau
 local Kura = require(game:GetService("ServerStorage").Kura)
 
+type Gems = { amount: number }
+
 -- The ids of your developer products (made-up ids here).
 local GEMS_100, GEMS_550, STARTER_PACK = 1234567890, 1234567891, 1234567892
 
 return function(store: Kura.Store)
     local receipts = Kura.createReceipts(store) -- before any player is loaded
-    local gems = store.slice({ key = "gems", default = { amount = 0 } })
-    gems.total("gems", function(data)
-        return data.amount
-    end)
+    local gems = store.slice<<Gems>>({
+        key = "gems",
+        default = { amount = 0 },
+        valuables = {
+            gems = function(data)
+                return data.amount
+            end,
+        },
+    })
     local grantGems = gems.operation({
         name = "Gems.purchase",
         category = "IAP",
@@ -103,7 +110,7 @@ A product has one handler at a time. Binding it again replaces its handler, with
 
 ## Gifts bought for another player
 
-`createGifts(store, receipts, inbox)` packages that grant (requirement A33). The receipt names the buyer and the product, never the player the buyer chose, so the receiver is saved in the giver's record **before** the purchase prompt opens:
+`createGifts(store, receipts, inbox)` packages that grant. The receipt names the buyer and the product, never the player the buyer chose, so the receiver is saved in the giver's record **before** the purchase prompt opens:
 
 <!-- example: modules/giftProducts -->
 ```luau
@@ -157,7 +164,7 @@ The giver's purchase is granted once by its purchase id, and the receiver is cre
 - A purchase already in the receipts as last saved answers `PurchaseGranted` at once, without granting again, on this server or any other.
 - A save never removes a receipt the key holds: the stored receipts and those of memory are merged, keeping the most recent ones.
 - A grant that changed the memory of the record (a slice, or a gift put in the outbox) and then raised, yielded or refused keeps its purchase id with that change, and the answer is `PurchaseGranted` once saved: the purchase is never granted a second time, even half done. It is counted as `receipts.partialGrant`, with a warning.
-- No [`allow` hook](../concepts/writing-a-module.md) of your game is asked about a grant: the player has paid.
+- No [`allow` hook](../guides/writing-a-plugin.md) of your game is asked about a grant: the player has paid.
 
 ## When the answer is `NotProcessedYet`
 
@@ -179,6 +186,6 @@ A grant is answered `PurchaseGranted` under `receipts.granted`, or `receipts.rep
 - **Check before the first change.** A grant that fails after it changed the data keeps its purchase id (above), so what came after the failure is never granted. Make the grant one call (one operation, or one `applyAll`) and check everything it can refuse before its first change.
 - **A grant that refuses for good is asked for ever.** An item already owned must still give something, or the player pays for nothing.
 - The buyer must have a session on this server.
-- Refunds (T6) are not supported. Game passes have [their own module](game-passes.md).
+- Refunds are not supported. Game passes have [their own module](game-passes.md).
 
 The purchase id kept in the profile is ProfileStore's pattern; answering only after an awaited save is Scribe's.

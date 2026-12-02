@@ -54,11 +54,12 @@ export type Outcome = {
     changed: boolean,
     data: unknown,
     result: unknown,
-    -- Total name -> difference, for the totals that moved.
+    -- Amount name -> difference, for the amounts that moved.
     deltas: { [string]: number },
-    uniquesIn: { string },
-    uniquesOut: { string },
-    -- The declared totals of the slice after the run. None when it was refused.
+    -- Valuable name -> the unique ids that came in, and that went out, sorted (design 35.7).
+    uniquesIn: { [string]: { string } },
+    uniquesOut: { [string]: { string } },
+    -- The amounts of the slice after the run, by valuable name. None when it was refused.
     balances: { [string]: number },
     seconds: number?,
     difference: string?,

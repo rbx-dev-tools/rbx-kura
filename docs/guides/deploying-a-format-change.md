@@ -1,9 +1,12 @@
 # Deploying a format change
 
+!!! tip "Read [Migrations](migrations.md) first"
+    That page shows how to write the steps that change your data. This one is only for the moment two builds of your game run at once, while an update rolls out, when you want the old servers to keep reading what the new ones save.
+
 A new serializer entry or a new migration step changes how a slice is stored. While a build rolls out,
 servers of the previous build still run: with the default `rollout = "atOnce"`, the new build
-writes its newest format from its first save, and a server of the previous build refuses those
-records with `NewerData` before it takes the lock. Nothing is lost, but a player it sends away
+writes its newest format from its first save, and a server of the previous build refuses that
+data with `NewerData` before it loads the player. Nothing is lost, but a player it sends away
 cannot play there until it is updated, and a rollback to the previous build sends away every
 player the new build saved.
 
@@ -27,7 +30,7 @@ on, among the pairs the build can write:
 
 A tool switches on the pairs of a build once every server of the universe runs it. Until then,
 the new build writes the pairs of the previous one, which the previous build reads: a rollback
-loses nothing, a new player's record included.
+loses nothing, a new player's data included.
 
 ## The instance and a step with its way back
 
@@ -70,7 +73,8 @@ local inventory = store.slice<<Inventory>>({
 
 `down` is pure, never yields and is given a copy, like `up`. A save whose `down` raises writes the
 slice in its newest pair instead, warns and counts `slices.down.failed`: the save is never lost,
-but a server of the previous build refuses that record until a later save writes the older pair.
+but a server of the previous build refuses that player's data until a later save writes the older
+pair.
 
 ## The tool
 
@@ -102,16 +106,16 @@ wrote last, so a stale store never moves a slice to a newer pair.
 1. **The first time**: turn `twoStep` on in the build that is live, and once it runs on every
    server, run the tool on it. Its pairs are now switched on.
 2. **Publish the new build.** Its servers write the pairs of the previous build; the previous
-   build reads every record, so the servers can be replaced at any pace, and a rollback is safe.
+   build reads everything they save, so the servers can be replaced at any pace, and a rollback is safe.
 3. **Once every server runs the new build, run the tool on it.** Within one poll of the switches,
    every server writes the new pairs. From now on a rollback to the previous build refuses the
-   records saved since, with `NewerData`, before writing anything: they wait for the new build.
+   data saved since, with `NewerData`, before writing anything: they wait for the new build.
 4. The next format change starts again at step 2.
 
 ## What cannot go in two steps
 
 - **A step with no `down`**: a slice with such a step above the switched pair writes its newest
-  pair, and a server of the previous build refuses those records, as with `atOnce`.
+  pair, and a server of the previous build refuses that data, as with `atOnce`.
 - **A move between slices** cannot declare `down` (the way back would need the other slice), and
   neither can the step of the source that drops what moved: both slices write their newest pair
   at once. Publish a move when a short refusal on the servers of the previous build is acceptable.
@@ -119,9 +123,10 @@ wrote last, so a stale store never moves a slice to a newer pair.
 ## Refusing what the build does not declare
 
 By default a build keeps what it does not know: a slice a newer build added, or one an old build
-left, stays in the record and is saved again (A21, `keep`). A game that wants a closed schema
-sets `unknownSlices = "refuse"` on the instance. A load whose record holds a slice the build does
-not declare then answers `UnknownKeys` before the lock, with the slice, and writes nothing. It
+left, stays in the player's data and is saved again (`keep`). A game that wants a closed schema
+sets `unknownSlices = "refuse"` on the instance. A load whose data holds a slice the build does
+not declare then answers `UnknownKeys` before the player is loaded, with the slice, and writes
+nothing. It
 finds a slice removed by mistake or renamed without a `retiredSlice`. The fields of a slice are
 not searched: a game that wants them closed gives the slice a strict `validate` ([A strict shape
 for a slice](recipes.md#a-strict-shape-for-a-slice)).
@@ -129,13 +134,13 @@ for a slice](recipes.md#a-strict-shape-for-a-slice)).
 - **Turn it on in Studio and in your specs first**: `Testing.checkMigrations` takes the same
   option, and an old sample that holds a slice the build dropped fails there with the slice, never
   on a player.
-- **With two builds live, or `twoStep`**, a refusing build turns away the records a newer build
+- **With two builds live, or `twoStep`**, a refusing build turns away the data a newer build
   wrote, since they hold a slice it does not declare. That is what the option asks for; leave it
   `keep` while a deployment runs two builds.
 
 ## Testing it
 
-`Testing.checkMigrations` ([Studio and testing](studio-and-testing.md#snapshots-and-past-records))
+`Testing.checkMigrations` ([Migrations](migrations.md#testing-your-steps))
 replays every kept sample through the current build, then writes each loaded value back in every
 older pair the snapshot files show a build wrote, through the `down` steps and that pair's serializer
 entry, and loads it again: a way back that loses or changes something fails, naming the file, the

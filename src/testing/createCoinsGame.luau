@@ -30,10 +30,15 @@ local function createCoinsGame(
         freshReadBeforeWrite = freshReadBeforeWrite,
     })
     local empty: Coins = { balance = 0 }
-    local coins = store.slice({ key = "coins", default = empty })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = empty,
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)

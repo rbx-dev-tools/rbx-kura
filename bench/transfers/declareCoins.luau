@@ -59,7 +59,7 @@ local function declareCoins(core: TransferTypes.Core, inbox: InboxTypes.Inbox, w
     core.slice({
         key = "coins",
         default = DEFAULT,
-        totals = {
+        valuables = {
             coins = function(data: unknown): number
                 return shaped(DEFAULT, data).balance
             end,

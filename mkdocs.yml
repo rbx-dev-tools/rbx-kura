@@ -13,12 +13,14 @@ copyright: Released under MPL-2.0. A community library, not affiliated with Robl
 docs_dir: docs
 site_dir: site
 
-# A missing nav file, a page left out of the nav, a broken link or a link to a
+# A missing nav file, a broken link or a link to a
 # heading that does not exist fails the build.
 strict: true
 validation:
   nav:
-    omitted_files: warn
+    # The internal pages are left out of the sidebar on purpose: the Internals
+    # page links them, and the spec docsPages checks it lists each.
+    omitted_files: info
     not_found: warn
   links:
     not_found: warn
@@ -30,6 +32,9 @@ validation:
 # build if the file does not exist.
 hooks:
   - docs-hooks/repo_links.py
+  # Leaves the requirements, the design and the bench out of the search, and
+  # ranks the first guides above the other pages.
+  - docs-hooks/search_rank.py
 
 theme:
   name: material
@@ -169,4 +174,42 @@ nav:
       - Immutability, a study: immutability.md
       - Values, buffers and serializers: values.md
       - Studio tests: studio.md
-      - Transactions, proof: transactions.md
+      - Transactions, proof: transactions.md# The pages a game developer reads come first; the design and its proofs are
+# left out of the sidebar and listed on the Internals page, the last entry.
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Guides:
+      - "Migrations: changing your data": guides/migrations.md
+      - Reading data: guides/reading-data.md
+      - Testing and resetting: guides/studio-and-testing.md
+      - Recipes: guides/recipes.md
+      - Writing a plug-in: guides/writing-a-plugin.md
+      - Serializers for Roblox types: guides/roblox-serializers.md
+      - Deploying a format change: guides/deploying-a-format-change.md
+      - The example game: guides/example-game.md
+      - Troubleshooting: guides/troubleshooting.md
+  - Modules:
+      - Receipts: modules/receipts.md
+      - Game passes: modules/game-passes.md
+      - Gifts and dropped items: modules/transfers.md
+      - Orders, holds and refunds: modules/orders.md
+      - Shared data (guilds, counters): modules/shared.md
+      - Trades: modules/trades.md
+      - Audit and switches: modules/audit-and-switches.md
+      - Player text: modules/player-text.md
+      - Rate limit: modules/rate-limit.md
+  - Concepts:
+      - Sessions: concepts/sessions.md
+      - Operations: concepts/operations.md
+      - When value can move: concepts/moving-value.md
+      - Modules as plug-ins: concepts/modules.md
+      - Order of execution: concepts/order-of-execution.md
+  - Why Kura:
+      - What is guaranteed: guarantees.md
+      - Compared with ProfileStore: comparison.md
+  - Reference:
+      - API: reference/api.md
+      - Options: reference/options.md
+      - Reasons: reference/reasons.md
+  - Internals: internals.md

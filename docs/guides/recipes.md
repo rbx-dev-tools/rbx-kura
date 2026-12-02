@@ -13,11 +13,17 @@ The recipes start from a slice of coins that are value, with an operation that e
 type Coins = { balance: number }
 
 local function declareCoins(store: Kura.Store)
-    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 }, studio = { balance = 10000 } })
-    -- Coins are value: lowering this total is a move of value, which an operation does.
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        studio = { balance = 10000 },
+        -- Coins are value: lowering them is a move of value, which an operation does.
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
     local earn = coins.operation({
         name = "Coins.earn",
         category = "Gameplay",
@@ -112,7 +118,7 @@ return function(store: Kura.Store, welcome: (userId: number, visits: number) -> 
 end
 ```
 
-`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `store.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation with a `marker` (A26), since a welcome can fail half way.
+`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `store.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation with a `marker`, since a welcome can fail half way.
 
 ## Cooldowns
 
@@ -258,7 +264,7 @@ return function(store: Kura.Store, spend: Kura.Operation<number, number>)
 end
 ```
 
-`applyAll` runs both steps on one player, all or nothing. If the items exist once (a numbered pet, a unique skin), declare them with [`bag.uniques`](../modules/transfers.md) so the library can follow each id.
+`applyAll` runs both steps on one player, all or nothing. If the items exist once (a numbered pet, a unique skin), give their ids in the [`valuables`](../modules/transfers.md) of the slice so the library can follow each id.
 
 ## A developer product
 
@@ -379,7 +385,7 @@ task.spawn(function()
 end)
 ```
 
-`applied` tells you each operation that changed something, with the totals after it, so no record is read to feed the board. It does not fire at a load nor for a plain `update`. An ordered data store is yours: name it per environment if Studio must not write the production board.
+`applied` tells you each operation that changed something, with the amounts after it, so no record is read to feed the board. It does not fire at a load nor for a plain `update`. An ordered data store is yours: name it per environment if Studio must not write the production board.
 
 ## A display on the client
 
@@ -469,7 +475,7 @@ return function(services: Kura.Services)
 end
 ```
 
-Two servers may hold the record at the same time; a save writes only the slices its server changed, and the last such save wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. The instance refuses anything that moves value (`totals`, `uniques`, receipts, transfers), so keep coins and items in the instance of the `session` mode.
+Two servers may hold the record at the same time; a save writes only the slices its server changed, and the last such save wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. The instance refuses anything that moves value (`valuables`, receipts, transfers), so keep coins and items in the instance of the `session` mode.
 
 ## Reset a player in Studio
 
@@ -495,7 +501,7 @@ The next load finds no record and starts from the `studio` value of each slice. 
 
 ## Reset or erase a player
 
-An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a quiet load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids and the markers (`marker`), so it never grants a purchase or a starter pack twice.
+An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a tool's load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids and the markers (`marker`), so it never grants a purchase or a starter pack twice.
 
 <!-- example: recipes/eraseOnRequest -->
 ```luau
@@ -680,7 +686,7 @@ end
 
 A key that holds nothing now is refused with `Erased`, since Roblox's automatic erasure leaves no mark: when you know the player was not erased, pass `{ notErased = true }`.
 
-A restore is also refused with `Busy` while value is on its way in the record: a gift sent and not yet confirmed, a credit waiting in the key, or an undecided trade. The old data would not show the debit of a gift whose credit is still to come. The next session of the player delivers what waits; restore once they left. Roblox keeps one version per key and per UTC hour, so a restore picks an hour, not a moment ([requirements, section 0](../requirements.md#0-platform-constraints)).
+A restore is also refused with `Busy` while value is on its way in the record: a gift sent and not yet confirmed, a credit waiting in the key, or an undecided trade. The old data would not show the debit of a gift whose credit is still to come. The next session of the player delivers what waits; restore once they left. Roblox keeps one version per key and per UTC hour, so a restore picks an hour, not a moment.
 
 ## Read a record in Studio
 

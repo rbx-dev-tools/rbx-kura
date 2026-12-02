@@ -11,11 +11,11 @@ local function announceStorage(services: ServiceTypes.Services, cause: string, c
     local report = services.report
     if choice == "readOnly" then
         report.warn(
-            `read-only storage ({cause}): records are read from Roblox's data stores and never written, and the changes of this server last until it stops (A18)`
+            `read-only storage ({cause}): records are read from Roblox's data stores and never written, and the changes of this server last until it stops`
         )
     else
         report.warn(
-            `memory stores in use ({cause}): nothing is saved to Roblox's data stores, and the data of this server lasts until it stops (A18)`
+            `memory stores in use ({cause}): nothing is saved to Roblox's data stores, and the data of this server lasts until it stops`
         )
     end
     local log = report.log

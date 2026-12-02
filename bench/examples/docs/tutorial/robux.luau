@@ -25,9 +25,6 @@ return function(
     --- end piece
 
     local coins = store.slice({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
 
     local earn = coins.operation({
         name = "Coins.earn",

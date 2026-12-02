@@ -1,8 +1,8 @@
 # Shared data: guilds and counters
 
-For data several servers write at once, with no player who owns it: a guild (its members, its bank), a global counter, a custom leaderboard. The promise is P6: **each operation is applied once**, and **value moves between a player's record and the shared value whole**: a coin that leaves a record for a guild bank lands in the bank, or comes back.
+For data several servers write at once, with no player who owns it: a guild (its members, its bank), a global counter, a custom leaderboard. Its promises: **each operation is applied once**, and **value moves between a player's record and the shared value whole**: a coin that leaves a record for a guild bank lands in the bank, or comes back.
 
-A shared value lives in one key of its own, written with `UpdateAsync` by whichever server has something to add. Nobody holds a lease on it. What a server sends is not a value but **operations**: named, pure functions the write runs on what the key holds at that instant, the way a player record runs its operations. Two servers that deposit at the same moment both land, in some order, and neither overwrites the other.
+A shared value lives in one key of its own, written with `UpdateAsync` by whichever server has something to add. No server holds it. What a server sends is not a value but **operations**: named, pure functions the write runs on what the key holds at that instant, the way a player record runs its operations. Two servers that deposit at the same moment both land, in some order, and neither overwrites the other.
 
 ## A guild bank and a counter
 
@@ -154,4 +154,4 @@ The value is bounded by `maxBytes` (100000 bytes): an operation that would make 
 - **No order between servers.** Operations of one writer are applied in the order it made them; operations of two servers in whichever order their writes land.
 - **No undo.** An operation applied is applied: to take back a deposit, make a withdrawal.
 
-The design is in `docs/design.md`, section 34; the bench scenarios `sharedBank`, `sharedCounter` and `sharedMembers` run it through failing writes, a crash and a frozen server, and the real-server suite has three servers write one counter at once.
+The simulation runs it through failing writes, a crash and a frozen server (a guild bank, a counter, a list of members), and the suite on real Roblox servers has three servers write one counter at once. How it is built is on the [Internals](../internals.md) page.

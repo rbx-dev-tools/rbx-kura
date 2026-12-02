@@ -10,7 +10,7 @@ The ten mistakes a game is most likely to make, what the library says, and the f
 | 4 | [is not an option](#4-an-unknown-option-or-field) |
 | 5 | [A call answers `TooLarge`](#5-a-slice-over-its-size-limit) |
 | 6 | [Everything answers `NotLoaded`](#6-nobody-loads-the-players) |
-| 7 | [value leaves through an operation](#7-lowering-a-total-with-an-update) |
+| 7 | [value leaves through an operation](#7-lowering-a-valuable-with-an-update) |
 | 8 | [is not pure](#8-an-operation-that-is-not-pure) |
 | 9 | [must register before any record is loaded](#9-a-module-created-too-late) |
 | 10 | [Players are kicked after 90 seconds](#10-the-data-stores-cannot-be-reached) |
@@ -41,10 +41,10 @@ The same error inside an operation or an edit means it runs in `clone` mode: clo
 The call answers `{ ok = false, reason = "Yielded" }`, and the output shows, with the stack:
 
 ```text
-[kura] error: the operation "Coins.slow" yielded: game code yielded where it must not (A12)
+[kura] error: the operation "Coins.slow" yielded: game code yielded where it must not
 ```
 
-Nothing in `run`, `edit`, a validator, a serializer, a total or a listener may wait: no `task.wait`, no data store or web request, no `WaitForChild`. Wait first, then change:
+Nothing in `run`, `edit`, a validator, a serializer, a valuable or a listener may wait: no `task.wait`, no data store or web request, no `WaitForChild`. Wait first, then change:
 
 <!-- example: troubleshooting/yieldOutside -->
 ```luau
@@ -64,14 +64,14 @@ end
 
 **No message.** A key the library does not know yet is a new slice: every player starts from its default. The data under the old key is not lost, since slices a build does not declare are kept untouched. Put the key back as it was.
 
-To rename a slice on purpose, retire the old key and give the new slice a move, a first migration step that reads the old one:
+To rename a slice on purpose, retire the old key and give the new slice a move, a first migration step that reads the old one ([Migrations](migrations.md#retiring-or-renaming-a-slice) explains moves and the other changes of shape):
 
 <!-- example: troubleshooting/renameSlice -->
 ```luau
 return function(store: Kura.Store)
     -- The slice was declared with `key = "setting"` before: it is now retired.
     store.retiredSlice({ key = "setting" })
-    -- The first step of the new slice moves the old data in, on every record that holds it.
+    -- The first step of the new slice moves the old data in, for every player who has it.
     return store.slice({
         key = "settings",
         default = { music = true },
@@ -87,9 +87,9 @@ return function(store: Kura.Store)
 end
 ```
 
-The save that stores the result removes `setting` from the record and keeps its migration version one above its list, so a server still running the old build refuses the record (`NewerData`) instead of writing it back under the old key. A new player runs no move. A slice that declares [totals](../reference/api.md#the-slice-handle) needs its move to declare `totals` too, so the load can check that no value appears or vanishes.
+The save that stores the result removes `setting` from the player's data and marks it retired, so a server still running the old build refuses that data (`NewerData`) instead of writing it back under the old key. A new player runs no move. A slice whose [`valuables`](../reference/api.md#the-instance) give an amount needs its move to declare `totals` too, so the load can check that no value appears or vanishes.
 
-A move that cannot work is refused before any record is read, at the first load (an error in Studio and in `checkDeclarations`):
+A move that cannot work is refused before any player's data is read, at the first load (an error in Studio and in `checkDeclarations`):
 
 ```text
 settings step 1 reads "settng", which is not a declared slice
@@ -138,7 +138,7 @@ Every call answers `{ ok = false, reason = "NotLoaded" }` and `read` answers `ni
 <!-- example: troubleshooting/startupOrder -->
 ```luau
 local store = Kura.createStore({ storeName = "mygame" })
--- 1. Every module, then every slice, total and operation: no wait in between.
+-- 1. Every module, then every slice and operation: no wait in between.
 local receipts = Kura.createReceipts(store)
 local inbox = Kura.createInbox(store)
 local shared = declareCoins(store)
@@ -152,10 +152,10 @@ Kura.bindPlayers(store, {
 
 The same answers for one player only, for a moment, are normal: the load is under way. Do your work in `observe`, which calls you once the player is held.
 
-## 7. Lowering a total with an update
+## 7. Lowering a valuable with an update
 
 ```text
-an update of slice "coins" lowers the total "coins": value leaves through an operation
+an update of slice "coins" lowers the valuable "coins": value leaves through an operation
 ```
 
 In Studio and in tests this raises. In production the update is applied and counted, so test it. Spending is a [named operation](../concepts/operations.md), like `spend` in [the recipes](recipes.md#the-setup), which the library can guard, count and audit.
@@ -163,7 +163,7 @@ In Studio and in tests this raises. In production the update is applied and coun
 ## 8. An operation that is not pure
 
 ```text
-the operation "Coins.roll" is not pure: two runs on the same input differ in the new value at balance (A11)
+the operation "Coins.roll" is not pure: two runs on the same input differ in the new value at balance
 ```
 
 In Studio and in tests each operation runs twice and must agree with itself. A clock, a random number or a variable outside the function makes two runs differ. Draw it before the call and pass it as an argument:
@@ -201,7 +201,7 @@ Players are sent away with your `loadFailed` message after about 90 seconds, and
 403: Cannot write to DataStore from studio if API access is not enabled.
 ```
 
-Nothing was written over the player's data: a failed load never creates or resets a record.
+Nothing was written over the player's data: a failed load never creates or resets it.
 
 To know it while it happens, read `store.health()` or listen to `store.signals.healthChanged`: `"Degraded"` after two failed or throttled data store calls in two minutes, `"Outage"` after five that are at least half the calls. It goes back to `"Healthy"` on its own once two minutes pass with no failure. A game can show a banner, or grey out a shop, from it.
 
@@ -211,7 +211,6 @@ To know it while it happens, read `store.health()` or listen to `store.signals.h
 |---|---|
 | `the slice "coins" is declared twice` | Declare each slice once; the message names both places. [`checkDeclarations`](studio-and-testing.md#check-the-declarations) finds it before Studio. |
 | `the operation "Coins.earn" is declared twice` | Operation names are unique in the game. |
-| `the total "late" of slice "coins" is declared after the first load` | Declare totals and uniques with the slice. |
 | `late slice: "pets" at Pets.luau:4 is declared after the first load, of 1234567890 at Main.server.luau:30`, or `... after bindPlayers at Main.server.luau:12` | Every slice is declared before the first load, the first view and `bindPlayers`, which check the moves between slices once. Require the file that declares it before the call the message names. |
 | `the slice "coins" was not declared on this instance` | A handle of another instance: pass the handle this instance returned. |
 | `the store name "..." is too long: the longest store name derived from it, "....quarantine", is over 50 characters` | Shorten `storeName` to 39 characters at most. |

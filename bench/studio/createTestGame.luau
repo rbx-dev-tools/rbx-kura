@@ -31,6 +31,7 @@ local COINS_SLICE: KuraTypes.SliceDefinition<Coins> = {
     key = "coins",
     default = NO_COINS,
     studio = STUDIO_COINS,
+    valuables = { coins = balanceOf },
 }
 local PROFILE_SLICE: KuraTypes.SliceDefinition<Profile> = { key = "profile", default = NO_PROFILE }
 
@@ -126,7 +127,6 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
 
     local store = build(services, nil)
     local coins = store.slice(COINS_SLICE)
-    coins.total("coins", balanceOf)
     local profile = store.slice(PROFILE_SLICE)
 
     store.signals.loaded.connect(function(id: KuraTypes.Id)
@@ -158,7 +158,7 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
             other.dataStores = world.server(other.server.jobId).dataStores
         end
         local arrival = build(other, freezeValues)
-        arrival.slice(COINS_SLICE).total("coins", balanceOf)
+        arrival.slice(COINS_SLICE)
         arrival.slice(PROFILE_SLICE)
         return arrival
     end

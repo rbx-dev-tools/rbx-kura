@@ -12,7 +12,7 @@
 --   `wallet step 1 reads inventory after "coinsRenamd", which is not a label of inventory`
 --   `wallet step 1 reads inventory after its last step "coinsRenamed": the step that drops ...`
 --   `inventory step 3 drops what wallet step 1 moves, and cannot declare a way back`
---   `wallet step 1 moves into a slice that declares totals, and declares none`
+--   `wallet step 1 moves into a slice that declares amounts, and declares no totals`
 --
 -- then the cycle of the graph of every step (`orderSteps`), and last `rollout = "twoStep"` with no
 -- switches module registered: `rollout "twoStep" needs the switches module, which turns on the
@@ -113,8 +113,14 @@ local function sealDeclarations(registry: SliceTypes.Registry, by: string): stri
                     end
                 end
             end
-            if problem == nil and live ~= nil and next(live.totals) ~= nil and step.totals == nil then
-                problem = `{key} step {version} moves into a slice that declares totals, and declares none`
+            if problem == nil and live ~= nil and step.totals == nil then
+                for _, valuable in live.valuables do
+                    if valuable.kind == "amount" then
+                        problem =
+                            `{key} step {version} moves into a slice that declares amounts, and declares no totals`
+                        break
+                    end
+                end
             end
             local byVersion = reads[key] or {}
             byVersion[version] = resolved

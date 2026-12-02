@@ -9,6 +9,7 @@ local listFixtures = require("../examples/docs/listFixtures")
 local COINS = { "balance", "history" }
 local COINS_TYPE = "{ balance: number, history: {number} }"
 local INVENTORY = "{ items: { [string]: { kind: string, level: number } } }"
+local BAG = { "gold", "swords" }
 
 local cases: { CompletionTypes.Fixture } = {
     {
@@ -78,11 +79,6 @@ local cases: { CompletionTypes.Fixture } = {
                 old = {},
             },
             {
-                marker = "total.data",
-                what = "`data` in a total, not annotated",
-                expect = { items = COINS, exact = true, hover = COINS_TYPE },
-            },
-            {
                 marker = "slice.handle",
                 what = "the calls of a slice handle",
                 expect = {
@@ -95,17 +91,30 @@ local cases: { CompletionTypes.Fixture } = {
                         "key",
                         "observe",
                         "operation",
-                        "total",
-                        "uniques",
                         "update",
                     },
                     exact = true,
                 },
             },
             {
-                marker = "uniques.data",
-                what = "`data` in the uniques of a slice typed by its default alone",
-                expect = { items = { "items" }, exact = true, hover = INVENTORY },
+                marker = "valuables.amount",
+                what = "`data` in a valuable that gives an amount, the slice typed by `slice<<Bag>>`",
+                expect = { items = BAG, exact = true, hover = "gold: number" },
+            },
+            {
+                marker = "valuables.set",
+                what = "`data` in a valuable that gives a set of ids, the slice typed by `slice<<Bag>>`",
+                expect = { items = BAG, exact = true, hover = "swords:" },
+            },
+            {
+                marker = "valuables.named",
+                what = "named functions typed `-> number` and `-> { [string]: boolean }` as valuables",
+                expect = { noError = true },
+            },
+            {
+                marker = "valuables.untyped",
+                what = "valuables in `slice({ ... })` with no type named",
+                expect = { noError = true },
             },
             {
                 marker = "gear.optional",

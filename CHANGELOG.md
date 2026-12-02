@@ -20,7 +20,7 @@ git submodule ([Getting started](docs/getting-started.md)).
   `createDrops`, `createTransactions`, `createSwitches`, `createAudit` with `createAnalyticsSink`
   and `mapEconomyEvents`, `createPlayerText` with `createRobloxTextFilter`, and `serializers`. For
   tools: `sweepOutbox` and `sweepTransactions`. The entry is the only way to load a module.
-- **Types**: `Store`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `Result<R>`, `Reason`,
+- **Types**: `Store`, `Config`, `Slice<T>`, `Valuable<T>`, `Operation<A, R, T>`, `Result<R>`, `Reason`,
   `Pending<R>`, `SaveOutcome`, `Session`, the definitions, and what each module returns.
 
 `require(Kura.testing)` is a second entry, for a game's own Lune specs:
@@ -32,8 +32,9 @@ version and replay them.
 
 ### The instance
 
-- `slice(definition)`: `key`, `default`, and optionally `studio`, `validate`, `migrations`, `serializer`
-  and the options a slice may set. `kind` names the kind of record that holds it (N7).
+- `slice(definition)`: `key`, `default`, and optionally `studio`, `validate`, `migrations`, `serializer`,
+  `valuables` and the options a slice may set. `valuables` names what a player can buy, trade or
+  lose: each function gives an amount or a set of unique ids; write `slice<<T>>` with it. `kind` names the kind of record that holds it (N7).
   `migrations` is an append-only list of steps (`{ label?, up, validate?, down? }`, or a move
   between slices `{ label?, reads, move, totals?, loses? }`, inside one kind of record), and
   `serializer` one serializer or an append-only list of them.
@@ -52,9 +53,9 @@ version and replay them.
 ### The slice handle
 
 Every call that takes a function of a slice's data is a method of the handle `slice` returns, so
-`data` is typed with no annotation under both Luau type solvers:
+`data` is typed with no annotation under both Luau type solvers (but `valuables`, a field of the
+definition):
 
-- `total(name, measure)`, `uniques(list)`: what is value, declared before the first load.
 - `operation({ name, run, category?, once?, writes? })`.
 - `update(id, edit)`, `changed(listener)`, `beforeSave(collect)`.
 - `allow(hook)`: `store.allow` asked only about the slice, with the same request and answers,
@@ -78,6 +79,16 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   keeps `meta.serializers`, the switch of a pair is `schema.<slice>.serializer<c>.v<m>`, the
   snapshot files are `serializer<n>.json`, and the page "Codecs for Roblox types" is
   [Serializers for Roblox types](docs/guides/roblox-serializers.md). No alias is kept.
+- **Breaking: `valuables` replaces `total` and `uniques`.** The handle calls `slice.total(name,
+  measure)` and `slice.uniques(list)` are gone. A slice names what a player can buy, trade or lose
+  in one optional field of its definition, `valuables = { coins = function(data) return
+  data.coins end, swords = function(data) return data.swords end }`: a function that gives a
+  number is an amount (lowered only through an operation), one that gives a set of ids
+  `{ [string]: boolean }` holds unique items. What it gives on the default fixes its kind, and a
+  later call of the other kind refuses the change; a name adds up across slices and keeps one
+  kind. `applied` and the audit events report unique ids by valuable name: `uniquesIn` and
+  `uniquesOut` are now `{ [name]: { id } }`. Write `slice<<T>>({ ... })` for a slice with
+  valuables, so `data` is typed under both solvers. `perItem` is kept, inside `valuables`.
 - **Breaking: the library finds the Roblox engine itself.** A game no longer writes
   `createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })`:
   - `createStore(services, config)` is `createStore(options)`, with the services as the
@@ -103,8 +114,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   The stored order and the order tool over Open Cloud are unchanged.
 - `store.operation`, `store.update`, `store.changed` and `store.beforeSave`
   are gone: they are methods of the slice handle.
-- `totals` and `uniques` left the slice definition, where they are now refused: declare them with
-  `slice.total` and `slice.uniques`.
+- `totals` and `uniques` left the slice definition; what is value is now its `valuables` field.
 - An operation handle has a required `sample` field that only carries its types.
 - The modules are no longer required by their internal paths.
 - "Freeze" names only the immutability of values. The state in which value may not move, because

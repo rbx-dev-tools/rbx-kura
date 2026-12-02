@@ -21,11 +21,6 @@ return function(
     local store = Kura.createStore({ storeName = "mygame" })
 
     local coins = store.slice({ key = "coins", default = { balance = 0 } })
-    --- piece total
-    coins.total("coins", function(data)
-        return data.balance
-    end)
-    --- end piece
 
     local earn = coins.operation({
         name = "Coins.earn",

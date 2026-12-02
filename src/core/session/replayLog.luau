@@ -51,7 +51,7 @@ local function replayLog(
         local path = findDifference(replayed, entry.after)
         if path ~= nil then
             return `the replay check: write {index} since the last save, {label} on slice "{key}", `
-                .. `gives another value at {path} than when it was applied (A11)`
+                .. `gives another value at {path} than when it was applied`
         end
         working[key] = entry.after
     end
@@ -63,7 +63,7 @@ local function replayLog(
             end
             local path = if rawequal(last, data[key]) then nil else findDifference(last, data[key])
             if path ~= nil then
-                return `the replay check: slice "{key}" was changed outside the library's writes, at {path} (A11)`
+                return `the replay check: slice "{key}" was changed outside the library's writes, at {path}`
             end
         end
     end

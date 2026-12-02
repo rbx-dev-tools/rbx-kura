@@ -1,6 +1,52 @@
-# Studio and testing
+# Testing and resetting
 
-Studio is where a bug of your game should show. Lune specs are where you test what Studio cannot make happen: a save that fails, an outage, a crashed server.
+Studio is where a bug of your game should show. Lune specs are where you test what Studio cannot make happen: a save that fails, an outage, a crashed server. This page starts with what every developer asks first: where the test data goes, and how to start over.
+
+## Where your test data lives
+
+The `storage` option of `createStore` says where the data of a test goes. It applies in Studio and in tests; a live server always uses Roblox's data stores, and refuses `"memory"` and `"readOnly"`.
+
+| `storage` | Where the data is | Use it for |
+|---|---|---|
+| `"auto"` (the default) | Roblox's data stores; memory when Studio has no API access | Most work |
+| `"memory"` | In memory, gone when the session stops: **every Play starts from the defaults** | A quick test, a new feature, a fresh player every time |
+| `"readOnly"` | The real saved data, read from Roblox; **nothing is ever written** | Playing with a real player's data to reproduce a bug, without changing it |
+| `"roblox"` | Roblox's data stores, with no fallback to memory | A test that must fail loudly when API access is off |
+
+With `"readOnly"`, a player another server is playing loads at once, and every change you make is kept in memory and dropped at the end.
+
+Keep Studio data apart from the live game's by giving Studio its own store name, and use `freshOnJoin` on a test place where every player should start from the defaults:
+
+<!-- example: studio/testStore -->
+```luau
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+local Kura = require(ServerStorage.Kura)
+
+local TEST_PLACE_ID = 1234567890 -- the id of your test place
+
+local store = Kura.createStore({
+    -- Studio keeps its own data, apart from the live game's.
+    storeName = if RunService:IsStudio() then "mygame-studio" else "mygame",
+    -- On the test place, every player who joins starts from the defaults; teleports between
+    -- the game's places keep what they did.
+    freshOnJoin = game.PlaceId == TEST_PLACE_ID,
+})
+```
+
+`freshOnJoin` clears a player's data when they **join** the place where it is on, and keeps what they do across **teleports** between the game's servers, so a test of a multi-place flow starts fresh once and then behaves like the live game. It clears the data in the store the place uses: if your test place shares the store of the live game, as in this example, a tester who joins it loses their live progress (Roblox's version history of the key still holds it). Give the test place its own store name when that matters. Purchases granted and gifts on their way are not data of a slice and are never cleared. Details: [Options](../reference/options.md#freshonjoin).
+
+## Starting over
+
+| You want to | Do |
+|---|---|
+| Reset **every** player, before release | Change `storeName`. A new name is a new, empty data store; the old one stays as it was. |
+| Reset **one** player in Studio | [Reset a player in Studio](recipes.md#reset-a-player-in-studio) |
+| Reset or erase **one** player in a live game (support, a deletion request) | [Reset or erase a player](recipes.md#reset-or-erase-a-player) |
+| Start from the defaults at every Play | `storage = "memory"` |
+| Start from the defaults at every join of a test place | `freshOnJoin` |
+
+After release, a store name is never changed again: the library refuses to start on a live server with a new store name unless you state the reset with `acknowledgedReset` ([Options](../reference/options.md)).
 
 ## Studio setup
 
@@ -9,7 +55,7 @@ A Studio session uses real data stores, and needs two things.
 1. **API access.** In the experience: Game Settings, Security, *Enable Studio Access to API Services*.
 2. **A universe.** A place file built by Rojo and opened from disk has none. Publish the place once, or, in the edit session before you press Play, give it the ids of a published experience in the command bar: `game:SetUniverseId(1234567890)` then `game:SetPlaceId(1234567890)`, with your own ids.
 
-Without them every data store call raises. Roblox's errors, as measured in Studio, read `502: API Services rejected request with error. Error code: 7 Reason: Studio access to APIs is not allowed.` for a read and `403: Cannot write to DataStore from studio if API access is not enabled.` for a write. The library meets the first one with **one probing read** when the instance starts in Studio, and then keeps the records of the server in **memory stores** until it stops, with one warning that names the cause (`store.storage()` answers `"memory"`). A throttle or an outage is no such cause: those keep the data stores, and a load that cannot reach them answers `Timeout` after 90 seconds, as on a live server. Memory stores keep nothing between two sessions, so every Play starts from the defaults: turn API access on when a test needs data that lasts, or set `storage = "roblox"` to have no fallback at all. To play on the real records without changing them, set `storage = "readOnly"`: they are loaded from Roblox, a record a live server holds loads at once, and nothing is ever written ([Options](../reference/options.md#storage)).
+Without them every data store call raises (`Studio access to APIs is not allowed`). The library notices with one read when the store starts in Studio, then keeps the data of the session in memory, with one warning in the output (`store.storage()` answers `"memory"`). A throttle or an outage does not switch to memory: a load that cannot reach the data stores answers `Timeout` after 90 seconds, as on a live server.
 
 The server script is the same as in production. It hands the library nothing of the engine: on Roblox the library finds `game`, `task` and the rest itself.
 
@@ -30,7 +76,8 @@ Kura.bindPlayers(store, {
 
 ## What Studio does differently
 
-- **Studio uses the store you name.** The library adds no suffix in Studio: a game that keeps its Studio data apart names another store there, `storeName = if RunService:IsStudio() then "mygame-studio" else "mygame"`. To read the live records without writing them, set `storage = "readOnly"` ([Options](../reference/options.md#storage)).- **A new profile starts with the `studio` value** of each slice that gives one (`studio = { balance = 10000 }`), instead of `default`. A record that exists keeps its data: [reset it](recipes.md#reset-a-player-in-studio) to start over.
+- **Studio uses the store you name.** The library adds no suffix in Studio: name another store there to keep the data apart, as above.
+- **A new player starts with the `studio` value** of each slice that gives one (`studio = { balance = 10000 }`), instead of `default`. A player who has data keeps it: [reset them](recipes.md#reset-a-player-in-studio) to start over.
 - **Every development check is on**, whatever the options say ([options](../reference/options.md#forced-in-studio-and-tests)):
 
 | Check | What it catches | What you see |
@@ -128,7 +175,7 @@ What to know when writing them:
 - Every development check is on, as in Studio.
 - A call answers at once. A call that must wait (the load of a record another server holds, `await`) runs in a thread of its own, and ends during an `advance`.
 - A mistake your game makes in a listener or an operation goes to `world.failures`: end a test by checking it is empty.
-- The world has no request budget, no read cache and no jitter. A passing test says nothing about those; the library's own [bench](../bench.md) does.
+- The world has no request budget, no read cache and no jitter. A passing test says nothing about those; the library's own fault-injection bench does ([Internals](../internals.md)).
 
 ### Test your player loader
 
@@ -294,9 +341,9 @@ anyway, a deliberate change of an entry deletes its file in the same commit, whe
 it. Both raise once, with every failure:
 
 ```text
-the snapshot test failed (S8, S9):
+the snapshot test failed:
 home entry 2 does not give back serializer2.json, sample 2, at [1]: 10 then 5: an entry was edited, or two entries were swapped
-checkMigrations failed (S9):
+checkMigrations failed:
 snapshots/coins/v0.json, sample 2: the load is refused (MigrationFailed): slice "coins" step 1: src/server/coins:14: no such coins
 (the stack of the step follows)
 ```

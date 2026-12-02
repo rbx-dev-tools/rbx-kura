@@ -169,10 +169,10 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("the page of the docs lists every field", function(expect)
-        local page = fs.readFile("docs/concepts/sessions.md")
+        local page = fs.readFile("docs/internals.md")
         for _, field in RecordFieldsFormat.FIELDS do
             local row = "| `" .. field.path .. "` |"
-            expect.truthy(string.find(page, row, 1, true), `{field.path} in docs/concepts/sessions.md`)
+            expect.truthy(string.find(page, row, 1, true), `{field.path} in docs/internals.md`)
         end
     end)
 

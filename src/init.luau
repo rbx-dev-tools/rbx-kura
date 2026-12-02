@@ -191,7 +191,7 @@ return {
     subjectOf = subjectOf,
     -- What a listing of a player's own store finds that the index does not say, and the reverse (N8).
     reconcileRecords = reconcileRecords,
-    -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
+    -- An amount summed over the items of a list, cached per frozen item (A10, design 19.3, 35.7).
     perItem = perItem,
     -- Developer products: the purchase id and the grant in one write (T5).
     createReceipts = createReceipts,

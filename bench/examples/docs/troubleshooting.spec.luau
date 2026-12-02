@@ -13,10 +13,16 @@ local USER = 1234567890
 local function start(load: boolean)
     local world = Testing.createMemoryWorld()
     local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
-    local coins = store.slice({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    type Coins = { balance: number }
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
     if load then
         assert(store.loadAsync(USER).ok, "loaded")
     end
@@ -209,14 +215,6 @@ return function(spec: SpecTypes.Spec)
         end)
         expectQuoted(expect, quoted(foreign))
         expect.truthy(store.loadAsync(USER).ok)
-        expectQuoted(
-            expect,
-            quoted(expect.fails(function()
-                coins.total("late", function()
-                    return 0
-                end)
-            end))
-        )
         local lateSlice = expect.fails(function()
             store.slice({ key = "pets", default = { count = 0 } })
         end)

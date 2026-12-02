@@ -3,15 +3,22 @@
 --- page
 local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
+type Gems = { amount: number }
+
 -- The ids of your developer products (made-up ids here).
 local GEMS_100, GEMS_550, STARTER_PACK = 1234567890, 1234567891, 1234567892
 
 return function(store: Kura.Store)
     local receipts = Kura.createReceipts(store) -- before any player is loaded
-    local gems = store.slice({ key = "gems", default = { amount = 0 } })
-    gems.total("gems", function(data)
-        return data.amount
-    end)
+    local gems = store.slice<<Gems>>({
+        key = "gems",
+        default = { amount = 0 },
+        valuables = {
+            gems = function(data)
+                return data.amount
+            end,
+        },
+    })
     local grantGems = gems.operation({
         name = "Gems.purchase",
         category = "IAP",

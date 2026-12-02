@@ -1,105 +1,46 @@
-# Sessions and the lease
+# Sessions
 
-A **session** is one server's hold on one record, from the moment it acquires the record to the moment it releases or loses it. Only the server that holds a record writes the data the record owns. This page explains how that hold is kept, handed over and lost, in the words a game developer needs; the exact protocol is in [the design](../design.md#7-the-session-protocol).
+A **session** is one server's hold on one player's data, from the moment it loads that data to the moment it saves it for the last time and lets it go. While a server holds a player's data, it is the only server that can change it: another server that tries to save over it is refused by the data store itself. `bindPlayers` opens a session when a player joins and closes it when they leave, so most games never touch a session directly.
 
-## What is stored in the key
+This page says what a session means for your game: what is saved and when, what happens when a player changes server, what an outage does, and how to measure the time a player was away.
 
-All the slices of a player live in one DataStore key, next to a small header the library keeps:
+## What a session gives you
 
-| Field | What it is for |
-|---|---|
-| owner and **epoch** | which session holds the record, and a number that goes up every time ownership changes hands. It never goes down, even when the record is released. |
-| **renewal counter** | goes up at every renewal of the holder: the sign of life another server watches. |
-| **revision** and `lastSession` | the number of this session's last write, so a late copy of an older write is recognised and cancelled, and a save that returned an error can be recognised later as having landed. |
-| release request | written by a server that wants the record, naming the session it targets. |
+- **One writer.** Only the server holding the player's data saves it. A server that lost the player, even without knowing it yet, cannot write their data: every save checks who holds it, inside the data store's own update.
+- **Synchronous changes.** `apply`, `update` and `read` work on the data in memory and never wait. The library saves in the background.
+- **A known outcome for every save.** Each save says whether it landed (see below).
+- **Value that moves only when it is safe.** While the server is not sure it still holds the player (a save has not landed for a while, the player is changing server), coins and items cannot leave the player: such calls answer `NotConfirmed`, and everything else goes on. See [When value can move](moving-value.md).
 
-Every write of a record is an `UpdateAsync` whose transform checks the owner and the epoch, and cancels if either changed. `SetAsync` is never used on a record. So a server that lost a record cannot write it, whatever it believes: this is the **storage fence**.
+## Saves
 
-## What the library stores in your record
+A held player's data is saved every few seconds (every 10 seconds by default, the option [`renewSeconds`](../reference/options.md#renewseconds)). The same write tells other servers that this server is alive, so it happens even when nothing changed. One consequence matters to a game: **a server that crashes loses at most the last few seconds of play.** When the server shuts down, the library saves every player; there is nothing to write.
 
-A key holds 4 MiB, measured as the length of its JSON. Your slices live in `data`; everything else is the library's. Measured with `lune run overhead` ([bench](../bench.md#record-overhead)), the exact JSON length the data store counts:
-
-| Record | The library's share | Of 4 MiB |
-|---|---:|---:|
-| Fresh: a game that uses the core only, a player's first load | 445 bytes | 0.011 % |
-| Typical: core, receipts, inbox and orders, after an hour with 3 purchases, 2 gifts sent, 2 received and one support order | 714 bytes | 0.017 % |
-| Worst: every module on and every bound full | 431 KiB | 10.5 % |
-
-**So the library takes at most about 431 KiB of your 4 MiB**, and less than a kilobyte in a record that has nothing waiting. Seven tenths of the worst case are orders: 100 waiting, each up to the 2000 bytes an order may take (204 KB), and the last 50 refused, kept whole for support (104 KB). A game that does not turn on the orders module never pays them. The zones marked "no bound" below are counted in the worst case at the numbers the bench states (1000 partners of the inbox, 50 markers, 20 items on the ground): they grow with what the player does, not with time.
-
-Every field, who writes it, and why it is there. A field is absent while it is empty, so a record pays only for what it uses.
-
-| Field | Written by | What it holds | Bound | Needed by | Absent |
-|---|---|---|---|---|---|
-| `format` | core | the record format, 2 | one number | S1, S2 | never |
-| `meta.owner` | core | the session that holds the record, the epoch, the renewal counter | one entry, about 90 bytes | P1, P3, P4 | never (no `sessionId` while nobody holds it) |
-| `meta.lastSession` | core | the session and revision of the owner's last write | one entry, about 80 bytes | E1 | before the first owner write |
-| `meta.written` | core | who made the last write: build, server, place, time, whether the owner | one entry, about 125 bytes | I5, A20 | never |
-| `meta.clock` | core | the count of sessions, the holder, the service's stamp of the last owner write | one entry, about 160 bytes | A31, A20 | never once a player loaded it |
-| `meta.fresh` | core | the visit the slices started from their defaults in, under `freshOnJoin` | one entry, about 50 bytes | A34 (a slot follows the visit of its profile) | unless `freshOnJoin` cleared the record |
-| `meta.release` | core | a request to the holder to save and release | one entry, about 125 bytes | P4 | while no server asks |
-| `meta.versions` | core | the migration version of each slice | one number per slice | S2, S3 | while no slice has a migration |
-| `meta.serializers` | core | the serializer version of each slice | one number per slice | S4 | while no slice has a serializer |
-| `meta.erased` | core | when the record was erased | one number | X5 | unless erased |
-| `meta.markers` | core, on the first marker declared | once-only grants and when each was set | no bound: one per marker your operations name | A26 | while no marker applied |
-| `meta.index` | core, with `kinds` | the player's slots, with state and order | `maxSlots`, 5 by default | N7, N8 | while no slot |
-| `meta.members` | core, with `kinds` | in a world record only: its members | `maxRecords`, 50 by default | N7, N8 | always in a profile |
-| `meta.receipts` | receipts | purchase ids granted, with their order of arrival | 500, about 39 bytes each | T5, T6 | before the first purchase |
-| `meta.sent` | inbox | per target record, the last sequence number sent | no bound: one per record ever sent to, about 25 bytes | T1, T3 | before the first transfer |
-| `meta.applied` | inbox | per source record, the last sequence number applied | no bound: one per record ever received from, about 25 bytes | T1, T3 | before the first transfer |
-| `meta.outbox` | inbox | transfers debited, not yet acknowledged | 20, about 160 bytes plus the arguments | T1, T3 | while nothing is on its way |
-| `meta.inbox` | inbox | transfers deposited by other servers, not yet applied | 100, 10 per sender, about 160 bytes plus the arguments | T3 | while nothing waits |
-| `meta.parked` | inbox | transfers whose credit refused, kept for support | no bound on the count | T3 | while no credit refused |
-| `meta.orders` | orders | orders placed by tools, not yet applied | 100, 10 per sender, 2000 bytes each | X4, T3, T6 | while no order waits |
-| `meta.ordersDone` | orders | ids of the orders done | 500, about 43 bytes each | T3 | before the first order |
-| `meta.ordersRefused` | orders | the refused orders, whole, with their reason | 50, up to about 2080 bytes each | X4 | while none refused |
-| `meta.hold` | orders | the order that holds the record | one entry | X4 | while no hold |
-| `meta.tx` | transactions | the prepared transaction, the last outcomes, their count | one transaction, 20 outcomes | T2 | before the first transaction |
-| `meta.giftIntents` | gifts | per gift product, the receiver chosen before the prompt | one per gift product | A33 | while no gift is being bought |
-| `meta.passes` | game passes | the passes whose good was granted | one per pass | T7 | before the first pass |
-| `meta.ground` | drops | the record's items lying on the ground | no bound: one per item dropped, back after 300 s | T1, I1 | while nothing is on the ground |
-| `meta.shared.<kind>` | shared | per shared kind, the writer id, the next sequence number and the intents | one per kind, 20 intents | P6 | before the first `applyFor` on the kind |
-
-The list is the one in `bench/overhead/RecordFieldsFormat.luau`, and a spec fails when the code writes a zone the list does not have. ProfileStore, for comparison, keeps about 310 bytes in a fresh profile and 435 with the purchase-id list its guide puts in `Data` ([comparison](../comparison.md#what-each-keeps-in-a-record)).
-
-## Saves and renewals are one write
-
-A held record is written every renewal period (10 seconds to start with; the bench fixes the final value). That write carries the current data and increases the renewal counter. A profile with nothing changed still writes, because the counter is its sign of life. One consequence matters to a game: **the most a crashed server can lose is one renewal period of play.**
-
-Every save says what happened to it, with one of four outcomes:
+Every save answers one of four outcomes:
 
 | Outcome | Meaning |
 |---|---|
-| `Saved` | The write is in the key. |
-| `NotOwned` | Another server holds the record. Nothing was written, and this session ends (`sessionLost`). |
-| `Failed` | The write cannot have landed: refused before it left, or refused by the service. It is retried at once with back-off, not at the next period. |
-| `Unknown` | The call raised with anything else, or never answered. The write may have landed; the next write finds out, from `lastSession`, and fires `saveResolved`. |
-
-## The lease
-
-The storage fence stops a stale server from *writing*. It does not stop it from *handing out value from memory*: answering a purchase, giving an item to another player, until it hears it lost the record. That is what the **lease** is for.
-
-The lease is a duration on the holder's own clock. It starts from a time read **before** a save is sent, and only if that save answers `Saved`. The holder stops letting value out a margin before the lease ends (25 seconds after its last confirmed save, with the starting values). The check is made at the moment of each call that would let value out, never by a timer, so a server that wakes from a pause cannot move value before any of its threads acts.
-
-Durations are measured with two local clocks (`os.clock` and `os.time`), and the holder takes the larger of the two: if one stopped while the server was frozen, the other still shows the gap. No date written by one server is ever compared with the clock of another.
+| `Saved` | The data is in the data store. |
+| `NotOwned` | Another server holds the player's data. Nothing was written, and this session ends (`sessionLost`). |
+| `Failed` | The save cannot have landed. It is retried at once, with a growing delay, not at the next period. |
+| `Unknown` | The call raised with anything else, or never answered. The save may have landed: the next save finds out and fires `saveResolved`. |
 
 ## Changing server
 
-When a player joins server B while server A still holds their record:
+When a player joins server B while server A still holds their data (a teleport, or a quick rejoin):
 
-1. B writes a **release request** in the key, naming A's session.
-2. A's next write sees the request. A stops value moving at once, then saves and releases in one write.
-3. B, polling with reads that bypass the read cache, sees a free record and acquires it with a new epoch.
+1. B leaves a note in the player's key asking A to let go.
+2. A's next save sees the note. A stops letting value out at once, then saves the player and lets go, in one write.
+3. B sees the data free, takes it, and the player is loaded with everything A saved.
 
-If A is dead (crashed, or frozen for good), B waits until the renewal counter stayed unchanged for the lease plus a margin (35 seconds at the default period), measured on **B's own clock**, from the moment its observation returned. B then takes the record only if the stored owner is still exactly the one it observed. A live holder renews every period (10 seconds by default, the option [`renewSeconds`](../reference/options.md#renewseconds)) and stops letting value out five seconds before its lease of three periods ends, so it is never taken: the counter moves before B's wait ends. The holder writes its lease in the record, and B waits the longer of its own and that one, so servers of two periods, during an update, never take from each other early.
+If A has crashed, B waits until A has clearly stopped saving (about 35 seconds with the default period), measured on B's own clock, then takes the data. A server that is alive keeps saving every period, so it is never taken over by mistake, whatever the clocks of the two servers say.
 
-A load that cannot finish within its bound (90 seconds at the default period, 60 seconds past the lease of the holder it waits for) gives up: the arriving player is sent away with a message, and nothing was written but the request. A failed load never writes a default over existing data.
+A load that cannot finish in time (about 90 seconds by default) gives up: the player is sent away with the message you gave `bindPlayers`, and nothing of their data was changed. A failed load never writes a default over existing data.
 
-Rejoining the **same** server is handled locally: a new load waits for the release already in flight instead of asking the service who holds the record.
+Rejoining the **same** server is handled on that server: the new load waits for the save already on its way.
 
-## Where a record stands
+## Where a player's data stands
 
-`store.state(id)` tells a script where the record of an id stands on this server, with no request: `"None"` (no session here: never loaded, or released), `"Loading"`, `"Held"`, `"Teleporting"` or `"Releasing"`. While it is loading, the second answer says what the load waits for: `"Reading"` the key, `"Waiting"` while another server holds the record (step 2 above), or `"Resolving"` once it is taken, until `loaded` fires. A loading screen can show "waiting for your other server" from it:
+`store.state(id)` tells a script where the data of an id stands on this server, with no request: `"None"` (not loaded here, or already released), `"Loading"`, `"Held"`, `"Teleporting"` or `"Releasing"`. While it is loading, the second answer says what the load waits for: `"Reading"` the data store, `"Waiting"` while another server still holds the player (step 2 above), or `"Resolving"` until `loaded` fires. A loading screen can show "saving your data on your previous server" from it:
 
 ```lua
 local state: Kura.RecordState, phase: Kura.LoadPhase? = store.state(player.UserId)
@@ -110,7 +51,7 @@ end
 
 Annotate the local: the old type solver turns the literals a call answers into `string` in a local with no annotation.
 
-When a session ends, `released` says how its last write ended and why the session ended: `"Left"`, `"Released"`, `"Shutdown"`, `"Teleported"`, `"Requested"` (another server asked for the record), `"Replaced"`, `"Erased"` or `"LoadStopped"`. The `beforeSave` hooks get the same reason on the last save, so a game can, for example, close a round only on a real departure:
+When a session ends, `released` says how its last save ended and why the session ended: `"Left"`, `"Released"`, `"Shutdown"`, `"Teleported"`, `"Requested"` (another server asked for the player), `"Replaced"`, `"Erased"` or `"LoadStopped"`. The `beforeSave` hooks get the same reason on the last save, so a game can, for example, close a round only on a real departure:
 
 ```lua
 store.beforeSave(function(id, last, reason)
@@ -124,34 +65,42 @@ A game that binds its players itself releases a player who left with `releaseAsy
 
 ## Outages
 
-When DataStore calls fail, sessions stay held: nobody is kicked and updates continue in memory. Saves are retried with jitter. Value cannot move until a save lands again (see [When value can move](moving-value.md)). When the service returns, the first `Saved` lets value move again; if another server took the record meanwhile, the answer is `NotOwned`, the session ends, and the progress made on the cut-off server is the only thing lost.
+When data store calls fail, sessions stay held: nobody is kicked and changes go on in memory. Saves are retried. Coins and items cannot leave a player until a save lands again. When the service comes back, the first `Saved` lets value move again; if another server took the player meanwhile, the answer is `NotOwned`, the session ends, and the progress made on the cut-off server is the only thing lost.
 
-No record is ever treated as dead because nothing was written for a long time. After an outage of an hour, a taker still has to watch the holder stay still, so a release that was pending cannot be overtaken by a load starting from older data.
+A player's data is never treated as abandoned just because nothing was written for a long time: after an hour-long outage, a server that wants the player still has to see the holder stay silent first.
 
 ## Time away and offline earnings
 
-A game that pays for the time a player was away (offline earnings), or that gives a reward once a day, needs a duration that two servers agree on. A server's `os.time` is not one: the clocks of two Roblox servers differ, by seconds and sometimes by much more, and a date one server wrote compared with another server's clock gives a gap that is wrong by their difference. So the library measures the time away with the clock of the **data store service**, which stamps every write of a key (`UpdatedTime`) and its creation (`CreatedTime`).
+A game that pays for the time a player was away (offline earnings), or that gives a reward once a day, needs a duration that two servers agree on. A server's `os.time` is not one: the clocks of two Roblox servers differ, by seconds and sometimes by much more. So the library measures the time away with the clock of the **data store service**, which stamps every write of a key.
 
-`store.info(id)` gives, for the session this server holds:
+`store.info(id)` gives, for the player this server holds:
 
 | Field | What it is |
 |---|---|
-| `created` | when the key was created, on the service's clock |
-| `loaded` | the service's stamp of the write that took the record for this session |
-| `lastOwnerWrite` | the service's stamp of the last save of the player's previous session |
-| `awaySeconds` | `loaded - lastOwnerWrite`, never below 0: two stamps of one key by one clock |
-| `sessions` | the player sessions the record had, this one included |
+| `created` | when the player's data was first created, on the service's clock |
+| `loaded` | when this session took the player's data, on the service's clock |
+| `lastOwnerWrite` | the last save of the player's previous session, on the service's clock |
+| `awaySeconds` | `loaded - lastOwnerWrite`, never below 0 |
+| `sessions` | how many sessions the player had, this one included |
 
-How the last owner write is known: every save of a player's session marks itself as the owner's (`written.owner`), and **every write of the library, whoever makes it, starts by copying the stamp of the value it replaces into the record when that value was an owner's** (the fold, design 29.5). The stamp of a release therefore enters the record at the next write: a gift deposited in the inbox while the player is away, an order of support, or the next load. A deposit is not an owner write, so it never shortens the time away.
+**How close it is.** The time away is never shorter than the true time between the player's last save and this load, and longer by **one save period at most** (10 seconds by default): when a server crashes, its last save that landed was at most one period before the crash. A gift or a support order written while the player was away does not count as one of the player's saves, so it never shortens the time away.
 
-**The bound.** The time away is never under the true time between the player's last save and the load, and over it by **one renewal period at most** (10 seconds): when a server crashes, the last renewal that landed is the last owner write, at most one period before the crash. A save that keeps failing before a crash widens the gap by as long as it failed.
+**When there is no time away.** `awaySeconds` is `nil`, never a guess, on a player's first session, for a tool that loads data without a player, in the `unlocked` mode, and in a view. Treat it as a first visit: pay nothing.
 
-**When there is no time away.** `awaySeconds` is `nil`, never a guess, on the first session of a record, for a tool's quiet load, in the `unlocked` mode (which takes no record), and in a view. The game's code for "no time away" is the code of a first visit: pay nothing. A tool's quiet session (support, a reset) never counts as a session and never shortens the time away of the next player load.
+**Paying once.** Each session is told its own time away, measured from the end of the session before, so paying it at every load pays every second once. The recipe [Offline earnings](../guides/recipes.md#offline-earnings) does it in a few lines. A payment made at the load is saved with the first save, like any change: a crash before that save loses it, and the next load has no time away to pay, so the player is never paid twice.
 
-**Paying once.** The time away belongs to the session: each session is told its own, measured from the end of the session before, so paying it at every load pays every second once. The recipe [Offline earnings](../guides/recipes.md#offline-earnings) does it in a few lines. A payment made at the load reaches the key with the first save, like any change: a crash before that save loses it, and the next load has no time away to pay (the crashed session never saved as owner), so the player is never paid twice.
+Never compute a duration from `os.time` and a date stored in the player's data.
 
-Never compute a duration from `os.time` and a date stored in the record, and never from `written.at`, which is a date for people.
+## How much room the library takes
 
-## The read cache
+A data store key holds 4 MiB. Your slices are the data; the library keeps a small header next to them (who holds the player, the purchases already granted, gifts on their way):
 
-A Roblox server that read a key is served that value again for a few seconds, and the first run of an `UpdateAsync` transform can see it too. A commit is still safe, because the service runs the transform again on the current value. But a *cancel* is only an opinion about the cache, so the library confirms on a fresh read anything that would end something: a session lost, a load refused. Measured on the real service; see [Requirements, section 0](../requirements.md#0-platform-constraints).
+| A player's data | The library's share | Of 4 MiB |
+|---|---:|---:|
+| A game that uses the core only, a player's first load | 445 bytes | 0.011 % |
+| Core, receipts, inbox and orders, after an hour with 3 purchases, 2 gifts sent, 2 received and one support order | 714 bytes | 0.017 % |
+| Every module on and every limit full | 431 KiB | 10.5 % |
+
+So the library takes less than a kilobyte in a typical player's data, and at most about 431 KiB. Most of the worst case is support orders waiting (the orders module); a game that does not turn it on never pays it. ProfileStore keeps about 310 bytes in a fresh profile, for comparison ([Compared with ProfileStore](../comparison.md#what-each-keeps-in-a-record)).
+
+How sessions are built, step by step, is described with the other [internals](../internals.md) of the library.

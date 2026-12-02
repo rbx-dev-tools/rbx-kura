@@ -19,7 +19,6 @@ local addAllowHook = require("./addAllowHook")
 local addRemovable = require("../../libraries/addRemovable")
 local answerLoadRefused = require("../session/answerLoadRefused")
 local applyAll = require("./applyAll")
-local asTable = require("../../libraries/asTable")
 local buildName = require("../naming/buildName")
 local callerSite = require("../../libraries/callerSite")
 local checkManifest = require("../naming/checkManifest")
@@ -182,12 +181,11 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
 
     local function slice<T>(definition: KuraTypes.SliceDefinition<T>): Slice<T>
         local label = `the slice "{tostring(definition.key)}"`
-        local fields = asTable(definition)
-        if fields ~= nil and (fields.totals ~= nil or fields.uniques ~= nil) then
-            -- Luau lets the extra field through a table literal: the moves of value would be lost.
-            error(`{label} declares totals or uniques in its definition: declare them on its handle (A16)`, 0)
-        end
         checkNames("slice", definition, label)
+        if context.mode == "unlocked" and definition.valuables ~= nil then
+            -- No lease keeps a move of value behind an unlocked record (C3).
+            error(`{label} declares valuables: an unlocked instance holds none (C3)`, 0)
+        end
         checkSliceKind(context.kinds, definition.kind, label)
         for _, plugin in context.plugins do
             if table.find(plugin.zones, definition.key) ~= nil then
