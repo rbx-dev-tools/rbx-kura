@@ -26,8 +26,10 @@
 -- and a dropped item stays in its owner's record until a pick-up, a transfer of the same inbox,
 -- moves it (`createCoreDrops`, capability `drops`): the game moves no value by hand on this
 -- adapter. Of the tools, only the sweep of orphan transactions is mapped (`sweepCore`, capability
--- `sweep`). Not mapped yet (design 12): the audit, the other tools, the limits, and the data
--- version of the build in the naming context.
+-- `sweep`), and the switches of a two-step deployment (`rollOutCore`, capability `twoStep`: a
+-- build with `rollout = "twoStep"` runs the switches module, `createCoreSwitches`). Not mapped yet
+-- (design 12): the audit, the other tools, the limits, and the data version of the build in the
+-- naming context.
 local AdapterTypes = require("./AdapterTypes")
 local ControlTypes = require("../../src/core/control/ControlTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
@@ -43,6 +45,7 @@ local createBuild = require("../game/createBuild")
 local createCoreModules = require("./createCoreModules")
 local createCoreRecords = require("./createCoreRecords")
 local createCoreRecordsLayout = require("./createCoreRecordsLayout")
+local createCoreSwitches = require("./createCoreSwitches")
 local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
 local declareCoreOperations = require("./declareCoreOperations")
@@ -52,6 +55,7 @@ local parseName = require("../../src/core/naming/parseName")
 local readCoreStored = require("./readCoreStored")
 local readCoreWorld = require("./readCoreWorld")
 local readGameData = require("../game/readGameData")
+local rollOutCore = require("./rollOutCore")
 local sweepCore = require("./sweepCore")
 local tamperCoreRecord = require("./tamperCoreRecord")
 
@@ -105,6 +109,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             environment = "test",
             mode = mode,
             freezeValues = freezeValues,
+            rollout = options.build.rollout,
             budgetReserve = options.budgetReserve,
             viewReadsPerMinute = options.viewReadsPerMinute,
             -- Slots and member records (N7, N8): an unlocked instance holds no value and no lease,
@@ -116,6 +121,10 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                     member = { maxRecords = CoreAdapterFormat.MAX_MEMBER_RECORDS },
                 },
         })
+        -- A build that writes in two steps asks the switches which pair each slice is saved in.
+        if options.build.rollout == "twoStep" then
+            createCoreSwitches(playerData, services, naming)
+        end
         local gameSlice = declareCoreSlice(playerData, options.build)
         -- Every server of the build declares the slices of its slots and member records, the tool
         -- servers too, so that no instance holds a record whose slices it does not know.
@@ -435,6 +444,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 sweep = true,
                 view = true,
                 records = true,
+                twoStep = true,
             },
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
@@ -458,6 +468,16 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 sweep = function(server: WorldTypes.Server, ids: { string }): boolean
                     local services, playerData = start(server, { build = createBuild() })
                     return sweepCore(server, playerData, services, ids)
+                end,
+                rollOut = function(server: WorldTypes.Server, build: GameTypes.Build, back: GameTypes.Build?): boolean
+                    -- The tool reads the pairs of each build and writes the key: it saves nothing.
+                    local function declared(declaring: GameTypes.Build): PlayerDataTypes.PlayerData
+                        local tool = table.clone(declaring)
+                        tool.rollout = "atOnce"
+                        local _, playerData = start(server, { build = tool })
+                        return playerData
+                    end
+                    return rollOutCore(server, naming, declared(build), if back then declared(back) else nil)
                 end,
             },
         boot = boot,

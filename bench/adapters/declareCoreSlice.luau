@@ -10,10 +10,15 @@
 -- `RENAMED_SLICE_KEY`, whose first step moves the stored slice there, marked as a profile
 -- `renameGame` ran on, with the coins and the items counted before and after. The steps after the
 -- rename are steps of the new slice.
+--
+-- A migration whose operation `migrationDown.<name>` exists declares it as its way back (S3), and
+-- the slice declares the first `build.codecs` entries of `coreCodecs` (S4), so a build can write
+-- the pair of versions of an older one with `rollout = "twoStep"` (design 30.5).
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local GameTypes = require("../game/GameTypes")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local asTable = require("../../src/libraries/asTable")
+local coreCodecs = require("./coreCodecs")
 local createTemplate = require("../game/createTemplate")
 local gameOperations = require("../game/gameOperations")
 local readGameData = require("../game/readGameData")
@@ -59,17 +64,28 @@ local function renameGame(_: unknown, sources: Slices): unknown
     return moved
 end
 
+-- The operation `kind.<name>` of the game run on a copy of the value, as a step function.
+local function runOn(kind: string, name: string): ((value: unknown) -> unknown)?
+    local operation = gameOperations[`{kind}.{name}`]
+    if operation == nil then
+        return nil
+    end
+    return function(value: unknown): unknown
+        local copy = readGameData(value)
+        if copy == nil or not operation(copy, {}) then
+            error(`the {kind} {name} cannot run on this value`, 0)
+        end
+        return copy
+    end
+end
+
 local function step(name: string): PlayerDataTypes.Migration
-    local operation = gameOperations[`migration.{name}`]
     return {
         label = name,
-        up = function(old: unknown): unknown
-            local copy = readGameData(old)
-            if copy == nil or operation == nil or not operation(copy, {}) then
-                error(`the migration {name} cannot run on this value`, 0)
-            end
-            return copy
+        up = runOn("migration", name) or function(): unknown
+            return error(`the migration {name} does not exist`, 0)
         end,
+        down = runOn("migrationDown", name),
         validate = validateGameData,
     }
 end
@@ -101,6 +117,11 @@ local function declareCoreSlice(
         }
         migrations = { rename }
     end
+    -- The first `build.codecs` entries of the codec list (S4), none when 0: the slice as it is.
+    local codecs: { PlayerDataTypes.AnyCodec } = {}
+    for version = 1, build.codecs do
+        table.insert(codecs, coreCodecs[version])
+    end
     local default = createTemplate()
     return playerData.slice({
         key = if renames then CoreAdapterFormat.RENAMED_SLICE_KEY else CoreAdapterFormat.SLICE_KEY,
@@ -114,6 +135,7 @@ local function declareCoreSlice(
             return validateGameData(value)
         end,
         migrations = migrations,
+        codec = if #codecs > 0 then codecs else nil,
     })
 end
 

@@ -4,9 +4,13 @@
 -- transit), the transaction it is prepared for, and what the checks of the schema read. A slice
 -- the test game does not declare is a slice of the record other than the game's, or a field of the
 -- game's slice the game does not know.
+--
+-- The game's slice is decoded through the entry of `coreCodecs` its record names, and its pair of
+-- versions (the codec version and the migration version, S3, S4) is given as stored.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
+local coreCodecs = require("./coreCodecs")
 local coreSliceOf = require("./coreSliceOf")
 local inspectGameData = require("../game/inspectGameData")
 local parseSessionId = require("../../src/core/naming/parseSessionId")
@@ -25,7 +29,11 @@ local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
     if owner.sessionId ~= nil then
         holder = parseSessionId(owner.sessionId)
     end
-    local stored, twice = coreSliceOf(record.data)
+    local encoded, twice = coreSliceOf(record.data)
+    local codecs, versions = record.meta.codecs or {}, record.meta.versions or {}
+    local codec = codecs[CoreAdapterFormat.SLICE_KEY] or 0
+    local entry = coreCodecs[codec]
+    local stored = if entry ~= nil and encoded ~= nil then entry.decode(encoded) else encoded
     local inspection = inspectGameData(stored)
     local unknown = table.clone(inspection.unknown)
     for key in record.data do
@@ -49,6 +57,7 @@ local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
         unknown = unknown,
         -- The game's slice under both keys doubles the player's value: no build can read that.
         corrupt = inspection.corrupt or twice,
+        pair = { codec = codec, version = versions[CoreAdapterFormat.SLICE_KEY] or 0 },
     }
 end
 

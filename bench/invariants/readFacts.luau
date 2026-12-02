@@ -92,14 +92,17 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
             serverOfJob[event.id] = server
         elseif event.kind == "build" and server then
             local migrations: { [string]: boolean } = {}
+            local steps: { string } = {}
             for name in string.gmatch(event.detail or "", "[^,]+") do
                 migrations[name] = true
+                table.insert(steps, name)
             end
             builds[server] = {
                 name = event.id or "",
                 dataVersion = event.amount or 1,
                 acknowledgedReset = event.result == "reset",
                 migrations = migrations,
+                steps = steps,
                 seq = event.seq,
             }
         elseif event.kind == "tool" and event.id == "erase" and event.result == "done" and event.user then

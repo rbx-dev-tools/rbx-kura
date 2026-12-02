@@ -103,6 +103,14 @@ local function createStage(
                     return setSwitch(server, channel, on)
                 end)
             end,
+            rollOut = function(build: GameTypes.Build, back: GameTypes.Build?): boolean
+                local rollOut = tools.rollOut
+                local name = if back then "rollBack" else "rollOut"
+                local pair = `codec{build.codecs}.v{#build.migrations}`
+                return runTool(name, nil, pair, rollOut and function(server: WorldTypes.Server): boolean
+                    return rollOut(server, build, back)
+                end)
+            end,
             isolate = function(userId: number, on: boolean): boolean
                 local isolate = tools.isolate
                 local name = if on then "isolateOn" else "isolateOff"

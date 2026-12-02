@@ -39,6 +39,8 @@ export type ServerBuild = {
     dataVersion: number,
     acknowledgedReset: boolean,
     migrations: { [string]: boolean },
+    -- The same migrations, in the order the build runs them.
+    steps: { string },
     seq: number,
 }
 

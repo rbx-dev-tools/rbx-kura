@@ -25,6 +25,7 @@ local checkTemplateOverwrite = require("./checkTemplateOverwrite")
 local checkThreadErrors = require("./checkThreadErrors")
 local checkTools = require("./checkTools")
 local checkTransactions = require("./checkTransactions")
+local checkTwoStep = require("./checkTwoStep")
 local checkValueMoves = require("./checkValueMoves")
 local checkViews = require("./checkViews")
 local emptyMetrics = require("./emptyMetrics")
@@ -49,6 +50,7 @@ local CHECKS: { InvariantTypes.Check } = {
     checkRefusedLoads,
     checkSchema,
     checkTools,
+    checkTwoStep,
     checkAudit,
     checkNaming,
     checkRecords,

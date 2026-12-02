@@ -145,6 +145,10 @@ export type Library = {
 -- What the library last wrote, when it records it in the key (requirement E1).
 export type LastSession = { session: string, revision: string }
 
+-- The pair of versions the game's data is stored in (S3, S4): the entry of the codec list that
+-- encoded it, and the number of migration steps it went through.
+export type StoredPair = { codec: number, version: number }
+
 -- What a stored value of the profile store means, read by the invariant checker.
 export type StoredProfile = {
     data: GameTypes.GameData?,
@@ -164,6 +168,8 @@ export type StoredProfile = {
     unknown: { string }?,
     -- True when the record holds player data the test game cannot read as its own.
     corrupt: boolean?,
+    -- For a library that stores versions per slice: the pair the game's data is stored in.
+    pair: StoredPair?,
 }
 
 -- What the checker reads of a stored world record, for a library that writes those itself.
@@ -183,6 +189,11 @@ export type Tools = {
     -- Capability `switches`: turns a channel (`gifts`, `trades`, `deposits`) on or off for the
     -- whole experience (requirement X1).
     setSwitch: ((server: WorldTypes.Server, channel: string, on: boolean) -> boolean)?,
+    -- Capability `twoStep`: turns on the switches of the newest pair of versions of every slice of
+    -- `build`, as the tool of a two-step deployment does once every server runs it (S3, design
+    -- 30.5). With `back`, rolls `build` back to that build: the switches of `build` that are not
+    -- switches of `back` are turned off, those of `back` on. The other switches stay as they are.
+    rollOut: ((server: WorldTypes.Server, build: GameTypes.Build, back: GameTypes.Build?) -> boolean)?,
     -- Capability `naming`: gives the player a fresh, separate profile, or takes it away (N4).
     isolate: ((server: WorldTypes.Server, userId: number, on: boolean) -> boolean)?,
     -- Capability `sweep`: finishes what records nobody holds left hanging, undelivered transfers

@@ -58,6 +58,7 @@ local teleportSaveUnknown = require("./stories/teleportSaveUnknown")
 local teleportSaved = require("./stories/teleportSaved")
 local tradeSpam = require("./stories/tradeSpam")
 local transactionInterleaved = require("./stories/transactionInterleaved")
+local twoStepRollout = require("./stories/twoStepRollout")
 local unboundedList = require("./stories/unboundedList")
 local unknownSliceKept = require("./stories/unknownSliceKept")
 local unnoticedDeparture = require("./stories/unnoticedDeparture")
@@ -124,6 +125,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     rollbackAfterPartialMigration,
     sliceRenamedDuringRollout,
     placesPublishedApart,
+    twoStepRollout,
     erasureWhileConnected,
     scopedIdPlayer,
     isolatedTester,
