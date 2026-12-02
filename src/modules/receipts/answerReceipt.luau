@@ -9,7 +9,7 @@
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local processReceipt = require("./processReceipt")
-local readReceipts = require("./readReceipts")
+local readNumbers = require("../../libraries/readNumbers")
 
 local function answerReceipt(context: ReceiptTypes.Context, receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
     local answer: ReceiptTypes.Answer = processReceipt(context, receipt)
@@ -20,7 +20,7 @@ local function answerReceipt(context: ReceiptTypes.Context, receipt: ReceiptType
         if session == nil or host.closing() then
             return answer
         end
-        if readReceipts(host.zone(session, ReceiptFormat.ZONE))[receipt.PurchaseId] == nil then
+        if readNumbers(host.zone(session, ReceiptFormat.ZONE))[receipt.PurchaseId] == nil then
             -- Nothing was granted: there is nothing to save, and the refusal stands.
             return answer
         end

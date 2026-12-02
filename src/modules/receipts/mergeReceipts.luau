@@ -7,18 +7,18 @@
 -- stored ones through.
 --
 -- Returns nil for no receipt at all, so a record that never saw a purchase has no zone.
-local readReceipts = require("./readReceipts")
-local trimReceipts = require("./trimReceipts")
+local keepNewest = require("../../libraries/keepNewest")
+local readNumbers = require("../../libraries/readNumbers")
 
 local function mergeReceipts(stored: unknown, memory: unknown, kept: number): { [string]: number }?
-    local merged = readReceipts(stored)
-    for purchaseId, order in readReceipts(memory) do
+    local merged = readNumbers(stored)
+    for purchaseId, order in readNumbers(memory) do
         merged[purchaseId] = order
     end
     if next(merged) == nil then
         return nil
     end
-    return trimReceipts(merged, kept)
+    return keepNewest(merged, kept)
 end
 
 return mergeReceipts

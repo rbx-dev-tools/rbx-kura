@@ -1,7 +1,8 @@
--- Keeps the `kept` most recent receipts: the highest orders of arrival, and the purchase id to
--- decide between equal orders, so the result never depends on the order of iteration. Returns the
--- table it was given when nothing has to go.
-local function trimReceipts(receipts: { [string]: number }, kept: number): { [string]: number }
+-- Keeps the `kept` most recent entries of an id -> order of arrival map (the purchase ids of the
+-- receipts, the ids of the orders done): the highest orders, and the id to decide between equal
+-- orders, so the result never depends on the order of iteration. Returns the table it was given
+-- when nothing has to go.
+local function keepNewest(receipts: { [string]: number }, kept: number): { [string]: number }
     local ids: { string } = {}
     for purchaseId in receipts do
         table.insert(ids, purchaseId)
@@ -22,4 +23,4 @@ local function trimReceipts(receipts: { [string]: number }, kept: number): { [st
     return trimmed
 end
 
-return trimReceipts
+return keepNewest

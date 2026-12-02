@@ -25,7 +25,7 @@ local ReceiptTypes = require("./ReceiptTypes")
 local answerReceipt = require("./answerReceipt")
 local decisionOf = require("./decisionOf")
 local mergeReceipts = require("./mergeReceipts")
-local readReceipts = require("./readReceipts")
+local readNumbers = require("../../libraries/readNumbers")
 
 type Session = PlayerDataTypes.Session
 
@@ -75,7 +75,7 @@ local function createReceipts(
         resolveOnLoad = function(session: Session, seen: { [string]: unknown }): boolean
             local saved: { [string]: boolean } = {}
             local last = 0
-            for purchaseId, order in readReceipts(seen[ReceiptFormat.ZONE]) do
+            for purchaseId, order in readNumbers(seen[ReceiptFormat.ZONE]) do
                 saved[purchaseId] = true
                 last = math.max(last, order)
             end

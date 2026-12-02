@@ -22,8 +22,8 @@ local LibraryTypes = require("../../libraries/LibraryTypes")
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local failureVerb = require("../../libraries/failureVerb")
-local readReceipts = require("./readReceipts")
-local trimReceipts = require("./trimReceipts")
+local keepNewest = require("../../libraries/keepNewest")
+local readNumbers = require("../../libraries/readNumbers")
 
 local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
     local host = context.host
@@ -49,7 +49,7 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
         return "PurchaseGranted"
     end
 
-    if readReceipts(host.zone(session, ReceiptFormat.ZONE))[purchaseId] == nil then
+    if readNumbers(host.zone(session, ReceiptFormat.ZONE))[purchaseId] == nil then
         local grant = context.grants[receipt.ProductId]
         if grant == nil then
             report.warn(`receipts: no handler for the product {receipt.ProductId}`)
@@ -79,10 +79,10 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
                 report.count(ReceiptFormat.COUNT_PARTIAL_GRANT, 1)
             end
             -- A new table: a zone is replaced, never changed in place.
-            local memory = readReceipts(host.zone(session, ReceiptFormat.ZONE))
+            local memory = readNumbers(host.zone(session, ReceiptFormat.ZONE))
             memory[purchaseId] = state.next
             state.next += 1
-            host.setZone(session, ReceiptFormat.ZONE, trimReceipts(memory, context.kept))
+            host.setZone(session, ReceiptFormat.ZONE, keepNewest(memory, context.kept))
             kept = true
         end)
         if not kept then

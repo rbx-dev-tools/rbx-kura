@@ -213,7 +213,7 @@ src/
 
   modules/
     receipts/                       ReceiptTypes, ReceiptFormat, createReceipts, processReceipt,
-                                    mergeReceipts, readReceipts, trimReceipts
+                                    mergeReceipts (readNumbers, keepNewest: libraries/)
     inbox/                          InboxTypes, InboxFormat, createInbox, transfer, send,
                                     depositTransform, deliverOutbox, applyInbox, mergeInbox,
                                     sweepOutbox
