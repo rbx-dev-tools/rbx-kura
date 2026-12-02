@@ -35,11 +35,11 @@ Every module follows one rule: the package is `kura/<name>` in the folder `modul
 |---|---|---|---|
 | receipts | `kura/receipts`, `modules/receipts` | `create` | |
 | game passes | `kura/game_passes`, `modules/gamePasses` | `create` | |
-| inbox | `kura/inbox`, `modules/inbox` | `create`, and `sweepOutbox` for a tool | |
+| inbox | `kura/inbox`, `modules/inbox` | `create`, and `sweepOutboxAsync` for a tool | |
 | gifts | `kura/gifts`, `modules/gifts` | `create` | inbox, receipts |
 | drops | `kura/drops`, `modules/drops` | `create` | inbox |
 | orders | `kura/orders`, `modules/orders` | `create` | |
-| transactions | `kura/transactions`, `modules/transactions` | `create`, and `sweepTransactions` for a tool | |
+| transactions | `kura/transactions`, `modules/transactions` | `create`, and `sweepTransactionsAsync` for a tool | |
 | shared | `kura/shared`, `modules/shared` | `create` | |
 | audit | `kura/audit`, `modules/audit` | `create`, `createAnalyticsSink`, `mapEconomyEvents` | |
 | switches | `kura/switches`, `modules/switches` | `create` | |

@@ -1,6 +1,6 @@
 -- Yields until this server holds the record of an id, and answers its session, or says why not
 -- (requirement A23): a load refused, with the load's reason; `Left`, its load was given up by its
--- caller because the player left (`bindPlayers` gives it up when the visit ends); `Timeout`,
+-- caller because the player left (`bindPlayersAsync` gives it up when the visit ends); `Timeout`,
 -- `maxSeconds` passed; `Closing`, the server shuts down. It never polls: it is woken by the load
 -- itself (`loadSession`, `answerLoadRefused`) or by its own time limit.
 --
@@ -13,9 +13,9 @@ local answerLoadWaits = require("./answerLoadWaits")
 
 type Answer = KuraTypes.Result<KuraTypes.Session>
 
-local function waitForLoad(context: SessionTypes.Context, id: KuraTypes.Id, maxSeconds: number?): Answer
+local function waitForLoadAsync(context: SessionTypes.Context, id: KuraTypes.Id, maxSeconds: number?): Answer
     if maxSeconds ~= nil and (type(maxSeconds) ~= "number" or maxSeconds ~= maxSeconds or maxSeconds < 0) then
-        error(`waitForLoad: maxSeconds must be a number that is not negative, got {tostring(maxSeconds)}`, 2)
+        error(`waitForLoadAsync: maxSeconds must be a number that is not negative, got {tostring(maxSeconds)}`, 2)
     end
     local held = context.held[id]
     if held ~= nil then
@@ -49,4 +49,4 @@ local function waitForLoad(context: SessionTypes.Context, id: KuraTypes.Id, maxS
     end
 end
 
-return waitForLoad
+return waitForLoadAsync

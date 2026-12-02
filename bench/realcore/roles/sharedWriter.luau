@@ -21,7 +21,7 @@ local function sharedWriter(stage: CoreRunTypes.Stage)
     local done, failed, unresolved = 0, 0, 0
     local reasons: { string } = {}
     for _, pending in pendings do
-        local result = pending.await()
+        local result = pending.awaitAsync()
         local status = pending.status()
         if result.ok then
             done += 1

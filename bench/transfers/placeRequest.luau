@@ -13,11 +13,11 @@ local function placeRequest(
 ): KuraTypes.Result<nil>
     local from: OrdersTypes.Sender = { by = request.by, note = request.note }
     if request.kind == "hold" then
-        return orders.hold(id, orderId, from)
+        return orders.holdAsync(id, orderId, from)
     elseif request.kind == "lift" then
-        return orders.lift(id, orderId, from)
+        return orders.liftAsync(id, orderId, from)
     end
-    return orders.apply(id, orderId, namedOperation(request.operation or ""), request.args, from)
+    return orders.applyAsync(id, orderId, namedOperation(request.operation or ""), request.args, from)
 end
 
 return placeRequest

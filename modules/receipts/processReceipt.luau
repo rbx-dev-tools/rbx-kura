@@ -94,7 +94,7 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
     -- The snapshot of this save is taken after the call, so it holds the grant and its receipt.
     -- It only counts when a write of this very session carried the purchase id: `afterSave` then
     -- marked it, before the save answered.
-    local outcome = host.save(session)
+    local outcome = host.saveAsync(session)
     if outcome == "Saved" and state.saved[purchaseId] then
         report.count(ReceiptFormat.COUNT_GRANTED, 1)
         return "PurchaseGranted"

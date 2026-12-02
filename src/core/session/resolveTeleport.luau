@@ -28,7 +28,7 @@ local function resolveTeleport(
         if session.state ~= "Resolving" then
             break
         end
-        lane.ask("save").await()
+        lane.ask("save").awaitAsync()
     end
     local landed = session.state == "Ended" and session.endOutcome == "Saved" and session.releaseGate == nil
     if landed and not context.closing then

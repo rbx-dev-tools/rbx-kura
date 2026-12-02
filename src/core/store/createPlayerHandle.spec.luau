@@ -20,11 +20,11 @@ return function(spec: SpecTypes.Spec)
         expect.equal(player.userId, USER_ID)
         local waited: KuraTypes.Result<KuraTypes.Session>? = nil
         services.tasks.spawn(function()
-            waited = player.waitForLoad(10)
+            waited = player.waitForLoadAsync(10)
         end)
         expect.equal(player.read(game.coins), nil, "not loaded yet")
         store.loadAsync(USER_ID)
-        expect.truthy(waited ~= nil and waited.ok, "waitForLoad answered the load")
+        expect.truthy(waited ~= nil and waited.ok, "waitForLoadAsync answered the load")
 
         local earned = player.apply(game.earn, 5)
         expect.truthy(earned.ok)

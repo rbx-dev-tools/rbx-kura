@@ -25,7 +25,7 @@ local function showAsync(state: PlayerTextTypes.State, entry: PlayerTextTypes.En
     end
     local running = state.showing[call]
     if running ~= nil then
-        return running.await().text
+        return running.awaitAsync().text
     end
     local gate = createShowing(state.resume)
     state.showing[call] = gate

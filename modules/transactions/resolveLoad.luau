@@ -46,12 +46,12 @@ local function resolveLoad(state: TransactionTypes.State, session: Kura.Session,
     }
     state.holds[session.sessionId] = hold
     local resolved = resolveInMemory(state, hold, decision)
-    if not resolved and host.save(session) == "Saved" and host.isHeld(session) then
+    if not resolved and host.saveAsync(session) == "Saved" and host.isHeld(session) then
         -- An acquisition adopted from an earlier try has no lease until its first saved write.
         -- That save may have answered without this session holding the record any more.
         resolved = resolveInMemory(state, hold, decision)
     end
-    local outcome: Kura.SaveOutcome = if resolved then host.save(session) else "Failed"
+    local outcome: Kura.SaveOutcome = if resolved then host.saveAsync(session) else "Failed"
     if state.holds[session.sessionId] == hold then
         state.holds[session.sessionId] = nil
     end

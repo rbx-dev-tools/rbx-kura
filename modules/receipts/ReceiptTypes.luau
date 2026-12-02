@@ -69,11 +69,11 @@ export type Receipts = {
     -- Replaces and removes as `handle` does.
     handleWith: (productId: number, grant: Grant) -> () -> (),
     -- What the game gives to ProcessReceipt. Yields.
-    process: (receipt: ReceiptInfo) -> Answer,
+    processAsync: (receipt: ReceiptInfo) -> Answer,
     -- What the game gives to `BindReceiptHandler` for developer products. Yields. The same
-    -- handling as `process`, over the same received ids of the record: a purchase delivered
+    -- handling as `processAsync`, over the same received ids of the record: a purchase delivered
     -- through both entry points is granted once.
-    processBound: (receipt: ReceiptInfo) -> Decision,
+    processBoundAsync: (receipt: ReceiptInfo) -> Decision,
     -- The products that have a handler, for the filter of `BindReceiptHandler`.
     products: () -> { number },
 }

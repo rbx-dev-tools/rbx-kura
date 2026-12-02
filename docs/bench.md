@@ -350,7 +350,7 @@ Adapters today:
   `canMoveValue`. Values handed out are frozen, the default of the core;
   `--adapter kura-unfrozen` turns that off ([values.md](values.md)). The slice carries the validation and the migrations of the build (capability
   `schema`); the read without the cache is the fake's own (`server.getFresh`). Its
-  `processReceipt` is `receipts.process` of `modules/receipts`, registered on the instance as
+  `processReceipt` is `receipts.processAsync` of `modules/receipts`, registered on the instance as
   a game registers it: the purchase id goes in the zone of the record with the grant, in one
   write. Its `send` is `inbox.send` of `modules/inbox` (capability `transfers`): a gift or a
   chest deposit is a debit and an outbox entry in one write, delivered once by sequence number.
@@ -371,7 +371,7 @@ Adapters today:
   `readStored` reports the transaction a record is prepared for, so T6 is judged on the core. Its
   tools (`createCoreTools`) each start an instance of the build on the tools machine: the sweep of
   orphan transactions (capability `sweep`, `sweepCore`) on the decision keys it is handed, on the
-  same ports as the trade scenarios (`sweepPortsOf`); `eraseAsync` (`erasure`); `orders.refund`
+  same ports as the trade scenarios (`sweepPortsOf`); `eraseAsync` (`erasure`); `orders.refundAsync`
   (`refunds`); orders, holds and lifts placed from that instance or through the order tool over
   Open Cloud on the simulated service (`orders`, `createSimCloud`), sent again with the same id
   after a failure; `restoreAsync` at the time of a version of the key (`restore`); and the repair
@@ -997,7 +997,7 @@ completes only if the core wakes that thread through the engine. Everything else
 the simulation runs.
 
 - **No player is needed.** A role drives sessions by record id through the public API of the core
-  (`loadAsync`, `update`, `saveAsync`, `releaseAsync`, `canMoveValue`, the signals). `bindPlayers` is
+  (`loadAsync`, `update`, `saveAsync`, `releaseAsync`, `canMoveValue`, the signals). `bindPlayersAsync` is
   not exercised.
 - **The tasks share nothing but the data stores and their clocks.** A role leaves a mark in a
   store of the run when a step is done, and the other waits for it with reads without the cache

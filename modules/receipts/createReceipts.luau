@@ -5,7 +5,7 @@
 --   local receipts = createReceipts(store)
 --   receipts.handle(COINS_PRODUCT, grantCoins, function(receipt) return { amount = 500 } end)
 --   MarketplaceService.ProcessReceipt = function(receipt)
---       return if receipts.process(receipt) == "PurchaseGranted"
+--       return if receipts.processAsync(receipt) == "PurchaseGranted"
 --           then Enum.ProductPurchaseDecision.PurchaseGranted
 --           else Enum.ProductPurchaseDecision.NotProcessedYet
 --   end
@@ -14,7 +14,7 @@
 -- over the same received ids, so a game that moves from one to the other grants nothing twice:
 --
 --   MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receipt)
---       return if receipts.processBound(receipt) == "Processed"
+--       return if receipts.processBoundAsync(receipt) == "Processed"
 --           then Enum.ReceiptDecision.Processed
 --           else Enum.ReceiptDecision.NotProcessedYet
 --   end, receipts.products())
@@ -127,10 +127,10 @@ local function createReceipts(store: Kura.Store, config: ReceiptTypes.Config?): 
         -- the entry and the purchase id leave in the same write, and the delivery follows T3. An
         -- entry is a change of memory: a grant that sends and then fails keeps its purchase id.
         handleWith = handleWith,
-        process = function(receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
+        processAsync = function(receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
             return answerReceipt(context, receipt)
         end,
-        processBound = function(receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Decision
+        processBoundAsync = function(receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Decision
             return decisionOf(answerReceipt(context, receipt))
         end,
         products = function(): { number }

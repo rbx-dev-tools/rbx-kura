@@ -3,8 +3,8 @@
 -- server or by nobody: an operation applied once by the owner, a hold on value, a refund.
 --
 --   local orders = createOrders(store)
---   orders.apply(userId, "ticket-4521", giveCoins, 100, { by = "support" })
---   orders.hold(userId, "ticket-4522", { by = "support", note = "chargeback" })
+--   orders.applyAsync(userId, "ticket-4521", giveCoins, 100, { by = "support" })
+--   orders.holdAsync(userId, "ticket-4522", { by = "support", note = "chargeback" })
 --
 -- A game without orders never calls this, and its records carry none of the zones.
 local Kura = require("./roblox_packages/Kura")
@@ -85,7 +85,7 @@ local function createOrders(store: Kura.Store, config: OrdersTypes.Config?): Ord
     end
 
     return {
-        apply = function<A, R>(
+        applyAsync = function<A, R>(
             id: Kura.Id,
             orderId: string,
             operation: Kura.Operation<A, R>,
@@ -96,13 +96,13 @@ local function createOrders(store: Kura.Store, config: OrdersTypes.Config?): Ord
                 { kind = "apply", by = from.by, operation = operation.name, args = args, note = from.note }
             return place(id, buildOrder(request, nil, 1), orderId)
         end,
-        hold = function(id: Kura.Id, orderId: string, from: OrdersTypes.Sender): Kura.Result<nil>
+        holdAsync = function(id: Kura.Id, orderId: string, from: OrdersTypes.Sender): Kura.Result<nil>
             return place(id, buildOrder(plain("hold", from), nil, 1), orderId)
         end,
-        lift = function(id: Kura.Id, orderId: string, from: OrdersTypes.Sender): Kura.Result<nil>
+        liftAsync = function(id: Kura.Id, orderId: string, from: OrdersTypes.Sender): Kura.Result<nil>
             return place(id, buildOrder(plain("lift", from), nil, 1), orderId)
         end,
-        refund = function<A, R>(
+        refundAsync = function<A, R>(
             id: Kura.Id,
             purchase: string,
             operation: Kura.Operation<A, R>,
@@ -113,7 +113,7 @@ local function createOrders(store: Kura.Store, config: OrdersTypes.Config?): Ord
                 { kind = "apply", by = from.by, operation = operation.name, args = args, note = from.note }
             return place(id, buildOrder(request, purchase, 1), OrdersFormat.REFUND_PREFIX .. purchase)
         end,
-        list = function(id: Kura.Id): Kura.Result<OrdersTypes.OrdersView>
+        listAsync = function(id: Kura.Id): Kura.Result<OrdersTypes.OrdersView>
             local where = host.locate(host.recordOf(id))
             if where == nil then
                 return { ok = false, reason = "WrongKind" }

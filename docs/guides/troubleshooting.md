@@ -133,7 +133,7 @@ end
 
 ## 6. Nobody loads the players
 
-Every call answers `{ ok = false, reason = "NotLoaded" }` and `read` answers `nil`. **No message.** Declaring is not loading: call `bindPlayers` (or `loadAsync` yourself) once everything is declared. Here `declareCoins` is the setup of [the recipes](recipes.md#the-setup):
+Every call answers `{ ok = false, reason = "NotLoaded" }` and `read` answers `nil`. **No message.** Declaring is not loading: call `bindPlayersAsync` (or `loadAsync` yourself) once everything is declared. Here `declareCoins` is the setup of [the recipes](recipes.md#the-setup):
 
 <!-- example: troubleshooting/startupOrder -->
 ```luau
@@ -144,7 +144,7 @@ local inbox = Inbox.create(store)
 local shared = declareCoins(store)
 -- 2. Only then load players. Without this line (or your own `loadAsync`), every call answers
 --    "NotLoaded" and `read` answers nil.
-Kura.bindPlayers(store, {
+Kura.bindPlayersAsync(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -190,7 +190,7 @@ end
 the plug-in "receipts" must register before any record is loaded
 ```
 
-Receipts, transfers, drops, trades, audit and switches take part in every load and save, so each is created before the first player is loaded: create the modules right after the instance, with no wait before `bindPlayers`, as in [the start order above](#6-nobody-loads-the-players).
+Receipts, transfers, drops, trades, audit and switches take part in every load and save, so each is created before the first player is loaded: create the modules right after the instance, with no wait before `bindPlayersAsync`, as in [the start order above](#6-nobody-loads-the-players).
 
 ## 10. The data stores cannot be reached
 
@@ -211,7 +211,7 @@ To know it while it happens, read `store.health()` or listen to `store.signals.h
 |---|---|
 | `the slice "coins" is declared twice` | Declare each slice once; the message names both places. [`checkDeclarations`](studio-and-testing.md#check-the-declarations) finds it before Studio. |
 | `the operation "Coins.earn" is declared twice` | Operation names are unique in the game. |
-| `late slice: "pets" at Pets.luau:4 is declared after the first load, of 1234567890 at Main.server.luau:30`, or `... after bindPlayers at Main.server.luau:12` | Every slice is declared before the first load, the first view and `bindPlayers`, which check the moves between slices once. Require the file that declares it before the call the message names. |
+| `late slice: "pets" at Pets.luau:4 is declared after the first load, of 1234567890 at Main.server.luau:30`, or `... after bindPlayersAsync at Main.server.luau:12` | Every slice is declared before the first load, the first view and `bindPlayersAsync`, which check the moves between slices once. Require the file that declares it before the call the message names. |
 | `the slice "coins" was not declared on this instance` | A handle of another instance: pass the handle this instance returned. |
 | `the store name "..." is too long: the longest store name derived from it, "....quarantine", is over 50 characters` | Shorten `storeName` to 39 characters at most. |
 | `the user id must be a whole number that is not negative, got -1` | A Studio test with several players: [play solo](studio-and-testing.md#test-players-in-studio). |

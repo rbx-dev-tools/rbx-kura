@@ -130,7 +130,7 @@ return function(spec: SpecTypes.Spec)
         host.setZone(old, "notes", { late = true })
         expect.equal(host.zone(new, "notes"), { mine = true }, "the late call changed nothing")
         expect.equal(host.apply(old, "Coins.earn", 5, nil, "debit").reason, "NotLoaded")
-        expect.equal(host.save(old), "NotOwned")
+        expect.equal(host.saveAsync(old), "NotOwned")
         expect.equal(host.canMoveValue(old), false)
     end)
 

@@ -15,7 +15,7 @@ local CloudOrderFormat = require("../tools/orders/CloudOrderFormat")
 local cloudStamp = require("../tools/orders/cloudStamp")
 local liveTransport = require("../bench/cloud/liveTransport")
 local parseOrderArgs = require("../tools/orders/parseOrderArgs")
-local placeCloudOrder = require("../tools/orders/placeCloudOrder")
+local placeCloudOrderAsync = require("../tools/orders/placeCloudOrder")
 local process = require("@lune/process")
 local redact = require("../bench/cloud/redact")
 local stdio = require("@lune/stdio")
@@ -28,7 +28,7 @@ if command == nil then
 end
 assert(command, "exited above")
 
-local result = placeCloudOrder({
+local result = placeCloudOrderAsync({
     transport = liveTransport(),
     apiKey = command.apiKey,
     target = command.target,

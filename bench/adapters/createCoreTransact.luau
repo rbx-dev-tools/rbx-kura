@@ -28,7 +28,7 @@ local function createCoreTransact(
             table.insert(list, transactions.step(userId, operation, step.args))
         end
         local pending = transactions.transact(list)
-        pending.await()
+        pending.awaitAsync()
         local status: KuraTypes.PendingStatus = pending.status()
         if status == "done" then
             return "done"

@@ -27,7 +27,7 @@ local function createCorePasses(
         return { id = GameFormat.PASS_PURCHASE }
     end)
     return function(userId: number)
-        passes.refresh(userId)
+        passes.refreshAsync(userId)
     end
 end
 

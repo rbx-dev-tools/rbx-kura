@@ -23,7 +23,7 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, game:
 
     game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
         -- "PurchaseGranted" once that write is saved, else "NotProcessedYet": Roblox asks again.
-        return if receipts.process(receiptInfo) == "PurchaseGranted"
+        return if receipts.processAsync(receiptInfo) == "PurchaseGranted"
             then Enum.ProductPurchaseDecision.PurchaseGranted
             else Enum.ProductPurchaseDecision.NotProcessedYet
     end

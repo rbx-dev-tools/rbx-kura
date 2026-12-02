@@ -1,5 +1,5 @@
 -- The repair tool of the index (N8, design 29.3): compares the keys a listing of a player's own
--- store found (`ListKeysAsync` through `readPages`, in a tool or a support call) with the index
+-- store found (`ListKeysAsync` through `readPagesAsync`, in a tool or a support call) with the index
 -- of the profile as stored. A key no entry names is `unlisted`, a "ready" entry with no key is
 -- `missing`; an entry "creating" or "deleting" explains either, and the next load of the profile
 -- finishes it. Nothing is removed or written here: what to do with an unlisted key is a person's

@@ -440,7 +440,7 @@ local function createKuraAdapter(
             end
             local receipt: ReceiptTypes.ReceiptInfo =
                 { PurchaseId = purchaseId, PlayerId = held.userId, ProductId = CoreAdapterFormat.PRODUCT }
-            local answer: GameTypes.ReceiptAnswer = receipts.process(receipt)
+            local answer: GameTypes.ReceiptAnswer = receipts.processAsync(receipt)
             grants[purchaseId] = nil
             return answer
         end

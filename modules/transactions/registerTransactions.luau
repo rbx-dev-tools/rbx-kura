@@ -117,7 +117,7 @@ local function registerTransactions(
         transact = function(steps: { Kura.OperationStep }): Kura.Pending<nil>
             return startTransaction(state, steps)
         end,
-        outcome = function(id: string, ids: { Kura.Id }): TransactionTypes.Outcome?
+        outcomeAsync = function(id: string, ids: { Kura.Id }): TransactionTypes.Outcome?
             return outcomeOf(state, id, ids)
         end,
         busy = function(id: Kura.Id, slice: string?): boolean

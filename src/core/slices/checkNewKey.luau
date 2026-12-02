@@ -1,6 +1,6 @@
 -- Raises when a slice, live or retired, cannot be declared under `key` in this registry: a key
 -- that is not a string with text in it, a key already declared as either kind (both places named,
--- A15), or declarations already sealed by a load, a view, `bindPlayers` or a check (design 30.6,
+-- A15), or declarations already sealed by a load, a view, `bindPlayersAsync` or a check (design 30.6,
 -- 31.13), whose order and checks would no longer hold: the error names the slice, where it was
 -- declared and what sealed them first.
 local SliceTypes = require("./SliceTypes")

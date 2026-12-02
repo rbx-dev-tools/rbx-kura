@@ -19,17 +19,17 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     -- Each call yields, and answers a Result.
     local function refund(userId: number, purchaseId: string, coinsGiven: number)
         -- `purchaseId`: the PurchaseId the receipts module granted. `args` is checked against the operation.
-        return orders.refund(userId, purchaseId, refundPack, coinsGiven, { by = "refunds" })
+        return orders.refundAsync(userId, purchaseId, refundPack, coinsGiven, { by = "refunds" })
     end
     local function hold(userId: number, ticket: string, note: string)
-        return orders.hold(userId, ticket, { by = "support", note = note })
+        return orders.holdAsync(userId, ticket, { by = "support", note = note })
     end
     local function lift(userId: number, ticket: string)
-        return orders.lift(userId, ticket, { by = "support" })
+        return orders.liftAsync(userId, ticket, { by = "support" })
     end
     -- What the key holds: what waits, what the owner refused and why, and the hold.
     local function review(userId: number): { string }
-        local listed = orders.list(userId)
+        local listed = orders.listAsync(userId)
         if not listed.ok then
             return { `unreadable: {listed.reason}` }
         end

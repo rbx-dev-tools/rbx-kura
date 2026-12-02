@@ -15,7 +15,7 @@ local function prepareParticipant(state: TransactionTypes.State, hold: Transacti
     end
     hold.phase = "prepared"
     askWrite(state, session, hold.prepared, nil)
-    if host.save(session) ~= "Saved" then
+    if host.saveAsync(session) ~= "Saved" then
         return false
     end
     -- What that write left in the key: `settleSave` made memory follow it before `save` returned.

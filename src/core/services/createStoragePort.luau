@@ -72,7 +72,7 @@ local function createStoragePort(
     local chosen: DataStores? = nil
     local function current(): DataStores
         if chosen == nil then
-            gate.await()
+            gate.awaitAsync()
         end
         local picked = chosen
         if picked == nil then

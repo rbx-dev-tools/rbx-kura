@@ -36,13 +36,13 @@ end)
   the refusal of an operation (`Refused` with its detail), `Invalid`.
 - In version 1 **every record of a transaction is held by the server that runs it** (requirement
   T2). Value that must cross servers goes through the inbox.
-- `transactions.outcome(id, ids)` reads what the records of a transaction hold about it:
+- `transactions.outcomeAsync(id, ids)` reads what the records of a transaction hold about it:
   `"applied"`, `"aborted"`, or nil while none says. It is how a transaction that settled as
   `unresolved` is settled later.
 - `transactions.busy(id, slice)` says whether a transaction reserves a slice of a held record, for
   an interface that greys out a button: from step 0 until its steps are in memory, or its abort
   is known.
-- `sweepTransactions(ports, ids)` is the tool side of requirement T6: it is given decision keys and
+- `sweepTransactionsAsync(ports, ids)` is the tool side of requirement T6: it is given decision keys and
   clears them through short sessions.
 
 ## The protocol, as built
@@ -80,7 +80,7 @@ outcomes of its last transactions. One decision key per transaction, in a store 
 | A pending state is never dropped unresolved (T2) | `mergeTransaction` puts back a stored pending state exactly as the key held it, also one this build cannot read; `resolveLoad` then fails the load, so a record is never served, or written over, with the lock of a transaction lifted and no abort in its decision key. |
 | A credit made meanwhile is kept (T1, T3) | A credit to a reserved slice is refused with `Busy` until the resolution: an operation of the game tries again, a transfer waits in the inbox, which counts `Busy` among the refusals that pass. And the future state is the list of steps, applied by name to the slices as they are at the resolve, not a value that would replace them. |
 | Only the holder writes (P1) | Every write of a participant is a write 2 of the session that holds it. The module never writes a record it does not hold; the decision key is the only thing it writes elsewhere. |
-| Nothing stays hanging (T6) | The abort timeout before the decision; `resolveLoad` at the next load of each record; `sweepTransactions` for the keys that are left. A committed transaction that a broken plug-in blocks (`PluginFailed`) is counted and reported as stuck, not waited for as a lease that reopens. |
+| Nothing stays hanging (T6) | The abort timeout before the decision; `resolveLoad` at the next load of each record; `sweepTransactionsAsync` for the keys that are left. A committed transaction that a broken plug-in blocks (`PluginFailed`) is counted and reported as stuck, not waited for as a lease that reopens. |
 | The sweep disturbs no live server (T6, P1) | Its sessions come from the quiet load: no release request is ever written, and a held record is taken only inside write 1, on the very holder watched for a lease and its margin. |
 
 ## What the module asks of the core
@@ -128,12 +128,12 @@ requirements.
    timeout it asks for the abort.
 6. **The decision is written again when it is already there**, instead of cancelling the write
    (P7).
-7. **`transactions.outcome`** answers from the first record that holds an outcome. One is enough:
+7. **`transactions.outcomeAsync`** answers from the first record that holds an outcome. One is enough:
    by `AllOrNothing` a transaction that one participant applied is applied by every other or still
    stored there under its commit decision, and one that a participant aborted is applied by none.
    The `Pending` itself keeps the stricter rule of the design, every participant.
 8. **The sweep** is a function given the keys to clear and the ports of a tool
-   (`sweepTransactions`); listing the keys older than `TX_SWEEP_SECONDS` is the tool's part.
+   (`sweepTransactionsAsync`); listing the keys older than `TX_SWEEP_SECONDS` is the tool's part.
 9. **A pending state this build cannot read stops the record.** `readZone` hands it back as it
    is (`foreign`), every write carries it through untouched, no other transaction takes its place,
    and the load fails with a count and a warning. A build that reads it resolves it. The design
@@ -422,7 +422,7 @@ prepare and what an ask keeps of memory (`prepareParticipant.spec`), the ask a s
 ## Left to do
 
 - The tool that lists the decision keys older than `TX_SWEEP_SECONDS` and calls
-  `sweepTransactions`, over Open Cloud, with an `open` that leaves live holders alone (see "On
+  `sweepTransactionsAsync`, over Open Cloud, with an `open` that leaves live holders alone (see "On
   which host").
 - The per-player limit of E6 behind `allow`.
 - `modules/transactions/**` in the paths of `conformance.yml`, so that a change of the module

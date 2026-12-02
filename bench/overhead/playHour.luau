@@ -34,7 +34,8 @@ local function playHour(): (unknown, OverheadTypes.Game)
         bought += 1
         local id = purchaseId(bought)
         game.run(function()
-            local answer = receipts.process({ PurchaseId = id, PlayerId = userId, ProductId = OverheadFormat.PRODUCT })
+            local answer =
+                receipts.processAsync({ PurchaseId = id, PlayerId = userId, ProductId = OverheadFormat.PRODUCT })
             expect(answer == "PurchaseGranted", `purchase {id}: {answer}`)
         end)
     end
@@ -54,7 +55,7 @@ local function playHour(): (unknown, OverheadTypes.Game)
         end)
     end
     game.run(function()
-        local placed = orders.apply(
+        local placed = orders.applyAsync(
             player,
             OverheadFormat.ORDER_ID,
             namedOperation("Coins.earn"),

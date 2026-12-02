@@ -4,7 +4,7 @@
 -- server they are reported once and every load is refused with "MigrationFailed" before any read,
 -- so no record is read and no player gets a partial migration; each refusal is counted.
 --
--- `what` names what seals them ("the first load, of 1234567890", "bindPlayers"): the first call
+-- `what` names what seals them ("the first load, of 1234567890", "bindPlayersAsync"): the first call
 -- keeps it with the game's line that made it, for the error of a slice declared later (A15,
 -- design 31.13). The line is looked up once, when nothing sealed them yet.
 local SessionTypes = require("./SessionTypes")

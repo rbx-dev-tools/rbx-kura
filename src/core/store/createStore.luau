@@ -61,7 +61,7 @@ local sessionTimes = require("../session/sessionTimes")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
 local userIdOf = require("./userIdOf")
-local waitForLoad = require("../session/waitForLoad")
+local waitForLoadAsync = require("../session/waitForLoad")
 
 type Id = KuraTypes.Id
 type Slice<T> = KuraTypes.Slice<T>
@@ -269,7 +269,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             -- Nothing was sent: the next periodic save carries the changes (E6).
             return "Failed"
         end
-        return lane.ask("save").await().outcome
+        return lane.ask("save").awaitAsync().outcome
     end
 
     local function loadAsync(id: Id, cancelled: (() -> boolean)?, mode: KuraTypes.LoadMode?): Result<KuraTypes.Session>
@@ -309,7 +309,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         if release == nil then
             return session.endOutcome
         end
-        return release.await().outcome
+        return release.awaitAsync().outcome
     end
 
     local admin = createAdminApi(context, saveAsync)
@@ -356,8 +356,8 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             end
             return teleportSession(context, id, send, cancelled)
         end,
-        waitForLoad = function(id: Id, maxSeconds: number?): Result<KuraTypes.Session>
-            return waitForLoad(context, id, maxSeconds)
+        waitForLoadAsync = function(id: Id, maxSeconds: number?): Result<KuraTypes.Session>
+            return waitForLoadAsync(context, id, maxSeconds)
         end,
         sessionOf = function(id: Id): KuraTypes.Session?
             local session = context.held[id]

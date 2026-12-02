@@ -1,5 +1,5 @@
--- The two entry points of a purchase (requirement T5): `process` for ProcessReceipt and
--- `processBound` for a handler bound with BindReceiptHandler answer from the same received ids, so
+-- The two entry points of a purchase (requirement T5): `processAsync` for ProcessReceipt and
+-- `processBoundAsync` for a handler bound with BindReceiptHandler answer from the same received ids, so
 -- a purchase delivered through both is granted once. And the optional retry of a failed save
 -- inside the same call (`retrySaves`). On the real core, through the receipt bench.
 local ReceiptBenchFormat = require("../../bench/modules/ReceiptBenchFormat")
@@ -33,19 +33,19 @@ return function(spec: SpecTypes.Spec)
         -- Granted through ProcessReceipt, its save failed: the platform asks again, this time
         -- through the bound handler.
         bench.world.failNext("UpdateAsync", bench.keyOf(USER), "before")
-        expect.equal(a.receipts.process(bench.receipt("r1")), "NotProcessedYet")
+        expect.equal(a.receipts.processAsync(bench.receipt("r1")), "NotProcessedYet")
         expect.equal(a.store.saveAsync(USER), "Saved")
-        expect.equal(a.receipts.processBound(bench.receipt("r1")), "Processed")
+        expect.equal(a.receipts.processBoundAsync(bench.receipt("r1")), "Processed")
         expect.equal(bench.granted("r1"), 1, "granted once")
 
         -- Granted through the bound handler, replayed through ProcessReceipt on another server.
-        expect.equal(a.receipts.processBound(bench.receipt("r2")), "Processed")
+        expect.equal(a.receipts.processBoundAsync(bench.receipt("r2")), "Processed")
         a.leave(USER)
         bench.world.advance(5)
         local b = bench.sellCoins("b")
         expect.truthy(b.load(USER))
-        expect.equal(b.receipts.process(bench.receipt("r2")), "PurchaseGranted")
-        expect.equal(b.receipts.processBound(bench.receipt("r2")), "Processed")
+        expect.equal(b.receipts.processAsync(bench.receipt("r2")), "PurchaseGranted")
+        expect.equal(b.receipts.processBoundAsync(bench.receipt("r2")), "Processed")
         expect.equal(bench.granted("r2"), 1, "granted once")
         local wallet = bench.stored(USER)
         expect.equal(wallet and wallet.coins, 2 * ReceiptBenchFormat.COINS)
@@ -54,9 +54,9 @@ return function(spec: SpecTypes.Spec)
     spec.test("a bound handler answers NotProcessedYet where ProcessReceipt would", function(expect)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
-        expect.equal(a.receipts.processBound(bench.receipt("r1")), "NotProcessedYet", "no session")
+        expect.equal(a.receipts.processBoundAsync(bench.receipt("r1")), "NotProcessedYet", "no session")
         a.load(USER)
-        expect.equal(a.receipts.processBound(bench.receipt("r1", 999)), "NotProcessedYet", "no handler")
+        expect.equal(a.receipts.processBoundAsync(bench.receipt("r1", 999)), "NotProcessedYet", "no handler")
         expect.equal(a.receipts.products(), { ReceiptBenchFormat.PRODUCT }, "the filter of the handler")
     end)
 
@@ -66,7 +66,7 @@ return function(spec: SpecTypes.Spec)
         a.load(USER)
         bench.world.failNext("UpdateAsync", bench.keyOf(USER), "before")
         local answer = start(function(): ReceiptTypes.Answer
-            return a.receipts.process(bench.receipt("r1"))
+            return a.receipts.processAsync(bench.receipt("r1"))
         end)
         expect.equal(answer(), nil, "the call waits before its next try")
         expect.equal(bench.granted("r1"), 0)
@@ -81,11 +81,11 @@ return function(spec: SpecTypes.Spec)
         local a = bench.sellCoins("a")
         a.load(USER)
         bench.world.failNext("UpdateAsync", bench.keyOf(USER), "before")
-        expect.equal(a.receipts.process(bench.receipt("r1")), "NotProcessedYet")
+        expect.equal(a.receipts.processAsync(bench.receipt("r1")), "NotProcessedYet")
 
         local b = createReceiptBench().sellCoins("b", { retrySaves = 3 })
         b.load(USER)
-        expect.equal(b.receipts.process(bench.receipt("r2", 999)), "NotProcessedYet", "no grant, no wait")
+        expect.equal(b.receipts.processAsync(bench.receipt("r2", 999)), "NotProcessedYet", "no grant, no wait")
     end)
 
     spec.test("the retries stop when the server closes", function(expect)
@@ -94,7 +94,7 @@ return function(spec: SpecTypes.Spec)
         a.load(USER)
         bench.world.failNext("UpdateAsync", bench.keyOf(USER), "before")
         local answer = start(function(): ReceiptTypes.Answer
-            return a.receipts.process(bench.receipt("r1"))
+            return a.receipts.processAsync(bench.receipt("r1"))
         end)
         bench.world.close("a")
         bench.world.advance(ReceiptFormat.RETRY_SECONDS)

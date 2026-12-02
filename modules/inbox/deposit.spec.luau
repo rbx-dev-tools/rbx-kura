@@ -6,7 +6,7 @@ local deposit = require("./deposit")
 local findStored = require("../../bench/transfers/findStored")
 local limitsOf = require("./limitsOf")
 local runOnStage = require("../../bench/transfers/runOnStage")
-local sweepOutbox = require("./sweepOutbox")
+local sweepOutboxAsync = require("./sweepOutbox")
 
 local SOURCE, TARGET = "player/u1001", "player/u1002"
 local PLACE: NamingTypes.Name = { store = TransferFormat.PLAYER_STORE, key = "u1002" }
@@ -118,20 +118,24 @@ return function(spec: SpecTypes.Spec)
                 ["player/u1003#1"] = to("player/u1003", 1),
                 ["player/u1003#2"] = to("player/u1003", 2),
             }
-            expect.equal(sweepOutbox(locate, LIMITS, "player/u1001", services).outcome, "Absent")
+            expect.equal(sweepOutboxAsync(locate, LIMITS, "player/u1001", services).outcome, "Absent")
             world.backend.write(source.store, source.key, released({ outbox = outbox }), nil, "spec", "SetAsync")
 
             world.faults.failNext("UpdateAsync", "u1003", "before")
-            local first = sweepOutbox(locate, LIMITS, "player/u1001", services)
+            local first = sweepOutboxAsync(locate, LIMITS, "player/u1001", services)
             expect.equal(first, { outcome = "Swept", delivered = 2, waiting = 2 })
             expect.equal(findStored(world, "player/u1003"), nil, "the second was not sent ahead of the first")
-            local second = sweepOutbox(locate, LIMITS, "player/u1001", services)
+            local second = sweepOutboxAsync(locate, LIMITS, "player/u1001", services)
             expect.equal(second, { outcome = "Swept", delivered = 4, waiting = 0 })
 
             local held = released({ outbox = outbox })
             held.meta = { owner = { sessionId = "job#1", epoch = 4, renewCount = 0 }, outbox = outbox }
             world.backend.write(source.store, source.key, held, nil, "spec", "SetAsync")
-            expect.equal(sweepOutbox(locate, LIMITS, "player/u1001", services).outcome, "Held", "left to its holder")
+            expect.equal(
+                sweepOutboxAsync(locate, LIMITS, "player/u1001", services).outcome,
+                "Held",
+                "left to its holder"
+            )
         end)
         local target = findStored(after, "player/u1003")
         expect.equal(target and target.inbox["player/u1001#2"] ~= nil, true)

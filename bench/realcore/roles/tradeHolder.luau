@@ -32,7 +32,7 @@ local function tradeHolder(stage: CoreRunTypes.Stage)
 
     local started = stage.elapsed()
     local pending = module.trade(player, stall, CoreRunFormat.TRADE_PRICE)
-    local result = pending.await()
+    local result = pending.awaitAsync()
     stage.emit(SCENARIO, "trade", {
         status = pending.status(),
         reason = if result.ok then nil else result.reason,

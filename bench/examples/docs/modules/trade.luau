@@ -80,7 +80,7 @@ return function(store: Kura.Store)
             elseif trade.status() == "failed" then
                 print(`trade {trade.id}: nothing changed ({result.reason})`)
             else
-                -- "unresolved": ask `transactions.outcome` later, never undo it yourself.
+                -- "unresolved": ask `transactions.outcomeAsync` later, never undo it yourself.
                 print(`trade {trade.id}: not known yet`)
             end
         end)

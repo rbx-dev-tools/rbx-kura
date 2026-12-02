@@ -100,8 +100,8 @@ local mutants: { TradeTypes.Mutant } = {
     -- prepareParticipant, resolveParticipant
     {
         file = "prepareParticipant",
-        old = 'if host.save(session) ~= "Saved" then',
-        new = 'if host.save(session) == "NotOwned" then',
+        old = 'if host.saveAsync(session) ~= "Saved" then',
+        new = 'if host.saveAsync(session) == "NotOwned" then',
     },
     {
         file = "prepareParticipant",
@@ -225,13 +225,13 @@ local mutants: { TradeTypes.Mutant } = {
     { file = "resolveLoad", old = "if stored.foreign ~= nil then", new = "if false then", model = "LiftWithoutAbort" },
     {
         file = "resolveLoad",
-        old = 'if not resolved and host.save(session) == "Saved" and host.isHeld(session) then',
+        old = 'if not resolved and host.saveAsync(session) == "Saved" and host.isHeld(session) then',
         new = "if false then",
     },
     {
         file = "resolveLoad",
-        old = 'if not resolved and host.save(session) == "Saved" and host.isHeld(session) then',
-        new = 'if not resolved and host.save(session) == "Saved" then',
+        old = 'if not resolved and host.saveAsync(session) == "Saved" and host.isHeld(session) then',
+        new = 'if not resolved and host.saveAsync(session) == "Saved" then',
     },
     { file = "resolveLoad", old = 'if outcome ~= "Saved" or hold.found == nil then', new = "if false then" },
     {

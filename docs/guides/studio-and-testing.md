@@ -68,7 +68,7 @@ local declareCoins = require(ServerStorage.Game.declareCoins)
 local store = Kura.createStore({ storeName = "mygame" })
 declareCoins(store) -- every slice, operation and module, before any player is loaded
 
-Kura.bindPlayers(store, {
+Kura.bindPlayersAsync(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -173,13 +173,13 @@ Put such a file next to your sources and run it with `lune run`. The library shi
 What to know when writing them:
 
 - Every development check is on, as in Studio.
-- A call answers at once. A call that must wait (the load of a record another server holds, `await`) runs in a thread of its own, and ends during an `advance`.
+- A call answers at once. A call that must wait (the load of a record another server holds, `awaitAsync`) runs in a thread of its own, and ends during an `advance`.
 - A mistake your game makes in a listener or an operation goes to `world.failures`: end a test by checking it is empty.
 - The world has no request budget, no read cache and no jitter. A passing test says nothing about those; the library's own fault-injection bench does ([Internals](../internals.md)).
 
 ### Test your player loader
 
-Each server of the world has players. Give its services to the instance, which `bindPlayers` uses, and make players join and leave: the loads, saves and releases run as on a live server, and `kicks` tells who was sent away and why.
+Each server of the world has players. Give its services to the instance, which `bindPlayersAsync` uses, and make players join and leave: the loads, saves and releases run as on a live server, and `kicks` tells who was sent away and why.
 
 <!-- example: studio/players -->
 ```luau
@@ -192,22 +192,22 @@ local world = Testing.createMemoryWorld()
 local services = world.server("server-a") -- its players port is `world.players("server-a")`
 local store = Kura.createStore({ services = services, storeName = "mygame" })
 local game = declareCoins(store)
-Kura.bindPlayers(store, {
+Kura.bindPlayersAsync(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
 
 local players = world.players("server-a")
-players.join(USER) -- PlayerAdded: bindPlayers loads the profile
+players.join(USER) -- PlayerAdded: bindPlayersAsync loads the profile
 assert(store.forPlayer({ UserId = USER }).apply(game.earn, 25).ok, "earned")
-players.leave(USER) -- PlayerRemoving: bindPlayers saves and releases it
+players.leave(USER) -- PlayerRemoving: bindPlayersAsync saves and releases it
 assert(store.sessionOf(USER) == nil, "released")
 
 -- The same player on another server finds what the first one saved.
 local servicesB = world.server("server-b")
 local b = Kura.createStore({ services = servicesB, storeName = "mygame" })
 local again = declareCoins(b)
-Kura.bindPlayers(b, { loadFailed = "Rejoin.", sessionLost = "Moved." })
+Kura.bindPlayersAsync(b, { loadFailed = "Rejoin.", sessionLost = "Moved." })
 world.players("server-b").join(USER)
 local held = b.read(USER, again.coins)
 assert(held ~= nil and held.balance == 25, "saved at the departure")

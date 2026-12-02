@@ -4,9 +4,9 @@
 -- what was asked.
 --
 --   erase     `eraseAsync` (X5): refused with `Held` while a server holds the record.
---   refund    `orders.refund` (T6) with the game's `refundPurchase`, the id `refund/<purchase>`.
---   order     `orders.apply` of the game's `giftCredit` (a credit `order/<id>`), `orders.hold` or
---             `orders.lift` (T3, X4), from this instance or through the order tool over Open
+--   refund    `orders.refundAsync` (T6) with the game's `refundPurchase`, the id `refund/<purchase>`.
+--   order     `orders.applyAsync` of the game's `giftCredit` (a credit `order/<id>`), `orders.holdAsync` or
+--             `orders.liftAsync` (T3, X4), from this instance or through the order tool over Open
 --             Cloud on the simulated service (`createSimCloud`). A call that failed is sent again
 --             with the same order id, so a write that landed answers `Duplicate`, which counts.
 --   restore   `restoreAsync` (X2), at a time the stage picked among the versions of the key.
@@ -87,7 +87,7 @@ local function createCoreTools(naming: NamingTypes.Context, start: CoreAdapterTy
             local orders = createOrders(store)
             local args: GameTypes.OperationArgs = { id = purchaseId }
             return placed(server, function(): KuraTypes.Result<nil>
-                return orders.refund(userId, purchaseId, operations.refundPurchase, args, { by = "refunds" })
+                return orders.refundAsync(userId, purchaseId, operations.refundPurchase, args, { by = "refunds" })
             end)
         end,
         order = function(
@@ -115,11 +115,11 @@ local function createCoreTools(naming: NamingTypes.Context, start: CoreAdapterTy
             local args: GameTypes.OperationArgs = { id = GameFormat.ORDER_PREFIX .. order.id, amount = order.amount }
             return placed(server, function(): KuraTypes.Result<nil>
                 if order.kind == "hold" then
-                    return orders.hold(userId, order.id, from)
+                    return orders.holdAsync(userId, order.id, from)
                 elseif order.kind == "lift" then
-                    return orders.lift(userId, order.id, from)
+                    return orders.liftAsync(userId, order.id, from)
                 end
-                return orders.apply(userId, order.id, operations.giftCredit, args, from)
+                return orders.applyAsync(userId, order.id, operations.giftCredit, args, from)
             end)
         end,
         restore = function(server: WorldTypes.Server, userId: number, atMs: number, build: GameTypes.Build): boolean

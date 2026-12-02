@@ -1,7 +1,7 @@
 local TransferFormat = require("../TransferFormat")
 local TransferTypes = require("../TransferTypes")
 local limitsOf = require("../../../modules/inbox/limitsOf")
-local sweepOutbox = require("../../../modules/inbox/sweepOutbox")
+local sweepOutboxAsync = require("../../../modules/inbox/sweepOutbox")
 
 local LIMITS = limitsOf(nil)
 
@@ -61,7 +61,7 @@ local scenario: TransferTypes.Scenario = {
         local swept = 0
         for _ = 1, 2 do
             c.server.spawn(function()
-                sweepOutbox(c.core.host.locate, LIMITS, "player/u1001", c.core.services)
+                sweepOutboxAsync(c.core.host.locate, LIMITS, "player/u1001", c.core.services)
                 swept += 1
             end)
             stage.sleep(stage.random.range(0, 2))

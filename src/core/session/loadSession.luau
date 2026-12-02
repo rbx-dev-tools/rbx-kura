@@ -67,7 +67,7 @@ local function loadSession(
         waits += 1
         earlier.superseded = true
         startRelease(context, earlier, "Replaced")
-        earlier.ended.awaitFor(services.tasks.delay, SessionFormat.REJOIN_WAIT_SECONDS)
+        earlier.ended.awaitForAsync(services.tasks.delay, SessionFormat.REJOIN_WAIT_SECONDS)
     end
     context.sessions[session.path] = session
 
@@ -143,7 +143,7 @@ local function loadSession(
         -- before the load answers. A session that ended meanwhile has nothing to give back.
         local release = startRelease(context, session, "LoadStopped")
         if release ~= nil then
-            release.await()
+            release.awaitAsync()
         end
         return nil, late
     end
@@ -167,7 +167,7 @@ local function loadSession(
         end
     end
     if context.held[id] == session then
-        -- The callers of `waitForLoad` (A23), once every binder ran.
+        -- The callers of `waitForLoadAsync` (A23), once every binder ran.
         answerLoadWaits(context, id, { ok = true, value = session.handle }, nil)
     end
     return session, nil

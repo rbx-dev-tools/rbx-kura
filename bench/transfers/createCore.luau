@@ -100,7 +100,7 @@ local function createCore(server: WorldTypes.Server, world: WorldTypes.World): (
         release = function(session: Session): KuraTypes.SaveOutcome
             return store.releaseAsync(session)
         end,
-        save = host.save,
+        save = host.saveAsync,
         read = function(id: Id, slice: string): unknown
             local handle = slices[slice]
             return if handle ~= nil then store.read(id, handle) else nil

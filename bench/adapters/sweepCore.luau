@@ -1,5 +1,5 @@
 -- The tool `sweep` of the core's adapter (capability `sweep`, requirement T6): the decision keys
--- `ids` cleared by `sweepTransactions` of the transactions module, through short sessions on the
+-- `ids` cleared by `sweepTransactionsAsync` of the transactions module, through short sessions on the
 -- tool's machine, the way the trade scenarios sweep (`sweepPortsOf`). `store` is a core
 -- started there with the slice and the operations of the test game: the load of a short session
 -- resolves the transaction a record is prepared for, by the module registered here on its host,
@@ -10,7 +10,7 @@ local TradeTypes = require("../transactions/TradeTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local registerTransactions = require("../../modules/transactions/registerTransactions")
 local sweepPortsOf = require("../transactions/sweepPortsOf")
-local sweepTransactions = require("../../modules/transactions/sweepTransactions")
+local sweepTransactionsAsync = require("../../modules/transactions/sweepTransactions")
 
 local function sweepCore(
     server: WorldTypes.Server,
@@ -36,7 +36,7 @@ local function sweepCore(
             return store.releaseAsync(session)
         end,
     }
-    local report = sweepTransactions(sweepPortsOf(core, decisions, server.sleep), ids)
+    local report = sweepTransactionsAsync(sweepPortsOf(core, decisions, server.sleep), ids)
     return #report.left == 0
 end
 

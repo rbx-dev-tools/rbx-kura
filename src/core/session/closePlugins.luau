@@ -33,7 +33,7 @@ local function closePlugins(context: SessionTypes.Context)
         end
     end
     if running > 0 then
-        done.awaitFor(services.tasks.delay, SessionFormat.PLUGIN_CLOSE_SECONDS)
+        done.awaitForAsync(services.tasks.delay, SessionFormat.PLUGIN_CLOSE_SECONDS)
     end
 end
 

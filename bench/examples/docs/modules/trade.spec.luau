@@ -30,7 +30,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(store.host.storeName("decisions"), "docs.decisions")
         expect.equal(world.counts["transactions.decisionRemovals"], 1)
         expect.equal(world.stored("docs.decisions", trade.id), nil)
-        expect.equal(market.transactions.outcome(trade.id, { SELLER, BUYER }), "applied")
+        expect.equal(market.transactions.outcomeAsync(trade.id, { SELLER, BUYER }), "applied")
         expect.equal(world.failures, {})
     end)
 end

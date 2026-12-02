@@ -121,7 +121,7 @@ return function(spec: SpecTypes.Spec)
         host.setZone(session, "notes", { n = 1 })
         local outcomes: { KuraTypes.SaveOutcome } = {}
         coroutine.wrap(function()
-            table.insert(outcomes, host.save(session))
+            table.insert(outcomes, host.saveAsync(session))
         end)()
         -- The first save is in flight with n = 1. The next one is asked for with n = 2 in memory.
         host.setZone(session, "notes", { n = 2 })

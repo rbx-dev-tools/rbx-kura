@@ -7,7 +7,7 @@ A server reads a player's data from memory, at once, once it holds that player. 
 | The data of a player on this server, now | `store.read(userId, slice)` | no |
 | To update a display whenever it changes | `slice.observe(fn)` | no |
 | To react to a change, knowing what it was | `slice.changed(fn)` | no |
-| To wait until a player who just joined is loaded | `store.waitForLoad(userId, seconds)` | yes |
+| To wait until a player who just joined is loaded | `store.waitForLoadAsync(userId, seconds)` | yes |
 | The data of a player who is not on this server | `store.viewAsync(userId)` | yes |
 | A guild or a global counter | `shared.readAsync(id)` | yes |
 
@@ -59,13 +59,13 @@ end)
 
 A listener must not wait and must not change the slice it listens to.
 
-## Wait for a player to load: `waitForLoad`
+## Wait for a player to load: `waitForLoadAsync`
 
 <!-- example: reading/readingData.wait -->
 ```luau
 -- Yields until this server holds the player, or 10 seconds pass.
 local function balanceWhenLoaded(player): number?
-    local loaded = store.waitForLoad(player.UserId, 10)
+    local loaded = store.waitForLoadAsync(player.UserId, 10)
     if not loaded.ok then
         return nil -- loaded.reason says why: "Timeout", "Left", ...
     end
@@ -73,7 +73,7 @@ local function balanceWhenLoaded(player): number?
 end
 ```
 
-`bindPlayers` starts loading a player as soon as they join; the load takes a moment. Code that runs in `PlayerAdded`, or a remote the client fires right after joining, can wait for it. `waitForLoad` never polls: it wakes when the load ends. Without a time limit it waits until the load answers. When the player leaves first, it answers `Left`.
+`bindPlayersAsync` starts loading a player as soon as they join; the load takes a moment. Code that runs in `PlayerAdded`, or a remote the client fires right after joining, can wait for it. `waitForLoadAsync` never polls: it wakes when the load ends. Without a time limit it waits until the load answers. When the player leaves first, it answers `Left`.
 
 Most code does not need it: `observe` runs when the player is loaded, and a click handler can simply do nothing when `read` answers `nil`.
 
@@ -104,6 +104,6 @@ A guild or a global counter is not a player's data: it lives in a key of its own
 
 ## What a read never does
 
-- It never loads a player: only `bindPlayers` (or `loadAsync`) does.
+- It never loads a player: only `bindPlayersAsync` (or `loadAsync`) does.
 - It never answers the default for a player who is not loaded: `nil` means "not here".
 - It never gives you a table you can change in place.

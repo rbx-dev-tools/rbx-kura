@@ -203,7 +203,7 @@ export type Listener = (id: Id, new: unknown, old: unknown, operation: string?, 
 -- session here.
 export type SaveHook = (id: Id, last: boolean, reason: KuraTypes.EndReason?) -> ()
 
--- One caller of `waitForLoad` (A23): its thread, parked until `answer` is set, and the cancel of
+-- One caller of `waitForLoadAsync` (A23): its thread, parked until `answer` is set, and the cancel of
 -- its time limit.
 export type LoadWait = {
     thread: thread,
@@ -284,7 +284,7 @@ export type Context = {
     withinWaiters: { thread },
     -- The reloads after a teleport that may be on their way, by id (`markReload`).
     reloads: { [Id]: number },
-    -- The callers of `waitForLoad` still waiting, by id (A23).
+    -- The callers of `waitForLoadAsync` still waiting, by id (A23).
     loadWaits: { [Id]: { LoadWait } },
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),

@@ -28,7 +28,7 @@ local function requestSave(state: InboxTypes.State, source: InboxTypes.Source)
     host.services.tasks.spawn(function()
         local outcome: Kura.SaveOutcome = "Saved"
         while outcome == "Saved" and host.isHeld(source.session) and waiting(state, source) do
-            outcome = host.save(source.session)
+            outcome = host.saveAsync(source.session)
         end
         source.saving = false
     end)

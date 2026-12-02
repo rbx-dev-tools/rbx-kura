@@ -68,7 +68,7 @@ return function(spec: SpecTypes.Spec)
             expect.truthy(pending["ticket-1"] ~= nil, "the order is in the key")
             expect.equal(done, {})
             local listed = awaitOn(stage, a, 10, function(): KuraTypes.Result<OrdersTypes.OrdersView>
-                return a.orders.list(1002)
+                return a.orders.listAsync(1002)
             end)
             assert(listed ~= nil and listed.ok, "the list failed")
             expect.truthy(listed.value.pending["ticket-1"] ~= nil, "a tool sees it pending")

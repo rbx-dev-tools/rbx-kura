@@ -66,14 +66,14 @@ return function(
     end)
     --- end piece
 
-    Kura.bindPlayers(store, {
+    Kura.bindPlayersAsync(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })
 
     --- piece process
     MarketplaceService.ProcessReceipt = function(receiptInfo)
-        return if receipts.process(receiptInfo) == "PurchaseGranted"
+        return if receipts.processAsync(receiptInfo) == "PurchaseGranted"
             then Enum.ProductPurchaseDecision.PurchaseGranted
             else Enum.ProductPurchaseDecision.NotProcessedYet
     end

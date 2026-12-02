@@ -11,13 +11,13 @@ return function(game: any, Enum: RobloxEnums)
 
     local store = Kura.createStore({ storeName = "mygame" })
     local shop = declareShop(store) -- before any player is loaded
-    Kura.bindPlayers(store, {
+    Kura.bindPlayersAsync(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })
 
     game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
-        return if shop.receipts.process(receiptInfo) == "PurchaseGranted"
+        return if shop.receipts.processAsync(receiptInfo) == "PurchaseGranted"
             then Enum.ProductPurchaseDecision.PurchaseGranted
             else Enum.ProductPurchaseDecision.NotProcessedYet
     end

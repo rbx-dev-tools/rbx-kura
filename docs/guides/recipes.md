@@ -291,7 +291,7 @@ end)
 
 game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
     -- "PurchaseGranted" once that write is saved, else "NotProcessedYet": Roblox asks again.
-    return if receipts.process(receiptInfo) == "PurchaseGranted"
+    return if receipts.processAsync(receiptInfo) == "PurchaseGranted"
         then Enum.ProductPurchaseDecision.PurchaseGranted
         else Enum.ProductPurchaseDecision.NotProcessedYet
 end
@@ -349,7 +349,7 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local orders = Orders.create(store) -- before the first load
     -- Yields. Check who asks before calling it. The ticket id makes a retry safe.
     return function(userId: number, amount: number, ticket: string): string
-        local placed = orders.apply(userId, ticket, giveCoins, amount, { by = "support" })
+        local placed = orders.applyAsync(userId, ticket, giveCoins, amount, { by = "support" })
         if not placed.ok then
             -- "Duplicate": this ticket is in the record already, from an earlier try.
             if placed.reason ~= "Duplicate" then
@@ -729,6 +729,6 @@ if not result.ok then
 end
 ```
 
-The record is saved and released in one write, and your function runs only once that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`bindPlayers` follows it, and loads the record again on `TeleportService.TeleportInitFailed`). `Busy` means a transaction of the player (a trade) was still undecided after a few seconds: nothing was written, try again. Nothing of value goes in `TeleportData`.
+The record is saved and released in one write, and your function runs only once that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`bindPlayersAsync` follows it, and loads the record again on `TeleportService.TeleportInitFailed`). `Busy` means a transaction of the player (a trade) was still undecided after a few seconds: nothing was written, try again. Nothing of value goes in `TeleportData`.
 
 **A restart announced ahead of time** needs no code. When `game.ServerRestartScheduled` fires, the library saves every record at once, and again shortly before the announced time. Sessions stay open, since a restart may come late: the real shutdown is handled as any other (`BindToClose`). Move your players when the event fires if you want them elsewhere before it.

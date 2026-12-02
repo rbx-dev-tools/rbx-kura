@@ -21,7 +21,7 @@ local safeRun = Kura.plugin.safeRun
 
 type Swept = InboxTypes.Swept
 
-local function sweepOutbox(
+local function sweepOutboxAsync(
     locate: (record: string) -> Kura.Name?,
     limits: InboxTypes.Limits,
     source: string,
@@ -66,4 +66,4 @@ local function sweepOutbox(
     return { outcome = "Swept", delivered = delivered, waiting = waiting }
 end
 
-return sweepOutbox
+return sweepOutboxAsync

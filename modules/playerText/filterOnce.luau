@@ -21,7 +21,7 @@ local function filterOnce(
     end
     local running = state.filtering[key]
     if running ~= nil then
-        return running.await()
+        return running.awaitAsync()
     end
     local gate = createFiltering(state.resume)
     state.filtering[key] = gate

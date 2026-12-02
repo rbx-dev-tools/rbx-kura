@@ -10,7 +10,7 @@
 -- through the entry of Kura, as a third-party plug-in would (design 11.1).
 local TransactionTypes = require("@self/TransactionTypes")
 local createTransactions = require("@self/createTransactions")
-local sweepTransactions = require("@self/sweepTransactions")
+local sweepTransactionsAsync = require("@self/sweepTransactions")
 
 export type OperationRef = TransactionTypes.OperationRef
 export type Grouped = TransactionTypes.Grouped
@@ -37,5 +37,5 @@ return table.freeze({
     -- Trades between records this server holds, all or nothing (T2).
     create = createTransactions,
     -- For a tool: clears orphan transactions (T6).
-    sweepTransactions = sweepTransactions,
+    sweepTransactionsAsync = sweepTransactionsAsync,
 })

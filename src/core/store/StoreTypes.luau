@@ -83,7 +83,7 @@ export type Edited = {
     lowered: string?,
 }
 
--- What `bindPlayers` tells a player it sends away.
+-- What `bindPlayersAsync` tells a player it sends away.
 export type PlayerMessages = {
     -- Shown to a player whose data could not be loaded.
     loadFailed: string,
@@ -91,7 +91,7 @@ export type PlayerMessages = {
     sessionLost: string,
 }
 
--- Where one visit of a player stands in `bindPlayers`. "loading": a load of this visit runs, or
+-- Where one visit of a player stands in `bindPlayersAsync`. "loading": a load of this visit runs, or
 -- waits for the reload of the library to answer first. "present": the player is here, with the
 -- session in `session` or none (between a teleport that sent them and its outcome). "gone": the
 -- visit ended; a load still running releases what it gets.

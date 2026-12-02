@@ -12,7 +12,7 @@ local LibraryTypes = require("./LibraryTypes")
 local nextBackoff = require("./nextBackoff")
 local safeCall = require("./safeCall")
 
-local function readPages<T>(
+local function readPagesAsync<T>(
     list: () -> LibraryTypes.Pages<T>,
     wait: (seconds: number) -> number,
     draw: () -> number
@@ -62,4 +62,4 @@ local function readPages<T>(
     end
 end
 
-return readPages
+return readPagesAsync

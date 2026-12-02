@@ -37,7 +37,7 @@ return function(
     -- A purchase, or the start of a trial: PromptGamePassPurchaseFinished fires for both.
     local function purchaseFinished(userId: number, done: boolean)
         if done then
-            passes.refresh(userId)
+            passes.refreshAsync(userId)
         end
     end
 
