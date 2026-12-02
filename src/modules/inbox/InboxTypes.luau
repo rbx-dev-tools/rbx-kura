@@ -8,28 +8,39 @@ local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local RecordTypes = require("../../core/record/RecordTypes")
 
--- One transfer on its way: the stored shape of an entry of `outbox`, `inbox` and `parked`.
+-- One transfer on its way, as the module works with it: an entry of `outbox`, `inbox` and
+-- `parked` with what its key and its zone say (`readDelivery`).
 export type Delivery = {
-    -- Source and target records, "<kind>/<key>".
+    -- Source and target records, "<kind>/<key>". Never stored: the key of an entry names the
+    -- partner, and the record that holds the zone is the other one.
     from: string,
     to: string,
-    -- Per pair of source and target, counted up by the source from the creation time of its key
-    -- in milliseconds, so a record created again after an erasure or a deletion numbers above its
-    -- former self (X5, T3). Entries written before 2026-12-02 counted from 1.
+    -- Per pair of source and target, counted up by the source and never below the time of the
+    -- send in milliseconds (design 11.3, "Bounded memory"); a pair starts above the creation time
+    -- of the source's key and above every number the source forgot. Never stored: it is in the
+    -- key of the entry.
     seq: number,
     -- The number of the entry of the pair before this one, 0 for the first: what the target must
-    -- have applied for this one to be credited in its memory. Absent on an entry written before
-    -- 2026-12-02, whose pair had no gap but a withdrawal: `seq - 1`.
+    -- have applied for this one to be credited in its memory. Absent when the source forgot the
+    -- pair: the entry then always goes through the target's key.
     after: number?,
     -- Name of the credit operation, and what it is given.
     operation: string,
     args: unknown,
-    -- Total name -> amount the debit took, measured, never declared.
+    -- Total name -> amount the debit took, measured, never declared. Not stored when empty.
     amounts: { [string]: number },
     -- Ids of the unique items the debit took (I1), sorted. Absent when it took none.
     uniques: { string }?,
 }
 
+-- An entry as a zone stores it, under its key "<partner>#<seq>" (`storedDelivery`).
+export type StoredDelivery = {
+    after: number?,
+    operation: string,
+    args: unknown,
+    amounts: { [string]: number }?,
+    uniques: { string }?,
+}
 -- Any handle that carries the name of a declared operation: the core's `Operation<A, R>` does.
 export type OperationRef = { name: string }
 
@@ -51,25 +62,44 @@ export type Limits = {
     inboxMaxEntries: number,
     inboxMaxPerSender: number,
     outboxMaxEntries: number,
+    -- Bounded memory (design 11.3): see `InboxFormat`.
+    sentKept: number,
+    appliedMaxPartners: number,
+    appliedKeepSeconds: number,
+    parkedMaxEntries: number,
 }
 
 export type Config = {
     inboxMaxEntries: number?,
     inboxMaxPerSender: number?,
     outboxMaxEntries: number?,
+    sentKept: number?,
+    appliedMaxPartners: number?,
+    appliedKeepSeconds: number?,
+    parkedMaxEntries: number?,
 }
 
 -- What a deposit ended as. "Delivered": the entry is in the target's record, or was applied
 -- there. "InboxFull": refused by a quota, to try again. "Erased": the target can never take
--- it. "Failed": the call failed or its answer could not be confirmed, to try again.
-export type DepositOutcome = "Delivered" | "InboxFull" | "Erased" | "Failed"
+-- it. "TooOld": the target forgot its source, and the entry is at or below the target's floor:
+-- it cannot tell whether it applied it, so the entry stays in the sender's outbox for support,
+-- never credited twice (design 11.3, "Bounded memory"). "Failed": the call failed or its answer
+-- could not be confirmed, to try again.
+export type DepositOutcome = "Delivered" | "InboxFull" | "Erased" | "TooOld" | "Failed"
 
 -- What `deliverEntry` answers: how a deposit ended, or "Later": nothing failed, the confirmation
 -- is not there yet.
 export type DeliveryAnswer = DepositOutcome | "Later"
 
 -- What the deposit transform decided on one value.
-export type DepositDecision = "Added" | "AlreadyApplied" | "AlreadyThere" | "InboxFull" | "Erased" | "Corrupt"
+export type DepositDecision =
+    "Added"
+    | "AlreadyApplied"
+    | "AlreadyThere"
+    | "InboxFull"
+    | "Erased"
+    | "TooOld"
+    | "Corrupt"
 
 -- What a credit did: applied, parked for good, or refused for now.
 export type CreditOutcome = "Applied" | "Parked" | "Later"
@@ -109,6 +139,10 @@ export type State = {
     -- By session id: `applied` as the key holds it for a record this server holds, from its
     -- load or its last saved write. A credit given in memory is confirmed against it.
     savedApplied: { [string]: { [string]: number } },
+    -- By session id, then source: the local clock (`os.clock`) when a credit of this session last
+    -- raised `applied` for that source. A source is not forgotten within `appliedKeepSeconds` of
+    -- it, so its sender has the window to see the credit confirmed (`forgetApplied`). Memory only.
+    creditedAt: { [string]: { [string]: number } },
     -- The number before the first transfer of a new pair from the record `id` held here: the
     -- creation time of its key in milliseconds, 0 when no key info told it.
     firstSeq: (id: KuraTypes.Id) -> number,

@@ -10,6 +10,7 @@ local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local KuraTypes = require("../../KuraTypes")
 local endSource = require("./endSource")
+local limitsOf = require("./limitsOf")
 local mergeInbox = require("./mergeInbox")
 local readDeliveries = require("./readDeliveries")
 local resolveLoad = require("./resolveLoad")
@@ -23,14 +24,11 @@ local function createInbox(store: KuraTypes.Store, config: InboxTypes.Config?): 
     local state: InboxTypes.State = {
         host = host,
         raise = host.services.report.fail,
-        limits = {
-            inboxMaxEntries = (config and config.inboxMaxEntries) or InboxFormat.INBOX_MAX_ENTRIES,
-            inboxMaxPerSender = (config and config.inboxMaxPerSender) or InboxFormat.INBOX_MAX_PER_SENDER,
-            outboxMaxEntries = (config and config.outboxMaxEntries) or InboxFormat.OUTBOX_MAX_ENTRIES,
-        },
+        limits = limitsOf(config),
         transfers = {},
         sources = {},
         savedApplied = {},
+        creditedAt = {},
         firstSeq = function(id: KuraTypes.Id): number
             local info = store.info(id)
             local created = if info ~= nil then info.created else nil
@@ -47,6 +45,8 @@ local function createInbox(store: KuraTypes.Store, config: InboxTypes.Config?): 
             InboxFormat.ZONE_OUTBOX,
             InboxFormat.ZONE_PARKED,
             InboxFormat.ZONE_INBOX,
+            InboxFormat.ZONE_SENT_FLOOR,
+            InboxFormat.ZONE_APPLIED_FLOOR,
         },
         merge = mergeInbox,
         afterSave = function(
@@ -70,7 +70,7 @@ local function createInbox(store: KuraTypes.Store, config: InboxTypes.Config?): 
         if session == nil then
             return {}
         end
-        return readDeliveries(host.zone(session, zone))
+        return readDeliveries(host.zone(session, zone), session.record, zone == InboxFormat.ZONE_OUTBOX)
     end
 
     local inbox: InboxTypes.Inbox = {

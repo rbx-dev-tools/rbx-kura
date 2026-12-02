@@ -9,6 +9,7 @@ local TestingTypes = require("../../testing/TestingTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local deposit = require("../../modules/inbox/deposit")
+local limitsOf = require("../../modules/inbox/limitsOf")
 
 local USER = 1234567890
 local STORE, KEY = "spec", "u1234567890"
@@ -92,7 +93,7 @@ return function(spec: SpecTypes.Spec)
             args = { id = "g1", amount = 5 },
             amounts = { coins = 5 },
         }
-        local limits: InboxTypes.Limits = { inboxMaxEntries = 3, inboxMaxPerSender = 2, outboxMaxEntries = 20 }
+        local limits: InboxTypes.Limits = limitsOf({ inboxMaxEntries = 3, inboxMaxPerSender = 2 })
         local place = { store = STORE, key = KEY }
         expect.equal(deposit(world.server("sender"), place, entry, limits), "Delivered")
         world.advance(200)

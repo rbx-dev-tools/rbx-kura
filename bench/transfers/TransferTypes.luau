@@ -114,6 +114,9 @@ export type Stage = {
     pickUp: (node: Node, userId: number, item: string) -> Pending?,
 }
 
+-- How `createPurgeStory` breaks the purge on purpose, for the specs that show it is caught.
+export type PurgeBite = "none" | "early" | "noFloor"
+
 export type Scenario = {
     name: string,
     -- One line for the tables of the documentation.
@@ -149,6 +152,8 @@ export type Stored = {
     record: RecordTypes.Record,
     sent: { [string]: number },
     applied: { [string]: number },
+    -- The highest number the record forgot from `applied` (design 11.3), 0 when none.
+    appliedFloor: number,
     outbox: { [string]: InboxTypes.Delivery },
     inbox: { [string]: InboxTypes.Delivery },
     parked: { [string]: InboxTypes.Delivery },

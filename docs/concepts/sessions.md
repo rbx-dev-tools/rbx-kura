@@ -21,11 +21,11 @@ A key holds 4 MiB, measured as the length of its JSON. Your slices live in `data
 
 | Record | The library's share | Of 4 MiB |
 |---|---:|---:|
-| Fresh: a game that uses the core only, a player's first load | 445 bytes | 0.011 % |
-| Typical: core, receipts, inbox and orders, after an hour with 3 purchases, 2 gifts sent, 2 received and one support order | 714 bytes | 0.017 % |
-| Worst: every module on and every bound full | 431 KiB | 10.5 % |
+| Fresh: a game that uses the core only, a player's first load | 456 bytes | 0.011 % |
+| Typical: core, receipts, inbox and orders, after an hour with 3 purchases, 2 gifts sent, 2 received and one support order | 739 bytes | 0.018 % |
+| Worst: every module on and every bound full | 158 KiB | 3.8 % |
 
-**So the library takes at most about 431 KiB of your 4 MiB**, and less than a kilobyte in a record that has nothing waiting. Seven tenths of the worst case are orders: 100 waiting, each up to the 2000 bytes an order may take (204 KB), and the last 50 refused, kept whole for support (104 KB). A game that does not turn on the orders module never pays them. The zones marked "no bound" below are counted in the worst case at the numbers the bench states (1000 partners of the inbox, 50 markers, 20 items on the ground): they grow with what the player does, not with time.
+**So the library takes at most about 158 KiB of your 4 MiB**, and less than a kilobyte in a record that has nothing waiting. Every field has a bound; none grows with time or with the number of players a record ever dealt with. The largest parts of the worst case are the orders: 100 waiting, each up to the 500 bytes an order may take (54 KB), and the ids of the last 500 done (21 KB); then 200 markers of the longest name (23 KB) and the last 500 purchase ids, the refund window (19 KB). A game that does not turn on the orders module never pays for them. The transfers remember the 200 sources a record heard from in the last 30 days and the 20 targets it sent to last, and forget the others behind a floor that keeps a forgotten transfer from applying twice ([design 11.3](../design.md#113-inbox-and-transfers-t1-t3-t4), "Bounded memory").
 
 Every field, who writes it, and why it is there. A field is absent while it is empty, so a record pays only for what it uses.
 
@@ -40,23 +40,25 @@ Every field, who writes it, and why it is there. A field is absent while it is e
 | `meta.versions` | core | the migration version of each slice | one number per slice | S2, S3 | while no slice has a migration |
 | `meta.codecs` | core | the codec version of each slice | one number per slice | S4 | while no slice has a codec |
 | `meta.erased` | core | when the record was erased | one number | X5 | unless erased |
-| `meta.markers` | core, on the first marker declared | once-only grants and when each was set | no bound: one per marker your operations name | A26 | while no marker applied |
+| `meta.markers` | core, on the first marker declared | once-only grants and when each was set | 200, names of 100 characters at most; one more is refused with `TooMany` | A26 | while no marker applied |
 | `meta.index` | core, with `kinds` | the player's slots, with state and order | `maxSlots`, 5 by default | N7, N8 | while no slot |
 | `meta.members` | core, with `kinds` | in a world record only: its members | `maxRecords`, 50 by default | N7, N8 | always in a profile |
 | `meta.receipts` | receipts | purchase ids granted, with their order of arrival | 500, about 39 bytes each | T5, T6 | before the first purchase |
-| `meta.sent` | inbox | per target record, the last sequence number sent | no bound: one per record ever sent to, about 25 bytes | T1, T3 | before the first transfer |
-| `meta.applied` | inbox | per source record, the last sequence number applied | no bound: one per record ever received from, about 25 bytes | T1, T3 | before the first transfer |
-| `meta.outbox` | inbox | transfers debited, not yet acknowledged | 20, about 160 bytes plus the arguments | T1, T3 | while nothing is on its way |
-| `meta.inbox` | inbox | transfers deposited by other servers, not yet applied | 100, 10 per sender, about 160 bytes plus the arguments | T3 | while nothing waits |
-| `meta.parked` | inbox | transfers whose credit refused, kept for support | no bound on the count | T3 | while no credit refused |
-| `meta.orders` | orders | orders placed by tools, not yet applied | 100, 10 per sender, 2000 bytes each | X4, T3, T6 | while no order waits |
+| `meta.sent` | inbox | per target record, the last sequence number sent | the targets of the outbox and the 20 most recent others, about 37 bytes each | T1, T3 | before the first transfer |
+| `meta.sentFloor` | inbox | the highest number `sent` forgot | one number | T3 | while `sent` forgot nothing |
+| `meta.applied` | inbox | per source record, the last sequence number applied | 200 sources heard from in the last 30 days, about 37 bytes each | T1, T3 | before the first transfer |
+| `meta.appliedFloor` | inbox | the highest number `applied` forgot: a forgotten source's entry at or below it is refused | one number | T3 | while `applied` forgot nothing |
+| `meta.outbox` | inbox | transfers debited, not yet acknowledged | 20, about 90 bytes plus the arguments | T1, T3 | while nothing is on its way |
+| `meta.inbox` | inbox | transfers deposited by other servers, not yet applied | 100, 10 per sender, about 90 bytes plus the arguments | T3 | while nothing waits |
+| `meta.parked` | inbox | transfers whose credit refused, kept for support | 50; past it a refused credit waits in the inbox | T3 | while no credit refused |
+| `meta.orders` | orders | orders placed by tools, not yet applied | 100, 10 per sender, 500 bytes each | X4, T3, T6 | while no order waits |
 | `meta.ordersDone` | orders | ids of the orders done | 500, about 43 bytes each | T3 | before the first order |
-| `meta.ordersRefused` | orders | the refused orders, whole, with their reason | 50, up to about 2080 bytes each | X4 | while none refused |
+| `meta.ordersRefused` | orders | a summary of each refused order: kind, sender, operation, reason, time | 50, about 140 bytes each | X4 | while none refused |
 | `meta.hold` | orders | the order that holds the record | one entry | X4 | while no hold |
 | `meta.tx` | transactions | the prepared transaction, the last outcomes, their count | one transaction, 20 outcomes | T2 | before the first transaction |
 | `meta.giftIntents` | gifts | per gift product, the receiver chosen before the prompt | one per gift product | A33 | while no gift is being bought |
 | `meta.passes` | game passes | the passes whose good was granted | one per pass | T7 | before the first pass |
-| `meta.ground` | drops | the record's items lying on the ground | no bound: one per item dropped, back after 300 s | T1, I1 | while nothing is on the ground |
+| `meta.ground` | drops | the record's items lying on the ground | 50, one more refused with `TooMany`; each back after 300 s | T1, I1 | while nothing is on the ground |
 | `meta.shared.<kind>` | shared | per shared kind, the writer id, the next sequence number and the intents | one per kind, 20 intents | P6 | before the first `applyFor` on the kind |
 
 The list is the one in `bench/overhead/RecordFieldsFormat.luau`, and a spec fails when the code writes a zone the list does not have. ProfileStore, for comparison, keeps about 310 bytes in a fresh profile and 435 with the purchase-id list its guide puts in `Data` ([comparison](../comparison.md#what-each-keeps-in-a-record)).

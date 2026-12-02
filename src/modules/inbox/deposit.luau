@@ -3,10 +3,10 @@
 --
 -- A transform that cancels has only given an opinion about this server's read cache (design 6.5,
 -- requirement P7). So a cancel is believed only when the same decision is made on a fresh read:
--- "already applied" or "already there" then count as delivered, a full inbox and an erased record
--- as what they are. When the fresh read contradicts the cancel, the cache was stale and the call
--- is sent again. A call that raises may have landed: it is "Failed" here, and the next try
--- answers "already there".
+-- "already applied" or "already there" then count as delivered, a full inbox, an erased record and
+-- an entry below the floor of a target that forgot its source as what they are. When the fresh
+-- read contradicts the cancel, the cache was stale and the call is sent again. A call that raises
+-- may have landed: it is "Failed" here, and the next try answers "already there".
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local NamingTypes = require("../../core/naming/NamingTypes")
@@ -23,6 +23,8 @@ local function settled(decision: InboxTypes.DepositDecision): InboxTypes.Deposit
         return "InboxFull"
     elseif decision == "Erased" then
         return "Erased"
+    elseif decision == "TooOld" then
+        return "TooOld"
     end
     return "Failed"
 end

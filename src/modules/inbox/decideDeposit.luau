@@ -7,6 +7,8 @@
 --   erased                                 nothing                                Erased
 --   seq <= applied[source]                 nothing                                AlreadyApplied
 --   the entry is in the inbox              nothing                                AlreadyThere
+--   source forgotten, seq <= appliedFloor  nothing                                TooOld
+--   a new source past appliedMaxPartners   nothing                                InboxFull
 --   the inbox or the sender is at quota    nothing                                InboxFull
 --   otherwise                              the record with the entry              Added
 --
@@ -20,8 +22,10 @@ local RecordTypes = require("../../core/record/RecordTypes")
 local asTable = require("../../libraries/asTable")
 local entryKey = require("./entryKey")
 local readCounters = require("./readCounters")
-local readDelivery = require("./readDelivery")
+local readFloor = require("./readFloor")
 local readRecord = require("../../core/record/readRecord")
+local splitKey = require("./splitKey")
+local storedDelivery = require("./storedDelivery")
 
 local function decideDeposit(
     value: unknown,
@@ -36,7 +40,7 @@ local function decideDeposit(
             format = RecordFormat.FORMAT,
             data = {},
             meta = { owner = { epoch = 0, renewCount = 0 }, written = written },
-            zones = { [InboxFormat.ZONE_INBOX] = { [key] = entry } },
+            zones = { [InboxFormat.ZONE_INBOX] = { [key] = storedDelivery(entry) } },
         }
         return "Added", created
     end
@@ -46,13 +50,15 @@ local function decideDeposit(
     elseif record.meta.erased ~= nil then
         return "Erased", nil
     end
-    local applied = readCounters(record.zones[InboxFormat.ZONE_APPLIED])[entry.from] or 0
-    if entry.seq <= applied then
+    local applied = readCounters(record.zones[InboxFormat.ZONE_APPLIED])
+    local known = applied[entry.from]
+    if known ~= nil and entry.seq <= known then
         return "AlreadyApplied", nil
     end
 
     local inbox: { [unknown]: unknown } = {}
     local total, fromSender = 0, 0
+    local newSources: { [string]: boolean } = {}
     local stored: { [unknown]: unknown } = asTable(record.zones[InboxFormat.ZONE_INBOX]) or {}
     for storedKey, storedEntry in stored do
         if storedKey == key then
@@ -60,15 +66,39 @@ local function decideDeposit(
         end
         inbox[storedKey] = storedEntry
         total += 1
-        local delivery = readDelivery(storedEntry)
-        if delivery ~= nil and delivery.from == entry.from then
+        local source = splitKey(storedKey)
+        if source == entry.from then
             fromSender += 1
+        elseif source ~= nil and applied[source] == nil then
+            newSources[source] = true
+        end
+    end
+    if known == nil then
+        -- The target does not remember this source. At or below its floor, it may have applied
+        -- this entry and forgotten it: it cannot tell, so it takes nothing (design 11.3).
+        if entry.seq <= readFloor(record.zones[InboxFormat.ZONE_APPLIED_FLOOR]) then
+            return "TooOld", nil
+        end
+        -- One more source to remember: refused while the sources remembered and recent, and
+        -- those waiting in the inbox, reach the bound. The owner forgets the old ones.
+        local recent = written.at * 1000 - limits.appliedKeepSeconds * 1000
+        local remembered = 0
+        for _, seq in applied do
+            if seq >= recent then
+                remembered += 1
+            end
+        end
+        for _ in newSources do
+            remembered += 1
+        end
+        if remembered >= limits.appliedMaxPartners then
+            return "InboxFull", nil
         end
     end
     if total >= limits.inboxMaxEntries or fromSender >= limits.inboxMaxPerSender then
         return "InboxFull", nil
     end
-    inbox[key] = entry
+    inbox[key] = storedDelivery(entry)
 
     local zones = table.clone(record.zones)
     zones[InboxFormat.ZONE_INBOX] = inbox

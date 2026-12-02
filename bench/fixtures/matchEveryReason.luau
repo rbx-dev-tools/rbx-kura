@@ -89,6 +89,8 @@ local function explain(result: KuraTypes.Result<number>): string
         return "you took it back"
     elseif reason == "TooLate" then
         return "it is already on its way"
+    elseif reason == "TooOld" then
+        return "support will look at it"
     elseif reason == "OnHold" then
         return "your account is under review"
     elseif reason == "NotGranted" then

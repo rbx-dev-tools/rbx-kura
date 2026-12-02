@@ -1370,11 +1370,12 @@ the value's JSON (requirements, section 0), through the emulation of `HttpServic
   orders, a player and a friend on one server for an hour: 3 purchases, 2 gifts sent, 2 received,
   one support order applied, measured while the record is held. *Worst*: the typical record with
   each zone replaced by one at its bound, entries of the stored shape the module types give
-  (`buildWorst`): 500 purchase ids, 20 outgoing and 100 incoming transfers, 100 parked, 100
-  orders of 2000 bytes, 500 done and 50 refused, a hold, a transaction of four participants and
-  20 outcomes, 5 slots. The zones no bound limits are taken at stated counts: 1000 partners in
-  `sent` and `applied`, 50 markers, 10 gift products, 20 passes, 20 items on the ground. The
-  arguments of a transfer are those of the hour (`{ amount = 50 }`): the inbox bounds the count of
+  (`buildWorst`): 500 purchase ids, 20 targets in `sent` and 200 sources in `applied` with
+  their floors, 20 outgoing and 100 incoming transfers, 50 parked, 100 orders of 500 bytes, 500
+  done and 50 refused summaries, a hold, a transaction of four participants and 20 outcomes, 5
+  slots, 200 markers of 100 characters, 50 items on the ground. Sequence numbers have 13 digits
+  (milliseconds). The zones the game's catalogue bounds are taken at stated counts: 10 gift
+  products, 20 passes. The arguments of a transfer are those of the hour (`{ amount = 50 }`): the inbox bounds the count of
   its entries, not their size, so a game whose transfers carry more adds that many bytes per entry.
 - **ProfileStore's records are built from its code, never by running it**
   (`profileStoreRecord`): the upstream shape of 1.0.3, read in
@@ -1389,32 +1390,35 @@ Run on 2026-12-02:
 
 | Library | Case | Record | Game's slices | Library | Share of 4 MiB |
 |---|---|---:|---:|---:|---:|
-| this library | fresh | 466 | 21 | 445 | 0.011 % |
-| this library | typical | 737 | 23 | 714 | 0.017 % |
-| this library | worst | 441419 | 23 | 441396 | 10.524 % |
+| this library | fresh | 477 | 21 | 456 | 0.011 % |
+| this library | typical | 762 | 23 | 739 | 0.018 % |
+| this library | worst | 161424 | 23 | 161401 | 3.848 % |
 | ProfileStore | fresh | 331 | 21 | 310 | 0.007 % |
 | ProfileStore | typical | 458 | 23 | 435 | 0.010 % |
 | ProfileStore | worst | 7617 | 23 | 7594 | 0.181 % |
 
-Where the bytes go. Fresh: `meta.clock` 123, `meta.written` 123, `meta.owner` 88,
+Where the bytes go. Fresh: `meta.clock` 123, `meta.written` 123, `meta.owner` 99,
 `meta.lastSession` 80, `format` 11, braces 20. The typical hour adds `meta.receipts` 124,
-`meta.ordersDone` 40, `meta.applied` 35, `meta.sent` 32, and the clock grows to 157 once a write
-folded the stamp of the owner's. The worst case, largest first:
+`meta.applied` 47, `meta.sent` 44, `meta.ordersDone` 40, and the clock grows to 147 once a write
+folded the stamp of the owner's. The worst case, largest first (mission 103 brought it down from
+441396 bytes, 10.5 %: orders capped at 500 bytes, refused orders kept as summaries, `sent`,
+`applied`, `parked`, markers and the ground bounded, entries without their key's fields):
 
 | Field | Bytes | Share of 4 MiB | What bounds it |
 |---|---:|---:|---|
-| `meta.orders` | 204011 | 4.864 % | 100 orders of 2000 bytes (T3, the tunables of C1) |
-| `meta.ordersRefused` | 104059 | 2.481 % | the last 50 refused, whole (design 33.1, decided) |
-| `meta.applied` | 25012 | 0.596 % | no bound: 1000 partners taken |
-| `meta.sent` | 25009 | 0.596 % | no bound: 1000 partners taken |
+| `meta.orders` | 54011 | 1.288 % | 100 orders of 500 bytes (T3, the tunables of C1) |
+| `meta.markers` | 22812 | 0.544 % | 200 markers of 100 characters (`MAX_MARKERS`) |
 | `meta.ordersDone` | 21407 | 0.510 % | 500 ids (T3) |
-| `meta.receipts` | 19405 | 0.463 % | 500 ids (`RECEIPTS_KEPT`) |
-| `meta.parked` | 16011 | 0.382 % | no bound: one inbox's worth taken |
-| `meta.inbox` | 16010 | 0.382 % | 100 entries (T3) |
-| `meta.outbox` | 3211 | 0.077 % | 20 entries |
-| everything else | 7261 | 0.173 % | markers, transaction, ground, passes, gift intents, slots, core fields |
+| `meta.receipts` | 19405 | 0.463 % | 500 ids (`RECEIPTS_KEPT`, the refund window of T6) |
+| `meta.inbox` | 12810 | 0.305 % | 100 entries (T3) |
+| `meta.ordersRefused` | 7159 | 0.171 % | the last 50 refused, as summaries (design 33.1) |
+| `meta.applied` | 7012 | 0.167 % | 200 sources of the last 30 days (`APPLIED_MAX_PARTNERS`) |
+| `meta.parked` | 6411 | 0.153 % | 50 entries (`PARKED_MAX_ENTRIES`) |
+| `meta.ground` | 3561 | 0.085 % | 50 items (`GROUND_MAX_ITEMS`) |
+| `meta.outbox` | 2571 | 0.061 % | 20 entries |
+| everything else | 4242 | 0.101 % | transaction, `sent` and the floors, passes, gift intents, slots, core fields |
 
-ProfileStore keeps 135 bytes less than the core in a fresh record. The core's extra bytes are
+ProfileStore keeps 146 bytes less than the core in a fresh record. The core's extra bytes are
 the guarantees ProfileStore does not give: `lastSession` (E1, a save that landed and raised is
 recognised), `written` (I5, who made the last write) and the service's stamp in `clock` (A20);
 the session id itself, a GUID and a counter, appears in `owner`, `lastSession` and `clock`. Its

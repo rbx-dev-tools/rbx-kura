@@ -21,7 +21,7 @@ local function readRefused(zone: unknown): { [string]: OrdersTypes.RefusedOrder 
     for id, value in stored do
         local fields = asTable(value)
         if type(id) == "string" and fields ~= nil then
-            local kind = readKind(fields.kind)
+            local kind: OrdersTypes.OrderKind? = readKind(fields.kind)
             local by, operation, reason, at, number =
                 fields.by, fields.operation, fields.reason, fields.at, fields.number
             if

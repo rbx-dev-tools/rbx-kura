@@ -287,6 +287,29 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **The documentation site** has a new home page and a look close to VitePress, still built by
   MkDocs Material from `docs/` in place.
 
+### A smaller worst case of the record
+
+`lune run overhead` now measures 456 bytes in a fresh record of the core, 739 after a typical
+hour, and 158 KiB (3.8 % of a key) for the worst case, down from 431 KiB.
+
+- **The inbox forgets old partners** (design 11.3, "Bounded memory"): `sent` keeps the 20 most
+  recent targets and `applied` the sources heard from in the last 30 days, at most 200, each
+  behind a floor stored in the new zones `sentFloor` and `appliedFloor`. New options of
+  `createInbox`: `sentKept`, `appliedMaxPartners`, `appliedKeepSeconds`, `parkedMaxEntries`.
+  A deposit of a forgotten source at or below the floor is refused with the new reason `TooOld`:
+  the entry stays in the sender's outbox and its `Pending` settles with that reason. A `match`
+  over `Reason` ended by `exhaustiveMatch` needs the new branch.
+- **`parked` keeps 50 entries**: a credit refused when it is full waits in the inbox.
+- **Sequence numbers follow the time of the send** in milliseconds, and a stored transfer entry
+  holds only `after`, the operation, its arguments and its non-empty `amounts` and `uniques`.
+- **`sweepOutbox(locate, limits, source, given?)`** takes the record's name and locates its
+  place itself.
+- **Orders**: 500 bytes an order (was 2000), and `ordersRefused` keeps only the kind, the sender,
+  the operation, the reason and the time of each refusal.
+- **Markers and the ground**: a record keeps 200 markers and 50 items on the ground (`maxItems`
+  of `createDrops`); past them an operation answers `TooMany`, with the marker's name or
+  `ground` as detail.
+
 ### Refusing unknown slices (A21)
 
 - One opt-in option, `unknownSlices` on the instance, `"keep"` (default, unchanged) or

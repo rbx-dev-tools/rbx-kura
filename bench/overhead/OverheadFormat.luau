@@ -23,13 +23,11 @@ return table.freeze({
     -- An hour of play, in steps of the memory world's clock.
     HOUR_SECONDS = 3600,
     STEP_SECONDS = 10,
-    -- The worst case of the zones no bound limits: assumptions, said with the figures.
-    PARTNERS = 1000,
-    MARKERS = 50,
+    -- The worst case of the zones the game's catalogue bounds (gift products, passes), and the
+    -- prefix of the marker names: assumptions, said with the figures.
     MARKER_NAME = "event-2026-winter-login-reward-",
     GIFT_PRODUCTS = 10,
     PASSES = 20,
-    GROUND = 20,
     -- The order id of the worst case: a GUID, as a tool would mint it.
     WORST_ORDER_ID = "6f1d2c3b-4a59-4e87-9c6b-%012d",
     -- The ProfileStore guide's cache of purchase ids (https://madstudioroblox.github.io/ProfileStore/devproducts/).

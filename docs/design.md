@@ -1617,7 +1617,8 @@ order, and the owner refuses it with `NotGranted` when its receipts do not hold 
 
 ### 11.3 Inbox and transfers (T1, T3, T4)
 
-**Zones.** Owner: `sent`, `applied`, `outbox`, `parked`. Third party: `inbox`.
+**Zones.** Owner: `sent`, `applied`, `sentFloor`, `appliedFloor`, `outbox`, `parked`. Third
+party: `inbox`.
 
 **API.** `inbox.transfer({ name, debit, credit })` pairs a debit operation with a credit operation.
 `inbox.send(fromId, toId, transfer, args) -> Pending<nil>`.
@@ -1627,10 +1628,14 @@ of applied ids, so what a record remembers is one number per partner.
 
 1. **Debit, in memory.** `send` checks `canMoveValue`, the switch for the transfer's channel, the
    player's rate limit (E6) and `OUTBOX_MAX_ENTRIES`. It runs the debit; the totals' differences
-   become `amounts`. In the same change of memory: `sent[target] + 1` gives `seq`, and the entry
-   `outbox["<target>#<seq>"]` is added, with `after`, the `seq` it follows (0 for the first). The
-   first `seq` of a pair is the creation time of the source key in milliseconds, plus one: a
+   become `amounts`. In the same change of memory the entry `outbox["<target>#<seq>"]` is added,
+   with `seq` the larger of the number after the last one of the pair and the time of the send in
+   milliseconds, and `after`, the `seq` it follows (0 for the first of a pair that never started,
+   none for a pair the source forgot, see "Bounded memory"). The pair's start is `sent[target]`,
+   else the larger of the creation time of the source key in milliseconds and `sentFloor`: a
    record erased and created again never reuses a number a target applied from the old record.
+   The stored entry holds `after`, the operation, its arguments and the non-empty `amounts` and
+   `uniques`: the source, the target and `seq` are in its key and in the record that holds it.
    A refusal settles the `Pending` at once.
 2. **Debit durable (T1).** A save is asked for at once. Nothing leaves the source until that save
    is `Saved`: the debit and the outgoing entry are then in the key, in one write.
@@ -1694,6 +1699,53 @@ answers `AlreadyApplied`.
   the inbox, release.
 
 Not in version 1: returning an entry to its sender when the target can never take it.
+
+**Bounded memory.** A record that trades with many players would keep one number per partner for
+ever in `sent` and `applied`. Both are bounded, behind one floor each, such that forgetting a
+partner never lets an entry apply twice nor be lost.
+
+- *Sender side.* After a send, `sent` keeps the `SENT_KEPT` (20) most recent targets; an older one
+  with an entry still in the outbox is kept. Each target forgotten raises `sentFloor` to its
+  number, in the same change of memory. A later send to it starts above `sentFloor` and carries
+  no `after`, so it is never credited in memory: it goes through the target's key, where the
+  deposit rules below decide. Numbers stay increasing per pair, because they start above every
+  number the source ever gave.
+- *Target side.* After a `Saved` write and after the load, the owner forgets a source when three
+  facts hold: its number is older than `APPLIED_KEEP_SECONDS` (30 days, the window W), the key
+  holds that number (`savedApplied`), and this session gave it no credit within W. Each source
+  forgotten raises `appliedFloor` to its number, in the same change of memory. The key holding
+  the number means the write that stored it also dropped every inbox entry at or below it.
+- *Deposit and credit.* For a source the target does not remember, `depositTransform` refuses an
+  entry at or below `appliedFloor` with `TooOld` (it may be one the target applied), and takes one
+  above it, unless `APPLIED_MAX_PARTNERS` (200) sources are already remembered, which gives
+  `InboxFull`. A credit in memory needs `after` equal to the remembered number, and for an unknown
+  source a number above the floor. The owner credits an inbox entry of an unknown source whatever
+  the floor: it was deposited above the floor of its time. A merge drops a partner that only the
+  key holds at or below the snapshot's floor, and takes the larger of the two floors.
+- *Why nothing applies twice.* An entry the target applied either has its source still in
+  `applied`, and is refused by `seq`, or its source was forgotten, which raised the floor to at
+  least its number, and is refused as `TooOld`. The floor never goes down (the merge takes the
+  larger), and the inbox drops entries only at or below an explicit `applied`.
+- *Why nothing is lost.* An entry is refused only at or below the floor. A floor reached `f` at a
+  time `t` only from a number older than `t - W`, and numbers are send times, so every number at
+  or below the floor was sent more than W before. A gift sent within W of its deposit is never
+  refused. A source's own pair starts above its `sentFloor`, so a forgotten target meets only new,
+  larger numbers. The `creditedAt` rule covers the entry that waited long and was credited with
+  an old number: its source is not forgotten before its sender saw the credit, or the sender's
+  next look would meet the floor and leave an applied entry in its outbox.
+- *The limit.* An entry whose deposit waits longer than W (a source offline for more than 30
+  days with an entry not yet delivered, while the target forgot it) is refused `TooOld`: it stays
+  in the source's outbox, in the key, reported by `inbox.tooOld` and by the `Pending` with the
+  reason `TooOld`, never credited twice. Support can apply it by an order.
+- `parked` keeps at most `PARKED_MAX_ENTRIES` (50): a credit refused when it is full answers
+  `Later` and stays in the inbox, not applied.
+
+The bench scenario `purgeUnderLoad` runs twelve players on three servers who give to each other
+for fifteen minutes with `sentKept` 2 and a window of 300 seconds, through failed, landed and
+delayed writes and a crash, about 90 partners forgotten a run: T1 and T3 hold on the keys at
+rest. Two bites prove the checker sees a wrong purge: a window of 0 loses gifts on their way
+(T3), and a purge that never writes its floor credits a gift twice (T3,
+`createPurgeStory.spec.luau`).
 
 ### 11.4 Transactions (T2, T6)
 

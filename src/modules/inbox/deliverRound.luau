@@ -18,14 +18,21 @@ local nextBackoff = require("../../libraries/nextBackoff")
 local readDeliveries = require("./readDeliveries")
 local sortedEntries = require("./sortedEntries")
 
-local function giveUp(state: InboxTypes.State, source: InboxTypes.Source, entry: InboxTypes.Delivery)
-    -- Returning an entry to its sender is not in version 1: it stays in the outbox, in the key.
+-- The target can never take the entry: erased, or it forgot its source and the entry is below its
+-- floor (design 11.3, "Bounded memory"). Returning an entry to its sender is not in version 1: it
+-- stays in the outbox, in the key, for support.
+local function giveUp(
+    state: InboxTypes.State,
+    source: InboxTypes.Source,
+    entry: InboxTypes.Delivery,
+    reason: "Erased" | "TooOld"
+)
     source.blocked[entry.to] = true
-    state.host.services.report.count("inbox.targetErased", 1)
+    state.host.services.report.count(if reason == "Erased" then "inbox.targetErased" else "inbox.tooOld", 1)
     for key, control in source.pendings do
         if string.sub(key, 1, #entry.to + 1) == entry.to .. InboxFormat.KEY_SEPARATOR then
             source.pendings[key] = nil
-            control.settle("unresolved", { ok = false, reason = "Erased" })
+            control.settle("unresolved", { ok = false, reason = reason })
         end
     end
 end
@@ -43,7 +50,7 @@ local function deliverRound(state: InboxTypes.State, source: InboxTypes.Source):
     local remaining, progressed = false, false
     local wait: number = InboxFormat.DELIVERY_IDLE_SECONDS
     local handled: { [string]: boolean } = {}
-    local outbox = readDeliveries(host.zone(source.session, InboxFormat.ZONE_OUTBOX))
+    local outbox = readDeliveries(host.zone(source.session, InboxFormat.ZONE_OUTBOX), source.session.record, true)
     for _, entry in sortedEntries(outbox, true) do
         local target = entry.to
         local key = entryKey(target, entry.seq)
@@ -69,7 +76,9 @@ local function deliverRound(state: InboxTypes.State, source: InboxTypes.Source):
             acknowledge(state, source, entry)
             progressed = true
         elseif answer == "Erased" then
-            giveUp(state, source, entry)
+            giveUp(state, source, entry, "Erased")
+        elseif answer == "TooOld" then
+            giveUp(state, source, entry, "TooOld")
         elseif answer ~= "Later" then
             local attempt = (source.attempts[target] or 0) + 1
             source.attempts[target] = attempt

@@ -60,6 +60,8 @@ export type Reason =
     | "NotOnGround"
     | "Withdrawn" -- the sender took the transfer back before it left (design 32.5)
     | "TooLate" -- the transfer has left the sender, or is not in its outbox: no withdrawal
+    | "TooOld" -- the target forgot its sender and cannot tell whether it applied the transfer: it
+    -- stays in the outbox of the sender for support, never credited twice (design 11.3)
     -- The orders module (design 33.1).
     | "OnHold" -- a support order holds the record: no value moves until a `lift` order
     | "NotGranted" -- a refund names a purchase the record never granted: recorded, nothing done
