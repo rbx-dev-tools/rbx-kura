@@ -27,6 +27,7 @@ local checkSliceKind = require("./checkSliceKind")
 local closeSessions = require("../session/closeSessions")
 local createAdminApi = require("./createAdminApi")
 local createBudget = require("../budget/createBudget")
+local createHealth = require("../health/createHealth")
 local createHost = require("./createHost")
 local createPlayerHandle = require("./createPlayerHandle")
 local createRecordsApi = require("../records/createRecordsApi")
@@ -139,6 +140,14 @@ local function createPlayerData(
     -- The kinds of records beyond the profile and the world (N7): their plug-in owns the index
     -- and the members zones, and registers before any slice so a slice cannot take their names.
     context.kinds = resolveKinds(config.kinds, context.naming)
+    -- The health of the data stores (A32): held while the budget keeps the saves that carry
+    -- changes back, and counted at each move for the alerts (X3).
+    context.health = createHealth(services.clocks.clock, services.tasks.delay, function(): boolean
+        return context.budget.waitFor("changed") > 0
+    end, function(health: PlayerDataTypes.Health)
+        services.report.count(`health.{health}`, 1)
+        context.signals.healthChanged.fire(health)
+    end)
     local host = createHost(context)
     context.registerPlugin = host.register
     if context.kinds ~= nil then
@@ -369,6 +378,10 @@ local function createPlayerData(
         end,
         host = host,
         storage = storage.state,
+        health = function(): PlayerDataTypes.Health
+            local health = context.health
+            return if health ~= nil then health.state() else "Healthy"
+        end,
         createRecordAsync = records.createRecordAsync,
         deleteRecordAsync = records.deleteRecordAsync,
         resetAsync = admin.resetAsync,

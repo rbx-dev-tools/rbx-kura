@@ -28,6 +28,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "edit",
                         "eraseAsync",
                         "forPlayer",
+                        "health",
                         "createRecordAsync",
                         "deleteRecordAsync",
                         "host",
@@ -291,6 +292,16 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "reason.unknown",
                 what = "a text that is no reason is not a `Reason`",
                 expect = { error = "NotConfirmd" },
+            },
+            {
+                marker = "health.known",
+                what = "`health()` and each of its three states are a `Health` (A32)",
+                expect = { noError = true },
+            },
+            {
+                marker = "health.unknown",
+                what = "a text that is no state of the health is not a `Health`",
+                expect = { error = "Healty" },
             },
             {
                 marker = "teleport.refused",

@@ -203,6 +203,8 @@ Players are sent away with your `loadFailed` message after about 90 seconds, and
 
 Nothing was written over the player's data: a failed load never creates or resets a record.
 
+To know it while it happens, read `playerData.health()` or listen to `playerData.signals.healthChanged`: `"Degraded"` after two failed or throttled data store calls in two minutes, `"Outage"` after five that are at least half the calls. It goes back to `"Healthy"` on its own once two minutes pass with no failure. A game can show a banner, or grey out a shop, from it.
+
 ## Other messages that raise
 
 | Message | Fix |

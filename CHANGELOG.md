@@ -163,6 +163,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Environments** (N3): the set `production`, `staging`, `test`, `studio` stays closed, since
   each name is a class the library acts on. [Options](docs/reference/options.md#what-is-not-an-option)
   shows how a game with several deployments names them, in `game` or in separate experiences.
+- **Health of the data stores** (A32): `playerData.health()` answers `"Healthy"`, `"Degraded"` or
+  `"Outage"` from the data store calls of the core and the request budget, and
+  `signals.healthChanged` tells each change. Type `Health`.
 
 ### Fixed
 

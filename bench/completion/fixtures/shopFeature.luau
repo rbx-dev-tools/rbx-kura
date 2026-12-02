@@ -207,5 +207,8 @@ return function(services: PlayerData.Services, userId: number)
     local stopObserving = coinsSlice.observe(function(_, value)
         local _shown = value.--[[@observe.value]]balance
     end)
+    -- The health of the data stores (A32): a closed union.
+    local _health: PlayerData.Health = --[[@health.unknown="Healty"]]playerData.health()
+    local _outage: PlayerData.Health = --[[@health.known="Outage"]]playerData.health()
     return stopListening, stopCollecting, stopAllowing, stopObserving
 end

@@ -17,6 +17,8 @@ local createMoveSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signa
 local createReleasedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, string> = createSignal
 local createAppliedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<PlayerDataTypes.Applied> =
     createSignal
+local createHealthSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<PlayerDataTypes.Health> =
+    createSignal
 
 -- `detectYields` (A12): the library fires every signal synchronously with what it tells, so a
 -- listener that yields is reported and stopped there, whichever signal it listens to.
@@ -30,6 +32,7 @@ local function createSignals(raise: Raise, detectYields: boolean): PlayerDataTyp
         sessionLost = createIdSignal(raise, yielded),
         released = createReleasedSignal(raise, yielded),
         applied = createAppliedSignal(raise, yielded),
+        healthChanged = createHealthSignal(raise, yielded),
     }
 end
 

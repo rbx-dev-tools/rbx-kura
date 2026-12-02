@@ -4899,3 +4899,52 @@ the first arrival.
 **Why on the host.** `bindPlayers` is built on the instance's public calls and its host, as a
 module is; a seal on the instance would be one more public call that only the loader needs.
 Totals and uniques declared late keep their own message, which already names the slice.
+
+## 32. Parity with other libraries
+
+The calls other Roblox libraries give and this one lacked, from the API parity table of the
+owner's notes. Each subsection is one item or one group of them, with the requirement it adds or
+extends. As in section 31, every change is an addition: a call written before it behaves as
+before.
+
+### 32.3 Health of the data stores (A32, X3, I4)
+
+What existed: the counters of X3 through `report.count` (a game's collector sees them, the game
+itself does not), the budget of E3, which holds back the saves that can wait after a throttle
+code, and saves that fail and are tried again. A game could not ask whether the stores are
+failing. ProfileStore has `IsCriticalState` and `OnCriticalToggle` (critical from 5 failed calls
+in 120 s), DataKeep a `CriticalStateSignal`, Scribe `GetStatus` and `OnStatusChanged`.
+
+**The state.** `health()` answers `"Healthy"`, `"Degraded"` or `"Outage"`, a union of three and
+not a boolean: a game greys out a shop while degraded and shows a banner during an outage.
+`signals.healthChanged` fires with the new state at each change, once, and `health.<state>` is
+counted for the alerts. One monitor per instance (`createHealth`, in `context.health`), so the
+signal of an instance tells of the calls that instance made.
+
+**What feeds it.** Every data store call of the core is told to the monitor by `tellCall`, from
+the answer of `callWithin` it already has: write 1 of a load (`acquireRecord`), write 2
+(`sendSave`), a fresh read (`readFresh`, which the load loop and the checks of a save use), and
+the read of a view (`readView`). A call that returned is answered, whatever its transform
+decided; one that raised is throttled when `classifyThrottle` names a limit, failed otherwise;
+one with no answer within `CALL_TIMEOUT_SECONDS` is a timeout. The last three are incidents. The
+budget is read when the state is judged: a budget that holds back the saves that carry changes
+(`waitFor("changed") > 0`, a pause after a throttle code, a full allowance or a low server
+budget) degrades the stores with no incident, since changes then wait in memory.
+
+**The thresholds** (`HealthFormat`). The calls and incidents are counted by the second over
+`WINDOW_SECONDS` = 120, ProfileStore's window. `"Degraded"` from `DEGRADED_INCIDENTS` = 2: one
+failed call is the noise of a busy service, and two in two minutes say that something keeps
+failing. `"Outage"` from `OUTAGE_INCIDENTS` = 5, ProfileStore's figure, when they are also at
+least `OUTAGE_SHARE` = half the calls of the window: a full server that saved a hundred times in
+two minutes and met five throttles is degraded, not out. They are constants, not options: the
+state is information, and a game that wants another line reads `health()` and counts on its own.
+
+**Going back.** An incident leaves the window on its own: each judgement sets one timer for the
+second the oldest incident leaves (`tasks.delay`), which judges again. An outage stops the saves
+too, so a state that only calls could move back would stay `"Outage"` on a quiet server.
+
+**Left open, decided here.** The circuit breaker of I4 is not built (section 15, item 41): when
+it is, the loads it stops make `"Outage"`. The calls of the records of N7 (index, members, the
+fence and removal of a key) and the probe of A18 are not told: they are rare and each answers
+its own caller. The health is per instance and per server; the experience's view is the
+collector's, from the counters (X3).

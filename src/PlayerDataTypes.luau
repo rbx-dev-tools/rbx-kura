@@ -36,6 +36,10 @@ export type Pending<R> = ResultTypes.Pending<R>
 export type PendingControl<R> = ResultTypes.PendingControl<R>
 export type TeleportRefusal = ResultTypes.TeleportRefusal
 export type SaveOutcome = ResultTypes.SaveOutcome
+-- The health of the data stores as this instance sees them (A32): "Degraded" from two failed,
+-- throttled or unanswered calls in two minutes, or while the budget holds the saves back;
+-- "Outage" from five that are at least half the calls (design 32.3).
+export type Health = "Healthy" | "Degraded" | "Outage"
 
 -- What a slice is declared with, defined in `DeclarationTypes.luau` (S2, S4, S6, design 30.2).
 export type Migration = DeclarationTypes.Migration
@@ -209,6 +213,8 @@ export type PlayerDataSignals = {
     -- "Saved", "Requested" (another server asked for the record), "NotOwned" or "Unknown".
     released: Signal<Id, string>,
     applied: Signal<Applied>,
+    -- The answer of `health()` changed (A32), with the new one.
+    healthChanged: Signal<Health>,
 }
 
 -- A record read with no session (requirement A17, design 29.1): a copy, frozen, that grants
@@ -337,6 +343,8 @@ export type PlayerData = {
     -- Where the records of this instance live (A18): "roblox" or "memory", chosen once when the
     -- instance was made, or "probing" while the one read of the probe in Studio has not answered.
     storage: () -> ServiceTypes.StorageState,
+    -- The health of the data stores as this instance sees them (A32), judged now. Never yields.
+    health: () -> Health,
 }
 
 -- How a load treats a record another server holds (design 7.5). "ask", the default: the holder

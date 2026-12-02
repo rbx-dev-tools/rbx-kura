@@ -72,6 +72,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
 | `storage()` | no | Where the records of this instance live (A18): `"roblox"`, Roblox's data stores, or `"memory"`, memory stores chosen at its start in Studio when Studio has no access to the data stores ([`storage`](options.md#storage)); `"probing"` in the instants its one probing read takes. Never `"memory"` on a live server. |
 | `createRecordAsync(id)`, `deleteRecordAsync(id)`, `listRecords(userId)`, `listMembers(worldId)`, `idOf`, `subjectOf` | | The records of a player beyond the profile: [Several records per player](#several-records-per-player). |
+| `health()` | no | The health of the data stores as this instance sees them (A32): `"Healthy"`, `"Degraded"` (two failed, throttled or unanswered data store calls in the last two minutes, or saves held back by the request budget) or `"Outage"` (five, and at least half the calls). Goes back on its own once the incidents are two minutes old. `signals.healthChanged` tells each change. |
 | `resetAsync(id)` | yes | Sets every slice of one record back to what a new record starts with (A28): through its session when this server holds it, then saved; else by a quiet load, the reset and a release. Answers the outcome of the save. Refused with `Held` while another server holds it, and with a plug-in's reason while a slice is reserved. The zones stay: purchase ids, markers, transfers on their way. Each slice fires `changed`, with no operation. |
 | `eraseAsync(id)` | yes | Erases one record for good (X5): released here if held here, fenced with the erasure mark, its key removed. `Held` while another server holds it, `Busy` while value is on its way. A player's slots and member records are erased before the profile, which lists them ([recipe](../guides/recipes.md#reset-or-erase-a-player)). |
 
@@ -126,6 +127,7 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 | `sessionLost` | Another server holds the record; this session ended. |
 | `released` | The session was released, with how: `Saved`, `Requested`, `NotOwned` or `Unknown`. |
 | `applied` | An operation was applied, with its measured deltas, its arguments (`args`) and the value it left (`data`). |
+| `healthChanged` | The answer of `health()` changed, with the new one (A32). |
 
 ## Testing in Lune
 
