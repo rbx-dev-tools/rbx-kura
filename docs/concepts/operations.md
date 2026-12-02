@@ -1,31 +1,104 @@
-# Named operations
+# Slices and operations
 
-An **operation** is a named, pure function that changes one slice. It is declared on the handle of its slice, which gives `data` its type: only the arguments are annotated.
+A player's data is made of **slices**, one per feature (coins, inventory, settings), and changed by **operations**, named changes your game declares once. This page shows each with a small example, what the call answers, and what ends up in the player's key.
 
+How to read the examples: the answer of a call is written as a comment under it, and **Stored** shows the part of the player's data store key the call changed, as JSON (the rest of `meta` is left out). The key holds `data`, your slices, and `meta`, what the library keeps beside them.
+
+## A slice: one part of a player's data
+
+<!-- example: concepts/coins.slice -->
 ```luau
-local earnCoins = CoinsSlice.operation({
-    name = "Coins.earn", -- unique in the game, "Feature.verb"
+-- One part of every player's data: a new player starts with the default.
+local coins = store.slice({ key = "coins", default = { balance = 0 } })
+
+local current = store.read(player.UserId, coins) -- { balance = 0 }, or nil before the player is loaded
+```
+
+**Stored**, after the first save of a new player:
+
+```json
+{ "data": { "coins": { "balance": 0 } } }
+```
+
+- `key` is the name of the slice in the key. Never change it once players have data: a rename is a [migration](../guides/migrations.md).
+- `default` is what a new player starts with. A field you add to it later reaches every player at their next load, with no migration.
+- Declare every slice before the first player is loaded.
+- `read` never waits. The table it answers is frozen: change the data through an operation or an `update`, never in place.
+
+A slice can hold numbers, strings, booleans and tables of them. A `Vector3` or another Roblox type needs one more step: [Saving Roblox types](../guides/roblox-serializers.md).
+
+## An operation: a named change
+
+<!-- example: concepts/coins.operation -->
+```luau
+local earn = coins.operation({
+    name = "Coins.earn", -- unique in the game: "Feature.verb"
     run = function(data, amount: number)
         local balance = data.balance + amount
-        return { balance = balance }, balance
+        return { balance = balance }, balance -- the new data, then a result for the caller
     end,
 })
 
-local result = store.apply(userId, earnCoins, 25) -- `apply(userId, earnCoins, "ten")` is a type error
+local earned = store.apply(player.UserId, earn, 25)
+-- earned = { ok = true, value = 25, data = { balance = 25 } }
 ```
 
-`run` takes the current value and the arguments, and returns the new value and a result. Returning `nil` as the new value refuses the operation: nothing changes, and the call answers `{ ok = false, reason = "Refused", detail = <the result> }`. An operation that can refuse states its results, `run = function(data, amount: number): (Coins?, number)`: under LuauSolverV2 the results of a function are taken from its first `return`, and `nil` there is not a `Coins`. `run` must be pure and must not yield; a yield refuses the call with `Yielded`. What it is given depends on the writing mode of its slice (`writes`). In `"copy"`, the default, it gets a private copy it may change in place and return: the library then gives every table it did not change back its old identity, so the copy costs nothing downstream, but the copy itself costs about 60 µs on ordinary slices and milliseconds on an inventory of thousands of items. In `"clone"`, for such a big slice, it gets the frozen value and clones along the path it changes (`table.clone`); a forgotten clone raises. In Studio, a copy over about 1 ms warns, naming the slice. In Studio and in tests each operation also runs twice and must give the same result twice, and each save replays what was applied since the last one (`doubleRun`, `replayCheck`): a clock, a random number or outside state read by `run` is reported.
+=== "Stored before"
 
-A refusal of yours is `reason == "Refused"`, and your result (a string such as `"NotEnough"`) is in `detail`, after `apply` as after `applyAll`, whose `step` also says which step refused. `reason` is never one of your strings: it is one of [the library's reasons](../reference/reasons.md), whose table says what to do about each.
+    ```json
+    { "data": { "coins": { "balance": 0 } } }
+    ```
+
+=== "Stored after the next save"
+
+    ```json
+    { "data": { "coins": { "balance": 25 } } }
+    ```
+
+`run` gets the current data and the arguments, and returns the new data and a result. `apply` runs it at once, in memory, and answers `value`, the result, and `data`, the slice as `run` left it. The library saves a few seconds later: nothing waits for the network.
+
+Three rules for `run`:
+
+- **It never waits** (`task.wait`, a web request). A `run` that waits is stopped and the call answers `Yielded`.
+- **It reads only its arguments**: no clock, no random number, no other slice. In Studio and in tests each operation runs twice and must give the same answer twice, so a mistake shows at once.
+- **`data` is a copy**: change it in place and return it, or return a new table. For a very large slice (thousands of items), `writes = "clone"` hands the frozen value instead, and `run` clones only the path it changes ([API](../reference/api.md)).
+
+The argument is typed: `store.apply(player.UserId, earn, "ten")` is a type error.
+
+## When an operation says no
+
+<!-- example: concepts/coins.refusal -->
+```luau
+local spend = coins.operation({
+    name = "Coins.spend",
+    run = function(data, price: number): ({ balance: number }?, string?)
+        if data.balance < price then
+            return nil, "NotEnough" -- nil: nothing changes, and the caller is told why
+        end
+        return { balance = data.balance - price }, nil
+    end,
+})
+
+local spent = store.apply(player.UserId, spend, 100)
+-- spent = { ok = false, reason = "Refused", detail = "NotEnough" }
+```
+
+**Stored**: nothing changed, the key still holds `{ "coins": { "balance": 25 } }`.
+
+Returning `nil` as the new data refuses the operation. `reason` is always one of the library's words (`Refused` here); your own string is in `detail`. An operation that can refuse states what it returns, as in `: ({ balance: number }?, string?)`, so both type solvers accept the `nil`. [Reasons](../reference/reasons.md) lists every other `reason` and what to do about it.
 
 ## Operations with no arguments
 
-A daily claim, a starter pack or a reset of a plot needs no argument. Declare it with `action`: its `run` takes the data alone, and it is applied with no argument.
+A daily reward or a starter pack needs no argument. Declare it with `action`, and apply it with none:
 
+<!-- example: concepts/claimDaily -->
 ```luau
-local claimDaily = RewardsSlice.action({
+type Rewards = { claimedToday: boolean, streak: number }
+local rewards = store.slice<<Rewards>>({ key = "rewards", default = { claimedToday = false, streak = 0 } })
+
+local claimDaily = rewards.action({
     name = "Rewards.claimDaily",
-    run = function(data)
+    run = function(data): (Rewards?, string | number)
         if data.claimedToday then
             return nil, "AlreadyClaimed"
         end
@@ -33,78 +106,170 @@ local claimDaily = RewardsSlice.action({
     end,
 })
 
-local result = store.apply(userId, claimDaily) -- `apply(userId, claimDaily, 1)` is a type error
+local first = store.apply(player.UserId, claimDaily) -- no argument
+-- first = { ok = true, value = 1, data = { claimedToday = true, streak = 1 } }
+local again = store.apply(player.UserId, claimDaily)
+-- again = { ok = false, reason = "Refused", detail = "AlreadyClaimed" }
 ```
-
-It is an operation in every other way: the same `writes`, the same `step(userId, claimDaily)` in `applyAll`, and the same events. An `operation` whose `run` ignores its arguments still works, but the old type solver then does not know its arguments are nil and asks for one at the call.
-
 
 ## Once per player
 
-A starter pack, a code, the gains of the first visit: a player gets them once, ever. Keep what was claimed in a field of your own slice, and check it in `run`:
+A code, a starter pack, the reward of a first visit: a player gets it once, ever. Keep what was claimed in a field of the same slice, and check it in `run`:
 
+<!-- example: concepts/redeemCode -->
 ```luau
-local redeemCode = CoinsSlice.operation({
+local CODES = { SUMMER = 50 } -- the game's codes and what each gives
+
+type Coins = { balance: number, claimed: { [string]: boolean } }
+local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0, claimed = {} } })
+
+local redeemCode = coins.operation({
     name = "Coins.redeemCode",
-    run = function(data, code: string)
-        local gift = CODES[code] -- the game's table of codes, read-only
-        if gift == nil or data.claimed[code] then
-            return nil, "claimed" -- refused: `Refused`, its `detail` "claimed"
+    run = function(data, code: string): (Coins?, string | number)
+        local gift = CODES[code]
+        if gift == nil then
+            return nil, "UnknownCode"
+        elseif data.claimed[code] then
+            return nil, "AlreadyClaimed"
         end
-        data.claimed[code] = true -- `copy` mode: `data` is yours to change
-        return { balance = data.balance + gift, claimed = data.claimed }, gift
+        data.claimed[code] = true -- `data` is a copy: yours to change
+        data.balance += gift
+        return data, gift
     end,
 })
+
+local first = store.apply(player.UserId, redeemCode, "SUMMER")
+-- first = { ok = true, value = 50, data = { balance = 50, claimed = { SUMMER = true } } }
+local again = store.apply(player.UserId, redeemCode, "SUMMER")
+-- again = { ok = false, reason = "Refused", detail = "AlreadyClaimed" }
 ```
 
-The field and the grant are one change of the slice, saved by the same write: a crash loses both or neither, and a session holds the record alone, so no other server grants it meanwhile. Give the field an empty table in the default (`claimed = {}`), and never `reconcile` it. What comes back (a daily reward) keeps a stamp in the slice the same way.
+**Stored**, after the next save:
 
+```json
+{ "data": { "coins": { "balance": 50, "claimed": { "SUMMER": true } } } }
+```
 
-## Why name them
-
-An `update` is enough for most changes. An operation is what you use when the change matters to the economy, because a name and a pure function let the library do things a free-form edit does not allow:
-
-- **See value leave.** The library runs the `valuables` of the slice before and after. A change that lowers an amount, or drops a unique item, is a move of value: it needs value free to move on this server, or the answer is `"NotConfirmed"`. Amounts are measured, not declared, so an operation cannot claim to move an amount it did not move.
-- **Count and audit.** Every applied operation produces an event with its name and the measured change of each valuable (the `applied` signal, and the audit module). That is what feeds analytics, economy events and a later investigation.
-- **Label for analytics.** A category ("Shop", "Gameplay") and the id of one application (a receipt) are settings of the [audit module](../modules/audit-and-switches.md#the-calls), by operation name: the core carries neither.
-- **Cross keys.** A gift is two operations paired as a transfer (a debit on the sender, a credit on the receiver), and a trade is a list of operations on several players. The modules carry them; the operations stay the same.
+The claim and the coins are one change of one slice, saved by the same write: a crash loses both or neither, and no other server can grant the code meanwhile. Give the field an empty table in the default (`claimed = {}`). A reward that comes back (a daily one) keeps a date in the slice the same way.
 
 ## Several slices at once
 
-Buying an item lowers coins in one slice and adds the item in another. Both must happen, or neither:
+Buying a sword takes coins from one slice and adds the sword to another. Both happen, or neither:
 
+<!-- example: concepts/buySword -->
 ```luau
+type Inventory = { items: { [string]: boolean } }
+local inventory = store.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
+
+local addItem = inventory.operation({
+    name = "Inventory.add",
+    run = function(data, item: string): (Inventory?, string?)
+        if data.items[item] then
+            return nil, "AlreadyOwned"
+        end
+        data.items[item] = true
+        return data, nil
+    end,
+})
+
+-- The coins go down and the sword comes in, or nothing changes at all.
 local bought = store.applyAll({
-    store.step(userId, spendCoins, 100),
-    store.step(userId, addSword, { id = "sword-00f3" }),
+    store.step(player.UserId, spend, 100),
+    store.step(player.UserId, addItem, "Sword"),
 })
+-- bought = { ok = true, value = {}, data = { { balance = 50 }, { items = { Sword = true } } } }
+
+local again = store.applyAll({
+    store.step(player.UserId, spend, 100),
+    store.step(player.UserId, addItem, "Sword"),
+})
+-- again = { ok = false, reason = "Refused", detail = "NotEnough",
+--     step = { index = 1, operation = "Coins.spend", slice = "coins",
+--         cause = { kind = "refused", result = "NotEnough" } } }
 ```
 
-`applyAll` is synchronous, works on one player's data, and is all or nothing: each step runs on what the steps before it made, and if one refuses, no step is kept and the result carries that step's reason and detail. Whether value leaves is measured on the whole change: an item that moves from one slice to another has not left the player.
+=== "Stored before"
 
-A step can also be a plain update, built by `edit`, so a change of several slices needs no operation to be named first:
+    ```json
+    { "data": { "coins": { "balance": 150 }, "inventory": { "items": {} } } }
+    ```
 
-```luau
-local edited = store.applyAll({
-    store.edit(userId, settings, function(data: Settings): Settings?
-        return { volume = volume, theme = data.theme }
-    end),
-    store.edit(userId, inventory, function(data: Inventory): Inventory?
-        return withItem(data, "pickaxe-01")
-    end),
-    store.step(userId, addCoins, 10),
-})
-```
+=== "Stored after the next save"
 
-An update step keeps every rule of `update`: the slice's validator and size limit, the `allow` hooks, the freeze of the value, the replay check, and value that leaves through operations. What the update steps of one change lower on the whole (an amount, or a unique item no step brings back) is an error in Studio and tests, and in production is counted, reported, and needs value free to move. `changed` fires once per slice, after every step passed. The result holds, in order, each operation's result and each update's new value.
+    ```json
+    { "data": { "coins": { "balance": 50 }, "inventory": { "items": { "Sword": true } } } }
+    ```
+
+Each step runs on what the steps before it made. If one refuses, none is kept, and `step` says which one and why. `value` lists the result of each step (here both are `nil`), and `data` the slice each step left. A step can also be a plain update, `store.edit(player.UserId, settings, function(data) ... end)`, so a change of several slices needs no named operation.
 
 ## Updates and operations
 
+A plain `update` is enough for most changes: `settings.update(player.UserId, function(data) data.music = false return data end)`. Use a named operation when the change matters to the economy:
+
 | | `update` | `apply` an operation |
 |---|---|---|
-| Shape | any edit function, at the call site | a named pure function, declared once |
-| May lower a valuable | no: an error in Studio and tests; applied, counted and reported in production | yes, if value can move |
-| Appears in analytics and audit | no | yes, with its name and measured deltas |
-| Yields | never | never |
+| Written | at the call, any function | declared once, with a name |
+| May lower coins or drop an item (a [valuable](../getting-started.md#declare-what-has-value)) | no: an error in Studio and tests; in a live game applied and reported | yes, while [value can move](moving-value.md) |
+| Seen by the audit and analytics | no | yes, with its name and what moved |
+| Waits | never | never |
 
-A game that declares no `valuables` never meets any of this: every change is an ordinary change.
+The name is what lets the library measure what moved (coins, items) before and after, refuse a move of value while the server is unsure it still holds the player, and report each change with its name to the [audit module](../modules/audit-and-switches.md). Gifts and trades are pairs or lists of operations, carried by the modules.
+
+## A rule in your game
+
+A rule that applies to many operations (a shop closed by a switch, an anti-cheat check, a log line) is a hook on the store, not a change to each operation:
+
+- **`store.allow(hook)`** is asked before every operation and every plain update. It returns `nil` to let the change through, or a [reason](../reference/reasons.md) to refuse it: nothing changes, and the caller gets `{ ok = false, reason = ... }`. `coins.allow(hook)` is asked only about the coins.
+- **`store.signals.applied`** fires after every operation that changed something, with its name, the player, and what moved under each valuable name.
+
+<!-- example: plugins/shopRules.rules -->
+```luau
+-- A switch of your game: while it is false, the shop sells nothing.
+local shop = { open = true }
+
+-- Asked before every operation and every plain update of the store.
+store.allow(function(request)
+    if request.operation == "Shop.buy" and not shop.open then
+        return "Closed"
+    end
+    return nil
+end)
+
+-- Asked only about the coins: every change of the coins goes through a named operation.
+coins.allow(function(request)
+    if request.operation == nil then
+        return "Refused"
+    end
+    return nil
+end)
+
+-- After every operation that changed something.
+store.signals.applied.connect(function(event)
+    local moved = event.deltas.coins
+    if moved ~= nil then
+        log(`{event.operation}: {moved} coins for {event.id}, {event.balances.coins} left`)
+    end
+end)
+```
+
+With the shop closed, `store.apply(player.UserId, buy, 100)` answers `{ ok = false, reason = "Closed" }` and the coins do not change.
+
+What to know about hooks:
+
+- **They run inside the change they judge**, synchronously: a hook never waits.
+- **A hook that raises refuses nothing.** The error is reported and the change goes on: a bug in a rule never blocks players.
+- **They are asked in the order they were added**, store and slice hooks together; the first reason refuses, and the hooks after it are not asked. What `allow` returns removes the hook, as does what `connect` returns.
+- **A gift arriving, the grant of a purchase and a support order cannot be refused**: the hooks see them with `request.mandatory = true`, and the answer is ignored, since refusing them could only lose what was already paid or sent. Stop value where it leaves instead: at the sender, or at the shop.
+
+The request a hook sees: `id` (the player), `slice` (its key), `operation` (the name, `nil` for a plain update), `args`, `counterpart` (the other player of a gift), and `origin` (`"game"` for your own calls, `"debit"` when a module sends value away, `"restore"` when an item goes back to its owner). To reuse a rule in several games, or to keep data of its own, see [Writing a plug-in](../guides/writing-a-plugin.md).
+
+## Saving Roblox types (Vector3, CFrame, Color3...)
+
+A slice cannot hold a `Vector3`, a `CFrame`, a `Color3` or an Instance as it is: a data store keeps only JSON. The library refuses it at the change that puts it there, with a message that says what to write:
+
+```text
+slice "spawn": a Vector3 at position cannot be stored. Keep numbers ({ x = 1, y = 2, z = 3 }),
+or give the slice serializer = { serialize = function(value) ... end, deserialize = function(stored) ... end }
+```
+
+So either keep plain numbers in the slice and build the `Vector3` in your game (`Vector3.new(saved.x, saved.y, saved.z)`), or give the slice a `serializer`, two functions the library calls at each save and each load. [Saving Roblox types](../guides/roblox-serializers.md) shows both with what is stored, and how to change the stored form later.

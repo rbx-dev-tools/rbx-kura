@@ -13,6 +13,8 @@ EXCLUDED = ("design.md", "requirements.md", "bench.md", "bench-baseline.md")
 # Pages ranked above the others (Material's `search.boost`, 1 by default).
 BOOSTED = {
     "getting-started.md": 2,
+    "cheat-sheet.md": 2,
+    "guides/roblox-serializers.md": 2,
     "guides/migrations.md": 2,
     "guides/reading-data.md": 2,
     "guides/studio-and-testing.md": 2,

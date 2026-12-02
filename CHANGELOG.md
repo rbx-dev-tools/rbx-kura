@@ -39,6 +39,20 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Changed
 
+- **A Roblox value in a slice says what to write instead.** A slice with no serializer that gets a
+  `Vector3`, a `CFrame`, any other datatype or an Instance is refused (`Invalid`, or the error of
+  its declaration) with `slice "spawn": a Vector3 at position cannot be stored. Keep numbers ({ x =
+  1, y = 2, z = 3 }), or give the slice serializer = { ... }`; an Instance is told to save its name
+  or an id. The other refusals of a value a data store does not take name the type with `typeof`
+  where they said `a userdata`.
+- **Documentation.** The pages come in the order a newcomer reads them (Installation, Getting
+  started, a new [Cheat sheet](docs/cheat-sheet.md), then the concepts before the guides and the
+  modules). Each page opens with an example that runs as is, and each call shows what it answers
+  and what it stores in the player's key. [Saving Roblox types](docs/guides/roblox-serializers.md)
+  opens with the refusal above, then plain numbers, then a serializer; its module of serializers
+  of ten Roblox types to copy is gone (the library ships no format of a Roblox type, and the docs
+  no longer hand one out). The rule written in a game with `store.allow` is on
+  [Slices and operations](docs/concepts/operations.md#a-rule-in-your-game).
 - `signals.corrupt` gives a third value: whether the quarantine key holds the raw value now
   (false when the copy failed; the next load tries again).
 - The circuit breaker the docs promised for corrupt loads was never built, and is no longer

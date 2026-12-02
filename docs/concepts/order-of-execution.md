@@ -30,94 +30,9 @@ flowchart LR
 
 A player's data belongs to one server at a time. Every save checks that this server still holds it, and a server that wants the data must wait until the holder lets go. This is what stops an item from being copied: two servers can never both change the same player's data.
 
-### What is saved: serialization
+### What is saved
 
-A DataStore only keeps text (JSON): numbers, strings, booleans, and tables of them. A Roblox value such as a `Vector3`, a `Color3` or a `CFrame` cannot be written as it is. A slice that holds one declares a **serializer**: the pair of functions that turns the value into a form a DataStore keeps (encode, at each save) and back (decode, at each load).
-
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 35}}}%%
-flowchart TB
-    A["In memory, what your game uses:<br/>spawn = Vector3(10, 5, 2)"] -- "save: the serializer encodes" --> B["Stored form:<br/>spawn = { x = 10, y = 5, z = 2 }"]
-    B --> C["DataStore<br/>(JSON text)"]
-    C -- "load: the serializer decodes" --> D["In memory again:<br/>spawn = Vector3(10, 5, 2)"]
-```
-
-The library ships the mechanism and no format of its own for Roblox types: `serializers.record`, `serializers.array` and `serializers.map` combine the serializers of the fields, and the serializers of the types themselves (`Vector2`, `Vector3`, `CFrame`, `Color3`, `UDim`, `UDim2`, `EnumItem`, `DateTime`, `NumberRange`, `BrickColor`) are code you copy into your game from [Serializers for Roblox types](../guides/roblox-serializers.md), so their stored format is yours and changes only when you change it. In a record, the fields you name go through their serializer and the others are stored as they are:
-
-```luau
-local serializers = Kura.serializers
-local robloxSerializers = require(path.to.robloxSerializers) -- copied from the recipe page
-
-local DEFAULT_HOME = { name = "Home", spawn = Vector3.zero, wallColor = Color3.new(1, 1, 1) }
-
-local home = store.slice({
-    key = "home",
-    default = DEFAULT_HOME,
-    serializer = serializers.record(DEFAULT_HOME, {
-        spawn = robloxSerializers.vector3(Vector3.new),
-        wallColor = robloxSerializers.color3(Color3.new),
-    }),
-})
-```
-
-| What your slice holds | What to do |
-|---|---|
-| numbers, strings, booleans, tables of them | nothing: no serializer needed |
-| Roblox types (`Vector3`, `Color3`, `CFrame`, an `Enum` item...) | a serializer copied from [the recipe page](../guides/roblox-serializers.md), as above |
-| a format of an outside serializer | one serializer entry that calls it ([the recipe page](../guides/roblox-serializers.md#an-outside-serializer)) |
-| an Instance (a Part, a Tool, a Model) | never saved: save what lets you rebuild it, such as its name or an item id |
-
-Three rules follow:
-
-- **A value with no serializer that a DataStore cannot keep is refused** at the change that puts it there (`Invalid`), not at the save, so you see the mistake at once.
-- **A serializer runs at every save and load**: it must be pure and must not yield, like a migration.
-- **A stored value that does not decode refuses the load** (`Corrupt`): the player's data is never replaced by the default. [Serializers for Roblox types](../guides/roblox-serializers.md) has the stored form of each type, and [values](../values.md) the details.
-
-**Changing how a slice is stored.** A serializer that once wrote data is never edited: the records it wrote must still decode. To store a slice another way, give `serializer` a list instead of one serializer, the old entries first and the new one last. The position of an entry is its **serializer version**, and the record keeps the version each slice was written with (`meta.serializers = { home = 2 }`; a slice with no serializer is at version 0 and is not listed). A load decodes each slice with the entry that wrote it; a save writes with the last entry. A record whose serializer version is above the list, written by a newer build, is refused with `NewerData` before anything is written. Annotate each entry `Kura.AnySerializer`: the old type solver takes the type of the first entry for a whole list written inline. The snapshot test of the testing entry keeps the stored form of each entry and fails when one is edited, removed or reordered ([testing your steps](../guides/migrations.md#testing-your-steps)).
-
-```luau
--- 1: the spawn as a map; 2: the spawn as an array, a third of the bytes. Append only.
-local asMap: Kura.AnySerializer = { serialize = encodeAsMap, deserialize = decodeMap }
-local asArray: Kura.AnySerializer = { serialize = encodeAsArray, deserialize = decodeArray }
-
--- Named at the call: the entries are `AnySerializer`, so the default alone would not type the slice.
-type Home = { name: string, spawn: Vector3, wallColor: Color3 }
-local home = store.slice<<Home>>({ key = "home", default = DEFAULT_HOME, serializer = { asMap, asArray } })
-```
-
-**Changing the shape of a slice.** The shape of the data changes the same way, through the slice's `migrations`: an append-only list of steps, each run once per player at their first load with the build that added it, on a copy, before anything is written. A new player starts from the default and runs none, a field added to the default needs no step, and a step can also move data from another slice. [Migrations: changing your data over time](../guides/migrations.md) shows each case with its example and the rules.
-
-#### Making it smaller: a table packed into a buffer
-
-A slice that grows large (a long inventory, a list of quests) can be stored packed instead of as plain JSON. `serializers.compact` turns the slice into one `buffer` with its own compact format: each key written once, small numbers in one byte. Roblox then compresses that buffer with zstd on its own when it is shorter that way. At the next load the buffer is decoded back into the table your game uses: your code never sees the buffer.
-
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 35}}}%%
-flowchart TB
-    A["In memory: the inventory table<br/>your game reads and changes"] -- "save: serializers.compact packs it" --> B["One buffer: keys written once,<br/>small numbers in one byte"]
-    B -- "Roblox compresses it (zstd)<br/>when that makes it shorter" --> C["DataStore"]
-    C -- "load: decompressed, then unpacked" --> D["In memory: the same table"]
-```
-
-Measured on game-like profiles (counters, settings, quests and a list of items):
-
-| Profile | Plain JSON | Packed and compressed | Size kept |
-|---|---|---|---|
-| new player, 5 items | 1 092 bytes | 704 bytes | 64 % |
-| regular, 150 items | 18 231 bytes | 4 648 bytes | 25 % |
-| veteran, 1 500 items | 178 462 bytes | 35 212 bytes | 20 % |
-
-```luau
-local DEFAULT_INVENTORY = { items = {} }
-
-local inventory = store.slice({
-    key = "inventory",
-    default = DEFAULT_INVENTORY,
-    serializer = serializers.compact(serializers.plain(DEFAULT_INVENTORY)),
-})
-```
-
-Plain JSON stays the default, because any tool can read it. Turn `compact` on for a slice that is large, or that grows toward its `maxBytes` or the 4 MiB of a key: it is the first remedy for a big slice. A slice can switch to it at any time with no migration, because the decoder still reads the plain form a record saved before. For a slice of Roblox types, pack the serializer of the record instead of `serializers.plain`: `serializers.compact(homeSerializer)`.
+A save writes your slices as JSON: numbers, strings, booleans and tables of them. A slice that holds a Roblox value (a `Vector3`, a `CFrame`) gives a **serializer**, the two functions that turn it into JSON at each save and back at each load ([Saving Roblox types](../guides/roblox-serializers.md)). A change of the shape of your data over time is a **migration**, run once per player at their next load ([Migrations](../guides/migrations.md)). Both run inside the load and the save, so both must be pure and never wait.
 
 ### Words used below
 
@@ -163,18 +78,7 @@ flowchart LR
 | the shape of the data | | the `validate` of the slice |
 | one gesture of the game | | the operation itself: its `run` returns nil to refuse |
 
-A rule about one slice:
-
-```luau
-coins.allow(function(request)
-    if frozenAccounts[request.id] then
-        return "Closed" -- refused: the coins do not change
-    end
-    return nil
-end)
-```
-
-It is `store.allow` with `if request.slice ~= "coins" then return nil end` written for you: the same request, the same answers, the same cleanup, so a rule moves from one to the other unchanged. Every allow hook, of the instance or of a slice, is asked in the order it was added, and the first reason refuses: the hooks after it are not asked.
+A rule about one slice is `coins.allow`, the same hook as `store.allow` asked only about that slice ([A rule in your game](operations.md#a-rule-in-your-game)).
 
 ### When the core calls a module
 
@@ -188,7 +92,7 @@ flowchart TB
     E --> F["The server shuts down: the module finishes<br/>or hands over its work"]
 ```
 
-For example, a purchase: Roblox asks the receipts module to grant a product, the module changes the player's data, and the purchase id is saved in the same write as the item. Only after that save succeeds does the module tell Roblox the purchase is done, so a purchase is never granted twice and never lost. [Modules as plug-ins](modules.md) lists every point, and [Writing a plug-in](../guides/writing-a-plugin.md) shows both in code.
+For example, a purchase: Roblox asks the receipts module to grant a product, the module changes the player's data, and the purchase id is saved in the same write as the item. Only after that save succeeds does the module tell Roblox the purchase is done, so a purchase is never granted twice and never lost. [Modules](modules.md) lists every point, and [Writing a plug-in](../guides/writing-a-plugin.md) shows both in code.
 
 ## In detail
 
@@ -273,7 +177,7 @@ sequenceDiagram
 
 Once every step passed its checks, the library looks at the change as a whole. If it lowers an amount or drops a unique item, **value leaves the record**, and that is allowed only while this server's ownership is confirmed ([When value can move](moving-value.md)). Then all the slices are kept, and only then are the listeners told: a `changed` listener finds the record as all the steps left it. `changed` and `applied` fire synchronously, before `apply` returns.
 
-A plain `update` follows the same road with three differences: the reservation of a module is checked first (before the allow hooks, which an operation asks before its `run`, and `edit` is then not called), it fires `changed` but not `applied`, and it is not checked against the canMoveValue rule. An update that lowers a valuable raises in Studio and in tests (`strictUpdates`); in production it is applied, counted and reported, because value must leave through an operation ([Named operations](operations.md)).
+A plain `update` follows the same road with three differences: the reservation of a module is checked first (before the allow hooks, which an operation asks before its `run`, and `edit` is then not called), it fires `changed` but not `applied`, and it is not checked against the canMoveValue rule. An update that lowers a valuable raises in Studio and in tests (`strictUpdates`); in production it is applied, counted and reported, because value must leave through an operation ([Slices and operations](operations.md)).
 
 | | Your game code may | Your game code may not |
 |---|---|---|
@@ -318,7 +222,7 @@ sequenceDiagram
 
 A session sends one write at a time: a save asked while another is on its way is queued, and two queued saves become one.
 
-**What happens.** The hooks of `store.beforeSave(hook)` run first, `hook(id, last)` for the record about to be saved, while its session is held: what one changes goes through `apply`, `update` or `applyAll` like any change, fires `changed`, and is in this save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), where the hooks run once, when the release is asked for, before the data becomes read-only. Then the `beforeSave` collectors of the slices run, so a feature that keeps state outside the slice (ammunition on an instance) hands it over; a value a collector returns is checked like any write and fires `changed`, with no operation. The snapshot is taken when the call leaves: every change made before that goes out in this save. The transform is pure and the service may run it several times. It writes only if this session still owns the record and if this revision is newer than the last one stored, so a late copy of an old save never puts older data back. Zones of modules this server does not run are carried through unchanged ([Modules as plug-ins](modules.md)).
+**What happens.** The hooks of `store.beforeSave(hook)` run first, `hook(id, last)` for the record about to be saved, while its session is held: what one changes goes through `apply`, `update` or `applyAll` like any change, fires `changed`, and is in this save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), where the hooks run once, when the release is asked for, before the data becomes read-only. Then the `beforeSave` collectors of the slices run, so a feature that keeps state outside the slice (ammunition on an instance) hands it over; a value a collector returns is checked like any write and fires `changed`, with no operation. The snapshot is taken when the call leaves: every change made before that goes out in this save. The transform is pure and the service may run it several times. It writes only if this session still owns the record and if this revision is newer than the last one stored, so a late copy of an old save never puts older data back. Zones of modules this server does not run are carried through unchanged ([Modules](modules.md)).
 
 `NotOwned` means another server took the record: the session ends and `sessionLost` fires (`bindPlayersAsync` sends the player away). `Failed` and `Unknown` keep the session, retry with back-off, and stop value moving until a save lands; a later write settles an `Unknown` and fires `saveResolved`. A save that finds a release request from another server stops value moving and releases the record (section 4, with the reason `Requested`).
 

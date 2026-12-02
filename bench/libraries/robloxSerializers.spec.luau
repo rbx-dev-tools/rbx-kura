@@ -1,9 +1,9 @@
--- The serializers of the Serializers for Roblox types page (S4): every datatype goes to a storable form and
+-- The serializers of bench/libraries/robloxSerializers (S4): every datatype goes to a storable form and
 -- back equal, and each decoder refuses a malformed stored form, so a load of a corrupt record is
 -- refused. The datatypes are Lune's (`@lune/roblox`); DateTime, which Lune lacks, is a stand-in.
-local Kura = require("../../../../src")
-local SpecTypes = require("../../../spec/SpecTypes")
-local isStorable = require("../../../../src/libraries/isStorable")
+local Kura = require("../../src")
+local SpecTypes = require("../spec/SpecTypes")
+local isStorable = require("../../src/libraries/isStorable")
 local robloxSerializers = require("./robloxSerializers")
 
 -- The typings Lune ships for `@lune/roblox` declare none of its datatypes, so the module is read

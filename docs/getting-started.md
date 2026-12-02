@@ -9,28 +9,11 @@ Every script on this page is run by the tests of the library at every change, so
 
 ## 1. Install
 
-Kura is one package for the core and one per module, installed from git with [pesde](https://pesde.dev): nothing is published to a registry. This page uses the core, the receipts and the inbox. In the `pesde.toml` of your game:
-
-```toml
-[dependencies]
-Kura = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "src" }
-Receipts = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/receipts" }
-Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/inbox" }
-```
-
-Run `pesde install`, then put the folder it writes in ServerStorage under the name `Packages` in your Rojo project file:
-
-```json
-{
-  "ServerStorage": {
-    "Packages": { "$path": "roblox_packages" }
-  }
-}
-```
-
-[Installation](installation.md) lists every package, and the git submodule for a game without pesde.
+Follow [Installation](installation.md) first: its `pesde.toml` lists the three packages this page uses (`Kura`, `Receipts` and `Inbox`), and its Rojo project puts them in ServerStorage under the name `Packages`. Every script below requires them from there, as `require(ServerStorage.Packages.Kura)`.
 
 The library runs on the server only. A client never writes its own data.
+
+How to read the steps: the answer of a call is written next to it, and **Stored** shows the part of the player's data store key a step changed, as JSON (`data` holds your slices, `meta` what the library keeps beside them; the rest of `meta` is left out). The [cheat sheet](cheat-sheet.md) lists every call of this page on one screen.
 
 ## 2. Your first saved value
 
@@ -91,14 +74,28 @@ end
 
 Press Play and wait a minute: the leaderboard shows 10 coins, then 20. Stop, press Play again: the coins are still there.
 
+Each minute, `store.apply(player.UserId, earn, 10)` answers `{ ok = true, data = { balance = 20 } }`: `data` is the slice as the operation left it.
+
+=== "Stored for a new player"
+
+    ```json
+    { "data": { "coins": { "balance": 0 } } }
+    ```
+
+=== "Stored after two minutes"
+
+    ```json
+    { "data": { "coins": { "balance": 20 } } }
+    ```
+
 !!! note "In Studio"
     Data stores need a published place with *Enable Studio Access to API Services* turned on (Game Settings, Security). Without it, the library keeps the data in memory for the session and says so once in the output. [Testing and resetting](guides/studio-and-testing.md) shows how to keep your tests apart from your live data.
 
 ### What just happened
 
 - **`createStore`** creates the store of your game. `storeName` is the name of its data store, used as is. A new name starts every player from empty data: that is how you reset everything before release.
-- **A slice** is one part of a player's data, owned by one feature: here the coins. It has a key and a default. A new player starts with the default, `{ balance = 0 }`.
-- **An operation** is a named change of a slice. Its `run` function gets the current data and returns the new data. It must not wait, and it must not read anything but its arguments: the library may run it twice to check it. `store.apply(userId, earn, 10)` runs it on one player, at once, in memory; the library saves a few seconds later.
+- **A slice** is one part of a player's data, owned by one feature: here the coins. It has a key and a default. A new player starts with the default, `{ balance = 0 }`. A slice holds numbers, strings, booleans and tables of them; for a `Vector3` or another Roblox type, see [Saving Roblox types](guides/roblox-serializers.md).
+- **An operation** is a named change of a slice. Its `run` function gets the current data and returns the new data. It must not wait, and it must not read anything but its arguments: the library may run it twice to check it. `store.apply(player.UserId, earn, 10)` runs it on one player, at once, in memory; the library saves a few seconds later. [Slices and operations](concepts/operations.md) shows both in detail.
 - **`bindPlayersAsync`** loads the data of each player who joins and saves it when they leave. While a server holds a player's data, no other server can change it. If the data cannot be loaded, or another server takes the player over, the player is sent away with the message you gave.
 - **`store.observe`** calls your function once for each player loaded, and calls what it returns when that player's session ends (they leave, or another server takes them). The leaderstats are built there once and destroyed in that cleanup.
 - **`coins.observe`** calls its function with the coins of every player loaded, at once, then after every change. Inside `store.observe` the player is already loaded, so their coins show at once; the function keeps only the changes of its own player, and `stop()` ends it with the session.
@@ -157,6 +154,20 @@ end)
 
 `applyAll` runs several operations together: the coins go down and the sword comes in, or nothing changes at all. A player who cannot pay gets no sword, and a player who already has one keeps their coins.
 
+A player with 120 coins gets `{ ok = true, value = {}, data = { { balance = 20 }, { items = { Sword = true } } } }`: `data` holds the slice each step left. A player with 40 gets `{ ok = false, reason = "Refused", detail = "NotEnough", step = { index = 1, ... } }`, and nothing is stored.
+
+=== "Stored before buying"
+
+    ```json
+    { "data": { "coins": { "balance": 120 }, "inventory": { "items": {} } } }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 20 }, "inventory": { "items": { "Sword": true } } } }
+    ```
+
 ## 4. Sell coins for Robux
 
 Create a developer product in the Creator Hub and note its id. The **receipts** module handles purchases. Add `local Receipts = require(ServerStorage.Packages.Receipts)` at the top, and create it right after `createStore`:
@@ -187,7 +198,21 @@ MarketplaceService.ProcessReceipt = function(receiptInfo)
 end
 ```
 
-A purchase is never lost and never granted twice. The coins and the id of the purchase are saved together, and Roblox hears that the purchase went through only once that save has landed. If anything fails before that, Roblox asks again later, on this server or another, and the library knows from the saved id whether it was already granted.
+`receipts.processAsync(receiptInfo)` answers `"PurchaseGranted"` once the grant is saved, or `"NotProcessedYet"` when Roblox should ask again later.
+
+=== "Stored before the purchase"
+
+    ```json
+    { "data": { "coins": { "balance": 20 } } }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 520 } }, "meta": { "receipts": { "a1b2c3": 1 } } }
+    ```
+
+`meta.receipts` keeps the `PurchaseId` of each purchase granted (here `"a1b2c3"`), with its order of arrival. A purchase is never lost and never granted twice. The coins and the id of the purchase are saved together, and Roblox hears that the purchase went through only once that save has landed. If anything fails before that, Roblox asks again later, on this server or another, and the library knows from the saved id whether it was already granted.
 
 ## 5. Gift coins to another player
 
@@ -217,7 +242,7 @@ local coins = store.slice<<Coins>>({
 - **A plain `update` that lowers the coins is an error** in Studio and in tests (in a live game it is applied and reported). Coins leave through an operation, which has a name the logs can show.
 - **The audit module counts them**: every operation reports how many coins it moved and the balance after, under the name `coins`.
 
-The one rule: put in `valuables` what a player can buy, trade or lose, and nothing else. A setting or a quest flag stays out. A valuable gives a number (an amount, like coins) or a set of ids (unique items, such as numbered pets). `<<Coins>>` names the type of the slice, so `data` is typed in those functions.
+The one rule: put in `valuables` what a player can buy, trade or lose, and nothing else. A setting or a quest flag stays out. A valuable gives a number (an amount, like coins) or a set of ids (unique items, such as numbered pets). `<<Coins>>` names the type of the slice, so `data` is typed in those functions. `valuables` adds nothing to the key: the stored coins stay `{ "balance": 20 }`. It only changes what the library checks.
 
 ### Send the gift
 
@@ -264,7 +289,41 @@ ReplicatedStorage.GiftCoins.OnServerEvent:Connect(function(player, toUserId, amo
 end)
 ```
 
-The coins leave the sender at once. They reach the receiver exactly once: right away if the receiver is on this server, or when their data is next loaded, wherever that is.
+The coins leave the sender at once. They reach the receiver exactly once: right away if the receiver is on this server, or when their data is next loaded, wherever that is. `inbox.send` answers a handle of the gift: `gift.status()` is `"pending"` while it is on its way and `"done"` once delivered, and `gift.result()` then answers `{ ok = true }`.
+
+A gift of 30 coins to a player who is offline:
+
+=== "Sender, stored"
+
+    ```json
+    { "data": { "coins": { "balance": 70 } }, "meta": { "sent": { "player/u3": 1800000001000 } } }
+    ```
+
+=== "Receiver, stored while offline"
+
+    ```json
+    {
+      "data": {},
+      "meta": {
+        "inbox": {
+          "player/u1#1800000001000": {
+            "operation": "Coins.receive",
+            "args": { "amount": 30 },
+            "amounts": { "coins": 30 },
+            "after": 0
+          }
+        }
+      }
+    }
+    ```
+
+=== "Receiver, after their next load"
+
+    ```json
+    { "data": { "coins": { "balance": 30 } }, "meta": { "applied": { "player/u1": 1800000001000 } } }
+    ```
+
+The sender's `meta.sent` and the receiver's `meta.applied` keep the number of the last gift between the two players (here `1800000001000`), which is how a gift is never applied twice. The gift waits in the receiver's `meta.inbox` until their data is loaded, and `Coins.receive` then runs on it.
 
 ## 6. When the shop says no
 
@@ -327,6 +386,12 @@ end)
 ReplicatedStorage.GetSettings.OnServerInvoke = function(player)
     return store.read(player.UserId, settings)
 end
+```
+
+After one `ToggleMusic`, `GetSettings` answers `{ music = false }`, and the key holds:
+
+```json
+{ "data": { "settings": { "music": false } } }
 ```
 
 `update` works like an operation with no name: it gets a copy of the data and returns the new data. `read` answers the data of a player, or `nil` when it is not loaded. Neither waits. The data `read` gives you is frozen: change it through `update`, never in place. [Reading data](guides/reading-data.md) covers every way to read, including a player who is not on this server.
@@ -512,5 +577,7 @@ Set up Roblox's native alerts ([documentation](https://create.roblox.com/docs/pr
 - [Reading data](guides/reading-data.md): read, observe, and look at a player who is offline.
 - [Testing and resetting](guides/studio-and-testing.md): data in memory, real data read only, a fresh start on a test place.
 - [Recipes](guides/recipes.md): daily rewards, leaderboards, teleports and more, each in a few lines.
-- [Sessions](concepts/sessions.md), [Operations](concepts/operations.md) and [When value can move](concepts/moving-value.md): how it works.
+- [Cheat sheet](cheat-sheet.md): the calls of this page, and the others a game uses most, on one screen.
+- [Sessions](concepts/sessions.md), [Slices and operations](concepts/operations.md) and [When value can move](concepts/moving-value.md): how it works.
+- [Saving Roblox types](guides/roblox-serializers.md): a `Vector3` or a `CFrame` in a slice.
 - [API](reference/api.md), [Options](reference/options.md) and [Reasons](reference/reasons.md): everything, listed.

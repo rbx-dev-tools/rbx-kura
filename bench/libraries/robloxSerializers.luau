@@ -1,10 +1,8 @@
--- Serializers for Roblox types page: the module a game copies. Each builder takes the constructor of
--- its datatype, so the module names no Roblox type and its specs run in Lune.
---- page
--- robloxSerializers.luau: serializers for ten Roblox datatypes, copied from the Kura docs. Once
--- an entry of a slice's serializer list uses one of them, its stored form must never change: edit a
--- copy under a new name instead, and append a new entry.
-local Kura = require("../../../../src") -- shown: local Kura = require(path.to.Kura)
+-- Serializers of ten Roblox datatypes, for the specs of the serializer combinators (S4). The docs
+-- ship no format of a Roblox type (requirement S4): a game writes its own, and these are only the
+-- datatypes the specs of `src/serializers` combine. Each builder takes the constructor of its
+-- datatype, so the module names no Roblox type and runs in Lune.
+local Kura = require("../../src")
 
 type Serializer<V> = Kura.Serializer<V>
 
@@ -279,4 +277,3 @@ function robloxSerializers.brickColor<V>(new: (number: number) -> V): Serializer
 end
 
 return table.freeze(robloxSerializers)
---- end

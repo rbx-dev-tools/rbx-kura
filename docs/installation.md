@@ -4,6 +4,8 @@ Kura is one package for the core and one package per module. A game installs the
 
 The library runs on the server only. A client never writes its own data.
 
+The `pesde.toml` below installs the core and the two modules the [getting started](getting-started.md) page uses, the receipts and the inbox: follow this page, then that one.
+
 ## With pesde, from git
 
 Install pesde with the tool manager you already use (`mise use github:pesde-pkg/pesde`, or a release from its GitHub page), then write the `pesde.toml` of your game. Each package is a folder of the repository (`path`), and `rev` is a tag or a commit:
@@ -42,8 +44,9 @@ Put the folder in ServerStorage under the name `Packages` in your Rojo project f
 
 Pesde ships the whole folder of a git dependency, so the specs of the library come with it. They require files that exist only in the repository of Kura. Nothing in the library requires them, so in a game they sit unused, but a test runner that requires every `.spec` module it finds would fail on them. The glob also leaves the specs of your own game out of the place.
 
-and require each package by its alias:
+Then require each package by its alias:
 
+<!-- example: install/requirePackages -->
 ```luau
 local ServerStorage = game:GetService("ServerStorage")
 local Kura = require(ServerStorage.Packages.Kura)
@@ -83,6 +86,7 @@ What pesde does here, measured on pesde 0.7.6:
 
 A game's Lune specs use the memory world, `checkDeclarations` and the snapshots of the entry `testing`, which the core loads on demand:
 
+<!-- example: install/gameSpec -->
 ```luau
 local Kura = require("../roblox_packages/Kura")
 local Testing = Kura.loadTesting()
@@ -118,6 +122,7 @@ and maps the core and each module it wants in its Rojo project file. Keep `"glob
 }
 ```
 
+<!-- example: install/submodule -->
 ```luau
 local Kura = require(ServerStorage.Kura.src)
 local Receipts = require(ServerStorage.Kura.modules.receipts)
