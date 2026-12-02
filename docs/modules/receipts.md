@@ -102,6 +102,55 @@ A gift bought for someone else is a `handleWith` grant that calls `inbox.send` o
 
 A product has one handler at a time. Binding it again replaces its handler, with the warning `receipts: the product 1234567890 had a handler, which this one replaces`, so a game that reads its product ids from place attributes binds again when they change. The function a binding returns removes that binding only: once another replaced it, it does nothing. A product with no handler is never granted: its receipt answers `NotProcessedYet`, and the platform asks again until a handler exists. A purchase already granted still answers `PurchaseGranted` after its handler was removed or replaced, because the purchase ids are checked before any handler is looked up. After a change of the products, call `BindReceiptHandler` again with the new `products()`.
 
+## Gifts bought for another player
+
+`createGifts(playerData, receipts, inbox)` packages that grant (requirement A33). The receipt names the buyer and the product, never the player the buyer chose, so the receiver is saved in the giver's record **before** the purchase prompt opens:
+
+<!-- example: modules/giftProducts -->
+```luau
+type Gems = { count: number }
+-- `prompt(userId, productId)` opens `MarketplaceService:PromptProductPurchase` for that player.
+local GEMS_GIFT = 1234567890 -- a developer product of your game
+
+local inbox = PlayerData.createInbox(playerData)
+local gifts = PlayerData.createGifts(playerData, receipts, inbox)
+local gems = playerData.slice<<Gems>>({ key = "gems", default = { count = 0 } })
+-- The giver paid Robux: the debit moves nothing.
+local give = gems.operation({
+    name = "Gems.give",
+    run = function(data, _gift: { amount: number })
+        return data, nil
+    end,
+})
+local receive = gems.operation({
+    name = "Gems.receive",
+    run = function(data, gift: { amount: number })
+        return { count = data.count + gift.amount }, nil
+    end,
+})
+local gemsGift = inbox.transfer({ name = "Gems.gift", debit = give, credit = receive })
+gifts.product(GEMS_GIFT, gemsGift, function(_receipt, _receiverId)
+    return { amount = 100 }
+end)
+
+-- On the giver's request, from a RemoteEvent: the receiver is saved, then the prompt opens.
+local function promptGift(giverId: number, receiverId: number): PlayerData.Result<nil>
+    local ready = gifts.prepareAsync(giverId, receiverId, GEMS_GIFT)
+    if ready.ok then
+        prompt(giverId, GEMS_GIFT)
+    end
+    return ready
+end
+```
+
+| Call | Yields | What it does |
+|---|---|---|
+| `product(productId, transfer, argsOf)` | no | Sells the product as a gift: its receipt sends `transfer` from the buyer to the receiver they chose, with the arguments `argsOf(receipt, receiverId)` returns. Binds the product in the receipts module and returns the function that removes it. |
+| `prepareAsync(giverId, receiverId, productId)` | yes | Keeps the receiver of the next purchase of the product in the giver's record and saves it. Prompt only when it answers ok. It refuses, changing nothing, with `NotLoaded`, `SameRecord`, `NoTarget`, `NotConfirmed` or the reason of a closed switch of the transfer's channel; the save answers `SaveFailed` (also when the limit of forced saves refused it), `SaveUnknown` or `NotOwned`. A newer intent for the same product replaces the older. |
+| `intended(giverId, productId)` | no | The receiver chosen for the product and not yet sent, or nil. |
+
+The giver's purchase is granted once by its purchase id, and the receiver is credited once by the inbox: online here, on another server, or at their next load. A receipt with no receiver chosen grants nothing and answers `NotProcessedYet` (counted as `gifts.refused.noIntent`): a gift never goes to the buyer instead. A receipt still waiting when the giver prepares another gift of the same product goes to the newer receiver.
+
 ## What is guaranteed
 
 - The purchase id and the grant are **one change of memory**, so they go out in the same write.

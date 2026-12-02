@@ -151,6 +151,10 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Reset and erase** (A28, X5): `resetAsync(id)` puts one record back to its defaults, through its
   session or a quiet load, refused with `Held` while another server holds it; `eraseAsync(id)`
   fences one record with the erasure mark and removes its key. The zones survive a reset.
+- **Gifts bought for another player** (A33): `createGifts(playerData, receipts, inbox)`. `gifts.prepareAsync(giver,
+  receiver, product)` saves the receiver in the giver's record before the prompt, and
+  `gifts.product(productId, transfer, argsOf)` sends the gift through the inbox when the receipt
+  comes, once. Type `Gifts`.
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.

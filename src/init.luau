@@ -13,6 +13,7 @@ local AuditTypes = require("@self/modules/audit/AuditTypes")
 local ControlTypes = require("@self/core/control/ControlTypes")
 local DropTypes = require("@self/modules/drops/DropTypes")
 local GamePassTypes = require("@self/modules/gamePasses/GamePassTypes")
+local GiftTypes = require("@self/modules/gifts/GiftTypes")
 local InboxTypes = require("@self/modules/inbox/InboxTypes")
 local NamingTypes = require("@self/core/naming/NamingTypes")
 local PlayerDataTypes = require("@self/PlayerDataTypes")
@@ -29,6 +30,7 @@ local createAnalyticsSink = require("@self/modules/audit/createAnalyticsSink")
 local createAudit = require("@self/modules/audit/createAudit")
 local createDrops = require("@self/modules/drops/createDrops")
 local createGamePasses = require("@self/modules/gamePasses/createGamePasses")
+local createGifts = require("@self/modules/gifts/createGifts")
 local createInbox = require("@self/modules/inbox/createInbox")
 local createPlayerData = require("@self/core/store/createPlayerData")
 local createPlayerText = require("@self/modules/playerText/createPlayerText")
@@ -127,6 +129,7 @@ export type PassStatus = GamePassTypes.Status
 export type Inbox = InboxTypes.Inbox
 export type Transfer = InboxTypes.Transfer
 export type Delivery = InboxTypes.Delivery
+export type Gifts = GiftTypes.Gifts
 export type Transactions = TransactionTypes.Transactions
 export type Switches = SwitchTypes.Switches
 export type Drops = DropTypes.Drops
@@ -168,6 +171,8 @@ return {
     createGamePasses = createGamePasses,
     -- Gifts and every other transfer from one record to another, through the inbox (T3).
     createInbox = createInbox,
+    -- A developer product one player buys for another, sent through the inbox (A33).
+    createGifts = createGifts,
     -- For a tool: delivers what an outbox left behind (T3).
     sweepOutbox = sweepOutbox,
     -- Trades between records this server holds, all or nothing (T2).

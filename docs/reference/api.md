@@ -14,6 +14,7 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | `exhaustiveMatch(reason)` | Ends a match on `result.reason`: a reason the match does not handle is an error of the analysis, under both solvers. |
 | `createReceipts(playerData, config?)` | [Receipts](../modules/receipts.md): developer products, the purchase id and the grant in one write. |
 | `createInbox(playerData, config?)` | [Transfers](../modules/transfers.md): gifts and every other move of value from one record to another. |
+| `createGifts(playerData, receipts, inbox)` | [Gifts bought for another player](../modules/receipts.md#gifts-bought-for-another-player): the receiver saved before the prompt, the gift sent once through the inbox. |
 | `createDrops(playerData, inbox, config?)` | [Dropped items](../modules/transfers.md#dropped-items), built on the inbox. |
 | `createTransactions(playerData.host, config)` | [Trades](../modules/trades.md) between records this server holds, all or nothing. |
 | `createSwitches(playerData, ports, config?)` | [Switches](../modules/audit-and-switches.md#switches): features turned off live. |
