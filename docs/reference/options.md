@@ -133,8 +133,8 @@ The renewal period, in seconds: how often a session saves its records and renews
 | Renewal every | Writes per player per minute | Share of the experience's writes on a full server ([bench](../bench.md#the-renewal-period)) | Lost at worst by a crash | A crashed server's players load again after |
 |---|---|---|---|---|
 | **10 s** (default) | 6 | 26.3 % | about 10 s | about 35 s |
-| 20 s | 3 | RENEW20 | about 20 s | about 65 s |
-| 30 s | 2 | RENEW30 | about 30 s | about 95 s |
+| 20 s | 3 | 12.9 % | about 20 s | about 70 s |
+| 30 s | 2 | 8.6 % | about 30 s | about 100 s |
 
 A longer period writes less and leaves more of the budget to your game, and loses more on a crash and makes the players of a crashed server wait longer to load. A normal handover (a teleport, a server change, a shutdown) waits for none of this: the holder is asked for the record and gives it, in 1.2 to 1.6 seconds as measured between live servers. **Leave it** at 10 unless your game makes many data store requests of its own (then raise [`budgetReserve`](#budgetreserve) first) or a player's progress between two saves is cheap to lose.
 

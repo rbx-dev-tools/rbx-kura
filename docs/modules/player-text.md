@@ -2,8 +2,8 @@
 
 For any game that saves text a player wrote: a name, a sign, a message left for others. It keeps the promise of requirement E11: **text a player wrote is shown to others only through the filter of the moment, and a stored record never holds filtered text.**
 
-!!! warning "Still hardening, and not measured on Roblox"
-    The module has its specs; no game runs on it yet. Whether `TextService:FilterStringAsync` accepts an author who is not in the server, and which `Enum.TextFilterContext` stored public text needs, is not measured yet. Until it is, the module filters in `PublicChat` by default; the option `context` changes it.
+!!! note "One fact still to measure"
+    Whether `TextService:FilterStringAsync` accepts an author who is not in the server, and which `Enum.TextFilterContext` stored public text needs, is measured by the conformance case `filterAbsentAuthor` (a Luau execution task has no player); its result is not in the requirements yet. Until it is, the module filters in `PublicChat` by default; the option `context` changes it.
 
 ## What a game writes
 
@@ -45,7 +45,7 @@ end
 
 ## The calls
 
-`createPlayerText(playerData, config)`, at any time: the module registers nothing in the record. `config.filter` is required (`createRobloxTextFilter(textService, Enum.TextFilterContext)` in a game); `context` (`"PublicChat"` or `"PrivateChat"`), `maxLength` (200 characters), `cacheSeconds` (300) and `maxEntries` (1,000 texts) have defaults.
+`createPlayerText(playerData, config?)`, at any time: the module registers nothing in the record. It filters with `config.filter` when given (a fake in a test), else with the text filter of the services of the instance (`TextService` in a game), and raises when there is neither; `context` (`"PublicChat"` or `"PrivateChat"`), `maxLength` (200 characters), `cacheSeconds` (300) and `maxEntries` (1,000 texts) have defaults.
 
 | Call | Yields | What it does |
 |---|---|---|

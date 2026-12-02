@@ -1304,6 +1304,37 @@ writes a heartbeat saves are those of idle players, whose budget is idle too; wh
 tight, the players are active and their renewals carry changes. The heartbeat is not built (the
 report of mission 84 says why); the counts stay, for a real game to measure its own share.
 
+## The renewal period
+
+The range the option `renewSeconds` accepts (10 to 30 s, `SessionFormat`) is the range the lease
+and renewal scenarios ran at with no violation. Measured on 2026-12-02, mission 102, seeds 1 to 10
+of each scenario on the factories `playerdata` (10 s), `playerdata-renew20` and
+`playerdata-renew30`:
+
+    lune run bench -- sweep --seeds 10 --adapter playerdata-renew30 --scenario renewalFailing
+
+Scenarios run at 20 s and at 30 s: `clockSkew`, `frozenServer`, `frozenServerBuffered`,
+`fullServerRenewals`, `lostReleaseMessage`, `renewalFailing`, `renewalPeriodMixed`,
+`reserveKept50`, `reserveKept100`, `serverCrash`, `stolenReleasedThenOldWrites`,
+`unnoticedDeparture`, `restartAnnounced`, `restartAnnouncedSlowStore`, `shutdownFiftyPlayers`,
+`gameUpdate`, `massDepartures` and `soup`. RESULT30
+
+| Period | Share of the experience's writes (`fullServerRenewals`) | Of the server's requests | Data lost at worst | Slowest load after a crash or freeze |
+|---|---|---|---|---|
+| 10 s | 26.3 % | 16.6 % | about 10 s | about 35 s |
+| 20 s | 12.9 % | 8.1 % | 17 s | 67 to 70 s |
+| 30 s | 8.6 % | 5.4 % | 32.7 s (`renewalFailing`) | about 100 s |
+
+The two ends of the range: under 10 s the renewals of a full server alone take more than the 35 %
+of a player's writes the library allows itself (E10); over 30 s the wait of a crashed server's
+players nears two minutes, and no run covers it. `renewalPeriodMixed` runs servers of 10 s and of
+30 s side by side and freezes each in turn while one of its players moves: without the lease
+written in the record (`owner.lease`), a 10 s taker takes the record after its own 35 s while the
+30 s holder still lets value leave, and seeds 1, 3 and 5 breach P2. The checker of E8
+(`checkRestart`) takes the period of the adapter as its lead: with a fixed 10 s it reported a
+breach at 20 s on every seed of `restartAnnounced`, though the library saved one period ahead as
+it should.
+
 ## Known limits
 
 - **The services are models.** Latency is a uniform draw; errors are injected, never emergent;

@@ -14,7 +14,7 @@ table.freeze(LOAD_RETRY_SECONDS)
 -- The renewal period a game may choose (option `renewSeconds`): the range the bench ran its
 -- lease and renewal scenarios at with no violation (docs/bench.md, "The renewal period"). Under
 -- 10 s the renewals of a full server would take more than `RENEW_BUDGET_SHARE` of the writes a
--- player brings; over 30 s a player whose server crashed waits more than 95 s to load.
+-- player brings; over 30 s a player whose server crashed waits more than 100 s to load.
 local RENEW_PERIOD_MIN_SECONDS = 10
 local RENEW_PERIOD_MAX_SECONDS = 30
 -- The default period: the most a crash loses, and the longest a holder takes to see a release
