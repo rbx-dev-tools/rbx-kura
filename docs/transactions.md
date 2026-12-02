@@ -10,13 +10,13 @@ stands. The requirement ids (T2, T6, E2, I1, P1) are those of
 ## What a game writes
 
 ```luau
-local transactions = createTransactions(playerData.host, { decisions = decisionStore })
+local transactions = createTransactions(playerData)
 
 local trade = transactions.transact({
     transactions.step(sellerId, giveSword, { id = swordId }),
     transactions.step(buyerId, receiveSword, { id = swordId }),
-    transactions.step(buyerId, payCoins, { id = tradeId, amount = 50 }),
-    transactions.step(sellerId, receiveCoins, { id = tradeId, amount = 50 }),
+    transactions.step(buyerId, payCoins, 50),
+    transactions.step(sellerId, receiveCoins, 50),
 })
 trade.settled(function(result)
     -- { ok = true }: every record holds the trade, durably
@@ -26,7 +26,11 @@ end)
 ```
 
 - A **step** is a named operation of the game on one record. All the steps happen, in every
-  record, or none does.
+  record, or none does. What a step is given is checked against what its operation takes, under
+  both type solvers.
+- The decisions go to a store the library keeps (design 11.4, "The built-in decision store"): a
+  data store of the instance named by the naming function, `<game>.decisions.<env>.v<n>`.
+  `config.decisions` takes a store of the game's own instead.
 - `transact` never yields. What can be refused with nothing written is refused at once, with the
   reason of the refusal: `NotLoaded`, `NotConfirmed`, `Busy`, `Closing`, the reason of a closed switch,
   the refusal of an operation (`Refused` with its detail), `Invalid`.
@@ -93,11 +97,11 @@ it, and are in the core with their specs:
 | A release that waits for a reserved slice its collectors feed, and collects in a later try what the first had to skip (design 7.2). | The save that releases is the last call of the collectors. |
 | `loadAsync(id, cancelled, "quiet")` (design 7.5). | The `open` of the sweep must never ask a holder for its record. |
 | `SaveContext.written`: whether the call that answered `Saved` wrote the record. | The core answers `Saved` without writing when the key already held this revision or a release of this session. The snapshot of such a call is in no key because of it. |
+| `host.storeName(kind)`: the name of a data store of the instance, from the naming function (N3); and `RemoveAsync` in the data store port. | The built-in decision store: a store named like the stores of the records, reached through the storage the instance chose (A18), whose keys are removed once every participant is resolved. |
 
-One thing is still missing: **a removal in the data store port**, and a name for the decision
-store from the naming function (N3). A decision key is removed once every participant is
-resolved, so the module takes a `DecisionStore` (`update`, `remove`, `read`) from the game instead
-of the port.
+Since 2026-12-02 the module no longer asks the game for its decision store: `createDecisionStore`
+builds one over the data store port, under the name `host.storeName("decisions")` gives, and a
+game may still pass a `DecisionStore` (`update`, `remove`, `read`) of its own.
 
 ## What this adds to the design
 
@@ -216,6 +220,7 @@ two players of one server. Every scenario runs with two libraries on the same ho
 | `orphanSweep` | T6, T2 | `RemoveBeforeAcks` | Three trades, a crash at the write the seed picks, nobody comes back; the sweep is given the decision keys that are left |
 | `prepareFails` | T2, E2 | `CommitBeforeAllPrepared` | The writes to the second participant fail, or land and raise, after the first is prepared; most of the time the server then crashes |
 | `creditDuringPending` | T2, T1 | `MergeDuringPending` | Between the prepares and the decision of a trade, held there by a slow write, a gift and earned coins are sent to a slice the trade reserves: the earning is refused, the gift waits in the inbox and is credited after the trade |
+| `decisionStoreDown` | T2, E2, T6 | | The built-in decision store, a data store beside the records, fails while six trades run: every call, the removals, the reads, or the writes that land and raise, from seconds to past the abort timeout. The players then change server, and the rest phase sweeps what is left |
 | `tradeSoup` | several | | Fifteen minutes of everything on three servers and eight players: trades, gifts, changes of server, failing writes in either store, a freeze, a crash |
 
 Every broken variant of [`spec/broken`](../spec/broken) that concerns the transaction has its
@@ -304,6 +309,44 @@ How often `frozenCoordinator` reaches the trace of `Transfer_ReportFromMarker` (
 the frozen coordinator landing on a key already removed) was measured on the stand-in host, 13
 seeds of 40; it was not measured again on the core.
 
+### Results with the built-in decision store
+
+Since 2026-12-02 every trade node keeps its decisions in the built-in store, over the fake data
+stores of its server and their faults, as a game that passes no store does; the bench's own
+store is gone. Ten seeds of each scenario, with each library, on the core (`lune run transactions
+-- sweep --seeds 10 --library ours`, then `naive`, run through the heavy queue on commit
+`3a7026e`):
+
+| Scenario | Module: seeds breached | Trades | Done | Failed | Unresolved | Never told | Naive: seeds breached |
+|---|---|---|---|---|---|---|---|
+| `transactionInterleaved` | 0 of 10 | 10 | 5 | 0 | 3 | 2 | 0 |
+| `sameItemTwoTrades` | 0 of 10 | 29 | 9 | 18 | 1 | 1 | 4 |
+| `frozenCoordinator` | 0 of 10 | 10 | 0 | 0 | 10 | 0 | 3 |
+| `latePrepare` | 0 of 10 | 20 | 10 | 0 | 10 | 0 | 6 |
+| `absentParticipant` | 0 of 10 | 10 | 4 | 0 | 0 | 6 | 1 |
+| `orphanSweep` | 0 of 10 | 26 | 9 | 0 | 0 | 17 | 0 |
+| `prepareFails` | 0 of 10 | 10 | 0 | 0 | 9 | 1 | 7 |
+| `creditDuringPending` | 0 of 10 | 10 | 10 | 0 | 0 | 0 | 10 |
+| `decisionStoreDown` | 0 of 10 | 59 | 44 | 8 | 7 | 0 | 0 |
+| `tradeSoup` | 0 of 10 | 540 | 339 | 178 | 23 | 0 | 2 |
+
+**No violation in 100 runs of the module**, 724 trades. The naive transaction is caught in seven
+scenarios within these ten seeds; `transactionInterleaved` and `orphanSweep` catch it at seeds 12,
+16 and 11, 16 (`tradeScenarios.spec`), and `decisionStoreDown` does not aim at it: the naive
+transaction writes no decision.
+
+What the built-in store cost, measured on `tradeSoup` alone (ten seeds, fifteen minutes each, with
+writes that fail or land and raise in either store): 373 transactions started, 650 decision
+writes (1.7 a transaction: the decision, the acknowledgements of records resolved elsewhere, and
+the tries again after an injected failure), 373 removals of which 372 removed a key, one fresh
+read. Over the ten scenarios, a call to the decision store ran out of its tries 42 times, and
+every key it left was removed by a later load or by the sweep of the rest phase.
+
+The real service: the core suite on live servers (`lune run realcore`, `bench/realcore`) plays a
+`trade` scenario, a player record pays a world record on one server through the built-in store,
+and judges it done, both keys holding it, and the decision key removed. It runs in CI on main
+(`conformance.yml`); its simulated run passes (`lune run realcore -- simulate`).
+
 ### Reviews
 
 An independent reading of the first version against the model found no way to break all or
@@ -377,8 +420,6 @@ prepare and what an ask keeps of memory (`prepareParticipant.spec`), the ask a s
 
 ## Left to do
 
-- A removal in the data store port of the core and the decision store behind the naming function
-  (N3), so the module no longer takes a `DecisionStore` from the game.
 - The tool that lists the decision keys older than `TX_SWEEP_SECONDS` and calls
   `sweepTransactions`, over Open Cloud, with an `open` that leaves live holders alone (see "On
   which host").
@@ -387,5 +428,6 @@ prepare and what an ask keeps of memory (`prepareParticipant.spec`), the ask a s
   reserved slice still held (item 15 above). Closing that window means letting decided steps
   into a session whose release was asked for and not sent yet: a new state of the session
   protocol, to add to `spec/Session.tla` and check before it is built.
-- A trial on the real service: the decision key is the first value of the library written by a
-  compare and set that several servers may race for.
+- A trial on the real service with several servers racing for one decision key: the core suite
+  plays one trade on one server, with no race. The decision key is the first value of the library
+  written by a compare and set that several servers may race for.

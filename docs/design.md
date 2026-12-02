@@ -1709,7 +1709,8 @@ once it is decided (11.1). Every error it catches goes through `safeRun`, and it
 events of the log (26).
 
 **Zones and keys.** `meta.tx` in each participant, at most one (one transaction at a time per
-profile). One **decision record** per transaction, in the store `tx`, under the transaction id:
+profile). One **decision record** per transaction, in the decision store (below, "The built-in
+decision store"), under the transaction id:
 
 ```luau
 export type Decision = {
@@ -1832,6 +1833,41 @@ concurrent writer and a contender.
 
 Cost for two players: two prepares, one decision, two resolve writes, one removal. The prepares and
 the resolve writes are full saves, so they also renew the lease.
+
+**The built-in decision store** (2026-12-02). A game no longer builds the store of the decision
+keys: `createTransactions(playerData)` makes one, and `config.decisions` still takes a store of the
+game's own (`DecisionStore`: `update`, `remove`, `read`).
+
+- *Where.* A data store of the instance, named by the naming function like the stores of the
+  records (N3): `<game>.decisions.<env>.v<n>`, then the place and the test run. The plug-in
+  interface gives a module that name (`host.storeName(kind)`), and the module reaches it through
+  `host.services.dataStores`, the port of the storage the instance chose (A18): a Studio with no
+  access to the data stores keeps its decisions in memory with its records, and Studio never
+  writes a production decision. The store is opened at the first call, so a game that never
+  trades opens nothing.
+- *The calls.* `update` is an `UpdateAsync` whose transform keeps no user id and no metadata (a
+  decision holds no game data, N6); `remove` is `RemoveAsync`; `read` is `getFresh`, a read past
+  the cache of the server (6.5). They are the calls the protocol was proved with on the bench,
+  where the store of the scenarios was already a data store of the fake. A port with no
+  `RemoveAsync` (services a game made itself) warns once and leaves every key for the sweep. Each
+  call is counted (`transactions.decisionWrites`, `decisionRemovals`, `decisionReads`).
+- *Why a data store and not a MemoryStore.* The one invariant of the marker asks that a
+  `committed` decision outlive every participant that still holds the future state, and a
+  participant can stay away for as long as its player does. A MemoryStore item expires after 45
+  days at most, the service calls its data not durable, and it had real outages (requirements,
+  section 0); a decision lost while a participant is prepared lets the next load write the abort
+  over a transaction the other participant applied: one side alone, the very failure T2 forbids.
+  The data store is durable, has the compare and set the decision needs, and keeps the whole
+  protocol on the one service P5 already depends on. MemoryStore would save requests from the
+  data store budget, which is not the limit here: what a trade costs is below.
+- *What it costs.* One `UpdateAsync` (the decision) and one `RemoveAsync` per trade on the
+  coordinator, plus one acknowledgement per participant resolved by another server, against
+  four record writes for two players. Measured on the bench, `tradeSoup` at ten seeds: see
+  [`transactions.md`](transactions.md), "Results". The writes of an experience are 300 + 20 per
+  connected player a minute (requirements, section 0), and the decision and its removal take one
+  each: a trade a second in an experience of 200 players takes 120 of its 4,300 writes a minute,
+  beside the four record writes of the trade, which renew the leases anyway.
+  The per-key limits do not bite: each decision key is written two or three times in its life.
 
 ### 11.5 Audit events (A4, I2, I5)
 
