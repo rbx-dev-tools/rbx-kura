@@ -161,4 +161,15 @@ export type Request = {
     say: (line: string) -> (),
 }
 
+-- What the writes of the core's sessions carried in one run (`countSaves`): the counts
+-- `saves.empty`, `saves.changed`, `saves.asked` and `saves.release` of every server, and the minutes of the
+-- sessions, from the commits of each held key (see `countSaves`).
+export type SaveTally = {
+    empty: number,
+    changed: number,
+    asked: number,
+    release: number,
+    sessionMinutes: number,
+}
+
 return nil
