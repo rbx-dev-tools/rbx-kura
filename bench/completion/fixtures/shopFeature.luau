@@ -210,5 +210,10 @@ return function(services: PlayerData.Services, userId: number)
     -- The health of the data stores (A32): a closed union.
     local _health: PlayerData.Health = --[[@health.unknown="Healty"]]playerData.health()
     local _outage: PlayerData.Health = --[[@health.known="Outage"]]playerData.health()
+    -- What the game sees of the saves of a record (A32).
+    local info = playerData.saveInfo(userId)
+    if info ~= nil then
+        local _waiting = info.--[[@saveInfo]]dirty
+    end
     return stopListening, stopCollecting, stopAllowing, stopObserving
 end

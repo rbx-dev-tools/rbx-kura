@@ -169,6 +169,8 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **The game's sinks** (X3): `createRobloxServices(engine, { fail = ..., log = ... })` sends the
   errors the library catches and the events of the log to the game's own logger, as `count` sends
   the counters; absent, they are printed as before.
+- **What a game sees of its saves** (A32): `playerData.saveInfo(id)` answers `savedAt`, `outcome`,
+  `dirty` and `bytes` for a record this server holds, read only. Type `SaveInfo`.
 
 ### Fixed
 

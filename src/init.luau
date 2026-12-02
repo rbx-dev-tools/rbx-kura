@@ -65,6 +65,7 @@ export type Reason = PlayerDataTypes.Reason
 export type Failure = PlayerDataTypes.Failure
 export type SaveOutcome = PlayerDataTypes.SaveOutcome
 export type Health = PlayerDataTypes.Health
+export type SaveInfo = PlayerDataTypes.SaveInfo
 export type TeleportRefusal = PlayerDataTypes.TeleportRefusal
 export type Slice<T> = PlayerDataTypes.Slice<T>
 export type SliceDefinition<T> = PlayerDataTypes.SliceDefinition<T>

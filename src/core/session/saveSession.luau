@@ -131,6 +131,10 @@ local function saveSession(
 
     save.written = sent.committed
     local outcome: SessionTypes.SaveOutcome = sent.outcome
+    session.lastSaveOutcome = outcome
+    if outcome == "Saved" then
+        session.savedAt = clocks.time()
+    end
     settleReplay(session, outcome == "Saved" and sent.committed)
     local seen = sent.seen
     if seen ~= nil then

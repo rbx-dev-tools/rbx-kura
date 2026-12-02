@@ -97,6 +97,10 @@ export type Session = {
     -- the warning size was reported (E7).
     recordBytes: number?,
     sizeWarned: boolean,
+    -- What `saveInfo` tells (A32): the time on `clocks.time` the last save of this session
+    -- landed, and what its last save answered, whatever it was.
+    savedAt: number?,
+    lastSaveOutcome: SaveOutcome?,
 
     lane: LibraryTypes.Lane<SaveKind, Answer>?,
     -- Set once a release was asked for: the answer of the call that serves it.

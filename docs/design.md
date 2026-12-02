@@ -4961,3 +4961,23 @@ at Studio, and a game that wants it too wraps the services as before. The core a
 event of the log over in a thread of its own, so a sink may yield; `fail` is called where the
 error was caught, and a game sink that yields there holds nothing of the protocol, since every
 caller of `report.fail` has already finished the step it reports.
+
+**What a game sees of its saves** (A32). `saveInfo(id)` answers, for a record this server holds,
+a frozen table read from the session with no request: `savedAt`, `outcome`, `dirty`, `bytes`.
+A game shows "saved 10 s ago" from it, warns a player who leaves while `dirty` after a failure,
+or watches a record grow toward the limit of a key. Decided here, each the smallest reading:
+
+- `savedAt` is `clocks.time()` (this server's `os.time`) when a save of this session answered
+  `Saved`, set in `saveSession`. A20's times are on the service's clock because they compare
+  sessions on different servers; this one compares with the server's own now, for display, and
+  the service's `UpdatedTime` would cost a read.
+- `outcome` is what the last save answered, whatever it was (`Saved`, `Failed`, `Unknown`,
+  `NotOwned`), not `lastOutcome`, which only follows what tells of the lease.
+- `dirty` is true when a slice changed at a revision the last confirmed save did not carry: the
+  same test `saveSession` uses to know which slices a save carries (`changed` against
+  `savedRevision`). The zones of the plug-ins (an inbox, markers) are not counted: they belong to
+  modules and are saved with their own guarantees.
+- `bytes` is the size of the whole record its last confirmed save measured (`recordBytes`,
+  E7), nil before the first save of the session: nothing is measured at the load.
+- Nil for a record not held here: a view (A17) tells nothing of saves, and another server's
+  saves are its own.

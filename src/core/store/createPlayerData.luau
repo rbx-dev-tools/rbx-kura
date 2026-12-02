@@ -51,6 +51,7 @@ local resolveContext = require("../naming/resolveContext")
 local resolveKinds = require("../records/resolveKinds")
 local resolveOptions = require("../control/resolveOptions")
 local restartSessions = require("../session/restartSessions")
+local saveInfoOf = require("../session/saveInfoOf")
 local schemaOf = require("../slices/schemaOf")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
@@ -381,6 +382,9 @@ local function createPlayerData(
         health = function(): PlayerDataTypes.Health
             local health = context.health
             return if health ~= nil then health.state() else "Healthy"
+        end,
+        saveInfo = function(id: Id): PlayerDataTypes.SaveInfo?
+            return saveInfoOf(context, id)
         end,
         createRecordAsync = records.createRecordAsync,
         deleteRecordAsync = records.deleteRecordAsync,
