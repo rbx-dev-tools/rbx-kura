@@ -5,8 +5,8 @@
 local LibraryTypes = require("./libraries/LibraryTypes")
 
 -- Every reason a call of the core or of a module can fail with (requirement A13): one closed
--- union, so a game that matches on `result.reason` ends with `exhaustiveMatch(result.reason)` and
--- both solvers report a missing case. A reason is added here, never as a plain string elsewhere.
+-- union, so a game that matches on `result.reason` ends with a helper taking `never` (the three
+-- lines of docs/reference/reasons.md) and both solvers report a missing case. A reason is added here, never as a plain string elsewhere.
 export type Reason =
     -- The core, on a call about a record.
     "NotLoaded" -- no session of this server holds the record

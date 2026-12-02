@@ -45,7 +45,6 @@ local createStore = require("@self/core/store/createStore")
 local createSwitches = require("@self/modules/switches/createSwitches")
 local createTransactions = require("@self/modules/transactions/createTransactions")
 local erasurePatterns = require("@self/core/naming/erasurePatterns")
-local exhaustiveMatch = require("@self/libraries/exhaustiveMatch")
 local generateErasureTemplates = require("@self/core/naming/generateErasureTemplates")
 local idOf = require("@self/core/naming/idOf")
 local mapEconomyEvents = require("@self/modules/audit/mapEconomyEvents")
@@ -194,8 +193,6 @@ return {
     reconcileRecords = reconcileRecords,
     -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
     perItem = perItem,
-    -- Ends a match on `result.reason`: a reason the match forgot is an error of the analysis (A13).
-    exhaustiveMatch = exhaustiveMatch,
     -- Developer products: the purchase id and the grant in one write (T5).
     createReceipts = createReceipts,
     -- Game passes: a permanent good granted once, only on a pass that was bought (T7).

@@ -11,7 +11,6 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | `bindPlayers(store, messages?)` | The default link between players and sessions, over the services of the instance: load on arrival, release on departure, send away on a failed load or a lost session, with `messages.loadFailed` and `messages.sessionLost` (a default text each when absent). |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
 | `perItem(items, count)` | The measure of a total summed over the items of a list, for `slice.total`: each frozen item keeps what it adds, so an operation counts only the items it made. |
-| `exhaustiveMatch(reason)` | Ends a match on `result.reason`: a reason the match does not handle is an error of the analysis, under both solvers. |
 | `createReceipts(store, config?)` | [Receipts](../modules/receipts.md): developer products, the purchase id and the grant in one write. |
 | `createInbox(store, config?)` | [Transfers](../modules/transfers.md): gifts and every other move of value from one record to another. |
 | `createGifts(store, receipts, inbox)` | [Gifts bought for another player](../modules/receipts.md#gifts-bought-for-another-player): the receiver saved before the prompt, the gift sent once through the inbox. |
@@ -135,7 +134,7 @@ A crash at any step leaves an entry that says what was under way: the next load 
 
 Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. `Reason` is one closed union of all of them (`Kura.Reason`): when each one happens, and what a game does about it, is in [Reasons](reasons.md).
 
-A match on `result.reason` ends with `exhaustiveMatch`, so a reason added to the library is an error of the game's analysis, not a blank message in production. Match on `result.reason`, never on the table: the old solver narrows a tag only.
+A match on `result.reason` ends with a helper of the game's own, `exhaustiveMatch(value: never): never` ([Reasons](reasons.md#handling-a-reason) shows its three lines), so a reason added to the library is an error of the game's analysis, not a blank message in production. Match on `result.reason`, never on the table: the old solver narrows a tag only.
 
 ## Save outcomes
 

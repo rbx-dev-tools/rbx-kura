@@ -8,6 +8,12 @@ local Kura = require("../../../../src") -- shown: local Kura = require(game:GetS
 -- "fix": a bug of the game. "operator": a person must look, and the data stays as it is.
 type Advice = "retry" | "tell" | "ignore" | "fix" | "operator"
 
+-- Called after the last case: its argument is `never` once every case is handled, so a reason
+-- added to the union and to no branch is an error of the analysis, under both solvers.
+local function exhaustiveMatch(value: never): never
+    error(`no case for {tostring(value)}`)
+end
+
 local function adviceFor(reason: Kura.Reason): Advice
     if reason == "NotLoaded" or reason == "NotConfirmed" or reason == "Busy" then
         return "retry"
@@ -48,7 +54,7 @@ local function adviceFor(reason: Kura.Reason): Advice
     elseif reason == "Corrupt" or reason == "MigrationFailed" or reason == "UnknownKeys" then
         return "operator"
     end
-    return Kura.exhaustiveMatch(reason)
+    return exhaustiveMatch(reason)
 end
 --- end
 
