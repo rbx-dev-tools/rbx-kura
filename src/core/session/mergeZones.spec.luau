@@ -51,14 +51,11 @@ return function(spec: SpecTypes.Spec)
         local session = sessionOf(game.playerData)
         host.setZone(session, "notes", { first = true })
         expect.equal(game.playerData.saveAsync(USER), "Saved")
-        expect.equal(
-            zonesOf(world),
-            {
-                clock = { sessions = 1, holder = { session = "a#1", place = 1234567890, since = 1800000000 } },
-                notes = { first = true },
-                orders = { o1 = "thaw" },
-            }
-        )
+        expect.equal(zonesOf(world), {
+            clock = { sessions = 1, holder = { session = "a#1", place = 1234567890, since = 1800000000 } },
+            notes = { first = true },
+            orders = { o1 = "thaw" },
+        })
         expect.equal(host.zone(session, "notes"), { first = true })
     end)
 

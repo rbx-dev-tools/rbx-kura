@@ -22,8 +22,8 @@ local loadRefusal = require("../records/loadRefusal")
 local loadSession = require("../session/loadSession")
 local readQuarantine = require("../records/readQuarantine")
 local releaseHere = require("../records/releaseHere")
-local resetSession = require("./resetSession")
 local repairCorruptRecord = require("../records/repairCorruptRecord")
+local resetSession = require("./resetSession")
 local subjectOf = require("../naming/subjectOf")
 
 type Id = PlayerDataTypes.Id
