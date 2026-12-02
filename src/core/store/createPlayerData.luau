@@ -104,6 +104,7 @@ local function createPlayerData(
             encodeJson = if services.json then services.json.encode else nil,
             detectYields = settings.detectYields,
             rollout = settings.rollout,
+            unknownSlices = settings.unknownSlices,
         },
         operations = {},
         signals = createSignals(services.report.fail, settings.detectYields),
@@ -208,6 +209,7 @@ local function createPlayerData(
         erased.doubleRun = own.doubleRun
         erased.replayCheck = own.replayCheck
         erased.validateEveryWrite = own.validateEveryWrite
+        erased.unknownFields = own.unknownFields
         erased.site = callerSite()
         local entry = declareSlice(context.slices, erased)
         -- The writing mode of an operation is resolved over its slice's (design 18.1).

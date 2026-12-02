@@ -55,6 +55,8 @@ local function explain(result: PlayerDataTypes.Result<number>): string
         return "your data comes from a newer version"
     elseif reason == "MigrationFailed" then
         return "your data could not be updated"
+    elseif reason == "UnknownKeys" then
+        return "your data holds something this version does not know"
     elseif reason == "Erased" then
         return "your data was erased"
     elseif reason == "OtherMode" then

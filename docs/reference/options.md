@@ -85,6 +85,8 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`viewEntries`](#viewentries) | instance | 200 | as set |
 | [`viewReadsPerMinute`](#viewreadsperminute) | instance | 60 | as set |
 | [`storage`](#storage) | instance | `"auto"` | as set |
+| [`unknownSlices`](#unknownslices) | instance | `"keep"` | as set |
+| [`unknownFields`](#unknownfields) | instance, slice | `"keep"` | as set |
 
 ### `mode`
 
@@ -216,3 +218,21 @@ These fields describe a declaration; they are not trade-offs.
 - `kinds` declares the records a player has beside the profile (N7): `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. A slice says which kind holds it with `kind = "slot"` or `kind = "member"`; a slice with no `kind` is held by profiles and world records. See [Several records per player](api.md#several-records-per-player).
 
 Each module takes its own settings in its `create` call: see [receipts](../modules/receipts.md), [transfers](../modules/transfers.md), [trades](../modules/trades.md), [audit and switches](../modules/audit-and-switches.md) and [player text](../modules/player-text.md).
+
+### `unknownSlices`
+
+What a load does with a record that holds a slice this build does not declare, live or retired.
+
+- `"keep"`: the record loads as it is and the next save keeps the key. A build never touches what it does not know.
+- `"refuse"`: the load answers `UnknownKeys` before the lock is taken, nothing is written (not even a release request), and `bindPlayers` sends the player away like any failed load. The circuit breaker counts it. The zones of the modules are not slices, and a slice renamed by a move (`retiredSlice`) is declared, so neither is unknown.
+
+**Turn it on** to find a slice removed by mistake, or a record another build wrote, in Studio and in your specs first. With places published apart, or a deployment in two steps, a refusing build turns away the records a newer build wrote: that is what the option asks for ([Deploying a format change](../guides/deploying-a-format-change.md#refusing-what-the-build-does-not-declare)).
+
+### `unknownFields`
+
+What a load does with a field of a slice that its default does not declare: a field renamed without a migration, or one a newer build added. Set on the instance, or on one slice, which wins.
+
+- `"keep"`: the field stays in the value, and the next save writes it again.
+- `"refuse"`: the load answers `UnknownKeys` with the slice and the path of the field (`settings.volume`), before the lock, and writes nothing.
+
+The search runs after the migrations, on the copy, in the tables the default describes as records (named fields), at any depth. It skips a map (an empty default), an array, and a slice whose `validate` you wrote, since there the keys are data or the shape is yours. **Turn it on** once the records hold no field of an old build: a game that turns it on with old fields still in its records first drops them by a migration. `Testing.checkMigrations` takes the same two options, so an old sample that holds a field the build dropped fails there, naming the slice and the path, not on a player.
