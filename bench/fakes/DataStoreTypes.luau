@@ -80,6 +80,9 @@ export type Backend = {
     remove: (store: string, key: string, writer: string) -> (unknown, KeyInfo?),
     writeCount: (store: string, key: string) -> number,
     versions: (store: string, key: string) -> { VersionInfo },
+    -- GetVersionAtTimeAsync: the value of the newest version made at `atMs` or before, among those
+    -- made at least `VERSION_AT_LAG_MS` ago (requirements section 0); nil for a removal.
+    versionAt: (store: string, key: string, atMs: number) -> unknown,
     -- The keys of a store that hold a value, sorted.
     keys: (store: string) -> { string },
 }

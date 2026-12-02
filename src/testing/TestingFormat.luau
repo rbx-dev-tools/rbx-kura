@@ -67,4 +67,9 @@ return table.freeze({
     SERIALIZER_FILE = "^serializer(%d+)%.json$",
     VERSION_FILE = "^v(%d+)%.json$",
     BUFFER_KEY = "$buffer",
+    -- How long `GetVersionAtTimeAsync` misses a version after the write that made it, in the
+    -- memory world and in the bench's fake (requirements section 0): the service answered no
+    -- version 0.3 to 0.8 s after a key's writes, and the version before a removal 0.3 s after it.
+    -- One second covers every run measured.
+    VERSION_AT_LAG_MS = 1000,
 })

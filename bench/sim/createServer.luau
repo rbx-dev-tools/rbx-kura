@@ -134,6 +134,9 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
         versions = function(storeName: string, key: string): { DataStoreTypes.VersionInfo }
             return parts.backend.versions(storeName, key)
         end,
+        versionAt = function(storeName: string, key: string, atMs: number): unknown
+            return parts.backend.versionAt(storeName, key, atMs)
+        end,
         requests = function(): number
             return sent.count
         end,

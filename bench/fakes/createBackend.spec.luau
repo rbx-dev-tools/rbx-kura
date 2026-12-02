@@ -33,6 +33,32 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#backend.versions("s", "k"), 3, "hours without a write open no version")
     end)
 
+    -- Requirements section 0: the real service answered no version 0.3 to 0.8 s after a key's
+    -- writes, and the version before a removal 0.3 s after it.
+    spec.test("GetVersionAtTimeAsync sees a version a second after it was made, and nil for a removal", function(expect)
+        local scheduler = createScheduler(createPrng(1))
+        local backend = createBackend(scheduler, DataStoreFormat.LIMITS, function() end)
+        local function ms(seconds: number): number
+            return (SimFormat.EPOCH_SECONDS + seconds) * 1000
+        end
+        scheduler.run(10)
+        backend.write("s", "k", { n = 1 }, nil, "A", "SetAsync")
+        scheduler.run(10.5)
+        expect.equal(backend.versionAt("s", "k", ms(10.5)), nil, "not seen half a second after its write")
+        scheduler.run(11)
+        expect.equal(backend.versionAt("s", "k", ms(11)), { n = 1 }, "seen a second after")
+        expect.equal(backend.versionAt("s", "k", ms(9)), nil, "nothing before the first write")
+
+        scheduler.run(3700)
+        backend.write("s", "k", { n = 2 }, nil, "A", "SetAsync")
+        backend.remove("s", "k", "A")
+        expect.equal(backend.versionAt("s", "k", ms(3700)), { n = 1 }, "the next hour's versions not seen yet")
+        scheduler.run(3702)
+        expect.equal(backend.versionAt("s", "k", ms(3702)), nil, "the removal holds no value")
+        expect.equal(backend.versionAt("s", "k", ms(3699)), { n = 1 }, "the hour before")
+        expect.equal(backend.versionAt("s", "k", ms(3700)), nil, "the removal replaced the version of its time")
+    end)
+
     spec.test("UpdatedTime and CreatedTime come from the service clock", function(expect)
         local scheduler = createScheduler(createPrng(1))
         local backend = createBackend(scheduler, DataStoreFormat.LIMITS, function() end)

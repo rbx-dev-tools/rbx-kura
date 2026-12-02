@@ -1,14 +1,19 @@
 -- Restores one record to the version its key held at a time (requirement X2, design 32.8), through
 -- the session protocol: never a write outside a session (P1). Yields.
 --
---   1. The version current at `atMs`, read with `GetVersionAtTimeAsync` (section 0), not found
---      by listing versions. It is decoded as a load decodes a record (`decodeView`): its serializers and
---      migrations bring it to this build. A version that holds the erasure mark is refused with
---      "Erased", one this build cannot read with a load's reason, and a time when the key held
---      nothing with "Invalid".
---   2. The key as it is now, read fresh. A key that holds nothing is refused with "Erased" unless
+--   1. The key as it is now, read fresh. A key that holds nothing is refused with "Erased" unless
 --      the operator states the player was not erased (`notErased`): Roblox's automatic erasure
---      leaves no mark (X5). A key that holds the mark is refused by the load.
+--      leaves no mark (X5), and an erasure removes the key after its mark, so a time after the
+--      removal finds nothing either. A key that holds the mark is refused by the decode or the load.
+--   2. The version current at `atMs`. When the key was not written after `atMs` (its
+--      `UpdatedTime`, on the service's clock, is at or before it), that version is the key as it
+--      is now: `GetVersionAtTimeAsync` misses a version for up to a second after its write
+--      (section 0), so a restore to a time just after the last write never depends on it.
+--      Otherwise it is read with `GetVersionAtTimeAsync`, not found by listing versions. It is
+--      decoded as a load decodes a record (`decodeView`): its serializers and migrations bring it
+--      to this build. A version that holds the erasure mark is refused with "Erased", one this
+--      build cannot read with a load's reason, and a time when the key held nothing with
+--      "Invalid".
 --   3. A quiet load: a record another server holds is never taken ("Held"), nor one this server
 --      holds (the admin releases it first: a restore replaces what a player plays with).
 --   4. "Busy" while value is on its way, in a zone of the record: the old data would not show the
@@ -19,6 +24,7 @@
 --      The epoch went up with the load. Then the release, whose save is the answer.
 local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../naming/NamingTypes")
+local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local ToolTypes = require("./ToolTypes")
 local decodeView = require("../view/decodeView")
@@ -85,11 +91,27 @@ local function restoreRecord(
     local isStudio = services.server.isStudio
     local name = nameRecord(context.naming, id, isStudio)
 
-    local old, oldProblem = readKey(context, function(): unknown
-        return (versionAt(name.store, name.key, atMs))
+    local info: ServiceTypes.KeyInfo? = nil
+    local current, currentProblem = readKey(context, function(): unknown
+        local value, read = dataStores.getFresh(name.store, name.key)
+        info = read
+        return value
     end)
-    if oldProblem ~= nil then
-        return refuse("ReadFailed", oldProblem)
+    if currentProblem ~= nil then
+        return refuse("ReadFailed", currentProblem)
+    elseif current == nil and not (options ~= nil and options.notErased == true) then
+        return refuse("Erased", "the key holds nothing: an automatic erasure leaves no mark, so pass notErased")
+    end
+
+    local old: unknown = current
+    if current == nil or info == nil or info.UpdatedTime > atMs then
+        local version, oldProblem = readKey(context, function(): unknown
+            return (versionAt(name.store, name.key, atMs))
+        end)
+        if oldProblem ~= nil then
+            return refuse("ReadFailed", oldProblem)
+        end
+        old = version
     end
     local decoded = decodeView(context.slices, context.mode, old, isStudio, kind)
     if decoded.kind == "absent" then
@@ -98,15 +120,6 @@ local function restoreRecord(
         return refuse(decoded.reason, decoded.detail)
     end
     local data = decoded.data
-
-    local current, currentProblem = readKey(context, function(): unknown
-        return (dataStores.getFresh(name.store, name.key))
-    end)
-    if currentProblem ~= nil then
-        return refuse("ReadFailed", currentProblem)
-    elseif current == nil and not (options ~= nil and options.notErased == true) then
-        return refuse("Erased", "the key holds nothing: an automatic erasure leaves no mark, so pass notErased")
-    end
 
     local taken, reason: KuraTypes.Reason? = loadSession(context, id, nil, "quiet")
     if taken == nil then

@@ -5498,10 +5498,12 @@ items keep the engine's names (`Version`, `CreatedTime`, `IsDeleted`), and `vers
 atMs)`, `GetVersionAtTimeAsync`. `createRobloxServices` passes both through. The memory world keeps
 versions as the bench's fake does (`createBackend`): one per UTC hour of its clock, holding the
 last value written in the hour and dated by its first write, and one marked deleted for each
-removal; `failNext` takes both calls. The memory stores of Studio keep no versions, so the port
-has neither call there and both tools answer `ReadFailed`: a store that lasts as long as the
-server has nothing to go back to. The bench's services do not offer them, as no bench scenario
-restores.
+removal, and its `versionAt` sees a version only `VERSION_AT_LAG_MS` (one second) after it was
+made, as the service misses a fresh one (section 0); `failNext` takes both calls. The memory
+stores of Studio keep no versions, so the port has neither call there and both tools answer
+`ReadFailed`: a store that lasts as long as the server has nothing to go back to. The bench's
+services offer both over its fake (`createBackend.versionAt`), with the same lag, for the
+scenario `restoreWhileHeld` and the simulated real-server case `support`.
 
 **`listVersionsAsync(id, fromMs?, toMs?)`.** `listVersions` reads every page through
 `readPages`, each page tried again after a pause, and answers `RecordVersion`s, `{ version,
@@ -5510,15 +5512,22 @@ createdMs, deleted }`. A page that could not be had after its tries refuses the 
 
 **`restoreAsync(id, atMs, options?)`.** `restoreRecord` follows X2 step by step:
 
-1. The version current at `atMs`, read with `versionAt`, not found by listing: the time is what
-   the admin decides on, and `GetVersionAtTimeAsync` answers exactly that (section 0). It is
-   decoded by `decodeView`, so the serializers and migrations of a load bring it to this build and a
-   version this build cannot hold is refused with a load's reason (`NewerData`, `Corrupt`,
-   `OtherMode`), one that holds the erasure mark with `Erased`, and a time when the key held
-   nothing with `Invalid`.
-2. The key as it is now, one fresh read. A key that holds nothing is refused with `Erased` unless
+1. The key as it is now, one fresh read. A key that holds nothing is refused with `Erased` unless
    the operator passes `{ notErased = true }`: an automatic erasure leaves no mark, so only a
-   person can say it was not one (X5). A key that holds the mark is refused by the load.
+   person can say it was not one (X5). This comes first: `eraseAsync` writes the mark, then
+   removes the key, and on the service a time after the removal finds the deleted version, which
+   holds no value (section 0), so only the key itself can say the record was erased. A key that
+   holds the mark is refused by the decode or the load.
+2. The version current at `atMs`. When the key was not written after `atMs`, its `UpdatedTime`
+   (the service's clock) at or before it, that version is the key as it is now, and the read of
+   step 1 is it. Otherwise it is read with `versionAt`, not found by listing: the time is what
+   the admin decides on, and `GetVersionAtTimeAsync` answers that (section 0). The service misses
+   a version for up to a second after its write: a restore to now, read from the server's clock,
+   found no version 3 times in 5 on the real-server suite, so a time after the last write never
+   asks it. It is decoded by `decodeView`, so the serializers and migrations of a load bring it to
+   this build and a version this build cannot hold is refused with a load's reason (`NewerData`,
+   `Corrupt`, `OtherMode`), one that holds the erasure mark with `Erased`, and a time when the key
+   held nothing with `Invalid`.
 3. A quiet load, as `resetAsync` takes a record nobody holds (31.9): a record another server holds
    is never taken (`Held`).
 4. `Busy` when a zone of the record holds value on its way (`inFlight`, the zones a deletion

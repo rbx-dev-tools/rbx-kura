@@ -54,6 +54,8 @@ export type Server = {
     -- The versions the service keeps of a key, oldest first (ListVersionsAsync with their values):
     -- one per UTC hour, and the current one.
     versions: (name: string, key: string) -> { DataStoreTypes.VersionInfo },
+    -- GetVersionAtTimeAsync on the service (`DataStoreTypes.Backend.versionAt`).
+    versionAt: (name: string, key: string, atMs: number) -> unknown,
     -- How many data store requests have left this server so far (a read served from the cache
     -- and a cancelled UpdateAsync send none).
     requests: () -> number,
