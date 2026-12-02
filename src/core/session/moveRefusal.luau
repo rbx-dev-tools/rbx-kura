@@ -6,6 +6,7 @@
 -- Computed at the call, like the lease. A plug-in that throws or yields here blocks the move: the
 -- doubt goes to the safe side, and the error to the report with its stack.
 local KuraTypes = require("../../KuraTypes")
+local ReasonFormat = require("../store/ReasonFormat")
 local SessionTypes = require("./SessionTypes")
 local askHook = require("./askHook")
 local leaseRefusal = require("./leaseRefusal")
@@ -28,7 +29,8 @@ local function moveRefusal(
                 `moveBlocked of the plug-in "{plugin.name}"`,
                 function(): KuraTypes.Reason?
                     return blocked(session.handle, slice)
-                end
+                end,
+                ReasonFormat.BLOCK
             )
             if answer.raised then
                 return "NotConfirmed"

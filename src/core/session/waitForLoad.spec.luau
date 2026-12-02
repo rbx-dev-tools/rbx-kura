@@ -8,7 +8,7 @@ local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayersPort = require("../../testing/createPlayersPort")
 
-type Answer = KuraTypes.Result<KuraTypes.Session>
+type Answer = KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.WaitReason>
 
 local USER_ID = 1234567890
 local STORE, KEY = "spec", "u1234567890"

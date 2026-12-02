@@ -18,10 +18,10 @@ local SELLER, BUYER = 1001, 1002
 return function(spec: SpecTypes.Spec)
     spec.test("a closed switch refuses a trade at once, and one closed before the decision aborts it", function(expect)
         runOnTradeStage(21, function(stage)
-            local closed: KuraTypes.Reason? = "Closed"
+            local closed: KuraTypes.BlockReason? = "Closed"
             local asked: { string } = {}
             local a = stage.node("A", {
-                allow = function(_: KuraTypes.Session, channel: string): KuraTypes.Reason?
+                allow = function(_: KuraTypes.Session, channel: string): KuraTypes.BlockReason?
                     table.insert(asked, channel)
                     return closed
                 end,
@@ -157,7 +157,7 @@ return function(spec: SpecTypes.Spec)
         runOnTradeStage(31, function(stage)
             local readOnly = false
             local a = stage.node("A", {
-                moveBlocked = function(_: KuraTypes.Session, _: string?): KuraTypes.Reason?
+                moveBlocked = function(_: KuraTypes.Session, _: string?): KuraTypes.BlockReason?
                     return if readOnly then "Closed" else nil
                 end,
             })

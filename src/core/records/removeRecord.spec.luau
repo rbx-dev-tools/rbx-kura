@@ -4,6 +4,7 @@
 -- load of the profile that finishes it.
 local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local answerReason = require("../../../bench/libraries/answerReason")
 local asTable = require("../../libraries/asTable")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createRecordsGame = require("../../testing/createRecordsGame")
@@ -11,13 +12,8 @@ local createRecordsGame = require("../../testing/createRecordsGame")
 local PLAYER = 1234567890
 local WORLD = "plot-17"
 
-local function reasonOf<R>(result: KuraTypes.Result<R>?): string
-    if result == nil then
-        return "running"
-    elseif result.ok then
-        return "ok"
-    end
-    return result.reason
+local function reasonOf(result: unknown): string
+    return answerReason(result, "running")
 end
 
 -- The `meta` of a stored record, empty when there is none.

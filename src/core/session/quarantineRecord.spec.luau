@@ -5,6 +5,7 @@
 local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
+local answerReason = require("../../../bench/libraries/answerReason")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
@@ -13,8 +14,8 @@ local STORE, KEY = "spec", "u1234567890"
 local QUARANTINE = "spec.quarantine"
 local USER_ID = 1234567890
 
-local function reasonOf(result: KuraTypes.Result<KuraTypes.Session>): string
-    return if result.ok then "ok" else result.reason
+local function reasonOf(result: unknown): string
+    return answerReason(result, "none")
 end
 
 -- The corrupt events of an instance, as "<id> <detail> [copy]", or "[no copy]" when the quarantine

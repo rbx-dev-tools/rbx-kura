@@ -91,7 +91,7 @@ local function createExampleGame(services: Kura.Services?)
     })
 
     -- The shop: coins down and the item in, in one call, all or nothing. Never yields.
-    local function buySword(userId: number, itemId: string): Kura.Result<{ unknown }>
+    local function buySword(userId: number, itemId: string): Kura.StepsResult
         return store.applyAll({
             store.step(userId, spend, SWORD_PRICE),
             store.step(userId, addItem, { id = itemId, kind = "sword" }),

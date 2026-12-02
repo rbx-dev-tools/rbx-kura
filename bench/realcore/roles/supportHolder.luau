@@ -7,15 +7,19 @@
 -- is the one this run just saved, so the restore must bring back the coins it saved.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
-local KuraTypes = require("../../../src/KuraTypes")
+local answerReason = require("../../libraries/answerReason")
+local asTable = require("../../../src/libraries/asTable")
 
 local SCENARIO = "support"
 
-local function fieldsOf<R>(result: KuraTypes.Result<R>, started: number, stage: CoreRunTypes.Stage): CoreRunTypes.Fields
+local function fieldsOf(result: unknown, started: number, stage: CoreRunTypes.Stage): CoreRunTypes.Fields
+    local reason = answerReason(result, "none")
+    local fields = asTable(result)
+    local detail = if fields ~= nil then fields.detail else nil
     return {
-        ok = result.ok,
-        reason = if result.ok then nil else result.reason,
-        detail = if result.ok or result.detail == nil then nil else tostring(result.detail),
+        ok = reason == "ok",
+        reason = if reason == "ok" then nil else reason,
+        detail = if reason == "ok" or detail == nil then nil else tostring(detail),
         seconds = stage.elapsed() - started,
     }
 end

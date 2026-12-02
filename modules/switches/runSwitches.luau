@@ -139,7 +139,7 @@ local function runSwitches(
         name = SwitchFormat.PLUGIN_NAME,
         zones = {},
         -- `readOnly` blocks every move of value; saves continue.
-        moveBlocked = function(_: Kura.Session, _: string?): Kura.Reason?
+        moveBlocked = function(_: Kura.Session, _: string?): Kura.BlockReason?
             if get(SwitchFormat.READ_ONLY) or (blockWhenUnreadable and not readable()) then
                 return SwitchFormat.CLOSED_REASON
             end
@@ -147,7 +147,7 @@ local function runSwitches(
         end,
         -- A channel is the switch of its name: the shop, gifts, trades, deposits. Closed while
         -- the switch is off or the switches cannot be read.
-        allow = function(_: Kura.Session, channel: string): Kura.Reason?
+        allow = function(_: Kura.Session, channel: string): Kura.BlockReason?
             return if get(channel) then nil else SwitchFormat.CLOSED_REASON
         end,
         -- The switches of the pairs of versions a save writes with `rollout = "twoStep"` (design

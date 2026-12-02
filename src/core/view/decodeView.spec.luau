@@ -8,6 +8,7 @@ local KuraTypes = require("../../KuraTypes")
 local RecordFormat = require("../record/RecordFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
+local answerReason = require("../../../bench/libraries/answerReason")
 local asTable = require("../../libraries/asTable")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("../store/createStore")
@@ -59,8 +60,8 @@ local function startViewer(
     return store, coins
 end
 
-local function reasonOf(result: KuraTypes.Result<KuraTypes.View>): string
-    return if result.ok then "ok" else result.reason
+local function reasonOf(result: unknown): string
+    return answerReason(result, "none")
 end
 
 return function(spec: SpecTypes.Spec)

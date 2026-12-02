@@ -14,6 +14,54 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 | `saveAsync`, `releaseAsync` | a save outcome, not a `Result`: `"Saved"`, `"NotOwned"`, `"Failed"` (the write cannot have landed) or `"Unknown"` (it may have) |
 | `receipts.processAsync` | `"PurchaseGranted"` or `"NotProcessedYet"` |
 
+## The reasons of each call
+
+Each call of the core answers a result whose `reason` names only what that call can answer: `slice.update` a `Kura.UpdateReason`, `apply` a `Kura.ApplyReason`, `applyAll` a `Kura.StepsReason`, `loadAsync` a `Kura.LoadReason`, `waitForLoadAsync` a `Kura.WaitReason`, `viewAsync` a `Kura.ViewReason`, `teleportAsync` a `Kura.TeleportRefusal`, and one type for each admin call (`Kura.ResetReason`, `Kura.RestoreReason`, ...). Autocomplete after `result.reason == "` offers those alone, and the old type solver reports a comparison with a reason the call never answers. An `allow` hook answers a `Kura.AllowReason`, a plug-in's hooks a `Kura.BlockReason`. `Kura.Reason` stays the union of every reason, for code that handles any answer; the result of one call is a `Kura.ResultOf<T, Reasons>`.
+
+The library checks every answer against these lists in its tests, so a call never answers a reason its type lacks. Which calls answer each reason:
+
+<!-- reasons by call: written from ReasonFormat, checked by reasonsPerCall.spec -->
+| Reason | Answered by |
+|---|---|
+| `NotLoaded` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `teleportAsync`, `createRecordAsync`, `deleteRecordAsync` |
+| `Releasing` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `teleportAsync`, `resetAsync` |
+| `Closing` | `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `teleportAsync`, `createRecordAsync`, `deleteRecordAsync`, `resetAsync`, `eraseAsync`, `readQuarantineAsync`, `repairCorruptAsync`, `exportAsync`, `listVersionsAsync`, `restoreAsync` |
+| `Refused` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, an allow hook |
+| `NotConfirmed` | `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll` |
+| `Busy` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `teleportAsync`, `createRecordAsync`, `deleteRecordAsync`, `resetAsync`, `eraseAsync`, `repairCorruptAsync`, `restoreAsync`, a plug-in's moveBlocked, changeBlocked or allow |
+| `Closed` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, an allow hook, a plug-in's moveBlocked, changeBlocked or allow |
+| `Limited` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `viewAsync`, an allow hook, a plug-in's moveBlocked, changeBlocked or allow |
+| `Invalid` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `repairCorruptAsync`, `restoreAsync` |
+| `TooLarge` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll` |
+| `Duplicate` | `createRecordAsync` |
+| `SeveralRecords` | `applyAll`, `forPlayer().applyAll` |
+| `Raised` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `createRecordAsync`, `deleteRecordAsync` |
+| `Yielded` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `UnknownOperation` | `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll` |
+| `PluginFailed` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll` |
+| `Cancelled` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Timeout` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Corrupt` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `NewerData` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `MigrationFailed` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `exportAsync`, `restoreAsync` |
+| `UnknownKeys` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Erased` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Unresolved` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `OtherMode` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Held` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `repairCorruptAsync`, `restoreAsync` |
+| `Left` | `waitForLoadAsync`, `forPlayer().waitForLoadAsync` |
+| `ReadFailed` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `readQuarantineAsync`, `listVersionsAsync`, `restoreAsync` |
+| `WrongKind` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `deleteRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `NotListed` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `deleteRecordAsync` |
+| `TooMany` | `createRecordAsync` |
+| `SaveFailed` | `teleportAsync`, `createRecordAsync`, `deleteRecordAsync`, `resetAsync`, `eraseAsync`, `repairCorruptAsync`, `restoreAsync` |
+| `SaveUnknown` | `teleportAsync`, `createRecordAsync`, `deleteRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `NotOwned` | `teleportAsync` |
+| `SendFailed` | `teleportAsync` |
+| `ReloadFailed` | `teleportAsync` |
+| `OnHold` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, a plug-in's moveBlocked, changeBlocked or allow |
+<!-- end of reasons by call -->
+
 ## Handling a reason
 
 The last column of the tables below starts with what a game does about a reason, one of five words:

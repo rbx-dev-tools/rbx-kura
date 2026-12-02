@@ -61,10 +61,10 @@ return function(spec: SpecTypes.Spec)
         game.store.host.register({
             name = "spec-switches",
             zones = {},
-            moveBlocked = function(_: Session, _: string?): KuraTypes.Reason?
+            moveBlocked = function(_: Session, _: string?): KuraTypes.BlockReason?
                 return if readOnly then "Closed" else nil
             end,
-            allow = function(_: Session, channel: string): KuraTypes.Reason?
+            allow = function(_: Session, channel: string): KuraTypes.BlockReason?
                 return if channel == "gifts" and not gifts then "Closed" else nil
             end,
         })
@@ -91,13 +91,13 @@ return function(spec: SpecTypes.Spec)
         function(expect)
             local world = createMemoryWorld()
             local game = createCoinsGame(world, "a")
-            local function broken(): KuraTypes.Reason?
+            local function broken(): KuraTypes.BlockReason?
                 error("boom", 0)
             end
             game.store.host.register({
                 name = "spec-broken",
                 zones = {},
-                moveBlocked = function(_: Session, _: string?): KuraTypes.Reason?
+                moveBlocked = function(_: Session, _: string?): KuraTypes.BlockReason?
                     return broken()
                 end,
             })

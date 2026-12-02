@@ -10,7 +10,7 @@ local createMemoryWorld = require("../../testing/createMemoryWorld")
 local interceptCalls = require("../../testing/interceptCalls")
 
 type Coins = createCoinsGame.Coins
-type Result = KuraTypes.Result<nil>
+type Result = KuraTypes.ResultOf<nil, KuraTypes.TeleportRefusal>
 
 local USER_ID = 1234567890
 local STORE, KEY = "spec", "u1234567890"
@@ -56,7 +56,7 @@ local function withReservation(world: TestingTypes.MemoryWorld)
     game.store.host.register({
         name = "spec-reservation",
         zones = {},
-        changeBlocked = function(_: KuraTypes.Session, slice: string): KuraTypes.Reason?
+        changeBlocked = function(_: KuraTypes.Session, slice: string): KuraTypes.BlockReason?
             return if reserved.on and slice == "coins" then "Busy" else nil
         end,
     })

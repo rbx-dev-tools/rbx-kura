@@ -20,7 +20,7 @@ return function(spec: SpecTypes.Spec)
         local owner: KuraTypes.Plugin = {
             name = "spec-transactions",
             zones = {},
-            changeBlocked = function(_: Session, slice: string): KuraTypes.Reason?
+            changeBlocked = function(_: Session, slice: string): KuraTypes.BlockReason?
                 table.insert(asked, slice)
                 return if reserved and slice == "purse" then "Busy" else nil
             end,

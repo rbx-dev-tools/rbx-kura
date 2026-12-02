@@ -29,7 +29,7 @@ local function createRateLimit(store: Kura.Store, config: RateLimitTypes.Config)
         return refill(bucket, clock(), rate, burst)
     end
 
-    local stopAllow = store.allow(function(request: Kura.Request): Kura.Reason?
+    local stopAllow = store.allow(function(request: Kura.Request): Kura.AllowReason?
         local operation = request.operation
         -- The player's own gestures: an operation of the game, or the debit of a transfer the player
         -- sends (a gift, a deposit). An item given back (`restore`) is not one; a credit arriving is

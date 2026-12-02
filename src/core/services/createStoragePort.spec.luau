@@ -137,7 +137,7 @@ return function(spec: SpecTypes.Spec)
         local store = start(port, nil)
         expect.equal(port.reads, 0, "no probe")
         expect.equal(store.storage(), "roblox")
-        local result: KuraTypes.Result<KuraTypes.Session>? = nil
+        local result: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? = nil
         port.services.tasks.spawn(function()
             result = store.loadAsync(USER)
         end)
@@ -193,7 +193,7 @@ return function(spec: SpecTypes.Spec)
         port.holdSeconds = 2
         local store = start(port, nil)
         expect.equal(store.storage(), "probing")
-        local result: KuraTypes.Result<KuraTypes.Session>? = nil
+        local result: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? = nil
         port.services.tasks.spawn(function()
             result = store.loadAsync(USER)
         end)

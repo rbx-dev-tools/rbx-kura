@@ -10,7 +10,7 @@ return function(store: Kura.Store)
             return { last = now }, nil
         end,
     })
-    return function(userId: number): Kura.Result<nil>
+    return function(userId: number)
         return store.apply(userId, mark, os.time())
     end
 end

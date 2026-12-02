@@ -15,7 +15,7 @@ export type CoinsGame = {
     balance: (id: KuraTypes.Id) -> number?,
     -- Starts a load in its own thread, since a load that has to wait yields. Returns the function
     -- that gives its result, nil while it is still running.
-    startLoad: (id: KuraTypes.Id) -> () -> KuraTypes.Result<KuraTypes.Session>?,
+    startLoad: (id: KuraTypes.Id) -> () -> KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>?,
 }
 
 local function createCoinsGame(
@@ -64,12 +64,12 @@ local function createCoinsGame(
             local held = store.read(id, coins)
             return if held then held.balance else nil
         end,
-        startLoad = function(id: KuraTypes.Id): () -> KuraTypes.Result<KuraTypes.Session>?
-            local result: { value: KuraTypes.Result<KuraTypes.Session>? } = {}
+        startLoad = function(id: KuraTypes.Id): () -> KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>?
+            local result: { value: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? } = {}
             services.tasks.spawn(function()
                 result.value = store.loadAsync(id)
             end)
-            return function(): KuraTypes.Result<KuraTypes.Session>?
+            return function(): KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>?
                 return result.value
             end
         end,

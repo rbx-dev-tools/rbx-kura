@@ -38,7 +38,7 @@ local function stage(renewSeconds: number?, closeSeconds: number?): Stage
     store.host.register({
         name = "spec-reservation",
         zones = {},
-        changeBlocked = function(_: Session, slice: string): KuraTypes.Reason?
+        changeBlocked = function(_: Session, slice: string): KuraTypes.BlockReason?
             return if slice == reserved then "Busy" else nil
         end,
         beforeClose = function()

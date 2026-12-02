@@ -69,7 +69,7 @@ local function registerTransactions(
         resolveOnLoad = function(session: Kura.Session, seen: { [string]: unknown }): boolean
             return resolveLoad(state, session, seen)
         end,
-        changeBlocked = function(session: Kura.Session, slice: string): Kura.Reason?
+        changeBlocked = function(session: Kura.Session, slice: string): Kura.BlockReason?
             -- The slices a transaction touches are reserved until its steps are in memory or it
             -- is aborted (`reserves`): nothing else changes them meanwhile. Value cannot leave a
             -- slice nothing may change, so the module needs no `moveBlocked`. The record as a

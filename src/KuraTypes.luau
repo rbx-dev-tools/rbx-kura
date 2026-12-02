@@ -35,7 +35,26 @@ export type Signal<T...> = LibraryTypes.Signal<T...>
 -- The answers of the library, defined in `ResultTypes.luau` and named from here: every reason a
 -- call can fail with (A13), the one `Result`, what crosses a key (`Pending`), and what a save did.
 export type Reason = ResultTypes.Reason
+export type AllowReason = ResultTypes.AllowReason
+export type BlockReason = ResultTypes.BlockReason
+export type UpdateReason = ResultTypes.UpdateReason
+export type ApplyReason = ResultTypes.ApplyReason
+export type StepsReason = ResultTypes.StepsReason
+export type AcquireReason = ResultTypes.AcquireReason
+export type LoadReason = ResultTypes.LoadReason
+export type WaitReason = ResultTypes.WaitReason
+export type ViewReason = ResultTypes.ViewReason
+export type CreateRecordReason = ResultTypes.CreateRecordReason
+export type DeleteRecordReason = ResultTypes.DeleteRecordReason
+export type ResetReason = ResultTypes.ResetReason
+export type EraseReason = ResultTypes.EraseReason
+export type QuarantineReason = ResultTypes.QuarantineReason
+export type RepairReason = ResultTypes.RepairReason
+export type ExportReason = ResultTypes.ExportReason
+export type VersionsReason = ResultTypes.VersionsReason
+export type RestoreReason = ResultTypes.RestoreReason
 export type Result<R> = ResultTypes.Result<R>
+export type ResultOf<R, E> = ResultTypes.ResultOf<R, E>
 export type ApplyResult<R, T> = ResultTypes.ApplyResult<R, T>
 export type StepsResult = ResultTypes.StepsResult
 export type StepRefusal = ResultTypes.StepRefusal
@@ -103,7 +122,7 @@ export type Slice<T> = {
     -- An operation with no arguments: `apply(id, action)` (A25).
     action: <R>(definition: ActionDefinition<T, R>) -> Operation<nil, R, T>,
     -- `edit` returns the new value, or nil to change nothing. Never yields.
-    update: (id: Id, edit: (data: T) -> T?) -> Result<T>,
+    update: (id: Id, edit: (data: T) -> T?) -> ResultOf<T, UpdateReason>,
     -- Every change of the slice, once per write (A5): the new value, the old one, and the name
     -- and the arguments of the operation that made it, both nil for a plain update (A22). The
     -- arguments are the caller's own table: a listener reads them and never changes them.
@@ -165,7 +184,7 @@ export type Request = {
 
 -- Accepts a request (nil) or refuses it with a reason: a rate limit ("Limited"), an anti-cheat
 -- rule, a closed feature ("Closed"). Never yields. One that raises is reported and refuses nothing.
-export type AllowHook = (request: Request) -> Reason?
+export type AllowHook = (request: Request) -> AllowReason?
 
 -- What an applied operation moved, measured from the valuables of its slice (A4, design 35.7).
 export type Applied = {
@@ -251,7 +270,7 @@ export type PlayerHandle = {
     step: <A, R>(operation: Operation<A, R>, args: A) -> Step,
     edit: <T>(slice: Slice<T>, edit: (data: T) -> T?) -> Step,
     applyAll: (steps: { Step }) -> StepsResult,
-    waitForLoadAsync: (maxSeconds: number?) -> Result<Session>,
+    waitForLoadAsync: (maxSeconds: number?) -> ResultOf<Session, WaitReason>,
 }
 
 export type Store = {
@@ -284,7 +303,7 @@ export type Store = {
 
     -- These three yield.
     saveAsync: (id: Id) -> SaveOutcome,
-    loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> Result<Session>,
+    loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> ResultOf<Session, LoadReason>,
     -- `reason` says why, for `released` and the `beforeSave` hooks (A30): "Released" when omitted,
     -- "Left" for a player who left (as `bindPlayersAsync` does).
     releaseAsync: (session: Session, reason: GameReleaseReason?) -> SaveOutcome,
@@ -293,7 +312,7 @@ export type Store = {
     -- which is answered from memory, or the view is kept. `Limited` when the read budget is low:
     -- a view never delays a load. A load's refusals (`NewerData`, `Corrupt`, `Erased`, ...) and
     -- `ReadFailed`, which is not kept.
-    viewAsync: (id: Id) -> Result<View>,
+    viewAsync: (id: Id) -> ResultOf<View, ViewReason>,
     -- Sends a player to another place or server (requirement E9). Yields. `send` is the game's
     -- call to `TeleportService`, made only once the record is saved and released, so the
     -- destination finds it free; nothing of value goes in `TeleportData`. When the teleport does
@@ -302,12 +321,12 @@ export type Store = {
     -- `cancelled` says that the player left meanwhile: nothing is loaded again for a player who
     -- is gone. On `TeleportInitFailed` for a player this call sent, `bindPlayersAsync` loads the record
     -- again; a game that binds its players itself calls `loadAsync` there.
-    teleportAsync: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> Result<nil>,
+    teleportAsync: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> ResultOf<nil, TeleportRefusal>,
     -- Yields until this server holds the record of an id, and answers its session (A23), or why
     -- not: the reason its load was refused with, `Left` (its loader gave it up because the player
     -- left, as `bindPlayersAsync` does), `Timeout` once `maxSeconds` passed, `Closing`. Never polls.
     -- Without a time limit, it waits until a load of the id answers.
-    waitForLoadAsync: (id: Id, maxSeconds: number?) -> Result<Session>,
+    waitForLoadAsync: (id: Id, maxSeconds: number?) -> ResultOf<Session, WaitReason>,
     -- The session this server holds for an id, nil when it holds none.
     sessionOf: (id: Id) -> Session?,
     -- Where the record of an id stands on this server (A29), and while it is "Loading", what the
@@ -323,8 +342,8 @@ export type Store = {
     -- record, before its first load writes it; it answers the session of the new record. A slot
     -- or member record that exists is loaded with `loadAsync` once the player chose it, and
     -- released with `releaseAsync`; the release of the profile releases them first. Both yield.
-    createRecordAsync: (id: Id) -> Result<Session>,
-    deleteRecordAsync: (id: Id) -> Result<nil>,
+    createRecordAsync: (id: Id) -> ResultOf<Session, CreateRecordReason>,
+    deleteRecordAsync: (id: Id) -> ResultOf<nil, DeleteRecordReason>,
     -- For an admin, a test or the right to erasure (A28, X5). Both yield. `resetAsync` sets every
     -- slice of one record back to what a new record starts with, through its session when this
     -- server holds it, else by a quiet load and a release; "Held" while another server holds it.
@@ -332,26 +351,26 @@ export type Store = {
     -- `eraseAsync` releases the record here, writes the erasure mark and removes the key; "Held"
     -- while another server holds it, "Busy" while value is on its way. One record: a player's
     -- slots and member records are erased before the profile.
-    resetAsync: (id: Id) -> Result<SaveOutcome>,
-    eraseAsync: (id: Id) -> Result<nil>,
+    resetAsync: (id: Id) -> ResultOf<SaveOutcome, ResetReason>,
+    eraseAsync: (id: Id) -> ResultOf<nil, EraseReason>,
     -- The quarantine of a record a load refused as `Corrupt` (I4). `readQuarantineAsync` reads its
     -- copy, nil when there is none. `repairCorruptAsync` writes a fixed record in place of the corrupt
     -- one, in one conditional write, only while the key still holds a value refused as `Corrupt`
     -- and only when `record` loads; it then removes the copy. `eraseAsync` removes the copy too.
-    readQuarantineAsync: (id: Id) -> Result<QuarantineCopy?>,
-    repairCorruptAsync: (id: Id, record: unknown) -> Result<nil>,
+    readQuarantineAsync: (id: Id) -> ResultOf<QuarantineCopy?, QuarantineReason>,
+    repairCorruptAsync: (id: Id, record: unknown) -> ResultOf<nil, RepairReason>,
     -- Every record of a player, read only, for a data-access request (X5): the profile, then the
     -- slots and member records it lists, each with its slices in their stored form (plain tables,
     -- what JSON holds). Yields, unless every record is held here.
-    exportAsync: (userId: number) -> Result<PlayerExport>,
+    exportAsync: (userId: number) -> ResultOf<PlayerExport, ExportReason>,
     -- The versions a record's key keeps, oldest first, one per UTC hour, between two times in
     -- milliseconds since the Unix epoch (X2). Read only. Yields.
-    listVersionsAsync: (id: Id, fromMs: number?, toMs: number?) -> Result<{ RecordVersion }>,
+    listVersionsAsync: (id: Id, fromMs: number?, toMs: number?) -> ResultOf<{ RecordVersion }, VersionsReason>,
     -- Restores one record to the version current at `atMs`, through a quiet load, the serializers and
     -- migrations of a load, and a release: "Held" while any server holds it, "Busy" while value is
     -- on its way, "Erased" for an erased version or, unless `notErased`, a key that holds nothing.
     -- The zones of now stay. Answers the outcome of the save. Yields.
-    restoreAsync: (id: Id, atMs: number, options: RestoreOptions?) -> Result<SaveOutcome>,
+    restoreAsync: (id: Id, atMs: number, options: RestoreOptions?) -> ResultOf<SaveOutcome, RestoreReason>,
     -- No request: from the profile and the world record this server holds; empty otherwise.
     listRecords: (userId: number) -> { ListedRecord },
     listMembers: (worldId: string) -> { Member },

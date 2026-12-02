@@ -18,7 +18,7 @@ return function(spec: SpecTypes.Spec)
         local services = world.server("job-a")
         local player = store.forPlayer({ UserId = USER_ID, Name = "Builder" })
         expect.equal(player.userId, USER_ID)
-        local waited: KuraTypes.Result<KuraTypes.Session>? = nil
+        local waited: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.WaitReason>? = nil
         services.tasks.spawn(function()
             waited = player.waitForLoadAsync(10)
         end)

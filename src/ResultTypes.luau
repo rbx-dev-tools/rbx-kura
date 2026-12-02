@@ -20,7 +20,7 @@ export type Reason =
     | "Limited" -- a rate limit (E6)
     | "Invalid" -- the value is not one the slice or the store accepts
     | "TooLarge" -- the value passes its size limit (E7)
-    | "Duplicate" -- the `once` id was applied already
+    | "Duplicate" -- the id is there already: a slot that exists (`createRecordAsync`), an order (orders)
     | "SeveralRecords" -- the steps of `applyAll` name more than one record
     | "Raised" -- game code raised; `detail` is the `Failure` with its traceback
     | "Yielded" -- game code yielded where it must not (A12)
@@ -69,14 +69,110 @@ export type Reason =
     -- The transactions module.
     | "Aborted" -- the transaction was aborted and nothing changed; `detail` says why
 
+-- The reasons of each call of the core (requirement A13, the owner's decision of 2026-12-03, an idea
+-- from DocumentService, credited in docs/requirements.md): a match on `result.reason` is offered
+-- and checked against what that call can answer, never all of `Reason`. Each list is derived
+-- from the paths of its call; `ReasonFormat` holds the same lists for the run-time check every
+-- answer of the store goes through in tests (`narrowReason`), and `reasonsPerCall.spec` fails
+-- when the two differ. A reason is added to a call here and in `ReasonFormat` together.
+
+-- What a game's `allow` hook may answer (A14): a rate limit, a closed feature, a rule that says no.
+export type AllowReason = "Limited" | "Closed" | "Refused"
+-- What a plug-in's `moveBlocked`, `changeBlocked` or channel `allow` may answer (design 11.1): a
+-- reservation of a transaction, a switch, a support hold, a rate limit.
+export type BlockReason = "Busy" | "Closed" | "OnHold" | "Limited"
+-- `slice.update`, and an `update` step's own refusals.
+export type UpdateReason =
+    "NotLoaded"
+    | "Releasing"
+    | "WrongKind"
+    | "Busy"
+    | "Closed"
+    | "OnHold"
+    | "PluginFailed"
+    | "Limited"
+    | "Refused"
+    | "Raised"
+    | "Yielded"
+    | "Invalid"
+    | "TooLarge"
+-- `apply`: an update's reasons, an operation this build does not declare, and value that may not
+-- leave the record now.
+export type ApplyReason = UpdateReason | "UnknownOperation" | "NotConfirmed" | "Closing"
+-- `applyAll`: an apply's reasons, and steps that name more than one record.
+export type StepsReason = ApplyReason | "SeveralRecords"
+-- What a load refuses with on any path that takes a record: `loadAsync` and the calls built on it.
+export type AcquireReason =
+    "Closing"
+    | "Cancelled"
+    | "Timeout"
+    | "ReadFailed"
+    | "Corrupt"
+    | "NewerData"
+    | "MigrationFailed"
+    | "Yielded"
+    | "UnknownKeys"
+    | "Erased"
+    | "OtherMode"
+    | "Held"
+    | "Unresolved"
+-- `loadAsync`: an acquisition's reasons, and a slot or member record the profile does not list.
+export type LoadReason = AcquireReason | "WrongKind" | "NotLoaded" | "NotListed"
+-- `waitForLoadAsync`: what the load it waits for refused with, the player who left, a time limit.
+export type WaitReason = LoadReason | "Left"
+-- `viewAsync` (A17): a load's reasons on what the one read found, the read budget, a failed read.
+export type ViewReason =
+    "Closing"
+    | "Limited"
+    | "ReadFailed"
+    | "Corrupt"
+    | "NewerData"
+    | "MigrationFailed"
+    | "Yielded"
+    | "UnknownKeys"
+    | "Erased"
+    | "OtherMode"
+-- `createRecordAsync` (N7): the profile, the index, the quota, and the load of the new record.
+export type CreateRecordReason = LoadReason | "Busy" | "Duplicate" | "TooMany" | "Raised" | "SaveFailed" | "SaveUnknown"
+-- `deleteRecordAsync` (N7).
+export type DeleteRecordReason =
+    "WrongKind"
+    | "Closing"
+    | "NotLoaded"
+    | "Busy"
+    | "NotListed"
+    | "Raised"
+    | "SaveFailed"
+    | "SaveUnknown"
+-- `resetAsync` (A28): a quiet load and a release when no session is held here.
+export type ResetReason = AcquireReason | "WrongKind" | "Releasing" | "Busy" | "SaveFailed" | "SaveUnknown"
+-- `eraseAsync` (X5).
+export type EraseReason = AcquireReason | "WrongKind" | "Busy" | "SaveFailed" | "SaveUnknown"
+-- `readQuarantineAsync` (I4).
+export type QuarantineReason = "Closing" | "ReadFailed"
+-- `repairCorruptAsync` (I4).
+export type RepairReason = "Closing" | "Invalid" | "SaveFailed" | "Held" | "Busy"
+-- `exportAsync` (X5).
+export type ExportReason = "Closing" | "MigrationFailed"
+-- `listVersionsAsync` (X2).
+export type VersionsReason = "Closing" | "ReadFailed"
+-- `restoreAsync` (X2): a quiet load, the version read, and a release.
+export type RestoreReason = AcquireReason | "WrongKind" | "Invalid" | "Busy" | "SaveFailed" | "SaveUnknown"
+
 -- The answer of every call that can be refused, for the core and for every module (A6). The
 -- match is on `reason`, never on the table: the old solver narrows a tag and not a table.
 export type Result<R> = { ok: true, value: R } | { ok: false, reason: Reason, detail: unknown? }
 
+-- The answer of one call of the core, whose reasons are `E` (`ResultOf<Session, LoadReason>`).
+-- Its own type and not a default parameter of `Result`: the old solver widens a union of literals
+-- given as the default of a type parameter to `string`. Code that handles the answer of any call
+-- takes `E` as a generic of its own: a field of a table type is invariant under both solvers, so
+-- a `ResultOf<R, LoadReason>` is not a `Result<R>`.
+export type ResultOf<R, E> = { ok: true, value: R } | { ok: false, reason: E, detail: unknown? }
+
 -- What `apply` answers (requirement A22): a `Result` whose success also carries `data`, the value
--- the operation left in its slice, frozen, what `read` answers right after. A table with one more
--- field is still a `Result<R>` under both solvers, so code typed with `Result<R>` is unchanged.
-export type ApplyResult<R, T> = { ok: true, value: R, data: T } | { ok: false, reason: Reason, detail: unknown? }
+-- the operation left in its slice, frozen, what `read` answers right after.
+export type ApplyResult<R, T> = { ok: true, value: R, data: T } | { ok: false, reason: ApplyReason, detail: unknown? }
 
 -- What `applyAll` answers (requirements A19, A22): on success the results of the steps in order
 -- and, in `data`, the value each step's slice was left with once every step was kept. The steps
@@ -85,7 +181,7 @@ export type StepsResult =
     { ok: true, value: { unknown }, data: { unknown } }
     | {
         ok: false,
-        reason: Reason,
+        reason: StepsReason,
         detail: unknown?,
         -- The step that refused, when one did: nil when the steps were refused as a whole (no
         -- session, several records, a reservation, or value that may not leave the record now).

@@ -53,7 +53,7 @@ return function(
     earn: Kura.Operation<number, number>,
     rewardFor: (userId: number) -> number -- yields: a web request, a data store read
 )
-    return function(userId: number): Kura.Result<number>
+    return function(userId: number)
         local amount = rewardFor(userId) -- wait here
         return store.apply(userId, earn, amount) -- then change, without waiting
     end
@@ -178,7 +178,7 @@ return function(store: Kura.Store)
             return { last = now }, nil
         end,
     })
-    return function(userId: number): Kura.Result<nil>
+    return function(userId: number)
         return store.apply(userId, mark, os.time())
     end
 end

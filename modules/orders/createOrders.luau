@@ -57,7 +57,7 @@ local function createOrders(store: Kura.Store, config: OrdersTypes.Config?): Ord
         end,
         -- A hold stops value moving out of the record, and nothing else (design 33.1): support's
         -- own orders go through it, since support is who holds.
-        moveBlocked = function(session: Kura.Session, _: string?): Kura.Reason?
+        moveBlocked = function(session: Kura.Session, _: string?): Kura.BlockReason?
             if state.applying[session] or not host.isHeld(session) then
                 return nil
             end
