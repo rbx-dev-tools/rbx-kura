@@ -176,6 +176,21 @@ local ROWS: { ControlTypes.Row } = {
         where = "the config of `createOrders(store, config)`",
     },
     {
+        row = "Partners an inbox remembers, `sentKept`, `appliedMaxPartners`, `appliedKeepSeconds` (T3)",
+        kind = "elsewhere",
+        where = "the config of `createInbox(store, config)`",
+    },
+    {
+        row = "Credits parked, `parkedMaxEntries` (T3)",
+        kind = "elsewhere",
+        where = "the config of `createInbox(store, config)`",
+    },
+    {
+        row = "Markers of a record, `MAX_MARKERS`, and items on the ground, `maxItems` (A16, T1)",
+        kind = "elsewhere",
+        where = "a constant of the core for markers, the config of `createDrops(store, config)` for items",
+    },
+    {
         row = "Storage port (the injected services, A8)",
         kind = "elsewhere",
         where = "the services given to `createStore`",
