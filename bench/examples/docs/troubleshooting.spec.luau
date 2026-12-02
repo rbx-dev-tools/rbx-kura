@@ -231,6 +231,9 @@ return function(spec: SpecTypes.Spec)
                 storeName = string.rep("s", 45),
             })
         end)
-        expectQuoted(expect, string.match(long, "(is too long: the longest store name derived from it)") or long)
+        expectQuoted(
+            expect,
+            string.match(long, "(derives names over 50 characters, the longest a data store name may be)") or long
+        )
     end)
 end

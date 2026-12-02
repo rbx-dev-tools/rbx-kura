@@ -2047,7 +2047,7 @@ export type Subject = { kind: "player", userId: number } | { kind: "world", id: 
 export type Name = { store: string, key: string }
 
 buildName: (context: Context, storeKind: string, subject: Subject?, isStudio: boolean?) -> Name
-parseName: (name: Name) -> (Context, string, Subject?)?
+parseName: (name: Name, context: Context?) -> (Context, string, Subject?)?
 ```
 
 | Part | Format | Example |
