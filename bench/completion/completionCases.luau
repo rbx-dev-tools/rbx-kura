@@ -435,6 +435,8 @@ local cases: { CompletionTypes.Fixture } = {
                         "applied",
                         "canMoveValueChanged",
                         "closing",
+                        "corrupt",
+                        "healthChanged",
                         "loaded",
                         "released",
                         "saveResolved",

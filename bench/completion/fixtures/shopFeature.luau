@@ -268,9 +268,9 @@ return function(services: PlayerData.Services, userId: number)
     local _health: PlayerData.Health = --[[@health.unknown="Healty"]]playerData.health()
     local _outage: PlayerData.Health = --[[@health.known="Outage"]]playerData.health()
     -- What the game sees of the saves of a record (A32).
-    local info = playerData.saveInfo(userId)
-    if info ~= nil then
-        local _dirty = info.--[[@saveInfo]]dirty
+    local saves = playerData.saveInfo(userId)
+    if saves ~= nil then
+        local _dirty = saves.--[[@saveInfo]]dirty
     end
     return stopListening, stopCollecting, stopAllowing, stopObserving
 end
