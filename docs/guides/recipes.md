@@ -366,6 +366,29 @@ end
 
 An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the templates of `generateErasureTemplates` ([Several records per player](../reference/api.md#several-records-per-player)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
 
+## Export a player's data
+
+A request to see one's data is answered with `exportAsync`: every record of the player, the profile then the slots and member records it lists, each slice in its stored form, the plain tables a data store keeps, so `HttpService:JSONEncode` takes it whatever the codecs decode to. It reads and never takes: the player may be playing on any server, and a record held elsewhere gives what that server last saved.
+
+<!-- example: recipes/exportOnRequest -->
+```luau
+-- Yields. `encode` is `HttpService:JSONEncode` in a game: every slice comes in its stored form,
+-- plain tables that JSON holds, whatever its codec decodes to.
+local function exportPlayer(playerData: PlayerData.PlayerData, userId: number, encode: (unknown) -> string): string
+    local exported = playerData.exportAsync(userId)
+    if not exported.ok then
+        return `Not exported: {exported.reason}, try again later.` -- "Closing": the server is stopping
+    end
+    for _, record in exported.value.records do
+        if record.status == "refused" then
+            -- A record that could not be read: say which, rather than hand over part of the data.
+            return `Not exported: {record.id} gave {record.reason}, try again later.`
+        end
+    end
+    return encode(exported.value)
+end
+```
+
 ## Read a record in Studio
 
 <!-- example: recipes/readStudioRecord -->

@@ -114,6 +114,9 @@ export type Name = NamingTypes.Name
 export type Subject = PlayerDataTypes.Subject
 export type RecordKind = PlayerDataTypes.RecordKind
 export type ListedRecord = PlayerDataTypes.ListedRecord
+export type PlayerExport = PlayerDataTypes.PlayerExport
+export type ExportedRecord = PlayerDataTypes.ExportedRecord
+export type ExportStatus = PlayerDataTypes.ExportStatus
 export type Member = PlayerDataTypes.Member
 export type ErasureTemplates = NamingTypes.ErasureTemplates
 -- The modules: what each `create<Module>` returns, and what the game hands to it or gets from it.

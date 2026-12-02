@@ -50,6 +50,7 @@ is at the end of that list.
 29. [Version 8: what games need](#29-version-8-what-games-need)
 30. [Codec and migration lists](#30-codec-and-migration-lists)
 31. [The developer surface after three adoptions](#31-the-developer-surface-after-three-adoptions)
+32. [Parity with other libraries](#32-parity-with-other-libraries)
 
 ## 1. Principles
 
@@ -4899,3 +4900,47 @@ the first arrival.
 **Why on the host.** `bindPlayers` is built on the instance's public calls and its host, as a
 module is; a seal on the instance would be one more public call that only the loader needs.
 Totals and uniques declared late keep their own message, which already names the slice.
+
+## 32. Parity with other libraries
+
+The owner compared the API with the other libraries a game could pick, row by row, and asked for
+every missing row now. Each subsection is one item of that table, built on its own branch; the
+shape is that of section 31: a requirement row, the design here, the code, specs and docs.
+
+### 32.8 Admin tools: export and versions (X2, X5)
+
+**What existed.** A view (A17) reads one record with no session, `listRecords` lists a player's
+slots and member records from a profile held here, and `resetAsync` and `eraseAsync` act on one
+record (31.9). What was missing: one call that answers a player's data-access request with every
+record of theirs, without taking any of them.
+
+**`exportAsync(userId)`.** `exportPlayer` reads the profile, then every slot and member record
+its index lists, in the order they were created, and answers a `PlayerExport`: `userId` and one
+`ExportedRecord` per record, `{ id, kind, status, data, reason?, detail? }`. `status` is a union:
+`found`, `absent` (the key holds nothing: a slot still being created, a key removed) or `refused`,
+with the reason a load or a view would give (`Corrupt`, `NewerData`, `Erased`, `OtherMode`,
+`MigrationFailed`), `ReadFailed` for a read that raised or gave no answer, or `Limited` when the
+server's read budget is down to what its loads need (`viewRefusal`'s floor): an export never
+delays a load. A record this server holds is taken from memory, with no request; any other is
+read once, fresh (`getFresh`), and decoded by `decodeView`, so a record another server holds
+gives what that server last saved. Nothing is taken, asked or written: an admin command can run
+it while the player plays anywhere. The whole call is refused only while the server closes, and
+with `MigrationFailed` when the declarations cannot work together (it seals them, as the first
+view does).
+
+**Decided: the stored form, not the live value.** "Plain JSON-able tables" rules out the values
+the game holds: a codec decodes into Roblox types (a `Vector3`, a `CFrame`) no JSON encoder takes.
+Each slice is therefore given as the next save would write it (`encodeSlices`): decoded from the
+record format and migrated to this build's versions, then encoded by its codec, which the
+library already checks is a form a data store keeps (I6). A slice with no codec is its value.
+`data` is a copy, so the caller may change it or encode it at once.
+
+**Decided: slices only.** The zones are the protocol's state, not the player's data: the lock,
+the purchase ids (which Roblox holds too), the markers, the index, what is on its way. A game
+that counts one of them as personal data reads it in its own slice. The meta of the record (the
+owner, the epoch, the writer) is left out for the same reason.
+
+**Decided: a profile that cannot be read lists nothing else.** Its index is the one list of the
+player's other records. Finding them without it would mean listing the keys of the player's
+store, a tool's job (X4), not a call of a game server. The other records of an export are read
+one after the other: a player has a handful, and the read budget check runs before each one.

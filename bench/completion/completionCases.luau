@@ -27,6 +27,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "checkManifestAsync",
                         "edit",
                         "eraseAsync",
+                        "exportAsync",
                         "forPlayer",
                         "createRecordAsync",
                         "deleteRecordAsync",

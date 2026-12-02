@@ -34,6 +34,7 @@ local createRecordsPlugin = require("../records/createRecordsPlugin")
 local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
 local createStoragePort = require("../services/createStoragePort")
+local createToolsApi = require("../tools/createToolsApi")
 local createViews = require("../view/createViews")
 local declareRetired = require("../slices/declareRetired")
 local declareSlice = require("../slices/declareSlice")
@@ -301,6 +302,7 @@ local function createPlayerData(
     end
 
     local admin = createAdminApi(context, saveAsync)
+    local tools = createToolsApi(context)
 
     local instance: PlayerDataTypes.PlayerData
     instance = {
@@ -373,6 +375,7 @@ local function createPlayerData(
         deleteRecordAsync = records.deleteRecordAsync,
         resetAsync = admin.resetAsync,
         eraseAsync = admin.eraseAsync,
+        exportAsync = tools.exportAsync,
         listRecords = records.listRecords,
         listMembers = records.listMembers,
         idOf = records.idOf,

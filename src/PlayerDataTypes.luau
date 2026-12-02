@@ -8,6 +8,7 @@ local NamingTypes = require("./core/naming/NamingTypes")
 local RecordsTypes = require("./core/records/RecordsTypes")
 local ResultTypes = require("./ResultTypes")
 local ServiceTypes = require("./core/services/ServiceTypes")
+local ToolTypes = require("./core/tools/ToolTypes")
 
 -- A user id, a world id, or the id of a slot or a member record (`idOf`, N7).
 export type Id = number | string
@@ -19,6 +20,10 @@ export type Subject = NamingTypes.Subject
 export type ListedRecord = RecordsTypes.Listed
 export type Member = RecordsTypes.Member
 export type IndexState = RecordsTypes.IndexState
+-- What an admin command reads of a player (X5, design 32.8): `exportAsync`.
+export type PlayerExport = ToolTypes.PlayerExport
+export type ExportedRecord = ToolTypes.ExportedRecord
+export type ExportStatus = ToolTypes.ExportStatus
 export type Cleanup = LibraryTypes.Cleanup
 export type Signal<T...> = LibraryTypes.Signal<T...>
 
@@ -305,6 +310,10 @@ export type PlayerData = {
     -- slots and member records are erased before the profile.
     resetAsync: (id: Id) -> Result<SaveOutcome>,
     eraseAsync: (id: Id) -> Result<nil>,
+    -- Every record of a player, read only, for a data-access request (X5): the profile, then the
+    -- slots and member records it lists, each with its slices in their stored form (plain tables,
+    -- what JSON holds). Yields, unless every record is held here.
+    exportAsync: (userId: number) -> Result<PlayerExport>,
     -- No request: from the profile and the world record this server holds; empty otherwise.
     listRecords: (userId: number) -> { ListedRecord },
     listMembers: (worldId: string) -> { Member },
