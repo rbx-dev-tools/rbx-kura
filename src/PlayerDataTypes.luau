@@ -3,15 +3,17 @@
 local ConfigTypes = require("./ConfigTypes")
 local ControlTypes = require("./core/control/ControlTypes")
 local DeclarationTypes = require("./DeclarationTypes")
+local HostTypes = require("./HostTypes")
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
+local RecordInfoTypes = require("./RecordInfoTypes")
 local RecordsTypes = require("./core/records/RecordsTypes")
 local ResultTypes = require("./ResultTypes")
 local ServiceTypes = require("./core/services/ServiceTypes")
 local ToolTypes = require("./core/tools/ToolTypes")
 
 -- A user id, a world id, or the id of a slot or a member record (`idOf`, N7).
-export type Id = number | string
+export type Id = RecordInfoTypes.Id
 -- The kinds of records and what a record is about (N7): `idOf` and `subjectOf` go between a
 -- subject and its id.
 export type RecordKind = NamingTypes.RecordKind
@@ -44,21 +46,18 @@ export type Pending<R> = ResultTypes.Pending<R>
 export type PendingControl<R> = ResultTypes.PendingControl<R>
 export type TeleportRefusal = ResultTypes.TeleportRefusal
 export type SaveOutcome = ResultTypes.SaveOutcome
--- The health of the data stores as this instance sees them (A32): "Degraded" from two failed,
--- throttled or unanswered calls in two minutes, or while the budget holds the saves back;
--- "Outage" from five that are at least half the calls (design 32.3).
-export type Health = "Healthy" | "Degraded" | "Outage"
--- What `saveInfo` tells of the saves of a record this server holds (A32), frozen. `savedAt` is
--- the time (`os.time`, this server's clock) the last save of this session landed, `outcome` what
--- its last save answered, both nil before the first; `dirty` says a change waits for a save;
--- `bytes` is the size of the record its last confirmed save measured, nil before it.
-export type SaveInfo = {
-    savedAt: number?,
-    outcome: SaveOutcome?,
-    dirty: boolean,
-    bytes: number?,
-}
-
+-- What a game reads of a record and of its session on this server, defined in
+-- `RecordInfoTypes.luau` (A29 to A32, I4, design 32).
+export type Session = RecordInfoTypes.Session
+export type RecordState = RecordInfoTypes.RecordState
+export type LoadPhase = RecordInfoTypes.LoadPhase
+export type EndReason = RecordInfoTypes.EndReason
+export type GameReleaseReason = RecordInfoTypes.GameReleaseReason
+export type Health = RecordInfoTypes.Health
+export type SaveInfo = RecordInfoTypes.SaveInfo
+export type QuarantineCopy = RecordInfoTypes.QuarantineCopy
+export type RecordHolder = RecordInfoTypes.RecordHolder
+export type RecordInfo = RecordInfoTypes.RecordInfo
 -- What a slice is declared with, defined in `DeclarationTypes.luau` (S2, S4, S6, design 30.2).
 export type Migration = DeclarationTypes.Migration
 export type Codec<T> = DeclarationTypes.Codec<T>
@@ -161,11 +160,6 @@ export type OperationStep = { kind: "operation", id: Id, operation: string, args
 export type UpdateStep = { kind: "update", id: Id, slice: string, edit: (data: unknown) -> unknown }
 export type Step = OperationStep | UpdateStep
 
--- Where a change of a record comes from (requirement A14): the game's own call (`game`), the debit
--- of a transfer a module sends (`debit`), the credit of a transfer arriving (`credit`), the grant
--- of a purchase (`receipt`), an item given back to its owner (`restore`).
-export type Origin = "game" | "debit" | "credit" | "receipt" | "restore"
-
 -- What a game's `allow` hook is asked about (requirement A14): an operation or a plain update of
 -- one record, before it runs. Never a credit nor a receipt grant: they complete a move another
 -- record already made or a purchase already paid, so a refusal could only lose them or block them
@@ -187,36 +181,6 @@ export type Request = {
 -- Accepts a request (nil) or refuses it with a reason: a rate limit ("Limited"), an anti-cheat
 -- rule, a closed feature ("Closed"). Never yields. One that raises is reported and refuses nothing.
 export type AllowHook = (request: Request) -> Reason?
-
--- One hold of this server on one record. A release takes the session, not the id, so the handler
--- of an old visit can never release the session of a new one. One table per session: two handles
--- of the same session are the same table. `record` names the record, "<kind>/<key>".
-export type Session = { id: Id, sessionId: string, record: string }
--- Where the record of an id stands on this server (A29, design 32.1): "None" when this server has
--- no session on it (never loaded, released, or a load that stopped), "Loading" until `loaded`,
--- "Held", "Teleporting" from a teleport's last write until it is settled, "Releasing".
-export type RecordState = "None" | "Loading" | "Held" | "Teleporting" | "Releasing"
--- What a load waits for (A29): "Reading" the key, "Waiting" for another server that holds the
--- record (asked to release it, or watched until its lease runs out), "Resolving" once the record
--- is taken, while the plug-ins resolve it before `loaded`.
-export type LoadPhase = "Reading" | "Waiting" | "Resolving"
--- Why a session ends on this server (A30, design 32.1), told by `released` and by the last call
--- of the `beforeSave` hooks: "Left", the player left (`bindPlayers`, or a game's
--- `releaseAsync(session, "Left")`); "Released", the game released it; "Shutdown"; "Teleported",
--- the write of a teleport released it; "Requested", another server asked for it; "Replaced", a
--- newer load of the same record on this server; "Erased", by `eraseAsync` or the deletion of a
--- record; "LoadStopped", a load that took the record and gave it back before `loaded`.
-export type EndReason =
-    "Left"
-    | "Released"
-    | "Shutdown"
-    | "Teleported"
-    | "Requested"
-    | "Replaced"
-    | "Erased"
-    | "LoadStopped"
--- What a game may give `releaseAsync` as its reason (A30): the rest are the library's own.
-export type GameReleaseReason = "Left" | "Released"
 
 -- What an applied operation moved, measured from the declared totals and uniques (A4).
 export type Applied = {
@@ -242,22 +206,6 @@ export type Applied = {
 }
 
 export type Config = ConfigTypes.Config
-
--- The copy of a record a load refused as `Corrupt` (I4, design 32.4), as `readQuarantineAsync`
--- reads it from its quarantine key. `raw` is the stored value as the data store gave it, before
--- any decoding; `version` and `updatedTime` are those of the key when it was copied.
-export type QuarantineCopy = {
-    -- Where the record lives (N1).
-    store: string,
-    key: string,
-    raw: unknown,
-    detail: string,
-    version: string?,
-    updatedTime: number?,
-    -- When it was copied (seconds, `os.time`), and by which server.
-    at: number,
-    server: string,
-}
 
 export type PlayerDataSignals = {
     -- With whether this is the first player session of the record (`isNew`) and its count of
@@ -299,41 +247,6 @@ export type View = {
     -- slice as stored, the key info, and its holder when another server holds it. Nil when the
     -- key holds nothing; answered from the session for a record held here.
     info: RecordInfo?,
-}
-
--- The holder of a record another server holds, as a view reads it in the key (A31): the job id of
--- its server, from its session id; its place; and when it took the record, read on that server's
--- own clock. `place` and `since` are nil when the holder took it with a build older than A31.
-export type RecordHolder = {
-    server: string?,
-    place: number?,
-    since: number?,
-}
-
--- What a game can know about a record (A31, design 32.2), read only. Times are seconds on the clock of
--- the data store service, never a server's: dates to show, not to measure a duration with.
-export type RecordInfo = {
-    -- The session held here is the first player session of the record: the load that created it,
-    -- or the first after a tool or a module made it. False in a view, unless answered from the
-    -- session held here.
-    isNew: boolean,
-    -- The player sessions the record had, this one included. A tool's quiet load does not count;
-    -- a record from before the count started from its number of acquisitions.
-    sessions: number,
-    -- When the key was created, and its last write this server saw. Nil when no key info came.
-    created: number?,
-    updated: number?,
-    -- The record format, and the migration version and the codec version of each slice this build
-    -- declares (S2, S4): in a session, the numbers its data is at and every save writes.
-    format: number,
-    versions: { [string]: number },
-    codecs: { [string]: number },
-    -- The user ids and the metadata of the key info, as the last write carried them (N6).
-    userIds: { number },
-    metadata: { [string]: unknown },
-    -- Who holds the record, in a view of a record another server holds; nil otherwise. Read only:
-    -- nothing takes a record from its holder but the load protocol (P3).
-    holder: RecordHolder?,
 }
 
 -- The calls of an instance bound to one player's profile (A24), from `forPlayer(player)`: each is
@@ -487,179 +400,16 @@ export type PlayerData = {
     saveInfo: (id: Id) -> SaveInfo?,
 }
 
--- How a load treats a record another server holds (design 7.5). "ask", the default: the holder
--- is asked for its record, and gives it within a save period. "quiet": nothing is ever asked of
--- a holder. The load takes a record nobody holds, or one whose holder it watched stay still for
--- a whole lease and its margin, by a write conditional on that very holder; a holder that moves
--- ends it with "Held", and so does a session of this server on the record. This is the load of
--- a tool, which must never take a record from a server with players on it (requirement T6).
--- Like any load it creates the record of a key that holds nothing: a tool that must not reads
--- the key first.
-export type LoadMode = "ask" | "quiet"
-
--- What one operation did to the memory of a session, for the module that applied it by name.
-export type Moved = {
-    ok: boolean,
-    -- When not ok: a reason of `Result`, "UnknownOperation" for a name this build does not
-    -- declare, "Raised" when the operation threw.
-    reason: Reason?,
-    detail: unknown?,
-    -- The second result of the operation.
-    value: unknown,
-    deltas: { [string]: number },
-    uniquesIn: { string },
-    uniquesOut: { string },
-    -- The declared totals of the slice after the operation.
-    balances: { [string]: number },
-}
-
--- One operation by its name, bound to a record: what a module stores of a step.
-export type NamedStep = { operation: string, args: unknown }
-
--- What `host.steps` does with accepted steps. "trial": nothing is kept, nobody is told.
--- "decided": kept, and no plug-in is asked whether value may leave, a move a prepare decided
--- earlier and a write made durable. Decided steps are run for one registered plug-in and only on
--- slices that plug-in reserves itself (its `changeBlocked` answers a reason for each): anything
--- else is refused with "NotReserved", so nothing moves value past a closed switch by asking for
--- it. The lease of the core is asked either way.
-export type StepsMode = "trial" | "decided"
-
--- What a run of named steps on one session answered.
-export type Tried = {
-    ok: boolean,
-    -- When not ok: what a plug-in reserves a slice with ("Busy"), "PluginFailed" when the
-    -- `changeBlocked` of a plug-in threw, "NotReserved" for decided steps on a slice their plug-in
-    -- does not reserve, "UnknownOperation" for a name this build does not declare, "Raised" when
-    -- one threw (the detail is then the `Failure` with its stack), or any reason of an operation.
-    reason: Reason?,
-    detail: unknown?,
-    -- The keys of the slices the steps touch, sorted. Empty when a name is not declared.
-    slices: { string },
-}
-
--- The write 2 the zones of a plug-in are merged into.
-export type SaveContext = {
-    session: Session,
-    revision: number,
-    -- Whether this save releases the record.
-    releases: boolean,
-    -- The zones of the session as they were when the snapshot was taken, by name. A merge reads
-    -- these and never the live memory, which may have moved since.
-    memory: { [string]: unknown },
-    -- For `afterSave`: whether this call wrote the record. A save answers `Saved` without writing
-    -- when the key already held this revision or a release of this session: the zones seen are
-    -- then all the key holds. False while the transform runs.
-    written: boolean,
-}
-
--- A module, as the core sees it (design 11.1): the zones of `meta` it owns, and what it does at
--- each point the core calls it. The core knows nothing else about a module.
-export type Plugin = {
-    name: string,
-    zones: { string },
-    -- True for a module that moves value: receipts, transfers, transactions, drops. Refused by an
-    -- `unlocked` instance (C3).
-    movesValue: boolean?,
-    -- Pure, never yields. Runs inside write 2, and again whenever the service runs the transform
-    -- again: what the zone becomes in this write, from the stored zone and the snapshot of memory.
-    -- Nil removes the zone from the record. Required of a plug-in that owns a zone.
-    merge: ((zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown)?,
-    -- After a write 2 whose call ended, with the zones as its last transform saw them (none when
-    -- no transform spoke) and the snapshot it carried. The session is already out of the tables
-    -- when the save ended it.
-    afterSave: ((session: Session, outcome: SaveOutcome, seen: { [string]: unknown }, save: SaveContext) -> ())?,
-    -- During a load, after write 1 and before `loaded`, with the zones the record held. May
-    -- yield. False fails the load: the record is released as it was.
-    resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
-    -- A reason to refuse moves of value, for the whole record (`slice` nil) or for one slice.
-    moveBlocked: ((session: Session, slice: string?) -> Reason?)?,
-    -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
-    -- Asked by every update, every operation and every `beforeSave` collector. A release waits
-    -- a few seconds for a reserved slice that has collectors, so a reservation must end by
-    -- itself. One that throws or yields refuses the change with "PluginFailed".
-    changeBlocked: ((session: Session, slice: string) -> Reason?)?,
-    -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
-    allow: ((session: Session, channel: string) -> Reason?)?,
-    -- Before the releases of a shutdown. May yield, within a few seconds.
-    beforeClose: (() -> ())?,
-}
-
--- Everything a module asks of the core. Sessions are named by their handle, never by an id, so a
--- late call about an older session finds nothing.
-export type Host = {
-    services: ServiceTypes.Services,
-    -- Where the game is developed (Studio, tests): a defect a module finds is a failure
-    -- (`report.fail`), not only a count and a warning.
-    strict: boolean,
-    -- Before any record is loaded: a session loaded earlier never met the plug-in.
-    register: (plugin: Plugin) -> (),
-    -- Seals the declarations of the slices now, as the first load would (A15, design 31.13): a
-    -- slice declared later raises, naming `what` and the game's line that called. `bindPlayers`
-    -- calls it first, so a slice declared after it fails whether or not a player came yet.
-    sealDeclarations: (what: string) -> (),
-    -- Whether this core calls the member of `Plugin` of that name. A module that cannot keep its
-    -- guarantees without a hook asks before it registers, and refuses a core that lacks it.
-    supports: (hook: string) -> boolean,
-    -- The record of an id, "<kind>/<key>", and where a record is stored. Nil for a name this
-    -- game cannot place.
-    recordOf: (id: Id) -> string,
-    locate: (record: string) -> NamingTypes.Name?,
-    -- The session this server holds on a record, from `loaded` until a release is asked for.
-    sessionOf: (record: string) -> Session?,
-    -- Whether that very session still holds its record: from `resolveOnLoad` until its end.
-    isHeld: (session: Session) -> boolean,
-    -- Whether the library may be loading this id again by itself, after a teleport that did not
-    -- happen (E9): from the call to teleport until its reload answered. A `loaded` of the id
-    -- announced meanwhile is that reload.
-    reloading: (id: Id) -> boolean,
-    canMoveValue: (session: Session) -> boolean,
-    -- Calls `listener` when a session a plug-in may have met ends, however it ends.
-    ended: (listener: (session: Session) -> ()) -> Cleanup,
-    -- The zones of a session in memory. A zone starts as the record held it at the load, is a
-    -- value that is never changed in place, and is replaced as a whole, so the snapshot of a
-    -- save is free. They work while `isHeld` is true.
-    zone: (session: Session, name: string) -> unknown,
-    setZone: (session: Session, name: string, value: unknown) -> (),
-    -- Runs a named operation on the memory of a session, as `apply` does, and says what moved.
-    -- `counterpart` is the other record of the transfer, for the listeners of `applied`, and
-    -- `origin` what the module does with it: the game's `allow` hooks are asked about a `debit` or
-    -- a `restore`, never about a `credit` (A14).
-    apply: (session: Session, operation: string, args: unknown, counterpart: string?, origin: Origin) -> Moved,
-    -- Runs `run`, and counts every operation and update it applies, in this thread, as coming from
-    -- `origin`: the receipts module grants a purchase through it, so whatever the game's grant
-    -- calls is a `receipt`, which no `allow` hook refuses. `run` must not yield (A12): it runs in
-    -- a coroutine of its own, closed if it yields. Answers how it failed, raised or yielded, with
-    -- the stack (nil when it ran to its end), and whether it kept a change in the memory of a
-    -- session (a slice or a zone) before it ended or failed. `settle` is then called with the
-    -- same two answers, and no save of this instance takes its snapshot before it returned: what
-    -- `settle` keeps (the purchase id of a grant) leaves in the same write as what `run` changed,
-    -- even when `run` started a save (T5). `settle` must not yield.
-    within: (
-        origin: Origin,
-        run: () -> (),
-        settle: ((failure: LibraryTypes.Failure?, moved: boolean) -> ())?
-    ) -> (LibraryTypes.Failure?, boolean),
-    -- Runs named operations on the memory of a session, all or nothing. Never yields, never
-    -- raises. The answer says whether the steps were accepted and which slices they touch. `by`
-    -- is the plug-in the steps are run for, the very table it registered: "decided" needs it.
-    -- The game's `allow` hooks are asked about trial steps, as about a `debit`, and never about
-    -- decided ones, which complete what a prepare already accepted, as a `credit` does (A14).
-    steps: (
-        session: Session,
-        steps: { NamedStep },
-        mode: StepsMode,
-        counterpart: string?,
-        by: Plugin?
-    ) -> Tried,
-    -- Yields. The outcome of a save whose snapshot is taken after the call.
-    save: (session: Session) -> SaveOutcome,
-    -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.
-    allow: (session: Session, channel: string) -> Reason?,
-    -- True once the shutdown began.
-    closing: () -> boolean,
-    -- Emits the `debug` event of a step a module takes (a transfer, a transaction phase) about a
-    -- session, while the game has `debug` on (X7). Costs nothing while it is off.
-    log: (step: ServiceTypes.LogStep, session: Session?, fields: ServiceTypes.LogFields) -> (),
-}
+-- What a module asks of the core and the core of a module, defined in `HostTypes.luau` (design
+-- 11.1).
+export type Origin = HostTypes.Origin
+export type LoadMode = HostTypes.LoadMode
+export type Moved = HostTypes.Moved
+export type NamedStep = HostTypes.NamedStep
+export type StepsMode = HostTypes.StepsMode
+export type Tried = HostTypes.Tried
+export type SaveContext = HostTypes.SaveContext
+export type Plugin = HostTypes.Plugin
+export type Host = HostTypes.Host
 
 return nil
