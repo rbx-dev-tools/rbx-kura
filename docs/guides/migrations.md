@@ -8,19 +8,23 @@ A **migration step** fixes that. It is a small function you write once, which tu
 
 Here is the saved record of a player before and after the new build loads them, shown as JSON (the other fields of `meta`, such as the session lock, are left out):
 
-```json
-{
-  "data": { "inventory": { "gold": 7, "items": ["sword"] } },
-  "meta": {}
-}
-```
+=== "Stored before"
 
-```json
-{
-  "data": { "inventory": { "coins": 7, "items": ["sword"] } },
-  "meta": { "versions": { "inventory": 1 } }
-}
-```
+    ```json
+    {
+      "data": { "inventory": { "gold": 7, "items": ["sword"] } },
+      "meta": {}
+    }
+    ```
+
+=== "Stored after"
+
+    ```json
+    {
+      "data": { "inventory": { "coins": 7, "items": ["sword"] } },
+      "meta": { "versions": { "inventory": 1 } }
+    }
+    ```
 
 **Where the version lives:** one number per slice, in `meta.versions`. It counts how many steps of that slice the saved data has been through. Nothing is added inside the slice's own data, and a slice with no migration has no number at all (absent means 0). Here `inventory` went from 0 (absent) to 1, because the new build has one step for it.
 
@@ -30,7 +34,15 @@ When a player loads, the library compares that number with the steps the build d
 - a player who skipped several updates runs every step they missed, in order;
 - **a new player runs no step**: they start from the `default`, which is already in the newest shape.
 
-The steps run on a copy, before the player is loaded. If one fails (it raises, or a check refuses its result), the load is refused with `MigrationFailed`, nothing is written, and the saved data stays as it was: fix the step and publish again.
+The steps run on a copy, before the player is loaded. If one fails (it raises, or a check refuses its result), the load is refused with `MigrationFailed`, nothing is written, and the saved data stays as it was: fix the step and publish again. The player sees your `loadFailed` message, and the output says which step failed:
+
+```lua
+-- What the load answers:
+{ ok = false, reason = "MigrationFailed" }
+-- What the output shows, with the stack:
+-- the load of u1234567890 is refused (MigrationFailed): slice "inventory" step 1 ("goldIsCoins"):
+-- Inventory:12: attempt to perform arithmetic (add) on nil and number
+```
 
 ## Adding a field needs nothing
 
@@ -48,13 +60,17 @@ local coins = store.slice<<Coins>>({
 
 At every load, a **top-level field** of the slice that the saved data lacks gets a copy of its `default`, so a new field never reads `nil`. A field the saved data holds is never filled inside, a list (an array) is left as it is, and a field the default does not name is kept:
 
-```json
-{ "data": { "coins": { "balance": 5 } } }
-```
+=== "Stored before"
 
-```json
-{ "data": { "coins": { "balance": 5, "gems": 0 } } }
-```
+    ```json
+    { "data": { "coins": { "balance": 5 } } }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 5, "gems": 0 } } }
+    ```
 
 ### A field inside a nested table: `reconcile`
 
@@ -71,13 +87,17 @@ local profile = store.slice<<Profile>>({
 })
 ```
 
-```json
-{ "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5 } } } }
-```
+=== "Stored before"
 
-```json
-{ "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5, "sfx": true } } } }
-```
+    ```json
+    { "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5 } } } }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5, "sfx": true } } } }
+    ```
 
 **Never `reconcile` a table of owned items.** A deep fill puts back every key of the default the record lacks, so with `default = { owned = { starter = true } }` a player who sold `starter` gets it back at the next load. Without `reconcile` it stays sold:
 
@@ -226,6 +246,24 @@ local wallet = store.slice<<Wallet>>({
 })
 ```
 
+=== "Stored before"
+
+    ```json
+    {
+      "data": { "inventory": { "coins": 40, "items": { "sword": true } } },
+      "meta": { "versions": { "inventory": 2 } }
+    }
+    ```
+
+=== "Stored after"
+
+    ```json
+    {
+      "data": { "inventory": { "items": { "sword": true } }, "wallet": { "coins": 40 } },
+      "meta": { "versions": { "inventory": 3, "wallet": 1 } }
+    }
+    ```
+
 `move` gets the wallet as it was (nil for a player who has no wallet yet) and a copy of each slice it reads, by key (nil when the record does not hold it): give both the types of their old formats, as above. The library orders the steps of all slices so that each move sees its sources at the right step. `totals` counts what the move must not lose, before and after: a slice whose [`valuables`](../getting-started.md) hold an amount must declare them on every move into it, so a mistake in a move cannot create or destroy coins.
 
 Add the move in the **same build** as the step that drops what it reads. A build that drops the coins without the move has lost them for every player it saves.
@@ -262,6 +300,20 @@ return function(store: Kura.Store)
     })
 end
 ```
+
+=== "Stored before"
+
+    ```json
+    { "data": { "setting": { "music": false } }, "meta": {} }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": { "settings": { "music": false } }, "meta": { "versions": { "setting": 1, "settings": 1 } } }
+    ```
+
+The retired slice keeps a version one above its steps, so a server still on the old build refuses that data (`NewerData`) instead of writing it back under the old key. A new player runs no move. A slice whose `valuables` give an amount needs its move to declare `totals`, as the wallet above.
 
 ## The rules
 
