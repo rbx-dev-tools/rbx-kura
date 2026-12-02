@@ -90,6 +90,55 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(string.find(storedRecord(world), "4;-4", 1, true) ~= nil)
     end)
 
+    spec.test("each write is counted as empty, changed or a release", function(expect)
+        local world = createMemoryWorld()
+        local playerData = createPlayerData(world.server("job-a"), {
+            game = "spec",
+            dataVersion = 1,
+            environment = "test",
+            freezeValues = true,
+        })
+        local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+        local loaded = playerData.loadAsync(USER_ID)
+        expect.truthy(loaded.ok)
+        local counts = world.counts
+        local function seen(): (number, number, number, number)
+            return counts["saves.empty"] or 0,
+                counts["saves.changed"] or 0,
+                counts["saves.release"] or 0,
+                counts["saves.asked"] or 0
+        end
+        local empty0, changed0, release0, asked0 = seen()
+        coins.update(USER_ID, function(_: { balance: number }): { balance: number }?
+            return { balance = 5 }
+        end)
+        expect.equal(playerData.saveAsync(USER_ID), "Saved")
+        local empty1, changed1, _, asked1 = seen()
+        expect.equal(asked1, asked0 + 1, "a save asked for that carries the change")
+        expect.equal(changed1, changed0)
+        expect.equal(empty1, empty0)
+
+        -- Two renewal periods with nothing changed.
+        world.advance(22)
+        local empty2, changed2 = seen()
+        expect.equal(empty2, empty1 + 2, "two renewals that change nothing")
+        expect.equal(changed2, changed1)
+
+        -- A change, carried by the next renewal.
+        coins.update(USER_ID, function(_: { balance: number }): { balance: number }?
+            return { balance = 6 }
+        end)
+        world.advance(11)
+        local _, changed3 = seen()
+        expect.equal(changed3, changed2 + 1, "a renewal that carries a change")
+
+        if loaded.ok then
+            expect.equal(playerData.releaseAsync(loaded.value), "Saved")
+        end
+        local _, _, release3 = seen()
+        expect.equal(release3, release0 + 1)
+    end)
+
     spec.test("the stored form of a write that was not confirmed is not kept", function(expect)
         local world = createMemoryWorld()
         local playerData = createPlayerData(world.server("job-a"), {

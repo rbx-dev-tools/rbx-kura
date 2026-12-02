@@ -100,6 +100,19 @@ local function saveSession(
     end)
     local forms: { [string]: SliceTypes.StoredForm } = if encodeFailure == nil then encoded.forms else session.forms
     if encodeFailure == nil then
+        -- What each write carries, for the share of writes that change nothing (docs/bench.md,
+        -- "Empty renewals"): a release, a write with no changed slice (it only renews the lease),
+        -- a periodic renewal that carries changes, or a save asked for (a move of value, a
+        -- teleport, `saveAsync`) that carries changes. Changes the plug-ins made to their zones
+        -- alone are not seen here.
+        services.report.count(
+            if release
+                then "saves.release"
+                elseif next(changed) == nil then "saves.empty"
+                elseif kind == "renew" then "saves.changed"
+                else "saves.asked",
+            1
+        )
         local slices = encoded.stored
         sent = sendSave(context, session, {
             mergeZones = function(stored: { [string]: unknown }): { [string]: unknown }
