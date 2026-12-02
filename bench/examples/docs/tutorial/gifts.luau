@@ -25,6 +25,7 @@ return function(
     local inbox = Kura.createInbox(store)
     --- end piece
 
+    --- piece valuables
     type Coins = { balance: number }
     local coins = store.slice<<Coins>>({
         key = "coins",
@@ -35,6 +36,7 @@ return function(
             end,
         },
     })
+    --- end piece
 
     local earn = coins.operation({
         name = "Coins.earn",
