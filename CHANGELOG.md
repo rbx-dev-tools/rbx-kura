@@ -266,6 +266,8 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   with the sizes `lune run overhead` measures: 445 bytes in a fresh record of the core, 714
   after a typical hour with receipts, gifts and an order, 431 KiB (10.5 % of a key) with every
   module on and every bound full. Nothing stored changes.
+- **The documentation site** has a new home page and a look close to VitePress, still built by
+  MkDocs Material from `docs/` in place.
 
 ### Refusing unknown slices (A21)
 
