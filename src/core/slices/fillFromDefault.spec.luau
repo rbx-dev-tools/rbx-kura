@@ -122,6 +122,18 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#world.warnings, 0, "a table of booleans and numbers warns of nothing")
     end)
 
+    spec.test("an array the value holds is left as it is, even under a default of fields", function(expect)
+        -- Read-back seed 259: an empty `{ starter = true }` became `{ 1 }`, and the deep fill
+        -- gave back `{ 1, starter = true }`, a table no load reads (Corrupt).
+        local default = { owned = { starter = true, badge = true }, coins = 0 }
+        expect.equal(
+            fillFromDefault({ owned = { 1 }, coins = 3 }, default, true),
+            { owned = { 1 }, coins = 3 },
+            "the array is kept, the other fields still filled"
+        )
+        expect.equal(fillFromDefault({ 4, 5 }, default, true), { 4, 5 }, "a value that is an array")
+    end)
+
     spec.test("reconcile on a default that holds owned items warns once, at the declaration", function(expect)
         local world = createMemoryWorld()
         local store = createStore({ services = world.server("job-a"), storeName = "spec" })

@@ -10,7 +10,9 @@ local deepCopy = require("../../libraries/deepCopy")
 
 local function fillFromDefault(value: unknown, default: unknown, deep: boolean): unknown
     local shape, fields = asTable(default), asTable(value)
-    if shape == nil or fields == nil or shape[1] ~= nil then
+    if shape == nil or fields == nil or shape[1] ~= nil or fields[1] ~= nil then
+        -- An array of the value is not a table of fields: filling it would mix positions and
+        -- names, a value no load reads (found by the read-back property, `runReadBack`).
         return value
     end
     local filled: { [unknown]: unknown } = table.clone(fields)
