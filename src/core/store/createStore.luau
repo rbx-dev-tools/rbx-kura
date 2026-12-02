@@ -29,6 +29,7 @@ local createAdminApi = require("./createAdminApi")
 local createBudget = require("../budget/createBudget")
 local createHealth = require("../health/createHealth")
 local createHost = require("./createHost")
+local createNoAccessCheck = require("../services/createNoAccessCheck")
 local createPlayerHandle = require("./createPlayerHandle")
 local createRecordsApi = require("../records/createRecordsApi")
 local createRecordsPlugin = require("../records/createRecordsPlugin")
@@ -91,6 +92,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
     local stored: ServiceTypes.Services = table.clone(services)
     stored.dataStores = storage.dataStores
     local context: SessionTypes.Context = {
+        noAccess = createNoAccessCheck(environment, services.report.warn),
         services = stored,
         budget = createBudget(services, settings.budgetReserve),
         naming = naming,
@@ -278,10 +280,10 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             answerLoadRefused(context, id, refused, false)
             return { ok = false, reason = refused }
         end
-        local session, reason: KuraTypes.Reason? = loadSession(context, id, cancelled, mode or "ask")
+        local session, reason: KuraTypes.Reason?, detail: string? = loadSession(context, id, cancelled, mode or "ask")
         if session == nil then
-            answerLoadRefused(context, id, reason or "Cancelled", cancelled ~= nil and cancelled())
-            return { ok = false, reason = reason or "Cancelled" }
+            answerLoadRefused(context, id, reason or "Cancelled", cancelled ~= nil and cancelled(), detail)
+            return { ok = false, reason = reason or "Cancelled", detail = detail }
         end
         return { ok = true, value = session.handle }
     end
@@ -388,7 +390,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             return nameRecord(context.naming, id, isStudio)
         end,
         checkManifestAsync = function()
-            return checkManifest(stored, context.naming, environment, config.acknowledgedReset)
+            return checkManifest(stored, context.naming, environment, config.acknowledgedReset, context.noAccess)
         end,
         host = host,
         storage = storage.state,

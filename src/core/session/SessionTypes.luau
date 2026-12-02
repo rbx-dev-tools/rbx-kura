@@ -286,6 +286,9 @@ export type Context = {
     reloads: { [Id]: number },
     -- The callers of `waitForLoad` still waiting, by id (A23).
     loadWaits: { [Id]: { LoadWait } },
+    -- The cause of a data store error that no retry can get past, in Studio only (A18), nil for
+    -- any other: `createNoAccessCheck`.
+    noAccess: (message: string) -> string?,
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
     -- The kinds of records the game declares (N7), nil when it declares none: the index and the
