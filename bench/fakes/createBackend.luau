@@ -11,6 +11,7 @@ local DataStoreFormat = require("./DataStoreFormat")
 local DataStoreTypes = require("./DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
 local SimTypes = require("../sim/SimTypes")
+local TestingFormat = require("../../src/testing/TestingFormat")
 local createKeyInfo = require("./createKeyInfo")
 local deepCopy = require("../../src/libraries/deepCopy")
 local storedSize = require("./storedSize")
@@ -175,6 +176,25 @@ local function createBackend(
                 })
             end
             return list
+        end,
+        versionAt = function(store: string, key: string, atMs: number): unknown
+            local record = find(store, key)
+            if record == nil then
+                return nil
+            end
+            local seenUntil = serviceMs() - TestingFormat.VERSION_AT_LAG_MS
+            -- The hour's version, or the removal when the key holds nothing, then the backups.
+            local current: unknown = nil
+            local newestMs = record.versionCreatedMs
+            if newestMs <= atMs and newestMs <= seenUntil then
+                return deepCopy(record.value)
+            end
+            for _, backup in record.backups do
+                if backup.createdMs <= atMs and backup.createdMs <= seenUntil then
+                    current = backup.value
+                end
+            end
+            return deepCopy(current)
         end,
         keys = function(store: string): { string }
             local names: { string } = {}

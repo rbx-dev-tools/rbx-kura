@@ -407,6 +407,12 @@ definition):
   prepared for a transaction that server decided, so its decision key can be removed.
   `host.steps` in mode `"decided"` now asks only the time of the lease, not whether the session
   releases or the server closes.
+- `restoreAsync` to a time after the key's last write, a restore to now, answered `Invalid` on the
+  real service: `GetVersionAtTimeAsync` misses a version for up to a second after its write. The
+  key itself is that version, so the restore now reads it. A restore of an erased key to a time
+  after its removal answered `Invalid` too, and now answers `Erased`: the key is read first, so a
+  key that holds nothing, one never written included, answers `Erased` unless `notErased`. The
+  memory world's `versionAt`, like the service, sees a version only a second after its write.
 
 ### Changed in the stored format
 

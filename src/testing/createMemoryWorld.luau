@@ -11,9 +11,11 @@
 -- what was measured on the service (requirements section 0): one per UTC hour of the world's
 -- clock, holding the last value written in that hour and dated by its first write, and one more
 -- for each removal, marked deleted. `listVersions` lists them oldest first on one page, and
--- `versionAt` answers the value of the one current at a time.
+-- `versionAt` answers the value of the one current at a time, among those made at least
+-- `VERSION_AT_LAG_MS` ago.
 local LibraryTypes = require("../libraries/LibraryTypes")
 local ServiceTypes = require("../core/services/ServiceTypes")
+local TestingFormat = require("./TestingFormat")
 local TestingTypes = require("./TestingTypes")
 local createPlayersPort = require("./createPlayersPort")
 local deepCopy = require("../libraries/deepCopy")
@@ -204,13 +206,15 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                     }
                     return pages
                 end,
-                -- The value only: no key info, which no caller of the library reads here.
+                -- The value only: no key info, which no caller of the library reads here. A version
+                -- made less than `VERSION_AT_LAG_MS` ago is not seen yet, as on the service.
                 versionAt = function(storeName: string, key: string, atMs: number): (unknown, ServiceTypes.KeyInfo?)
                     faultOf("GetVersionAtTimeAsync", key)
                     local current: Kept? = nil
                     local list: { Kept } = versions[storeName .. "/" .. key] or {}
                     for _, kept in list do
-                        if kept.info.CreatedTime <= atMs then
+                        local seenFrom = kept.info.CreatedTime + TestingFormat.VERSION_AT_LAG_MS
+                        if kept.info.CreatedTime <= atMs and seenFrom <= (EPOCH_SECONDS + now) * 1000 then
                             current = kept
                         end
                     end
