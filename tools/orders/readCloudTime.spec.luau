@@ -1,0 +1,21 @@
+local SpecTypes = require("../../bench/spec/SpecTypes")
+local readCloudTime = require("./readCloudTime")
+
+return function(spec: SpecTypes.Spec)
+    spec.test("an RFC 3339 time is read in milliseconds since the Unix epoch", function(expect)
+        expect.equal(readCloudTime("1970-01-01T00:00:00Z"), 0)
+        expect.equal(readCloudTime("2027-01-15T08:00:00Z"), 1800000000000)
+        expect.equal(readCloudTime("2027-01-15T08:00:00.123456Z"), 1800000000123)
+        expect.equal(readCloudTime("2027-01-15T09:00:00+01:00"), 1800000000000)
+        expect.equal(readCloudTime("2027-01-15T07:30:00-00:30"), 1800000000000)
+        expect.equal(readCloudTime("2024-02-29T00:00:00Z"), 1709164800000, "a leap day")
+    end)
+
+    spec.test("anything else is nil", function(expect)
+        expect.equal(readCloudTime(nil), nil)
+        expect.equal(readCloudTime(1800000000), nil)
+        expect.equal(readCloudTime("2027-01-15 08:00:00"), nil)
+        expect.equal(readCloudTime("2027-01-15T08:00:00"), nil, "no zone")
+        expect.equal(readCloudTime("yesterday"), nil)
+    end)
+end

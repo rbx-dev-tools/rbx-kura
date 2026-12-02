@@ -38,6 +38,25 @@ return function(spec: SpecTypes.Spec)
         expect.equal(shownSource(text), "do\n    local A = require(ServerStorage.A)\nend")
     end)
 
+    spec.test("a piece shows its own lines alone, and its markers never show", function(expect)
+        local text = fixture(
+            "return function()",
+            "    --- page",
+            "    local a = 1",
+            "    --- piece more",
+            "    if a then",
+            "        print(a)",
+            "    end",
+            "    --- end piece",
+            "    return a",
+            "    --- end",
+            "end"
+        )
+        expect.equal(shownSource(text, "more"), "if a then\n    print(a)\nend")
+        expect.equal(shownSource(text), "local a = 1\nif a then\n    print(a)\nend\nreturn a")
+        expect.equal(shownSource(text, "other"), nil, "a piece that is not there")
+    end)
+
     spec.test("a fixture with no opening line shows nothing", function(expect)
         expect.equal(shownSource("return 1\n"), nil)
     end)

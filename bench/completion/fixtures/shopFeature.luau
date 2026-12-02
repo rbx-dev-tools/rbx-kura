@@ -119,6 +119,7 @@ return function(services: PlayerData.Services, userId: number)
     local info = playerData.info(userId)
     if info ~= nil then
         local _sessions = info.--[[@info]]sessions
+        local _away = info.--[[@info.away]]awaySeconds
     end
     playerData.signals.loaded.connect(function(_id, isNew, sessions)
         local _first: boolean = isNew

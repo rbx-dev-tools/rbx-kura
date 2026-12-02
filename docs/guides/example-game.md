@@ -1,11 +1,16 @@
--- A complete small game on rbx-playerdata: coins, an inventory of unique items, a shop, a
--- developer product and a gift. It is the example of `docs/getting-started.md`, copied there word
--- for word; its spec runs it on the memory world and `lune run completion` analyses it under both
--- type solvers, so the page never shows code that does not work.
---
--- In a game this file is a ModuleScript on the server, and `services` comes from
--- `PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })`.
-local PlayerData = require("../../src")
+# The example game
+
+[Getting started](../getting-started.md) builds a game in one server Script. That is the quickest way to learn, but a Script cannot be tested outside Roblox. This page shows how to structure the same game so your own specs can run it: coins, an inventory of unique items, a shop, a developer product and a gift.
+
+The game lives in a ModuleScript that returns one function. That function takes the services the library runs on, and returns what the rest of the game uses. On a server, the services come from Roblox. In a test, they come from a simulated world, where the test can move the clock, crash a server or make a data store call fail.
+
+## The game module
+
+`ServerStorage/Game/exampleGame`:
+
+<!-- example: game/exampleGame -->
+```luau
+local PlayerData = require(game:GetService("ServerStorage").PlayerData)
 
 export type Coins = { balance: number }
 export type Item = { kind: string, level: number }
@@ -163,3 +168,39 @@ local function createExampleGame(services: PlayerData.Services)
 end
 
 return createExampleGame
+```
+
+What is new compared with the tutorial:
+
+- **Types.** `Coins`, `Item` and `Inventory` are named and exported, so other modules of the game can use them. `playerData.slice<<Coins>>(...)` gives the slice that type.
+- **`studio`** gives a new player 10,000 coins in Studio only, which makes testing a shop easier.
+- **Unique items.** Each item of the inventory has an id of its own, and `inventory.uniques` declares those ids. The library then makes sure an item can never be in two players' data at once, even through a trade or a gift.
+- **Categories.** `category` labels an operation for analytics and the audit.
+- **`explain`** turns a reason into a message for the player, as step 6 of the tutorial does.
+
+## The server Script
+
+`ServerScriptService/Main`, the only file that names Roblox globals:
+
+<!-- example: game/exampleMain -->
+```luau
+local MarketplaceService = game:GetService("MarketplaceService")
+local ServerStorage = game:GetService("ServerStorage")
+local PlayerData = require(ServerStorage.PlayerData)
+local createExampleGame = require(ServerStorage.Game.exampleGame)
+
+local services =
+    PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })
+local exampleGame = createExampleGame(services)
+
+exampleGame.start()
+MarketplaceService.ProcessReceipt = function(receipt)
+    return Enum.ProductPurchaseDecision[exampleGame.processReceipt(receipt)]
+end
+```
+
+## Testing it
+
+A spec creates a simulated world with `Testing.createMemoryWorld()`, passes `world.server("server-a")` to `createExampleGame` instead of the Roblox services, and checks what happens: for example, that a purchase is granted once even when Roblox asks again, and that the next server finds it. The library runs the spec of this very game at every change.
+
+[Studio and testing](studio-and-testing.md) shows a complete spec, the members of the simulated world, and the checks Studio runs for you.

@@ -70,6 +70,9 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         sessions = 0,
         isNew = false,
         keyFacts = nil,
+        ownerWrites = false,
+        loaded = nil,
+        ownerWrite = nil,
     }
 end
 

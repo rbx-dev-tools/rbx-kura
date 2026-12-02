@@ -20,7 +20,8 @@
 -- It changes `meta.owner`, `meta.release`, `meta.written` and, when it takes the record, the count
 -- of sessions of the zone `meta.clock` (A31), never `data`: the prepared
 -- data lives in memory and reaches the key with the first save, so a load can never put a
--- template over existing data (E5). A refusal comes before the lock (S3).
+-- template over existing data (E5). A refusal comes before the lock (S3). The value it is given
+-- was folded first (`foldClock`, A20): it tells the last owner write the session finds.
 local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
 local countSession = require("../record/countSession")
@@ -60,6 +61,17 @@ end
 -- The session that takes the record, as the zone `meta.clock` keeps it (A31).
 local function holderOf(input: Input): RecordTypes.ClockHolder
     return { session = input.sessionId, place = input.written.place, since = input.written.at }
+end
+
+-- The service's stamp of the last owner write before this acquisition (A20, design 29.5), as the
+-- fold left it in the stored value: nil for a tool's quiet load, and when the fold is not up to
+-- date with the epoch the record had before this acquisition (a session of a build that does not
+-- fold came between, and its stamp is missing): never guessed.
+local function lastOwnerWrite(input: Input, clock: RecordTypes.Clock?, before: number): number?
+    if not input.request or clock == nil or clock.epoch ~= before then
+        return nil
+    end
+    return clock.ownerWrite
 end
 
 local function acquireTransform(input: Input, value: unknown): (RecordTypes.Record?, Seen)
@@ -109,6 +121,8 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             zones = record.zones,
             sessions = sessions,
             isNew = input.request and sessions == 1,
+            -- The fold this very write 1 made, against the epoch the record had before it.
+            ownerWrite = lastOwnerWrite(input, clock, owner.epoch - 1),
         }
         return nil, adopted
     end
@@ -130,6 +144,7 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             zones = zones,
             sessions = sessions,
             isNew = input.request and sessions == 1,
+            ownerWrite = lastOwnerWrite(input, readClock(record.zones), owner.epoch),
         }
         return taken, took
     end

@@ -53,7 +53,14 @@ local function readWritten(value: unknown): RecordTypes.Written?
             and type(place) == "number"
             and type(at) == "number"
         then
-            return { build = build, server = server, place = place, at = at }
+            local owner = fields.owner
+            return {
+                build = build,
+                server = server,
+                place = place,
+                at = at,
+                owner = if type(owner) == "boolean" then owner else nil,
+            }
         end
     end
     return nil

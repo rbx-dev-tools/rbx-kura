@@ -92,8 +92,8 @@ Type analysis, formatting, lints and commit messages, as the specs do not run th
 lune setup                                      once: the Lune type definitions, in the home directory
 lune run analyze                                strict analysis under the old solver, then the new one
 lune run analyze -- new                         one solver only: old or new
-stylua --check src bench .lune
-selene src bench .lune
+stylua --check src tools bench .lune
+selene src tools bench .lune
 lune run commits                                the messages of the commits origin/main does not have
 lune run commits -- <base> <head>               the messages of the commits of <head> not in <base>
 ```
@@ -567,6 +567,7 @@ it resolved stay counted (`preparedAtRest`).
 | E10 | The renewals of a full server stay within their share of the write budget | In a span a scenario brackets (`budgetStart`, `budgetEnd`), the writes of the server to any key, a profile or another record of a player, of what the experience may write with that many players, no request of the server meets a throttle code (the fake records them), and every record is still held at the end. Measures: the share of the experience's writes and of the server's own budget (`checkRenewalBudget`) |
 | E3 | The library never takes the share of the request budget the game keeps | In a span a scenario brackets (`reserveStart` with the players of the server and the reserve, `reserveEnd`), the writes of the server to the profile keys in any minute fit in 20 a minute for each player less the reserve (with the writes of two more seconds: a commit is seen when it lands, a write is counted when it leaves), no request of the server meets a throttle code, and every record is still held at the end (`checkBudgetReserve`). |
 | A17 | A view never writes, never shows a state that was never saved, never delays a load | Around each view the scenario records `viewStart` and `view` (the answer, whether the record exists and is held, the data shown). A record some server viewed and none ever started to load is never written. A view answered `ok` shows a state the key held, with the same data and the same mark (no record, a holder, no holder), at some instant between `VIEW_STALE_SECONDS` (45 s: a renewal period, the cache window and the 30 s a view is kept) before it was asked and its answer. On a server whose library views, no `GetAsync` request waits in the queue of the server's budget (the fake records each wait as `queued`): views stop at the floor the loads need (`checkViews`) |
+| A20 | A time away comes from the service's stamps, never from a server's clock | On the scenarios that record `awayWatch`, each `loaded` event carries what the library told the session (`awaySeconds`, `loaded`, `lastOwnerWrite`, capability `awayTime`). From the commits alone: the acquiring write is the last commit at or before `loaded`, and the last owner write the last commit before it that changed `lastSession`. A time away is never under the gap between their stamps, never over it by more than `AWAY_OVER_SECONDS` (a renewal period), and absent only when the session before never wrote as owner. The servers of the scenario read clocks an hour apart, so a duration from `written.at` breaks the rules by an hour (`checkAwayTimes`) |
 | S1 | Unknown slices are kept | Once a key holds a slice the game does not declare, every later write of a game server still holds it |
 | S2, S3, I4 | A refused load changes nothing | After a load refused with `MigrationFailed`, `NewerData` or `Corrupt`, no write of that server changes the player data of the key. No server writes over a record migrated by a build it does not know (S3). No session is opened on data the game cannot read, and such data is never replaced (I4) |
 | S3 | A two-step deployment never makes a record unreadable to the build its switch stands for | From the tools `rollOut` and `rollBack` (capability `twoStep`) and the pair of versions each write stored the game's data in (`StoredProfile.pair`): once a pair is switched on, no load is refused with `NewerData` until a newer pair is; no game server writes a pair above the newest one switched on (a higher codec version or migration version), except within `SWITCH_BOUND_SECONDS` (60 s, a poll of the switches and more) of a rollback that took the newest pair off (`checkTwoStep`). That a record a build refused stays as it was is the row above |
@@ -631,6 +632,7 @@ capabilities without which it is not run.
 | `teleportSaveUnknown` | E9, E1, E2 | teleport | The write that saves and releases a teleported player raises, landed or not: the teleport is cancelled, and the player keeps a session here, loaded again when the release had landed. |
 | `teleportInitFailed` | E9, P4 | teleport | A teleport fails after the record was released: the call to the platform raises, or it returns and TeleportInitFailed follows. The player never left and is loaded again here. |
 | `viewWhileHeld` | A17 | view | Ten players hold, change, move and release their records on three servers while an instance of the library on each server views them and 290 keys that hold nothing, ten views a second on the server with two players: fast enough to drain its read budget to the floor of the loads. Reads of the viewing server fail 30 % of the time and saves of another fail as often for a minute, then a server freezes and its players move. |
+| `awayTimeSkewedClocks` | A20 | awayTime, transfers | Twelve players leave and come back on three servers whose clocks are an hour apart (one on time, one ahead, one behind), receive gifts while they are away (deposits in their inbox), and one server crashes at a random time: its players are taken over on a new server. Each load is told its time away. |
 | `ordinaryActionSpam` | A1, E6 |  | A player earns two thousand times in a row, in one thread of the server: no earn may yield, and the run may not cost a single data store request. |
 | `tradeSpam` | E6 |  | One player asks for nine hundred deposits of one coin in a minute, an action that writes at once: the request budget every player of the server saves with must not run dry. |
 | `unboundedList` | E7 |  | A player keeps writing notes of 400 KB until the profile passes the 4 MB a key can hold, then changes server. |
@@ -864,13 +866,14 @@ workflow's next step deletes them (`lune run conformance -- cleanup`, same run i
 
 Made in the same task, on the `probes` store. Three of them need a write that the server did not
 make: while the task runs, the runner writes a rising count to two keys through Open Cloud, a
-little more than once a second, for about a minute and a half.
+little more than once a second, for about two minutes.
 
 | Measurement | For | What it does | Requests |
 |---|---|---|---|
 | `startupBudgets` | Q5 | Reads the request budgets a new server reports | none |
 | `updateReadsCache` | the server's cache | Reads a key the runner changes, two seconds after a first read: plain `GetAsync`, what a transform is given, `GetAsync` without the cache | about 10 |
 | `staleCacheCommit` | Q8 | Three rounds: read the key to fill the cache, wait 2.5 s while the runner writes it, read what the service holds through the key's versions, then `UpdateAsync` with a transform that returns a value built from what it saw. Keeps every value the transform saw, how many times it ran, what the call returned and what the key held after | about 15 |
+| `keyInfoInTransform` | A20 | Three rounds after `staleCacheCommit`: read the key to fill the cache, wait 2.5 s while the runner writes it, `UpdateAsync` with a transform that keeps the count, `Version` and `UpdatedTime` of every run, then a read without the cache. Every observation must agree with the others (one `Version`, one count; a later count, a later `UpdatedTime`): the key info a transform is given belongs to its value, on the first run and on the run after a stale read. Then a write with metadata, one whose transform returns the value alone and a fresh read: one `CreatedTime` | about 12 |
 | `rerunCost` | Q1 | An `UpdateAsync` whose transform burns 1.5 s while the runner writes the key, against the same call on a quiet key; budgets read around both | at most 4 |
 | `callCosts` | Q4 | Budgets around a read, a write, an `UpdateAsync` committed, cancelled and with a transform that throws (does it raise?), a removal | 6 |
 | `versionPerWrite` | Q6 | `Version` after each of three writes, `ListVersionsAsync`, `UpdatedTime` against the server clock; one more write after the hour when it is at most 75 s away | about 5 |
@@ -904,7 +907,7 @@ minute 57 or 58).
 ### Costs
 
 One run is one saved place version, one task of about one to two minutes (five at most), about a
-hundred and twenty data store requests from the server, at most 240 small writes through Open
+hundred and thirty data store requests from the server, at most 300 small writes through Open
 Cloud, and
 4.8 MB written to a key that is deleted with its store. The job takes a few minutes and is stopped
 at 12.

@@ -14,11 +14,13 @@
 --      is warned about: the record is repaired all the same.
 local NamingTypes = require("../naming/NamingTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local RecordFormat = require("../record/RecordFormat")
 local RecordTypes = require("../record/RecordTypes")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
+local foldClock = require("../record/foldClock")
 local kindOf = require("../naming/kindOf")
 local nameQuarantine = require("../naming/nameQuarantine")
 local nameRecord = require("../naming/nameRecord")
@@ -31,6 +33,28 @@ local subjectOf = require("../naming/subjectOf")
 local writeRecord = require("../record/writeRecord")
 
 type Seen = "Repaired" | "Absent" | "NotCorrupt"
+
+-- The stamp of the fixed record, never an owner write (A20, design 29.5).
+local function notOwner(written: RecordTypes.Written?): RecordTypes.Written?
+    if written == nil then
+        return nil
+    end
+    local stamp = table.clone(written)
+    stamp.owner = false
+    return stamp
+end
+
+-- The zones of the fixed record, with the zone `meta.clock` of the key when the key still reads as
+-- a record: its count and its fold are newer than the fixed copy's (A20, A31).
+local function withClock(zones: { [string]: unknown }, current: RecordTypes.Record?): { [string]: unknown }
+    local clock = if current ~= nil then current.zones[RecordFormat.CLOCK_ZONE] else nil
+    if clock == nil then
+        return zones
+    end
+    local kept = table.clone(zones)
+    kept[RecordFormat.CLOCK_ZONE] = clock
+    return kept
+end
 
 local function repairCorruptRecord(
     context: SessionTypes.Context,
@@ -68,7 +92,7 @@ local function repairCorruptRecord(
                     seen.outcome = "Absent"
                     return nil, nil, nil
                 end
-                local current, currentProblem = readRecord(stored)
+                local current, currentProblem = readRecord(foldClock(stored, info))
                 local corrupt: boolean
                 if current == nil then
                     corrupt = currentProblem ~= "NewerData"
@@ -95,10 +119,10 @@ local function repairCorruptRecord(
                         release = nil,
                         versions = good.meta.versions,
                         codecs = good.meta.codecs,
-                        written = good.meta.written,
+                        written = notOwner(good.meta.written),
                         erased = nil,
                     },
-                    zones = good.zones,
+                    zones = withClock(good.zones, current),
                 }
                 seen.outcome = "Repaired"
                 local userIds, metadata = carryKeyInfo(info, userId)

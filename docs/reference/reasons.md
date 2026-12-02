@@ -63,7 +63,7 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "fix"
     elseif reason == "NotGranted" then
         return "operator"
-    elseif reason == "Corrupt" or reason == "MigrationFailed" then
+    elseif reason == "Corrupt" or reason == "MigrationFailed" or reason == "UnknownKeys" then
         return "operator"
     end
     return PlayerData.exhaustiveMatch(reason)
@@ -136,12 +136,13 @@ The last column starts with the advice of `adviceFor` above:
 | `Corrupt` | The record, or a slice of it, cannot be read: a record of an older format, a stored form a data store refuses, one that does not decode, or one its validator refuses. The warning names the slice. | Operator: nothing was reset. |
 | `NewerData` | The record holds a slice at a codec version or a migration version above the lists this build declares: a newer build wrote it. | Tell the player to rejoin, to land on an up-to-date server. |
 | `MigrationFailed` | A migration step raised, or produced a value its validator (or the slice's) refuses. The warning names the slice and the step. | Operator: correct the migration; nothing was written. |
+| `UnknownKeys` | Opt-in, with `unknownSlices` or `unknownFields` set to `"refuse"` (A21): the record holds a slice, or a field of a slice, this build does not declare (a field renamed without a migration, a slice removed by mistake, a record a newer build wrote). The warning names the slice and the path of the field. | Operator: nothing was written, not even a release; drop the field by a migration, or declare the slice again. |
 | `Erased` | The record was erased. | Tell the player. |
 | `Unresolved` | A module could not settle what the record held (a trade whose decision cannot be read). A trade whose outcome is not known yet answers it too. | Retry later. For a trade, ask `transactions.outcome`; never undo it yourself. |
 | `OtherMode` | An `unlocked` instance met a record of the session mode. | Fix: give each instance its own `game` prefix. |
 | `Held` | A quiet load (`loadAsync(id, nil, "quiet")`) found a server that uses the record. | Retry later: a tool never takes a record from players. |
 | `Left` | `waitForLoad`: the player left this server before their record was loaded. | Ignore: the next server loads it. |
-| `ReadFailed` | `viewAsync`: its one read raised or gave no answer in time. Nothing was kept: the next view reads again. A view also answers the reasons of a load (`NewerData`, `Corrupt`, `Erased`, `MigrationFailed`, `OtherMode`). | Retry later. |
+| `ReadFailed` | `viewAsync`: its one read raised or gave no answer in time. Nothing was kept: the next view reads again. A view also answers the reasons of a load (`NewerData`, `Corrupt`, `Erased`, `MigrationFailed`, `UnknownKeys`, `OtherMode`). | Retry later. |
 
 ### A teleport
 

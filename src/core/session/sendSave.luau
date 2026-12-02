@@ -16,6 +16,7 @@ local carryKeyInfo = require("../record/carryKeyInfo")
 local classifyError = require("./classifyError")
 local classifyThrottle = require("../budget/classifyThrottle")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local foldClock = require("../record/foldClock")
 local readFresh = require("./readFresh")
 local readKeyFacts = require("../record/readKeyFacts")
 local recordBytes = require("../record/recordBytes")
@@ -49,7 +50,7 @@ local function sendSave(
     context.budget.spend()
     local function call(): boolean
         local value, keyInfo = session.store:UpdateAsync(session.name.key, function(stored, info)
-            local record, seen = context.transforms.save(input, stored)
+            local record, seen = context.transforms.save(input, foldClock(stored, info))
             last.seen = seen
             if record == nil then
                 return nil, nil, nil

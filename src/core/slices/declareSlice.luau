@@ -47,6 +47,7 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         doubleRun = definition.doubleRun == true,
         replayCheck = definition.replayCheck == true,
         validateEveryWrite = definition.validateEveryWrite == true,
+        unknownFields = if definition.unknownFields == "refuse" then "refuse" else "keep",
         -- Weak keys: a table no value of the slice holds any more is forgotten (design 19.4).
         checked = {},
         heights = {},

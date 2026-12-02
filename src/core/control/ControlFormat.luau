@@ -81,6 +81,15 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
         default = "auto",
         development = "asSet",
     },
+    -- A load refuses a record that holds a slice its build does not declare (A21, design 29.6).
+    unknownSlices = { scopes = { "instance" }, kind = "unknownKeys", default = "keep", development = "asSet" },
+    -- A load refuses a record that holds a field its build does not declare in a slice (A21).
+    unknownFields = {
+        scopes = { "instance", "slice" },
+        kind = "unknownKeys",
+        default = "keep",
+        development = "asSet",
+    },
 }
 for _, option in OPTIONS do
     table.freeze(option.scopes)
@@ -197,6 +206,8 @@ local ROWS: { ControlTypes.Row } = {
         kind = "options",
         options = { "rollout" },
     },
+    { row = "Unknown slices at load, `unknownSlices` (A21)", kind = "options", options = { "unknownSlices" } },
+    { row = "Unknown fields at load, `unknownFields` (A21)", kind = "options", options = { "unknownFields" } },
 }
 table.freeze(ROWS)
 

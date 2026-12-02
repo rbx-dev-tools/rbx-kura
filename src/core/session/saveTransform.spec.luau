@@ -25,6 +25,7 @@ local function input(revision: number, release: boolean): SessionTypes.SaveInput
         releaseRevisions = if release then { [revision] = true } else {},
         savedRevision = 0,
         written = WRITTEN,
+        owner = true,
         mergeZones = function(zones: { [string]: unknown }): { [string]: unknown }
             return zones
         end,

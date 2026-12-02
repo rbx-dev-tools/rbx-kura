@@ -7,6 +7,7 @@ local budgetRefill = require("./measurements/budgetRefill")
 local callCosts = require("./measurements/callCosts")
 local closedThreadResumed = require("./measurements/closedThreadResumed")
 local filterAbsentAuthor = require("./measurements/filterAbsentAuthor")
+local keyInfoInTransform = require("./measurements/keyInfoInTransform")
 local keyThroughput = require("./measurements/keyThroughput")
 local rerunCost = require("./measurements/rerunCost")
 local savePathLargeRecord = require("./measurements/savePathLargeRecord")
@@ -30,7 +31,7 @@ local messagingAfterFreeze: RealTypes.Measurement = {
 }
 
 local measurementList: { beforeCases: { RealTypes.Measurement }, afterCases: { RealTypes.Measurement } } = {
-    beforeCases = { startupBudgets, updateReadsCache, staleCacheCommit, rerunCost },
+    beforeCases = { startupBudgets, updateReadsCache, staleCacheCommit, keyInfoInTransform, rerunCost },
     afterCases = {
         callCosts,
         versionPerWrite,

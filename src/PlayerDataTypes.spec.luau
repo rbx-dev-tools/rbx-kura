@@ -3,24 +3,12 @@
 -- a result shape of its own.
 local SpecTypes = require("../bench/spec/SpecTypes")
 local fs = require("@lune/fs")
-
-local function collect(directory: string, into: { string })
-    for _, entry in fs.readDir(directory) do
-        local path = `{directory}/{entry}`
-        if fs.isDir(path) then
-            collect(path, into)
-        elseif string.sub(entry, -5) == ".luau" and string.sub(entry, -10) ~= ".spec.luau" then
-            table.insert(into, path)
-        end
-    end
-end
+local listSources = require("../bench/libraries/listSources")
 
 return function(spec: SpecTypes.Spec)
     spec.test("Result and Reason are defined in ResultTypes only", function(expect)
-        local paths: { string } = {}
-        collect("src", paths)
         local found: { string } = {}
-        for _, path in paths do
+        for _, path in listSources("src") do
             local source = fs.readFile(path)
             if
                 string.find(source, "export type Result<R> = {", 1, true)

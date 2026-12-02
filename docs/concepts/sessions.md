@@ -81,6 +81,30 @@ When DataStore calls fail, sessions stay held: nobody is kicked and updates cont
 
 No record is ever treated as dead because nothing was written for a long time. After an outage of an hour, a taker still has to watch the holder stay still, so a release that was pending cannot be overtaken by a load starting from older data.
 
+## Time away and offline earnings
+
+A game that pays for the time a player was away (offline earnings), or that gives a reward once a day, needs a duration that two servers agree on. A server's `os.time` is not one: the clocks of two Roblox servers differ, by seconds and sometimes by much more, and a date one server wrote compared with another server's clock gives a gap that is wrong by their difference. So the library measures the time away with the clock of the **data store service**, which stamps every write of a key (`UpdatedTime`) and its creation (`CreatedTime`).
+
+`playerData.info(id)` gives, for the session this server holds:
+
+| Field | What it is |
+|---|---|
+| `created` | when the key was created, on the service's clock |
+| `loaded` | the service's stamp of the write that took the record for this session |
+| `lastOwnerWrite` | the service's stamp of the last save of the player's previous session |
+| `awaySeconds` | `loaded - lastOwnerWrite`, never below 0: two stamps of one key by one clock |
+| `sessions` | the player sessions the record had, this one included |
+
+How the last owner write is known: every save of a player's session marks itself as the owner's (`written.owner`), and **every write of the library, whoever makes it, starts by copying the stamp of the value it replaces into the record when that value was an owner's** (the fold, design 29.5). The stamp of a release therefore enters the record at the next write: a gift deposited in the inbox while the player is away, an order of support, or the next load. A deposit is not an owner write, so it never shortens the time away.
+
+**The bound.** The time away is never under the true time between the player's last save and the load, and over it by **one renewal period at most** (10 seconds): when a server crashes, the last renewal that landed is the last owner write, at most one period before the crash. The same holds after a session of a build older than this one, which does not mark its saves: its stamp is missing, and the time away of the next session is then absent rather than guessed. A save that keeps failing before a crash widens the gap by as long as it failed.
+
+**When there is no time away.** `awaySeconds` is `nil`, never a guess, on the first session of a record, after a session of an older build, for a tool's quiet load, in the `unlocked` mode (which takes no record), and in a view. The game's code for "no time away" is the code of a first visit: pay nothing. A tool's quiet session (support, a reset) never counts as a session and never shortens the time away of the next player load.
+
+**Paying once.** The time away belongs to the session: each session is told its own, measured from the end of the session before, so paying it at every load pays every second once. The recipe [Offline earnings](../guides/recipes.md#offline-earnings) does it in a few lines. A payment made at the load reaches the key with the first save, like any change: a crash before that save loses it, and the next load has no time away to pay (the crashed session never saved as owner), so the player is never paid twice.
+
+Never compute a duration from `os.time` and a date stored in the record, and never from `written.at`, which is a date for people.
+
 ## The read cache
 
 A Roblox server that read a key is served that value again for a few seconds, and the first run of an `UpdateAsync` transform can see it too. A commit is still safe, because the service runs the transform again on the current value. But a *cancel* is only an opinion about the cache, so the library confirms on a fresh read anything that would end something: a session lost, a load refused. Measured on the real service; see [Requirements, section 0](../requirements.md#0-platform-constraints).

@@ -16,6 +16,7 @@ local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
+local foldClock = require("../record/foldClock")
 local inFlight = require("./inFlight")
 local readRecord = require("../record/readRecord")
 local writeRecord = require("../record/writeRecord")
@@ -37,7 +38,7 @@ local function fenceRecord(context: SessionTypes.Context, name: NamingTypes.Name
                     seen.outcome = "Absent"
                     return nil, nil, nil
                 end
-                local record = readRecord(stored)
+                local record = readRecord(foldClock(stored, info))
                 if record == nil or record.meta.erased ~= nil then
                     -- Fenced already, or not a record of this library, which nobody can hold: it
                     -- is removed as it is.
@@ -52,6 +53,13 @@ local function fenceRecord(context: SessionTypes.Context, name: NamingTypes.Name
                 end
                 seen.outcome = "Fenced"
                 record.meta.erased = now
+                -- Not an owner write (A20): a stamp copied from the stored value is not this write's.
+                local written = record.meta.written
+                if written ~= nil then
+                    local stamp = table.clone(written)
+                    stamp.owner = false
+                    record.meta.written = stamp
+                end
                 local userIds, metadata = carryKeyInfo(info, userId)
                 return writeRecord(record), userIds, metadata
             end)

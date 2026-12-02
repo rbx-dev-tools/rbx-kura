@@ -90,6 +90,15 @@ export type RecordInfo = {
     -- When the key was created, and its last write this server saw. Nil when no key info came.
     created: number?,
     updated: number?,
+    -- The time away (A20, design 29.5): `loaded` is the service's stamp of the write that took the
+    -- record for this session, `lastOwnerWrite` the stamp of the last write of the session before
+    -- it, and `awaySeconds` the difference, never below 0. Over the true time away by one renewal
+    -- period at most (a crash, a session of an older build), never under. Nil when the record
+    -- cannot say, never guessed: a first session, a last session by a build older than A20, a
+    -- tool's quiet load, the `unlocked` mode, and in a view.
+    loaded: number?,
+    lastOwnerWrite: number?,
+    awaySeconds: number?,
     -- The record format, and the migration version and the codec version of each slice this build
     -- declares (S2, S4): in a session, the numbers its data is at and every save writes.
     format: number,

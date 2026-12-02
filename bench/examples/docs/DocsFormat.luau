@@ -4,6 +4,8 @@
 -- block that nothing analyses.
 local PAGES: { string } = {
     "docs/index.md",
+    "docs/getting-started.md",
+    "docs/guides/example-game.md",
     "docs/reference/options.md",
     "docs/reference/reasons.md",
     "docs/modules/receipts.md",
@@ -28,6 +30,10 @@ return table.freeze({
     -- everything after the first.
     OPEN = "--- page",
     CLOSE = "--- end",
+    -- Inside the shown part, a piece a page can show alone: `--- piece <name>` to `--- end piece`.
+    -- A page names it as "<group>/<name>.<piece>".
+    PIECE = "--- piece ",
+    PIECE_END = "--- end piece",
     -- A line of a fixture that ends with this and a text is shown as that text: the path a game
     -- requires the library by, which differs from the path in this repository.
     SHOWN_AS = "-- shown: ",

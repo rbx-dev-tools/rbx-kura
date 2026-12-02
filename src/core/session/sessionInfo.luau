@@ -9,11 +9,16 @@ local deepFreeze = require("../../libraries/deepFreeze")
 
 local function sessionInfo(session: SessionTypes.Session): PlayerDataTypes.RecordInfo
     local facts = session.keyFacts
+    -- The time away (A20): two stamps of the service's clock on one key, never a server's clock.
+    local loaded, ownerWrite = session.loaded, session.ownerWrite
     local info: PlayerDataTypes.RecordInfo = {
         isNew = session.isNew,
         sessions = session.sessions,
         created = if facts ~= nil then facts.created else nil,
         updated = if facts ~= nil then facts.updated else nil,
+        loaded = session.loaded,
+        lastOwnerWrite = if loaded ~= nil then ownerWrite else nil,
+        awaySeconds = if loaded ~= nil and ownerWrite ~= nil then math.max(0, loaded - ownerWrite) else nil,
         format = RecordFormat.FORMAT,
         versions = table.clone(session.versions),
         codecs = table.clone(session.codecs),

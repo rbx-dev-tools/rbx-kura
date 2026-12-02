@@ -75,27 +75,22 @@ The function it returns refuses a second claim on the same day with `Refused`. T
 ```luau
 local PER_SECOND, MAX_AWAY_SECONDS = 1, 8 * 3600
 
--- Call it before any player is loaded. In a game, `now` is `os.time`.
-return function(playerData: PlayerData.PlayerData, earn: PlayerData.Operation<number, number>, now: () -> number)
-    local away = playerData.slice({ key = "away", default = { seenAt = 0 } })
-    -- Every save stamps the time, so the stamp and the coins leave in the same write.
-    away.beforeSave(function(_userId, _data)
-        return { seenAt = now() }
-    end)
-    -- At each load, the time since the last saved stamp is paid.
+-- Call it before any player is loaded.
+return function(playerData: PlayerData.PlayerData, earn: PlayerData.Operation<number, number>)
+    -- At each load, the time away the data store service measured is paid, once per session.
     return playerData.observe(function(userId)
-        local held = playerData.read(userId, away)
-        if held ~= nil and held.seenAt > 0 then
-            -- Two servers' clocks differ a little: never trust a negative gap.
-            local seconds = math.clamp(now() - held.seenAt, 0, MAX_AWAY_SECONDS)
-            playerData.apply(userId, earn, seconds * PER_SECOND)
+        local info = playerData.info(userId)
+        local away = if info ~= nil then info.awaySeconds else nil
+        -- Nil on a first visit, or when the record cannot say: nothing is guessed.
+        if away ~= nil then
+            playerData.apply(userId, earn, math.floor(math.min(away, MAX_AWAY_SECONDS) * PER_SECOND))
         end
         return nil
     end)
 end
 ```
 
-`beforeSave` runs when a save takes its snapshot, so the new stamp and the coins paid at the load are in the same write: a crash before it loses both, and the next load pays again, once.
+`awaySeconds` comes from two stamps of the data store service, the write that took the record for this session and the last save of the session before, so two servers whose clocks differ by an hour pay the same. It is over the true time away by one renewal period at most (a crash), never under, and `nil` on a first visit or when the record cannot say. Each session is told its own time away, so every second is paid once; a crash before the first save loses the payment with the session, and the next load does not pay it again. See [Time away and offline earnings](../concepts/sessions.md#time-away-and-offline-earnings).
 
 ## A first visit
 
@@ -351,7 +346,7 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ bal
 end
 ```
 
-The call takes no session and no lock: one conditional write adds the order to the player's record, wherever the player is, and whoever holds the record applies it once, by the operation it names, in the same write that removes it. A player who never played gets a record that waits for them. A hold, a lift and refunds go through the same call: see [Orders](../modules/orders.md).
+The call takes no session and no lock: one conditional write adds the order to the player's record, wherever the player is, and whoever holds the record applies it once, by the operation it names, in the same write that removes it. A player who never played gets a record that waits for them. A hold, a lift and refunds go through the same call: see [Orders](../modules/orders.md). A support bot or a web service with no Roblox server places the same order with `lune run order` over Open Cloud: see [Placing an order from outside the game](../modules/orders.md#placing-an-order-from-outside-the-game).
 
 ## A leaderboard
 
@@ -610,3 +605,24 @@ print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))
 ```
 
 It reads the record of the `studio` stores, in the stored form: what each codec encodes. A read may be served from the cache for a few seconds.
+
+## Teleport a player
+
+Teleport through the library, so a player is never sent while their data is unsaved, and the destination finds the record free:
+
+<!-- example: recipes/teleport -->
+```luau
+local result = playerData.teleportAsync(player.UserId, function()
+    TeleportService:TeleportAsync(placeId, { player })
+end, function()
+    return player.Parent == nil -- the player left meanwhile
+end)
+if not result.ok then
+    -- "SaveFailed", "SaveUnknown", "SendFailed"...: the player stays, with a session here
+    print("teleport refused:", result.reason)
+end
+```
+
+The record is saved and released in one write, and your function runs only once that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`bindPlayers` follows it, and loads the record again on `TeleportService.TeleportInitFailed`). `Busy` means a transaction of the player (a trade) was still undecided after a few seconds: nothing was written, try again. Nothing of value goes in `TeleportData`.
+
+**A restart announced ahead of time** needs no code. When `game.ServerRestartScheduled` fires, the library saves every record at once, and again shortly before the announced time. Sessions stay open, since a restart may come late: the real shutdown is handled as any other (`BindToClose`). Move your players when the event fires if you want them elsewhere before it.

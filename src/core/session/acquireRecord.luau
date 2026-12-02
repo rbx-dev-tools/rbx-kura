@@ -21,6 +21,7 @@ local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
+local foldClock = require("../record/foldClock")
 local kindOf = require("../naming/kindOf")
 local logStep = require("../report/logStep")
 local nextBackoff = require("../../libraries/nextBackoff")
@@ -89,7 +90,7 @@ local function acquireRecord(
             -- The shutdown began while the read was away: nothing more is sent.
             return "Closing"
         end
-        local record, seen = context.transforms.acquire(input, fresh.value)
+        local record, seen = context.transforms.acquire(input, foldClock(fresh.value, fresh.info))
         local keyInfo: ServiceTypes.KeyInfo? = nil
         local committed = false
         local sentAt = readStamp(clocks)
@@ -98,7 +99,7 @@ local function acquireRecord(
             context.budget.spend()
             local function call(): boolean
                 local value, written = session.store:UpdateAsync(session.name.key, function(stored, info)
-                    local new, saw = context.transforms.acquire(input, stored)
+                    local new, saw = context.transforms.acquire(input, foldClock(stored, info))
                     last.seen = saw
                     if new == nil then
                         return nil, nil, nil
@@ -149,6 +150,13 @@ local function acquireRecord(
             session.isNew = seen.isNew == true
             -- The key info of write 1, or of the read the record was taken on with no write.
             session.keyFacts = readKeyFacts(keyInfo or fresh.info)
+            -- A20 (design 29.5): the stamp of the write that took the record, or of the read an
+            -- adopted record was found on, and the last owner write the fold found before it.
+            -- The unlocked mode makes no acquiring write and no owner write: it tells none.
+            local facts = session.keyFacts
+            session.ownerWrites = mode ~= "quiet" and context.mode == "session"
+            session.loaded = if session.ownerWrites and facts ~= nil then facts.updated else nil
+            session.ownerWrite = if session.ownerWrites then seen.ownerWrite else nil
             session.data = prepared.data
             session.versions = prepared.versions
             session.codecs = prepared.codecs

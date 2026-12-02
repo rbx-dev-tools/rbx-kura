@@ -201,6 +201,15 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `userIds` and `metadata` of the key info, read only.
   A view carries the same `info`; for a record another server holds, `info.holder` names that
   server's job id, its place and since when, read only. Type `RecordHolder`.
+- **The time away** (A20): `info(id)` gives `awaySeconds`, the time since the player's previous
+  session last saved, measured with the stamps of the data store service and never a server's
+  clock, so servers whose clocks differ agree; with `loaded` and `lastOwnerWrite`, the two stamps
+  it comes from. Over the true time away by one renewal period at most, never under; `nil` on a
+  first session, after a session of an older build, for a quiet load and in the `unlocked` mode.
+  Every write of the library carries the stamp of the last owner save into the zone `meta.clock`,
+  and a save of a player's session is marked `written.owner`. The recipe "Offline earnings" now
+  pays `awaySeconds` instead of comparing `os.time` with a stored date. The order tool over Open
+  Cloud folds too, from the `revisionCreateTime` of the entry it read.
 - **Health of the data stores** (A32): `playerData.health()` answers `"Healthy"`, `"Degraded"` or
   `"Outage"` from the data store calls of the core and the request budget, and
   `signals.healthChanged` tells each change. Type `Health`.
@@ -226,7 +235,27 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   per purchase, refused with the new reason `NotGranted` when the record never granted that
   purchase. `orders.list(id)` reads the orders pending, those the owner refused with their
   reason, and the hold. The recipe "An admin gives coins" now places an order.
+- **Getting started** is a tutorial in seven runnable steps; the whole example game has its own page
+  ([The example game](docs/guides/example-game.md)), and teleports are a recipe.
+- **Orders from outside the game** (design 33.1): `lune run order -- <universeId> <store>
+  <userId> <operation> <argsJson> <orderId>` places the same order through the data store API of
+  Open Cloud, for a support bot, a web service or the refund webhook's endpoint, with the same
+  transform and the same answers; `placeCloudOrder` and `refundCloudOrder` (`tools/orders`) are
+  the functions behind it for a game's own Lune tool. The write is conditioned on the etag it
+  read, never a blind set, and keeps the key's user ids and attributes. The API key comes from
+  `ROBLOX_API_KEY` or `--api-key` and is never printed.
 - **`applied` says where a change came from**: the event carries `origin`.
+
+### Refusing unknown slices and fields (A21)
+
+- Two opt-in options, `unknownSlices` on the instance and `unknownFields` on the instance or a
+  slice, each `"keep"` (default, unchanged) or `"refuse"`. A load of a record that holds a slice
+  or a field the build does not declare then answers the new reason `UnknownKeys`, with the slice
+  and the path, before the lock; nothing is written. Maps, lists and slices with their own
+  `validate` are not searched. A `match` over `Reason` ended by `exhaustiveMatch` needs the new
+  branch.
+- `Testing.checkMigrations` takes the same two options: an old sample that holds a field the
+  build dropped without a migration fails there, with the slice and the path.
 
 ### Fixed
 

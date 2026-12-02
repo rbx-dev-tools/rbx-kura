@@ -240,7 +240,8 @@ bench/adapters/createPlayerDataAdapter.luau     the third adapter (section 12), 
                                                 and readCoreWorld
 bench/completion/                                 completion and type errors under both solvers (9.4)
 tools/                              Lune tools over Open Cloud: read, decode, hold, order,
-                                    restore, erase, sweep (X2, X4, X5)
+                                    restore, erase, sweep (X2, X4, X5); built: orders/
+                                    (placeCloudOrder, refundCloudOrder: 33.1)
 ```
 
 Every file above has its spec next to it. A spec of `core` runs on `testing/createMemoryServices`;
@@ -539,6 +540,10 @@ is evaluated again at every run.
 A transform is wrapped so that an error inside it becomes a cancel with a reason, because a
 transform that throws cancels silently and is not run again (a fact measured by XopoIII for
 KeepBlox).
+
+Every transform of the library on a record, these three and the tools', starts with the fold of
+the time away (`foldClock`, [29.5](#295-times-on-the-services-clock-a20), [33.3](#333-times-on-the-services-clock-what-is-built-and-the-choices-it-made)):
+the stamp of the last owner write enters `meta.clock` at the next write, whoever makes it.
 
 ### 6.1 Write 1, `acquireTransform`: take, ask, or take over
 
@@ -3157,15 +3162,15 @@ follows what depends on what (36 and 37 need 35, 38 needs 37). Built: item 28 (t
 item 30 (update steps in `applyAll`), and items 34 to 37, as
 [29.3.1](#2931-as-built-and-the-members-of-a-world) says, with the members of a world beside them.
 Of item 33 the case `storePerPlayer` is written and not yet run on the real service, and
-`erasureTemplates` is not written; items 31, 32 and 38 are not built.
+`erasureTemplates` is not written; item 31 is built as [33.3](#333-times-on-the-services-clock-what-is-built-and-the-choices-it-made) says; item 38 is not built.
 
 | # | Work | Requirement | Design | Proved by |
 |---|---|---|---|---|
 | 28 | `viewAsync`: `viewRecord` (one read, decode on a copy, freeze), the view cache and its gate per record, the per-server share of the read budget | A17 | 29.1 | specs: held record marked held, no `UpdateAsync`, one request for two calls in flight, none within the cache time, memory when held here, the four refusals; scenario `viewWhileHeld` with its three invariants, 40 seeds; a role of the core suite on real servers |
 | 29 | `createMemoryStores` in `core/services`, `chooseStorage` with its probe, the option `storage`, `storage()`, the warning and the log event | A18 | 29.2 | specs on the fake engine: the five cases of A18; `entryGraph.spec` still finds no file of `testing/` behind the main entry; layer 3 on an experience with API access off; case `studioWithoutAccess` |
 | 30 | Update steps: `edit`, the tagged `Step` union, `applySteps` running both kinds on one trial state | A19, A1 | 29.4 | specs of A19; analysis under both solvers of a match on `step.kind` ended by `exhaustiveMatch`; the sweep with mixed steps. **Built**: `applySteps.spec`, `planStep`, the `playerdata` adapter (29.4) |
-| 31 | `meta.clock`, the flag `written.owner`, the fold in the three transforms, `timesOf`, the bench invariant on the time away | A20 | 29.5 | specs of A20; scenario `awayTimeSkewedClocks`, 40 seeds; case `keyInfoInTransform` on the real service before a game relies on it; mutation: a fold that copies the stamp of a third-party write is caught |
-| 32 | `unknownSlices`, `unknownFields`, `findUnknownKeys`, the reason `UnknownKeys`, the refusal before the lock | A21 | 29.6 | specs of A21; a fixture game matching every reason still passes analysis under both solvers |
+| 31 | `meta.clock`, the flag `written.owner`, the fold in every transform, the time away in `info`, the bench invariant on the time away | A20 | 29.5, 33.3 | specs of A20; scenario `awayTimeSkewedClocks`, 40 seeds; case `keyInfoInTransform` on the real service before a game relies on it; mutation: a fold that copies the stamp of a third-party write is caught. **Built** (33.3): the specs, 10 seeds, the mutation caught; 40 seeds and the real service to come |
+| 32 | `unknownSlices`, `unknownFields`, `findUnknownKeys`, the reason `UnknownKeys`, the refusal before the lock | A21 | 29.6 | specs of A21; a fixture game matching every reason still passes analysis under both solvers. **Built** (`findUnknownKeys.spec`, `matchEveryReason`) |
 | 33 | Conformance cases `storePerPlayer` (stores by the hundred, `ListKeysAsync` cost and delay) and `erasureTemplates` (dummy account on the test experience); their answers go to section 0 of the requirements | N6, N7 | 29.3 | the run ids in section 0; a refusal there selects the fallback naming of 29.3 before item 35 is built |
 | 34 | `generateErasureTemplates`: key template of the profile, data store template of the player's store, per environment and data version of the manifest, counted against 100; the check of a game's declaration | N6 | 29.3 | generation spec: every key the bench writes for a player matches a template; over 100 refused; a key with a random part refused |
 | 35 | The kinds `slot` and `member`: `Subject`, `buildName`, `parseName`, `nameRecord`, `recordName`, `locateRecord`, `idOf`, `subjectOf`, the declaration of kinds in the configuration, a period per kind | N7 | 29.3 | round trip of every subject; specs of N7; the scenarios of the core on a slot and on a member record; `fullServerRenewals` with two records per player |
@@ -3287,8 +3292,7 @@ here. Where it differs from the text above, and why:
   `BUDGET_FLOOR` requests stay after it.
 - **A record held here** is answered from memory; a slice whose freeze a live game turned off is
   copied and frozen first, so the view never shares a value the session may change in place.
-- **Not built.** `times` (29.5): the owner made the times of A20 a module for later. The options
-  of 29.6, which do not exist yet.
+- **Not built.** `times` (29.5): the owner made the times of A20 a module for later.
 - **The third invariant of the bench** is not a second run of the seed without views: views draw
   on the random sources of the fake (the latency of each call), so the two runs would not be the
   same run. It is what makes a load late instead: on a server whose library views, no `GetAsync`
@@ -3585,6 +3589,9 @@ changes as mixed steps.
 
 ### 29.5 Times on the service's clock (A20)
 
+Built on 2026-12-02; [33.3](#333-times-on-the-services-clock-what-is-built-and-the-choices-it-made)
+says what the build changed: no `timesOf`, the times in `info`, and the quiet load.
+
 ```luau
 -- RecordTypes
 export type Clock = {
@@ -3661,6 +3668,25 @@ unknown migration refuses (10): the new refusal sits beside it, with the reason 
 and `detail = { slice, path }`. Nothing is written, not even a release request. `bindPlayers`
 sends the player away with its message for a failed load; the breaker of I4 counts it. A view
 (29.1) runs the same check.
+
+**Built** (2026-12-02, item 32). The choices made:
+
+- The two options are `unknownSlices` (instance) and `unknownFields` (instance or slice), each
+  `"keep" | "refuse"` (`ControlTypes.UnknownKeys`). `resolveOptions` resolves the slice's over the
+  instance's, so the registry carries `unknownSlices` and each entry its own `unknownFields`.
+- `findUnknownKeys(record, registry, { kind, values })` takes the values of the live slices once
+  the steps ran (the decoded, migrated and filled copy), so a field a migration dropped is gone and
+  a field the fill added is in the default. It looks at fields only where the default has named
+  fields, and at any depth of such records; a map, an array, and a slice whose `validate` the game
+  wrote (the shape is the game's) are skipped. A slice not held by the kind of the record counts as
+  unknown for that record. It answers the first in the order of the sorted names.
+- `detail` of the refusal is a message naming the slice and the path, like every other reason; the
+  pair `{ slice, path }` is what `findUnknownKeys` returns.
+- The reason `UnknownKeys` is in `ResultTypes.Reason`, and the reasons page and the example
+  `adviceFor` class it as `operator`. A view answers it too: `decodeView` runs `prepareLoad`.
+- `Testing.checkMigrations` takes `unknownSlices` and `unknownFields` (the instance's, which a
+  slice's own wins over): an old sample with a field the build dropped fails as a refused load
+  `(UnknownKeys)`, naming the file, the sample, the slice and the path.
 
 **Existing records**: untouched; `keep` is today's behaviour. A game that turns `refuse` on while
 its records hold fields from an old build must first drop them by a migration, and the page of
@@ -5466,10 +5492,54 @@ on every server that may hold a record, since the owner is who applies.
 **Decided: refused orders are kept, the last 50.** A tool lists them with their reason; past the
 bound the oldest go, while their ids stay done for as long as the 500 most recent.
 
-**Left.** An Open Cloud tool that places an order from outside the game (the refund webhook's
-endpoint) uses `orderTransform` with its own data store port; it is not written yet. Orders are
-not applied by a sweeping tool: a record nobody loads keeps its orders until a load, a quiet load
-of a tool included (T4).
+**Built: placing an order from outside the game** (`tools/orders`, `lune run order`). A support
+bot, a web service or the refund webhook's endpoint places the same order with no Roblox server,
+through the data store entries of Open Cloud (v2, `universes/<u>/data-stores/<store>/entries`),
+with the transform a server runs. The choices:
+
+- **Where it lives.** In `tools/` at the root, the place section 2 gives the Lune tools over Open
+  Cloud (read, hold, order, restore, erase, sweep), the first of them built: it runs in Lune, never
+  in a place, so not under `src`, and neither entry loads it. What it shares with a server stays
+  in `src/modules/orders`: `checkOrder`, `buildOrder`, `orderTransform`, and `answerPlacement`,
+  the table of answers `placeOrder` now uses too. The transport, `send`, `redact` and
+  `decodeJson` are those of the Open Cloud runner (`bench/cloud`). `tools` is a root of the
+  specs, of the analysis under both solvers and of the lints.
+- **The port is not `DataStore`.** Open Cloud has no `UpdateAsync`, so the tool runs the
+  transform itself (`sendCloudOrder`): a read of the entry with its etag, its user ids
+  (`users/<id>`) and its attributes; the pure transform on that value; a write conditioned on the
+  etag read (an update with the etag, or for an absent key a creation, which the service refuses
+  when the key exists). Never a blind set. The user ids and the attributes are sent back with the
+  value, since an update clears those it does not carry (the reference, read 2026-12-02).
+- **Conflicts.** A write refused (400, 404, 409 or 412) sends the tool back to a fresh read, at
+  most 5 writes (`CloudOrderFormat.WRITE_TRIES`). A refusal counts as a conflict only when that
+  read finds the entry changed: refused against the same etag twice, the call answers
+  `SaveFailed` at once, so a request the service turns down for good never loops. Every read is
+  fresh, so a refusal of the transform (`Duplicate`, `TooMany`, `Erased`, `Corrupt`, `NewerData`)
+  is final: no confirmation read as in a server (6.5). A 429 or 5xx on a read is asked again
+  (`send`); on a write a 5xx answers `SaveFailed`, since the write may have landed: the retry
+  with the same id answers `Duplicate`, as in a server.
+- **The same answers.** The checks before any request, the quotas and the size bound are the
+  server's (`limits`, defaults of `OrdersFormat`); a store, a key or a universe id that is not a
+  plain name is `Invalid`. A record placed from outside is the one a server writes, but for
+  `meta.written`: `{ build = "order-tool", server = "open-cloud", place = 0, at }`. A new record
+  carries no user id, as a server's placement.
+- **The key.** From `--api-key` or `ROBLOX_API_KEY`, sent in the `x-api-key` header and nowhere
+  else; every detail quoted from an answer goes through `redact`. It needs read, create and update
+  on the universe's data stores.
+- **Not verified on the real service yet**: that an update whose etag is stale is refused (the
+  reference says the etag "may be sent on update ... to ensure the client has an up-to-date
+  value" and gives no status), with which status, and that `value` comes back as the JSON value a
+  server stored. A record whose value came back as text reads as `Corrupt` and is not written.
+
+Specs: `sendCloudOrder.spec` against a fake of the entries API (`createFakeCloud`): the order
+lands as `placeOrder` writes it on the same record of a memory world, an absent record created
+as a server creates it, a lost race retried, a bound on conflicts, duplicates pending and done,
+a refund, the quotas and checks, `Corrupt`, `NewerData` and `Erased` never written over, a
+refusal against an unchanged entry, the key in no answer; `parseOrderArgs.spec`.
+
+**Left.** Orders are not applied by a sweeping tool: a record nobody loads keeps its orders until
+a load, a quiet load of a tool included (T4). The order tool lists nothing: reading a record's
+orders from outside (`list`) is still a server's call.
 
 Specs: `createOrders.spec` (away, held elsewhere, crash between apply and save), `placeOrder.spec`
 (duplicate pending and done, quotas, refusals before any request), `applyOrder.spec` (hold then
@@ -5537,3 +5607,93 @@ Points section 30 left open, each settled by the smallest choice consistent with
   (1, 1). The other scenarios keep `rollout = "atOnce"`:
   `sliceRenamedDuringRollout`, `rollbackAfterPartialMigration` and `placesPublishedApart` keep
   what they measured.
+
+### 33.3 Times on the service's clock: what is built, and the choices it made
+
+Built on 2026-12-02 (branch `feat/times`): item 31 of [27.1](#271-work-for-version-8), the time
+away of A20 as 29.5 wrote it, on top of the zone `meta.clock` that A31 built (32.2). Nothing is
+stored twice: the zone keeps the count of sessions of A31, and gains `ownerWrite` and `epoch`.
+
+```luau
+-- RecordTypes
+export type Written = { build: string, server: string, place: number, at: number, owner: boolean? }
+export type Clock = { sessions: number, holder: ClockHolder?, ownerWrite: number?, epoch: number? }
+
+-- RecordInfo (A31) gains
+loaded: number?, -- the service's stamp of this session's acquiring write, in seconds
+lastOwnerWrite: number?, -- the stamp of the last owner write before it
+awaySeconds: number?, -- loaded - lastOwnerWrite, floored at 0
+```
+
+- **The fold is a step on the stored value** (`foldClock`, pure). It reads the value the service
+  gives a transform and its key info, and returns a copy whose `meta.clock` holds the stamp and
+  the epoch when `meta.written.owner` is true; anything else comes back as it is. Each call of
+  `UpdateAsync` on a record runs it first and hands the folded value to the transform: write 1
+  (`acquireRecord`), write 2 (`sendSave`), the deposit and the order (`depositTransform`,
+  `orderTransform`), the fence of a deletion (`fenceRecord`) and the repair (`repairCorruptRecord`).
+  The tools' reset, erase and restore go through a quiet load and write 2, so they fold there.
+  The order tool over Open Cloud (`tools/orders`) runs `orderTransform` on the entry it read, so
+  it folds too: `readEntry` gives its key info the `revisionCreateTime` of the entry
+  (`readCloudTime`), and its stamp says `owner = false`. A stamp of 0, a key info with no time,
+  folds nothing: a tool that cannot read the time leaves the clock as it was, within the bound of
+  a third party's write (one renewal period). `foldClock.spec` scans `tools` as well as `src`.
+  Folding the stored value, not inside each pure transform, kept their signatures and their specs:
+  the transforms carry the zone as they carry any zone. `foldClock.spec` lists every call of
+  `UpdateAsync` under `src` with the file whose transform folds, or why its key is not a record,
+  and fails on a call it does not list: a new transform cannot forget the fold.
+- **Only write 2 of a player's session is an owner write.** `stampWritten` stamps `owner = false`;
+  `saveTransform` stamps `input.owner`, which is true for a player's load and false for a quiet
+  one. The fence and the repair, which copy a stamp of the stored value, set it to false.
+- **A quiet load moves the epoch of the fold on.** 29.5 checks `clock.epoch` against the epoch the
+  record had before the acquisition, to tell a session of a build that does not fold. A tool's
+  quiet session (a reset, a restore, an erasure) also takes an epoch, and its saves are not the
+  player's: with the rule as written, the next player load would find the epochs apart and say
+  nothing. So write 1 of a quiet load sets `clock.epoch` to its own epoch when the fold was up to
+  date (`countSession`): the last owner write stays the player's, and the next player load tells
+  the time away from it. A build that does not fold never does this, and its session still
+  breaks the chain, as 29.5 wants.
+- **No `timesOf`, no module.** 29.5 proposed `timesOf(id) -> Times?`, and the owner had set the
+  times aside as "a module for later". A module would cost something here: the fold must run in
+  every transform of the core, and the stamp of the acquiring write and the folded clock exist only
+  inside write 1, so a module would need a new hook of the core to read them. And `Times` would
+  repeat `created` and `sessions`, which `info(id)` (A31) already gives. So the three new facts are
+  fields of `RecordInfo`, read with no yield from the session, and a game that does not use them
+  pays one table field per session.
+- **When it is nil.** A first session (no owner write folded), a last session of a build older
+  than this one (epochs apart), a quiet load, the `unlocked` mode (it makes no acquiring write
+  and no owner write; its saves stamp `owner = false`), and a view: a view acquires nothing, and
+  the time away is a session's.
+- **An adopted acquisition** (write 1 landed and raised, E2) is found on the next fresh read: its
+  `ownerWrite` is the one its own write 1 folded, checked against the epoch before it, and
+  `loaded` is the `UpdatedTime` of that read, which is the stamp of write 1 unless a deposit
+  landed since; it is then later, so the time away can only grow, by the time of the retry.
+- **The bound.** Over the true time away by one renewal period at most after a crash, never under.
+  It is longer while the saves before a crash failed: the last owner write that landed is older.
+  The game is told so on the page "Sessions and the lease".
+- **The repair keeps the clock of the key** when the key still reads as a record: the count and
+  the fold there are newer than those of the copy that was fixed.
+- **`RecordFormat.FORMAT` stays 2**: the zone and the flag are new fields that an older build
+  carries or ignores.
+
+**Proofs.** `timeAway.spec`: a release and a load on servers an hour ahead and an hour behind tell
+the service's gap; a deposit while away does not shorten it; a crash leaves it over by at most one
+renewal period, never under; a record of an older build and a record an older build took last
+answer none; a tool's quiet session neither counts nor shortens it; an acquisition that landed and
+raised counts once and tells its time away. `foldClock.spec`: the fold, the carry, the deposit and
+the order fold and are no owner writes, and the list of every `UpdateAsync`. A fold that copies the
+stamp of a third-party write fails four of the six specs of `timeAway.spec` and the scenario. The
+completion case `info.away` under both solvers. **Bench**: the capability `awayTime` of the core
+adapter; the test game puts what `info` says on its `loaded` event; `checkAwayTimes` judges each
+load against the commits (the last commit that changed `lastSession` before the acquiring write),
+on the scenarios that record `awayWatch`; scenario `awayTimeSkewedClocks` (servers an hour apart,
+gifts to players who are away, a crash), 10 seeds clean, 401 loads. **Real service**: the
+measurement `keyInfoInTransform`, three rounds after `staleCacheCommit` on the key the runner
+writes (its rounds went from 120 to 150): the key info of the cached read, of every run of the
+transform and of a fresh read must agree with the counts (one `Version`, one count; a later count,
+a later `UpdatedTime`), and `CreatedTime` must survive a write that returns no key info. It runs
+with the suite on the next push to main; a run where the key info belongs to another value closes
+the feature until 6.5 has an answer.
+
+**Left.** 40 seeds of the scenario; the measurement on the real service (`keyInfoInTransform`).
+The field `revisionCreateTime` of an Open Cloud entry was measured on 2026-12-02 (section 0 of
+the requirements).

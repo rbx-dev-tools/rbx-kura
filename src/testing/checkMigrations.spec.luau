@@ -284,4 +284,68 @@ return function(spec: SpecTypes.Spec)
             message
         )
     end)
+
+    spec.test("with the A21 options on, an old field the build dropped without a migration fails", function(expect)
+        local memory = createMemoryFiles()
+        both(memory, function(playerData)
+            playerData.slice({ key = "settings", default = { volume = 1, mute = false } })
+        end, { settings = { { volume = 1, mute = false } } })
+        -- Build 2 drops `mute` from the default, with a step that forgets to drop it from the data.
+        local function second(refuse: boolean?): Declare
+            return function(playerData)
+                playerData.slice({
+                    key = "settings",
+                    default = { volume = 1 },
+                    migrations = {
+                        {
+                            up = function(old: unknown): unknown
+                                return old
+                            end,
+                        },
+                    },
+                    unknownFields = if refuse then "refuse" else nil,
+                })
+            end
+        end
+        snapshot({
+            declare = second(),
+            folder = "snapshots",
+            files = memory.files,
+            json = json,
+            samples = { settings = { { volume = 1 } } },
+            writeMissing = true,
+        })
+        local function check(fields: "keep" | "refuse"?)
+            checkMigrations({
+                declare = second(),
+                folder = "snapshots",
+                files = memory.files,
+                json = json,
+                unknownFields = fields,
+            })
+        end
+        check()
+        check("keep")
+        local message = expect.fails(function()
+            check("refuse")
+        end)
+        expect.truthy(
+            string.find(
+                message,
+                'snapshots/settings/v0.json, sample 1: the load is refused (UnknownKeys): slice "settings" holds the field "mute"',
+                1,
+                true
+            ),
+            message
+        )
+        local own = expect.fails(function()
+            checkMigrations({
+                declare = second(true),
+                folder = "snapshots",
+                files = memory.files,
+                json = json,
+            })
+        end)
+        expect.truthy(string.find(own, 'holds the field "mute"', 1, true), "the slice's own option works too")
+    end)
 end

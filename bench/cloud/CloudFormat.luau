@@ -32,9 +32,10 @@ return table.freeze({
     RETRY_SECONDS = 3,
 
     -- The outside writer: one write to each measurement key per round, then half a second, for
-    -- about a minute and a half at most once the task is seen running. At most 240 Open Cloud
+    -- about two minutes at most once the task is seen running (the rounds of `keyInfoInTransform`
+    -- came after `staleCacheCommit`, half a minute more). At most 300 Open Cloud
     -- writes a run.
-    OUTSIDE_ROUNDS = 120,
+    OUTSIDE_ROUNDS = 150,
     OUTSIDE_ROUND_SECONDS = 0.5,
 
     -- The version measurement waits for the next UTC hour when it is at most this far.
