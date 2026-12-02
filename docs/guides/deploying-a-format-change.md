@@ -50,6 +50,9 @@ local store = Kura.createStore({
 -- Before any player is loaded: the switches say which pair of versions each slice is saved in.
 Switches.create(store)
 
+-- The format of version 0, as the build before this one saved it.
+type InventoryV0 = { gold: number? }
+
 type Inventory = { coins: number }
 local inventory = store.slice<<Inventory>>({
     key = "inventory",
@@ -58,13 +61,11 @@ local inventory = store.slice<<Inventory>>({
         -- 1: `gold` is called `coins`. `down` is the way back to version 0, the shape the
         -- build before this one reads: pure, given a copy, never yields.
         {
-            up = function(old: unknown): unknown
-                local fields = asTable(old)
-                return { coins = if fields then fields.gold else 0 }
+            up = function(old: InventoryV0)
+                return { coins = old.gold or 0 }
             end,
-            down = function(new: unknown): unknown
-                local fields = asTable(new)
-                return { gold = if fields then fields.coins else 0 }
+            down = function(new: Inventory)
+                return { gold = new.coins }
             end,
         },
     },

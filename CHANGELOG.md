@@ -11,6 +11,16 @@ What changes for a game that uses the library. The requirements have their own c
   `"operator"`): what a game does about a refusal, so a game no longer copies the function of
   [Reasons](docs/reference/reasons.md).
 
+### Changed
+
+- **Migration steps typed by the game.** What a step reads (`old` of `up` and `move`, `sources`,
+  the value `down` gets, the slices `totals` count) is typed `any` instead of `unknown`: annotate
+  it with your own type of the old format, `up = function(old: InventoryV1)`, and its fields are
+  typed, with completion and an error on a misspelt field. A step returns `unknown` as before, and
+  an unannotated step still works. Under the old type solver, declare a list whose steps take
+  different types as `local steps: { Kura.Migration } = { ... }`. The `fieldsOf` helper of the
+  migrations guide is gone, and the guide is rewritten.
+
 ## 0.1.0 (2026-12-02)
 
 The first API a game writes against. Nothing is published to a registry, and nothing will be: the

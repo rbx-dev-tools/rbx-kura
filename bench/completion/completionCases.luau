@@ -202,6 +202,16 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = COINS, exact = true, hover = COINS_TYPE },
             },
             {
+                marker = "migration.old",
+                what = "`old.` in a step annotated with the game's type of the old format",
+                expect = { items = { "blades", "coins" }, exact = true, hover = "coins: number" },
+            },
+            {
+                marker = "typo.old",
+                what = "a misspelt field of the old format in a step is a type error",
+                expect = { error = "blade" },
+            },
+            {
                 marker = "info",
                 what = "what a game knows of a record it holds (A31)",
                 expect = {

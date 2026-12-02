@@ -3215,7 +3215,8 @@ export type RecordMigration = {
     up: (slices: { [string]: unknown }) -> { [string]: unknown },
     down: ((slices: { [string]: unknown }) -> { [string]: unknown })?,
     -- each called with the slices touched, by key, before and after: the same value in both shapes
-    totals: { [string]: (slices: { [string]: unknown }) -> number }?,
+    -- any: the stored shape of an older build, which the game describes with its own type.
+    totals: { [string]: (slices: { [string]: any }) -> number }?,
     loses: { [string]: boolean }?, -- totals this migration may lower, by name
 }
 ```
@@ -3988,15 +3989,18 @@ export type Migration = {
     -- Optional; only a step that a move names needs one. Unique in its slice.
     label: string?,
     -- A plain step: the value at the version before, to the value at this version. Pure.
-    up: ((old: unknown) -> unknown)?,
+    -- any: the stored shape of an older build, which the game describes with its own type.
+    up: ((old: any) -> unknown)?,
     -- A move (S6): `reads` names, for each source slice, a label of that slice; `move` is given
     -- this slice's value before the step (nil when the record did not hold the slice) and each
     -- source exactly after its labelled step (nil when the record did not hold it). Pure.
     reads: { [string]: string }?,
-    move: ((old: unknown, sources: { [string]: unknown }) -> unknown)?,
+    -- any: the stored shape of an older build, which the game describes with its own type.
+    move: ((old: any, sources: { [string]: any }) -> unknown)?,
     -- The way back for the two-step deployment (S3). Refused on a move and on the step after a
     -- label a move reads.
-    down: ((new: unknown) -> unknown)?,
+    -- any: the stored shape of this step's version, which the game describes with its own type.
+    down: ((new: any) -> unknown)?,
     -- Checks this step's output before the next step runs (S5).
     validate: ((value: unknown) -> boolean)?,
     -- On a move only (S6): each function is given the sources and this slice, by key, before
@@ -4031,6 +4035,22 @@ export type RetiredSliceDefinition = {
 one `up` with a second parameter: LuauSolverV2 refuses a one-parameter function where the type
 asks for two (measured on the probe of 30.7). A step has exactly one of them, checked at
 declaration.
+
+**What a step reads is typed by the game** (owner decision of 2026-12-02). The parameters of `up`,
+`move`, `down` and `totals` are `any`, each with the comment the conventions ask for, so a game
+writes its own type of the old format on them, `up = function(old: InventoryV1)`, and gets typed
+fields, completion and an error on a misspelt field; a step with no annotation still analyses,
+and the results stay `unknown`, which the library narrows as before (`validate` keeps `unknown`:
+it is a check). This is sound for the same reason the slice type is: data at version k was
+written by the game's own code of that version, with that type. Data that is not of the stated
+shape makes the step raise, or its result is refused by a step's `validate` or the slice's, and
+the load is refused with `MigrationFailed`, writing nothing (S2, S5). What the types do not check
+is the chain, the output of step k as the input of step k + 1: a builder that typed it would need
+a recursive generic type whose parameter changes at each step, which the old solver refuses and
+LuauSolverV2 accepts without checking anything through it (requirements, section 0).
+`Testing.checkMigrations` (30.8) covers the chain on samples. The old solver also takes an inline
+list for the optional `migrations` from its first entry, so a list whose steps take different
+types is declared as a local typed `{ Migration }`, which the guide shows.
 
 **A slice with three serializer versions.** The live value does not change; only how it is stored
 does. Each entry sits in the slice's serializer file, annotated `AnySerializer` (the old solver needs it,

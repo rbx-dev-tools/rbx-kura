@@ -56,6 +56,20 @@ return function(services: Kura.Services, userId: number)
     local _withOptional = store.slice<<Gear>>({ key = "gearFull", --[[@gear.optional=default = { slots = 4, equipped = "sword" } })]]default = { slots = 4 } })
     local _wrongType = store.slice<<Gear>>({ key = "gearWrong", --[[@gear.wrong=default = { slots = "four" } })]]default = { slots = 4 } })
     local _missing = store.slice<<Gear>>({ key = "gearMissing", --[[@gear.missing=default = { equipped = "sword" } })]]default = { slots = 4 } })
+    -- A step typed by the game's own type of the old format (design 30.2).
+    type BagV0 = { coins: number, blades: { string } }
+    local _bagSlice = store.slice<<Bag>>({
+        key = "bag",
+        default = NO_BAG,
+        migrations = {
+            {
+                up = function(old: BagV0)
+                    local _typo = old.--[[@typo.old=blade]]blades
+                    return { gold = old.--[[@migration.old]]coins, swords = {} }
+                end,
+            },
+        },
+    })
     local _gearValued = store.slice<<Gear>>({
         key = "gearValued",
         default = { slots = 4 },
