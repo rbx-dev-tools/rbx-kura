@@ -10,8 +10,10 @@ local PlayerData = require("../../../src")
 export type Coins = { balance: number, history: { number } }
 type Item = { kind: string, level: number }
 type Gear = { equipped: string?, slots: number }
+type Guild = { bank: number, members: { [string]: boolean } }
 
 local NO_COINS: Coins = { balance = 0, history = {} }
+local NO_GUILD: Guild = { bank = 0, members = {} }
 
 return function(services: PlayerData.Services, userId: number)
     local playerData = PlayerData.createPlayerData({
@@ -241,6 +243,34 @@ return function(services: PlayerData.Services, userId: number)
     local _held = orders.place(userId, { kind = --[[@orders.kind="freeze", by = "support" }, "ticket-2")]]"hold", by = "support" }, "ticket-2")
     local function _show(view: PlayerData.OrdersView)
         local _pending = view.--[[@orders.view]]pending
+    end
+    -- A guild every server writes (design 34): its operations run on the guild, the player's side
+    -- moves the coins with an intent in the record.
+    local guilds = PlayerData.createShared(playerData, {
+        kind = "guild",
+        default = NO_GUILD,
+        --[[@shared.options]]flushSeconds = 6,
+    })
+    local deposit = guilds.operation({
+        name = "Guild.deposit",
+        run = function(guild, amount: number)
+            guild.--[[@shared.run]]bank += amount
+            return guild, nil
+        end,
+    })
+    guilds.withPlayer(deposit, {
+        take = spend,
+        --[[@shared.side]]giveBack = earn,
+    })
+    local deposited = guilds.--[[@shared]]applyFor(userId, "guild-1", deposit, 50)
+    local _wrongArgs = guilds.applyFor(userId, "guild-1", deposit, --[[@shared.wrong="fifty")]]50)
+    local guild = guilds.read("guild-1")
+    if guild ~= nil then
+        local _bank = guild.--[[@shared.read]]bank
+    end
+    local settled = deposited.await()
+    if not settled.ok then
+        local _why = settled.--[[@shared.refused]]reason
     end
 
     local stopListening = coinsSlice.changed(function(_, new, old, operation)

@@ -240,3 +240,16 @@ What a load does with a field of a slice that its default does not declare: a fi
 The search runs after the migrations, on the copy, in the tables the default describes as records (named fields), at any depth. It skips a map (an empty default), an array, and a slice whose `validate` you wrote, since there the keys are data or the shape is yours. **Turn it on** once the records hold no field of an old build: a game that turns it on with old fields still in its records first drops them by a migration. `Testing.checkMigrations` takes the same two options, so an old sample that holds a field the build dropped fails there, naming the slice and the path, not on a player.
 
 **Optional fields.** A default cannot hold a field whose type is optional (`Coins = { balance: number, lastDaily: number? }` has the default `{ balance = 0 }`), so a record that holds `lastDaily` would be refused as unknown. The slice lists such fields in `optional`, as paths with dots for nested records (`optional = { "lastDaily", "pet.nickname" }` beside `key` and `default`). A listed field is skipped by the search at its path. A name the default already holds, or whose parent record the default lacks, raises at declaration. Types are erased at run time, so nothing warns a game that turns the option on while a typed slice has optional fields and no list: list them before turning it on, and a spec that loads a record with each of them catches the rest.
+
+## Options of a shared kind
+
+`createShared(playerData, definition)` ([shared data](../modules/shared.md)) takes its own options, next to `kind` and `default`. An unknown field raises at the call.
+
+| Option | Default | What it bounds |
+|---|---|---|
+| `maxBytes` | 100000 | The size of the shared value. An operation that would pass it is refused inside the write with `TooLarge`. |
+| `maxWriters` | 1000 | The writers whose log a key keeps. The one silent longest is forgotten first; an operation of a forgotten writer that may have landed answers `Unresolved`. |
+| `flushSeconds` | 6 | The least time between two writes of one key by one server: every operation that waited goes in the next one. |
+| `readSeconds` | 30 | How long `readAsync` answers from what this server saw before it reads the key again. |
+| `maxPending` | 200 | Operations of `apply` waiting for one key on one server. Past it, `apply` answers `Limited`. |
+| `maxIntents` | 20 | Intents of `applyFor` waiting in one record for one kind. Past it, `applyFor` answers `Limited`. |

@@ -428,6 +428,70 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = { "hold", "pending", "refused" }, exact = true },
             },
             {
+                marker = "shared.options",
+                what = "the options of `createShared` (design 34.2)",
+                expect = {
+                    items = {
+                        "flushSeconds",
+                        "maxBytes",
+                        "maxIntents",
+                        "maxPending",
+                        "maxWriters",
+                        "readSeconds",
+                    },
+                },
+                -- As for `slice.options`: a table inside a generic call. A misspelt option is refused
+                -- by `createShared`.
+                old = {},
+            },
+            {
+                marker = "shared.run",
+                what = "the shared value in `run`, not annotated",
+                expect = { items = { "bank", "members" }, exact = true },
+            },
+            {
+                marker = "shared.side",
+                what = "the player's side of a shared operation",
+                expect = { items = { "give", "giveBack" } },
+                -- As for `slice.options`: a table inside a generic call.
+                old = {},
+            },
+            {
+                marker = "shared",
+                what = "the calls of a shared kind (design 34.2)",
+                expect = {
+                    items = {
+                        "apply",
+                        "applyFor",
+                        "default",
+                        "eraseAsync",
+                        "forget",
+                        "forgetAsync",
+                        "kind",
+                        "operation",
+                        "read",
+                        "readAsync",
+                        "withPlayer",
+                    },
+                    exact = true,
+                },
+            },
+            {
+                marker = "shared.wrong",
+                what = "arguments of the wrong type for a shared operation are a type error",
+                expect = { error = "string" },
+            },
+            {
+                marker = "shared.read",
+                what = "the value `read` gives, after a nil check",
+                expect = { items = { "bank", "members" }, exact = true },
+            },
+            {
+                marker = "shared.refused",
+                what = "`result.` of a refused shared operation",
+                expect = { items = { "detail", "ok", "reason" }, exact = true },
+            },
+            {
                 marker = "update.data",
                 what = "`data` in `update`, not annotated",
                 expect = { items = COINS, exact = true, hover = COINS_TYPE },
