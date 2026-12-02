@@ -75,27 +75,22 @@ The function it returns refuses a second claim on the same day with `Refused`. T
 ```luau
 local PER_SECOND, MAX_AWAY_SECONDS = 1, 8 * 3600
 
--- Call it before any player is loaded. In a game, `now` is `os.time`.
-return function(playerData: PlayerData.PlayerData, earn: PlayerData.Operation<number, number>, now: () -> number)
-    local away = playerData.slice({ key = "away", default = { seenAt = 0 } })
-    -- Every save stamps the time, so the stamp and the coins leave in the same write.
-    away.beforeSave(function(_userId, _data)
-        return { seenAt = now() }
-    end)
-    -- At each load, the time since the last saved stamp is paid.
+-- Call it before any player is loaded.
+return function(playerData: PlayerData.PlayerData, earn: PlayerData.Operation<number, number>)
+    -- At each load, the time away the data store service measured is paid, once per session.
     return playerData.observe(function(userId)
-        local held = playerData.read(userId, away)
-        if held ~= nil and held.seenAt > 0 then
-            -- Two servers' clocks differ a little: never trust a negative gap.
-            local seconds = math.clamp(now() - held.seenAt, 0, MAX_AWAY_SECONDS)
-            playerData.apply(userId, earn, seconds * PER_SECOND)
+        local info = playerData.info(userId)
+        local away = if info ~= nil then info.awaySeconds else nil
+        -- Nil on a first visit, or when the record cannot say: nothing is guessed.
+        if away ~= nil then
+            playerData.apply(userId, earn, math.floor(math.min(away, MAX_AWAY_SECONDS) * PER_SECOND))
         end
         return nil
     end)
 end
 ```
 
-`beforeSave` runs when a save takes its snapshot, so the new stamp and the coins paid at the load are in the same write: a crash before it loses both, and the next load pays again, once.
+`awaySeconds` comes from two stamps of the data store service, the write that took the record for this session and the last save of the session before, so two servers whose clocks differ by an hour pay the same. It is over the true time away by one renewal period at most (a crash), never under, and `nil` on a first visit or when the record cannot say. Each session is told its own time away, so every second is paid once; a crash before the first save loses the payment with the session, and the next load does not pay it again. See [Time away and offline earnings](../concepts/sessions.md#time-away-and-offline-earnings).
 
 ## A first visit
 

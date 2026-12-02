@@ -201,6 +201,14 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `userIds` and `metadata` of the key info, read only.
   A view carries the same `info`; for a record another server holds, `info.holder` names that
   server's job id, its place and since when, read only. Type `RecordHolder`.
+- **The time away** (A20): `info(id)` gives `awaySeconds`, the time since the player's previous
+  session last saved, measured with the stamps of the data store service and never a server's
+  clock, so servers whose clocks differ agree; with `loaded` and `lastOwnerWrite`, the two stamps
+  it comes from. Over the true time away by one renewal period at most, never under; `nil` on a
+  first session, after a session of an older build, for a quiet load and in the `unlocked` mode.
+  Every write of the library carries the stamp of the last owner save into the zone `meta.clock`,
+  and a save of a player's session is marked `written.owner`. The recipe "Offline earnings" now
+  pays `awaySeconds` instead of comparing `os.time` with a stored date.
 - **Health of the data stores** (A32): `playerData.health()` answers `"Healthy"`, `"Degraded"` or
   `"Outage"` from the data store calls of the core and the request budget, and
   `signals.healthChanged` tells each change. Type `Health`.

@@ -540,6 +540,10 @@ A transform is wrapped so that an error inside it becomes a cancel with a reason
 transform that throws cancels silently and is not run again (a fact measured by XopoIII for
 KeepBlox).
 
+Every transform of the library on a record, these three and the tools', starts with the fold of
+the time away (`foldClock`, [29.5](#295-times-on-the-services-clock-a20), [33.3](#333-times-on-the-services-clock-what-is-built-and-the-choices-it-made)):
+the stamp of the last owner write enters `meta.clock` at the next write, whoever makes it.
+
 ### 6.1 Write 1, `acquireTransform`: take, ask, or take over
 
 Input: the session id of this load (made before the first call and kept for every retry), the
@@ -3157,14 +3161,14 @@ follows what depends on what (36 and 37 need 35, 38 needs 37). Built: item 28 (t
 item 30 (update steps in `applyAll`), and items 34 to 37, as
 [29.3.1](#2931-as-built-and-the-members-of-a-world) says, with the members of a world beside them.
 Of item 33 the case `storePerPlayer` is written and not yet run on the real service, and
-`erasureTemplates` is not written; items 31, 32 and 38 are not built.
+`erasureTemplates` is not written; item 31 is built as [33.3](#333-times-on-the-services-clock-what-is-built-and-the-choices-it-made) says; items 32 and 38 are not built.
 
 | # | Work | Requirement | Design | Proved by |
 |---|---|---|---|---|
 | 28 | `viewAsync`: `viewRecord` (one read, decode on a copy, freeze), the view cache and its gate per record, the per-server share of the read budget | A17 | 29.1 | specs: held record marked held, no `UpdateAsync`, one request for two calls in flight, none within the cache time, memory when held here, the four refusals; scenario `viewWhileHeld` with its three invariants, 40 seeds; a role of the core suite on real servers |
 | 29 | `createMemoryStores` in `core/services`, `chooseStorage` with its probe, the option `storage`, `storage()`, the warning and the log event | A18 | 29.2 | specs on the fake engine: the five cases of A18; `entryGraph.spec` still finds no file of `testing/` behind the main entry; layer 3 on an experience with API access off; case `studioWithoutAccess` |
 | 30 | Update steps: `edit`, the tagged `Step` union, `applySteps` running both kinds on one trial state | A19, A1 | 29.4 | specs of A19; analysis under both solvers of a match on `step.kind` ended by `exhaustiveMatch`; the sweep with mixed steps. **Built**: `applySteps.spec`, `planStep`, the `playerdata` adapter (29.4) |
-| 31 | `meta.clock`, the flag `written.owner`, the fold in the three transforms, `timesOf`, the bench invariant on the time away | A20 | 29.5 | specs of A20; scenario `awayTimeSkewedClocks`, 40 seeds; case `keyInfoInTransform` on the real service before a game relies on it; mutation: a fold that copies the stamp of a third-party write is caught |
+| 31 | `meta.clock`, the flag `written.owner`, the fold in every transform, the time away in `info`, the bench invariant on the time away | A20 | 29.5, 33.3 | specs of A20; scenario `awayTimeSkewedClocks`, 40 seeds; case `keyInfoInTransform` on the real service before a game relies on it; mutation: a fold that copies the stamp of a third-party write is caught. **Built** (33.3): the specs, 10 seeds, the mutation caught; 40 seeds and the real service to come |
 | 32 | `unknownSlices`, `unknownFields`, `findUnknownKeys`, the reason `UnknownKeys`, the refusal before the lock | A21 | 29.6 | specs of A21; a fixture game matching every reason still passes analysis under both solvers |
 | 33 | Conformance cases `storePerPlayer` (stores by the hundred, `ListKeysAsync` cost and delay) and `erasureTemplates` (dummy account on the test experience); their answers go to section 0 of the requirements | N6, N7 | 29.3 | the run ids in section 0; a refusal there selects the fallback naming of 29.3 before item 35 is built |
 | 34 | `generateErasureTemplates`: key template of the profile, data store template of the player's store, per environment and data version of the manifest, counted against 100; the check of a game's declaration | N6 | 29.3 | generation spec: every key the bench writes for a player matches a template; over 100 refused; a key with a random part refused |
@@ -3584,6 +3588,9 @@ touched, with no operation to name before the game is ready to name them.
 changes as mixed steps.
 
 ### 29.5 Times on the service's clock (A20)
+
+Built on 2026-12-02; [33.3](#333-times-on-the-services-clock-what-is-built-and-the-choices-it-made)
+says what the build changed: no `timesOf`, the times in `info`, and the quiet load.
 
 ```luau
 -- RecordTypes
@@ -5526,3 +5533,87 @@ Points section 30 left open, each settled by the smallest choice consistent with
 - **The bench** keeps `rollout = "atOnce"`: its adapters create no switches module, and the
   scenarios `sliceRenamedDuringRollout`, `rollbackAfterPartialMigration` and `placesPublishedApart`
   keep what they measured.
+
+### 33.3 Times on the service's clock: what is built, and the choices it made
+
+Built on 2026-12-02 (branch `feat/times`): item 31 of [27.1](#271-work-for-version-8), the time
+away of A20 as 29.5 wrote it, on top of the zone `meta.clock` that A31 built (32.2). Nothing is
+stored twice: the zone keeps the count of sessions of A31, and gains `ownerWrite` and `epoch`.
+
+```luau
+-- RecordTypes
+export type Written = { build: string, server: string, place: number, at: number, owner: boolean? }
+export type Clock = { sessions: number, holder: ClockHolder?, ownerWrite: number?, epoch: number? }
+
+-- RecordInfo (A31) gains
+loaded: number?, -- the service's stamp of this session's acquiring write, in seconds
+lastOwnerWrite: number?, -- the stamp of the last owner write before it
+awaySeconds: number?, -- loaded - lastOwnerWrite, floored at 0
+```
+
+- **The fold is a step on the stored value** (`foldClock`, pure). It reads the value the service
+  gives a transform and its key info, and returns a copy whose `meta.clock` holds the stamp and
+  the epoch when `meta.written.owner` is true; anything else comes back as it is. Each call of
+  `UpdateAsync` on a record runs it first and hands the folded value to the transform: write 1
+  (`acquireRecord`), write 2 (`sendSave`), the deposit and the order (`depositTransform`,
+  `orderTransform`), the fence of a deletion (`fenceRecord`) and the repair (`repairCorruptRecord`).
+  The tools' reset, erase and restore go through a quiet load and write 2, so they fold there.
+  Folding the stored value, not inside each pure transform, kept their signatures and their specs:
+  the transforms carry the zone as they carry any zone. `foldClock.spec` lists every call of
+  `UpdateAsync` under `src` with the file whose transform folds, or why its key is not a record,
+  and fails on a call it does not list: a new transform cannot forget the fold.
+- **Only write 2 of a player's session is an owner write.** `stampWritten` stamps `owner = false`;
+  `saveTransform` stamps `input.owner`, which is true for a player's load and false for a quiet
+  one. The fence and the repair, which copy a stamp of the stored value, set it to false.
+- **A quiet load moves the epoch of the fold on.** 29.5 checks `clock.epoch` against the epoch the
+  record had before the acquisition, to tell a session of a build that does not fold. A tool's
+  quiet session (a reset, a restore, an erasure) also takes an epoch, and its saves are not the
+  player's: with the rule as written, the next player load would find the epochs apart and say
+  nothing. So write 1 of a quiet load sets `clock.epoch` to its own epoch when the fold was up to
+  date (`countSession`): the last owner write stays the player's, and the next player load tells
+  the time away from it. A build that does not fold never does this, and its session still
+  breaks the chain, as 29.5 wants.
+- **No `timesOf`, no module.** 29.5 proposed `timesOf(id) -> Times?`, and the owner had set the
+  times aside as "a module for later". A module would cost something here: the fold must run in
+  every transform of the core, and the stamp of the acquiring write and the folded clock exist only
+  inside write 1, so a module would need a new hook of the core to read them. And `Times` would
+  repeat `created` and `sessions`, which `info(id)` (A31) already gives. So the three new facts are
+  fields of `RecordInfo`, read with no yield from the session, and a game that does not use them
+  pays one table field per session.
+- **When it is nil.** A first session (no owner write folded), a last session of a build older
+  than this one (epochs apart), a quiet load, the `unlocked` mode (it makes no acquiring write
+  and no owner write; its saves stamp `owner = false`), and a view: a view acquires nothing, and
+  the time away is a session's.
+- **An adopted acquisition** (write 1 landed and raised, E2) is found on the next fresh read: its
+  `ownerWrite` is the one its own write 1 folded, checked against the epoch before it, and
+  `loaded` is the `UpdatedTime` of that read, which is the stamp of write 1 unless a deposit
+  landed since; it is then later, so the time away can only grow, by the time of the retry.
+- **The bound.** Over the true time away by one renewal period at most after a crash, never under.
+  It is longer while the saves before a crash failed: the last owner write that landed is older.
+  The game is told so on the page "Sessions and the lease".
+- **The repair keeps the clock of the key** when the key still reads as a record: the count and
+  the fold there are newer than those of the copy that was fixed.
+- **`RecordFormat.FORMAT` stays 2**: the zone and the flag are new fields that an older build
+  carries or ignores.
+
+**Proofs.** `timeAway.spec`: a release and a load on servers an hour ahead and an hour behind tell
+the service's gap; a deposit while away does not shorten it; a crash leaves it over by at most one
+renewal period, never under; a record of an older build and a record an older build took last
+answer none; a tool's quiet session neither counts nor shortens it; an acquisition that landed and
+raised counts once and tells its time away. `foldClock.spec`: the fold, the carry, the deposit and
+the order fold and are no owner writes, and the list of every `UpdateAsync`. A fold that copies the
+stamp of a third-party write fails four of the six specs of `timeAway.spec` and the scenario. The
+completion case `info.away` under both solvers. **Bench**: the capability `awayTime` of the core
+adapter; the test game puts what `info` says on its `loaded` event; `checkAwayTimes` judges each
+load against the commits (the last commit that changed `lastSession` before the acquiring write),
+on the scenarios that record `awayWatch`; scenario `awayTimeSkewedClocks` (servers an hour apart,
+gifts to players who are away, a crash), 10 seeds clean, 401 loads. **Real service**: the
+measurement `keyInfoInTransform`, three rounds after `staleCacheCommit` on the key the runner
+writes (its rounds went from 120 to 150): the key info of the cached read, of every run of the
+transform and of a fresh read must agree with the counts (one `Version`, one count; a later count,
+a later `UpdatedTime`), and `CreatedTime` must survive a write that returns no key info. It runs
+with the suite on the next push to main; a run where the key info belongs to another value closes
+the feature until 6.5 has an answer.
+
+**Left.** 40 seeds of the scenario; the measurement on the real service; the Open Cloud order tool
+(m88) must fold when it lands, which `foldClock.spec` checks only for code under `src`.
