@@ -6,6 +6,7 @@ local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local readCounters = require("../../modules/inbox/readCounters")
 local readDeliveries = require("../../modules/inbox/readDeliveries")
+local readFloor = require("../../modules/inbox/readFloor")
 local readRecord = require("../../src/core/record/readRecord")
 
 local function readStored(world: WorldTypes.World, violations: { TransferTypes.Violation }): { TransferTypes.Stored }
@@ -16,14 +17,16 @@ local function readStored(world: WorldTypes.World, violations: { TransferTypes.V
             table.insert(violations, { id = "CHECK", rule = "a stored value is not a record", detail = key })
         else
             local zones = record.zones
+            local name = "player/" .. key
             table.insert(stored, {
-                name = "player/" .. key,
+                name = name,
                 record = record,
                 sent = readCounters(zones[InboxFormat.ZONE_SENT]),
                 applied = readCounters(zones[InboxFormat.ZONE_APPLIED]),
-                outbox = readDeliveries(zones[InboxFormat.ZONE_OUTBOX]),
-                inbox = readDeliveries(zones[InboxFormat.ZONE_INBOX]),
-                parked = readDeliveries(zones[InboxFormat.ZONE_PARKED]),
+                appliedFloor = readFloor(zones[InboxFormat.ZONE_APPLIED_FLOOR]),
+                outbox = readDeliveries(zones[InboxFormat.ZONE_OUTBOX], name, true),
+                inbox = readDeliveries(zones[InboxFormat.ZONE_INBOX], name, false),
+                parked = readDeliveries(zones[InboxFormat.ZONE_PARKED], name, false),
             })
         end
     end

@@ -6,11 +6,17 @@ local Kura = require("../../../../src")
 type Coins = { balance: number }
 
 local function declareCoins(store: Kura.Store)
-    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 }, studio = { balance = 10000 } })
-    -- Coins are value: lowering this total is a move of value, which an operation does.
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        studio = { balance = 10000 },
+        -- Coins are value: lowering them is a move of value, which an operation does.
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
     local earn = coins.operation({
         name = "Coins.earn",
         category = "Gameplay",

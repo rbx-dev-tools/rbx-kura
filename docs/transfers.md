@@ -47,6 +47,7 @@ unmark it; they move no total and no unique item. The debit of `transfer` takes 
 | Strictly in sequence (T3, E2) | `deliverRound` handles the lowest entry of each pair and no other; the next one waits for a confirmed delivery. `sweepOutbox` does the same and stops a pair at the first deposit that is not confirmed. |
 | A credit that cannot be applied blocks nothing and loses nothing (T3) | `applyDelivery` parks it in `meta.parked` with `applied` advanced. A credit refused for a reason that passes (value that cannot move, slice held by a transaction, release under way) is not parked: it waits, and its pair with it. |
 | Quotas (T3) | `decideDeposit`: entries in an inbox, entries of one sender among them. `send`: entries in an outbox. |
+| Bounded memory (T3) | `forgetSent` and `forgetApplied` forget old partners behind `sentFloor` and `appliedFloor`; `decideDeposit` refuses an entry of a forgotten source at or below the floor with `TooOld` and a new source past 200 with `InboxFull` (design 11.3, "Bounded memory"). |
 | A burst of transfers does not cost a write each (E6) | `requestSave`: one save request per source at a time, asked again only while an entry is not in the key yet. Six gifts sent in one frame are one write of the source, two at most. |
 | A cached value never decides alone (P7) | `deposit` believes a cancel of its transform only when the same pure function decides the same on a fresh read. |
 | A unique item is in one place (I1) | The ids a debit takes out are in the entry; `checkCredit` holds the credit to them. |
@@ -134,6 +135,7 @@ lune run transfers -- sweep --seeds 40
 | `dropThenDropperCrashes` | T1, I1 | A drops items, B picks one up or not, and the server crashes at once or seconds later |
 | `dropReturns` | T1, I1 | Items nobody takes go back to their owner: after the delay, and when the owner leaves and returns |
 | `transferSoup` | T1, T3, E2, I1 | Ten minutes of everything on three servers and six players, with failing writes, a freeze and a crash |
+| `purgeUnderLoad` | T1, T3 | Twelve players on three servers give to each other for fifteen minutes while each record forgets old partners behind its floors (a window of 300 s), through failed, landed and delayed writes and a crash |
 
 Every run ends the same way: the servers still running release and stop, the frozen ones never
 come back, and a fresh server loads every record, lets the transfers finish and releases. The

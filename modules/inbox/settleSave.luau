@@ -12,6 +12,7 @@ local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
 local applyInbox = require("./applyInbox")
 local deliverOutbox = require("./deliverOutbox")
+local forgetApplied = require("./forgetApplied")
 local raiseCounters = require("./raiseCounters")
 local readCounters = require("./readCounters")
 local sourceOf = require("./sourceOf")
@@ -52,9 +53,10 @@ local function settleSave(
         if leaving then
             deliverOutbox(state, sourceOf(state, session))
         end
-        raiseCounters(state, session, InboxFormat.ZONE_SENT, seen[InboxFormat.ZONE_SENT])
-        raiseCounters(state, session, InboxFormat.ZONE_APPLIED, seen[InboxFormat.ZONE_APPLIED])
+        raiseCounters(state, session, InboxFormat.ZONE_SENT, InboxFormat.ZONE_SENT_FLOOR, seen)
+        raiseCounters(state, session, InboxFormat.ZONE_APPLIED, InboxFormat.ZONE_APPLIED_FLOOR, seen)
         applyInbox(state, session, seen[InboxFormat.ZONE_INBOX])
+        forgetApplied(state, session)
     end
     wakeSources(state)
 end

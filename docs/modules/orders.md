@@ -1,6 +1,6 @@
 # Orders: admin, support and refunds
 
-For any game that runs support, event rewards, compensations, codes or refunds: something outside the player's session asks for a change of their record. The player may be on this server, on another one, or offline. The promises are T3 (**applied exactly once**), X4 (**support acts without conflict**) and T6 (**a refund applies once, and never to a purchase the record did not grant**).
+For any game that runs support, event rewards, compensations, codes or refunds: something outside the player's session asks for a change of their record. The player may be on this server, on another one, or offline. Its promises: an order is **applied exactly once**, **support acts without conflicting with the game**, and **a refund applies once, and never to a purchase the player was not granted**.
 
 An **order** is a request left in the player's record. Whoever holds the record applies it, once, by the operation it names. The caller needs no session and no lock: it never waits for the player, and never takes the record from the server they play on.
 
@@ -103,7 +103,7 @@ Each call yields and answers a `Result`. The `orderId` is yours: a ticket number
 
 The bounds are options of `Orders.create(store, { maxPending, maxPerSender, maxBytes })`.
 
-`orders.list(id)` reads the key itself, never the cache: the orders pending, the orders the owner refused with their reason, and the hold. An order the owner cannot apply (its operation is unknown to the build, returns nil or raises) is **refused**: kept with its reason for this list, and never tried again. One refused for a reason that passes (the lease is not confirmed, a transaction holds the slice) waits for the next save, and the orders after it wait too, so a hold and its lift keep their order.
+`orders.list(id)` reads the key itself, never the cache: the orders pending, the orders the owner refused with their reason, and the hold. An order the owner cannot apply (its operation is unknown to the build, returns nil or raises) is **refused**: kept with its reason for this list, and never tried again. One refused for a reason that passes (value cannot move, a transaction holds the slice) waits for the next save, and the orders after it wait too, so a hold and its lift keep their order.
 
 ## Refunds
 
@@ -131,4 +131,4 @@ Every request of the tool is taken from the budget the game's servers share with
 ## How it is proved
 
 - Specs next to each file of `modules/orders` and `tools/orders`, and the fixture of this page, run against the memory world.
-- The bench scenarios `ordersWhilePlaying` and `refund` (`lune run bench -- sweep --scenario ordersWhilePlaying --adapter kura`): orders placed from a server and over Open Cloud on the simulated service while the player plays, moves and their server crashes, with one write in twelve landing and then raising; an order for a player who never played; a hold and its lift; a refund delivered twice. The invariants judge T3 (each order credited exactly once at rest), X4 (nothing leaves a record whose stored state is on hold) and T6 (a refund takes back once). 10 seeds each, no violation.
+- The bench scenarios `ordersWhilePlaying` and `refund` (`lune run bench -- sweep --scenario ordersWhilePlaying --adapter kura`): orders placed from a server and over Open Cloud on the simulated service while the player plays, moves and their server crashes, with one write in twelve landing and then raising; an order for a player who never played; a hold and its lift; a refund delivered twice. The checks: each order credited exactly once at rest, nothing leaves a player whose stored data is on hold, and a refund takes back once. 10 seeds each, no violation.

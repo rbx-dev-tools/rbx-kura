@@ -6,8 +6,9 @@
 -- when nobody took it for `returnSeconds`, when the owner takes it back, or at the owner's next
 -- load.
 --
--- Refusals: "NotLoaded", "AlreadyDropped", "Invalid" (arguments a data store would refuse, or that
--- hold a buffer), or what the `drop` operation answered.
+-- Refusals: "NotLoaded", "AlreadyDropped", "TooMany" (`maxItems` already on the ground: the zone
+-- stays bounded), "Invalid" (arguments a data store would refuse, or that hold a buffer), or what
+-- the `drop` operation answered.
 local DropFormat = require("./DropFormat")
 local DropTypes = require("./DropTypes")
 local Kura = require("./roblox_packages/Kura")
@@ -32,8 +33,17 @@ local function drop<A>(
     local session = host.sessionOf(host.recordOf(id))
     if session == nil then
         return { ok = false, reason = "NotLoaded" }
-    elseif state.ground[item] ~= nil or readGround(host.zone(session, DropFormat.ZONE_GROUND))[item] ~= nil then
+    end
+    local grounded = readGround(host.zone(session, DropFormat.ZONE_GROUND))
+    if state.ground[item] ~= nil or grounded[item] ~= nil then
         return { ok = false, reason = "AlreadyDropped" }
+    end
+    local count = 0
+    for _ in grounded do
+        count += 1
+    end
+    if count >= state.maxItems then
+        return { ok = false, reason = "TooMany", detail = "ground" }
     end
     local carried: unknown = nil
     if args ~= nil then
@@ -58,7 +68,7 @@ local function drop<A>(
     end)
     state.ground[item] = { item = item, id = id, session = session, kind = kind, args = carried, cancel = cancel }
 
-    if next(marked.deltas) ~= nil or #marked.uniquesIn > 0 or #marked.uniquesOut > 0 then
+    if next(marked.deltas) ~= nil or next(marked.uniquesIn) ~= nil or next(marked.uniquesOut) ~= nil then
         -- The item must stay in the record: an operation that moves value is not a mark.
         local message = `drops: the operation "{kind.drop}" moved value, a drop must only mark the item`
         host.services.report.count("drops.moved", 1)

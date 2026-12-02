@@ -16,10 +16,15 @@ local EMPTY: Coins = { balance = 0 }
 
 local function coinsGame(services: ServiceTypes.Services, debug: boolean)
     local store = createStore({ services = services, storeName = "spec", debug = debug })
-    local coins = store.slice({ key = "coins", default = EMPTY })
-    coins.total("coins", function(data: Coins): number
-        return data.balance
-    end)
+    local coins = store.slice({
+        key = "coins",
+        default = EMPTY,
+        valuables = {
+            coins = function(data: Coins): number
+                return data.balance
+            end,
+        },
+    })
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data: Coins, amount: number): (Coins?, number)

@@ -61,14 +61,11 @@ local function createCore(server: WorldTypes.Server, world: WorldTypes.World): (
         counters = counters,
         warnings = warnings,
         slice = function(definition: TransferTypes.SliceDefinition)
-            local handle = store.slice({ key = definition.key, default = definition.default })
-            local totals: { [string]: (data: unknown) -> number } = definition.totals or {}
-            for name, measure in totals do
-                handle.total(name, measure)
-            end
-            if definition.uniques ~= nil then
-                handle.uniques(definition.uniques)
-            end
+            local handle = store.slice({
+                key = definition.key,
+                default = definition.default,
+                valuables = definition.valuables,
+            })
             slices[definition.key] = handle
         end,
         operation = function(definition: TransferTypes.OperationDefinition): KuraTypes.Operation<unknown, unknown>

@@ -1,14 +1,10 @@
-local InboxFormat = require("../../../modules/inbox/InboxFormat")
 local TransferFormat = require("../TransferFormat")
 local TransferTypes = require("../TransferTypes")
 local deposit = require("../../../modules/inbox/deposit")
+local limitsOf = require("../../../modules/inbox/limitsOf")
 local readStored = require("../readStored")
 
-local LIMITS = {
-    inboxMaxEntries = InboxFormat.INBOX_MAX_ENTRIES,
-    inboxMaxPerSender = InboxFormat.INBOX_MAX_PER_SENDER,
-    outboxMaxEntries = InboxFormat.OUTBOX_MAX_ENTRIES,
-}
+local LIMITS = limitsOf(nil)
 
 local scenario: TransferTypes.Scenario = {
     name = "lateRedelivery",

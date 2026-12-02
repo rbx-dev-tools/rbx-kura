@@ -56,4 +56,19 @@ return function(spec: SpecTypes.Spec)
         expect.equal(mergeInbox("sent", { a = 2 }, nil, save({})), { a = 2 })
         expect.equal(mergeInbox("sent", nil, nil, save({})), nil)
     end)
+
+    spec.test("a partner the owner forgot stays forgotten, and a floor never goes down", function(expect)
+        local forgot = save({ appliedFloor = 5, sentFloor = 4 })
+        expect.equal(mergeInbox("applied", { a = 5, b = 6, c = 2 }, { c = 3 }, forgot), { b = 6, c = 3 })
+        expect.equal(mergeInbox("sent", { a = 4, b = 7 }, {}, forgot), { b = 7 }, "a tool's partner above it stays")
+        expect.equal(mergeInbox("appliedFloor", 7, 5, forgot), 7)
+        expect.equal(mergeInbox("appliedFloor", 3, 5, forgot), 5)
+        expect.equal(mergeInbox("sentFloor", nil, nil, forgot), nil)
+    end)
+
+    spec.test("the floor drops nothing from the inbox: only applied does", function(expect)
+        local stored = { [SOURCE .. "#3"] = entry(3), ["player/u9#4"] = entry(4) }
+        local merged = mergeInbox("inbox", stored, nil, save({ appliedFloor = 9, applied = { ["player/u9"] = 4 } }))
+        expect.equal(merged, { [SOURCE .. "#3"] = entry(3) }, "an entry of a forgotten source waits to be credited")
+    end)
 end

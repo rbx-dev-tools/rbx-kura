@@ -11,6 +11,7 @@ local function endSource(state: InboxTypes.State, session: Kura.Session)
     local source = state.sources[session.sessionId]
     state.sources[session.sessionId] = nil
     state.savedApplied[session.sessionId] = nil
+    state.creditedAt[session.sessionId] = nil
     if source ~= nil then
         local pendings = source.pendings
         source.pendings = {}

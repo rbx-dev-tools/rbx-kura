@@ -74,10 +74,15 @@ local function createReceiptBench(): Bench
         }))
         naming = naming or store
         local empty: Wallet = { coins = 0, grants = {} }
-        local wallet = store.slice({ key = "wallet", default = empty })
-        wallet.total("coins", function(data: Wallet): number
-            return data.coins
-        end)
+        local wallet = store.slice({
+            key = "wallet",
+            default = empty,
+            valuables = {
+                coins = function(data: Wallet): number
+                    return data.coins
+                end,
+            },
+        })
         local grantCoins = wallet.operation({
             name = "Shop.grantCoins",
             run = function(data: Wallet, args: GrantArgs): (Wallet?, number)

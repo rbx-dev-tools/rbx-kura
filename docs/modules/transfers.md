@@ -1,6 +1,6 @@
 # Transfers and dropped items
 
-For games where value passes from one player or key to another: gifts, messages, items dropped for someone else to pick up, deposits into a world record. The promises are T1 (**the debit is durable before the credit**), T3 (**delivered exactly once**) and I1 (**a unique item is in one place**).
+For games where value passes from one player or key to another: gifts, messages, items dropped for someone else to pick up, deposits into a world record. Its promises: **what leaves the sender is saved before it reaches the receiver**, a transfer is **delivered exactly once**, and **a unique item is in one place**.
 
 A **transfer** pairs a debit operation on the sender with a credit operation on the receiver. The receiver may be on this server, on another, or offline: the credit is applied by whichever server next holds their record.
 
@@ -28,10 +28,15 @@ type Swords = { owned: { [string]: boolean } } -- sword id -> true
 return function(store: Kura.Store)
     local inbox = Inbox.create(store) -- before any player is loaded
 
-    local coins = store.slice({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
     -- The debit lowers the sender. It refuses what the sender cannot give.
     local giveCoins = coins.operation({
         name = "Coins.give",
@@ -55,10 +60,15 @@ return function(store: Kura.Store)
     local coinGift = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
 
     -- Items that exist once: the library follows each id from one record to the other.
-    local swords = store.slice({ key = "swords", default = { owned = {} :: { [string]: boolean } } })
-    swords.uniques(function(data)
-        return data.owned
-    end)
+    local swords = store.slice<<Swords>>({
+        key = "swords",
+        default = { owned = {} },
+        valuables = {
+            swords = function(data)
+                return data.owned
+            end,
+        },
+    })
     local giveSword = swords.operation({
         name = "Swords.give",
         category = "Gift",
@@ -147,7 +157,7 @@ A deposit into a world record is a transfer to a string id. Give it the channel 
 2. The entry is deposited in the receiver's inbox, strictly in order for each pair of records: an entry is sent only once every earlier one is confirmed delivered.
 3. The receiver's owner applies the credit, marks the entry applied and removes it from the inbox, all in one write. A late copy of the deposit is refused by its sequence number.
 4. A credit that cannot be applied (an operation this build does not know, or that refuses) is **parked**: it blocks nothing and loses nothing. A credit refused for a reason that passes (value cannot move, a trade holds the slice, a shutdown) waits instead.
-5. The amounts of an entry are what the debit took, measured on the declared totals, never declared by the caller. A credit must raise the same totals by those amounts, move no other, and bring in exactly the unique items the debit took. A mismatch is counted (`inbox.mismatch`), and is an error in Studio and tests.
+5. The amounts of an entry are what the debit took, measured on the valuables of the slice, never declared by the caller. A credit must raise the same amounts by those numbers, move no other, and bring in exactly the unique items the debit took. A mismatch is counted (`inbox.mismatch`), and is an error in Studio and tests.
 
 If the sender's server crashes after the debit, the entry is in the sender's key and is delivered at the sender's next load. Value is in transit, never lost and never doubled.
 
@@ -173,15 +183,20 @@ type Bag = { swords: { [string]: { dropped: boolean } } }
 
 return function(store: Kura.Store, inbox: Inbox.Inbox)
     local drops = Drops.create(store, inbox) -- before any player is loaded
-    local bag = store.slice<<Bag>>({ key = "bag", default = { swords = {} } })
-    -- A dropped sword stays in the record, so it stays listed here.
-    bag.uniques(function(data)
-        local held: { [string]: boolean } = {}
-        for id in data.swords do
-            held[id] = true
-        end
-        return held
-    end)
+    local bag = store.slice<<Bag>>({
+        key = "bag",
+        default = { swords = {} },
+        valuables = {
+            -- A dropped sword stays in the record, so it stays listed here.
+            swords = function(data)
+                local held: { [string]: boolean } = {}
+                for id in data.swords do
+                    held[id] = true
+                end
+                return held
+            end,
+        },
+    })
     -- Marks a sword as dropped, or not. It moves no value: the sword stays in the record.
     local function mark(name: string, dropped: boolean)
         return bag.operation({

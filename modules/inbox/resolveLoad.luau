@@ -10,6 +10,7 @@ local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
 local applyInbox = require("./applyInbox")
 local deliverOutbox = require("./deliverOutbox")
+local forgetApplied = require("./forgetApplied")
 local raiseCounters = require("./raiseCounters")
 local readCounters = require("./readCounters")
 local sourceOf = require("./sourceOf")
@@ -17,9 +18,10 @@ local asTable = Kura.plugin.asTable
 
 local function resolveLoad(state: InboxTypes.State, session: Kura.Session, seen: { [string]: unknown }): boolean
     state.savedApplied[session.sessionId] = readCounters(seen[InboxFormat.ZONE_APPLIED])
-    raiseCounters(state, session, InboxFormat.ZONE_SENT, seen[InboxFormat.ZONE_SENT])
-    raiseCounters(state, session, InboxFormat.ZONE_APPLIED, seen[InboxFormat.ZONE_APPLIED])
+    raiseCounters(state, session, InboxFormat.ZONE_SENT, InboxFormat.ZONE_SENT_FLOOR, seen)
+    raiseCounters(state, session, InboxFormat.ZONE_APPLIED, InboxFormat.ZONE_APPLIED_FLOOR, seen)
     applyInbox(state, session, seen[InboxFormat.ZONE_INBOX])
+    forgetApplied(state, session)
 
     local stored: { [unknown]: unknown } = asTable(seen[InboxFormat.ZONE_OUTBOX]) or {}
     if next(stored) ~= nil then

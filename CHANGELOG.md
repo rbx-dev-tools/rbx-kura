@@ -29,7 +29,7 @@ installed only by a game that wants it, whose entry gives `create(store, ...)`:
   `noYield(fn, ...)`, `callGame(detect, fn, ...)`, `serializers` and `createRobloxTextFilter`.
 - **For modules**: `plugin`, what a module builds on beyond the store and its host (the stored
   record, `readRecord` and `writeRecord`, and the generic helpers of the core). A game never needs it.
-- **Types**: `Store`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `Result<R>`, `Reason`,
+- **Types**: `Store`, `Config`, `Slice<T>`, `Valuable<T>`, `Operation<A, R, T>`, `Result<R>`, `Reason`,
   `Pending<R>`, `SaveOutcome`, `Session`, the definitions, the types of the entry `testing`, and
   what a module is built on.
 
@@ -42,8 +42,9 @@ version and replay them.
 
 ### The instance
 
-- `slice(definition)`: `key`, `default`, and optionally `studio`, `validate`, `migrations`, `serializer`
-  and the options a slice may set. `kind` names the kind of record that holds it (N7).
+- `slice(definition)`: `key`, `default`, and optionally `studio`, `validate`, `migrations`, `serializer`,
+  `valuables` and the options a slice may set. `valuables` names what a player can buy, trade or
+  lose: each function gives an amount or a set of unique ids; write `slice<<T>>` with it. `kind` names the kind of record that holds it (N7).
   `migrations` is an append-only list of steps (`{ label?, up, validate?, down? }`, or a move
   between slices `{ label?, reads, move, totals?, loses? }`, inside one kind of record), and
   `serializer` one serializer or an append-only list of them.
@@ -62,9 +63,9 @@ version and replay them.
 ### The slice handle
 
 Every call that takes a function of a slice's data is a method of the handle `slice` returns, so
-`data` is typed with no annotation under both Luau type solvers:
+`data` is typed with no annotation under both Luau type solvers (but `valuables`, a field of the
+definition):
 
-- `total(name, measure)`, `uniques(list)`: what is value, declared before the first load.
 - `operation({ name, run, category?, once?, writes? })`.
 - `update(id, edit)`, `changed(listener)`, `beforeSave(collect)`.
 - `allow(hook)`: `store.allow` asked only about the slice, with the same request and answers,
@@ -88,6 +89,16 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   keeps `meta.serializers`, the switch of a pair is `schema.<slice>.serializer<c>.v<m>`, the
   snapshot files are `serializer<n>.json`, and the page "Codecs for Roblox types" is
   [Serializers for Roblox types](docs/guides/roblox-serializers.md). No alias is kept.
+- **Breaking: `valuables` replaces `total` and `uniques`.** The handle calls `slice.total(name,
+  measure)` and `slice.uniques(list)` are gone. A slice names what a player can buy, trade or lose
+  in one optional field of its definition, `valuables = { coins = function(data) return
+  data.coins end, swords = function(data) return data.swords end }`: a function that gives a
+  number is an amount (lowered only through an operation), one that gives a set of ids
+  `{ [string]: boolean }` holds unique items. What it gives on the default fixes its kind, and a
+  later call of the other kind refuses the change; a name adds up across slices and keeps one
+  kind. `applied` and the audit events report unique ids by valuable name: `uniquesIn` and
+  `uniquesOut` are now `{ [name]: { id } }`. Write `slice<<T>>({ ... })` for a slice with
+  valuables, so `data` is typed under both solvers. `perItem` is kept, inside `valuables`.
 - **Breaking: the library finds the Roblox engine itself.** A game no longer writes
   `createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })`:
   - `createStore(services, config)` is `createStore(options)`, with the services as the
@@ -113,8 +124,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   The stored order and the order tool over Open Cloud are unchanged.
 - `store.operation`, `store.update`, `store.changed` and `store.beforeSave`
   are gone: they are methods of the slice handle.
-- `totals` and `uniques` left the slice definition, where they are now refused: declare them with
-  `slice.total` and `slice.uniques`.
+- `totals` and `uniques` left the slice definition; what is value is now its `valuables` field.
 - An operation handle has a required `sample` field that only carries its types.
 - The modules are no longer required by their internal paths.
 - "Freeze" names only the immutability of values. The state in which value may not move, because
@@ -302,6 +312,29 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   module on and every bound full. Nothing stored changes.
 - **The documentation site** has a new home page and a look close to VitePress, still built by
   MkDocs Material from `docs/` in place.
+
+### A smaller worst case of the record
+
+`lune run overhead` now measures 456 bytes in a fresh record of the core, 739 after a typical
+hour, and 158 KiB (3.8 % of a key) for the worst case, down from 431 KiB.
+
+- **The inbox forgets old partners** (design 11.3, "Bounded memory"): `sent` keeps the 20 most
+  recent targets and `applied` the sources heard from in the last 30 days, at most 200, each
+  behind a floor stored in the new zones `sentFloor` and `appliedFloor`. New options of
+  `createInbox`: `sentKept`, `appliedMaxPartners`, `appliedKeepSeconds`, `parkedMaxEntries`.
+  A deposit of a forgotten source at or below the floor is refused with the new reason `TooOld`:
+  the entry stays in the sender's outbox and its `Pending` settles with that reason. A `match`
+  over `Reason` ended by `exhaustiveMatch` needs the new branch.
+- **`parked` keeps 50 entries**: a credit refused when it is full waits in the inbox.
+- **Sequence numbers follow the time of the send** in milliseconds, and a stored transfer entry
+  holds only `after`, the operation, its arguments and its non-empty `amounts` and `uniques`.
+- **`sweepOutbox(locate, limits, source, given?)`** takes the record's name and locates its
+  place itself.
+- **Orders**: 500 bytes an order (was 2000), and `ordersRefused` keeps only the kind, the sender,
+  the operation, the reason and the time of each refusal.
+- **Markers and the ground**: a record keeps 200 markers and 50 items on the ground (`maxItems`
+  of `createDrops`); past them an operation answers `TooMany`, with the marker's name or
+  `ground` as detail.
 
 ### Refusing unknown slices (A21)
 

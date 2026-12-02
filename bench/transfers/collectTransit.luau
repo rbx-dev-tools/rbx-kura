@@ -28,7 +28,8 @@ local function collectTransit(stored: { TransferTypes.Stored }): { [string]: Tra
     for _, one in stored do
         for _, entry in one.outbox do
             local target = byName[entry.to]
-            local applied = if target ~= nil then target.applied[entry.from] or 0 else 0
+            -- A target that forgot the source counts what is at or below its floor as applied.
+            local applied = if target ~= nil then target.applied[entry.from] or target.appliedFloor else 0
             local id = transferId(entry)
             if entry.seq > applied and transit[id] == nil then
                 transit[id] = { entry = entry, where = "outbox" }

@@ -3,7 +3,7 @@
 -- the giver's record; the receipt then sends the gift through the inbox. Create it before any
 -- record is loaded, over the receipts and the transfers modules of the same instance.
 --
---   local gifts = Kura.createGifts(store, receipts, inbox)
+--   local gifts = Gifts.create(store, receipts, inbox)
 --   gifts.product(GEMS_GIFT, gemsGift, function(_receipt, _receiverId) return { amount = 100 } end)
 --   -- on the giver's request:
 --   if gifts.prepareAsync(giver.UserId, receiverId, GEMS_GIFT).ok then

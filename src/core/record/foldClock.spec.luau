@@ -9,6 +9,7 @@ local asTable = require("../../libraries/asTable")
 local depositTransform = require("../../../modules/inbox/depositTransform")
 local foldClock = require("./foldClock")
 local fs = require("@lune/fs")
+local limitsOf = require("../../../modules/inbox/limitsOf")
 local listSources = require("../../../bench/libraries/listSources")
 local orderTransform = require("../../../modules/orders/orderTransform")
 local readRecord = require("./readRecord")
@@ -120,7 +121,7 @@ return function(spec: SpecTypes.Spec)
             args = { id = "g1", amount = 5 },
             amounts = { coins = 5 },
         }
-        local limits: InboxTypes.Limits = { inboxMaxEntries = 3, inboxMaxPerSender = 2, outboxMaxEntries = 20 }
+        local limits: InboxTypes.Limits = limitsOf({ inboxMaxEntries = 3, inboxMaxPerSender = 2 })
         local order: OrdersTypes.SupportOrder = { kind = "apply", by = "support", operation = "Coins.mint", seq = 1 }
         local orderLimits: OrdersTypes.Limits = { maxPending = 3, maxPerSender = 2, maxBytes = 2000 }
         local transforms: { ServiceTypes.Transform } = {

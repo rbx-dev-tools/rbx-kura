@@ -10,7 +10,7 @@ return function(spec: SpecTypes.Spec)
             category = "Shop",
             slice = "coins",
             deltas = { coins = -100 },
-            uniquesIn = { "sword-00f3" },
+            uniquesIn = { swords = { "sword-00f3" } },
             uniquesOut = {},
             once = "order-17",
             record = "player/u1234567890",
@@ -27,7 +27,7 @@ return function(spec: SpecTypes.Spec)
             record = "player/u1234567890",
             deltas = { coins = -100 },
             balances = { coins = 400 },
-            uniquesIn = { "sword-00f3" },
+            uniquesIn = { swords = { "sword-00f3" } },
             uniquesOut = {},
             counterpart = "world/wshop",
             once = "order-17",
@@ -54,7 +54,7 @@ return function(spec: SpecTypes.Spec)
         local event = buildEvent(applied, { build = "1", server = "job", at = 0 })
         applied.deltas.coins = 99
         applied.balances.coins = 99
-        table.insert(applied.uniquesIn, "late")
+        applied.uniquesIn.swords = { "late" }
         expect.equal(event.deltas, { coins = 5 })
         expect.equal(event.balances, { coins = 5 })
         expect.equal(event.uniquesIn, {})

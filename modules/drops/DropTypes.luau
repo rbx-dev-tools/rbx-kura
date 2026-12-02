@@ -56,9 +56,11 @@ export type State = {
     -- By item id. Server memory only: what it holds is also in the dropper's record.
     ground: { [string]: Dropped },
     returnSeconds: number,
+    -- Items one record may have on the ground at once.
+    maxItems: number,
 }
 
-export type Config = { returnSeconds: number? }
+export type Config = { returnSeconds: number?, maxItems: number? }
 
 export type Drops = {
     kind: <A, D, R>(definition: KindDefinition<A, D, R>) -> Kind<A>,

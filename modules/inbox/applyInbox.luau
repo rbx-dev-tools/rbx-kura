@@ -16,7 +16,7 @@ local sortedEntries = require("./sortedEntries")
 local function applyInbox(state: InboxTypes.State, session: Kura.Session, inbox: unknown)
     local host = state.host
     local waiting: { [string]: boolean } = {}
-    for _, entry in sortedEntries(readDeliveries(inbox), false) do
+    for _, entry in sortedEntries(readDeliveries(inbox, session.record, false), false) do
         if not waiting[entry.from] then
             local applied = readCounters(host.zone(session, InboxFormat.ZONE_APPLIED))[entry.from] or 0
             if entry.seq > applied and applyDelivery(state, session, entry) == "Later" then

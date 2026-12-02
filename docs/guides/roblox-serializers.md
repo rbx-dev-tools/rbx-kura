@@ -363,7 +363,7 @@ save writes it with entry 2.
 
 A serializer library that turns a value into a buffer (or a string) plugs in as one entry: encode
 calls it, decode checks the stored form and calls it back. The data store keeps a buffer as
-`JSONEncode` writes one, compressed when that pays ([values](../values.md#1-buffers)).
+`JSONEncode` writes one, compressed when that pays.
 
 <!-- example: serializers/outsideSerializer -->
 ```luau

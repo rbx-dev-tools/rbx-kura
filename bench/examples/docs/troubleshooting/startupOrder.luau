@@ -7,7 +7,7 @@ local declareCoins = require("../recipes/coins")
 return function(services: Kura.Services)
     --- page
     local store = Kura.createStore({ services = services, storeName = "mygame" }) -- shown: local store = Kura.createStore({ storeName = "mygame" })
-    -- 1. Every module, then every slice, total and operation: no wait in between.
+    -- 1. Every module, then every slice and operation: no wait in between.
     local receipts = Receipts.create(store)
     local inbox = Inbox.create(store)
     local shared = declareCoins(store)

@@ -30,8 +30,9 @@ local function watchQuotas(world: WorldTypes.World, limits: InboxTypes.Config?):
         if record == nil then
             return
         end
-        local waiting, fromOne = count(readDeliveries(record.zones[InboxFormat.ZONE_INBOX]))
-        local leaving = count(readDeliveries(record.zones[InboxFormat.ZONE_OUTBOX]))
+        local waiting, fromOne =
+            count(readDeliveries(record.zones[InboxFormat.ZONE_INBOX], "player/" .. commit.key, false))
+        local leaving = count(readDeliveries(record.zones[InboxFormat.ZONE_OUTBOX], "player/" .. commit.key, true))
         local detail: string? = nil
         if waiting > inboxMax then
             detail = `{waiting} entries in the inbox, the quota is {inboxMax}`

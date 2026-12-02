@@ -19,7 +19,10 @@ local function checkPendings(
         if pending.status() == "done" and source ~= nil and target ~= nil and seq ~= nil then
             local record = byName[target]
             local there = record ~= nil
-                and ((record.applied[source] or 0) >= seq or record.inbox[entryKey(source, seq)] ~= nil)
+                and (
+                    (record.applied[source] or record.appliedFloor) >= seq
+                    or record.inbox[entryKey(source, seq)] ~= nil
+                )
             if not there then
                 table.insert(violations, {
                     id = "A6",

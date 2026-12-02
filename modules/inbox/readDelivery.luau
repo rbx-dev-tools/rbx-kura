@@ -1,23 +1,22 @@
--- Narrows a stored value of unknown shape to a Delivery, or nil. Nothing here assumes the entry
+-- Narrows a stored entry of unknown shape to a Delivery, or nil. Nothing here assumes the entry
 -- was written by this build: an inbox is a zone other servers and tools write.
+--
+-- The stored form leaves out what its place says (`storedDelivery`): the key names the partner
+-- and the number, and `self`, the record that holds the zone, is the other end: the source of an
+-- outgoing entry (`outbox`), the target of an incoming one (`inbox`, `parked`).
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
+local splitKey = require("./splitKey")
 local asTable = Kura.plugin.asTable
 
-local function isCount(value: unknown): boolean
-    return type(value) == "number" and value % 1 == 0 and value >= 1
-end
-
-local function readDelivery(value: unknown): InboxTypes.Delivery?
+local function readDelivery(value: unknown, key: unknown, self: string, outgoing: boolean): InboxTypes.Delivery?
     local fields = asTable(value)
-    if fields == nil then
+    local partner, seq = splitKey(key)
+    if fields == nil or partner == nil or seq == nil then
         return nil
     end
-    local from, to, seq, operation = fields.from, fields.to, fields.seq, fields.operation
-    if type(from) ~= "string" or type(to) ~= "string" or type(operation) ~= "string" then
-        return nil
-    end
-    if type(seq) ~= "number" or not isCount(seq) then
+    local operation = fields.operation
+    if type(operation) ~= "string" then
         return nil
     end
     local after = fields.after
@@ -46,8 +45,8 @@ local function readDelivery(value: unknown): InboxTypes.Delivery?
         uniques = if #ids > 0 then ids else nil
     end
     return {
-        from = from,
-        to = to,
+        from = if outgoing then self else partner,
+        to = if outgoing then partner else self,
         seq = seq,
         after = if type(after) == "number" then after else nil,
         operation = operation,

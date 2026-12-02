@@ -16,7 +16,7 @@ local function warnSlowCopy(context: SessionTypes.Context, key: string, seconds:
     context.slowCopyWarned[key] = true
     context.services.report.warn(
         `a write of slice "{key}" took {string.format("%.2f", seconds * 1000)} ms in copy mode: `
-            .. `declare it with writes = "clone" and clone along the path each operation changes (A10)`
+            .. `declare it with writes = "clone" and clone along the path each operation changes`
     )
 end
 

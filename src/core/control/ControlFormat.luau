@@ -121,6 +121,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         migrations = true,
         serializer = true,
         kind = true,
+        valuables = true,
     },
     operation = { name = true, run = true, category = true, once = true, marker = true },
 }
@@ -173,6 +174,21 @@ local ROWS: { ControlTypes.Row } = {
         row = "Bounds of the orders, `maxPending`, `maxPerSender`, `maxBytes` (T3, X4)",
         kind = "elsewhere",
         where = "the config of `createOrders(store, config)`",
+    },
+    {
+        row = "Partners an inbox remembers, `sentKept`, `appliedMaxPartners`, `appliedKeepSeconds` (T3)",
+        kind = "elsewhere",
+        where = "the config of `createInbox(store, config)`",
+    },
+    {
+        row = "Credits parked, `parkedMaxEntries` (T3)",
+        kind = "elsewhere",
+        where = "the config of `createInbox(store, config)`",
+    },
+    {
+        row = "Markers of a record, `MAX_MARKERS`, and items on the ground, `maxItems` (A16, T1)",
+        kind = "elsewhere",
+        where = "a constant of the core for markers, the config of `createDrops(store, config)` for items",
     },
     {
         row = "Storage port (the injected services, A8)",

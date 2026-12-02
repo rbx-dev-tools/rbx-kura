@@ -2,8 +2,18 @@
 -- cannot read is left out.
 local Kura = require("./roblox_packages/Kura")
 local OrdersTypes = require("./OrdersTypes")
-local readOrder = require("./readOrder")
 local asTable = Kura.plugin.asTable
+
+local function readKind(value: unknown): OrdersTypes.OrderKind?
+    if value == "apply" then
+        return "apply"
+    elseif value == "hold" then
+        return "hold"
+    elseif value == "lift" then
+        return "lift"
+    end
+    return nil
+end
 
 local function readRefused(zone: unknown): { [string]: OrdersTypes.RefusedOrder }
     local refused: { [string]: OrdersTypes.RefusedOrder } = {}
@@ -11,12 +21,28 @@ local function readRefused(zone: unknown): { [string]: OrdersTypes.RefusedOrder 
     for id, value in stored do
         local fields = asTable(value)
         if type(id) == "string" and fields ~= nil then
-            local order, reason, number = readOrder(fields.order), fields.reason, fields.number
-            if order ~= nil and type(reason) == "string" and type(number) == "number" then
-                -- The reason was written by a build of this library from its own union. One a
-                -- newer build added is still a reason, shown as it is: Luau cannot check a
-                -- stored string against the union.
-                refused[id] = { order = order, reason = reason :: Kura.Reason, number = number }
+            local kind: OrdersTypes.OrderKind? = readKind(fields.kind)
+            local by, operation, reason, at, number =
+                fields.by, fields.operation, fields.reason, fields.at, fields.number
+            if
+                kind ~= nil
+                and type(by) == "string"
+                and (operation == nil or type(operation) == "string")
+                and type(reason) == "string"
+                and type(at) == "number"
+                and type(number) == "number"
+            then
+                refused[id] = {
+                    kind = kind,
+                    by = by,
+                    operation = if type(operation) == "string" then operation else nil,
+                    -- The reason was written by a build of this library from its own union. One
+                    -- a newer build added is still a reason, shown as it is: Luau cannot check a
+                    -- stored string against the union.
+                    reason = reason :: Kura.Reason,
+                    at = at,
+                    number = number,
+                }
             end
         end
     end

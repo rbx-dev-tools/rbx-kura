@@ -54,8 +54,10 @@ Testing.snapshot({
     samples = { coins = { { balance = 250 } } },
     writeMissing = process.env.CI == nil or WRITTEN_IN_CI, -- shown: writeMissing = process.env.CI == nil,
 })
+--- piece replay
 -- Loads every kept sample, of every past version, in this build.
 Testing.checkMigrations({ declare = declareAll, folder = SNAPSHOTS, files = files, json = json })
+--- end piece
 --- end
 
 return true

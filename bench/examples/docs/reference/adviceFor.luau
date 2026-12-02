@@ -49,7 +49,7 @@ local function adviceFor(reason: Kura.Reason): Advice
         return "fix"
     elseif reason == "OtherMode" or reason == "WrongKind" then
         return "fix"
-    elseif reason == "NotGranted" then
+    elseif reason == "NotGranted" or reason == "TooOld" then
         return "operator"
     elseif reason == "Corrupt" or reason == "MigrationFailed" or reason == "UnknownKeys" then
         return "operator"

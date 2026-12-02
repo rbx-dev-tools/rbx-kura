@@ -5,7 +5,7 @@
 local SessionTypes = require("../session/SessionTypes")
 
 local function reportImpure(context: SessionTypes.Context, label: string, difference: string)
-    local message = `{label} is not pure: two runs on the same input differ in {difference} (A11)`
+    local message = `{label} is not pure: two runs on the same input differ in {difference}`
     if context.environment ~= "live" then
         error(message, 0)
     end

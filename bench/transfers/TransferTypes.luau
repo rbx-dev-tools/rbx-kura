@@ -19,8 +19,7 @@ export type Pending = KuraTypes.Pending<nil>
 export type SliceDefinition = {
     key: string,
     default: unknown,
-    totals: { [string]: (data: unknown) -> number }?,
-    uniques: ((data: unknown) -> { [string]: boolean })?,
+    valuables: { [string]: KuraTypes.Valuable<unknown> }?,
 }
 
 export type OperationDefinition = {
@@ -84,6 +83,8 @@ export type NodeOptions = {
     orders: OrdersTypes.Config?,
     -- Seconds before an item nobody picked up goes back to its owner.
     returnSeconds: number?,
+    -- Items one record may have on the ground at once, when not the default.
+    maxItems: number?,
 }
 
 -- What a scenario script works with. It runs as the director thread of the world. Every action
@@ -111,6 +112,9 @@ export type Stage = {
     drop: (node: Node, userId: number, item: string) -> boolean,
     pickUp: (node: Node, userId: number, item: string) -> Pending?,
 }
+
+-- How `createPurgeStory` breaks the purge on purpose, for the specs that show it is caught.
+export type PurgeBite = "none" | "early" | "noFloor"
 
 export type Scenario = {
     name: string,
@@ -147,6 +151,8 @@ export type Stored = {
     record: RecordTypes.Record,
     sent: { [string]: number },
     applied: { [string]: number },
+    -- The highest number the record forgot from `applied` (design 11.3), 0 when none.
+    appliedFloor: number,
     outbox: { [string]: InboxTypes.Delivery },
     inbox: { [string]: InboxTypes.Delivery },
     parked: { [string]: InboxTypes.Delivery },

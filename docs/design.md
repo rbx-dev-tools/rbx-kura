@@ -1202,12 +1202,13 @@ local CoinsSlice = store.slice<<Coins>>({
     key = "coins",
     default = { balance = 0 },
     studio = { balance = 10000 },
+    -- What is value (A3, design 35.7): lowered only through an operation.
+    valuables = {
+        coins = function(data)
+            return data.balance
+        end,
+    },
 })
-
--- The quantity that is value (A3), declared on the handle before the first load.
-CoinsSlice.total("coins", function(data)
-    return data.balance
-end)
 
 return CoinsSlice
 ```
@@ -1306,7 +1307,8 @@ annotation (requirement A16). What each solver infers was measured with luau-lsp
 language server (section 0 of the requirements), and decided four things:
 
 - **Every call that takes a function of a slice's data is a method of the slice's handle**:
-  `operation`, `update`, `changed`, `beforeSave`, `total` and `uniques`. Neither solver types the
+  `operation`, `update`, `changed` and `beforeSave` (`total` and `uniques` were, until they became
+  the `valuables` of the definition, 35.7). Neither solver types the
   parameters of a function from a generic of the same call: with `store.operation({ slice,
   run = function(data, ...) })`, the old solver lost the types of the fields the body used
   (`balance: any`) and LuauSolverV2 reported an error, even now and then with `data` annotated;
@@ -1580,7 +1582,7 @@ in the order it was added and the first reason wins; a plug-in's `changeBlocked`
 them in an `update`, and after the `run` of an operation, so the first to refuse names the reason.
 `signals.applied` is the hook after: the
 `Applied` event of an operation. A plugin is a package of its own built on these two and
-nothing else (`modules/rateLimit`, E6); `docs/concepts/writing-a-module.md` says when a rule is a
+nothing else (`modules/rateLimit`, E6); `docs/guides/writing-a-plugin.md` says when a rule is a
 hook, a plugin or a module. The yield check of these hooks comes with `callGame` (20.3).
 
 ### 11.2 Receipts (T5, T6)
@@ -1633,7 +1635,8 @@ order, and the owner refuses it with `NotGranted` when its receipts do not hold 
 
 ### 11.3 Inbox and transfers (T1, T3, T4)
 
-**Zones.** Owner: `sent`, `applied`, `outbox`, `parked`. Third party: `inbox`.
+**Zones.** Owner: `sent`, `applied`, `sentFloor`, `appliedFloor`, `outbox`, `parked`. Third
+party: `inbox`.
 
 **API.** `inbox.transfer({ name, debit, credit })` pairs a debit operation with a credit operation.
 `inbox.send(fromId, toId, transfer, args) -> Pending<nil>`.
@@ -1643,10 +1646,14 @@ of applied ids, so what a record remembers is one number per partner.
 
 1. **Debit, in memory.** `send` checks `canMoveValue`, the switch for the transfer's channel, the
    player's rate limit (E6) and `OUTBOX_MAX_ENTRIES`. It runs the debit; the totals' differences
-   become `amounts`. In the same change of memory: `sent[target] + 1` gives `seq`, and the entry
-   `outbox["<target>#<seq>"]` is added, with `after`, the `seq` it follows (0 for the first). The
-   first `seq` of a pair is the creation time of the source key in milliseconds, plus one: a
+   become `amounts`. In the same change of memory the entry `outbox["<target>#<seq>"]` is added,
+   with `seq` the larger of the number after the last one of the pair and the time of the send in
+   milliseconds, and `after`, the `seq` it follows (0 for the first of a pair that never started,
+   none for a pair the source forgot, see "Bounded memory"). The pair's start is `sent[target]`,
+   else the larger of the creation time of the source key in milliseconds and `sentFloor`: a
    record erased and created again never reuses a number a target applied from the old record.
+   The stored entry holds `after`, the operation, its arguments and the non-empty `amounts` and
+   `uniques`: the source, the target and `seq` are in its key and in the record that holds it.
    A refusal settles the `Pending` at once.
 2. **Debit durable (T1).** A save is asked for at once. Nothing leaves the source until that save
    is `Saved`: the debit and the outgoing entry are then in the key, in one write.
@@ -1710,6 +1717,53 @@ answers `AlreadyApplied`.
   the inbox, release.
 
 Not in version 1: returning an entry to its sender when the target can never take it.
+
+**Bounded memory.** A record that trades with many players would keep one number per partner for
+ever in `sent` and `applied`. Both are bounded, behind one floor each, such that forgetting a
+partner never lets an entry apply twice nor be lost.
+
+- *Sender side.* After a send, `sent` keeps the `SENT_KEPT` (20) most recent targets; an older one
+  with an entry still in the outbox is kept. Each target forgotten raises `sentFloor` to its
+  number, in the same change of memory. A later send to it starts above `sentFloor` and carries
+  no `after`, so it is never credited in memory: it goes through the target's key, where the
+  deposit rules below decide. Numbers stay increasing per pair, because they start above every
+  number the source ever gave.
+- *Target side.* After a `Saved` write and after the load, the owner forgets a source when three
+  facts hold: its number is older than `APPLIED_KEEP_SECONDS` (30 days, the window W), the key
+  holds that number (`savedApplied`), and this session gave it no credit within W. Each source
+  forgotten raises `appliedFloor` to its number, in the same change of memory. The key holding
+  the number means the write that stored it also dropped every inbox entry at or below it.
+- *Deposit and credit.* For a source the target does not remember, `depositTransform` refuses an
+  entry at or below `appliedFloor` with `TooOld` (it may be one the target applied), and takes one
+  above it, unless `APPLIED_MAX_PARTNERS` (200) sources are already remembered, which gives
+  `InboxFull`. A credit in memory needs `after` equal to the remembered number, and for an unknown
+  source a number above the floor. The owner credits an inbox entry of an unknown source whatever
+  the floor: it was deposited above the floor of its time. A merge drops a partner that only the
+  key holds at or below the snapshot's floor, and takes the larger of the two floors.
+- *Why nothing applies twice.* An entry the target applied either has its source still in
+  `applied`, and is refused by `seq`, or its source was forgotten, which raised the floor to at
+  least its number, and is refused as `TooOld`. The floor never goes down (the merge takes the
+  larger), and the inbox drops entries only at or below an explicit `applied`.
+- *Why nothing is lost.* An entry is refused only at or below the floor. A floor reached `f` at a
+  time `t` only from a number older than `t - W`, and numbers are send times, so every number at
+  or below the floor was sent more than W before. A gift sent within W of its deposit is never
+  refused. A source's own pair starts above its `sentFloor`, so a forgotten target meets only new,
+  larger numbers. The `creditedAt` rule covers the entry that waited long and was credited with
+  an old number: its source is not forgotten before its sender saw the credit, or the sender's
+  next look would meet the floor and leave an applied entry in its outbox.
+- *The limit.* An entry whose deposit waits longer than W (a source offline for more than 30
+  days with an entry not yet delivered, while the target forgot it) is refused `TooOld`: it stays
+  in the source's outbox, in the key, reported by `inbox.tooOld` and by the `Pending` with the
+  reason `TooOld`, never credited twice. Support can apply it by an order.
+- `parked` keeps at most `PARKED_MAX_ENTRIES` (50): a credit refused when it is full answers
+  `Later` and stays in the inbox, not applied.
+
+The bench scenario `purgeUnderLoad` runs twelve players on three servers who give to each other
+for fifteen minutes with `sentKept` 2 and a window of 300 seconds, through failed, landed and
+delayed writes and a crash, about 90 partners forgotten a run: T1 and T3 hold on the keys at
+rest. Two bites prove the checker sees a wrong purge: a window of 0 loses gifts on their way
+(T3), and a purge that never writes its floor credits a gift twice (T3,
+`createPurgeStory.spec.luau`).
 
 ### 11.4 Transactions (T2, T6)
 
@@ -2620,23 +2674,22 @@ exactly what plain Luau uses, and they would be silently wrong.
 A total declared with `perItem(items, count)` keeps a weak cache from each frozen item table to
 what it adds, and from a frozen item list to its sum. Since a table is immutable and an unchanged
 item keeps its identity, only new tables are counted: 235 µs to 36 µs for the full pass on the
-inventory of 2,000 items. The declaration stays a function of the slice, so `measureTotals`, the
-registry and the types are unchanged:
+inventory of 2,000 items. The declaration stays a function of the slice, so `measureValuables`,
+the registry and the types are unchanged (written in `valuables` since 35.7):
 
 ```luau
-bag.total(
-    "materials",
-    Kura.perItem(function(data: Bag)
+valuables = {
+    materials = Kura.perItem(function(data: Bag)
         return data.items
     end, function(item: Item)
         return if item.kind == "material" then item.count else 0
-    end)
-)
+    end),
+}
 ```
 
 A table that is not frozen (a slice whose freeze a live game turned off) is counted every time, so
-the cache is sound whatever the options. A total written as a plain function keeps the full pass,
-and so do `uniques`.
+the cache is sound whatever the options. An amount written as a plain function keeps the full
+pass, and so does a set of ids.
 
 ### 19.4 Checking only new tables
 
@@ -4203,7 +4256,7 @@ slice declared after the seal raises, as a total declared after a load does toda
 | a move reads its own slice | `wallet step 1 reads wallet itself` |
 | a `down` on the step after a label a move reads | `inventory step 3 drops what wallet step 1 moves, and cannot declare a way back` |
 | a cycle | the message of 30.2 |
-| `totals` missing on a move into a slice with totals | `wallet step 1 moves into a slice that declares totals, and declares none` |
+| `totals` missing on a move into a slice with an amount among its valuables | `wallet step 1 moves into a slice that declares amounts, and declares no totals` |
 | `rollout = "twoStep"` without the switches module | `rollout "twoStep" needs the switches module, which turns on the pairs a build writes` |
 
 **Where a failure surfaces.** In Studio and in tests, the seal raises, naming the step and the
@@ -6202,3 +6255,55 @@ alias and no reading of the old key: a record an earlier build wrote is not conv
 record format 2 (30.12). Internal verbs keep their names where they mean the whole write of a
 record (`encodeSlices`, `encodePair`, `decodeView`), and the JSON encoder of the services stays
 `encode` and `decode`.
+
+### 35.7 Valuables
+
+`total(name, measure)` and `uniques(list)` left the slice handle for one optional field of the
+slice definition, `valuables`, a table of names to pure functions of the slice's data:
+
+```luau
+local bag = store.slice<<Bag>>({
+    key = "bag",
+    default = { coins = 0, swords = {} },
+    valuables = {
+        coins = function(data) return data.coins end,
+        swords = function(data) return data.swords end,
+    },
+})
+```
+
+Put in `valuables` what a player can buy, trade or lose; leave everything else out.
+
+- **Two kinds, fixed at the declaration.** A function that gives a number is an *amount*: lowered
+  only through an operation (A3), a change that lowers it is gated while value cannot move, and
+  audit counts it. One that gives a set of ids `{ [string]: boolean }` (the ids set to true are
+  held) holds *unique items* (I1): none dropped without an operation, none held by two valuables
+  of the slice. `declareValuables` calls each function once on the default, through the yield
+  check (A12), and what it gives fixes the kind; `measureValuables` raises when a later call gives
+  the other kind, or a value of neither, and when one id is held under two names of the slice.
+  It runs inside the game call of the change, so the raise refuses it with nothing kept.
+- **A name adds up across slices.** The registry keeps the kind of each name
+  (`valuableKinds`), and a slice that declares a name with the other kind is refused. What moved
+  is reported by name: `deltas` and `balances` for the amounts, as before, and `uniquesIn` and
+  `uniquesOut` now map each unique valuable to the ids that came in and went out, sorted. Audit
+  events carry the same maps, and `applyAll` still nets the amounts by name and the ids across
+  slices, so an item that moves from one slice to another under one name has not left. A module
+  that carries ids from one record to another (the inbox) merges the lists (`mergeLists`) and
+  keeps its stored form, a flat list of ids.
+- **Declared with the slice, so never late.** The old handle calls had to come before the first
+  load; a field of the definition cannot come late, and the seal sees the kinds when it checks
+  that a move into a slice with an amount declares its `totals` (S6). An `unlocked` instance
+  refuses a slice with `valuables` (C3).
+- **`perItem` is kept, for its cost alone.** On an inventory of 2,000 items a full pass costs
+  235 µs on a live server and 36 µs with the cache per frozen item (section 0); an amount summed
+  over items is still written `perItem(items, count)`, now inside `valuables`. A set of ids has
+  no helper: it is built whole at each call, as `uniques` was.
+- **Typing.** This is the one function of a slice's data that is not a method of its handle
+  (A16), and the measures of section 0 shape it. A valuable is typed `(data: T) -> any`, with the
+  kind checked at run time: under the old solver a function annotated `-> number`, inline or
+  named, is not taken for `-> number | { [string]: boolean }` in a table given to a generic
+  call. `data` is typed under both solvers when the call names the slice's type,
+  `slice<<T>>({ ... })`; with no type named, LuauSolverV2 failed to solve such calls in several
+  specs of this repository, the error sometimes on a later `slice` call of the same file, while
+  one call alone in the completion fixture analysed clean (`valuables.untyped`). The docs
+  therefore write `slice<<T>>` for every slice that has valuables.

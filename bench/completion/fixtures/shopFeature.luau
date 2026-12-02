@@ -17,9 +17,19 @@ export type Coins = { balance: number, history: { number } }
 type Item = { kind: string, level: number }
 type Gear = { equipped: string?, slots: number }
 type Guild = { bank: number, members: { [string]: boolean } }
+type Bag = { gold: number, swords: { [string]: boolean } }
 
 local NO_COINS: Coins = { balance = 0, history = {} }
 local NO_GUILD: Guild = { bank = 0, members = {} }
+local NO_BAG: Bag = { gold = 0, swords = {} }
+
+local function goldOf(data: Bag): number
+    return data.gold
+end
+
+local function swordsOf(data: Bag): { [string]: boolean }
+    return data.swords
+end
 
 return function(services: Kura.Services, userId: number)
     local store = Kura.createStore({
@@ -29,36 +39,53 @@ return function(services: Kura.Services, userId: number)
     })
     local _signals = store.--[[@store]]signals
 
-    -- A slice: a key and a default. Its total is declared on its handle.
+    -- A slice: a key and a default.
     local coinsSlice = store.slice({
         key = "coins",
         default = NO_COINS,
         --[[@slice.options]]maxBytes = 4000,
     })
-    coinsSlice.total("coins", function(data)
-        return data.--[[@total.data]]balance
-    end)
     local _key = coinsSlice.--[[@slice.handle]]key
 
-    -- A slice typed by its default alone, and its unique items.
+    -- A slice typed by its default alone.
     local inventorySlice = store.slice({ key = "inventory", default = { items = {} :: { [string]: Item } } })
-    inventorySlice.uniques(function(data)
-        local held: { [string]: boolean } = {}
-        for id in data.--[[@uniques.data]]items do
-            held[id] = true
-        end
-        return held
-    end)
 
     -- A slice whose type is named at the call: its default needs no typed local and may leave out
     -- an optional field.
-    local gearSlice = store.slice<<Gear>>({ key = "gear", default = { slots = 4 } })
+    local _gearSlice = store.slice<<Gear>>({ key = "gear", default = { slots = 4 } })
     local _withOptional = store.slice<<Gear>>({ key = "gearFull", --[[@gear.optional=default = { slots = 4, equipped = "sword" } })]]default = { slots = 4 } })
     local _wrongType = store.slice<<Gear>>({ key = "gearWrong", --[[@gear.wrong=default = { slots = "four" } })]]default = { slots = 4 } })
     local _missing = store.slice<<Gear>>({ key = "gearMissing", --[[@gear.missing=default = { equipped = "sword" } })]]default = { slots = 4 } })
-    gearSlice.total("slots", function(data)
-        return data.--[[@gear.data]]slots
-    end)
+    local _gearValued = store.slice<<Gear>>({
+        key = "gearValued",
+        default = { slots = 4 },
+        valuables = {
+            slots = function(data)
+                return data.--[[@gear.data]]slots
+            end,
+        },
+    })
+
+    -- What a player can buy, trade or lose: an amount and a set of unique ids, typed once the call
+    -- names the slice's type. A named function typed `-> number` is taken as it is.
+    local _bagSlice = store.slice<<Bag>>({
+        key = "bag",
+        default = NO_BAG,
+        valuables = {
+            gold = function(data)
+                return data.--[[@valuables.amount]]gold
+            end,
+            swords = function(data)
+                local held: { [string]: boolean } = {}
+                for id in data.--[[@valuables.set]]swords do
+                    held[id] = true
+                end
+                return held
+            end,
+        },
+    })
+    local _wallet = store.slice<<Bag>>({ key = "wallet", default = NO_BAG, --[[@valuables.named=valuables = { gold = goldOf, swords = swordsOf } })]]valuables = { gold = goldOf } })
+    --[[@valuables.untyped=local _untyped = store.slice({ key = "untyped", default = NO_BAG, valuables = { gold = function(data) return data.gold end } })]]local _untyped = store.slice<<Bag>>({ key = "untyped", default = NO_BAG, valuables = { swords = swordsOf } })
 
     -- Operations: only the arguments are annotated, since nothing else says what they are.
     local earn = coinsSlice.operation({

@@ -5,4 +5,7 @@ return table.freeze({
     -- An item nobody picked up goes back to its owner after this long. It goes back earlier when
     -- the owner takes it, and at the owner's next load when the session ended meanwhile.
     DROP_RETURN_SECONDS = 300,
+    -- The most items one record has on the ground at once (tunable C1). One more is refused with
+    -- "TooMany" before anything is marked: the zone stays bounded and the item stays the owner's.
+    GROUND_MAX_ITEMS = 50,
 })

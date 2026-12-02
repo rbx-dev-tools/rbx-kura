@@ -1,14 +1,18 @@
 -- The worst case: every module on, every bound full. It starts from the record the typical hour
--- wrote (`playHour`), so the core's fields are the library's own, and replaces each zone by one at its bound
--- with entries of the stored shape the module's types give: 500 purchase ids, a full outbox and
--- inbox, 100 pending orders of the largest size allowed, 500 done and 50 refused, a hold, a
--- prepared transaction of four participants with 20 outcomes, slots, and the zones no bound limits
--- at the counts `OverheadFormat` states. Arguments of gifts are those of the hour (`{ amount }`):
--- the inbox bounds the count of its entries, not their size. Pure.
+-- wrote (`playHour`), so the core's fields are the library's own, and replaces each zone by one
+-- at its bound with entries of the stored shape the module's types give: 500 purchase ids, the
+-- partners `sent` and `applied` keep with their floors, a full outbox, inbox and `parked`, 100
+-- pending orders of the largest size allowed, 500 done and 50 refused, a hold, a prepared
+-- transaction of four participants with 20 outcomes, slots, 200 markers of the longest name, 50
+-- items on the ground, and the zones bounded by the game's catalogue at the counts
+-- `OverheadFormat` states. Arguments of gifts are those of the hour (`{ amount }`): the inbox
+-- bounds the count of its entries, not their size. Pure.
+local DropFormat = require("../../modules/drops/DropFormat")
 local DropTypes = require("../../modules/drops/DropTypes")
 local GiftTypes = require("../../modules/gifts/GiftTypes")
 local InboxFormat = require("../../modules/inbox/InboxFormat")
 local InboxTypes = require("../../modules/inbox/InboxTypes")
+local MarkerFormat = require("../../src/core/operations/MarkerFormat")
 local OrdersFormat = require("../../modules/orders/OrdersFormat")
 local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local OverheadFormat = require("./OverheadFormat")
@@ -19,6 +23,7 @@ local RecordsTypes = require("../../src/core/records/RecordsTypes")
 local TransactionFormat = require("../../modules/transactions/TransactionFormat")
 local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local asTable = require("../../src/libraries/asTable")
+local storedDelivery = require("../../modules/inbox/storedDelivery")
 
 local NOW = 1_800_003_600
 
@@ -27,18 +32,19 @@ local function playerRecord(n: number): string
     return string.format("player/u%d", 2_000_000_000 + n)
 end
 
-local function delivery(from: string, to: string, seq: number): InboxTypes.Delivery
+local function delivery(from: string, to: string, seq: number): InboxTypes.StoredDelivery
     local amount = OverheadFormat.GIFT_AMOUNT
-    return {
+    -- The pair's number before it, a minute earlier: numbers follow the time of the send in ms.
+    return storedDelivery({
         from = from,
         to = to,
         seq = seq,
+        after = seq - 60_000,
         operation = "Coins.earn",
         args = { amount = amount },
         amounts = { coins = amount },
-    }
+    })
 end
-
 -- An order as a tool sends it, its note grown until the stored order takes the most bytes an
 -- order may take.
 local function largestOrder(seq: number, encode: (value: unknown) -> string): OrdersTypes.SupportOrder
@@ -66,25 +72,33 @@ local function buildWorst(typical: unknown, encode: (value: unknown) -> string):
     end
     meta[ReceiptFormat.ZONE] = receipts
 
+    -- Numbers follow the time of the send in milliseconds: 13 digits.
+    local seq = NOW * 1000
     local sent: { [string]: number }, applied: { [string]: number } = {}, {}
-    for n = 1, OverheadFormat.PARTNERS do
-        sent[playerRecord(n)] = 100
-        applied[playerRecord(n)] = 100
+    for n = 1, InboxFormat.SENT_KEPT do
+        sent[playerRecord(n)] = seq
+    end
+    for n = 1, InboxFormat.APPLIED_MAX_PARTNERS do
+        applied[playerRecord(n)] = seq
     end
     meta[InboxFormat.ZONE_SENT], meta[InboxFormat.ZONE_APPLIED] = sent, applied
-    local outbox: { [string]: InboxTypes.Delivery } = {}
+    meta[InboxFormat.ZONE_SENT_FLOOR], meta[InboxFormat.ZONE_APPLIED_FLOOR] = seq - 1, seq - 1
+    local outbox: { [string]: InboxTypes.StoredDelivery } = {}
     for n = 1, InboxFormat.OUTBOX_MAX_ENTRIES do
-        outbox[`{playerRecord(n)}#101`] = delivery(self, playerRecord(n), 101)
+        outbox[`{playerRecord(n)}#{seq + 1}`] = delivery(self, playerRecord(n), seq + 1)
     end
     meta[InboxFormat.ZONE_OUTBOX] = outbox
-    -- The inbox full, 10 entries of each of 10 senders; as many parked, the quota of one inbox.
-    local inbox: { [string]: InboxTypes.Delivery }, parked: { [string]: InboxTypes.Delivery } = {}, {}
+    -- The inbox full, 10 entries of each of 10 senders; `parked` full.
+    local inbox: { [string]: InboxTypes.StoredDelivery } = {}
     local senders = InboxFormat.INBOX_MAX_ENTRIES // InboxFormat.INBOX_MAX_PER_SENDER
     for sender = 1, senders do
-        for seq = 101, 100 + InboxFormat.INBOX_MAX_PER_SENDER do
-            inbox[`{playerRecord(sender)}#{seq}`] = delivery(playerRecord(sender), self, seq)
-            parked[`{playerRecord(senders + sender)}#{seq}`] = delivery(playerRecord(senders + sender), self, seq)
+        for n = 1, InboxFormat.INBOX_MAX_PER_SENDER do
+            inbox[`{playerRecord(sender)}#{seq + n}`] = delivery(playerRecord(sender), self, seq + n)
         end
+    end
+    local parked: { [string]: InboxTypes.StoredDelivery } = {}
+    for n = 1, InboxFormat.PARKED_MAX_ENTRIES do
+        parked[`{playerRecord(senders + n)}#{seq + 1}`] = delivery(playerRecord(senders + n), self, seq + 1)
     end
     meta[InboxFormat.ZONE_INBOX], meta[InboxFormat.ZONE_PARKED] = inbox, parked
 
@@ -101,7 +115,7 @@ local function buildWorst(typical: unknown, encode: (value: unknown) -> string):
     local refused: { [string]: OrdersTypes.RefusedOrder } = {}
     for n = 1, OrdersFormat.REFUSED_KEPT do
         refused[string.format(OverheadFormat.WORST_ORDER_ID, 2000 + n)] =
-            { order = largestOrder(n, encode), reason = "Refused", number = n }
+            { kind = "apply", by = "support", operation = "Coins.earn", reason = "Refused", at = NOW, number = n }
     end
     meta[OrdersFormat.ZONE_REFUSED] = refused
     local hold: OrdersTypes.Hold =
@@ -128,8 +142,10 @@ local function buildWorst(typical: unknown, encode: (value: unknown) -> string):
     meta[TransactionFormat.ZONE] = tx
 
     local markers: { [string]: number } = {}
-    for n = 1, OverheadFormat.MARKERS do
-        markers[OverheadFormat.MARKER_NAME .. n] = NOW
+    for n = 1, MarkerFormat.MAX_MARKERS do
+        -- Names of the longest length allowed.
+        local name = OverheadFormat.MARKER_NAME .. n
+        markers[name .. string.rep("x", MarkerFormat.MAX_NAME_LENGTH - #name)] = NOW
     end
     meta.markers = markers
     local intents: { [string]: GiftTypes.Intent } = {}
@@ -143,7 +159,7 @@ local function buildWorst(typical: unknown, encode: (value: unknown) -> string):
     end
     meta.passes = passes
     local ground: { [string]: DropTypes.Grounded } = {}
-    for n = 1, OverheadFormat.GROUND do
+    for n = 1, DropFormat.GROUND_MAX_ITEMS do
         ground[string.format("sword-%08x", n)] =
             { kind = "Swords.drop", args = { id = string.format("sword-%08x", n) } }
     end

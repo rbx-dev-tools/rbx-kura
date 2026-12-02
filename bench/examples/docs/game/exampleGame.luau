@@ -28,26 +28,33 @@ local function createExampleGame(services: Kura.Services?)
     local inbox = Inbox.create(store)
 
     -- Coins: a slice is a key and a default, and `<<Coins>>` gives it a named type. The balance is
-    -- value, so it is declared as a total: the library then knows when coins leave a record.
+    -- value, so it is one of its valuables: the library then knows when coins leave a record.
     local coins = store.slice<<Coins>>({
         key = "coins",
         default = { balance = 0 },
         studio = { balance = 10000 }, -- what a new profile starts with in Studio
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
     })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
 
-    -- The inventory: each item has an id of its own, declared as unique, so an item can never be
-    -- in two records at once.
-    local inventory = store.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
-    inventory.uniques(function(data)
-        local held: { [string]: boolean } = {}
-        for id in data.items do
-            held[id] = true
-        end
-        return held
-    end)
+    -- The inventory: each item has an id of its own, a valuable that gives a set of ids, so an item
+    -- can never be in two records at once.
+    local inventory = store.slice<<Inventory>>({
+        key = "inventory",
+        default = { items = {} },
+        valuables = {
+            items = function(data)
+                local held: { [string]: boolean } = {}
+                for id in data.items do
+                    held[id] = true
+                end
+                return held
+            end,
+        },
+    })
 
     -- Operations: pure functions of the data and of their arguments. `data` needs no annotation;
     -- the arguments do, and so do the results of an operation that can refuse (nil refuses).

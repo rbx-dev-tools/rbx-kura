@@ -1,6 +1,6 @@
 # Trades
 
-For what must change in several records or not at all: a trade between two players, or between a player and a world record. The promise is T2: **a trade is all or nothing.** Ready to use: the protocol is proved on the bench under every fault it injects ([the proof](../transactions.md)), and the decisions go to a store the library keeps for you.
+For what must change in several records or not at all: a trade between two players, or between a player and a world record. Its promise: **a trade is all or nothing.** Ready to use: it is tested on the simulation under every failure it injects ([the proof](../transactions.md)), and the decisions go to a store the library keeps for you.
 
 ## Installing it
 
@@ -28,14 +28,24 @@ return function(store: Kura.Store)
     -- Before any player is loaded. The decisions go to the built-in store.
     local transactions = Transactions.create(store)
 
-    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
-    local swords = store.slice<<Swords>>({ key = "swords", default = { owned = {} } })
-    swords.uniques(function(data)
-        return data.owned
-    end)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
+    local swords = store.slice<<Swords>>({
+        key = "swords",
+        default = { owned = {} },
+        valuables = {
+            swords = function(data)
+                return data.owned
+            end,
+        },
+    })
 
     local pay = coins.operation({
         name = "Coins.pay",

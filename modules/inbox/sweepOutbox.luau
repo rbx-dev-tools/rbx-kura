@@ -1,7 +1,8 @@
 -- The sweeper of a record nobody holds (design 11.3): reads the record and deposits the entries
 -- of its outbox, for each target the lowest sequence number first and the next only once that
 -- deposit is confirmed, stopping a target on the first that is not. Yields. It is what a tool
--- runs over a list of keys for the transfers whose source server crashed after the debit.
+-- runs over a list of records ("<kind>/<key>", found through `locate`) for the transfers whose
+-- source server crashed after the debit.
 --
 -- The services are the engine's (`createRobloxServices`) unless `given`: a tool outside Roblox, or
 -- a spec, hands its own.
@@ -23,10 +24,14 @@ type Swept = InboxTypes.Swept
 local function sweepOutbox(
     locate: (record: string) -> Kura.Name?,
     limits: InboxTypes.Limits,
-    place: Kura.Name,
+    source: string,
     given: Kura.Services?
 ): Swept
     local services: Kura.Services = given or createRobloxServices()
+    local place = locate(source)
+    if place == nil then
+        return { outcome = "Absent", delivered = 0, waiting = 0 }
+    end
     local value: unknown = nil
     local unread = safeRun(function()
         value = services.dataStores.getFresh(place.store, place.key)
@@ -47,7 +52,7 @@ local function sweepOutbox(
 
     local delivered, waiting = 0, 0
     local stopped: { [string]: boolean } = {}
-    for _, entry in sortedEntries(readDeliveries(record.zones[InboxFormat.ZONE_OUTBOX]), true) do
+    for _, entry in sortedEntries(readDeliveries(record.zones[InboxFormat.ZONE_OUTBOX], source, true), true) do
         local target = locate(entry.to)
         if stopped[entry.to] or target == nil then
             waiting += 1

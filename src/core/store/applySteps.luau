@@ -11,10 +11,10 @@
 -- check (A11).
 --
 -- Whether the change lets value out is measured on the whole, updates included: the differences
--- of the totals are added by name and a unique item that leaves one slice for another has not
--- left the record. A change that lowers a total or drops an item needs value free to move, for the
--- record and for each slice it touches, or it is refused with the reason ("NotConfirmed",
--- "Closing", what a plug-in blocks it with) and nothing changes.
+-- of the amounts are added by valuable name and a unique item that leaves one slice for another
+-- has not left the record. A change that lowers an amount or drops an item needs value free to
+-- move, for the record and for each slice it touches, or it is refused with the reason
+-- ("NotConfirmed", "Closing", what a plug-in blocks it with) and nothing changes.
 --
 -- A slice a plug-in reserves is not changed at all, value or not (`changeRefusal`): the change is
 -- refused with the reason of the plug-in ("Busy" for a pending transaction).
@@ -33,7 +33,7 @@
 -- and finds the record as all the steps left it.
 --
 -- `counterpart` is the other record of a transfer, when a module applies the steps: it goes to
--- the listeners of `applied` with the session, the record and the totals after each step.
+-- the listeners of `applied` with the session, the record and the amounts after each step.
 local KuraTypes = require("../../KuraTypes")
 local MarkerFormat = require("../operations/MarkerFormat")
 local OperationTypes = require("../operations/OperationTypes")
@@ -43,6 +43,7 @@ local askAllow = require("./askAllow")
 local callGame = require("../../libraries/callGame")
 local changeRefusal = require("../session/changeRefusal")
 local classifyFlow = require("../operations/classifyFlow")
+local countMarkers = require("../operations/countMarkers")
 local failureVerb = require("../../libraries/failureVerb")
 local findEditLowered = require("./findEditLowered")
 local keepMarkers = require("../operations/keepMarkers")
@@ -183,6 +184,11 @@ local function applySteps(
             if not decided and (marked[markerName] or known[markerName] ~= nil) then
                 return refuseStep("Duplicate", markerName, index, planned, { kind = "rule" }), results, applied
             end
+            -- The zone is bounded: past `MAX_MARKERS` a new marker is refused, so the grant is
+            -- never given without the marker that keeps it from being given twice.
+            if not decided and countMarkers(known, marked) >= MarkerFormat.MAX_MARKERS then
+                return refuseStep("TooMany", markerName, index, planned, { kind = "rule" }), results, applied
+            end
             marked[markerName] = true
         end
         -- An operation answers its result, an update the value it leaves (A19).
@@ -223,11 +229,15 @@ local function applySteps(
         for name, difference in outcome.deltas do
             net[name] = (net[name] or 0) + difference
         end
-        for _, unique in outcome.uniquesIn do
-            arrived[unique] = true
+        for _, ids in outcome.uniquesIn do
+            for _, unique in ids do
+                arrived[unique] = true
+            end
         end
-        for _, unique in outcome.uniquesOut do
-            left[unique] = true
+        for _, ids in outcome.uniquesOut do
+            for _, unique in ids do
+                left[unique] = true
+            end
         end
         if operation == nil then
             table.insert(flows, { slice = key, deltas = outcome.deltas, uniquesOut = outcome.uniquesOut })

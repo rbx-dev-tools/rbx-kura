@@ -1,7 +1,7 @@
 -- The audit module (design 11.5, requirements A4, I2, I5): every operation applied becomes one
 -- event, handed to `sink` in batches. Created before any player is loaded.
 --
---   local audit = Kura.createAudit(store, { send = function(batch) ... end })
+--   local audit = Audit.create(store, { send = function(batch) ... end })
 --
 -- It runs on the services of the instance (`store.host.services`): its clocks and tasks, its
 -- reports, and the job id and build of the server, which every batch carries.

@@ -41,11 +41,17 @@ export type SupportOrder = {
     seq: number,
 }
 
--- An order the owner could not apply: kept with its reason so a tool reads it, and done, so it is
--- never tried again.
+-- An order the owner could not apply: done, so it is never tried again, and kept as a summary so
+-- a tool reads what was refused and why. Never the whole order: its arguments and note go to the
+-- warning of the server that refused it, so the zone keeps a bounded size.
 export type RefusedOrder = {
-    order: SupportOrder,
+    kind: OrderKind,
+    by: string,
+    -- The operation an "apply" order named. Absent for a hold or a lift.
+    operation: string?,
     reason: Kura.Reason,
+    -- When the owner refused it, in seconds (os.time of that server).
+    at: number,
     -- The order of arrival among the orders done, for the bound of the zone.
     number: number,
 }

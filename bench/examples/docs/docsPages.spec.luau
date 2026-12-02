@@ -1,7 +1,7 @@
 -- Keeps the user documentation true to the code: every block of the pages is what its fixture
 -- shows (the fixtures are analysed by `lune run analyze` and `lune run completion`, and run by
 -- their specs), the reference pages list every reason and every option, and the site's navigation
--- lists every page.
+-- or its Internals page lists every page.
 local ControlFormat = require("../../../src/core/control/ControlFormat")
 local DocsFormat = require("./DocsFormat")
 local Kura = require("../../../src")
@@ -14,6 +14,8 @@ local syncPage = require("./syncPage")
 
 local REASONS = "docs/reference/reasons.md"
 local OPTIONS = "docs/reference/options.md"
+-- The internal pages are left out of the sidebar and listed on this page.
+local INTERNALS = "docs/internals.md"
 
 local function read(path: string): string
     return (string.gsub(fs.readFile(path), "\r\n", "\n"))
@@ -74,8 +76,9 @@ return function(spec: SpecTypes.Spec)
     spec.test("every example is shown on a page", function(expect)
         local shown: { [string]: boolean } = {}
         for _, path in DocsFormat.PAGES do
+            -- A piece shows its fixture, which its spec still runs whole.
             for _, name in syncPage(read(path), readExample).shown do
-                shown[name] = true
+                shown[string.match(name, "^([^.]+)") or name] = true
             end
         end
         local fixtures = listFixtures()
@@ -115,13 +118,15 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
-    spec.test("the navigation of the site lists every page", function(expect)
+    spec.test("the navigation of the site, or its Internals page, lists every page", function(expect)
         local navigation = string.match(read("mkdocs.yml"), "\nnav:\n(.*)$") or ""
+        local internals = read(INTERNALS)
         local pages: { string } = {}
         pagesBelow("docs", pages)
         for _, path in pages do
             local relative = string.sub(path, #"docs/" + 1)
-            expect.truthy(holds(navigation, `: {relative}\n`), `mkdocs.yml does not list {relative}`)
+            local listed = holds(navigation, `: {relative}\n`) or holds(internals, `]({relative})`)
+            expect.truthy(listed, `neither mkdocs.yml nor {INTERNALS} lists {relative}`)
         end
     end)
 end

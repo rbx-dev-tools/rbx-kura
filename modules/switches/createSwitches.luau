@@ -1,7 +1,7 @@
 -- The switches module (design 11.6, requirement X1): features a game can turn off live, and the
 -- pairs of versions a two-step rollout writes. Created before any player is loaded.
 --
---   local switches = Kura.createSwitches(store, { defaults = { shop = true } })
+--   local switches = Switches.create(store, { defaults = { shop = true } })
 --
 -- It runs on the services of the instance (`store.host.services`), and reads the key
 -- `switches` of the store its naming gives the kind `switches` (`mygame.switches`) without

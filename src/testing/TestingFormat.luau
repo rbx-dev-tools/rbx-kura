@@ -13,6 +13,8 @@ local MODULE_ZONES: { { module: TestingTypes.ModuleName, zone: string } } = {
     { module = "inbox", zone = "outbox" },
     { module = "inbox", zone = "parked" },
     { module = "inbox", zone = "inbox" },
+    { module = "inbox", zone = "sentFloor" },
+    { module = "inbox", zone = "appliedFloor" },
     { module = "orders", zone = "orders" },
     { module = "orders", zone = "ordersDone" },
     { module = "orders", zone = "ordersRefused" },

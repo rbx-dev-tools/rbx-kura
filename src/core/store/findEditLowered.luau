@@ -1,5 +1,5 @@
 -- What the update steps of one `applyAll` lower, measured on the whole change (requirements A3,
--- A19): the sum of their differences per total, and the unique items they drop that no step of the
+-- A19): the sum of their differences per amount, and the unique items they drop that no step of the
 -- change brings back in. An item an update takes out of one slice and another step puts in
 -- another has not left the record. Answers the slice of the last update step that lowered it, and
 -- what it lowers in words, or nil when the updates let nothing out.
@@ -17,9 +17,11 @@ local function findEditLowered(flows: { StoreTypes.EditFlow }, arrived: { [strin
         end
     end
     for _, flow in flows do
-        for _, unique in flow.uniquesOut do
-            if not arrived[unique] then
-                return flow.slice, `the unique item "{unique}"`
+        for name, ids in flow.uniquesOut do
+            for _, unique in ids do
+                if not arrived[unique] then
+                    return flow.slice, `the unique item "{unique}" of "{name}"`
+                end
             end
         end
     end
@@ -35,7 +37,7 @@ local function findEditLowered(flows: { StoreTypes.EditFlow }, arrived: { [strin
     if name == nil then
         return nil, nil
     end
-    return by[name], `the total "{name}"`
+    return by[name], `the valuable "{name}"`
 end
 
 return findEditLowered

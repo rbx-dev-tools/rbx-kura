@@ -1,6 +1,6 @@
 -- The game-pass module (requirement T7): a free trial never becomes a permanent good.
 --
---   local passes = Kura.createGamePasses(store, {
+--   local passes = GamePasses.create(store, {
 --       passes = { vip = VIP_PASS_ID },
 --       check = function(userId, passId)
 --           local player = Players:GetPlayerByUserId(userId)

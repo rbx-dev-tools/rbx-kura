@@ -21,8 +21,8 @@ local NamingTypes = require("./core/naming/NamingTypes")
 -- each source exactly after its labelled step (nil when the record did not hold it). The source's
 -- next step drops what moved. `totals`, on a move only, are measured on the sources and this
 -- slice, by key, before the move and after the steps that drop what moved, and must give the same
--- numbers; `loses` names a total that may go down. A move into a slice that declares totals must
--- declare its own.
+-- numbers; `loses` names a total that may go down. A move into a slice that declares an amount
+-- among its valuables must declare its own totals.
 export type Migration = {
     label: string?,
     up: ((old: unknown) -> unknown)?,
@@ -63,9 +63,21 @@ export type RetiredSliceDefinition = {
 -- written.
 export type Schema = { [string]: { serializer: number, version: number, switch: string } }
 
+-- What a valuable of a slice gives for one of its values (design 35.7): a number, an amount a
+-- player holds, or a set of ids `{ [string]: boolean }`, the unique items held (those set to true).
+-- Which of the two is fixed by its first call, on the default, and never changes: both are checked
+-- at run time, since the type below cannot say them (requirements, section 0).
+export type Valuable<T> = (data: T) -> any -- any: the old solver refuses a function typed `-> number` for `-> number | { [string]: boolean }` in a table a generic call takes
+
 export type SliceDefinition<T> = {
     key: string,
     default: T,
+    -- What a player can buy, trade or lose, by name; everything else stays out (A3, I1, design
+    -- 35.7). An amount is lowered only through an operation, and a set of ids loses no item but
+    -- through one; each is counted by audit and `applied` under its name, which adds up across
+    -- slices. Pure, never yields. `data` is typed when the call names the slice's type,
+    -- `slice<<T>>(...)`: with no type named, LuauSolverV2 cannot solve the call.
+    valuables: { [string]: Valuable<T> }?,
     -- What a new profile starts with in Studio, instead of `default`.
     studio: T?,
     -- Inferred from `default` when absent.
