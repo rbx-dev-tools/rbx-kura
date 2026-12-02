@@ -16,6 +16,7 @@ local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../naming/NamingTypes")
 local RecordFormat = require("../record/RecordFormat")
 local RecordTypes = require("../record/RecordTypes")
+local RecordsTypes = require("./RecordsTypes")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
 local callWithin = require("../../libraries/callWithin")
@@ -31,8 +32,6 @@ local removeKey = require("./removeKey")
 local safeCall = require("../../libraries/safeCall")
 local subjectOf = require("../naming/subjectOf")
 local writeRecord = require("../record/writeRecord")
-
-type Seen = "Repaired" | "Absent" | "NotCorrupt"
 
 -- The stamp of the fixed record, never an owner write (A20, design 29.5).
 local function notOwner(written: RecordTypes.Written?): RecordTypes.Written?
@@ -79,7 +78,7 @@ local function repairCorruptRecord(
     local name = nameRecord(context.naming, id, isStudio)
     local userId = ownerOf(subjectOf(id))
     local store = services.dataStores.get(name.store)
-    local seen: { outcome: Seen? } = { outcome = nil }
+    local seen: { outcome: RecordsTypes.RepairSeen? } = { outcome = nil }
     context.budget.spend()
     local answer = callWithin(
         services.tasks.spawn,
@@ -131,7 +130,7 @@ local function repairCorruptRecord(
             return true
         end
     )
-    local outcome: Seen? = seen.outcome
+    local outcome: RecordsTypes.RepairSeen? = seen.outcome
     if answer.status ~= "returned" or outcome == nil then
         return "SaveFailed", "the write gave no answer: read the quarantine and the key before trying again"
     elseif outcome == "Absent" then
