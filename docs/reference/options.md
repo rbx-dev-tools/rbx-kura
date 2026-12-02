@@ -217,7 +217,7 @@ What a load does with a record that holds a slice this build does not declare, l
 - `"keep"`: the record loads as it is and the next save keeps the key. A build never touches what it does not know.
 - `"refuse"`: the load answers `UnknownKeys` before the lock is taken, nothing is written (not even a release request), and `bindPlayersAsync` sends the player away like any failed load. The zones of the modules are not slices, and a slice renamed by a move (`retiredSlice`) is declared, so neither is unknown.
 
-**Turn it on** to find a slice removed by mistake, or a record another build wrote, in Studio and in your specs first. With places published apart, or a deployment in two steps, a refusing build turns away the records a newer build wrote: that is what the option asks for ([Deploying a format change](../guides/deploying-a-format-change.md#refusing-what-the-build-does-not-declare)).
+**Turn it on** to find a slice removed by mistake, or a record another build wrote, in Studio and in your specs first. With places published apart, or a deployment in two steps, a refusing build turns away the records a newer build wrote: that is what the option asks for ([Deploying a format change](../guides/deploying-a-format-change.md#refusing-slices-the-build-does-not-know)).
 
 **A closed shape for one slice** is not an option: the type says which fields a slice has, but types are erased at run time, so a game that wants to refuse a stored value with a field it does not know gives that slice a strict `validate` ([A strict shape for a slice](../guides/recipes.md#a-strict-shape-for-a-slice)). A load whose slice fails its `validate` is refused as `Corrupt` or `MigrationFailed`, never reset.
 
