@@ -93,9 +93,7 @@ local function resolveOptions(
         if option.development == "forced" and environment ~= "live" then
             if value ~= ControlFormat.FORCED_VALUE and given ~= nil and not warned[name] then
                 warned[name] = true
-                warn(
-                    `the option {name} = {tostring(given)} is ignored in {environment}: this check stays on there (C4)`
-                )
+                warn(`the option {name} = {tostring(given)} is ignored in {environment}: this check stays on there`)
             end
             value = ControlFormat.FORCED_VALUE
         end

@@ -136,7 +136,7 @@ local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
     loadNew("slot")
     loadNew("member")
     if #problems > 0 then
-        error(`checkMigrations failed (S9):\n{table.concat(problems, "\n")}`, 0)
+        error(`checkMigrations failed:\n{table.concat(problems, "\n")}`, 0)
     end
 end
 

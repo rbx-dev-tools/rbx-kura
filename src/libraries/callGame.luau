@@ -16,7 +16,7 @@
 local LibraryTypes = require("./LibraryTypes")
 local safeCall = require("./safeCall")
 
-local MESSAGE = "game code yielded where it must not (A12)"
+local MESSAGE = "game code yielded where it must not"
 
 local function callGame<T..., A...>(detect: boolean, fn: (A...) -> T..., ...: A...): (LibraryTypes.Failure?, T...)
     if not detect then

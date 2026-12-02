@@ -123,7 +123,7 @@ local function snapshot(options: TestingTypes.SnapshotOptions)
         end
     end
     if #problems > 0 then
-        error(`the snapshot test failed (S8, S9):\n{table.concat(problems, "\n")}`, 0)
+        error(`the snapshot test failed:\n{table.concat(problems, "\n")}`, 0)
     end
 end
 
