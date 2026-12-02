@@ -60,8 +60,8 @@ export type RecordHolder = RecordInfoTypes.RecordHolder
 export type RecordInfo = RecordInfoTypes.RecordInfo
 -- What a slice is declared with, defined in `DeclarationTypes.luau` (S2, S4, S6, design 30.2).
 export type Migration = DeclarationTypes.Migration
-export type Codec<T> = DeclarationTypes.Codec<T>
-export type AnyCodec = DeclarationTypes.AnyCodec
+export type Serializer<T> = DeclarationTypes.Serializer<T>
+export type AnySerializer = DeclarationTypes.AnySerializer
 export type RetiredSliceDefinition = DeclarationTypes.RetiredSliceDefinition
 export type Schema = DeclarationTypes.Schema
 export type SliceDefinition<T> = DeclarationTypes.SliceDefinition<T>
@@ -357,7 +357,7 @@ export type Store = {
     -- The versions a record's key keeps, oldest first, one per UTC hour, between two times in
     -- milliseconds since the Unix epoch (X2). Read only. Yields.
     listVersionsAsync: (id: Id, fromMs: number?, toMs: number?) -> Result<{ RecordVersion }>,
-    -- Restores one record to the version current at `atMs`, through a quiet load, the codecs and
+    -- Restores one record to the version current at `atMs`, through a quiet load, the serializers and
     -- migrations of a load, and a release: "Held" while any server holds it, "Busy" while value is
     -- on its way, "Erased" for an erased version or, unless `notErased`, a key that holds nothing.
     -- The zones of now stay. Answers the outcome of the save. Yields.

@@ -6,7 +6,7 @@
 -- stays under the 4 MiB of a key by what the zones of the plug-ins and the slices of other builds
 -- may take, which an edit does not see; the save measures those, exactly (`recordBytes`).
 --
--- `working` holds the values earlier steps of the same change gave other slices. A codec that
+-- `working` holds the values earlier steps of the same change gave other slices. A serializer that
 -- raises or yields here counts for nothing: the save reports it.
 local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
@@ -15,8 +15,8 @@ local SliceTypes = require("../slices/SliceTypes")
 local callGame = require("../../libraries/callGame")
 local sliceBytes = require("../slices/sliceBytes")
 
--- The size of one value. Only a codec is game code: a size already known, or one of a slice with
--- no codec, costs no coroutine. A value that is not a table is kept by value with the session
+-- The size of one value. Only a serializer is game code: a size already known, or one of a slice with
+-- no serializer, costs no coroutine. A value that is not a table is kept by value with the session
 -- (`scalarSizes`), so a large string slice is not encoded again at each edit of another slice.
 local function measure(
     detectYields: boolean,
@@ -36,7 +36,7 @@ local function measure(
         return last.bytes
     end
     local bytes: number? = nil
-    if entry.encode == nil then
+    if entry.serialize == nil then
         bytes = sliceBytes(entry, value)
     else
         local failure, measured = callGame(detectYields, sliceBytes, entry, value)

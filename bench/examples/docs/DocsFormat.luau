@@ -18,7 +18,7 @@ local PAGES: { string } = {
     "docs/modules/player-text.md",
     "docs/modules/rate-limit.md",
     "docs/guides/recipes.md",
-    "docs/guides/roblox-codecs.md",
+    "docs/guides/roblox-serializers.md",
     "docs/guides/deploying-a-format-change.md",
     "docs/guides/studio-and-testing.md",
     "docs/guides/troubleshooting.md",

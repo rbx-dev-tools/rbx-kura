@@ -82,7 +82,7 @@ return function(spec: SpecTypes.Spec)
         local newServices = world.server("new")
         newServices.server.isStudio = true
         local new = twoStepGame(newServices)
-        expect.equal(new.store.schema().inventory.switch, "schema.inventory.codec0.v1")
+        expect.equal(new.store.schema().inventory.switch, "schema.inventory.serializer0.v1")
         local loaded = new.store.loadAsync(USER)
         new.inventory.update(USER, function(data)
             return { coins = data.coins + 1 }

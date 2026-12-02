@@ -151,7 +151,7 @@ local function createStage(
             rollOut = function(build: GameTypes.Build, back: GameTypes.Build?): boolean
                 local rollOut = tools.rollOut
                 local name = if back then "rollBack" else "rollOut"
-                local pair = `codec{build.codecs}.v{#build.migrations}`
+                local pair = `serializer{build.serializers}.v{#build.migrations}`
                 platform.deploy(back or build)
                 return runTool(name, nil, pair, rollOut and function(server: WorldTypes.Server): boolean
                     return rollOut(server, build, back)

@@ -1,12 +1,12 @@
 -- The array combinator: round trips, the stored form, what it refuses, and the position an error
 -- names.
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local arrayCodec = require("./arrayCodec")
+local arraySerializer = require("./arraySerializer")
 local isStorable = require("../../libraries/isStorable")
-local robloxCodecs = require("../../../bench/examples/docs/codecs/robloxCodecs")
+local robloxSerializers = require("../../../bench/examples/docs/serializers/robloxSerializers")
 
 -- The typings Lune ships for `@lune/roblox` declare none of its datatypes, so the module is read
--- as `any`; the codec under test then infers its value type as `any` too.
+-- as `any`; the serializer under test then infers its value type as `any` too.
 local roblox = require("@lune/roblox") :: any
 
 -- A list of values of mixed types: a literal of them would be typed by its first item.
@@ -16,27 +16,28 @@ end
 
 return function(spec: SpecTypes.Spec)
     local Vector3 = roblox.Vector3
-    local codec = arrayCodec(robloxCodecs.vector3(Vector3.new))
+    local serializer = arraySerializer(robloxSerializers.vector3(Vector3.new))
 
     spec.test("an array of Vector3 is stored as an array of their stored forms and comes back", function(expect)
         local value = { Vector3.new(1, 2, 3), Vector3.new(-0.5, 0, 4), Vector3.new(1, 2, 3) }
-        local stored = codec.encode(value)
+        local stored = serializer.serialize(value)
         expect.equal(stored, { { 1, 2, 3 }, { -0.5, 0, 4 }, { 1, 2, 3 } })
         expect.truthy(isStorable(stored), "storable")
-        local decoded = codec.decode(stored)
+        local decoded = serializer.deserialize(stored)
         expect.equal(#decoded, #value, "length")
         for position, item in value do
             expect.truthy(decoded[position] == item, `item {position}`)
         end
-        expect.equal(codec.encode({}), {}, "an empty array")
-        expect.equal(codec.decode({}), {}, "an empty array back")
+        expect.equal(serializer.serialize({}), {}, "an empty array")
+        expect.equal(serializer.deserialize({}), {}, "an empty array back")
     end)
 
     spec.test("an array of arrays round-trips", function(expect)
-        local nested = arrayCodec(codec)
-        local stored = nested.encode({ { Vector3.new(1, 0, 0) }, {}, { Vector3.new(0, 1, 0), Vector3.new(0, 0, 1) } })
+        local nested = arraySerializer(serializer)
+        local stored =
+            nested.serialize({ { Vector3.new(1, 0, 0) }, {}, { Vector3.new(0, 1, 0), Vector3.new(0, 0, 1) } })
         expect.equal(stored, { { { 1, 0, 0 } }, {}, { { 0, 1, 0 }, { 0, 0, 1 } } })
-        local decoded = nested.decode(stored)
+        local decoded = nested.deserialize(stored)
         expect.truthy(decoded[3][2] == Vector3.new(0, 0, 1), "deep item")
         expect.equal(#decoded[2], 0, "empty inner array")
     end)
@@ -51,11 +52,11 @@ return function(spec: SpecTypes.Spec)
         )
         for _, stored in malformed do
             expect.fails(function()
-                codec.decode(stored)
+                serializer.deserialize(stored)
             end, `decode {tostring(stored)}`)
         end
         local message = expect.fails(function()
-            codec.decode(list({ 1, 2, 3 }, list(1, "2", 3)))
+            serializer.deserialize(list({ 1, 2, 3 }, list(1, "2", 3)))
         end)
         expect.truthy(string.find(message, "[2]", 1, true) == 1, `the position is named: {message}`)
     end)
@@ -69,9 +70,9 @@ return function(spec: SpecTypes.Spec)
         )
         for _, value in wrong do
             expect.fails(function()
-                -- Wrong on purpose: the spec hands in what the codec type forbids to see it
+                -- Wrong on purpose: the spec hands in what the serializer type forbids to see it
                 -- refused at run time.
-                codec.encode(value :: any)
+                serializer.serialize(value :: any)
             end, `encode {tostring(value)}`)
         end
     end)

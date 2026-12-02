@@ -15,8 +15,8 @@ export type Definition = {
     studio: unknown?,
     validate: ((value: unknown) -> boolean)?,
     migrations: { KuraTypes.Migration }?,
-    -- One codec or a list of them (`KuraTypes.SliceDefinition`), checked by `codecList`.
-    codec: unknown?,
+    -- One serializer or a list of them (`KuraTypes.SliceDefinition`), checked by `serializerList`.
+    serializer: unknown?,
     maxBytes: number?,
     refuseBuffers: boolean?,
     -- The settings of the slice (design 18.1), resolved by `createStore`; a registry built by
@@ -48,10 +48,10 @@ export type Entry = {
     uniques: ((data: unknown) -> { [string]: boolean })?,
     -- The steps of the slice, in order: the position of a step is its version (S2).
     migrations: { KuraTypes.Migration },
-    -- Every codec entry, oldest first: a load decodes with the entry of the stored codec version,
-    -- and `encode` is the last one's, what saves write (S4). Empty for a slice stored as it is.
-    codecs: { Codec },
-    encode: ((value: unknown) -> unknown)?,
+    -- Every serializer entry, oldest first: a load decodes with the entry of the stored serializer version,
+    -- and `serialize` is the last one's, what saves write (S4). Empty for a slice stored as it is.
+    serializers: { Serializer },
+    serialize: ((value: unknown) -> unknown)?,
     maxBytes: number,
     -- Refuses a buffer in the stored form (isStorable).
     refuseBuffers: boolean,
@@ -78,8 +78,8 @@ export type Entry = {
     sizes: { [unknown]: number },
 }
 
--- A codec entry with its type erased.
-export type Codec = { encode: (value: unknown) -> unknown, decode: (stored: unknown) -> unknown }
+-- A serializer entry with its type erased.
+export type Serializer = { serialize: (value: unknown) -> unknown, deserialize: (stored: unknown) -> unknown }
 
 -- A slice that left the game (S6, `declareRetired`): what brings its stored value to where its
 -- moves read it. It is never created, never handed out, and its data leaves the key with the save
@@ -89,7 +89,7 @@ export type Retired = {
     kind: NamingTypes.RecordKind?,
     site: string?,
     migrations: { KuraTypes.Migration },
-    codecs: { Codec },
+    serializers: { Serializer },
 }
 
 -- What a load needs of a declared slice, live or retired: its two lists, and the kind of record
@@ -98,12 +98,12 @@ export type Lists = {
     key: string,
     kind: NamingTypes.RecordKind?,
     migrations: { KuraTypes.Migration },
-    codecs: { Codec },
+    serializers: { Serializer },
 }
 
--- A pair of versions of a slice (design 30.5): the entry of its codec list and the step of its
+-- A pair of versions of a slice (design 30.5): the entry of its serializer list and the step of its
 -- migration list a stored value is at.
-export type Pair = { codec: number, version: number }
+export type Pair = { serializer: number, version: number }
 
 -- One step of one slice: the `version`-th step of the slice `key`.
 export type StepRef = { key: string, version: number }
@@ -159,7 +159,7 @@ export type Registry = {
     rollout: ControlTypes.Rollout?,
     -- Whether a slice of a record this build does not declare refuses the load (A21): keep when nil.
     unknownSlices: ControlTypes.UnknownKeys?,
-    -- Whether the switch of a pair of versions is on, `schema.<slice>.codec<c>.v<m>`: nil while the
+    -- Whether the switch of a pair of versions is on, `schema.<slice>.serializer<c>.v<m>`: nil while the
     -- switches cannot be read. Given by the switches module when it registers (`Plugin.switchOn`);
     -- `rollout = "twoStep"` is refused at the seal without it.
     switchOn: ((name: string) -> boolean?)?,
@@ -170,7 +170,7 @@ export type Registry = {
 
 -- Why a load refuses a record it read: written by a newer format, a migration that threw, or a
 -- value that is not what the slice declares: the problems of a record, and one of the slices; or
--- game code (a codec, a migration, a validator) that yielded (A12).
+-- game code (a serializer, a migration, a validator) that yielded (A12).
 export type LoadRefusal = RecordTypes.Problem | "MigrationFailed" | "Yielded" | "UnknownKeys"
 
 -- Why a new value of a slice is not kept (`checkSlice`).
@@ -184,10 +184,10 @@ export type Prepared = {
     detail: string?,
     -- Every declared slice by its key, decoded, migrated and filled.
     data: { [string]: unknown },
-    -- The migration version and the codec version of each declared slice, by key, as the session
+    -- The migration version and the serializer version of each declared slice, by key, as the session
     -- will write them (design 30.3): the length of its lists, with `rollout = "atOnce"`.
     versions: { [string]: number },
-    codecs: { [string]: number },
+    serializers: { [string]: number },
     -- The pair each live slice the record held was stored at: what a save writes with
     -- `rollout = "twoStep"` while the switches cannot be read and this server never could
     -- (`writePair`).
@@ -196,7 +196,7 @@ export type Prepared = {
     -- number is not yet one above their list: the unlocked mode writes them with its first save
     -- (C3).
     migrated: { string },
-    -- The keys the next save removes from the key, with their numbers from `versions` and `codecs`:
+    -- The keys the next save removes from the key, with their numbers from `versions` and `serializers`:
     -- every retired slice (design 30.3, step 7), whether or not the record held its data.
     removed: { string }?,
 }
@@ -204,7 +204,7 @@ export type Prepared = {
 -- The slice a load found in the record that no one declares (A21).
 export type UnknownKey = { slice: string }
 
--- What a slice became in a write: the live value that was encoded, the stored form its codec gave,
+-- What a slice became in a write: the live value that was encoded, the stored form its serializer gave,
 -- and the pair of versions it was written in (design 30.5). While the live value is that same table
 -- and the pair is the one to write, the stored form is still the one to write (E10). `bytes` is the
 -- length of its JSON, once a save measured it (`recordBytes`).

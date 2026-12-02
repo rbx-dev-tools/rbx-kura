@@ -88,12 +88,12 @@ return function(services: Kura.Services, userId: number)
         end,
     })
 
-    -- A slice stored through a codec built from its default.
+    -- A slice stored through a serializer built from its default.
     local DEFAULT_HOME = { spawn = { x = 0, y = 0, z = 0 }, lamps = 0 }
     local homeSlice = store.slice({
         key = "home",
         default = DEFAULT_HOME,
-        codec = Kura.codecs.record(DEFAULT_HOME, {}),
+        serializer = Kura.serializers.record(DEFAULT_HOME, {}),
     })
 
     -- Using them.

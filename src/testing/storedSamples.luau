@@ -1,5 +1,5 @@
 -- The samples of a live slice as a snapshot file keeps them (design 30.8): its default, its studio
--- value when it has one, then the samples the game gives for it, each encoded by the newest codec
+-- value when it has one, then the samples the game gives for it, each encoded by the newest serializer
 -- entry (as it is when the slice has none) and through the game's JSON. Answers nil when one of
 -- them does not encode, with the failure in `problems`.
 local SliceTypes = require("../core/slices/SliceTypes")
@@ -25,7 +25,7 @@ local function storedSamples(
     local stored: { unknown } = {}
     for position, value in values do
         local form: unknown = deepCopy(value)
-        local encode = entry.encode
+        local encode = entry.serialize
         if encode ~= nil then
             local failure, encoded = callGame(true, encode, form)
             if failure ~= nil then

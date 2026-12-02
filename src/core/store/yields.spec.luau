@@ -1,5 +1,5 @@
 -- Yield detection (requirement A12, design 20.3), one case per kind of game function the library
--- calls: a yield in `run`, an edit, a validator, a codec, a total, a unique list, `once` or a
+-- calls: a yield in `run`, an edit, a validator, a serializer, a total, a unique list, `once` or a
 -- migration refuses the call with `Yielded` and leaves the slice as it was; a yielding collector
 -- leaves its slice as it was and is reported; a yielding listener, `applied` or `allow` hook is
 -- reported and refuses nothing. The game function yields with `coroutine.yield`, which is what
@@ -35,14 +35,14 @@ local function yieldingSlice(armed: { on: boolean, part: string }): KuraTypes.Sl
             pause("validate")
             return type(value) == "table"
         end,
-        codec = {
-            encode = function(value: Wallet): unknown
+        serializer = {
+            serialize = function(value: Wallet): unknown
                 pause("encode")
                 return value
             end,
-            decode = function(stored: unknown): Wallet
+            deserialize = function(stored: unknown): Wallet
                 pause("decode")
-                return stored :: Wallet -- the stored form of this codec is the value itself
+                return stored :: Wallet -- the stored form of this serializer is the value itself
             end,
         },
     }
@@ -65,53 +65,56 @@ local function declareValue(slice: KuraTypes.Slice<Wallet>, armed: { on: boolean
 end
 
 return function(spec: SpecTypes.Spec)
-    spec.test("a yield in run, an edit, a validator, a codec, a total, a unique list or once refuses", function(expect)
-        for _, part in { "run", "edit", "validate", "encode", "totals", "uniques", "once" } do
-            local armed = { on = false, part = part }
-            local started = startInstance("live", nil)
-            local store = started.store
-            local slice = store.slice(yieldingSlice(armed))
-            declareValue(slice, armed)
-            local earn = slice.operation({
-                name = "Wallet.earn",
-                run = function(data: Wallet, amount: number): (Wallet?, nil)
-                    if armed.on and part == "run" then
+    spec.test(
+        "a yield in run, an edit, a validator, a serializer, a total, a unique list or once refuses",
+        function(expect)
+            for _, part in { "run", "edit", "validate", "encode", "totals", "uniques", "once" } do
+                local armed = { on = false, part = part }
+                local started = startInstance("live", nil)
+                local store = started.store
+                local slice = store.slice(yieldingSlice(armed))
+                declareValue(slice, armed)
+                local earn = slice.operation({
+                    name = "Wallet.earn",
+                    run = function(data: Wallet, amount: number): (Wallet?, nil)
+                        if armed.on and part == "run" then
+                            coroutine.yield()
+                        end
+                        return { balance = data.balance + amount }, nil
+                    end,
+                    once = function(amount: number): string
+                        if armed.on and part == "once" then
+                            coroutine.yield()
+                        end
+                        return `earn-{amount}`
+                    end,
+                })
+                store.loadAsync(USER)
+                armed.on = true
+                local reason = if part == "edit"
+                    then reasonOf(slice.update(USER, function(data: Wallet): Wallet?
                         coroutine.yield()
-                    end
-                    return { balance = data.balance + amount }, nil
-                end,
-                once = function(amount: number): string
-                    if armed.on and part == "once" then
-                        coroutine.yield()
-                    end
-                    return `earn-{amount}`
-                end,
-            })
-            store.loadAsync(USER)
-            armed.on = true
-            local reason = if part == "edit"
-                then reasonOf(slice.update(USER, function(data: Wallet): Wallet?
-                    coroutine.yield()
-                    return { balance = data.balance + 1 }
-                end))
-                else reasonOf(store.apply(USER, earn, 5))
-            expect.equal(reason, "Yielded", part)
-            expect.equal(store.read(USER, slice), EMPTY, `{part}: the slice is unchanged`)
-            expect.truthy(anyHasText(started.world.failures, "yielded"), `{part}: reported`)
-            if part ~= "run" and part ~= "edit" and part ~= "once" then
-                local updated = slice.update(USER, function(data: Wallet): Wallet?
-                    return { balance = data.balance + 1 }
-                end)
-                expect.equal(reasonOf(updated), "Yielded", `{part}: an update too`)
+                        return { balance = data.balance + 1 }
+                    end))
+                    else reasonOf(store.apply(USER, earn, 5))
+                expect.equal(reason, "Yielded", part)
+                expect.equal(store.read(USER, slice), EMPTY, `{part}: the slice is unchanged`)
+                expect.truthy(anyHasText(started.world.failures, "yielded"), `{part}: reported`)
+                if part ~= "run" and part ~= "edit" and part ~= "once" then
+                    local updated = slice.update(USER, function(data: Wallet): Wallet?
+                        return { balance = data.balance + 1 }
+                    end)
+                    expect.equal(reasonOf(updated), "Yielded", `{part}: an update too`)
+                end
             end
         end
-    end)
+    )
 
-    spec.test("a yield in a codec, a migration or a validator at load refuses the load", function(expect)
+    spec.test("a yield in a serializer, a migration or a validator at load refuses the load", function(expect)
         for _, part in { "decode", "migration", "validate" } do
             local world = createMemoryWorld()
             local first = createStore({ services = world.server("job-a"), storeName = "spec" })
-            -- The same codec, never armed here: the record is stored at codec version 1.
+            -- The same serializer, never armed here: the record is stored at serializer version 1.
             local plain = first.slice(yieldingSlice({ on = false, part = part }))
             local loaded = first.loadAsync(USER)
             plain.update(USER, function(_: Wallet): Wallet?

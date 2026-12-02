@@ -8,7 +8,7 @@ local fs = require("@lune/fs")
 return function(spec: SpecTypes.Spec)
     spec.test("the fields and options of a scope pass", function(expect)
         checkNames("instance", { storeName = "g", freezeValues = true, maxBytes = 10 }, "instance")
-        checkNames("slice", { key = "coins", default = {}, maxBytes = 10, codec = nil }, "slice")
+        checkNames("slice", { key = "coins", default = {}, maxBytes = 10, serializer = nil }, "slice")
         checkNames("operation", { name = "Coins.earn", run = print, category = "Shop", writes = "clone" }, "operation")
         -- What left the declarations for the slice handle (A16) is refused like any unknown name.
         local slice = expect.fails(function()

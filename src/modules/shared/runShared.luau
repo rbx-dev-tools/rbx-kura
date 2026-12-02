@@ -1,5 +1,5 @@
 -- Runs one operation of a shared kind on a copy of the value, inside the transform (design 34.4,
--- step 3): the new value, or why it was refused. The checks are those of a slice with no codec: a
+-- step 3): the new value, or why it was refused. The checks are those of a slice with no serializer: a
 -- `run` that raises or yields (A12), returns nil (`Refused`, its second result the detail), or
 -- returns a value a data store refuses, that does not have the shape of the default (`Invalid`),
 -- or that passes `maxBytes` (`TooLarge`). A refusal changes nothing: the copy is dropped.

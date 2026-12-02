@@ -47,14 +47,14 @@ export type CheckMigrationsOptions = {
 }
 
 -- The numbers of one other slice in a `v<m>.json` file: where it stood when the file was written.
-export type OtherNumbers = { version: number, codec: number }
+export type OtherNumbers = { version: number, serializer: number }
 
--- A snapshot file once read: `codec<n>.json` has no `version` and no `others`. `stored` holds the
+-- A snapshot file once read: `serializer<n>.json` has no `version` and no `others`. `stored` holds the
 -- stored forms as the file has them, buffers still in their JSON form.
 export type SnapshotFile = {
     name: string,
     slice: string,
-    codec: number,
+    serializer: number,
     version: number?,
     others: { [string]: OtherNumbers },
     stored: { unknown },
@@ -68,7 +68,7 @@ export type MemoryFiles = {
 }
 
 -- The numbered files of one slice's folder, in ascending order.
-export type SliceFiles = { codecs: { number }, versions: { number } }
+export type SliceFiles = { serializers: { number }, versions: { number } }
 
 -- What `interceptCalls` tells a test of one data store call: "before" it reaches the store, or
 -- "after" it answered, with the name of the call ("UpdateAsync", "GetAsync") and its key.

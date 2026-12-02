@@ -62,7 +62,7 @@ return table.freeze({
     SNAPSHOT_KINDS = SNAPSHOT_KINDS,
     -- The names of the snapshot files of a slice (design 30.8), and the one key of the JSON form
     -- of a buffer.
-    CODEC_FILE = "^codec(%d+)%.json$",
+    SERIALIZER_FILE = "^serializer(%d+)%.json$",
     VERSION_FILE = "^v(%d+)%.json$",
     BUFFER_KEY = "$buffer",
 })

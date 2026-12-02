@@ -49,8 +49,8 @@ export type Config = {
     freshOnJoin: boolean?,
     -- A fresh read before every write that may commit (design 6.5). Off by default.
     freshReadBeforeWrite: boolean?,
-    -- How new codec entries and migration steps reach the stored data (S3, design 30.5): "atOnce",
-    -- the default, writes every slice with its last codec entry and at its last migration version,
+    -- How new serializer entries and migration steps reach the stored data (S3, design 30.5): "atOnce",
+    -- the default, writes every slice with its last serializer entry and at its last migration version,
     -- and an older server refuses those records before the lock. "twoStep" writes each slice in the
     -- newest pair of versions whose switch is on, so the previous build reads every record until
     -- a tool switches the new pairs on; it needs the switches module.
@@ -90,7 +90,7 @@ export type Config = {
     -- call with `Yielded` (A12). On by default; forced.
     detectYields: boolean?,
     -- Checks each new value of a slice whole on its stored form, with its depth and the path of
-    -- what is wrong, not on its new tables only (I6, design 20.4), so a codec that writes a form a
+    -- what is wrong, not on its new tables only (I6, design 20.4), so a serializer that writes a form a
     -- data store refuses is found at the edit that caused it. Off by default; forced; a slice may
     -- set its own.
     validateEveryWrite: boolean?,

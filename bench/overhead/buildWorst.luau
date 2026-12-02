@@ -55,7 +55,7 @@ local function buildWorst(typical: unknown, encode: (value: unknown) -> string):
     local self = string.format("player/u%d", OverheadFormat.PLAYER)
 
     meta.versions = { coins = 3 }
-    meta.codecs = { coins = 1 }
+    meta.serializers = { coins = 1 }
     local release: RecordTypes.ReleaseRequest =
         { target = `{OverheadFormat.JOB}#1`, targetEpoch = 1, by = `{OverheadFormat.OTHER_JOB}#1` }
     meta.release = release

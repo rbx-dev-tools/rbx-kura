@@ -1,6 +1,6 @@
 # Deploying a format change
 
-A new codec entry or a new migration step changes how a slice is stored. While a build rolls out,
+A new serializer entry or a new migration step changes how a slice is stored. While a build rolls out,
 servers of the previous build still run: with the default `rollout = "atOnce"`, the new build
 writes its newest format from its first save, and a server of the previous build refuses those
 records with `NewerData` before it takes the lock. Nothing is lost, but a player it sends away
@@ -13,16 +13,16 @@ released game; before release, keep `atOnce` and wipe outdated data instead
 
 ## How it works
 
-Each slice is stored in a **pair of versions**: the entry of its codec list that encoded it, and
+Each slice is stored in a **pair of versions**: the entry of its serializer list that encoded it, and
 the number of its migration steps its value has been through. A build's **newest pair** is the
 length of both lists. With `twoStep`, a save writes each slice in the newest pair whose switch is
 on, among the pairs the build can write:
 
-- the switch of a pair is `schema.<slice>.codec<c>.v<m>`, in the switches module
+- the switch of a pair is `schema.<slice>.serializer<c>.v<m>`, in the switches module
   ([audit and switches](../modules/audit-and-switches.md));
 - a build can write a pair below its newest one when every step above it declares `down`, the
   way back: the save runs the `down` of each step from the newest version back to that pair, on
-  a copy, then the codec entry of that pair;
+  a copy, then the serializer entry of that pair;
 - when no switch of the slice is on, or the newest pair's is, the newest pair.
 
 A tool switches on the pairs of a build once every server of the universe runs it. Until then,
@@ -88,7 +88,7 @@ game:GetService("DataStoreService"):GetDataStore(name.store):UpdateAsync("switch
     -- The other switches stay as they are: this adds the pairs of this build.
     local switches: { [string]: boolean } = if type(old) == "table" then table.clone(old) else {}
     for _, pair in store.schema() do
-        switches[pair.switch] = true -- "schema.inventory.codec0.v1"
+        switches[pair.switch] = true -- "schema.inventory.serializer0.v1"
     end
     return switches
 end)
@@ -137,6 +137,6 @@ for a slice](recipes.md#a-strict-shape-for-a-slice)).
 
 `Testing.checkMigrations` ([Studio and testing](studio-and-testing.md#snapshots-and-past-records))
 replays every kept sample through the current build, then writes each loaded value back in every
-older pair the snapshot files show a build wrote, through the `down` steps and that pair's codec
+older pair the snapshot files show a build wrote, through the `down` steps and that pair's serializer
 entry, and loads it again: a way back that loses or changes something fails, naming the file, the
 sample and the pair.

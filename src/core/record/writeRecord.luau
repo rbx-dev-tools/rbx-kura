@@ -28,7 +28,7 @@ local function writeRecord(record: RecordTypes.Record): { [string]: unknown }
     meta.release = record.meta.release
     -- Omitted at 0: a slice at version 0 is not listed, and an empty map is not written (30.1).
     meta.versions = withoutZeros(record.meta.versions)
-    meta.codecs = withoutZeros(record.meta.codecs)
+    meta.serializers = withoutZeros(record.meta.serializers)
     meta.written = record.meta.written
     meta.erased = record.meta.erased
     return { format = record.format, data = record.data, meta = meta }

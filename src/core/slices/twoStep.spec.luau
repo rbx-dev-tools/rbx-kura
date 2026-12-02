@@ -12,11 +12,11 @@ local Testing = require("../../testing")
 local asTable = require("../../libraries/asTable")
 
 local ALICE, BRUNO, CLARA = 1234567890, 1234567891, 1234567892
-local NEWEST_SWITCH = "schema.inventory.codec2.v1"
+local NEWEST_SWITCH = "schema.inventory.serializer2.v1"
 
 type Fields = { [unknown]: unknown }
 
--- How many times each entry of the newer build's codec list encoded, by version.
+-- How many times each entry of the newer build's serializer list encoded, by version.
 type Encodes = { [number]: number }
 
 -- One build of the game on one server of the world.
@@ -30,8 +30,8 @@ local function number(value: unknown): number
     return if type(value) == "number" then value else 0
 end
 
--- The older build stores the inventory as `{ g = gold }` (codec 1, version 0). The newer build
--- renames `gold` to `coins` (step 1, with its way back) and stores it as `{ c = coins }` (codec 2).
+-- The older build stores the inventory as `{ g = gold }` (serializer 1, version 0). The newer build
+-- renames `gold` to `coins` (step 1, with its way back) and stores it as `{ c = coins }` (serializer 2).
 -- `failingDown` gives the step a way back that raises.
 local function startBuild(
     world: Testing.MemoryWorld,
@@ -51,32 +51,32 @@ local function startBuild(
     local function count(version: number)
         counted[version] = (counted[version] or 0) + 1
     end
-    local v1: Kura.AnyCodec = {
-        encode = function(value: Fields): unknown
+    local v1: Kura.AnySerializer = {
+        serialize = function(value: Fields): unknown
             count(1)
             return { g = value.gold }
         end,
-        decode = function(stored: unknown): Fields
+        deserialize = function(stored: unknown): Fields
             return { gold = fields(stored).g }
         end,
     }
-    local v2: Kura.AnyCodec = {
-        encode = function(value: Fields): unknown
+    local v2: Kura.AnySerializer = {
+        serialize = function(value: Fields): unknown
             count(2)
             return { c = value.coins }
         end,
-        decode = function(stored: unknown): Fields
+        deserialize = function(stored: unknown): Fields
             return { coins = fields(stored).c }
         end,
     }
     if not newer then
-        local inventory = store.slice<<Fields>>({ key = "inventory", default = { gold = 0 }, codec = { v1 } })
+        local inventory = store.slice<<Fields>>({ key = "inventory", default = { gold = 0 }, serializer = { v1 } })
         return { store = store, inventory = inventory }
     end
     local inventory = store.slice<<Fields>>({
         key = "inventory",
         default = { coins = 0 },
-        codec = { v1, v2 },
+        serializer = { v1, v2 },
         migrations = {
             {
                 label = "coinsRenamed",
@@ -95,8 +95,8 @@ local function startBuild(
     return { store = store, inventory = inventory }
 end
 
--- The stored inventory of a player, its codec version and its migration version.
-type Written = { stored: Fields, codec: number, version: number }
+-- The stored inventory of a player, its serializer version and its migration version.
+type Written = { stored: Fields, serializer: number, version: number }
 
 local function storedOf(world: Testing.MemoryWorld, build: Build, id: number): Written
     local name = build.store.nameOf(id)
@@ -104,7 +104,7 @@ local function storedOf(world: Testing.MemoryWorld, build: Build, id: number): W
     local meta = fields(record.meta)
     return {
         stored = fields(fields(record.data).inventory),
-        codec = number(fields(meta.codecs).inventory),
+        serializer = number(fields(meta.serializers).inventory),
         version = number(fields(meta.versions).inventory),
     }
 end
@@ -140,22 +140,22 @@ return function(spec: SpecTypes.Spec)
             local world = Testing.createMemoryWorld()
             local older = startBuild(world, "older", false)
             local newer = startBuild(world, "newer", true)
-            expect.equal(newer.store.schema(), { inventory = { codec = 2, version = 1, switch = NEWEST_SWITCH } })
+            expect.equal(newer.store.schema(), { inventory = { serializer = 2, version = 1, switch = NEWEST_SWITCH } })
             -- The older build is live: its pair is switched on, as the tool does before the next build.
-            switchOn(world, { "schema.inventory.codec1.v0" })
+            switchOn(world, { "schema.inventory.serializer1.v0" })
 
             play(expect, older, ALICE, "gold", 2)
             play(expect, newer, ALICE, "coins", 3)
             local written = storedOf(world, newer, ALICE)
             expect.equal(
                 written,
-                { stored = { g = 5 }, codec = 1, version = 0 },
+                { stored = { g = 5 }, serializer = 1, version = 0 },
                 "the older pair, through the way back"
             )
             -- A new player on the newer build is written in the older pair too.
             play(expect, newer, BRUNO, "coins", 4)
             written = storedOf(world, newer, BRUNO)
-            expect.equal(written, { stored = { g = 4 }, codec = 1, version = 0 })
+            expect.equal(written, { stored = { g = 4 }, serializer = 1, version = 0 })
             -- The older build reads both, and never refuses.
             play(expect, older, ALICE, "gold", 1)
             play(expect, older, BRUNO, "gold", 1)
@@ -166,10 +166,10 @@ return function(spec: SpecTypes.Spec)
             end
 
             -- Every server runs the newer build: the tool switches its pair on.
-            switchOn(world, { "schema.inventory.codec1.v0", NEWEST_SWITCH })
+            switchOn(world, { "schema.inventory.serializer1.v0", NEWEST_SWITCH })
             play(expect, newer, ALICE, "coins", 1)
             written = storedOf(world, newer, ALICE)
-            expect.equal(written, { stored = { c = 7 }, codec = 2, version = 1 }, "the newest pair")
+            expect.equal(written, { stored = { c = 7 }, serializer = 2, version = 1 }, "the newest pair")
             expect.equal(world.failures, {})
         end
     )
@@ -177,9 +177,9 @@ return function(spec: SpecTypes.Spec)
     spec.test("a rollback after the switch loses nothing written before it", function(expect)
         local world = Testing.createMemoryWorld()
         local newer = startBuild(world, "newer", true)
-        switchOn(world, { "schema.inventory.codec1.v0" })
+        switchOn(world, { "schema.inventory.serializer1.v0" })
         play(expect, newer, ALICE, "coins", 5)
-        switchOn(world, { "schema.inventory.codec1.v0", NEWEST_SWITCH })
+        switchOn(world, { "schema.inventory.serializer1.v0", NEWEST_SWITCH })
         play(expect, newer, BRUNO, "coins", 3)
 
         -- The newer build is rolled back: the older build reads what was written before the switch.
@@ -202,10 +202,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a down that fails writes the newest pair and is reported, and the save is kept", function(expect)
         local world = Testing.createMemoryWorld()
         local newer = startBuild(world, "newer", true, nil, true)
-        switchOn(world, { "schema.inventory.codec1.v0" })
+        switchOn(world, { "schema.inventory.serializer1.v0" })
         play(expect, newer, ALICE, "coins", 2)
         local written = storedOf(world, newer, ALICE)
-        expect.equal(written, { stored = { c = 2 }, codec = 2, version = 1 })
+        expect.equal(written, { stored = { c = 2 }, serializer = 2, version = 1 })
         expect.equal(world.counts["slices.down.failed"], 1)
         local warned = false
         for _, warning in world.warnings do
@@ -218,7 +218,7 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local encodes: Encodes = {}
         local newer = startBuild(world, "newer", true, encodes)
-        switchOn(world, { "schema.inventory.codec1.v0" })
+        switchOn(world, { "schema.inventory.serializer1.v0" })
         expect.equal(newer.store.loadAsync(ALICE).ok, true)
         newer.inventory.update(ALICE, function(): Fields?
             return { coins = 9 }
@@ -226,11 +226,11 @@ return function(spec: SpecTypes.Spec)
         expect.equal(newer.store.saveAsync(ALICE), "Saved")
         expect.equal(newer.store.saveAsync(ALICE), "Saved")
         expect.equal(encodes[1], 1, "one encode of the older entry for two saves")
-        switchOn(world, { "schema.inventory.codec1.v0", NEWEST_SWITCH })
+        switchOn(world, { "schema.inventory.serializer1.v0", NEWEST_SWITCH })
         expect.equal(newer.store.saveAsync(ALICE), "Saved")
         expect.equal(encodes[1], 1, "the older entry is not run again")
         local written = storedOf(world, newer, ALICE)
-        expect.equal(written, { stored = { c = 9 }, codec = 2, version = 1 })
+        expect.equal(written, { stored = { c = 9 }, serializer = 2, version = 1 })
     end)
 
     spec.test("a slice that holds a move writes its newest pair", function(expect)
@@ -254,7 +254,7 @@ return function(spec: SpecTypes.Spec)
             storeName = "mygame",
             rollout = "twoStep",
         })
-        local switched: { [string]: boolean } = { ["schema.companions.codec0.v0"] = true }
+        local switched: { [string]: boolean } = { ["schema.companions.serializer0.v0"] = true }
         store.host.register({
             name = "spec-switches",
             zones = {},

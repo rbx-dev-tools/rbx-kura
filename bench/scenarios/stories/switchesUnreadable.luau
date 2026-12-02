@@ -46,8 +46,9 @@ local scenario: ScenarioTypes.Scenario = {
     needs = { "twoStep" },
     lossless = false,
     run = function(stage)
-        local old = createBuild({ name = "old", migrations = { "stamp" }, codecs = 1, rollout = "twoStep" })
-        local new = createBuild({ name = "new", migrations = { "stamp", "season" }, codecs = 2, rollout = "twoStep" })
+        local old = createBuild({ name = "old", migrations = { "stamp" }, serializers = 1, rollout = "twoStep" })
+        local new =
+            createBuild({ name = "new", migrations = { "stamp", "season" }, serializers = 2, rollout = "twoStep" })
         stage.tools.rollOut(old)
         stage.server("A", nil, old)
         stage.server("B1", nil, new)

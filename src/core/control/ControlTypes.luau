@@ -28,9 +28,9 @@ export type Writes = "copy" | "clone"
 -- `readOnly`, the real records read from Roblox and never written, in Studio and tests only.
 export type StorageOption = "auto" | "roblox" | "memory" | "readOnly"
 
--- How new codec entries and migration steps reach the stored data (S3, design 30.5). `atOnce`
+-- How new serializer entries and migration steps reach the stored data (S3, design 30.5). `atOnce`
 -- writes each slice at the end of both its lists at once. `twoStep` writes each slice in the
--- newest pair of versions whose switch is on (`schema.<slice>.codec<c>.v<m>`), the pair the
+-- newest pair of versions whose switch is on (`schema.<slice>.serializer<c>.v<m>`), the pair the
 -- previous build wrote until a tool says every server runs the new build; it needs the switches
 -- module.
 export type Rollout = "atOnce" | "twoStep"

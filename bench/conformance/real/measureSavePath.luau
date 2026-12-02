@@ -55,7 +55,7 @@ local function measureSavePath(
         },
     }
     local known: { [string]: SliceTypes.StoredForm } = {
-        inventory = { live = inventory, stored = inventory, pair = { codec = 0, version = 0 } },
+        inventory = { live = inventory, stored = inventory, pair = { serializer = 0, version = 0 } },
     }
     recordBytes(record, known, encode)
 
@@ -79,7 +79,7 @@ local function measureSavePath(
     end)
     measured.sizeChanged = timed(function()
         recordBytes(record, {
-            inventory = { live = inventory, stored = inventory, pair = { codec = 0, version = 0 } },
+            inventory = { live = inventory, stored = inventory, pair = { serializer = 0, version = 0 } },
         }, encode)
     end)
     measured.sizeRenewal = timed(function()

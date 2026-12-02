@@ -64,7 +64,7 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
     local data = table.clone(record.data)
     -- The numbers go with the slice they describe: a slice left as stored keeps its own (S1).
     local versions: { [string]: number } = table.clone(meta.versions or {})
-    local codecs: { [string]: number } = table.clone(meta.codecs or {})
+    local serializers: { [string]: number } = table.clone(meta.serializers or {})
     -- A retired slice leaves the key with this write, its number one above its list (S6), once
     -- it counts as changed.
     local removed: { string } = input.removed or {}
@@ -72,14 +72,14 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
         if input.changed[key] then
             data[key] = nil
             versions[key] = input.versions[key]
-            codecs[key] = input.codecs[key]
+            serializers[key] = input.serializers[key]
         end
     end
     for key, slice in input.slices do
         if input.changed[key] then
             data[key] = slice
             versions[key] = input.versions[key]
-            codecs[key] = input.codecs[key]
+            serializers[key] = input.serializers[key]
         end
     end
     local written: RecordTypes.Record = {
@@ -90,7 +90,7 @@ local function saveUnlocked(input: SessionTypes.SaveInput, value: unknown): (Rec
             lastSession = { session = input.sessionId, revision = input.revision },
             release = nil,
             versions = versions,
-            codecs = codecs,
+            serializers = serializers,
             written = input.written,
             erased = nil,
         },

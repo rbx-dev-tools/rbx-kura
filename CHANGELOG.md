@@ -18,7 +18,7 @@ git submodule ([Getting started](docs/getting-started.md)).
   `noYield(fn, ...)` and `callGame(detect, fn, ...)`.
 - **Modules**, each created on the instance: `createReceipts`, `createGamePasses`, `createInbox`,
   `createDrops`, `createTransactions`, `createSwitches`, `createAudit` with `createAnalyticsSink`
-  and `mapEconomyEvents`, `createPlayerText` with `createRobloxTextFilter`, and `codecs`. For
+  and `mapEconomyEvents`, `createPlayerText` with `createRobloxTextFilter`, and `serializers`. For
   tools: `sweepOutbox` and `sweepTransactions`. The entry is the only way to load a module.
 - **Types**: `Store`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `Result<R>`, `Reason`,
   `Pending<R>`, `SaveOutcome`, `Session`, the definitions, and what each module returns.
@@ -27,17 +27,17 @@ git submodule ([Getting started](docs/getting-started.md)).
 `createMemoryWorld()` (several servers, one clock, `failNext`, `stop`, `freeze`,
 `announceRestart`), `checkDeclarations(declare)`, `checkGameCode(declare, samples?)`, which
 calls every function of the game once and fails on a yield or an error, and `snapshot(options)`
-and `checkMigrations(options)`, which keep the stored forms of every codec entry and migration
+and `checkMigrations(options)`, which keep the stored forms of every serializer entry and migration
 version and replay them.
 
 ### The instance
 
-- `slice(definition)`: `key`, `default`, and optionally `studio`, `validate`, `migrations`, `codec`
+- `slice(definition)`: `key`, `default`, and optionally `studio`, `validate`, `migrations`, `serializer`
   and the options a slice may set. `kind` names the kind of record that holds it (N7).
   `migrations` is an append-only list of steps (`{ label?, up, validate?, down? }`, or a move
   between slices `{ label?, reads, move, totals?, loses? }`, inside one kind of record), and
-  `codec` one codec or an append-only list of them.
-- `retiredSlice({ key, kind?, codec?, migrations? })`: a slice that left the game, read by the
+  `serializer` one serializer or an append-only list of them.
+- `retiredSlice({ key, kind?, serializer?, migrations? })`: a slice that left the game, read by the
   moves with the label `"retired"`; its data leaves the record with the next save. `schema()`: the
   newest pair of versions of every slice.
 - `read(id, slice)`, `apply(id, operation, args)`, `step(id, operation, args)`,
@@ -72,6 +72,12 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 ### Changed from the earlier drafts
 
+- **Breaking: `codec` is `serializer`** (S4, design 35.6). The slice field is `serializer`, one
+  `{ serialize = fn, deserialize = fn }` or an append-only list of them; `Kura.codecs` is
+  `Kura.serializers`, the types are `Kura.Serializer<T>` and `Kura.AnySerializer`, the record
+  keeps `meta.serializers`, the switch of a pair is `schema.<slice>.serializer<c>.v<m>`, the
+  snapshot files are `serializer<n>.json`, and the page "Codecs for Roblox types" is
+  [Serializers for Roblox types](docs/guides/roblox-serializers.md). No alias is kept.
 - **Breaking: the library finds the Roblox engine itself.** A game no longer writes
   `createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })`:
   - `createStore(services, config)` is `createStore(options)`, with the services as the
@@ -231,7 +237,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   session of the record only, and its count of sessions; `info(id)` answers them for a record held
   here with `created` and `updated`, the service's times. Type `RecordInfo`. A listener of `loaded`
   that takes only the id still works.
-  `info` also gives the record `format`, the `versions` and `codecs` of each slice, and the
+  `info` also gives the record `format`, the `versions` and `serializers` of each slice, and the
   `userIds` and `metadata` of the key info, read only.
   A view carries the same `info`; for a record another server holds, `info.holder` names that
   server's job id, its place and since when, read only. Type `RecordHolder`.
@@ -357,7 +363,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   instead of filling the slices of the profile from their defaults.
 
 - Game code that yields where the library calls it is stopped where it yields: its thread is
-  closed, so the rest of it never runs. That holds for every operation, edit, validator, codec,
+  closed, so the rest of it never runs. That holds for every operation, edit, validator, serializer,
   migration, total, collector, listener of any signal, binder, plug-in hook and receipt grant.
 - Receipts: a grant that yields or raises answers `NotProcessedYet`. If it had already changed the
   data, its purchase id is kept with what it changed, so a receipt asked again never grants twice.
@@ -399,7 +405,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   name a zone `clock`.
   It also keeps the session that took the record last, with its place and date (`clock.holder`).
 - **Record format 2** (requirements version 9, design 30): the record keeps one migration version
-  and one codec version per slice, `meta.versions` and `meta.codecs`, each omitted at 0, instead of
+  and one serializer version per slice, `meta.versions` and `meta.serializers`, each omitted at 0, instead of
   the list of migration names. A record of format 1 is refused as `Corrupt`: before release the
   rule is that outdated data is wiped, so change the data version (`dataVersion`) of a game in
   development. Nothing is converted.
@@ -407,13 +413,13 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   and its optional `label` names it in errors (`slice "inventory" step 2 ("coinsRenamed")`). A load
   runs the steps above the stored version, on a copy, all or none; a version above the list
   answers `NewerData` before the lock. A new player starts at the last version and runs no step.
-- **A codec may be a list**: one codec is version 1; a list is append only, saves write with its
-  last entry, and a load decodes with the entry of the stored version. `Kura.AnyCodec` is the
+- **A serializer may be a list**: one serializer is version 1; a list is append only, saves write with its
+  last entry, and a load decodes with the entry of the stored version. `Kura.AnySerializer` is the
   type of an entry; annotate each entry with it (the old solver takes the type of the first entry
   for a list written inline).
 - **`rollout`**, an option of the instance: `"atOnce"`, the default, writes every slice at the end
   of both its lists. `"twoStep"` (with the switches module) writes each slice in the newest pair of
-  versions whose switch `schema.<slice>.codec<c>.v<m>` is on, through the `down` of the steps above
+  versions whose switch `schema.<slice>.serializer<c>.v<m>` is on, through the `down` of the steps above
   it, so the previous build reads every record until a tool switches the new pairs on; a `down`
   that fails writes the newest pair and is reported ([Deploying a format
   change](docs/guides/deploying-a-format-change.md)). The bench runs it in the scenario
@@ -433,14 +439,14 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   so an older build refuses the record. A transaction an older build prepared on the old key
   still applies on the slice that received it.
 - **`schema()`**: the newest pair of versions of every slice, with the name of its switch.
-- **Removed: the ten codecs of Roblox datatypes** (part 3): `codecs.vector2`, `vector3`, `cframe`,
+- **Removed: the ten serializers of Roblox datatypes** (part 3): `serializers.vector2`, `vector3`, `cframe`,
   `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange` and `brickColor`. The library keeps
   `record`, `array`, `map`, `bytes`, `compact` and `plain`. The same code, with the same stored
-  forms, is the page [Codecs for Roblox types](docs/guides/roblox-codecs.md): copy its module
-  into the game (`robloxCodecs.vector3(Vector3.new)` for `codecs.vector3(Vector3.new)`), and the
-  records the old codecs wrote decode as before.
+  forms, is the page [Serializers for Roblox types](docs/guides/roblox-serializers.md): copy its module
+  into the game (`robloxSerializers.vector3(Vector3.new)` for `serializers.vector3(Vector3.new)`), and the
+  records the old serializers wrote decode as before.
 - **The snapshot test and `checkMigrations`** (part 3), in the testing entry:
-  `Testing.snapshot(options)` keeps the stored form of the samples of every slice under each codec
+  `Testing.snapshot(options)` keeps the stored form of the samples of every slice under each serializer
   entry and at each migration version in the game's repository, and fails on an entry edited,
   removed or swapped; `Testing.checkMigrations(options)` loads every kept sample through the
   current build, and writes each loaded value back in every older pair the files show and loads

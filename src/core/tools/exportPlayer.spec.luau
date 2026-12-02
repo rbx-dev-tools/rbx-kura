@@ -27,11 +27,11 @@ local function createGame(world: TestingTypes.MemoryWorld, jobId: string): Game
     local spawnAt = store.slice({
         key = "spawn",
         default = origin,
-        codec = {
-            encode = function(point: Point): unknown
+        serializer = {
+            serialize = function(point: Point): unknown
                 return `{point.x};{point.y}`
             end,
-            decode = function(stored: unknown): Point
+            deserialize = function(stored: unknown): Point
                 local x, y = string.match(tostring(stored), "^(-?%d+);(-?%d+)$")
                 return { x = tonumber(x) or 0, y = tonumber(y) or 0 }
             end,
@@ -83,7 +83,7 @@ return function(spec: SpecTypes.Spec)
         }
         local slotRecord: unknown = { id = slot, kind = "slot", status = "found", data = { plot = { blocks = 5 } } }
         local expected: unknown = { ok = true, value = { userId = USER_ID, records = { profile, slotRecord } } }
-        expect.equal(stored, expected, "what was saved, the codec's stored form included")
+        expect.equal(stored, expected, "what was saved, the serializer's stored form included")
         expect.equal(admin.store.sessionOf(USER_ID), nil, "nothing taken")
 
         local here = store.exportAsync(USER_ID)

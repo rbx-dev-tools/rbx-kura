@@ -1,12 +1,12 @@
--- Codecs for Roblox types page: the module a game copies. Each builder takes the constructor of
+-- Serializers for Roblox types page: the module a game copies. Each builder takes the constructor of
 -- its datatype, so the module names no Roblox type and its specs run in Lune.
 --- page
--- robloxCodecs.luau: codecs for ten Roblox datatypes, copied from the Kura docs. Once
--- an entry of a slice's codec list uses one of them, its stored form must never change: edit a
+-- robloxSerializers.luau: serializers for ten Roblox datatypes, copied from the Kura docs. Once
+-- an entry of a slice's serializer list uses one of them, its stored form must never change: edit a
 -- copy under a new name instead, and append a new entry.
 local Kura = require("../../../../src") -- shown: local Kura = require(path.to.Kura)
 
-type Codec<V> = Kura.Codec<V>
+type Serializer<V> = Kura.Serializer<V>
 
 local function isFinite(value: unknown): boolean
     return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
@@ -77,15 +77,15 @@ local function whole(value: number, what: string)
     end
 end
 
-local robloxCodecs = {}
+local robloxSerializers = {}
 
 -- Vector2 as { x, y }.
-function robloxCodecs.vector2<V>(new: (x: number, y: number) -> V): Codec<V>
+function robloxSerializers.vector2<V>(new: (x: number, y: number) -> V): Serializer<V>
     return {
-        encode = function(value: V): unknown
+        serialize = function(value: V): unknown
             return readNumbers(value, "Vector2", { "X", "Y" })
         end,
-        decode = function(stored: unknown): V
+        deserialize = function(stored: unknown): V
             local n = storedNumbers(stored, { 2 }, "a stored Vector2")
             return new(n[1], n[2])
         end,
@@ -93,12 +93,12 @@ function robloxCodecs.vector2<V>(new: (x: number, y: number) -> V): Codec<V>
 end
 
 -- Vector3 as { x, y, z }.
-function robloxCodecs.vector3<V>(new: (x: number, y: number, z: number) -> V): Codec<V>
+function robloxSerializers.vector3<V>(new: (x: number, y: number, z: number) -> V): Serializer<V>
     return {
-        encode = function(value: V): unknown
+        serialize = function(value: V): unknown
             return readNumbers(value, "Vector3", { "X", "Y", "Z" })
         end,
-        decode = function(stored: unknown): V
+        deserialize = function(stored: unknown): V
             local n = storedNumbers(stored, { 3 }, "a stored Vector3")
             return new(n[1], n[2], n[3])
         end,
@@ -122,9 +122,9 @@ type CFrameNew<V> = (
     r21: number,
     r22: number
 ) -> V
-function robloxCodecs.cframe<V>(new: CFrameNew<V>): Codec<V>
+function robloxSerializers.cframe<V>(new: CFrameNew<V>): Serializer<V>
     return {
-        encode = function(value: V): unknown
+        serialize = function(value: V): unknown
             checkDatatype(value, "CFrame")
             local c = { (value :: any):GetComponents() } -- the cast of readField, for a method
             for position, component in c do
@@ -139,7 +139,7 @@ function robloxCodecs.cframe<V>(new: CFrameNew<V>): Codec<V>
             end
             return { c[1], c[2], c[3] }
         end,
-        decode = function(stored: unknown): V
+        deserialize = function(stored: unknown): V
             local n = storedNumbers(stored, { 3, 12 }, "a stored CFrame")
             local r = if #n == 3 then IDENTITY else { table.unpack(n, 4, 12) }
             return new(n[1], n[2], n[3], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
@@ -148,12 +148,12 @@ function robloxCodecs.cframe<V>(new: CFrameNew<V>): Codec<V>
 end
 
 -- Color3 as { r, g, b }, the channels as Roblox holds them.
-function robloxCodecs.color3<V>(new: (r: number, g: number, b: number) -> V): Codec<V>
+function robloxSerializers.color3<V>(new: (r: number, g: number, b: number) -> V): Serializer<V>
     return {
-        encode = function(value: V): unknown
+        serialize = function(value: V): unknown
             return readNumbers(value, "Color3", { "R", "G", "B" })
         end,
-        decode = function(stored: unknown): V
+        deserialize = function(stored: unknown): V
             local n = storedNumbers(stored, { 3 }, "a stored Color3")
             return new(n[1], n[2], n[3])
         end,
@@ -161,12 +161,12 @@ function robloxCodecs.color3<V>(new: (r: number, g: number, b: number) -> V): Co
 end
 
 -- UDim as { scale, offset }, the offset whole.
-function robloxCodecs.udim<V>(new: (scale: number, offset: number) -> V): Codec<V>
+function robloxSerializers.udim<V>(new: (scale: number, offset: number) -> V): Serializer<V>
     return {
-        encode = function(value: V): unknown
+        serialize = function(value: V): unknown
             return readNumbers(value, "UDim", { "Scale", "Offset" })
         end,
-        decode = function(stored: unknown): V
+        deserialize = function(stored: unknown): V
             local n = storedNumbers(stored, { 2 }, "a stored UDim")
             whole(n[2], "a stored UDim offset")
             return new(n[1], n[2])
@@ -175,15 +175,17 @@ function robloxCodecs.udim<V>(new: (scale: number, offset: number) -> V): Codec<
 end
 
 -- UDim2 as { xScale, xOffset, yScale, yOffset }, the offsets whole.
-function robloxCodecs.udim2<V>(new: (xScale: number, xOffset: number, yScale: number, yOffset: number) -> V): Codec<V>
+function robloxSerializers.udim2<V>(
+    new: (xScale: number, xOffset: number, yScale: number, yOffset: number) -> V
+): Serializer<V>
     return {
-        encode = function(value: V): unknown
+        serialize = function(value: V): unknown
             checkDatatype(value, "UDim2")
             local x = readNumbers(readField(value, "X"), "UDim", { "Scale", "Offset" })
             local y = readNumbers(readField(value, "Y"), "UDim", { "Scale", "Offset" })
             return { x[1], x[2], y[1], y[2] }
         end,
-        decode = function(stored: unknown): V
+        deserialize = function(stored: unknown): V
             local n = storedNumbers(stored, { 4 }, "a stored UDim2")
             whole(n[2], "a stored UDim2 offset")
             whole(n[4], "a stored UDim2 offset")
@@ -192,26 +194,26 @@ function robloxCodecs.udim2<V>(new: (xScale: number, xOffset: number, yScale: nu
     }
 end
 
--- An item of one enum, by name: `robloxCodecs.enum(Enum.Material:GetEnumItems(), fallback)`. A
+-- An item of one enum, by name: `robloxSerializers.enum(Enum.Material:GetEnumItems(), fallback)`. A
 -- name the enum lost since the save decodes as `fallback` when given, and is refused otherwise.
-function robloxCodecs.enum<V>(items: { V }, fallback: V?): Codec<V>
+function robloxSerializers.enum<V>(items: { V }, fallback: V?): Serializer<V>
     local byName: { [string]: V } = {}
     for _, item in items do
         local name = readField(item, "Name")
         if type(name) ~= "string" then
-            error("an enum codec takes the items of one enum, as GetEnumItems() returns them", 0)
+            error("an enum serializer takes the items of one enum, as GetEnumItems() returns them", 0)
         end
         byName[name] = item
     end
     return {
-        encode = function(value: V): unknown
+        serialize = function(value: V): unknown
             local name = readField(value, "Name")
             if type(name) ~= "string" or byName[name] ~= value then
                 error(`expected an item of the enum, got {tostring(value)}`, 0)
             end
             return name
         end,
-        decode = function(stored: unknown): V
+        deserialize = function(stored: unknown): V
             local item = if type(stored) == "string" then byName[stored] or fallback else nil
             if item == nil then
                 error(`a stored enum item: {tostring(stored)} is not the name of an item of the enum`, 0)
@@ -221,17 +223,17 @@ function robloxCodecs.enum<V>(items: { V }, fallback: V?): Codec<V>
     }
 end
 
--- DateTime as its Unix time in milliseconds: `robloxCodecs.dateTime(DateTime.fromUnixTimestampMillis)`.
-function robloxCodecs.dateTime<V>(fromUnixTimestampMillis: (millis: number) -> V): Codec<V>
+-- DateTime as its Unix time in milliseconds: `robloxSerializers.dateTime(DateTime.fromUnixTimestampMillis)`.
+function robloxSerializers.dateTime<V>(fromUnixTimestampMillis: (millis: number) -> V): Serializer<V>
     return {
-        encode = function(value: V): unknown
+        serialize = function(value: V): unknown
             local millis = readField(value, "UnixTimestampMillis")
             if type(millis) ~= "number" or not isFinite(millis) or millis % 1 ~= 0 then
                 error(`expected a DateTime, got a {typeof(value)}`, 0)
             end
             return millis
         end,
-        decode = function(stored: unknown): V
+        deserialize = function(stored: unknown): V
             if type(stored) ~= "number" or not isFinite(stored) or stored % 1 ~= 0 then
                 error(`a stored DateTime: expected whole milliseconds, got {tostring(stored)}`, 0)
             end
@@ -241,12 +243,12 @@ function robloxCodecs.dateTime<V>(fromUnixTimestampMillis: (millis: number) -> V
 end
 
 -- NumberRange as { min, max }; a stored minimum above the maximum is refused.
-function robloxCodecs.numberRange<V>(new: (min: number, max: number) -> V): Codec<V>
+function robloxSerializers.numberRange<V>(new: (min: number, max: number) -> V): Serializer<V>
     return {
-        encode = function(value: V): unknown
+        serialize = function(value: V): unknown
             return readNumbers(value, "NumberRange", { "Min", "Max" })
         end,
-        decode = function(stored: unknown): V
+        deserialize = function(stored: unknown): V
             local n = storedNumbers(stored, { 2 }, "a stored NumberRange")
             if n[1] > n[2] then
                 error("a stored NumberRange: the minimum is above the maximum", 0)
@@ -258,12 +260,12 @@ end
 
 -- BrickColor as its number; a number that names no BrickColor is refused (Roblox would quietly
 -- give another color).
-function robloxCodecs.brickColor<V>(new: (number: number) -> V): Codec<V>
+function robloxSerializers.brickColor<V>(new: (number: number) -> V): Serializer<V>
     return {
-        encode = function(value: V): unknown
+        serialize = function(value: V): unknown
             return readNumbers(value, "BrickColor", { "Number" })[1]
         end,
-        decode = function(stored: unknown): V
+        deserialize = function(stored: unknown): V
             if type(stored) ~= "number" or stored % 1 ~= 0 then
                 error(`a stored BrickColor: expected a whole number, got {tostring(stored)}`, 0)
             end
@@ -276,5 +278,5 @@ function robloxCodecs.brickColor<V>(new: (number: number) -> V): Codec<V>
     }
 end
 
-return table.freeze(robloxCodecs)
+return table.freeze(robloxSerializers)
 --- end

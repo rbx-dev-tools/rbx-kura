@@ -14,7 +14,7 @@ local ROBLOX_GLOBALS = { "game", "Instance", "Enum", "workspace", "script" }
 local ENGINE_FILE = "src/core/services/findRobloxEngine.luau"
 
 local MODULES =
-    { "audit", "codecs", "drops", "gamePasses", "inbox", "playerText", "receipts", "switches", "transactions" }
+    { "audit", "serializers", "drops", "gamePasses", "inbox", "playerText", "receipts", "switches", "transactions" }
 
 local function graphOf(entry: string): { [string]: boolean }
     return requireGraph({ entry }).files
@@ -68,7 +68,7 @@ return function(spec: SpecTypes.Spec)
         for name, value in given do
             expect.equal(type(value), "function", name)
         end
-        expect.equal(type(Kura.codecs.record), "function", "the codecs")
+        expect.equal(type(Kura.serializers.record), "function", "the serializers")
         local graph = graphOf("src/init.luau")
         -- One way to load a module: the main entry, which holds them all.
         for _, module in MODULES do

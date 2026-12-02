@@ -169,12 +169,12 @@ return function(spec: SpecTypes.Spec)
         store.slice({
             key = "build",
             default = string.rep("b", 1000),
-            codec = {
-                encode = function(value: string): unknown
+            serializer = {
+                serialize = function(value: string): unknown
                     encoded += 1
                     return value
                 end,
-                decode = function(stored: unknown): string
+                deserialize = function(stored: unknown): string
                     return if type(stored) == "string" then stored else ""
                 end,
             },

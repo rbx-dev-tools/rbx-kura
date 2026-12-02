@@ -1,4 +1,4 @@
--- The record format 2 (design 30.1): one migration version and one codec version per slice, each
+-- The record format 2 (design 30.1): one migration version and one serializer version per slice, each
 -- omitted at 0, and a record of format 1 refused as corrupt (design 30.9).
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
@@ -17,22 +17,23 @@ end
 
 return function(spec: SpecTypes.Spec)
     spec.test("the numbers are read, and written back without the zeros", function(expect)
-        local record, problem = readRecord(stored(2, { versions = { coins = 2, pets = 0 }, codecs = { home = 3 } }))
+        local record, problem =
+            readRecord(stored(2, { versions = { coins = 2, pets = 0 }, serializers = { home = 3 } }))
         expect.equal(problem, nil)
         if record == nil then
             error("not read")
         end
         expect.equal(record.meta.versions, { coins = 2, pets = 0 })
-        expect.equal(record.meta.codecs, { home = 3 })
+        expect.equal(record.meta.serializers, { home = 3 })
         expect.equal(record.zones, {}, "the numbers are fields of the core, not zones")
         local meta: { [unknown]: unknown } = asTable(writeRecord(record).meta) or {}
         expect.equal(meta.versions, { coins = 2 })
-        expect.equal(meta.codecs, { home = 3 })
+        expect.equal(meta.serializers, { home = 3 })
         local none = readRecord(stored(2, {}))
         expect.equal(none and none.meta.versions, nil)
         local bare: { [unknown]: unknown } = if none then asTable(writeRecord(none).meta) or {} else {}
         expect.equal(bare.versions, nil, "no map is written for a record with no number")
-        expect.equal(bare.codecs, nil)
+        expect.equal(bare.serializers, nil)
     end)
 
     spec.test("a record of format 1 is corrupt, and one of format 3 newer", function(expect)
@@ -46,10 +47,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a number that is not a whole number from 0 up is corrupt", function(expect)
         local wrong: { [string]: { [string]: unknown } } = {
             ["a negative version"] = { versions = { coins = -1 } },
-            ["a fraction"] = { codecs = { coins = 1.5 } },
+            ["a fraction"] = { serializers = { coins = 1.5 } },
             ["a text"] = { versions = { coins = "2" } },
             ["a list"] = { versions = { 2 } },
-            ["not a map"] = { codecs = 2 },
+            ["not a map"] = { serializers = 2 },
             ["not a number"] = { versions = { coins = 0 / 0 } },
         }
         for name, meta in wrong do

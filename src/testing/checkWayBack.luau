@@ -1,7 +1,7 @@
 -- The way back of the two-step deployment (requirement S3, design 30.5, 33.2), for
 -- `checkMigrations`: a value of a slice that a load gave is written in each older pair a build
 -- wrote, as a save with `rollout = "twoStep"` writes it (the `down` of the steps above that pair,
--- then that pair's codec entry, `encodePair`), goes through the game's JSON, and is loaded again
+-- then that pair's serializer entry, `encodePair`), goes through the game's JSON, and is loaded again
 -- from that pair by the library's own `prepareLoad`: it must come back the same. A pair this build
 -- cannot write (below a step with no `down`, or the newest pair itself) is skipped: a save never
 -- writes it. Each failure goes to `problems`, after `where`.
@@ -26,18 +26,18 @@ local function checkWayBack(
     problems: { string }
 )
     local key = entry.key
-    local newestCodec, newestVersion = #entry.codecs, #entry.migrations
+    local newestSerializer, newestVersion = #entry.serializers, #entry.migrations
     for _, pair in older do
-        local writable = pair.codec <= newestCodec
+        local writable = pair.serializer <= newestSerializer
             and pair.version <= newestVersion
-            and not (pair.codec == newestCodec and pair.version == newestVersion)
+            and not (pair.serializer == newestSerializer and pair.version == newestVersion)
         for version = pair.version + 1, newestVersion do
             writable = writable and entry.migrations[version].down ~= nil
         end
         if not writable then
             continue
         end
-        local named = `codec {pair.codec} version {pair.version}`
+        local named = `serializer {pair.serializer} version {pair.version}`
         local stored, failed = encodePair(entry, value, pair, true)
         if failed ~= nil then
             table.insert(problems, `{where}: slice {key} cannot be written back in {named}: {failed}`)
@@ -54,7 +54,7 @@ local function checkWayBack(
             meta = {
                 owner = { epoch = 1, renewCount = 0 },
                 versions = { [key] = pair.version },
-                codecs = { [key] = pair.codec },
+                serializers = { [key] = pair.serializer },
             },
             zones = {},
         }, false, kind)

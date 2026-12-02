@@ -1,5 +1,5 @@
 -- Packs a storable value into one buffer, in the compact form of CompactFormat: what the compact
--- codec stores instead of the value. Pure Luau, so the same file runs in Roblox and in a Lune tool
+-- serializer stores instead of the value. Pure Luau, so the same file runs in Roblox and in a Lune tool
 -- (requirement S4). Raises on a value that is not storable (isStorable), so a refusal comes at the
 -- edit (checkSlice encodes every new value).
 local CompactFormat = require("./CompactFormat")

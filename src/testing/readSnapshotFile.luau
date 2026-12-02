@@ -24,21 +24,21 @@ local function readSnapshotFile(
     if failure ~= nil or fields == nil then
         return nil, `{path} is not a JSON object{if failure ~= nil then `: {failure.message}` else ""}`
     end
-    local codec, version, stored = fields.codec, fields.version, asTable(fields.stored)
+    local serializer, version, stored = fields.serializer, fields.version, asTable(fields.stored)
     if fields.slice ~= key then
         return nil, `{path} is the file of slice {tostring(fields.slice)}, not of {key}`
-    elseif not isCount(codec) or (version ~= nil and not isCount(version)) or stored == nil then
-        return nil, `{path} lacks a whole "codec", a whole "version" or a "stored" list`
+    elseif not isCount(serializer) or (version ~= nil and not isCount(version)) or stored == nil then
+        return nil, `{path} lacks a whole "serializer", a whole "version" or a "stored" list`
     end
     local others: { [string]: TestingTypes.OtherNumbers } = {}
     local listed: { [unknown]: unknown } = asTable(fields.others) or {}
     for name, numbers in listed do
         local pair = asTable(numbers)
-        if type(name) ~= "string" or pair == nil or not isCount(pair.version) or not isCount(pair.codec) then
-            return nil, `{path}: "others" holds {tostring(name)} without a whole version and codec`
+        if type(name) ~= "string" or pair == nil or not isCount(pair.version) or not isCount(pair.serializer) then
+            return nil, `{path}: "others" holds {tostring(name)} without a whole version and serializer`
         end
         -- Both are whole numbers, checked above.
-        others[name] = { version = pair.version :: number, codec = pair.codec :: number }
+        others[name] = { version = pair.version :: number, serializer = pair.serializer :: number }
     end
     local samples: { unknown } = {}
     for position = 1, #stored do
@@ -47,7 +47,7 @@ local function readSnapshotFile(
     return {
         name = path,
         slice = key,
-        codec = codec :: number, -- checked above
+        serializer = serializer :: number, -- checked above
         version = if version ~= nil then version :: number else nil, -- checked above
         others = others,
         stored = samples,

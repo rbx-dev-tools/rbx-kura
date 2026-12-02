@@ -1,5 +1,5 @@
--- The codec list of the game's slice on the core (requirement S4), of which a build declares the
--- first `build.codecs` entries (`declareCoreSlice`). The checker decodes a stored slice through the
+-- The serializer list of the game's slice on the core (requirement S4), of which a build declares the
+-- first `build.serializers` entries (`declareCoreSlice`). The checker decodes a stored slice through the
 -- entry its record names (`readCoreStored`), so the invariants read the game's data whatever pair
 -- it was written in.
 --
@@ -10,17 +10,17 @@
 local KuraTypes = require("../../src/KuraTypes")
 local asTable = require("../../src/libraries/asTable")
 
-local asItIs: KuraTypes.AnyCodec = {
-    encode = function(value: unknown): unknown
+local asItIs: KuraTypes.AnySerializer = {
+    serialize = function(value: unknown): unknown
         return value
     end,
-    decode = function(stored: unknown): unknown
+    deserialize = function(stored: unknown): unknown
         return stored
     end,
 }
 
-local itemList: KuraTypes.AnyCodec = {
-    encode = function(value: unknown): unknown
+local itemList: KuraTypes.AnySerializer = {
+    serialize = function(value: unknown): unknown
         local fields = asTable(value)
         local items = if fields then asTable(fields.items) else nil
         if fields == nil or items == nil then
@@ -35,7 +35,7 @@ local itemList: KuraTypes.AnyCodec = {
         encoded.items = ids
         return encoded
     end,
-    decode = function(stored: unknown): unknown
+    deserialize = function(stored: unknown): unknown
         local fields = asTable(stored)
         local ids = if fields then asTable(fields.items) else nil
         if fields == nil or ids == nil then
@@ -51,6 +51,6 @@ local itemList: KuraTypes.AnyCodec = {
     end,
 }
 
-local coreCodecs: { KuraTypes.AnyCodec } = { asItIs, itemList }
+local coreSerializers: { KuraTypes.AnySerializer } = { asItIs, itemList }
 
-return table.freeze(coreCodecs)
+return table.freeze(coreSerializers)

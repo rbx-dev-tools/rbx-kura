@@ -79,10 +79,10 @@ export type Session = {
     -- `unlocked` mode writes these and no other (C3), until a save sent after the change is
     -- confirmed. A slice whose migration steps the load ran counts as a change before the first save.
     changed: { [string]: number },
-    -- The migration version and the codec version of each declared slice, as the load prepared
+    -- The migration version and the serializer version of each declared slice, as the load prepared
     -- them (design 30.3): what the saves write with each slice.
     versions: { [string]: number },
-    codecs: { [string]: number },
+    serializers: { [string]: number },
     -- The pair each slice was stored at when the record was loaded (`Prepared.held`): with
     -- `rollout = "twoStep"`, what a save writes before it wrote anything while the switches cannot
     -- be read (`writePair`).
@@ -360,10 +360,10 @@ export type SaveInput = {
     -- `unlocked` mode writes. The session mode writes every declared slice.
     slices: { [string]: unknown },
     changed: { [string]: boolean },
-    -- The migration version and the codec version of each declared slice, written with each slice
+    -- The migration version and the serializer version of each declared slice, written with each slice
     -- the save writes (design 30.1).
     versions: { [string]: number },
-    codecs: { [string]: number },
+    serializers: { [string]: number },
     -- Whether a stored record holds a slice this build declares at a version above its lists: a
     -- newer build wrote it. The unlocked mode, which has no owner to keep an older build out,
     -- writes nothing then (S3).

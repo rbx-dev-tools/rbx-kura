@@ -51,7 +51,7 @@ local function with(
             lastSession = record.meta.lastSession,
             release = release,
             versions = record.meta.versions,
-            codecs = record.meta.codecs,
+            serializers = record.meta.serializers,
             written = written,
             erased = record.meta.erased,
         },

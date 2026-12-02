@@ -18,7 +18,7 @@ local function input(revision: number, release: boolean): SessionTypes.SaveInput
         -- The session mode writes every declared slice, changed or not.
         changed = {},
         versions = { coins = 2 },
-        codecs = { coins = 1 },
+        serializers = { coins = 1 },
         isNewerData = function(_: RecordTypes.Meta): boolean
             return false
         end,
@@ -43,7 +43,7 @@ local function stored(sessionId: string?, epoch: number, last: RecordTypes.LastS
             owner = { sessionId = sessionId, epoch = epoch, renewCount = 7 },
             lastSession = last,
             versions = { coins = 1, seasonPass = 4 },
-            codecs = { seasonPass = 2 },
+            serializers = { seasonPass = 2 },
             written = WRITTEN,
         },
         zones = { inbox = { gift = 1 } },
@@ -62,7 +62,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(record.meta.owner, { sessionId = MINE, epoch = 3, renewCount = 8, lease = 30 })
         expect.equal(record.meta.lastSession, { session = MINE, revision = 5 })
         expect.equal(record.meta.versions, { coins = 2, seasonPass = 4 }, "each slice written carries its numbers")
-        expect.equal(record.meta.codecs, { coins = 1, seasonPass = 2 }, "and the others keep theirs")
+        expect.equal(record.meta.serializers, { coins = 1, seasonPass = 2 }, "and the others keep theirs")
         expect.equal(record.zones, { inbox = { gift = 1 } }, "zones of modules are carried through")
     end)
 

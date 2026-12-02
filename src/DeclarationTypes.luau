@@ -1,5 +1,5 @@
 -- What a slice is declared with (design 9.1, 30.2): its definition, its migration steps and its
--- codecs, and the definition of a slice that left the game. Named by a game through
+-- serializers, and the definition of a slice that left the game. Named by a game through
 -- `KuraTypes`, which exports each under the same name.
 local ControlTypes = require("./core/control/ControlTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
@@ -35,22 +35,22 @@ export type Migration = {
 }
 
 -- Two pure functions with no Roblox API, so the same file decodes the slice in a Lune tool (S4).
-export type Codec<T> = { encode: (value: T) -> unknown, decode: (stored: unknown) -> T }
+export type Serializer<T> = { serialize: (value: T) -> unknown, deserialize: (stored: unknown) -> T }
 
--- An entry of a codec list (S4, design 30.2). Each entry encodes and decodes the shape of its own
--- version, and `Codec<T>` is invariant in T, so neither `Codec<unknown>` nor a union holds them
+-- An entry of a serializer list (S4, design 30.2). Each entry encodes and decodes the shape of its own
+-- version, and `Serializer<T>` is invariant in T, so neither `Serializer<unknown>` nor a union holds them
 -- all. The old solver also takes the type of the first entry for an inline list of different
--- shapes (requirements, section 0): each entry is annotated `AnyCodec` where it is written.
-export type AnyCodec = Codec<any> -- any: a Luau list cannot give each of its entries its own type
+-- shapes (requirements, section 0): each entry is annotated `AnySerializer` where it is written.
+export type AnySerializer = Serializer<any> -- any: a Luau list cannot give each of its entries its own type
 
--- A slice that left the game (S6, design 30.2): no default and no handle. It keeps its codecs and
+-- A slice that left the game (S6, design 30.2): no default and no handle. It keeps its serializers and
 -- its steps, which bring its stored value to where the moves that read it take it, the label
 -- `"retired"`, after its last step. The save that stores their result removes its data and
 -- stores its migration version one above its list, so an older build that still declares the
 -- slice refuses the record (S3).
 export type RetiredSliceDefinition = {
     key: string,
-    codec: (AnyCodec | { AnyCodec })?,
+    serializer: (AnySerializer | { AnySerializer })?,
     migrations: { Migration }?,
     -- The kind of record that held the slice (N7), as its live declaration had it: its moves read
     -- it in records of that kind only. Absent: profiles and world records.
@@ -58,10 +58,10 @@ export type RetiredSliceDefinition = {
 }
 
 -- The newest pair of versions of each slice of a build, by key (design 30.5): the length of its
--- codec list and of its migration list, and the switch the tool that rolls the build out turns on
--- once every server runs it, `schema.<slice>.codec<c>.v<m>`. A retired slice has none: it is never
+-- serializer list and of its migration list, and the switch the tool that rolls the build out turns on
+-- once every server runs it, `schema.<slice>.serializer<c>.v<m>`. A retired slice has none: it is never
 -- written.
-export type Schema = { [string]: { codec: number, version: number, switch: string } }
+export type Schema = { [string]: { serializer: number, version: number, switch: string } }
 
 export type SliceDefinition<T> = {
     key: string,
@@ -72,10 +72,10 @@ export type SliceDefinition<T> = {
     validate: ((value: unknown) -> boolean)?,
     -- Append only: the position of a step is its version (S2).
     migrations: { Migration }?,
-    -- One codec (version 1), or the list of every codec this slice was ever written with, oldest
+    -- One serializer (version 1), or the list of every serializer this slice was ever written with, oldest
     -- first: saves write with the last, a load decodes with the one that wrote the stored form (S4).
     -- Append only.
-    codec: (Codec<T> | { AnyCodec })?,
+    serializer: (Serializer<T> | { AnySerializer })?,
     -- The largest encoded size of the slice, in bytes (E7).
     maxBytes: number?,
     -- Refuses a buffer in the stored value of the slice. Off by default: a data store keeps the

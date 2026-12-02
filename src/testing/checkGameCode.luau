@@ -8,7 +8,7 @@
 --
 -- It declares the game on an instance of the test world, then calls each function of the game
 -- once, through the yield check: for every slice, on its sample (`samples[key]`, else its Studio
--- value, else its default), the validator, the last codec entry (encode, then decode of what it
+-- value, else its default), the validator, the last serializer entry (encode, then decode of what it
 -- encoded: the sample is of the newest shape, which only the last entry writes), each migration
 -- step and its validator, each total and the unique list. A step is written for an older shape and
 -- may raise on the current sample: only its yield is a failure. Then it plays one visit on the memory world (a
@@ -19,11 +19,11 @@
 local KuraTypes = require("../KuraTypes")
 local TestingFormat = require("./TestingFormat")
 local callGame = require("../libraries/callGame")
-local codecList = require("../core/slices/codecList")
 local createMemoryWorld = require("./createMemoryWorld")
 local createStore = require("../core/store/createStore")
 local deepCopy = require("../libraries/deepCopy")
 local failureVerb = require("../libraries/failureVerb")
+local serializerList = require("../core/slices/serializerList")
 local stepName = require("../core/slices/stepName")
 
 type Definition = KuraTypes.SliceDefinition<unknown>
@@ -86,12 +86,12 @@ local function checkGameCode(declare: (store: KuraTypes.Store) -> (), samples: {
         if validate ~= nil then
             try(`{slice} validate`, true, validate, deepCopy(sample))
         end
-        local codecs = codecList(key, definition.codec)
-        local codec = codecs[#codecs]
-        if codec ~= nil then
-            local stored = try(`{slice} codec encode`, true, codec.encode, deepCopy(sample))
+        local serializers = serializerList(key, definition.serializer)
+        local serializer = serializers[#serializers]
+        if serializer ~= nil then
+            local stored = try(`{slice} serializer encode`, true, serializer.serialize, deepCopy(sample))
             if stored ~= nil then
-                try(`{slice} codec decode`, true, codec.decode, stored)
+                try(`{slice} serializer decode`, true, serializer.deserialize, stored)
             end
         end
         local migrations: { KuraTypes.Migration } = definition.migrations or {}

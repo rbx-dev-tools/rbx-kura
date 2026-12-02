@@ -80,10 +80,10 @@ export type Build = {
     -- The migrations of `gameMigrations` this build knows, in the order they run. A migration
     -- `<name>` declares a way back (S3) when the operation `migrationDown.<name>` exists.
     migrations: { string },
-    -- How many entries of the codec list of the game's slice the build declares (S4, the list of
-    -- `coreCodecs`): 0 stores the slice as it is. The newest pair of versions of the build is
-    -- (codecs, number of migrations). Only the core reads it.
-    codecs: number,
+    -- How many entries of the serializer list of the game's slice the build declares (S4, the list of
+    -- `coreSerializers`): 0 stores the slice as it is. The newest pair of versions of the build is
+    -- (serializers, number of migrations). Only the core reads it.
+    serializers: number,
     -- How the build writes its newest pair (design 30.5): at once, or once a tool switched the
     -- pair on (`rollOut`). Only the core reads it.
     rollout: Rollout,
@@ -207,7 +207,7 @@ export type BuildChanges = {
     storeVersion: number?,
     acknowledgedReset: boolean?,
     migrations: { string }?,
-    codecs: number?,
+    serializers: number?,
     rollout: Rollout?,
     brokenValidate: boolean?,
     leak: number?,

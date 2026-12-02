@@ -10,7 +10,7 @@
 -- `createMemoryWorld` gives several servers over one set of stores and one clock, with failures
 -- injected on demand; `checkDeclarations` builds an instance over it and runs the declarations of
 -- the game, so a collision is found before any server starts. `snapshot` keeps the stored forms of
--- every codec entry and migration version in the game's repository, and `checkMigrations` replays
+-- every serializer entry and migration version in the game's repository, and `checkMigrations` replays
 -- them through the current build (S8, S9): the game hands in its file and JSON functions, so this
 -- entry loads nothing of Lune.
 local TestingTypes = require("@self/TestingTypes")

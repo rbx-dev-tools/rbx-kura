@@ -1,4 +1,4 @@
--- The check of one kept `codec<n>.json` against entry n of its slice (S8, design 30.8): the entry
+-- The check of one kept `serializer<n>.json` against entry n of its slice (S8, design 30.8): the entry
 -- decodes each stored form without raising, and encodes the result back into the same stored form.
 -- Each failure goes to `problems`, naming the slice, the entry, the file and the sample.
 local SliceTypes = require("../core/slices/SliceTypes")
@@ -8,23 +8,23 @@ local decodeSnapshot = require("./decodeSnapshot")
 local describeDifference = require("./describeDifference")
 local throughJson = require("./throughJson")
 
-local function checkCodecFile(
+local function checkSerializerFile(
     key: string,
     number: number,
-    codec: SliceTypes.Codec,
+    serializer: SliceTypes.Serializer,
     file: TestingTypes.SnapshotFile,
     json: TestingTypes.Json,
     problems: { string }
 )
-    local fileName = `codec{number}.json`
+    local fileName = `serializer{number}.json`
     for position, kept in file.stored do
         local where = `{key} entry {number}, {fileName} sample {position}`
-        local decodeFailure, decoded = callGame(true, codec.decode, decodeSnapshot(kept))
+        local decodeFailure, decoded = callGame(true, serializer.deserialize, decodeSnapshot(kept))
         if decodeFailure ~= nil then
             table.insert(problems, `{where}: the entry does not decode it: {decodeFailure.message}`)
             continue
         end
-        local encodeFailure, again = callGame(true, codec.encode, decoded)
+        local encodeFailure, again = callGame(true, serializer.serialize, decoded)
         if encodeFailure ~= nil then
             table.insert(problems, `{where}: the entry does not encode again what it decoded: {encodeFailure.message}`)
             continue
@@ -40,4 +40,4 @@ local function checkCodecFile(
     end
 end
 
-return checkCodecFile
+return checkSerializerFile

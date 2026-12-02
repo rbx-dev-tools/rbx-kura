@@ -29,7 +29,7 @@ local function input(
                 reason = refuse,
                 data = { coins = { balance = 1 } },
                 versions = {},
-                codecs = {},
+                serializers = {},
                 held = {},
                 migrated = {},
             }

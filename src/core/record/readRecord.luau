@@ -126,8 +126,8 @@ local function readRecord(value: unknown): (RecordTypes.Record?, RecordTypes.Pro
         data[key] = slice
     end
     local versions, versionsRead = readVersions(storedMeta.versions)
-    local codecs, codecsRead = readVersions(storedMeta.codecs)
-    if not versionsRead or not codecsRead then
+    local serializers, serializersRead = readVersions(storedMeta.serializers)
+    if not versionsRead or not serializersRead then
         return nil, "Corrupt"
     end
     local zones: { [string]: unknown } = {}
@@ -145,7 +145,7 @@ local function readRecord(value: unknown): (RecordTypes.Record?, RecordTypes.Pro
             lastSession = readLastSession(storedMeta.lastSession),
             release = readRelease(storedMeta.release),
             versions = versions,
-            codecs = codecs,
+            serializers = serializers,
             written = readWritten(storedMeta.written),
             erased = if type(erased) == "number" then erased else nil,
         },

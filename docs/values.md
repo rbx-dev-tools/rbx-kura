@@ -1,4 +1,4 @@
-# Values: buffers, codecs, the compact form and freezing
+# Values: buffers, serializers, the compact form and freezing
 
 What the library can store, copy and freeze, and the measures behind each choice. The figures come
 from `lune run values` (the files of `bench/values/`); sizes are exact and the same on every
@@ -79,9 +79,9 @@ The options, and the one taken:
   buffer, so every read would rebuild the tables on the path to each buffer, and a check at the save
   only finds a change after the fact. In production, where the cost would matter, it would have to
   be off, and the hole would be open where it hurts.
-- **Refuse buffers in live values, and store bytes through a codec.** Taken. `checkSlice` refuses a
+- **Refuse buffers in live values, and store bytes through a serializer.** Taken. `checkSlice` refuses a
   live value that holds a buffer, at the edit, in every environment and for every slice (a slice
-  with no codec stores its live value as it is, so the rule covers it too). A load whose live value
+  with no serializer stores its live value as it is, so the rule covers it too). A load whose live value
   would hold one is refused as `Corrupt`, after the migrations, so a game can ship a migration that
   turns the buffer into a string. A default that holds a buffer is refused when the slice is
   declared, so no profile can share the default's buffer. The cost is one walk of the value per
@@ -89,9 +89,9 @@ The options, and the one taken:
   already pays.
 
 Binary data still reaches the data store as a buffer. In the live value it is a **string**, which
-is immutable and holds any bytes; `codecs.bytes` stores it as a buffer, so `JSONEncode` compresses
+is immutable and holds any bytes; `serializers.bytes` stores it as a buffer, so `JSONEncode` compresses
 it when that pays, and bytes that are not UTF-8, which a data store refuses in a string, are kept
-whole. The compact codec (section 3) packs a whole slice into a buffer the same way: in the stored
+whole. The compact serializer (section 3) packs a whole slice into a buffer the same way: in the stored
 form only. `refuseBuffers = true` on a slice also refuses buffers in the stored form, for a slice
 whose stored JSON must stay readable by tools that do not decode base64 and zstd.
 
@@ -101,10 +101,10 @@ refuses the cycle as `Invalid`; it no longer overflows the stack at the edit.
 The arguments of a transfer (`inbox.send`) and of a dropped item (`drops.drop`) are refused as
 `Invalid` when they hold a buffer, before the debit. The credit writes them into a live value of
 the target, which refuses a buffer, and that refusal would come on the target after the source's
-debit was saved, leaving the entry parked. They are not a live value of a codec either: an
+debit was saved, leaving the entry parked. They are not a live value of a serializer either: an
 argument is stored as it is in the outbox, so a raw string of bytes is refused when it is not
 UTF-8. Binary data travels encoded as text (base64, for one) and the operation of the target
-decodes it into the string a slice with `codecs.bytes` holds.
+decodes it into the string a slice with `serializers.bytes` holds.
 
 ### Strings that are not UTF-8
 
@@ -155,55 +155,55 @@ not:
    JSON of 4,194,304 bytes, or an acceptance at it or above, means the limit moved: change
    `valueBytes`.
 
-## 2. Codecs: the mechanism
+## 2. Serializers: the mechanism
 
-The library ships the mechanism of codecs and no format of a Roblox datatype (S4). Until version 9
-of the requirements `src/modules/codecs/` built a codec for ten datatypes (`vector2`, `vector3`,
+The library ships the mechanism of serializers and no format of a Roblox datatype (S4). Until version 9
+of the requirements `src/modules/serializers/` built a serializer for ten datatypes (`vector2`, `vector3`,
 `cframe`, `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange`, `brickColor`); they are now
-the page [Codecs for Roblox types](guides/roblox-codecs.md), code a game copies, with an adapter for
+the page [Serializers for Roblox types](guides/roblox-serializers.md), code a game copies, with an adapter for
 an outside serializer. A stored format the library shipped would bind every game that used it for
 the lifetime of its records, and those were chosen for readability, never measured. Copied, the
-format is the game's: it changes only when the game appends a codec entry, and the snapshot test of
+format is the game's: it changes only when the game appends a serializer entry, and the snapshot test of
 the testing entry keeps it fixed (S8).
 
-| What | Codec | Stored as |
+| What | Serializer | Stored as |
 |---|---|---|
-| Binary data (a string in the live value) | `codecs.bytes` | a buffer (section 1) |
-| A table whose named fields have codecs | `codecs.record(shape, fields)` | the table, each named field through its codec |
-| A list | `codecs.array(item)` | an array of the stored items |
-| A map with string keys | `codecs.map(item)` | a map of the stored items |
-| A slice packed into one buffer | `codecs.compact(inner)` | section 3 |
+| Binary data (a string in the live value) | `serializers.bytes` | a buffer (section 1) |
+| A table whose named fields have serializers | `serializers.record(shape, fields)` | the table, each named field through its serializer |
+| A list | `serializers.array(item)` | an array of the stored items |
+| A map with string keys | `serializers.map(item)` | a map of the stored items |
+| A slice packed into one buffer | `serializers.compact(inner)` | section 3 |
 
-The fields named in a record go through their codec and the others are kept as they are. Every
+The fields named in a record go through their serializer and the others are kept as they are. Every
 decoder raises on a malformed stored value, with the path of the field (`rooms: [2]: door: ...`),
 and the core turns that into a `Corrupt` load, never a reset.
 
 The typing, from Luau without type functions:
 
-- `codecs.record(shape, fields)` takes the default of what it encodes as its **shape** (the slice's
-  default, or one item of a list) and returns a `Codec<T>` of the shape's type. A game writes no
-  annotation: `store.slice({ key = "home", default = DEFAULT_HOME, codec =
-  codecs.record(DEFAULT_HOME, {...}) })` reads back typed, and `codecs.array(roomCodec)` is a
-  `Codec<{ Room }>`. `codecs.plain(shape)` does the same for the compact codec. Checked under both
-  solvers on a game-like file: reading a string field into a number, assigning the codec to a
-  `Codec<number>`, a list of rooms to a `Codec<{ number }>`, and declaring a slice whose default does
-  not match its codec are each an error, and the correct lines are not. Before, `record` returned
-  `Codec<any>`, which spread `any` into the game wherever it was not annotated.
-- That each field's codec matches the field's type is not computed (it would take type functions):
-  `any` is left only in `AnyCodec`, the element type of the fields, and the game's round-trip spec
+- `serializers.record(shape, fields)` takes the default of what it encodes as its **shape** (the slice's
+  default, or one item of a list) and returns a `Serializer<T>` of the shape's type. A game writes no
+  annotation: `store.slice({ key = "home", default = DEFAULT_HOME, serializer =
+  serializers.record(DEFAULT_HOME, {...}) })` reads back typed, and `serializers.array(roomSerializer)` is a
+  `Serializer<{ Room }>`. `serializers.plain(shape)` does the same for the compact serializer. Checked under both
+  solvers on a game-like file: reading a string field into a number, assigning the serializer to a
+  `Serializer<number>`, a list of rooms to a `Serializer<{ number }>`, and declaring a slice whose default does
+  not match its serializer are each an error, and the correct lines are not. Before, `record` returned
+  `Serializer<any>`, which spread `any` into the game wherever it was not annotated.
+- That each field's serializer matches the field's type is not computed (it would take type functions):
+  `any` is left only in `AnySerializer`, the element type of the fields, and the game's round-trip spec
   checks the fields.
-- The codecs of the recipe page take the constructor of their datatype (`Vector3.new`), so the copied
+- The serializers of the recipe page take the constructor of their datatype (`Vector3.new`), so the copied
   module names no Roblox type and runs in the game's Lune specs; reading a property of a datatype is
   one explained cast in it, and every value read is checked before use.
 
 ## 3. The compact form
 
-`codecs.compact(inner)` packs the stored form of a slice into one buffer of its own format
-(`src/modules/codecs/compact/`): a version byte, a tag per value, integers below 246 in the tag
+`serializers.compact(inner)` packs the stored form of a slice into one buffer of its own format
+(`src/modules/serializers/compact/`): a version byte, a tag per value, integers below 246 in the tag
 itself, other integers as varints, a number in 4 bytes when a 32-bit float holds it exactly, and
 every string of 3 bytes or more written once and then referred to by its number, so the keys of a
-list of records cost one byte each. `inner` is `codecs.plain(DEFAULT)` for a slice of plain
-values, or a codec of datatypes. The decoder refuses anything the encoder cannot have written (a
+list of records cost one byte each. `inner` is `serializers.plain(DEFAULT)` for a slice of plain
+values, or a serializer of datatypes. The decoder refuses anything the encoder cannot have written (a
 cut buffer, a byte left over, an unknown tag or version, a key twice, a string that is not UTF-8, a
 number that is not finite, in 4 bytes or in 8), and accepts a stored value that is not a buffer as
 the plain form, so a slice turns it on with no migration.
@@ -232,9 +232,9 @@ slice of maps from unique ids to numbers (what the bench's game saves) gained no
 every profile stores in 0.20 to 0.64 of its JSON size, the bench's own ones included: zstd finds
 the repetitions the compact form leaves (ids that follow each other, numbers that recur). The
 default stays plain JSON (requirement S4): readable by any tool, and a slice turns the compact
-codec on once its own data is measured to gain from it, which matters for slices that approach
+serializer on once its own data is measured to gain from it, which matters for slices that approach
 their `maxBytes` or the 4 MiB of a key. With compression confirmed on the real service, that gain
-is large enough to make the compact codec the first remedy for a large slice.
+is large enough to make the compact serializer the first remedy for a large slice.
 
 ## 4. Freezing in production
 

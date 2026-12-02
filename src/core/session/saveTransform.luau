@@ -76,18 +76,18 @@ local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?
     local data = table.clone(record.data)
     -- Each slice written carries its numbers; a slice this build does not write keeps its own (S1).
     local versions: { [string]: number } = table.clone(meta.versions or {})
-    local codecs: { [string]: number } = table.clone(meta.codecs or {})
+    local serializers: { [string]: number } = table.clone(meta.serializers or {})
     -- A retired slice leaves the key with this write, its number one above its list (S6).
     local removed: { string } = input.removed or {}
     for _, key in removed do
         data[key] = nil
         versions[key] = input.versions[key]
-        codecs[key] = input.codecs[key]
+        serializers[key] = input.serializers[key]
     end
     for key, slice in input.slices do
         data[key] = slice
         versions[key] = input.versions[key]
-        codecs[key] = input.codecs[key]
+        serializers[key] = input.serializers[key]
     end
     local release = meta.release
     local targeted = release ~= nil and release.target == input.sessionId and release.targetEpoch == input.epoch
@@ -109,7 +109,7 @@ local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?
             -- A request for another session is dropped; one for this session stays until the release.
             release = if seen.requested then release else nil,
             versions = versions,
-            codecs = codecs,
+            serializers = serializers,
             -- An owner write when the session is a player's (A20): the next write folds its stamp.
             written = ownerStamp(input),
             erased = nil,

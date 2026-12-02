@@ -18,7 +18,7 @@ local function input(revision: number, changed: { [string]: boolean }?): Session
         slices = { settings = { volume = revision }, keybinds = { jump = "W" } },
         changed = changed or { settings = true },
         versions = { settings = 2, keybinds = 0 },
-        codecs = { settings = 0, keybinds = 1 },
+        serializers = { settings = 0, keybinds = 1 },
         -- This build declares two steps of settings: a record at a third is newer.
         isNewerData = function(meta: RecordTypes.Meta): boolean
             local versions: { [string]: number } = meta.versions or {}
@@ -67,7 +67,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(record.meta.owner.sessionId, nil, "no owner, ever")
         local written: { [unknown]: unknown } = asTable(writeRecord(record).meta) or {}
         expect.equal(written.versions, { settings = 2 }, "the numbers of the slice it writes, none at 0")
-        expect.equal(written.codecs, nil)
+        expect.equal(written.serializers, nil)
     end)
 
     spec.test("an absent key is written; a late copy of an older save writes nothing", function(expect)
@@ -106,7 +106,7 @@ return function(spec: SpecTypes.Spec)
             { settings = 1, seasonPass = 9, keybinds = 0 },
             "a slice left as stored keeps its numbers, and a written one carries its own"
         )
-        expect.equal(record.meta.codecs, { keybinds = 1 }, "the numbers go with the slice they describe")
+        expect.equal(record.meta.serializers, { keybinds = 1 }, "the numbers go with the slice they describe")
         local first = saveUnlocked(input(1, {}), nil)
         if first == nil then
             error("nothing written")

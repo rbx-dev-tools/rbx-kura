@@ -99,11 +99,11 @@ export type RecordInfo = {
     loaded: number?,
     lastOwnerWrite: number?,
     awaySeconds: number?,
-    -- The record format, and the migration version and the codec version of each slice this build
+    -- The record format, and the migration version and the serializer version of each slice this build
     -- declares (S2, S4): in a session, the numbers its data is at and every save writes.
     format: number,
     versions: { [string]: number },
-    codecs: { [string]: number },
+    serializers: { [string]: number },
     -- The user ids and the metadata of the key info, as the last write carried them (N6).
     userIds: { number },
     metadata: { [string]: unknown },

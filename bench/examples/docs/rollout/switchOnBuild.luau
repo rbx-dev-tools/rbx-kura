@@ -12,7 +12,7 @@ return function(game: any, store: Kura.Store)
         -- The other switches stay as they are: this adds the pairs of this build.
         local switches: { [string]: boolean } = if type(old) == "table" then table.clone(old) else {}
         for _, pair in store.schema() do
-            switches[pair.switch] = true -- "schema.inventory.codec0.v1"
+            switches[pair.switch] = true -- "schema.inventory.serializer0.v1"
         end
         return switches
     end)

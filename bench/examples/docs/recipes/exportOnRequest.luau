@@ -3,7 +3,7 @@ local Kura = require("../../../../src")
 
 --- page
 -- Yields. `encode` is `HttpService:JSONEncode` in a game: every slice comes in its stored form,
--- plain tables that JSON holds, whatever its codec decodes to.
+-- plain tables that JSON holds, whatever its serializer decodes to.
 local function exportPlayer(store: Kura.Store, userId: number, encode: (unknown) -> string): string
     local exported = store.exportAsync(userId)
     if not exported.ok then

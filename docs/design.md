@@ -48,7 +48,7 @@ is at the end of that list.
 27. [Work for version 7](#27-work-for-version-7)
 28. [Credits](#28-credits)
 29. [Version 8: what games need](#29-version-8-what-games-need)
-30. [Codec and migration lists](#30-codec-and-migration-lists)
+30. [Serializer and migration lists](#30-serializer-and-migration-lists)
 31. [The developer surface after three adoptions](#31-the-developer-surface-after-three-adoptions)
 . [Orders and staged rollouts](#33-orders-and-staged-rollouts)
 34. [The shared mode](#34-the-shared-mode)
@@ -75,7 +75,7 @@ Seven rules decide everything below.
    with their own zone of the record. A game without transfers loads none of them and its record
    carries none of their zones.
 7. **The developer controls every trade-off, never a guarantee alone.** Safe defaults; options
-   per instance and per slice for timings, sizes, codecs, the freeze and the writing mode; a
+   per instance and per slice for timings, sizes, serializers, the freeze and the writing mode; a
    whole mode for the guarantees; development checks always on in Studio and tests (section 18).
 
 ## 2. Components and file layout
@@ -154,7 +154,7 @@ src/
       prepareLoad.luau              decode, migrate, fill, validate: a copy or a refusal
       runMigrations.luau
       migrationSlice.luau           the slice a listed migration belongs to
-      encodeSlices.luau             live values to stored values (codec, pending "down")
+      encodeSlices.luau             live values to stored values (serializer, pending "down")
     operations/
       OperationTypes.luau
       operation.luau                declares a named operation
@@ -226,8 +226,8 @@ src/
     audit/                          AuditTypes, AuditFormat, createAudit, buildEvent,
                                     createAnalyticsSink, mapEconomyEvents
     switches/                       SwitchTypes, SwitchFormat, createSwitches, readSwitches
-    codecs/                         CodecTypes, codecs, bytesCodec, recordCodec, withPath, arrayLength,
-                                    arrayCodec, mapCodec; compact/: compactCodec, plainCodec,
+    serializers/                         SerializerTypes, serializers, bytesSerializer, recordSerializer, withPath, arrayLength,
+                                    arraySerializer, mapSerializer; compact/: compactSerializer, plainSerializer,
                                     packValue, unpackValue (docs/values.md)
     leaderboards/                   createLeaderboards (derived data, after version 1 of the core)
 
@@ -295,7 +295,7 @@ export type Services = {
     players: PlayersPort?,
     -- HttpService:JSONEncode. The size of a value is the length of its text (E7), so the size
     -- checked is the size Roblox computes; without it (a memory world) the size is estimated.
-    json: { encode: (value: unknown) -> string }?,
+    json: { serialize: (value: unknown) -> string }?,
     -- Reserved. Version 1 sends and receives no message (P5).
     messaging: MessagingPort?,
 }
@@ -1030,7 +1030,7 @@ export type Pending<R> = {
 }
 
 export type Migration = { name: string, up: (old: unknown) -> unknown, down: ((new: unknown) -> unknown)? }
-export type Codec<T> = { encode: (value: T) -> unknown, decode: (stored: unknown) -> T }
+export type Serializer<T> = { serialize: (value: T) -> unknown, deserialize: (stored: unknown) -> T }
 
 export type SliceDefinition<T> = {
     key: string,
@@ -1038,7 +1038,7 @@ export type SliceDefinition<T> = {
     studio: T?, -- what a new profile starts with in Studio, instead of `default`
     validate: ((value: unknown) -> boolean)?, -- inferred from `default` when absent
     migrations: { Migration }?,
-    codec: Codec<T>?,
+    serializer: Serializer<T>?,
     maxBytes: number?, -- E7
 }
 
@@ -1137,8 +1137,8 @@ what makes the snapshot of a save free, `changed` able to give the old value, an
 comparable (immutable data and pure commits are from DataForge by PepeElToro41 and from
 Kampfkarren's descriptions of uright; the shape of a slice declaration is uright's too). A buffer
 cannot be frozen, so a live value never holds one: `checkSlice` refuses it at the edit, a load
-refuses it as `Corrupt`, and binary data lives in a string that a codec stores as a buffer
-(`codecs.bytes`, [`values.md`](values.md) section 1).
+refuses it as `Corrupt`, and binary data lives in a string that a serializer stores as a buffer
+(`serializers.bytes`, [`values.md`](values.md) section 1).
 
 Reasons a `Result` can carry: `NotLoaded`, `Refused` (the operation returned nil; `detail` is its
 result), `NotConfirmed`, `Busy` (the slice is reserved by a transaction), `Closed` (a switch),
@@ -1346,9 +1346,9 @@ fails the check.
 
 ## 10. Loading a record: schema, migrations, corruption
 
-Version 9 of the requirements changes the codecs and migrations of this section: a codec list and
+Version 9 of the requirements changes the serializers and migrations of this section: a serializer list and
 a migration list per slice, one version number of each per slice in the record, and moves between
-slices in the receiving slice ([section 30](#30-codec-and-migration-lists)). The lists, the numbers and
+slices in the receiving slice ([section 30](#30-serializer-and-migration-lists)). The lists, the numbers and
 the load without moves are built (30.12); where this section names migration names or record
 migrations, section 30 is what the code does.
 
@@ -1356,7 +1356,7 @@ migrations, section 30 is what the code does.
 either returns the data the session will hold or a refusal, and on a refusal the transform returns
 nil: no lock is taken and nothing is written.
 
-For each slice this build declares, in order: decode with the slice's codec; run the migrations the
+For each slice this build declares, in order: decode with the slice's serializer; run the migrations the
 record does not list; fill from the default; validate; check the size. Slices the build does not
 declare are not touched.
 
@@ -1388,10 +1388,10 @@ declare are not touched.
   comes at the edit and not at the save. Player text is stored raw with its author and filtered
   at display, never before it is stored (section 25); the library checks shape, not content. The
   stored form is checked again before and after decoding (section 22).
-- **Codecs (S4).** A codec is two pure Luau functions with no Roblox API, so the same file is its
-  Lune decoder. A spec round-trips every codec. `modules/codecs` builds the codecs of Roblox
+- **Serializers (S4).** A serializer is two pure Luau functions with no Roblox API, so the same file is its
+  Lune decoder. A spec round-trips every serializer. `modules/serializers` builds the serializers of Roblox
   datatypes from the constructors the game hands in, composes them (record, array, map), and
-  offers an opt-in compact codec that packs a slice into one buffer; plain JSON stays the default
+  offers an opt-in compact serializer that packs a slice into one buffer; plain JSON stays the default
   ([`values.md`](values.md)). A size is the length of `HttpService:JSONEncode`, which writes a buffer in base64 or as a
   zstd frame in base64 ([`values.md`](values.md)).
 
@@ -1915,7 +1915,7 @@ environment: `{ [name]: boolean }`. Written by a tool, never by a game server.
 **Protocol.** Each server reads it every `SWITCH_POLL_SECONDS`, with a fresh read (6.5): a cached
 value would add the cache window to the delay. A read that failed is tried again after
 `SWITCH_RETRY_SECONDS` (5). `switches.get(name)` is synchronous, from the last read. Base names: `shop`, `readOnly`. With transfers: `gifts`,
-`trades`, `deposits`. With `rollout = "twoStep"`, one switch per slice and pair of versions, `schema.<slice>.codec<c>.v<m>`, says which pair a save writes (30.5, 33.2); it replaced the `migration.<slice>/<name>` switches of version 8. The module hands the core `switchOn`, which answers nil while the switches cannot be read.
+`trades`, `deposits`. With `rollout = "twoStep"`, one switch per slice and pair of versions, `schema.<slice>.serializer<c>.v<m>`, says which pair a save writes (30.5, 33.2); it replaced the `migration.<slice>/<name>` switches of version 8. The module hands the core `switchOn`, which answers nil while the switches cannot be read.
 
 **Failure behaviour.** Until the first successful read, and after `SWITCH_STALE_SECONDS` without
 one, every switch is closed. That age is not a timer: it is computed at each call, from the
@@ -2191,7 +2191,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | S1 | one record, `data` by slice key, unknown slices kept | spec; `unknownSliceKept` |
 | S2 | `prepareLoad`, `runMigrations` on a copy | `failingMigration` |
 | S3 | `meta.migrations` checked in write 1; pending migrations with `down` | `rollbackAfterPartialMigration`, `placesPublishedApart`, `twoStepRollout` |
-| S4 | plain JSON by default; codecs are pure Luau; the compact codec is opt-in and versioned | spec: round trip of each codec, corrupt compact buffers refused |
+| S4 | plain JSON by default; serializers are pure Luau; the compact serializer is opt-in and versioned | spec: round trip of each serializer, corrupt compact buffers refused |
 | X1 | switches module | spec: closed until read and when stale, effect delay measured; `switchOffDuringTrade` |
 | X2 | `tools/restore` | exercise; spec of the merge |
 | X3 | `report.count`, the heartbeat of the game | the real-server trial |
@@ -2211,7 +2211,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | A13 | one `Result`, the `Reason` union, `safeCall` (21) | to add: analysis of the matching fixture under both solvers; traceback spec |
 | E8 | `restartSessions`, the `restartScheduled` port (23.6) | spec `restartSessions`; `restartAnnounced`, `restartAnnouncedSlowStore`, invariant E8 (`checkRestart`); `serverCrash` for a close with no `BindToClose` |
 | E9 | `teleportAsync` (23.1), `bindPlayers` for `TeleportInitFailed` | specs `teleportSession`, `teleportEdges`, `bindPlayers`, `quickRejoin`; `teleportSaved`, `teleportSaveFailed`, `teleportSaveUnknown`, `teleportInitFailed`, `quickRejoinEveryStep` |
-| E10 | stored form reused at renewal (23.2) | to add: spec of zero codec calls; `fullServerRenewals` |
+| E10 | stored form reused at renewal (23.2) | to add: spec of zero serializer calls; `fullServerRenewals` |
 | E11 | `playerText` module (25) | to add: case `filterAbsentAuthor`; module specs |
 | E12 | `createGate` through `tasks.spawn`, `closeSessions` (23.3) | to add: spec on the fake engine; the core suite without `runApart` |
 | I6 | `validateSerialized`, `isStorable` after decode, `validateEveryWrite` (22) | to add: specs of corrupt stored forms; case `invalidUtf8` |
@@ -2491,7 +2491,7 @@ local OPTIONS = {
     doubleRun = { scopes = { "instance", "slice" }, default = false, development = "forced" },
     detectYields = { scopes = { "instance" }, default = true, development = "forced" },
     validateEveryWrite = { scopes = { "instance", "slice" }, default = false, development = "forced" },
-    -- maxBytes, refuseBuffers, codec, compact, naming, timings, retries, modules, services
+    -- maxBytes, refuseBuffers, serializer, compact, naming, timings, retries, modules, services
 }
 ```
 
@@ -2631,7 +2631,7 @@ it holds; `estimateBytes` fills it with each frozen table's size once the value 
 of a value is its new tables' estimates added to the known ones. The estimate is never below what
 `JSONEncode` writes (requirements, section 0); a slice whose estimate passes its limit is measured
 again by the engine's encoder before it is refused, so no refusal is decided on the estimate. A
-slice with a codec is checked whole on its stored form, which the codec makes new at every call.
+slice with a serializer is checked whole on its stored form, which the serializer makes new at every call.
 The property spec `checkSlice.spec` runs 6,000 random edits (some invalid: a buffer, a string that
 is not UTF-8, NaN, holes, mixed keys, a value too large) and checks that the incremental check
 refuses exactly what the full one refuses. `lune run devchecks` times both
@@ -2687,10 +2687,10 @@ and `failureVerb` names it in a report. With `detectYields` off it is `safeCall`
 the same check as `noYield(fn, ...)`, which raises, and `checkGameCode` in the testing entry.
 
 One coroutine covers each step: `runStep` (an operation's `run`, totals, uniques, the slice's
-validator and codec through `checkSlice`, and `once`) and `runEdit` (an edit, its check and its
+validator and serializer through `checkSlice`, and `once`) and `runEdit` (an edit, its check and its
 totals) run inside one `callGame`, so a yield anywhere in them refuses the step with nothing kept.
-At a load, each codec, migration and validator runs through it and a yield refuses the load with
-`Yielded`; at a save, the codecs of `encodeSlices` do, and a yield fails that save. A `beforeSave`
+At a load, each serializer, migration and validator runs through it and a yield refuses the load with
+`Yielded`; at a save, the serializers of `encodeSlices` do, and a yield fails that save. A `beforeSave`
 collector that yields leaves its slice as it was; a listener of `changed` or of any signal of the
 instance, an `allow` hook (the game's and a plug-in's), a binder of `observe` and a plug-in's
 `afterSave` that yields are reported and refuse nothing. The grant of a receipt runs through
@@ -2709,9 +2709,9 @@ stays on by default in production.
 `validateEveryWrite` is an option of `ControlFormat` like the other development checks (instance
 and slice, off by default, forced in Studio and under the test world, where turning it off warns
 once). With it on, `checkSlice` checks each new value of the slice whole on its stored form,
-whatever its cache of checked tables holds (19.4): the codec runs, and the one walk of
+whatever its cache of checked tables holds (19.4): the serializer runs, and the one walk of
 `isStorable` is asked for the depth of a stored form (`SliceFormat.MAX_DEPTH`) and for the path
-of what is wrong. A codec that writes a form the service would refuse is so found at the edit
+of what is wrong. A serializer that writes a form the service would refuse is so found at the edit
 that caused it (section 22). With it off, an edit checks its new tables only, and the save still
 validates what it sends. The depth is the one rule of the stored form that runs at every edit
 whatever the option says: a value nested too deep would fail every later save of the record, its
@@ -2759,7 +2759,7 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
   returns `{ ok = true, value }` or `{ ok = false, failure = { kind, message, traceback } }`
   (`LibraryTypes.Caught`: the libraries know nothing of `Reason`). **`safeRun(fn, ...)`** is the
   same for a function that returns nothing, and answers the `Failure` or nil. Every listener,
-  cleanup, collector, binder, plug-in hook, codec, migration, `validate` at load, `run` and `edit`
+  cleanup, collector, binder, plug-in hook, serializer, migration, `validate` at load, `run` and `edit`
   the core calls goes through one of them. An `edit` or a `run` that raises is refused with
   `Raised`, the `Failure` in `detail` and its traceback to `report.fail`; nothing raises through
   the core. An operation's `totals` and `uniques` run inside the same call as its `run`.
@@ -2771,10 +2771,10 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
 
 ## 22. The stored form
 
-What a slice is between `JSONDecode` and its codec, and between its codec and `JSONEncode` (I6).
+What a slice is between `JSONDecode` and its serializer, and between its serializer and `JSONEncode` (I6).
 
 - **`validateSerialized(stored)`**, pure, runs on each slice of the decoded record in
-  `prepareLoad`, before the codec: only nil, booleans, finite numbers, strings that are valid
+  `prepareLoad`, before the serializer: only nil, booleans, finite numbers, strings that are valid
   UTF-8, buffers, arrays with no holes and maps with string keys, nested under
   `SliceFormat.MAX_DEPTH` (100 tables), and no table that contains itself. It is the walk of
   `isStorable`, the one set of rules of the library for what a data store takes, asked for that
@@ -2782,12 +2782,12 @@ What a slice is between `JSONDecode` and its codec, and between its codec and `J
   a value that passes pays nothing for it). A refusal is `Corrupt` with the slice and the path
   (I4). It runs on the slices the build declares
   and those its record migrations read, before the record migrations.
-- **After the codec**, what the next save would write, the value through its codec again, goes
+- **After the serializer**, what the next save would write, the value through its serializer again, goes
   through the same `isStorable` as an edit. This is not redundant: `JSONDecode` keeps bytes that
   are not UTF-8, so a value read back can hold a string `JSONEncode` will refuse, and its save
   would fail while the other side of a transfer saves. The check is on the stored form and not
-  on the live value, which may rightly hold bytes that are not UTF-8 in a string its codec stores
-  as a buffer (`codecs.bytes`).
+  on the live value, which may rightly hold bytes that are not UTF-8 in a string its serializer stores
+  as a buffer (`serializers.bytes`).
 - **At the save**, `encodeSlices` validates the stored form before the transform is sent: a
   refusal raises there, with the slice and the path, and the save is `Failed` with nothing sent;
   in Studio and tests at every write (20.4). A form that is reused by a renewal (23.2) was
@@ -2872,14 +2872,14 @@ former holder still passed its lease check on a record that no longer named it.
 
 `saveSession` keeps, per slice, the stored form written by the last confirmed write and the live
 value it came from (`session.forms`). At a renewal, a slice whose live value is the same table as
-then (identity is enough, values being immutable) reuses its stored form: no codec, no
+then (identity is enough, values being immutable) reuses its stored form: no serializer, no
 `checkSlice`, no `measureBytes`. The write still carries the whole record, so it stays a complete
-state. A spec counts codec calls during a renewal with nothing changed: zero.
+state. A spec counts serializer calls during a renewal with nothing changed: zero.
 
 Identity is only enough while nothing can change a value in place, which the freeze of values
 enforces. A slice that does not freeze what it hands out (`freezeValues` off for it, a tunable in
 production) has its table encoded and validated at every save, as before: a change made in place
-would otherwise never reach the key. A slice with no codec keeps its live value as its own form,
+would otherwise never reach the key. A slice with no serializer keeps its live value as its own form,
 so the validation of the stored form (section 22) is not run again on a value that did not
 change.
 A slice that changed is still encoded twice, once by the check of the edit and once by the write
@@ -3102,7 +3102,7 @@ step; the record is untouched (10).
 ### 24.2 Record migrations (S6)
 
 Decided for removal (version 9 of the requirements): moves become steps of the receiving slice,
-and the record keeps a number per slice instead of names ([section 30](#30-codec-and-migration-lists)).
+and the record keeps a number per slice instead of names ([section 30](#30-serializer-and-migration-lists)).
 Removed from the code by part 1 of section 30 (30.12); the moves that replace them come with part
 2. This section is kept as the record of what they did.
 
@@ -3121,7 +3121,7 @@ export type RecordMigration = {
 
 Declared on the instance (`store.recordMigration`), after the slices they write, they run in
 `prepareLoad` on the copy, on the **stored form** of the slices (after `validateSerialized`,
-before any codec and before the per-slice migrations), in declaration order
+before any serializer and before the per-slice migrations), in declaration order
 (`runRecordMigrations`). A key in `reads` and not in `writes` is removed by the save that stores
 the result (`Prepared.removed`, carried by the session to `saveTransform`): a rename is
 `reads = { "pets" }, writes = { "companions" }`. What `up` writes is validated as a stored form,
@@ -3230,7 +3230,7 @@ service; "layer" a test layer of requirements section 8.
 | 11 | One `Result`, the `Reason` union, `safeCall` replacing `attempt` | A6, A13 | 21 | analysis under both solvers of a fixture matching every reason, and of one with a branch missing (must fail); spec: traceback names the raising function |
 | 12 | `validateSerialized`, validation after decode, at every write in Studio | I6 | 22, 20.4 | spec: each invalid UTF-8 kind and refused shape in a stored record gives `Corrupt`; case `invalidUtf8` on the real service |
 | 13 | `teleportAsync` | E9 | 23.1 | scenarios `teleportSaved`, `teleportSaveFailed`, `teleportSaveUnknown`, `teleportInitFailed`; layer 3 |
-| 14 | Renewal reusing the stored form; budget share | E10 | 23.2 | spec: zero codec calls on an unchanged renewal; scenario `fullServerRenewals`; real-service measure with several tasks |
+| 14 | Renewal reusing the stored form; budget share | E10 | 23.2 | spec: zero serializer calls on an unchanged renewal; scenario `fullServerRenewals`; real-service measure with several tasks |
 | 15 | Gate waking through `tasks.spawn`; `closeSessions` returning on its own thread | E12, E4 | 23.3 | spec on the fake engine of `runApart.spec`; core suite role ending on `releaseAsync` without `runApart`; shutdown measure in layer 3 |
 | 16 | Validator per migration step | S5 | 24.1 | spec: second of three steps fails, named, record untouched; scenario `failingMigration` |
 | 17 | Record migrations | S6 | 24.2 | specs: rename, merge, split; lowered total refused; older server refuses; scenario `sliceRenamedDuringRollout` |
@@ -3319,8 +3319,8 @@ viewAsync: (id: Id) -> Result<View> -- yields, unless this server holds the reco
 
 - **Protocol.** `viewRecord` makes one `GetAsync` through the services and nothing else. It then
   follows the load of sections 10 and 30.3 on a copy, through the same `prepareLoad`: `readRecord`,
-  `NewerData` from the stored numbers (`meta.versions`, `meta.codecs`), `validateSerialized`, each
-  slice decoded with the codec entry its record names, the steps and moves above the stored
+  `NewerData` from the stored numbers (`meta.versions`, `meta.serializers`), `validateSerialized`, each
+  slice decoded with the serializer entry its record names, the steps and moves above the stored
   versions in the sealed order, the check after decoding, the options of 29.6, `deepFreeze`. The
   declarations are sealed before the first view as before the first load (`sealOrRefuse` in
   `createViews`, outside the call that catches a raise). No step of it calls `UpdateAsync`, so a
@@ -3800,26 +3800,26 @@ and nothing imports a record from another library, ever. No module reads another
 keys, and no adapter, import marker or rollout scenario is planned. The id S7 stays in the
 requirements so that no later row takes it.
 
-## 30. Codec and migration lists
+## 30. Serializer and migration lists
 
 Version 9 of the requirements (S2 to S6, S8, S9), decided by the owner on 2026-12-01: the owner
 reviewed this proposal on 2026-12-01 and accepted it with the answers of 30.11. **The three parts of
 30.10 are built** (the record meta, the lists and the load, 30.12; moves, their order, the seal and
 retired slices, 30.13; the testing API and the recipe page, 30.14), and so is the two-step
-write pair of 30.5 (33.2). It replaces the codec and migration bullets of section 10, section 24.2
-(record migrations) and the codecs of Roblox datatypes in `modules/codecs`. What the owner decided, in short:
+write pair of 30.5 (33.2). It replaces the serializer and migration bullets of section 10, section 24.2
+(record migrations) and the serializers of Roblox datatypes in `modules/serializers`. What the owner decided, in short:
 
-1. The library ships no codec of a Roblox datatype. The ten (`vector2`, `vector3`, `cframe`,
+1. The library ships no serializer of a Roblox datatype. The ten (`vector2`, `vector3`, `cframe`,
    `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange`, `brickColor`) leave the public
-   entry for a recipe page, "Codecs for Roblox types", with code a game copies and an adapter for
-   an outside serializer. The library keeps the mechanism: the `codec` field, `record`, `array`,
+   entry for a recipe page, "Serializers for Roblox types", with code a game copies and an adapter for
+   an outside serializer. The library keeps the mechanism: the `serializer` field, `record`, `array`,
    `map`, `bytes`, and the optional `compact` form, versioned by its own byte.
-2. A slice's codec is a list: the position is the version, the last entry is what saves write.
-   A lone codec is version 1. Append only: an entry is never edited, removed or reordered.
+2. A slice's serializer is a list: the position is the version, the last entry is what saves write.
+   A lone serializer is version 1. Append only: an entry is never edited, removed or reordered.
 3. Each slice keeps its own list of migration steps in its feature; the record stores one small
    number per slice, never a list of names. Moves between slices are steps of the receiving
    slice, with `reads`; `label` is optional. Record migrations are removed.
-4. A snapshot test photographs the stored form of every codec entry, in the game's repository.
+4. A snapshot test photographs the stored form of every serializer entry, in the game's repository.
 5. `checkMigrations` replays every past sample through the current build.
 
 ### 30.1 The record meta
@@ -3833,38 +3833,38 @@ export type Meta = {
     -- The migration version of each slice: how many of its steps its stored value has been
     -- through. Absent means 0. A retired slice keeps one more than its list, with no data (30.3).
     versions: { [string]: number }?,
-    -- The codec version of each slice: the entry of its list that encoded the stored form.
+    -- The serializer version of each slice: the entry of its list that encoded the stored form.
     -- Absent means 0, a slice stored as it is.
-    codecs: { [string]: number }?,
+    serializers: { [string]: number }?,
 }
 ```
 
 A record of a game with an inventory at its third step, a wallet at its first, and a home slice
-encoded by the second entry of its codec list:
+encoded by the second entry of its serializer list:
 
 ```luau
 meta = {
     versions = { inventory = 3, wallet = 1 },
-    codecs = { home = 2 },
+    serializers = { home = 2 },
     -- owner, lastSession, written... unchanged
 }
 ```
 
 **Two numbers per slice, not one.** A combined number would be one counter that moves when
-either list grows, and the library would need a table from that counter to a codec entry and a
-migration step: a game would declare that table, or every migration would need a codec entry
-and every codec entry a migration. The two lists change for different reasons (a storage format
-measured smaller, a shape the game changes), and a slice with no codec, which is most slices,
-then shows exactly the owner's form, `{ inventory = 2 }`, and no `codecs` at all. Both numbers
+either list grows, and the library would need a table from that counter to a serializer entry and a
+migration step: a game would declare that table, or every migration would need a serializer entry
+and every serializer entry a migration. The two lists change for different reasons (a storage format
+measured smaller, a shape the game changes), and a slice with no serializer, which is most slices,
+then shows exactly the owner's form, `{ inventory = 2 }`, and no `serializers` at all. Both numbers
 are omitted at 0, so a game with neither list pays nothing. A slice declared by another place of
 the universe keeps its numbers as it keeps its data (S1). The unlocked mode (C3) writes the
 numbers of the slices it writes, with them.
 
-**Why the stored codec always decodes the stored shape.** A codec entry decodes into the shape
+**Why the stored serializer always decodes the stored shape.** A serializer entry decodes into the shape
 of the migration version it was written with. The two numbers stored for a slice always come
 from one save of one build, which encoded its own shape with its own entry (or, while two steps
 are pending, the pair of the previous build, 30.5): so the pair is one a build wrote, and the
-entry of that pair decodes the shape of that pair. A codec entry built from the slice's current
+entry of that pair decodes the shape of that pair. A serializer entry built from the slice's current
 `default` (a `record` combinator over the default) changes when the default changes, which is an
 edit of an entry: the recipe page builds each entry from a shape written in its own file, and
 the snapshot test (30.8) fails on the edit.
@@ -3876,10 +3876,10 @@ both solvers (30.7).
 
 ```luau
 -- Two pure functions with no Roblox API (S4).
-export type Codec<T> = { encode: (value: T) -> unknown, decode: (stored: unknown) -> T }
--- An entry of a codec list. `any`: each entry encodes and decodes the shape of its own version,
+export type Serializer<T> = { serialize: (value: T) -> unknown, deserialize: (stored: unknown) -> T }
+-- An entry of a serializer list. `any`: each entry encodes and decodes the shape of its own version,
 -- and a Luau list cannot give each of its elements its own type.
-export type AnyCodec = Codec<any>
+export type AnySerializer = Serializer<any>
 
 -- One step of a slice's migration list. Its position is its version.
 export type Migration = {
@@ -3906,9 +3906,9 @@ export type Migration = {
 export type SliceDefinition<T> = {
     key: string,
     default: T,
-    -- One codec (version 1), or the list of every codec this slice was ever written with,
+    -- One serializer (version 1), or the list of every serializer this slice was ever written with,
     -- oldest first. Append only.
-    codec: (Codec<T> | { AnyCodec })?,
+    serializer: (Serializer<T> | { AnySerializer })?,
     -- Append only.
     migrations: { Migration }?,
     -- ...studio, validate, maxBytes and the options of section 18, unchanged...
@@ -3918,39 +3918,39 @@ export type SliceDefinition<T> = {
 -- stored value to where its moves read it.
 export type RetiredSliceDefinition = {
     key: string,
-    codec: (AnyCodec | { AnyCodec })?,
+    serializer: (AnySerializer | { AnySerializer })?,
     migrations: { Migration }?,
 }
 ```
 
 `Store` gains `retiredSlice: (definition: RetiredSliceDefinition) -> ()` and
-`schema: () -> { [string]: { codec: number, version: number } }` (30.5), and loses
+`schema: () -> { [string]: { serializer: number, version: number } }` (30.5), and loses
 `recordMigration`; the type `RecordMigration` is removed. `up` and `move` are two fields and not
 one `up` with a second parameter: LuauSolverV2 refuses a one-parameter function where the type
 asks for two (measured on the probe of 30.7). A step has exactly one of them, checked at
 declaration.
 
-**A slice with three codec versions.** The live value does not change; only how it is stored
-does. Each entry sits in the slice's codec file, annotated `AnyCodec` (the old solver needs it,
+**A slice with three serializer versions.** The live value does not change; only how it is stored
+does. Each entry sits in the slice's serializer file, annotated `AnySerializer` (the old solver needs it,
 30.7). `readVector3` is the game's narrowing helper from the recipe page.
 
 ```luau
--- features/home/homeCodecs.luau. Append only: an entry that wrote data is never changed.
+-- features/home/homeSerializers.luau. Append only: an entry that wrote data is never changed.
 local Kura = require(path.to.Kura)
 
 -- 1: the spawn as a map, { x = 10, y = 5, z = 2 }.
-local v1: Kura.AnyCodec = {
-    encode = function(home: { spawn: Vector3 }): unknown
+local v1: Kura.AnySerializer = {
+    serialize = function(home: { spawn: Vector3 }): unknown
         return { spawn = { x = home.spawn.X, y = home.spawn.Y, z = home.spawn.Z } }
     end,
-    decode = function(stored: unknown): { spawn: Vector3 }
+    deserialize = function(stored: unknown): { spawn: Vector3 }
         return { spawn = readVector3(stored, "spawn", { "x", "y", "z" }) }
     end,
 }
 -- 2: the spawn as an array, { 10, 5, 2 }: about a third of the bytes.
-local v2: Kura.AnyCodec = { encode = ..., decode = ... }
+local v2: Kura.AnySerializer = { serialize = ..., deserialize = ... }
 -- 3: the spawn in whole centimetres, { 1000, 500, 200 }: no decimals in the JSON.
-local v3: Kura.AnyCodec = { encode = ..., decode = ... }
+local v3: Kura.AnySerializer = { serialize = ..., deserialize = ... }
 
 return { v1, v2, v3 }
 ```
@@ -3960,13 +3960,13 @@ type Home = { spawn: Vector3 }
 local home = store.slice<<Home>>({
     key = "home",
     default = { spawn = Vector3.zero },
-    codec = require(script.homeCodecs),
+    serializer = require(script.homeSerializers),
 })
 ```
 
-A record written with entry 1 is decoded by `v1.decode` and written back by `v3.encode`, with
-`codecs.home = 3`. The slice names its type at the call (`slice<<Home>>`): the entries are
-`AnyCodec`, so the default alone would not type it.
+A record written with entry 1 is decoded by `v1.deserialize` and written back by `v3.serialize`, with
+`serializers.home = 3`. The slice names its type at the call (`slice<<Home>>`): the entries are
+`AnySerializer`, so the default alone would not type it.
 
 **A slice with three migration steps.** `asTable` is the game's narrowing helper; a step takes
 `unknown`, as today.
@@ -4066,12 +4066,12 @@ store.slice({ key = "inventory", default = {}, migrations = {
 exists:
 
 1. **Read the numbers.** For every slice the build declares, retired ones included, the stored
-   codec version and migration version (absent: 0). A number above its list refuses the load
+   serializer version and migration version (absent: 0). A number above its list refuses the load
    with `NewerData` before anything else, so before the lock (S3); for a retired slice the
    limit is one above its list, the number its removal stores. Slices the build does not
    declare are not looked at.
 2. **Check the stored form** of every declared slice (`validateSerialized`, I6), as today.
-3. **Decode** each slice the record holds with the codec entry of its stored codec version
+3. **Decode** each slice the record holds with the serializer entry of its stored serializer version
    (none at version 0). A decoder that raises refuses with `Corrupt`, naming the slice and the
    entry.
 4. **Run the steps** of every slice above its stored version, in the order of 30.4, each on the
@@ -4084,7 +4084,7 @@ exists:
 5. **Measure the moves** that declare `totals`, once the move and the steps after its labels
    have run (30.4).
 6. **Fill, validate, encode again**, as today: fill from the default, the slice's `validate`,
-   then what the next save would write through the last codec entry, checked by `isStorable`.
+   then what the next save would write through the last serializer entry, checked by `isStorable`.
 7. **Retired slices** leave the data of the copy; `Prepared.removed` names them, and the next
    save removes their data and stores their number one above their list.
 
@@ -4094,7 +4094,7 @@ written. A record that does not exist (a new player) skips all of it: every slic
 default (or its studio value) at its last version, every retired slice stored as its number
 alone.
 
-`Prepared` loses `migrations` and gains `versions` and `codecs`, the numbers the session will
+`Prepared` loses `migrations` and gains `versions` and `serializers`, the numbers the session will
 write, so a save never computes them again.
 
 ### 30.4 Order across slices
@@ -4134,28 +4134,28 @@ totals must declare its own, as record migrations must today.
 
 ### 30.5 Saving, and the two-step deployment
 
-With `rollout = "atOnce"` (the default), a save writes each slice with its last codec entry and
+With `rollout = "atOnce"` (the default), a save writes each slice with its last serializer entry and
 at its last version: the numbers in `Prepared`.
 
 With `rollout = "twoStep"` (it needs the switches module; the instance refuses the option
 without it), a save writes each slice in its **write pair** (c, m):
 
-- a build's **newest pair** for a slice is (the length of its codec list, the length of its
+- a build's **newest pair** for a slice is (the length of its serializer list, the length of its
   migration list);
 - the tool that rolls a build out, once every server of the universe runs it, turns on one
-  switch per slice for that build's newest pair, `schema.<slice>.codec<c>.v<m>`
-  (`schema.inventory.codec0.v3`); `store.schema()` returns the pairs, so the tool needs no
+  switch per slice for that build's newest pair, `schema.<slice>.serializer<c>.v<m>`
+  (`schema.inventory.serializer0.v3`); `store.schema()` returns the pairs, so the tool needs no
   list of its own;
 - a save writes the newest pair whose switch is on, among the pairs this build can write: a
-  pair (c, m) with c at most the length of its codec list, m at most the length of its
+  pair (c, m) with c at most the length of its serializer list, m at most the length of its
   migration list, and every step above m declaring `down`. When the build's own newest pair is
   on, or no pair of the slice was ever switched on, or no switched pair can be written, it
   writes its newest pair. So the first time a game turns `twoStep` on, the tool switches on the
   pairs of the build already live before the next build is published;
 - writing the pair (c, m): the steps' `down` from the newest version back to m, on a copy, then
-  the encode of codec entry c, and the numbers c and m.
+  the encode of serializer entry c, and the numbers c and m.
 
-Only pairs a build wrote are ever switched on, so the stored codec matches the stored shape
+Only pairs a build wrote are ever switched on, so the stored serializer matches the stored shape
 (30.1), and the previous build reads every record, a new player's included: a rollback loses
 nothing. A move and the step after a label it reads cannot declare `down` (the way back would
 need the other slice), so a slice that holds one writes its newest pair, and an older server
@@ -4170,7 +4170,7 @@ save encode the slice again.
 
 ### 30.6 Declaration checks and errors
 
-`declareSlice` checks what one declaration shows: a `codec` that is neither one codec nor a list
+`declareSlice` checks what one declaration shows: a `serializer` that is neither one serializer nor a list
 of them, a step with both or neither of `up` and `move`, `reads` without `move`, `totals` on a
 step that is not a move, a label used twice in the slice, the reserved label `"retired"`, a
 `down` on a move. The rest needs every slice, so it runs once, when the declarations are
@@ -4202,15 +4202,15 @@ The reasons of a load do not change: `NewerData`, `MigrationFailed`, `Corrupt`, 
 Measured on 2026-12-01 with luau-lsp 1.70.1 (the repository pins 1.69.0) in analysis mode on a
 probe file, strict, with the limits of `lune run analyze` (requirements, section 0):
 
-- `codec: (Codec<T> | { AnyCodec })?` accepts one typed codec, and the slice keeps its `T` from
-  the default, and a list of entries each annotated `AnyCodec`, under both solvers.
+- `serializer: (Serializer<T> | { AnySerializer })?` accepts one typed serializer, and the slice keeps its `T` from
+  the default, and a list of entries each annotated `AnySerializer`, under both solvers.
 - The **old solver refuses an inline list of entries of different shapes**, even where the
-  expected type is `{ Codec<any> }`: it takes the first entry's type for the list. Hence the
+  expected type is `{ Serializer<any> }`: it takes the first entry's type for the list. Hence the
   annotation on each entry, which the recipe page shows. LuauSolverV2 accepts the inline list.
 - **LuauSolverV2 refuses `(old: unknown) -> unknown` where `(old: unknown, sources: ...) ->
   unknown` is asked**, hence `up` and `move` as two fields.
 
-The probe becomes the mark `codec.list` of `solverFacts.luau` and cases of `lune run completion`
+The probe becomes the mark `serializer.list` of `solverFacts.luau` and cases of `lune run completion`
 when the lists are built.
 
 ### 30.8 The testing API
@@ -4226,7 +4226,7 @@ export type SnapshotFiles = {
     write: (path: string, contents: string) -> (),
     list: (folder: string) -> { string },
 }
-export type Json = { encode: (value: unknown) -> string, decode: (text: string) -> unknown }
+export type Json = { serialize: (value: unknown) -> string, deserialize: (text: string) -> unknown }
 export type SnapshotOptions = {
     declare: (store: KuraTypes.Store) -> (),
     folder: string, -- "snapshots", at the root of the game's repository
@@ -4253,9 +4253,9 @@ every failure.
 ```
 snapshots/
   home/
-    codec1.json      the samples as entry 1 encoded them
-    codec2.json
-    codec3.json      the newest entry: written by the first run after it was added
+    serializer1.json      the samples as entry 1 encoded them
+    serializer2.json
+    serializer3.json      the newest entry: written by the first run after it was added
     v0.json          the samples at migration version 0, as they were stored then
   inventory/
     v0.json
@@ -4271,27 +4271,27 @@ snapshots/
 {
     "slice": "inventory",
     "version": 2,
-    "codec": 0,
-    "others": { "wallet": { "version": 0, "codec": 0 }, "home": { "version": 0, "codec": 2 } },
+    "serializer": 0,
+    "others": { "wallet": { "version": 0, "serializer": 0 }, "home": { "version": 0, "serializer": 2 } },
     "stored": [ { "items": { "a1": { "kind": "sword" } }, "coins": 120 } ]
 }
 ```
 
-A `codec<n>.json` holds `slice`, `codec` and `stored`. A buffer in a stored form (the `bytes`
-and `compact` codecs) is written as `{ "$buffer": "<base64>" }`, since a JSON encoder outside
+A `serializer<n>.json` holds `slice`, `serializer` and `stored`. A buffer in a stored form (the `bytes`
+and `compact` serializers) is written as `{ "$buffer": "<base64>" }`, since a JSON encoder outside
 Roblox has no form for one, and compared byte for byte.
 
 **`snapshot`**, for each declared slice:
 
-- **codec entries** (S8): for the newest entry n, `codec<n>.json` is written when missing, from
-  the default, the studio value and the samples. For every `codec<i>.json` there, entry i must
-  exist (else "home: codec2.json exists but the list has 1 entry: an entry was removed"), must
+- **serializer entries** (S8): for the newest entry n, `serializer<n>.json` is written when missing, from
+  the default, the studio value and the samples. For every `serializer<i>.json` there, entry i must
+  exist (else "home: serializer2.json exists but the list has 1 entry: an entry was removed"), must
   decode each stored form without raising, and must encode the result into the same stored form
-  (else "home entry 2 does not give back codec2.json, sample 1, at spawn[2]: 5 then 5.5: an
+  (else "home entry 2 does not give back serializer2.json, sample 1, at spawn[2]: 5 then 5.5: an
   entry was edited, or two entries were swapped"). Entry n must also encode the samples into
-  what `codec<n>.json` holds, so an edit that keeps a round trip but changes the format fails.
+  what `serializer<n>.json` holds, so an edit that keeps a round trip but changes the format fails.
 - **migration versions** (S9): `v<m>.json` for the newest version m is written when missing,
-  the samples encoded with the newest codec entry, with the versions of the other slices
+  the samples encoded with the newest serializer entry, with the versions of the other slices
   (`others`). An older file is never touched again: it is the history.
 - **Never overwritten.** A file that differs fails; the test never repairs it. Before release,
   where outdated data is wiped anyway, a developer who changes an entry deletes its file in the
@@ -4305,7 +4305,7 @@ shape it decodes to only if the steps or the validator refuse it.
 
 - assembles a record of format 2 from the file and, for each slice in `others`, the sample of
   the file at that version (the slice is absent when there is none), and runs the library's own
-  `prepareLoad` on it, as a load would: the codec entry of each stored version, then the missing
+  `prepareLoad` on it, as a load would: the serializer entry of each stored version, then the missing
   steps and moves in the order of 30.4;
 - checks that it is not refused, so that each slice passes its `validate`, and that encoding the
   result with the newest entries and decoding it again gives the same value;
@@ -4361,7 +4361,7 @@ Testing.checkMigrations({ declare = declareAll, folder = "snapshots", files = fi
 ### 30.9 Records of format 1
 
 Records written by the current main store migration **names** (`meta.migrations`, entries
-`"<slice>/<name>"` and `"<slice>/@<record migration>"`) and no codec version. **The 0.x API may
+`"<slice>/<name>"` and `"<slice>/@<record migration>"`) and no serializer version. **The 0.x API may
 simply break**: no game runs the library in production, and before release the rule is that
 outdated data is wiped (requirements, "Core and modules"). The recommendation is to write no
 conversion code: a build of format 2 refuses a record of format 1 as `Corrupt`, as `readRecord`
@@ -4380,8 +4380,8 @@ If the owner wants the conversion instead, it is exact and runs once, in memory,
 - **record migrations**: an entry `"s/@<name>"` is listed under every slice the record migration
   touched. It counts as done for the move labelled `<name>` of the receiving slice, and for a
   slice it read and removed, as the number one above the list of that retired slice.
-- **codec versions**: `codecs[s] = 1` for every slice the build declares with a codec (format 1
-  had one codec per slice, which is entry 1 of its list), absent otherwise.
+- **serializer versions**: `serializers[s] = 1` for every slice the build declares with a serializer (format 1
+  had one serializer per slice, which is entry 1 of its list), absent otherwise.
 - `meta.migrations` is dropped from the copy, and `format` becomes 2.
 
 About 60 lines and a spec, for records that no released game holds: hence the recommendation.
@@ -4392,17 +4392,17 @@ Line counts are of the files today; the new ones are estimates.
 
 | Part | Files | Change |
 |---|---|---|
-| Codecs of Roblox datatypes | `modules/codecs/{vector2,vector3,cframe,color3,udim,udim2,enum,dateTime,numberRange,brickColor}Codec.luau` and their specs, `CodecFormat.luau` | removed: 21 files, 861 lines. Their code moves to the recipe page, checked by a docs example spec |
-| Codecs entry | `codecs.luau`, `codecs.spec.luau`, `CodecTypes.luau` | the ten entries leave; `record`, `array`, `map`, `bytes`, `compact`, `plain` stay; `AnyCodec` moves to `KuraTypes` |
+| Serializers of Roblox datatypes | `modules/serializers/{vector2,vector3,cframe,color3,udim,udim2,enum,dateTime,numberRange,brickColor}Serializer.luau` and their specs, `SerializerFormat.luau` | removed: 21 files, 861 lines. Their code moves to the recipe page, checked by a docs example spec |
+| Serializers entry | `serializers.luau`, `serializers.spec.luau`, `SerializerTypes.luau` | the ten entries leave; `record`, `array`, `map`, `bytes`, `compact`, `plain` stay; `AnySerializer` moves to `KuraTypes` |
 | Record migrations | `declareRecordMigration`, `runRecordMigrations`, `isUnknownMigration`, `migrationSlice`, their specs, `migrationNamespace.spec` | removed: 812 lines |
-| Public types | `KuraTypes.luau`, `init.luau` | `Migration`, the codec list, `RetiredSliceDefinition`, `retiredSlice`, `schema`; `RecordMigration` and `recordMigration` removed |
+| Public types | `KuraTypes.luau`, `init.luau` | `Migration`, the serializer list, `RetiredSliceDefinition`, `retiredSlice`, `schema`; `RecordMigration` and `recordMigration` removed |
 | Declaration | `declareSlice` (and spec), `SliceTypes`, `SliceFormat`, `declareTotal`, `createStore`, `createSliceHandle` | lists normalised, the checks of one declaration; new `declareRetired`, `sealDeclarations` (the checks of 30.6), `orderSteps` (graph, cycle, order), each with a spec: about 350 new lines |
 | Load | `prepareLoad` (and spec), `runMigrations` becomes `runSteps` (and spec) | rewritten for 30.3 and 30.4, with moves and totals: about 400 lines, against 169 and 56 today |
-| Record | `RecordTypes`, `RecordFormat` (format 2), `readRecord`, `writeRecord`, `createRecord`, `recordBytes.spec` | `versions` and `codecs` instead of `migrations`: about 80 lines |
+| Record | `RecordTypes`, `RecordFormat` (format 2), `readRecord`, `writeRecord`, `createRecord`, `recordBytes.spec` | `versions` and `serializers` instead of `migrations`: about 80 lines |
 | Save | `encodeSlices` (and spec), `saveTransform`, `saveUnlocked`, `saveSession`, `acquireTransform`, `SessionTypes` | the numbers written with each slice, `NewerData` from numbers; new `writePair` (30.5) with its spec: about 200 lines |
 | Testing | `testing/init.luau`, `TestingTypes`, `checkGameCode`; new `snapshot`, `checkMigrations`, `assembleRecord`, `encodeSnapshot` (buffers) and their specs | about 600 new lines |
 | Bench | `declareCoreSlice`, `readCoreStored`, `checkSchema`, the stories `failingMigration`, `rollbackAfterPartialMigration`, `sliceRenamedDuringRollout`, `completionCases`, `solverFacts` | moved to lists and moves: about 250 lines |
-| Docs | `reference/api.md`, `reference/options.md`, `guides/troubleshooting.md` (and its example `renameSlice`), `concepts/order-of-execution.md`, `concepts/modules.md`, `getting-started.md`, `values.md`; new `guides/roblox-codecs.md`, the recipe page | |
+| Docs | `reference/api.md`, `reference/options.md`, `guides/troubleshooting.md` (and its example `renameSlice`), `concepts/order-of-execution.md`, `concepts/modules.md`, `getting-started.md`, `values.md`; new `guides/roblox-serializers.md`, the recipe page | |
 
 In all, about 1,700 lines removed and 2,000 written or rewritten, specs included: two to three
 missions of the size of batch 4, in this order: (1) the record meta, the lists and the load
@@ -4434,7 +4434,7 @@ The owner took every recommendation below on 2026-12-01.
 
 Built on 2026-12-01 (branch `feat/slice-lists`): the first row group of 30.10. Record format 2
 (`RecordTypes`, `RecordFormat`, `readRecord`, `writeRecord`, `createRecord`), a format 1 record
-refused as `Corrupt` (30.11, item 2); the codec list (`codecList`, `Entry.codecs`, `AnyCodec` in
+refused as `Corrupt` (30.11, item 2); the serializer list (`serializerList`, `Entry.serializers`, `AnySerializer` in
 `KuraTypes`); the migration list per slice (`runSteps`, `stepName`); `findNewerData`, which
 both `prepareLoad` and the unlocked save ask; `prepareLoad` as 30.3 without its steps 4 (moves), 5
 and 7; the `rollout` option with `atOnce` only. Record migrations are removed with their specs
@@ -4444,7 +4444,7 @@ and 7; the `rollout` option with `atOnce` only. Record migrations are removed wi
 Points section 30 left open, each settled by the smallest choice consistent with it:
 
 - **`Prepared.migrated`**, the keys of the slices whose steps the load ran, besides `versions` and
-  `codecs`: the unlocked mode (C3) writes only the slices a session changed, and a slice the steps
+  `serializers`: the unlocked mode (C3) writes only the slices a session changed, and a slice the steps
   reshaped counts as changed before the first save, as a slice a migration reshaped did before.
 - **The numbers go with the data they describe.** A save writes the numbers of each slice it
   writes, from `Prepared`, and keeps the stored numbers of every other slice (S1), in both modes.
@@ -4454,11 +4454,11 @@ Points section 30 left open, each settled by the smallest choice consistent with
 - **A step with no `up` is refused at declaration** while moves are not built: `up` stays optional
   in `Migration`, as 30.2 types it, so part 2 adds `reads` and `move` without changing it. The
   checks of one declaration built now: a label that is not a non-empty string, a label used twice,
-  the reserved label `"retired"`. An empty codec list is "neither one codec nor a list of them":
-  a slice with no codec omits the field.
+  the reserved label `"retired"`. An empty serializer list is "neither one serializer nor a list of them":
+  a slice with no serializer omits the field.
 - **`NewerData` looks at every declared slice**, whether or not the record holds its data, and at
   no other: a number of an undeclared slice is never read (S1).
-- **A slice stored at codec version 0 is taken as stored** by a build that declares codecs for it:
+- **A slice stored at serializer version 0 is taken as stored** by a build that declares serializers for it:
   absent means "stored as it is" (30.1), so no entry decodes it, and the next save writes it with
   the last entry.
 - **The slice's validator after steps** names the last step of the list (`slice "coins" step 3
@@ -4466,7 +4466,7 @@ Points section 30 left open, each settled by the smallest choice consistent with
   before.
 - **`rollout`** is the type `"atOnce"` alone; `"twoStep"` is refused as a value of the wrong kind
   until the write pair of 30.5 is built, which needs the switches module.
-- **`checkGameCode`** runs the last codec entry only: its samples are of the newest shape, which
+- **`checkGameCode`** runs the last serializer entry only: its samples are of the newest shape, which
   only the last entry writes. The older entries are the snapshot test's (30.8, part 3).
 - **The bench**: `declareCoreSlice` labels each step with the migration name of the build, and runs
   `renameGame` as a plain step, as the libraries with no slices do, so `sliceRenamedDuringRollout`
@@ -4516,7 +4516,7 @@ Points section 30 left open, each settled by the smallest choice consistent with
 - **A retired slice stored at its removal number** (one above its list) is taken as not held:
   its data, if a write ever left some, is not decoded and leaves the key with the next save.
 - **`removed` is every retired slice**, held or not, with its number in `versions` (one above its
-  list) and 0 in `codecs`: every save of the session writes the number, so a record a new player
+  list) and 0 in `serializers`: every save of the session writes the number, so a record a new player
   started under this build is refused by an older build that declares the slice, and a value an
   older build created there is never moved twice. The unlocked mode writes a removal with its
   first save when the stored number is not yet the removal number (`migrated` lists it).
@@ -4565,7 +4565,7 @@ and world records). The smallest rule that keeps the lists, the numbers and the 
 Built on 2026-12-01 (branch `feat/slice-snapshots`): the third row group of 30.10. The testing
 entry gains `snapshot` and `checkMigrations` with the types of 30.8 (`SnapshotFiles`, `Json`,
 `SnapshotOptions`, `CheckMigrationsOptions`), over `declaredRegistry`, `readSnapshotFile`,
-`sliceFiles`, `storedSamples`, `checkCodecFile`, `othersOf`, `assembleRecord`, `checkRoundTrips`,
+`sliceFiles`, `storedSamples`, `checkSerializerFile`, `othersOf`, `assembleRecord`, `checkRoundTrips`,
 `encodeSnapshot` and `decodeSnapshot`, each with its spec where it decides something; the
 libraries gain `encodeBase64` and `decodeBase64`, and `findDifference` gives the two values found
 at the path after it.
@@ -4580,18 +4580,18 @@ Points section 30 left open, each settled by the smallest choice consistent with
 - **The samples** of a slice are, in this order, its default, its studio value when it has one,
   and `samples[key]`: "sample 1" in a message is the default.
 - **`v<m>.json` files are not compared by `snapshot`.** They are the history `checkMigrations`
-  replays; comparing them would fail every time a codec entry is appended without a step, or a
+  replays; comparing them would fail every time a serializer entry is appended without a step, or a
   sample is added, for no change of what was stored. A kept `v<m>.json` above the migration list
   is "a step was removed". An edited or reordered step is found by the replay only (a step that
   raises, a validator that refuses, a round trip that fails), the same known limit 30.8 states
-  for a codec entry edited in a matching way.
-- **A changed sample, default or studio value fails against the newest `codec<n>.json`**, as 30.8
+  for a serializer entry edited in a matching way.
+- **A changed sample, default or studio value fails against the newest `serializer<n>.json`**, as 30.8
   asks of entry n: the message says the sample may have changed. Before release the developer
   deletes the file in the same commit (decision 30.11, item 5).
 - **`others`** lists every other slice the same kind of record holds (N7), retired ones at their
-  removal number with codec 0, as `prepareLoad` writes them with `rollout = "atOnce"`.
+  removal number with serializer 0, as `prepareLoad` writes them with `rollout = "atOnce"`.
 - **The record of a sample** (`assembleRecord`) takes, for each slice of `others`, the first sample
-  of that slice's own `v<version>.json` with that file's codec number (a pair a build wrote,
+  of that slice's own `v<version>.json` with that file's serializer number (a pair a build wrote,
   30.1); with no such file the slice keeps its numbers and no data, as a record of the unlocked
   mode can. It is loaded with `prepareLoad` for the kind of record that holds the file's slice.
 - **A late move** (30.4) is reported from the files before any replay, naming the file of the
@@ -4606,14 +4606,14 @@ Points section 30 left open, each settled by the smallest choice consistent with
   `checkGameCode` already plays the visit, and `prepareLoad` is what a load of a new record runs.
 - **`write` creates the folders it needs**, which the game's function does (the guide's example
   calls `fs.writeDir` on the parent): `SnapshotFiles` stays the three functions of 30.8.
-- **The recipe page** is `docs/guides/roblox-codecs.md`, built from three fixtures of
-  `bench/examples/docs/codecs`: `robloxCodecs`, the ten builders and their helpers in one module a
-  game copies (one file to copy, rather than fifteen), `homeCodecs`, a codec list that uses it, and
+- **The recipe page** is `docs/guides/roblox-serializers.md`, built from three fixtures of
+  `bench/examples/docs/serializers`: `robloxSerializers`, the ten builders and their helpers in one module a
+  game copies (one file to copy, rather than fifteen), `homeSerializers`, a serializer list that uses it, and
   `outsideSerializer`, the adapter of a serializer. Their specs keep the round trips and refusals of
-  the removed specs, and run the snapshot test and `checkMigrations` on the codec list. The specs of
-  `record`, `array`, `map` and the codecs entry take their datatype codecs from that fixture. The
+  the removed specs, and run the snapshot test and `checkMigrations` on the serializer list. The specs of
+  `record`, `array`, `map` and the serializers entry take their datatype serializers from that fixture. The
   helpers only those builders used (`checkDatatype`, `readField`, `readNumbers`, `storedNumbers`,
-  `readComponents`) and `CodecFormat` (its constants were the CFrame's) leave with them.
+  `readComponents`) and `SerializerFormat` (its constants were the CFrame's) leave with them.
 - **`findDifference` compares with `==` what is not a table**, as its header said: two equal
   datatypes are two objects, and a round trip of a slice that holds a Vector3 compared them with
   `rawequal`. The double run and the replay of A11 benefit too.
@@ -5079,7 +5079,7 @@ export type RecordInfo = {
     updated: number?,
     format: number, -- RecordFormat.FORMAT
     versions: { [string]: number }, -- per declared slice, as the saves write them
-    codecs: { [string]: number },
+    serializers: { [string]: number },
     userIds: { number }, -- the key info's, as the last write carried them
     metadata: { [string]: unknown },
     holder: RecordHolder?, -- in a view of a record another server holds
@@ -5115,8 +5115,8 @@ info: (id: Id) -> RecordInfo? -- no yield; nil when no session is held here
   call; a listener that takes only the id is still a listener under both solvers. `info(id)`
   answers from memory, frozen, and nil when this server holds no session for the id.
 - **The numbers of each slice** (row 65 of the parity table). The record format 2 keeps one
-  migration version and one codec version per slice (30.1); a session holds them as its load
-  prepared them (`session.versions`, `session.codecs`), which is what its saves write. `info`
+  migration version and one serializer version per slice (30.1); a session holds them as its load
+  prepared them (`session.versions`, `session.serializers`), which is what its saves write. `info`
   gives those, not the numbers the key held before the load: they are the numbers the data in
   memory is at, and the key holds them from the first save. A slice this build does not declare
   is not listed: its numbers stay in the key, which a view of a newer build reads. The format is
@@ -5143,7 +5143,7 @@ info: (id: Id) -> RecordInfo? -- no yield; nil when no session is held here
 not and counts 2, with `created` kept and `updated` moved by the service's clock; a quiet load
 does not count and the next player load is new; an acquisition that landed and raised counts
 once; a record from before the zone with epoch 3 counts 4 and is not new; a plug-in cannot claim
-the zone; the numbers of a slice migrated at the load (1 stored, 2 after), its codec, the user
+the zone; the numbers of a slice migrated at the load (1 stored, 2 after), its serializer, the user
 id the first write gave the key, and a frozen `versions`. The completion case `info` under both
 solvers, and the fixture types `loaded`'s arguments. `storedInfo.spec.luau`: a view of a record held on
 another server names that server, its place and the date it took it, frozen; a free record and
@@ -5423,10 +5423,10 @@ with `MigrationFailed` when the declarations cannot work together (it seals them
 view does).
 
 **Decided: the stored form, not the live value.** "Plain JSON-able tables" rules out the values
-the game holds: a codec decodes into Roblox types (a `Vector3`, a `CFrame`) no JSON encoder takes.
+the game holds: a serializer decodes into Roblox types (a `Vector3`, a `CFrame`) no JSON encoder takes.
 Each slice is therefore given as the next save would write it (`encodeSlices`): decoded from the
-record format and migrated to this build's versions, then encoded by its codec, which the
-library already checks is a form a data store keeps (I6). A slice with no codec is its value.
+record format and migrated to this build's versions, then encoded by its serializer, which the
+library already checks is a form a data store keeps (I6). A slice with no serializer is its value.
 `data` is a copy, so the caller may change it or encode it at once.
 
 **Decided: slices only.** The zones are the protocol's state, not the player's data: the lock,
@@ -5459,7 +5459,7 @@ createdMs, deleted }`. A page that could not be had after its tries refuses the 
 
 1. The version current at `atMs`, read with `versionAt`, not found by listing: the time is what
    the admin decides on, and `GetVersionAtTimeAsync` answers exactly that (section 0). It is
-   decoded by `decodeView`, so the codecs and migrations of a load bring it to this build and a
+   decoded by `decodeView`, so the serializers and migrations of a load bring it to this build and a
    version this build cannot hold is refused with a load's reason (`NewerData`, `Corrupt`,
    `OtherMode`), one that holds the erasure mark with `Erased`, and a time when the key held
    nothing with `Invalid`.
@@ -5640,7 +5640,7 @@ lift, refunds, refused orders kept), `decideOrder.spec`, `mergeOrders.spec`; the
 Built on 2026-12-02 (branch `feat/two-step`): `rollout = "twoStep"` and the write pair of 30.5, as
 written there. `ControlTypes.Rollout` takes `"twoStep"`; `writePair` chooses the pair of each slice,
 `encodePair` writes a live value in an older pair (the `down` of each step above it, on a copy,
-then that pair's codec entry), `pairSwitch` names the switch, and `encodeSlices` keeps the pair with
+then that pair's serializer entry), `pairSwitch` names the switch, and `encodeSlices` keeps the pair with
 each stored form. `schema()` names the switch of each newest pair. `checkMigrations` writes each
 loaded sample back in the older pairs and loads it again (`checkWayBack`). The refusals at
 declaration (`down` on a move, and on the step after a label a move reads) were built with part 2
@@ -5655,7 +5655,7 @@ Points section 30 left open, each settled by the smallest choice consistent with
   nil while the switches cannot be read (before the first read, or stale). One plug-in at most
   answers it. The check "`twoStep` needs the switches module" runs at the seal (30.6), not when the
   instance is created: the module is created on the instance, after it, before the first load.
-- **Which switched pair is newest.** The higher migration version first, then the higher codec
+- **Which switched pair is newest.** The higher migration version first, then the higher serializer
   version. The pairs builds write only grow in both numbers, so any order the pairs of real builds
   allow gives the same answer.
 - **Switches that cannot be read.** 30.5 says a stale or unreadable store writes the older pair,
@@ -5665,12 +5665,12 @@ Points section 30 left open, each settled by the smallest choice consistent with
   the record held when it was loaded (`Prepared.held`, then the pair of the last confirmed write),
   when this build can write it, else the newest pair. The one case left that writes the newest pair
   is a new player saved by a server that never read the switches.
-- **A `down` that fails.** Any failure of the older pair (a `down` or the older codec entry that
+- **A `down` that fails.** Any failure of the older pair (a `down` or the older serializer entry that
   raises or yields, A12, or a form a data store refuses) writes the newest pair, and the save warns
   and counts `slices.down.failed`. Every later save tries the older pair again, and reports again
   while it fails. A yield in a `down` is such a failure, not a failed save.
 - **The numbers of a save** come from the pair of each form it writes; the session keeps the
-  numbers of its live values (`Session.versions`, `codecs`, the newest pair), which `info` (A31)
+  numbers of its live values (`Session.versions`, `serializers`, the newest pair), which `info` (A31)
   gives. A form is reused (E10) only in the pair it was written in, so a switch that turns on makes
   the next save encode the slice again, and a renewal in the same pair writes the same bytes.
 - **Not moved by the rollout**: `exportAsync` (X5) gives the stored form of the newest pair, "at the
@@ -5678,17 +5678,17 @@ Points section 30 left open, each settled by the smallest choice consistent with
   unlocked mode (C3) writes only the slices a session changed, so a switch that turns on does not
   rewrite an unchanged slice there.
 - **The way back in `checkMigrations`.** "The previous pair" is taken as every pair the history
-  shows a build wrote: the codec number and the version of each kept `v<m>.json` of the slice, but
+  shows a build wrote: the serializer number and the version of each kept `v<m>.json` of the slice, but
   the newest pair and the pairs this build cannot write. A rollback may meet any of them. The value
   is written in that pair, through the game's JSON, and loaded again with `prepareLoad` on a record
   that holds that slice alone, and must come back the same.
-- **The bench**: a build of the test game says how many entries of the bench's codec list
-  (`coreCodecs`) it declares and its `rollout`, and a migration of the game declares a way back
+- **The bench**: a build of the test game says how many entries of the bench's serializer list
+  (`coreSerializers`) it declares and its `rollout`, and a migration of the game declares a way back
   when the game has one (`migrationDown.<name>`). A server of a `twoStep` build runs the switches
   module, its channels on by default (`createCoreSwitches`), and the tool `rollOut` (capability
   `twoStep`) switches the pairs of a build on from its `schema()`, or rolls it back to another
   build. The scenario `twoStepRollout` (docs/bench.md, "The two-step deployment") runs the old
-  build, pair (1, 1), and a new one that appends a codec entry and the step `season` with its way
+  build, pair (1, 1), and a new one that appends a serializer entry and the step `season` with its way
   back, pair (2, 2), side by side through the switch off, on, the old servers drained and a
   rollback; the check `checkTwoStep` judges it, and E1 accepts a save stored in an older pair
   through the ways back (`olderPairs`). The sweep of the rest pass declares the build a tool
@@ -5921,7 +5921,7 @@ profile store for both.
 {
     shared = 1,                 -- the format: neither a session nor an unlocked record
     version = 42,               -- one more at every write that changed the value or the log
-    data = { ... },             -- the game's value, as stored (no codec)
+    data = { ... },             -- the game's value, as stored (no serializer)
     writers = {                 -- the log: per writer, the last seq applied, the version it
         ["8f0c..."] = {         -- wrote at, and the refusals of its last write by seq
             seq = 17, at = 41, refused = { ["16"] = "Poor" },
@@ -5934,9 +5934,9 @@ profile store for both.
 
 Writers are random ids (a GUID per instance and kind for the server path, a GUID kept in the
 player's zone for the player path): the key names no player through the log. The value has no
-codec and no migration: a stored value is filled from `default` for the fields it lacks
+serializer and no migration: a stored value is filled from `default` for the fields it lacks
 (`fillFromDefault`) and validated by the validator inferred from `default` (`inferValidator`), as
-a slice with no codec. A change of shape that is not an added field is a new kind.
+a slice with no serializer. A change of shape that is not an added field is a new kind.
 
 ### 34.4 The write: one transform per key, the log of writers
 
@@ -6049,7 +6049,7 @@ refused with `Erased`, and its versions expire after 30 days (section 0).
 - No value moves between two shared keys, and none leaves a shared key but to a player's record.
 - No push between servers (no MessagingService, P5): a server sees another's write at its next
   write or read, at most `readSeconds` later for a read.
-- No codec, no migration of a shared value; no ordered leaderboard service (a top list is an
+- No serializer, no migration of a shared value; no ordered leaderboard service (a top list is an
   operation over a bounded value).
 - Not for a world's state (a `session` world record, T4) nor for reading another player (a view,
   A17).
@@ -6165,3 +6165,23 @@ The entry exports what a game cannot write itself. `exhaustiveMatch` is three li
 the entry: the library keeps it in `src/libraries` for its own matches, and the page
 [Reasons](reference/reasons.md#handling-a-reason) shows the helper a game copies where it matches
 on `result.reason`.
+
+### 35.6 Serializers
+
+A codec is the word of a specialist; a game developer looks for a **serializer**, the word Roblox
+and most libraries use. The slice field `codec` is `serializer`, and its two functions are
+`serialize` and `deserialize` (they were `encode` and `decode`):
+`serializer = { serialize = fn, deserialize = fn }`, or the append-only list of them of 30.2
+when the format of a slice changes, with the same rule (the position is the version, the last
+entry writes, an entry is never edited). The combinators are `Kura.serializers.record`, `array`,
+`map`, `bytes`, `compact` and `plain`; the types are `Kura.Serializer<T>` and
+`Kura.AnySerializer`; the recipe page is "Serializers for Roblox types".
+
+Every name follows, stored ones included, since no game ships on the library and games start from
+empty data stores: the record keeps `meta.serializers` (five bytes more than `meta.codecs`, only
+in a record where a slice has a serializer), the switch of a pair is
+`schema.<slice>.serializer<c>.v<m>`, and the snapshot test keeps `serializer<n>.json`. There is no
+alias and no reading of the old key: a record an earlier build wrote is not converted, as for the
+record format 2 (30.12). Internal verbs keep their names where they mean the whole write of a
+record (`encodeSlices`, `encodePair`, `decodeView`), and the JSON encoder of the services stays
+`encode` and `decode`.

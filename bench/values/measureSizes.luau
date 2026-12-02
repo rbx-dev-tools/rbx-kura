@@ -1,4 +1,4 @@
--- The size of each profile as JSON and packed by the compact codec, both as a data store counts
+-- The size of each profile as JSON and packed by the compact serializer, both as a data store counts
 -- them (measureBytes through the fakes' JSONEncode, which compresses a buffer as Roblox does), the
 -- packed buffer alone, and that buffer in plain base64 (the bench's stable text, uncompressed, as
 -- before compression was known). Each packed form is unpacked and compared with the profile
@@ -6,9 +6,9 @@
 local ValuesTypes = require("./ValuesTypes")
 local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 local measureBytes = require("../../src/libraries/measureBytes")
-local packValue = require("../../src/modules/codecs/compact/packValue")
+local packValue = require("../../src/modules/serializers/compact/packValue")
 local stableEncode = require("../fakes/stableEncode")
-local unpackValue = require("../../src/modules/codecs/compact/unpackValue")
+local unpackValue = require("../../src/modules/serializers/compact/unpackValue")
 
 local function measureSizes(profiles: { ValuesTypes.Profile }): { ValuesTypes.SizeRow }
     local rows: { ValuesTypes.SizeRow } = {}
