@@ -42,7 +42,10 @@ end
 local function pagesBelow(folder: string, into: { string })
     for _, name in fs.readDir(folder) do
         local path = `{folder}/{name}`
-        if fs.isDir(path) then
+        -- A folder whose name starts with a dot is not part of the site: mkdocs leaves it out.
+        if string.sub(name, 1, 1) == "." then
+            continue
+        elseif fs.isDir(path) then
             pagesBelow(path, into)
         elseif string.sub(name, -3) == ".md" then
             table.insert(into, path)
