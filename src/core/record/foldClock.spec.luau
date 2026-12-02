@@ -16,9 +16,10 @@ local writeRecord = require("./writeRecord")
 
 local STAMP: RecordTypes.Written = { build = "1", server = "job-a", place = 1234567890, at = 1800000000 }
 
--- Every file under `src` that calls `UpdateAsync`, and where the transform it sends folds: the
--- file that holds the transform, or `false` with the reason the key is not a record. A new call
--- fails the last test until it is listed here, so a new transform cannot forget the fold.
+-- Every file under `src` and `tools` that calls `UpdateAsync`, and where the transform it sends
+-- folds: the file that holds the transform, or `false` with the reason the key is not a record. A
+-- new call fails the last test until it is listed here, so a new transform cannot forget the fold.
+-- The order tool over Open Cloud has no `UpdateAsync`: it runs `orderTransform`, which folds.
 local CALLS: { [string]: string | false } = {
     ["src/core/naming/checkManifest.luau"] = false, -- the manifest key, not a record
     ["src/core/records/fenceRecord.luau"] = "src/core/records/fenceRecord.luau",
@@ -98,6 +99,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(foldClock(older, keyInfo(1800000123000)), older, "a stamp of an older build")
         local owned = stored(true, carried)
         expect.equal(foldClock(owned, nil), owned, "no key info: nothing to fold")
+        expect.equal(foldClock(owned, keyInfo(0)), owned, "a stamp of 0, a tool's that read no time")
         expect.equal(foldClock(nil, keyInfo(1)), nil)
         expect.equal(foldClock("text", keyInfo(1)), "text")
     end)
@@ -134,9 +136,13 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test(
-        "every call of UpdateAsync under src sends a transform that folds, or is listed as no record",
+        "every call of UpdateAsync of the library and its tools folds, or is listed as no record",
         function(expect)
-            for _, path in listSources("src") do
+            local paths = listSources("src")
+            for _, path in listSources("tools") do
+                table.insert(paths, path)
+            end
+            for _, path in paths do
                 local calls = count(fs.readFile(path), ":UpdateAsync%(")
                 if calls > 0 then
                     local folds = CALLS[path]

@@ -125,10 +125,27 @@ return function(spec: SpecTypes.Spec)
         expect.equal(entry.users, { "users/1234567890" }, "user ids kept")
         expect.equal(entry.attributes, { source = "game" }, "attributes kept")
         local written = dig(entry.value, "meta", "written")
-        expect.equal(written, { build = "order-tool", server = "open-cloud", place = 0, at = 1_800_000_000 })
+        expect.equal(
+            written,
+            { build = "order-tool", server = "open-cloud", place = 0, at = 1_800_000_000, owner = false }
+        )
         local patch = decodeJson(cloud.requests[2].body or "")
         expect.equal(cloud.requests[2].method, "PATCH")
         expect.equal(patch and patch.etag, "etag-1", "conditioned on the version read")
+    end)
+
+    spec.test("an order on a record an owner wrote last folds the stamp of that write (A20)", function(expect)
+        local cloud = createFakeCloud(API_KEY)
+        local released = heldRecord()
+        local meta: { [unknown]: unknown } = asTable(released.meta) or {}
+        meta.owner = { epoch = 3, renewCount = 8 }
+        meta.written = { build = "1", server = "job-a", place = 1234567890, at = 1_800_000_000, owner = true }
+        cloud.put(KEY, released, { "users/1234567890" }, nil)
+        expect.equal(placeCloudOrder(call(cloud), give(5, "support"), "ticket-3"), { ok = true, value = nil })
+        local clock = dig(cloud.entries[KEY].value, "meta", RecordFormat.CLOCK_ZONE)
+        -- The entry was revision 1 of the fake, stamped one second after its made-up date.
+        expect.equal(clock, { sessions = 3, ownerWrite = 1_800_000_001, epoch = 3 })
+        expect.equal(dig(cloud.entries[KEY].value, "meta", "written", "owner"), false)
     end)
 
     spec.test("an absent record is created as a server creates it, and only if still absent", function(expect)

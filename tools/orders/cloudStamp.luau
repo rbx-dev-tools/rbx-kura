@@ -5,7 +5,8 @@ local CloudOrderFormat = require("./CloudOrderFormat")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 
 local function cloudStamp(now: number): RecordTypes.Written
-    return { build = CloudOrderFormat.BUILD, server = CloudOrderFormat.SERVER, place = 0, at = now }
+    -- Never an owner write (A20): the fold never takes the stamp of an order for the player's.
+    return { build = CloudOrderFormat.BUILD, server = CloudOrderFormat.SERVER, place = 0, at = now, owner = false }
 end
 
 return cloudStamp

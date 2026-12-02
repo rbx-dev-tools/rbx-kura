@@ -5621,6 +5621,11 @@ awaySeconds: number?, -- loaded - lastOwnerWrite, floored at 0
   (`acquireRecord`), write 2 (`sendSave`), the deposit and the order (`depositTransform`,
   `orderTransform`), the fence of a deletion (`fenceRecord`) and the repair (`repairCorruptRecord`).
   The tools' reset, erase and restore go through a quiet load and write 2, so they fold there.
+  The order tool over Open Cloud (`tools/orders`) runs `orderTransform` on the entry it read, so
+  it folds too: `readEntry` gives its key info the `revisionCreateTime` of the entry
+  (`readCloudTime`), and its stamp says `owner = false`. A stamp of 0, a key info with no time,
+  folds nothing: a tool that cannot read the time leaves the clock as it was, within the bound of
+  a third party's write (one renewal period). `foldClock.spec` scans `tools` as well as `src`.
   Folding the stored value, not inside each pure transform, kept their signatures and their specs:
   the transforms carry the zone as they carry any zone. `foldClock.spec` lists every call of
   `UpdateAsync` under `src` with the file whose transform folds, or why its key is not a record,
@@ -5678,5 +5683,6 @@ a later `UpdatedTime`), and `CreatedTime` must survive a write that returns no k
 with the suite on the next push to main; a run where the key info belongs to another value closes
 the feature until 6.5 has an answer.
 
-**Left.** 40 seeds of the scenario; the measurement on the real service; the Open Cloud order tool
-(m88) must fold when it lands, which `foldClock.spec` checks only for code under `src`.
+**Left.** 40 seeds of the scenario; the measurement on the real service, and there the field
+`revisionCreateTime` of an Open Cloud entry (the fake of the order tool returns it as the reference
+describes it, never measured).

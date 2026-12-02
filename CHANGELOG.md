@@ -208,7 +208,8 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   first session, after a session of an older build, for a quiet load and in the `unlocked` mode.
   Every write of the library carries the stamp of the last owner save into the zone `meta.clock`,
   and a save of a player's session is marked `written.owner`. The recipe "Offline earnings" now
-  pays `awaySeconds` instead of comparing `os.time` with a stored date.
+  pays `awaySeconds` instead of comparing `os.time` with a stored date. The order tool over Open
+  Cloud folds too, from the `revisionCreateTime` of the entry it read.
 - **Health of the data stores** (A32): `playerData.health()` answers `"Healthy"`, `"Degraded"` or
   `"Outage"` from the data store calls of the core and the request budget, and
   `signals.healthChanged` tells each change. Type `Health`.

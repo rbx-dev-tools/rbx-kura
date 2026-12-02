@@ -1,7 +1,8 @@
 -- Reads a record's entry through Open Cloud: its value, its etag (the version a conditional write
 -- names) and its key info (user ids and attributes, which the write must send back or they are
--- cleared). A missing entry, or one whose last revision is a removal, is absent. Yields; a 429 or
--- a 5xx is asked again (`send`), since a read changes nothing.
+-- cleared), and the stamp of the revision it holds (`revisionCreateTime`), which the fold of A20
+-- copies into the record. A missing entry, or one whose last revision is a removal, is absent.
+-- Yields; a 429 or a 5xx is asked again (`send`), since a read changes nothing.
 local CloudOrderFormat = require("./CloudOrderFormat")
 local CloudOrderTypes = require("./CloudOrderTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
@@ -9,6 +10,7 @@ local decodeJson = require("../../bench/cloud/decodeJson")
 local describeAnswer = require("./describeAnswer")
 local entries = require("../../bench/cloud/entries")
 local entryUrl = require("./entryUrl")
+local readCloudTime = require("./readCloudTime")
 local send = require("../../bench/cloud/send")
 
 local function readUserIds(users: unknown): { number }
@@ -35,12 +37,19 @@ local function readAttributes(attributes: unknown): { [string]: unknown }
     return metadata
 end
 
-local function keyInfo(etag: string, userIds: { number }, metadata: { [string]: unknown }): ServiceTypes.KeyInfo
+local function keyInfo(
+    etag: string,
+    createdMs: number,
+    updatedMs: number,
+    userIds: { number },
+    metadata: { [string]: unknown }
+): ServiceTypes.KeyInfo
     return {
         Version = etag,
-        -- Open Cloud gives times as text; the placing transform reads neither.
-        CreatedTime = 0,
-        UpdatedTime = 0,
+        -- Open Cloud gives times as text (`readCloudTime`). 0 when it gave none: the fold of A20
+        -- then leaves the record's clock as it is (`foldClock`).
+        CreatedTime = createdMs,
+        UpdatedTime = updatedMs,
         GetUserIds = function(_: ServiceTypes.KeyInfo): { number }
             return table.clone(userIds)
         end,
@@ -71,7 +80,9 @@ local function readEntry(call: CloudOrderTypes.CloudCall): CloudOrderTypes.Entry
     if type(etag) ~= "string" or etag == "" then
         return { kind = "Failed", detail = "the answer to the read carries no etag" }
     end
-    local info = keyInfo(etag, readUserIds(fields.users), readAttributes(fields.attributes))
+    local createdMs = readCloudTime(fields.createTime) or 0
+    local updatedMs = readCloudTime(fields.revisionCreateTime) or 0
+    local info = keyInfo(etag, createdMs, updatedMs, readUserIds(fields.users), readAttributes(fields.attributes))
     return { kind = "Found", value = fields.value, etag = etag, info = info }
 end
 

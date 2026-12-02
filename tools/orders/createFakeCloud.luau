@@ -9,6 +9,9 @@ local decodeJson = require("../../bench/cloud/decodeJson")
 local entries = require("../../bench/cloud/entries")
 local serde = require("@lune/serde")
 
+-- The date of revision 0 of the fake, in seconds since the Unix epoch.
+local FAKE_EPOCH_SECONDS = 1_800_000_000
+
 local function respond(statusCode: number, body: unknown): CloudTypes.Response
     return { ok = statusCode == 200, statusCode = statusCode, body = serde.encode("json", body) }
 end
@@ -77,7 +80,10 @@ local function createFakeCloud(apiKey: string): CloudOrderTypes.FakeCloud
             if entry == nil then
                 return respond(404, { code = "NOT_FOUND" })
             end
+            -- The stamp of the revision, one second a revision from a made-up date.
+            local revision = tonumber(string.match(entry.etag, "(%d+)$")) or 0
             return respond(200, {
+                revisionCreateTime = os.date("!%Y-%m-%dT%H:%M:%SZ", FAKE_EPOCH_SECONDS + revision),
                 etag = entry.etag,
                 state = "ACTIVE",
                 value = entry.value,

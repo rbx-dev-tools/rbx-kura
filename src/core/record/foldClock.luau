@@ -8,8 +8,9 @@
 --
 -- It works on the stored value, before the transform reads it, and returns a new table when it
 -- changes anything: the value the service gave is never changed in place. A value that is not a
--- record, or a key info with no stamp, is returned as it is. A zone with no count (written by a
--- tool outside the library) starts from the epoch, as `countSession` would. Pure, no yield.
+-- record, or a key info with no stamp (or a stamp of 0), is returned as it is. A zone with no
+-- count (written by a tool outside the library) starts from the epoch, as `countSession` would.
+-- Pure, no yield.
 -- `foldClock.spec` lists every call of `UpdateAsync` under `src` and fails on one that skips it.
 local RecordFormat = require("./RecordFormat")
 local ServiceTypes = require("../services/ServiceTypes")
@@ -24,7 +25,8 @@ local function foldClock(stored: unknown, info: ServiceTypes.KeyInfo?): unknown
         return stored
     end
     local updated: unknown, epoch = info.UpdatedTime, owner.epoch
-    if type(updated) ~= "number" or type(epoch) ~= "number" then
+    -- A stamp of 0 is no stamp: a key info built by a tool that could not read the time.
+    if type(updated) ~= "number" or updated <= 0 or type(epoch) ~= "number" then
         return stored
     end
     local clock: { [unknown]: unknown } = table.clone(asTable(meta[RecordFormat.CLOCK_ZONE]) or {})
