@@ -19,6 +19,8 @@ export type Definition = {
     serializer: unknown?,
     maxBytes: number?,
     refuseBuffers: boolean?,
+    -- Fills inside nested tables at load, not only a missing top-level field (A2).
+    reconcile: boolean?,
     -- The settings of the slice (design 18.1), resolved by `createStore`; a registry built by
     -- hand gets the defaults.
     freezeValues: boolean?,
@@ -57,6 +59,8 @@ export type Entry = {
     maxBytes: number,
     -- Refuses a buffer in the stored form (isStorable).
     refuseBuffers: boolean,
+    -- Whether a load fills inside nested tables from the default (A2, `fillFromDefault`).
+    reconcile: boolean,
     -- The JSON encoder of the services, whose length is the size of a stored value (measureBytes).
     encodeJson: ((value: unknown) -> string)?,
     -- Every value handed out is deep-frozen (A10); off only where a live game turned it off.

@@ -15,7 +15,7 @@ local function rememberKey(state: SharedTypes.State, key: string, stored: Shared
     if not stored.erased then
         data = if stored.data == nil
             then deepCopy(state.rules.default)
-            else fillFromDefault(deepCopy(stored.data), state.rules.default)
+            else fillFromDefault(deepCopy(stored.data), state.rules.default, true)
         deepFreeze(data)
     end
     local seen: SharedTypes.Seen = {

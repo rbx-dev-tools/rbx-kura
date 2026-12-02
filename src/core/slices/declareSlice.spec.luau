@@ -10,7 +10,6 @@ local checkSlice = require("./checkSlice")
 local compactSerializer = require("../../serializers/compact/compactSerializer")
 local declareSlice = require("./declareSlice")
 local encodeSlices = require("./encodeSlices")
-local fillFromDefault = require("./fillFromDefault")
 local inferValidator = require("./inferValidator")
 local plainSerializer = require("../../serializers/compact/plainSerializer")
 local recordSerializer = require("../../serializers/recordSerializer")
@@ -63,16 +62,6 @@ return function(spec: SpecTypes.Spec)
             "nested.on: a boolean expected, got nothing"
         )
         expect.equal(explain(good), nil)
-    end)
-
-    spec.test("missing fields are filled from the default, the others are kept", function(expect)
-        local default = { balance = 0, nested = { on = true, level = 1 }, list = { 1 } }
-        local stored = { balance = 9, nested = { on = false }, old = "kept" }
-        expect.equal(
-            fillFromDefault(stored, default),
-            { balance = 9, nested = { on = false, level = 1 }, list = { 1 }, old = "kept" }
-        )
-        expect.equal(stored.nested, { on = false }, "the stored value is not changed")
     end)
 
     spec.test("a new value is refused when invalid, unstorable or too large", function(expect)

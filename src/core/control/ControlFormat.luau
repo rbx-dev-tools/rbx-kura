@@ -123,6 +123,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         serializer = true,
         kind = true,
         valuables = true,
+        reconcile = true,
     },
     operation = { name = true, run = true, category = true, once = true, marker = true },
 }
@@ -143,6 +144,11 @@ local ROWS: { ControlTypes.Row } = {
         where = "the serializer `serializers.compact` given as the `serializer` field of a slice",
     },
     { row = "Buffers in a slice, refused with `refuseBuffers`", kind = "options", options = { "refuseBuffers" } },
+    {
+        row = "Deep fill from the default, `reconcile` (A2)",
+        kind = "elsewhere",
+        where = "the `reconcile` field of a slice",
+    },
     {
         row = "Store and key naming (N3)",
         kind = "elsewhere",

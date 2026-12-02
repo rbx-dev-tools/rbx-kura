@@ -129,6 +129,8 @@ export type LogStep =
     | "transfer"
     | "transaction"
     | "storage"
+    -- A value of a `beforeSave` collector refused: the slice kept as it was (A27).
+    | "collect"
 
 -- What a step adds to the fields of its session (X7).
 export type LogFields = {

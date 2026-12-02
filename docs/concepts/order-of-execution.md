@@ -325,7 +325,7 @@ A session sends one write at a time: a save asked while another is on its way is
 | | Your game code may | Your game code may not |
 |---|---|---|
 | In a `beforeSave` hook of the instance | apply operations, update slices, run `applyAll` | yield: the hook stops, the save goes on, and it is reported |
-| In a `beforeSave` collector | return a new value for its slice, or `nil` | yield: the slice keeps its value, the save goes on, and it is reported |
+| In a `beforeSave` collector | return a new value for its slice, or `nil`: it goes through the checks of `update` (`allow`, valuables, shape, size) | yield, or a value those checks refuse: the slice keeps its value, the save goes on, and it is reported (`beforeSaveRefused`) |
 | In `saved` | log, count, update the interface | yield, so no `saveAsync` there (it yields) |
 
 ### 4. The player leaves

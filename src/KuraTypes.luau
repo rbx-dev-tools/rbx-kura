@@ -230,6 +230,10 @@ export type StoreSignals = {
     -- A load refused as `Corrupt` (I4), with what is wrong: once per refused load, after the raw
     -- value went to quarantine (`readQuarantineAsync`). For the game's monitoring.
     corrupt: Signal<Id, string>,
+    -- A value a slice's `beforeSave` collector handed over was refused (A27): the slice, and the
+    -- reason of the check that refused it, as `slice.update` would have been refused. The slice
+    -- kept its value and the save went on.
+    beforeSaveRefused: Signal<Id, string, Reason>,
 }
 
 -- A record read with no session (requirement A17, design 29.1): a copy, frozen, that grants

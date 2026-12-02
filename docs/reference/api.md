@@ -127,9 +127,10 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | Field | What it is |
 |---|---|
 | `key` | The name of the slice in the player's data. Never change it once players have data: a rename is a [migration](../guides/migrations.md). |
-| `default` | What a new player starts with. A field you add to it later is filled in for every player at their next load: adding a field needs no migration. |
+| `default` | What a new player starts with. A top-level field you add to it later is filled in for every player at their next load: adding a field needs no migration. |
 | `studio` | The value a player starts with in Studio, for tests. |
 | `validate` | Checks a value before it is kept; derived from the default when absent. |
+| `reconcile` | `true` fills inside nested tables too at each load, from the default: a field added later inside `settings` reaches old records. Off by default, when a field the record holds is never filled inside, so an item a player sold never comes back ([Adding a field](../guides/migrations.md#adding-a-field-needs-nothing)). |
 | `valuables` | What a player can buy, trade or lose, by name: `valuables = { coins = function(data) return data.balance end }`. A function that gives a number is an amount: lowered only through an operation, refused while value cannot move, counted by audit. One that gives a set of ids `{ [string]: boolean }` holds unique items: none dropped without an operation. What it gives on the default fixes its kind; a name adds up across slices and is what audit and `applied` report. Write `slice<<T>>({ ... })` for a slice with valuables, so `data` is typed under both solvers. Refused by an `unlocked` store. |
 | `migrations` | The steps that change the shape of this slice over time, an append-only list (see [A migration step](#a-migration-step)). |
 | `serializer` | How the slice is stored when plain JSON is not enough: one `Kura.Serializer<T>`, or an append-only list of them annotated `Kura.AnySerializer` when the stored form changes. Saves write with the last entry; a load reads with the entry that wrote the stored form. [Serializers for Roblox types](../guides/roblox-serializers.md). |
@@ -161,7 +162,7 @@ What `slice` returns carries every call that takes a function of the slice's dat
 | `changed(listener)` | no | Every change of the slice, `(id, new, old, operation, args)`: the new and old value, and the name and the arguments of the operation, both nil for a plain update. |
 | `observe(watch)` | no | Calls `watch(id, value)` with the value of the slice in every record held, then with each new value, and with its value in each record loaded later. Returns the function that stops it. |
 | `allow(hook)` | no | `store.allow` for this slice alone: the same `request` and answers, asked only about operations and updates of the slice, among the instance's hooks in the order they were all added. Returns the function that removes it; a slice may have several. |
-| `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot. What it returns replaces the slice and fires `changed`, with no operation. |
+| `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot, for state held outside the slice (ammo on a tool, play time). What it returns goes through the checks of `update`: the `allow` hooks, the valuables (a value that lowers an amount is refused in Studio and tests, counted in production), the shape and the size. A kept value replaces the slice and fires `changed`, with no operation; a refused one leaves the slice as it was, the save goes on, and `signals.beforeSaveRefused` fires. |
 | `key`, `default` | | The slice's key and default. |
 
 ## Several records per player
@@ -201,6 +202,7 @@ On `store.signals`, each with `connect(listener)` returning a cleanup:
 | `applied` | An operation was applied, with what it moved by valuable name (`deltas` and `balances` for amounts, `uniquesIn` and `uniquesOut` for the ids of unique items), its arguments (`args`), the value it left (`data`) and where it came from (`origin`: `game`, `debit`, `credit`, `receipt`, `restore`, or `order` for a support order its owner applied). |
 | `healthChanged` | The answer of `health()` changed, with the new one. |
 | `corrupt` | A load was refused as `Corrupt`, with the id and what is wrong, once per refused load, after the raw value went to quarantine. For monitoring. |
+| `beforeSaveRefused` | A value a slice's `beforeSave` collector handed over was refused, with the id, the slice and the reason: the slice kept its value and the save went on. Also a warning and an event of the log. |
 
 ## Testing in Lune
 

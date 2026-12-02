@@ -70,7 +70,10 @@ local function sharedTransform(
     local stored: SharedTypes.Stored = if read ~= nil
         then read
         else { shared = SharedFormat.FORMAT, version = 0, data = nil, writers = {}, floor = 0 }
-    local data = if stored.data == nil then deepCopy(rules.default) else fillFromDefault(stored.data, rules.default)
+    -- Filled deep, as a shared value always was (design 34.2): no player sells an item out of it.
+    local data = if stored.data == nil
+        then deepCopy(rules.default)
+        else fillFromDefault(stored.data, rules.default, true)
     local version = stored.version + 1
 
     local byWriter: { [string]: { SharedTypes.Sent } } = {}

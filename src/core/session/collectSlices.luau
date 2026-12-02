@@ -1,9 +1,14 @@
 -- Runs the `beforeSave` collectors of the slices when a save takes its snapshot (requirement
--- A5): what a collector returns replaces the slice, if the slice accepts it, and the listeners of
--- `changed` are told, as for a plain update (A27). A collector that throws or yields (A12), or a
--- value the slice refuses, leaves the slice as it was and is reported: one feature must not stop
--- the save of the others. A collected value is logged whole
--- for the replay check: a collector exists to bring in state from outside, so it is not run again.
+-- A5): what a collector returns replaces the slice, as a plain update would (A27), and the
+-- listeners of `changed` are told. The value goes through exactly the checks of `slice.update`:
+-- the slice's validator, its stored form and its size, the game's `allow` hooks asked about an
+-- update of the slice, and its valuables, so a value that lowers an amount or drops a unique item
+-- is refused with `strictUpdates` (Studio and tests) and elsewhere kept, counted and reported
+-- (`reportLowered`). A refused value leaves the slice as it was, the save goes on, and the
+-- refusal is reported: a warning, the signal `beforeSaveRefused` and an event of the log. A
+-- collector that throws or yields (A12) is reported the same way: one feature must not stop the
+-- save of the others. A collected value is logged whole for the replay check: a collector exists
+-- to bring in state from outside, so it is not run again.
 --
 -- A slice a plug-in reserves is not collected (`changeRefusal`): its collectors are not called for
 -- this save, so what they hold stays with them for the next one. Returns the keys of the slices
@@ -12,18 +17,21 @@
 --
 -- `only` limits the pass to those slices: the later tries of a release collect what an earlier
 -- try had to skip, and never call a collector twice for one release.
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local callGame = require("../../libraries/callGame")
 local changeRefusal = require("./changeRefusal")
+local checkCollected = require("./checkCollected")
 local checkSlice = require("../slices/checkSlice")
 local deepFreeze = require("../../libraries/deepFreeze")
 local failureVerb = require("../../libraries/failureVerb")
+local findLowered = require("../slices/findLowered")
 local logReplay = require("../store/logReplay")
-local recordRefusal = require("./recordRefusal")
+local refuseCollected = require("./refuseCollected")
 local tellChanged = require("../store/tellChanged")
 
-type Collected = { value: unknown, refusal: SliceTypes.CheckRefusal?, detail: string? }
+type Collected = { value: unknown, refusal: SliceTypes.CheckRefusal?, detail: string?, lowered: string? }
 
 local function collect(
     collector: SessionTypes.Collector,
@@ -33,13 +41,15 @@ local function collect(
 ): Collected
     local collected = collector(id, value)
     if collected == nil or collected == value then
-        return { value = nil, refusal = nil, detail = nil }
+        return { value = nil, refusal = nil, detail = nil, lowered = nil }
     end
     if entry.freezeValues then
         deepFreeze(collected)
     end
     local refusal: SliceTypes.CheckRefusal?, detail = checkSlice(entry, collected)
-    return { value = collected, refusal = refusal, detail = detail }
+    -- The valuables are game code: measured here, inside the yield check (A12).
+    local lowered = if refusal == nil then findLowered(entry, value, collected) else nil
+    return { value = collected, refusal = refusal, detail = detail, lowered = lowered }
 end
 
 local function collectSlices(
@@ -69,23 +79,24 @@ local function collectSlices(
                 callGame(context.detectYields, collect, collector, entry, session.id, session.data[key])
             if failure ~= nil then
                 context.raise(`beforeSave of slice "{key}" {failureVerb(failure.kind)}: {failure.traceback}`)
+                refuseCollected(context, session, key, failure.kind, nil)
             else
-                local refusal: string? = collected.refusal
+                local refusal: KuraTypes.Reason? = collected.refusal
                 local detail = collected.detail
-                if refusal == nil and collected.value ~= nil then
-                    refusal, detail = recordRefusal(context, session, key, collected.value, nil)
+                local value = collected.value
+                if refusal == nil and value ~= nil then
+                    refusal, detail = checkCollected(context, session, key, value, collected.lowered)
                 end
                 if refusal ~= nil then
-                    context.services.report.count("collect.refused", 1)
-                    context.services.report.warn(`beforeSave of slice "{key}" refused ({refusal}): {detail or ""}`)
-                elseif collected.value ~= nil then
+                    refuseCollected(context, session, key, refusal, detail)
+                elseif value ~= nil then
                     -- A change like any other: the unlocked mode writes it (C3), and the listeners
                     -- of `changed` are told, with no operation (A5, A27).
                     local old = session.data[key]
                     session.changed[key] = session.revision
-                    session.data[key] = collected.value
-                    logReplay(context, session, { kind = "set", slice = key, after = collected.value })
-                    tellChanged(context, session, key, collected.value, old, nil, nil)
+                    session.data[key] = value
+                    logReplay(context, session, { kind = "set", slice = key, after = value })
+                    tellChanged(context, session, key, value, old, nil, nil)
                 end
             end
         end

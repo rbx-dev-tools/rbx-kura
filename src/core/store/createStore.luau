@@ -42,6 +42,7 @@ local createToolsApi = require("../tools/createToolsApi")
 local createViews = require("../view/createViews")
 local declareRetired = require("../slices/declareRetired")
 local declareSlice = require("../slices/declareSlice")
+local findReconcileTrap = require("../slices/findReconcileTrap")
 local forcedSaveRefused = require("../session/forcedSaveRefused")
 local loadRefusal = require("../records/loadRefusal")
 local loadSession = require("../session/loadSession")
@@ -214,6 +215,12 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         erased.validateEveryWrite = own.validateEveryWrite
         erased.site = callerSite()
         local entry = declareSlice(context.slices, erased)
+        local trap = if entry.reconcile then findReconcileTrap(entry.default) else nil
+        if trap ~= nil then
+            services.report.warn(
+                `{label} sets reconcile, and its default holds "{trap}", which a load would fill again after the player lost part of it: keep it empty in the default and grant at the first visit (info(id).isNew), or put it in a slice without reconcile (A2)`
+            )
+        end
         -- The writing mode of an operation is resolved over its slice's (design 18.1).
         local function writesOf(operationDefinition: unknown): ControlTypes.Writes
             return resolveOptions(

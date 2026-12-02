@@ -8,7 +8,7 @@ local SliceTypes = require("../slices/SliceTypes")
 local StoreTypes = require("./StoreTypes")
 local checkSlice = require("../slices/checkSlice")
 local deepFreeze = require("../../libraries/deepFreeze")
-local measureValuables = require("../slices/measureValuables")
+local findLowered = require("../slices/findLowered")
 local runWrite = require("../operations/runWrite")
 
 local function runEdit(
@@ -30,22 +30,8 @@ local function runEdit(
         deepFreeze(new)
     end
     edited.refusal, edited.detail = checkSlice(entry, new)
-    if edited.refusal ~= nil or next(entry.valuables) == nil then
-        return edited
-    end
-    local before, after = measureValuables(entry, old), measureValuables(entry, new)
-    for name, amount in before.amounts do
-        if (after.amounts[name] or 0) < amount then
-            edited.lowered = `the valuable "{name}"`
-        end
-    end
-    for name, held in before.uniques do
-        local kept = after.uniques[name] or {}
-        for unique in held do
-            if not kept[unique] then
-                edited.lowered = `the unique item "{unique}" of "{name}"`
-            end
-        end
+    if edited.refusal == nil then
+        edited.lowered = findLowered(entry, old, new)
     end
     return edited
 end

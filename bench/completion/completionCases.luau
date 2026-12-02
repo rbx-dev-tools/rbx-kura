@@ -564,6 +564,7 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = {
                     items = {
                         "applied",
+                        "beforeSaveRefused",
                         "canMoveValueChanged",
                         "closing",
                         "corrupt",

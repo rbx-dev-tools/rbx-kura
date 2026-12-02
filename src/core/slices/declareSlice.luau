@@ -41,6 +41,7 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         serialize = if last ~= nil then last.serialize else nil,
         maxBytes = definition.maxBytes or SliceFormat.SLICE_MAX_BYTES,
         refuseBuffers = definition.refuseBuffers == true,
+        reconcile = definition.reconcile == true,
         encodeJson = registry.encodeJson,
         freezeValues = definition.freezeValues ~= false,
         writes = definition.writes or "copy",

@@ -7,6 +7,13 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Added
 
+- **`reconcile = true`**, a slice option off by default: a load fills the fields the stored value
+  lacks inside nested tables too, from the default, as ProfileStore's `Reconcile`. For a record
+  such as `settings` that gains a field later. A `reconcile` slice whose default holds a nested
+  table of only booleans or only numbers (the likely table of owned items) warns once when it is
+  declared ([Migrations](docs/guides/migrations.md#a-field-inside-a-nested-table-reconcile)).
+- `signals.beforeSaveRefused(id, slice, reason)`: a value a `beforeSave` collector handed over was
+  refused; the slice kept its value and the save went on.
 - `lune run release -- <version>` sets the version of every package at once, and the pages show
   the current one without being edited ([Releasing](CONTRIBUTING.md#releasing)).
 - `Kura.advice(reason)` and the type `Kura.Advice` (`"retry"`, `"tell"`, `"ignore"`, `"fix"` or
@@ -23,6 +30,14 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Changed
 
+- **A load fills only a missing top-level field from the default.** A field the record holds is no
+  longer filled inside: an item of `default = { owned = { starter = true } }` the player sold no
+  longer comes back at the next load. A field added later inside a nested table needs
+  `reconcile = true` on its slice; without it the inferred validator refuses the old record as
+  `Corrupt`, and the warning names the option.
+- **A `beforeSave` collector's value goes through the checks of `update`**: the `allow` hooks,
+  the valuables (a value that lowers an amount is refused in Studio and tests, counted and warned
+  of in production), the shape and the size. Before, only the shape and the size were checked.
 - **Every store name is checked at `createStore`.** Each name derived from `storeName` is checked
   in its longest form, and one too long fails there with the name and the option to shorten. The
   store of a player's slots and member records is now checked with the longest tester name of

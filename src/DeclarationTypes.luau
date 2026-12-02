@@ -88,6 +88,10 @@ export type SliceDefinition<T> = {
     valuables: { [string]: Valuable<T> }?,
     -- What a new profile starts with in Studio, instead of `default`.
     studio: T?,
+    -- Fills inside nested tables at load too, as ProfileStore's `Reconcile`: off by default, when
+    -- only a missing top-level field gets a copy of its default (A2). For a record such as
+    -- settings, where a field added later must appear in old records; never for owned items.
+    reconcile: boolean?,
     -- Inferred from `default` when absent.
     validate: ((value: unknown) -> boolean)?,
     -- Append only: the position of a step is its version (S2).

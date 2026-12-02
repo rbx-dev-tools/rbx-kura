@@ -46,7 +46,48 @@ local coins = store.slice<<Coins>>({
 })
 ```
 
-At every load, a field the saved data lacks is filled in from the `default`, inside nested tables too. A list (an array) is left as it is, and a field the default does not name is kept. So you need a step only when the data must **change**: a field renamed, moved, split or given another type, or removed for good.
+At every load, a **top-level field** of the slice that the saved data lacks gets a copy of its `default`, so a new field never reads `nil`. A field the saved data holds is never filled inside, a list (an array) is left as it is, and a field the default does not name is kept:
+
+```json
+{ "data": { "coins": { "balance": 5 } } }
+```
+
+```json
+{ "data": { "coins": { "balance": 5, "gems": 0 } } }
+```
+
+### A field inside a nested table: `reconcile`
+
+A field added **inside** a table the record already holds, `settings.sfx` below, is not filled by default, and the inferred validator refuses the old record as `Corrupt` (its warning says to set `reconcile`). Set `reconcile = true` on the slice to fill inside nested tables too, as ProfileStore's `Reconcile`:
+
+<!-- example: migrations/reconcileSettings -->
+```luau
+type Profile = { title: string, settings: { music: boolean, volume: number, sfx: boolean } }
+local profile = store.slice<<Profile>>({
+    key = "profile",
+    -- `settings.sfx` is new in this build: `reconcile` fills it inside `settings` too.
+    default = { title = "", settings = { music = true, volume = 1, sfx = true } },
+    reconcile = true,
+})
+```
+
+```json
+{ "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5 } } } }
+```
+
+```json
+{ "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5, "sfx": true } } } }
+```
+
+**Never `reconcile` a table of owned items.** A deep fill puts back every key of the default the record lacks, so with `default = { owned = { starter = true } }` a player who sold `starter` gets it back at the next load. Without `reconcile` it stays sold:
+
+```json
+{ "data": { "shop": { "coins": 5, "owned": {} } } }
+```
+
+Keep such a table empty in the default and grant the item at the first visit (`info(id).isNew`, [A first visit](recipes.md#a-first-visit)), or put it in a slice without `reconcile`. A `reconcile` slice whose default holds a nested table that is not empty and holds only booleans or only numbers warns once when it is declared; a nested settings table of only booleans warns too, and then the warning can be ignored.
+
+So you need a step only when the data must **change**: a field renamed, moved, split or given another type, or removed for good.
 
 ## Your first step
 
