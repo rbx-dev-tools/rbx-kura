@@ -28,10 +28,11 @@ export type Writes = "copy" | "clone"
 export type StorageOption = "auto" | "roblox" | "memory"
 
 -- How new codec entries and migration steps reach the stored data (S3, design 30.5). `atOnce`
--- writes each slice at the end of both its lists at once. The two-step form, which writes the
--- pair of versions the previous build wrote until a switch says every server runs the new build,
--- comes with the switches module after the moves between slices (design 30.10).
-export type Rollout = "atOnce"
+-- writes each slice at the end of both its lists at once. `twoStep` writes each slice in the
+-- newest pair of versions whose switch is on (`schema.<slice>.codec<c>.v<m>`), the pair the
+-- previous build wrote until a tool says every server runs the new build; it needs the switches
+-- module.
+export type Rollout = "atOnce" | "twoStep"
 
 -- The kind of value an option takes.
 -- A `share` is a number from 0 to under 1.

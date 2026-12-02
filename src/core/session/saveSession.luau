@@ -11,6 +11,7 @@ local RecordTypes = require("../record/RecordTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
+local SliceFormat = require("../slices/SliceFormat")
 local SliceTypes = require("../slices/SliceTypes")
 local announceCanMoveValue = require("./announceCanMoveValue")
 local callGame = require("../../libraries/callGame")
@@ -37,7 +38,11 @@ local tellSaved = require("./tellSaved")
 type Sent = SessionTypes.Sent
 
 -- What the codecs made of the live values: the stored slices, and the form of each to keep.
-type Encoded = { stored: { [string]: unknown }, forms: { [string]: SliceTypes.StoredForm } }
+type Encoded = {
+    stored: { [string]: unknown },
+    forms: { [string]: SliceTypes.StoredForm },
+    failures: { string },
+}
 
 local function saveSession(
     context: SessionTypes.Context,
@@ -93,10 +98,11 @@ local function saveSession(
     end
     -- The codecs are game code (A12): one that raises or yields fails this save, and is reported.
     -- A slice that did not change since the last confirmed write goes out in the stored form of
-    -- that write: a renewal with nothing changed runs no codec (E10).
+    -- that write: a renewal with nothing changed runs no codec (E10). Each slice is written in the
+    -- pair of versions the rollout gives it (design 30.5), and carries its numbers.
     local encodeFailure, encoded = callGame(context.detectYields, function(): Encoded
-        local stored, kept = encodeSlices(context.slices, session.data, session.forms)
-        return { stored = stored, forms = kept }
+        local stored, kept, failures = encodeSlices(context.slices, session.data, session.forms, session.held)
+        return { stored = stored, forms = kept, failures = failures }
     end)
     local forms: { [string]: SliceTypes.StoredForm } = if encodeFailure == nil then encoded.forms else session.forms
     if encodeFailure == nil then
@@ -114,6 +120,18 @@ local function saveSession(
             1
         )
         local slices = encoded.stored
+        local versions: { [string]: number } = table.clone(session.versions)
+        local codecs: { [string]: number } = table.clone(session.codecs)
+        for key, form in encoded.forms do
+            versions[key] = form.pair.version
+            codecs[key] = form.pair.codec
+        end
+        for _, failure in encoded.failures do
+            -- The slice goes out in its newest pair: an older server refuses the record until a
+            -- later save writes the older pair again.
+            services.report.count(SliceFormat.COUNT_DOWN_FAILED, 1)
+            services.report.warn(`the save of {session.name.key} wrote a slice in its newest pair: {failure}`)
+        end
         sent = sendSave(context, session, {
             mergeZones = function(stored: { [string]: unknown }): { [string]: unknown }
                 return mergeZones(plugins, save, stored)
@@ -123,8 +141,8 @@ local function saveSession(
             revision = revision,
             slices = slices,
             changed = changed,
-            versions = session.versions,
-            codecs = session.codecs,
+            versions = versions,
+            codecs = codecs,
             isNewerData = function(meta: RecordTypes.Meta): boolean
                 return findNewerData(context.slices, meta, kindOf(session.id)) ~= nil
             end,

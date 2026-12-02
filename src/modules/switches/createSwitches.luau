@@ -14,6 +14,9 @@
 -- long as reads succeed. `readOnly` blocks every move of value of every record (`moveBlocked`), and
 -- each other switch is the channel of its name for the modules that ask the core (`allow`): the
 -- shop, gifts, trades, deposits.
+--
+-- With `rollout = "twoStep"`, the switches `schema.<slice>.codec<c>.v<m>` say which pair of versions
+-- each slice is saved in (design 30.5): the core asks them through `switchOn`.
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SwitchFormat = require("./SwitchFormat")
@@ -146,6 +149,14 @@ local function createSwitches(
         -- the switch is off or the switches cannot be read.
         allow = function(_: PlayerDataTypes.Session, channel: string): PlayerDataTypes.Reason?
             return if get(channel) then nil else SwitchFormat.CLOSED_REASON
+        end,
+        -- The switches of the pairs of versions a save writes with `rollout = "twoStep"` (design
+        -- 30.5): nil while they cannot be read, so a save keeps the pair it wrote.
+        switchOn = function(name: string): boolean?
+            if not readable() then
+                return nil
+            end
+            return get(name)
         end,
     })
 

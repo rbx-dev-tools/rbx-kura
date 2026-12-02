@@ -15,28 +15,68 @@
 -- validated when it was made, and is not walked again: a slice with no codec keeps its value as
 -- its own form for that.
 --
--- Returns the stored slices by key, and the form of each one, for the session to keep once the
--- write is confirmed.
+-- With `held` (a session's save), each slice is written in the pair of versions `writePair` chooses
+-- (design 30.5): with `rollout = "twoStep"`, an older pair while its switch says so, through the
+-- `down` of the steps above it and its codec entry (`encodePair`). A form is reused only in the
+-- same pair, so a switch that turns on makes the next save encode the slice again. An older pair
+-- that cannot be written (a `down` that fails) is written in the newest pair instead, and named in
+-- the third answer, for the caller to report: never a lost save. Without `held` (an export), the
+-- newest pair.
+--
+-- Returns the stored slices by key, the form of each one (with its pair), for the session to keep
+-- once the write is confirmed, and what could not be written in its older pair.
 local SliceTypes = require("./SliceTypes")
+local encodePair = require("./encodePair")
 local validateSerialized = require("./validateSerialized")
+local writePair = require("./writePair")
 
 local function encodeSlices(
     registry: SliceTypes.Registry,
     data: { [string]: unknown },
-    known: { [string]: SliceTypes.StoredForm }
-): ({ [string]: unknown }, { [string]: SliceTypes.StoredForm })
+    known: { [string]: SliceTypes.StoredForm },
+    held: { [string]: SliceTypes.Pair }?
+): ({ [string]: unknown }, { [string]: SliceTypes.StoredForm }, { string })
     local stored: { [string]: unknown } = {}
     local forms: { [string]: SliceTypes.StoredForm } = {}
+    local failures: { string } = {}
+    local detect = registry.detectYields ~= false
     for _, key in registry.order do
         local value = data[key]
         local entry = registry.slices[key]
         local form = known[key]
         if value == nil then
             stored[key] = nil
-        elseif form ~= nil and rawequal(form.live, value) and (entry.freezeValues or type(value) ~= "table") then
+            continue
+        end
+        local newest: SliceTypes.Pair = { codec = #entry.codecs, version = #entry.migrations }
+        local pair = newest
+        if held ~= nil then
+            pair = writePair(registry, entry, if form ~= nil then form.pair else held[key])
+        end
+        local older = pair.codec ~= newest.codec or pair.version ~= newest.version
+        if
+            form ~= nil
+            and rawequal(form.live, value)
+            and (entry.freezeValues or type(value) ~= "table")
+            and form.pair.codec == pair.codec
+            and form.pair.version == pair.version
+        then
             stored[key] = form.stored
             forms[key] = form
-        else
+            continue
+        end
+        local encodedOlder: unknown, failed: string? = nil, nil
+        if older then
+            encodedOlder, failed = encodePair(entry, value, pair, detect)
+            if failed ~= nil then
+                table.insert(failures, failed)
+                pair = newest
+            else
+                stored[key] = encodedOlder
+                forms[key] = { live = value, stored = encodedOlder, pair = pair }
+            end
+        end
+        if not older or failed ~= nil then
             local encode = entry.encode
             local encoded = if encode ~= nil then encode(value) else value
             local problem = validateSerialized(encoded)
@@ -44,10 +84,10 @@ local function encodeSlices(
                 error(`slice "{key}" has a stored form a data store refuses: {problem}`, 0)
             end
             stored[key] = encoded
-            forms[key] = { live = value, stored = encoded }
+            forms[key] = { live = value, stored = encoded, pair = pair }
         end
     end
-    return stored, forms
+    return stored, forms, failures
 end
 
 return encodeSlices

@@ -6,8 +6,10 @@
 -- the slice (N7): the codec entry of each stored version, then the missing steps and moves in the
 -- sealed order. It fails when the load is refused (a step that raises, a validator that refuses,
 -- a value a data store would not take), and when a slice of the result does not survive a save and
--- a load (`checkRoundTrips`). A file of a slice below one of its moves, written while the source
--- was already past the move's label, is the late move of design 30.4, named with both files.
+-- a load (`checkRoundTrips`). With `down` steps, each loaded value is also written back in every
+-- older pair the files show a build wrote, and loaded again from it (`checkWayBack`, S3). A file
+-- of a slice below one of its moves, written while the source was already past the move's label,
+-- is the late move of design 30.4, named with both files.
 -- Then a new record of each kind the game declares slices for is loaded, with the defaults and
 -- with the studio values, and checked the same way. Declarations that cannot work together raise
 -- first. Raises once, with every failure, each naming its file and its sample.
@@ -16,6 +18,7 @@ local SliceTypes = require("../core/slices/SliceTypes")
 local TestingTypes = require("./TestingTypes")
 local assembleRecord = require("./assembleRecord")
 local checkRoundTrips = require("./checkRoundTrips")
+local checkWayBack = require("./checkWayBack")
 local declaredRegistry = require("./declaredRegistry")
 local holdsSlice = require("../core/slices/holdsSlice")
 local listsOf = require("../core/slices/listsOf")
@@ -70,7 +73,17 @@ local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
         local lists = listsOf(registry, key) :: SliceTypes.Lists
         local entry = registry.slices[key]
         local kind: NamingTypes.RecordKind = lists.kind or "player"
-        for _, version in sliceFiles(files, `{options.folder}/{key}`).versions do
+        local versions = sliceFiles(files, `{options.folder}/{key}`).versions
+        -- The pairs builds wrote the slice in, from its files: a save with `rollout = "twoStep"`
+        -- may write any of them again (S3).
+        local older: { SliceTypes.Pair } = {}
+        for _, version in versions do
+            local file = kept(key, version)
+            if file ~= nil and file.version == version then
+                table.insert(older, { codec = file.codec, version = version })
+            end
+        end
+        for _, version in versions do
             local file = kept(key, version)
             if file == nil then
                 continue
@@ -88,6 +101,9 @@ local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
                 local prepared = prepareLoad(registry, assembleRecord(file, position, kept), false, kind)
                 if prepared.ok then
                     checkRoundTrips(registry, prepared.data, json, where, problems)
+                    if entry ~= nil then
+                        checkWayBack(registry, entry, prepared.data[key], older, kind, json, where, problems)
+                    end
                 else
                     table.insert(problems, `{where}: the load is refused ({prepared.reason}): {prepared.detail or ""}`)
                 end

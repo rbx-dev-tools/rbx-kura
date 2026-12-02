@@ -115,6 +115,10 @@ export type Plugin = {
     allow: ((session: Session, channel: string) -> Reason?)?,
     -- Before the releases of a shutdown. May yield, within a few seconds.
     beforeClose: (() -> ())?,
+    -- Whether a switch is on, nil while the switches cannot be read: given by the switches
+    -- module, the one plug-in that may, for the pairs of versions a save writes with
+    -- `rollout = "twoStep"` (design 30.5). Never yields.
+    switchOn: ((name: string) -> boolean?)?,
 }
 
 -- Everything a module asks of the core. Sessions are named by their handle, never by an id, so a

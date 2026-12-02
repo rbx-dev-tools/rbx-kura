@@ -29,6 +29,7 @@ local function input(
                 data = { coins = { balance = 1 } },
                 versions = {},
                 codecs = {},
+                held = {},
                 migrated = {},
             }
         end,

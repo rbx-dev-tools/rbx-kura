@@ -67,8 +67,12 @@ export type Session = {
     -- them (design 30.3): what the saves write with each slice.
     versions: { [string]: number },
     codecs: { [string]: number },
-    -- The stored form of each slice that has a codec, as the last confirmed write sent it, with
-    -- the live value it came from (E10): a renewal with nothing changed writes these again.
+    -- The pair each slice was stored at when the record was loaded (`Prepared.held`): with
+    -- `rollout = "twoStep"`, what a save writes before it wrote anything while the switches cannot
+    -- be read (`writePair`).
+    held: { [string]: SliceTypes.Pair },
+    -- The stored form of each slice, as the last confirmed write sent it, with the live value it
+    -- came from and its pair of versions (E10): a renewal with nothing changed writes these again.
     forms: { [string]: SliceTypes.StoredForm },
     -- The last size measured of a value of each slice that is not a table (a string, a number),
     -- with that value: such a value has no entry in the sizes kept by table (`recordRefusal`).

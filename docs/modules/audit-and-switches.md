@@ -74,6 +74,7 @@ The key is `switches` in the store `<game>.switches.<environment>.v<dataVersion>
 | `deposits`, or any channel you name | Transfers declared with that channel answer `Closed`. |
 | `trades` | New trades answer `Closed`. |
 | `readOnly` (this one when **on**) | Every move of value is refused with `Closed`; saves continue. |
+| `schema.<slice>.codec<c>.v<m>` (when **on**) | With `rollout = "twoStep"`, the slice is saved in that pair of versions, the newest one switched on that the build can write ([Deploying a format change](../guides/deploying-a-format-change.md)). |
 
 !!! danger "A channel nobody set is closed"
     `get` answers false for a name that neither the key nor `defaults` sets. As soon as you create the switches, name in `defaults` the channel of every module you use (`shop`, `gifts`, `trades`), or all of it is closed.

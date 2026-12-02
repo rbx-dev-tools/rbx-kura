@@ -101,6 +101,10 @@ export type Lists = {
     codecs: { Codec },
 }
 
+-- A pair of versions of a slice (design 30.5): the entry of its codec list and the step of its
+-- migration list a stored value is at.
+export type Pair = { codec: number, version: number }
+
 -- One step of one slice: the `version`-th step of the slice `key`.
 export type StepRef = { key: string, version: number }
 
@@ -151,6 +155,15 @@ export type Registry = {
     encodeJson: ((value: unknown) -> string)?,
     -- Whether the game code of the slices runs through the yield check (A12): on when nil.
     detectYields: boolean?,
+    -- How new entries and steps reach the stored data (S3, design 30.5): "atOnce" when nil.
+    rollout: ControlTypes.Rollout?,
+    -- Whether the switch of a pair of versions is on, `schema.<slice>.codec<c>.v<m>`: nil while the
+    -- switches cannot be read. Given by the switches module when it registers (`Plugin.switchOn`);
+    -- `rollout = "twoStep"` is refused at the seal without it.
+    switchOn: ((name: string) -> boolean?)?,
+    -- The pair each slice was last written in while the switches could be read, on this server:
+    -- what a save writes while they cannot be (`writePair`).
+    lastPairs: { [string]: Pair }?,
 }
 
 -- Why a load refuses a record it read: written by a newer format, a migration that threw, or a
@@ -173,6 +186,10 @@ export type Prepared = {
     -- will write them (design 30.3): the length of its lists, with `rollout = "atOnce"`.
     versions: { [string]: number },
     codecs: { [string]: number },
+    -- The pair each live slice the record held was stored at: what a save writes with
+    -- `rollout = "twoStep"` while the switches cannot be read and this server never could
+    -- (`writePair`).
+    held: { [string]: Pair },
     -- The keys of the slices whose steps this load ran, and of the retired slices whose stored
     -- number is not yet one above their list: the unlocked mode writes them with its first save
     -- (C3).
@@ -182,10 +199,11 @@ export type Prepared = {
     removed: { string }?,
 }
 
--- What a slice became in a write: the live value that was encoded, and the stored form its codec
--- gave. While the live value is that same table, the stored form is still the one to write (E10).
--- `bytes` is the length of its JSON, once a save measured it (`recordBytes`).
-export type StoredForm = { live: unknown, stored: unknown, bytes: number? }
+-- What a slice became in a write: the live value that was encoded, the stored form its codec gave,
+-- and the pair of versions it was written in (design 30.5). While the live value is that same table
+-- and the pair is the one to write, the stored form is still the one to write (E10). `bytes` is the
+-- length of its JSON, once a save measured it (`recordBytes`).
+export type StoredForm = { live: unknown, stored: unknown, pair: Pair, bytes: number? }
 
 -- What the declared totals and uniques give for one value of a slice.
 export type Measure = { totals: { [string]: number }, uniques: { [string]: boolean } }

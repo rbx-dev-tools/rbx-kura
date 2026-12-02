@@ -103,6 +103,7 @@ local function createPlayerData(
             order = {},
             encodeJson = if services.json then services.json.encode else nil,
             detectYields = settings.detectYields,
+            rollout = settings.rollout,
         },
         operations = {},
         signals = createSignals(services.report.fail, settings.detectYields),

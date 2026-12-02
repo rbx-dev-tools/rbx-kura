@@ -101,8 +101,7 @@ return function(spec: SpecTypes.Spec)
             { maxBytes = -1 },
             { mode = "shared" },
             { writes = "draft" },
-            -- The two-step deployment is not built yet (design 30.10).
-            { rollout = "twoStep" },
+            { rollout = "oneStep" },
             { budgetReserve = 1 },
         }
         for _, instance in wrong do

@@ -36,8 +36,10 @@ export type Config = {
     -- A fresh read before every write that may commit (design 6.5). Off by default.
     freshReadBeforeWrite: boolean?,
     -- How new codec entries and migration steps reach the stored data (S3, design 30.5): "atOnce",
-    -- the default and the only form built yet, writes every slice with its last codec entry and at
-    -- its last migration version, and an older server refuses those records before the lock.
+    -- the default, writes every slice with its last codec entry and at its last migration version,
+    -- and an older server refuses those records before the lock. "twoStep" writes each slice in the
+    -- newest pair of versions whose switch is on, so the previous build reads every record until
+    -- a tool switches the new pairs on; it needs the switches module.
     rollout: ControlTypes.Rollout?,
     -- The share of the request budgets left to the game's own requests, from 0 to under 1 (E3).
     -- 0.5 by default. The library keeps its writes within the rest: when that is short, the

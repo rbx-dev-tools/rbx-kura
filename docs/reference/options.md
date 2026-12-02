@@ -132,7 +132,7 @@ Reads the key without the cache before every write that may commit, which adds o
 
 ### `rollout`
 
-How a new codec entry or a new migration step reaches the stored data. `"atOnce"`, the default and the only value this version takes, writes every slice with the last entry of its codec list and at the last step of its migration list from the first save of the new build. A server of the build before it then refuses those records with `NewerData` before it takes the lock, so nothing is written over, but a player it sends away cannot play there until it is updated. **Leave it** before release, when outdated data is wiped anyway; the two-step form, which writes the previous pair of versions until every server runs the new build, comes with a later version.
+How a new codec entry or a new migration step reaches the stored data. `"atOnce"`, the default, writes every slice with the last entry of its codec list and at the last step of its migration list from the first save of the new build. A server of the build before it then refuses those records with `NewerData` before it takes the lock, so nothing is written over, but a player it sends away cannot play there until it is updated. `"twoStep"` needs the switches module: each slice is written in the newest pair of versions whose switch `schema.<slice>.codec<c>.v<m>` is on, through the `down` of the steps above it, so the build before reads every record until a tool switches on the pairs of the new one ([Deploying a format change](../guides/deploying-a-format-change.md)). **Leave `atOnce`** before release, when outdated data is wiped anyway; **turn `twoStep` on** for release.
 
 ### `freezeValues`
 

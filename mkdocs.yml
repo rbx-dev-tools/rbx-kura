@@ -116,6 +116,7 @@ nav:
       - Recipes: guides/recipes.md
       - Studio and testing: guides/studio-and-testing.md
       - Codecs for Roblox types: guides/roblox-codecs.md
+      - Deploying a format change: guides/deploying-a-format-change.md
       - Troubleshooting: guides/troubleshooting.md
   - Concepts:
       - Order of execution: concepts/order-of-execution.md
