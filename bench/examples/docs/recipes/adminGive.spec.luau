@@ -5,9 +5,10 @@ local adminGive = require("./adminGive")
 local declareCoins = require("./coins")
 
 local USER = 1234567890
+local GIVEN = "Given: at the player's next load, or their server's next save."
 
 return function(spec: SpecTypes.Spec)
-    spec.test("coins are given to a player here, offline, and not to one on another server", function(expect)
+    spec.test("coins are given once to a player offline, here, and on another server", function(expect)
         local world = Testing.createMemoryWorld()
         local function start(job: string)
             local playerData = PlayerData.createPlayerData(world.server(job), { game = "docs", dataVersion = 1 })
@@ -15,20 +16,18 @@ return function(spec: SpecTypes.Spec)
             return playerData, shared.coins, adminGive(playerData, shared.coins)
         end
         local a, coins, give = start("a")
-        expect.equal(give(USER, 10), "Given.", "offline")
-        expect.equal(a.sessionOf(USER), nil, "and released")
-        local loaded = a.loadAsync(USER)
-        expect.equal(give(USER, 5), "Given.", "here")
-        expect.equal(a.read(USER, coins), { balance = 15 })
         local _, _, elsewhere = start("b")
-        local answer: string? = nil
-        coroutine.wrap(function()
-            answer = elsewhere(USER, 1)
-        end)()
-        world.advance(30)
-        expect.equal(answer, "Not given: Held.")
+        expect.equal(give(USER, 10, "ticket-1"), GIVEN, "offline")
+        expect.equal(a.sessionOf(USER), nil, "no session was taken")
+        local loaded = a.loadAsync(USER)
         expect.truthy(loaded.ok)
-        expect.equal(a.read(USER, coins), { balance = 15 })
+        expect.equal(a.read(USER, coins), { balance = 10 }, "applied by the load")
+
+        expect.equal(give(USER, 5, "ticket-2"), GIVEN, "here")
+        expect.equal(elsewhere(USER, 1, "ticket-3"), GIVEN, "from another server")
+        expect.equal(elsewhere(USER, 1, "ticket-3"), GIVEN, "a retry")
+        world.advance(25)
+        expect.equal(a.read(USER, coins), { balance = 16 }, "each ticket once, after a save")
         expect.equal(world.failures, {})
     end)
 end

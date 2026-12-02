@@ -327,34 +327,31 @@ More in [Transfers](../modules/transfers.md): the friend may be offline or on an
 <!-- example: recipes/adminGive -->
 ```luau
 return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ balance: number }>)
-    local grant = coins.operation({
-        name = "Admin.giveCoins", -- named, so the audit shows it
+    coins.operation({
+        name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
         category = "Admin",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,
     })
-    -- Yields. Check who asks before calling it.
-    return function(userId: number, amount: number): string
-        if playerData.sessionOf(userId) ~= nil then
-            return if playerData.apply(userId, grant, amount).ok then "Given." else "Refused."
+    local orders = PlayerData.createOrders(playerData) -- before the first load
+    -- Yields. Check who asks before calling it. The ticket id makes a retry safe.
+    return function(userId: number, amount: number, ticket: string): string
+        local request: PlayerData.OrderRequest =
+            { kind = "apply", by = "support", operation = "Admin.giveCoins", args = amount }
+        local placed = orders.place(userId, request, ticket)
+        if not placed.ok then
+            -- "Duplicate": this ticket is in the record already, from an earlier try.
+            if placed.reason ~= "Duplicate" then
+                return `Not given: {placed.reason}. Try again with the same ticket.`
+            end
         end
-        -- "quiet" takes a record nobody uses, and never asks another server for it.
-        local loaded = playerData.loadAsync(userId, nil, "quiet")
-        if not loaded.ok then
-            return `Not given: {loaded.reason}.` -- "Held": playing on another server
-        end
-        local given = playerData.apply(userId, grant, amount)
-        local saved = playerData.releaseAsync(loaded.value)
-        if given.ok and saved == "Saved" then
-            return "Given."
-        end
-        return `Check the record before trying again (save: {saved}).`
+        return "Given: at the player's next load, or their server's next save."
     end
 end
 ```
 
-A quiet load also creates the record of a user id that never played. For a player who may be anywhere, send [a transfer](../modules/transfers.md) from a world record you hold that has the coins: a credit must raise exactly what the debit took.
+The call takes no session and no lock: one conditional write adds the order to the player's record, wherever the player is, and whoever holds the record applies it once, by the operation it names, in the same write that removes it. A player who never played gets a record that waits for them. A hold, a lift and refunds go through the same call: see [Orders](../modules/orders.md).
 
 ## A leaderboard
 

@@ -216,6 +216,17 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Watching a pass** (T7): `passes.observe(userId, name, listener)` calls
   `listener(status, active)` at once, then each time either changes for that player: after each
   check and at the end of the session. `refresh` now tells those listeners too.
+- **Orders** (T3, X4, T6; design 33.1): `PlayerData.createOrders(playerData, config?)` adds an
+  order to a player's record from any server, with no session and no lock:
+  `orders.place(id, { kind, by, operation?, args?, note? }, orderId)`. The owner applies each
+  order once, at the next load or its next save: `apply` runs a named operation (`applied`
+  fires with the new `origin` `"order"`, and no `allow` hook is asked), `hold` stops value moving
+  out of the record (`canMoveValue` false, the new reason `OnHold`) and nothing else, `lift` ends
+  it. `orders.refund(id, { purchase, operation, args?, by })` is the order a refund ends as, one
+  per purchase, refused with the new reason `NotGranted` when the record never granted that
+  purchase. `orders.list(id)` reads the orders pending, those the owner refused with their
+  reason, and the hold. The recipe "An admin gives coins" now places an order.
+- **`applied` says where a change came from**: the event carries `origin`.
 
 ### Fixed
 

@@ -8,6 +8,7 @@ local PAGES: { string } = {
     "docs/reference/reasons.md",
     "docs/modules/receipts.md",
     "docs/modules/transfers.md",
+    "docs/modules/orders.md",
     "docs/modules/trades.md",
     "docs/modules/audit-and-switches.md",
     "docs/modules/player-text.md",

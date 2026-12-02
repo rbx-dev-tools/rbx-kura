@@ -131,6 +131,7 @@ nav:
       - Receipts: modules/receipts.md
       - Game passes: modules/game-passes.md
       - Transfers and dropped items: modules/transfers.md
+      - Orders, holds and refunds: modules/orders.md
       - Trades (hardening): modules/trades.md
       - Audit and switches (hardening): modules/audit-and-switches.md
       - Player text (hardening): modules/player-text.md
