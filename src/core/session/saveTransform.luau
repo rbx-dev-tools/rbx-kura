@@ -37,6 +37,12 @@ local function saw(outcome: "Saved" | "NotOwned", owned: boolean, stored: number
     }
 end
 
+local function ownerStamp(input: Input): RecordTypes.Written
+    local written = table.clone(input.written)
+    written.owner = input.owner
+    return written
+end
+
 local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?, Seen)
     local record = if value ~= nil then readRecord(value) else nil
     if record == nil or record.meta.erased ~= nil then
@@ -97,7 +103,8 @@ local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?
             release = if seen.requested then release else nil,
             versions = versions,
             codecs = codecs,
-            written = input.written,
+            -- An owner write when the session is a player's (A20): the next write folds its stamp.
+            written = ownerStamp(input),
             erased = nil,
         },
         zones = input.mergeZones(record.zones),

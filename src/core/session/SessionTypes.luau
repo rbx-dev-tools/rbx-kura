@@ -142,6 +142,12 @@ export type Session = {
     sessions: number,
     isNew: boolean,
     keyFacts: RecordTypes.KeyFacts?,
+    -- A20 (design 29.5): whether the saves of this session are owner writes (a player's load, not
+    -- a tool's quiet one); the service's stamp of its acquiring write (`loaded`) and of the last
+    -- owner write before it (`ownerWrite`), in seconds, nil when the record cannot say.
+    ownerWrites: boolean,
+    loaded: number?,
+    ownerWrite: number?,
 }
 
 -- One write the replay check logged (design 20.2): an operation with its frozen arguments, an
@@ -308,6 +314,9 @@ export type AcquireSeen = {
     -- its first player session (A31).
     sessions: number?,
     isNew: boolean?,
+    -- When a player's load acquired: the service's stamp of the last owner write before it, in
+    -- seconds, when the fold can tell it (A20, design 29.5).
+    ownerWrite: number?,
 }
 
 export type SaveInput = {
@@ -337,6 +346,9 @@ export type SaveInput = {
     -- The last revision this session saw saved.
     savedRevision: number,
     written: RecordTypes.Written,
+    -- Whether this write is an owner write (A20, design 29.5): the save of a player's session,
+    -- never of a tool's quiet one. Write 2 stamps it in `written.owner`.
+    owner: boolean,
     -- What the zones become in this write, from the zones the key holds: the zones of the
     -- plug-ins merged with the snapshot of memory, every other zone as it was (design 11.1).
     -- Pure: the service may run it several times.

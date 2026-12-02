@@ -17,8 +17,11 @@ export type LastSession = { session: string, revision: number }
 -- late request never ends a later session.
 export type ReleaseRequest = { target: string, targetEpoch: number, by: string }
 
--- Who made a write. `at` is for people and tools: the protocol never reads it.
-export type Written = { build: string, server: string, place: number, at: number }
+-- Who made a write. `at` is for people and tools: the protocol never reads it, and no duration is
+-- ever computed from it (A20). `owner` is true on write 2 of a player's session only (design 29.5):
+-- the next write folds the service's stamp of such a write into the zone `meta.clock`. Absent on a
+-- write of a build older than A20, which counts as false.
+export type Written = { build: string, server: string, place: number, at: number, owner: boolean? }
 
 -- The fields of `meta` the core reads. Every other field (the zones of modules, the zones of a
 -- build this server does not know) lives in `Record.zones` and is carried through every write.
@@ -53,8 +56,11 @@ export type Record = {
 -- load, a tool's quiet load excepted; a record from before the zone starts from its epoch.
 -- `holder` is the session write 1 last gave the record to, with its place and the date its server
 -- read on its own clock when it took it (`written.at`): a date for people, never for a duration.
+-- `ownerWrite` (A20, design 29.5) is the service's stamp, in seconds, of the last owner write a
+-- later write folded (`foldClock`), and `epoch` the epoch of the session that made it, moved on by
+-- each quiet session of a build that folds (`countSession`): both nil before the first fold.
 export type ClockHolder = { session: string, place: number, since: number }
-export type Clock = { sessions: number, holder: ClockHolder? }
+export type Clock = { sessions: number, holder: ClockHolder?, ownerWrite: number?, epoch: number? }
 
 -- What the service's key info said of the key at the last write or read this server saw (A31):
 -- its times in seconds on the service's clock, and the user ids and metadata it carries.

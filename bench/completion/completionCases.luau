@@ -197,11 +197,14 @@ local cases: { CompletionTypes.Fixture } = {
                 what = "what a game knows of a record it holds (A31)",
                 expect = {
                     items = {
+                        "awaySeconds",
                         "codecs",
                         "created",
                         "format",
                         "holder",
                         "isNew",
+                        "lastOwnerWrite",
+                        "loaded",
                         "metadata",
                         "sessions",
                         "updated",
@@ -210,6 +213,11 @@ local cases: { CompletionTypes.Fixture } = {
                     },
                     exact = true,
                 },
+            },
+            {
+                marker = "info.away",
+                what = "the time away of a record, a number that may be absent (A20)",
+                expect = { hover = "awaySeconds: number?" },
             },
             {
                 marker = "view.holder",

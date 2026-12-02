@@ -27,6 +27,7 @@ local function input(revision: number, changed: { [string]: boolean }?): Session
         releaseRevisions = {},
         savedRevision = 0,
         written = WRITTEN,
+        owner = false,
         mergeZones = function(zones: { [string]: unknown }): { [string]: unknown }
             return zones
         end,

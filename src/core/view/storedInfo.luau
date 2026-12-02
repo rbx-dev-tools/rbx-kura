@@ -30,6 +30,10 @@ local function storedInfo(record: RecordTypes.Record, facts: RecordTypes.KeyFact
         sessions = if clock ~= nil then clock.sessions else owner.epoch,
         created = if facts ~= nil then facts.created else nil,
         updated = if facts ~= nil then facts.updated else nil,
+        -- A view acquires nothing: the time away is a session's (A20).
+        loaded = nil,
+        lastOwnerWrite = nil,
+        awaySeconds = nil,
         format = record.format,
         versions = table.clone(record.meta.versions or {}),
         codecs = table.clone(record.meta.codecs or {}),

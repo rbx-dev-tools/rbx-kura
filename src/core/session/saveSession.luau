@@ -151,6 +151,7 @@ local function saveSession(
             releaseRevisions = session.releaseRevisions,
             savedRevision = session.savedRevision,
             written = stampWritten(services),
+            owner = session.ownerWrites,
         }, forms, seconds)
     else
         services.report.warn(`the save of {session.name.key} could not encode its slices: {encodeFailure.traceback}`)
