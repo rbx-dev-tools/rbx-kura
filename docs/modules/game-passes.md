@@ -6,33 +6,56 @@ Since 2026-12-02 a player may try a pass for free, for a whole session and at le
 
 ## What a game writes
 
+<!-- example: modules/gamePasses -->
 ```luau
-local passes = PlayerData.createGamePasses(playerData, {
-    passes = { vip = VIP_PASS_ID, doubleCoins = DOUBLE_COINS_PASS_ID },
-    check = function(userId, passId)
-        local player = Players:GetPlayerByUserId(userId)
-        local ownership = MarketplaceService:GetPassOwnershipAsync(player, passId)
-        return { owned = ownership.Owned, active = ownership.Active }
-    end,
-})
+type Armory = { swords: { string } }
 
--- The permanent good of a pass, granted once per record and only when the pass is bought.
-passes.onOwned("vip", grantVipSword, function(passId)
-    return { reason = "pass" }
-end)
+local VIP_PASS_ID = 1234567
+local DOUBLE_COINS_PASS_ID = 7654321
 
--- A purchase, or the start of a trial: the platform fires the same event for both.
-MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, done)
-    if done then
-        passes.refresh(player.UserId)
+-- `check` asks the platform: on a server, `MarketplaceService:GetPassOwnershipAsync(player, passId)`
+-- with `{ owned = ownership.Owned, active = ownership.Active }`.
+return function(
+    playerData: PlayerData.PlayerData,
+    armory: PlayerData.Slice<Armory>,
+    check: (userId: number, passId: number) -> PlayerData.PassOwnership
+)
+    local passes = PlayerData.createGamePasses(playerData, {
+        passes = { vip = VIP_PASS_ID, doubleCoins = DOUBLE_COINS_PASS_ID },
+        check = check,
+    })
+
+    -- The permanent good of a pass: granted once per record, and only when the pass is bought.
+    local giveSword = armory.operation({
+        name = "Armory.giveSword",
+        category = "Pass",
+        run = function(data, sword: string)
+            local swords = table.clone(data.swords)
+            table.insert(swords, sword)
+            return { swords = swords }, nil
+        end,
+    })
+    passes.onOwned("vip", giveSword, function(_: number): string
+        return "vip-sword"
+    end)
+
+    -- A purchase, or the start of a trial: PromptGamePassPurchaseFinished fires for both.
+    local function purchaseFinished(userId: number, done: boolean)
+        if done then
+            passes.refresh(userId)
+        end
     end
-end)
 
--- What a pass unlocks while it is active, trial included: read it, never store it.
-if passes.active(player.UserId, "doubleCoins") then
-    amount *= 2
+    -- What a pass unlocks while it is active, trial included: read it, never store it.
+    local function coinsFor(userId: number, amount: number): number
+        return if passes.active(userId, "doubleCoins") then amount * 2 else amount
+    end
+
+    return { passes = passes, purchaseFinished = purchaseFinished, coinsFor = coinsFor }
 end
 ```
+
+On a server, `check` calls `MarketplaceService:GetPassOwnershipAsync(player, passId)`, and `PromptGamePassPurchaseFinished` calls `purchaseFinished(player.UserId, done)`. The spec next to the fixture plays a trial, then its purchase: the bonus is on during the trial, and the sword is granted once, at the purchase.
 
 | Call | Answers |
 |---|---|
@@ -54,3 +77,9 @@ end
 ## Before `GetPassOwnershipAsync` is available
 
 The announcement of trials names `GetPassOwnershipAsync` as the replacement of `UserOwnsGamePassAsync`. Until a game can call it, `UserOwnsGamePassAsync` cannot tell a trial from a purchase, so the only safe check built on it says active and never owned: `return { owned = false, active = MarketplaceService:UserOwnsGamePassAsync(userId, passId) }`. Passes then unlock what they unlock while active, and no permanent good is granted until the check can say `Owned`.
+
+## How it is proved
+
+- Specs of `createGamePasses`: a trial ends with the player away, a trial converted to a purchase, a check that fails, a revoked pass, `observe`.
+- The bench scenario `passTrials` (`lune run bench -- sweep --scenario passTrials --adapter playerdata`): trials that end away, a trial bought then a crash, a pass bought on another server, a quarter of the checks failing. The invariant T7 judges the settled records: the good of the pass is there only for a player who bought it, and for every one who bought it and loaded after. 10 seeds, no violation.
+- Not on the real service: `GetPassOwnershipAsync` takes a `Player`, and a Luau Execution task has none. `UserOwnsGamePassAsync` takes a user id but cannot tell a trial from a purchase, which is the very fact T7 guards against.
