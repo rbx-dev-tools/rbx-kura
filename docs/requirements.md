@@ -428,6 +428,8 @@ The requirements added in version 7 to this section take the full form of the ot
 
 ## 9. Player identity and store naming (core)
 
+**Library name** (design 35). The display title of the library is KuraStore (README and documentation site); its API and package name are Kura.
+
 **Context.** Roblox is introducing Scoped User Identifiers ([announcement](https://devforum.roblox.com/t/update-on-safety-privacy-introducing-scoped-user-identifiers/4677155), 2026-06-10, updated 2026-09-01). New players receive an id that is specific to each experience. Existing players keep their global id. DataStores keyed by `UserId` keep working. What breaks is anything that assumes an id means the same player from one game to another. The rollout was postponed on 2026-09-01; a post of 2026-11-09 ([thread](https://devforum.roblox.com/t/4984348)) puts shared ban lists on 2027-01-29, "before" scoped ids, so the switch is likely after the end of January 2027, and the documentation of 2026-11-24 still says "not rolled out broadly yet". `Player.User` and the `User` data type (`Id`, `DomainType`, `DomainId`, `ToString`, `fromString`) already exist. Account Linking has not shipped. To be checked again against the documentation before the code is written.
 
 | Id | Guarantee | Means | Test |
