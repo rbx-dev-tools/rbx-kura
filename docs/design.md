@@ -2095,7 +2095,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | I5 | `stampWritten`, audit events | exercise, not a scenario |
 | S1 | one record, `data` by slice key, unknown slices kept | spec; `unknownSliceKept` |
 | S2 | `prepareLoad`, `runMigrations` on a copy | `failingMigration` |
-| S3 | `meta.migrations` checked in write 1; pending migrations with `down` | `rollbackAfterPartialMigration`, `placesPublishedApart` |
+| S3 | `meta.migrations` checked in write 1; pending migrations with `down` | `rollbackAfterPartialMigration`, `placesPublishedApart`, `twoStepRollout` |
 | S4 | plain JSON by default; codecs are pure Luau; the compact codec is opt-in and versioned | spec: round trip of each codec, corrupt compact buffers refused |
 | X1 | switches module | spec: closed until read and when stale, effect delay measured; `switchOffDuringTrade` |
 | X2 | `tools/restore` | exercise; spec of the merge |
@@ -5523,6 +5523,17 @@ Points section 30 left open, each settled by the smallest choice consistent with
   the newest pair and the pairs this build cannot write. A rollback may meet any of them. The value
   is written in that pair, through the game's JSON, and loaded again with `prepareLoad` on a record
   that holds that slice alone, and must come back the same.
-- **The bench** keeps `rollout = "atOnce"`: its adapters create no switches module, and the
-  scenarios `sliceRenamedDuringRollout`, `rollbackAfterPartialMigration` and `placesPublishedApart`
-  keep what they measured.
+- **The bench**: a build of the test game says how many entries of the bench's codec list
+  (`coreCodecs`) it declares and its `rollout`, and a migration of the game declares a way back
+  when the game has one (`migrationDown.<name>`). A server of a `twoStep` build runs the switches
+  module, its channels on by default (`createCoreSwitches`), and the tool `rollOut` (capability
+  `twoStep`) switches the pairs of a build on from its `schema()`, or rolls it back to another
+  build. The scenario `twoStepRollout` (docs/bench.md, "The two-step deployment") runs the old
+  build, pair (1, 1), and a new one that appends a codec entry and the step `season` with its way
+  back, pair (2, 2), side by side through the switch off, on, the old servers drained and a
+  rollback; the check `checkTwoStep` judges it, and E1 accepts a save stored in an older pair
+  through the ways back (`olderPairs`). The sweep of the rest pass declares the build a tool
+  rolled out last (`deployedBuild`), not the default build, which cannot read a record stored in
+  (1, 1). The other scenarios keep `rollout = "atOnce"`:
+  `sliceRenamedDuringRollout`, `rollbackAfterPartialMigration` and `placesPublishedApart` keep
+  what they measured.

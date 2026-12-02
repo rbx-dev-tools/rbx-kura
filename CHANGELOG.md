@@ -293,7 +293,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   versions whose switch `schema.<slice>.codec<c>.v<m>` is on, through the `down` of the steps above
   it, so the previous build reads every record until a tool switches the new pairs on; a `down`
   that fails writes the newest pair and is reported ([Deploying a format
-  change](docs/guides/deploying-a-format-change.md)).
+  change](docs/guides/deploying-a-format-change.md)). The bench runs it in the scenario
+  `twoStepRollout`: two builds on the same records through the switch off, on, the old servers
+  drained and a rollback, with no breach over 10 seeds ([bench](docs/bench.md#the-two-step-deployment)).
 - **Removed: `recordMigration` and the type `RecordMigration`.** Moves of data between slices are
   steps of the slice that receives them.
 - **Moves between slices** (part 2): a step `{ reads = { <slice> = "<label>" }, move = ... }` of

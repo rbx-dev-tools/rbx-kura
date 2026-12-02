@@ -556,7 +556,7 @@ it resolved stay counted (`preparedAtRest`).
 | T1 to T4 | Value is conserved across transfers | Once the run is settled (below), a credit is durable only with its debit, and once: gifts and trades (T1 by hand, T2 through a transaction, T3 through a transfer), chest deposits (T4). A debit durable without its credit is value destroyed, unless the transfer still waits in an outbox or an inbox, or is parked there (refused by its credit for good, kept for a tool): it is then **in transit**, counted apart. Destroyed value is a breach where the library carried the move (T2, T3, a deposit it sent). A transaction reported abandoned must leave nothing behind. A unique item a record held that is in no container is destroyed (T1); a drop excuses it only on a library that keeps dropped items in server memory, not on one with `drops` |
 | T6 | Nothing stays hanging | Once the run is settled, no record is still prepared for a transaction and no decision key is left. Measure: the records prepared at rest, before the rest pass (`preparedAtRest`). A release written still prepared for a transaction its own server had already decided breaches T2. A refund a tool reported done is in the profile exactly once, or still waits in the record |
 | I1 | A unique item is in one place | At rest, no item id is in two containers. Items in none are counted as lost, and breach T1 once a record held them |
-| E1 | Saved means on the key | Every save reported `Saved` matches a write of exactly that data by that server. Measures: writes that landed while the call raised, whether the library later recognised them (it needs `lastSession` in the record), releases that landed but were not reported saved |
+| E1 | Saved means on the key | Every save reported `Saved` matches a write of exactly that data by that server, or of that data in an older pair of versions its build can write, through the ways back of its steps (`olderPairs`: a build that writes in two steps, S3). Measures: writes that landed while the call raised, whether the library later recognised them (it needs `lastSession` in the record), releases that landed but were not reported saved |
 | E2, T5 | Nothing granted twice, no purchase lost | Every receipt answered `PurchaseGranted` is in the stored profile, once |
 | E4 | Closing saves everything it can | BindToClose never returns while a release is in flight. Measures: shutdown time, servers killed at 30 s |
 | E5 | A failed load destroys nothing | A session that loaded less than the key held never writes the key |
@@ -569,6 +569,7 @@ it resolved stay counted (`preparedAtRest`).
 | A17 | A view never writes, never shows a state that was never saved, never delays a load | Around each view the scenario records `viewStart` and `view` (the answer, whether the record exists and is held, the data shown). A record some server viewed and none ever started to load is never written. A view answered `ok` shows a state the key held, with the same data and the same mark (no record, a holder, no holder), at some instant between `VIEW_STALE_SECONDS` (45 s: a renewal period, the cache window and the 30 s a view is kept) before it was asked and its answer. On a server whose library views, no `GetAsync` request waits in the queue of the server's budget (the fake records each wait as `queued`): views stop at the floor the loads need (`checkViews`) |
 | S1 | Unknown slices are kept | Once a key holds a slice the game does not declare, every later write of a game server still holds it |
 | S2, S3, I4 | A refused load changes nothing | After a load refused with `MigrationFailed`, `NewerData` or `Corrupt`, no write of that server changes the player data of the key. No server writes over a record migrated by a build it does not know (S3). No session is opened on data the game cannot read, and such data is never replaced (I4) |
+| S3 | A two-step deployment never makes a record unreadable to the build its switch stands for | From the tools `rollOut` and `rollBack` (capability `twoStep`) and the pair of versions each write stored the game's data in (`StoredProfile.pair`): once a pair is switched on, no load is refused with `NewerData` until a newer pair is; no game server writes a pair above the newest one switched on (a higher codec version or migration version), except within `SWITCH_BOUND_SECONDS` (60 s, a poll of the switches and more) of a rollback that took the newest pair off (`checkTwoStep`). That a record a build refused stays as it was is the row above |
 | I2, I3 | The audit tells the truth | For a library with an audit: in a `lossless` scenario the coins it reported add up to the coins stored (I2); a bug that creates value shows in it within a day (I3) |
 | X1 | A switch takes effect | No value moves through a channel more than 60 seconds after its switch was turned off (twice the poll period of the design) |
 | X5 | Erased means erased | A session opened before an erasure never writes the player's data again. What an erased player owned is neither lost data nor a broken transfer |
@@ -655,6 +656,7 @@ capabilities without which it is not run.
 | `rollbackAfterPartialMigration` | S3 |  | A build with a migration reaches one server, one player in ten loads there, and the deployment is rolled back: that server shuts down and everyone is on the old build again. |
 | `placesPublishedApart` | S3 |  | Two places of the universe run at once, one published with a migration and one without; players teleport between them. |
 | `sliceRenamedDuringRollout` | S6, S3 |  | Two builds are live during a rollout, and the new one renames the slice of the game's data or marks the profile (a library with no slices). The core moves it, from the retired slice `game` to `progress`, counted by its coins and items (design 30.13). Players play, give and move between the builds; the old build meets records the new one moved and must refuse them. A record that holds the game's data under both names counts as corrupt, so a rename that copies instead of moving is a violation. |
+| `twoStepRollout` | S3 | twoStep | A build that appends a codec entry and a migration step with its way back rolls out in two steps next to the build before it, both with `rollout = "twoStep"`, while players teleport, rejoin and move value between them: the new build published with its switch off, the switch turned on while old servers still run, the old servers drained, then a rollback that brings the old build back. See [The two-step deployment](#the-two-step-deployment). |
 | `erasureWhileConnected` | X5 | erasure | A player's record is erased while the player is connected; the server keeps saving, the player leaves, and the same person comes back later as a new player. |
 | `scopedIdPlayer` | N1, N2 |  | A player with a ten digit id and one with a thirteen digit id, as a scoped id may be, hop between three servers: each key reads back as its player, and nothing is lost. |
 | `isolatedTester` | N4 | naming | A player is made an isolated tester by configuration, plays, and is put back: the tester starts from a fresh profile and the production profile is not touched meanwhile. |
@@ -665,6 +667,54 @@ capabilities without which it is not run.
 The transfers module and the dropped items have scenarios of their own, with their own checks and
 their own command (`lune run transfers`): see [`transfers.md`](transfers.md). They run on the core
 of the library, each server made by `createPlayerData` over the same fake data stores.
+
+### The two-step deployment
+
+`twoStepRollout` (requirement S3, design 30.5 and 33.2) is the story of the page [Deploying a
+format change](guides/deploying-a-format-change.md), on the core in the session mode (capability
+`twoStep`). A build of the test game says how many entries of the bench's codec list
+(`bench/adapters/coreCodecs`) it declares and its `rollout`; a migration declares a way back when
+the game has the operation `migrationDown.<name>`. A server of a `twoStep` build runs the switches
+module, every channel of value on by default (`createCoreSwitches`), and the stage tool
+`rollOut(build, back?)` switches on the pairs `playerData.schema()` gives for a build, or rolls a
+build back to another, turning off only the pairs the other one does not write (`rollOutCore`).
+
+- **The builds.** `old` stores the game's slice with codec entry 1, the slice as it is, after the
+  step `stamp`: the pair (1, 1). `new` appends codec entry 2, which stores the unique items as a
+  sorted list instead of a set, and the step `season`, which marks the profile and whose way back
+  takes the mark off: the pair (2, 2). Both write with `rollout = "twoStep"`.
+- **The story.** The tool switches on the pair of `old`, the live build, before anything else.
+  Eight players join two servers of `old`. Two servers of `new` start (its switch off), and for 14
+  hops players move between the four servers, by a teleport through the library or a leave and a
+  join within seconds, while each hop also asks a player for a gift through the inbox to anyone,
+  a trade, a chest deposit or an earn, on top of the moves the test game draws every one to three
+  seconds and the renewals of every server. Then the tool switches on the pair of `new` while the
+  old servers still run, and 12 more hops follow. The old servers are drained (their players
+  reconnect to new servers within seconds), six hops on the new build alone, then the rollback:
+  the tool rolls `new` back to `old`, and after one poll of the switches and more (40 to 70 s) two
+  servers of `old` start; 12 hops across the four servers, then the new servers are drained into
+  the old ones. Every player is first created on an old server: a new player saved by a server
+  that never read the switches writes the newest pair (design 33.2), a known case left out.
+- **The checks.** Every invariant, and `checkTwoStep`: no load refused with `NewerData` from the
+  first pair switched on until a newer pair is; no write of a game server in a pair above the
+  newest one switched on, but within 60 s of the rollback. A record the old build refuses stays
+  as it was (`checkRefusedLoads`, `checkSchema`), and E1 accepts a save stored in an older pair
+  through the ways back (`olderPairs`). On the history the check reads the pair of each write
+  from `StoredProfile.pair` (`readCoreStored` decodes the slice through the entry its record
+  names, so every check reads the game's data whatever pair it is in).
+- **The tools declare the deployed build.** The sweep of the rest pass declares the build a tool
+  rolled out last, or rolled back to (`platform.deployedBuild()`), the default build when no tool
+  rolled one out: a sweep that declared the default build was refused, with `NewerData`, a record
+  stored in (1, 1), and left the decision key of a trade aborted during a drain (seed 6 of the
+  first run, T6). The other scenarios run no rollout tool and sweep as before.
+
+**Result.** Seeds 1 to 10 on `playerdata` (2026-12-02, `--jobs 2`, 77 s of runs): no violation,
+no data lost, no coin duplicated or destroyed, 34 failed loads of 604, 29 kicks. The failed loads
+are the refusals the story asks for: `NewerData` on an old server only between the switch of the
+new pair and the drain (2, 3 and 3 on seeds 1, 2 and 3, replayed), and a few `Closing` on a
+server that shuts down; none after the rollback. The check bites: with `new` writing `atOnce`,
+seed 1 has 597 violations, `a save wrote a pair above the newest one switched on` among them. The
+quick tier with `--expected` still exits 0 on the four adapters.
 
 ## The data store conformance suite
 
