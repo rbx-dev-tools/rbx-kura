@@ -11,12 +11,13 @@ local scenario: TransferTypes.Scenario = {
     proves = { "T1", "T3", "E2", "I1" },
     run = function(stage)
         local world, random = stage.world, stage.random
-        local nodes = { stage.node("A"), stage.node("B"), stage.node("C") }
+        local nodes: { TransferTypes.Node } = { stage.node("A"), stage.node("B"), stage.node("C") }
         local home: { [number]: TransferTypes.Node } = {}
         local bags: { [number]: { string } } = {}
-        local ground: { [TransferTypes.Node]: { string } } = {}
+        -- By server name: a table keyed by the node would compare its generic calls (old solver).
+        local ground: { [string]: { string } } = {}
         for _, node in nodes do
-            ground[node] = {}
+            ground[node.name] = {}
         end
         for _, userId in PLAYERS do
             home[userId] = nodes[random.integer(1, #nodes)]
@@ -89,10 +90,10 @@ local scenario: TransferTypes.Scenario = {
             elseif draw < 0.93 and #bags[userId] > 0 then
                 local item = bags[userId][random.integer(1, #bags[userId])]
                 if stage.drop(node, userId, item) then
-                    table.insert(ground[node], item)
+                    table.insert(ground[node.name], item)
                 end
-            elseif #ground[node] > 0 then
-                local item = table.remove(ground[node], random.integer(1, #ground[node]))
+            elseif #ground[node.name] > 0 then
+                local item = table.remove(ground[node.name], random.integer(1, #ground[node.name]))
                 if item ~= nil then
                     stage.pickUp(node, userId, item)
                     table.insert(bags[userId], item)

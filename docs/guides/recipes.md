@@ -327,7 +327,7 @@ More in [Transfers](../modules/transfers.md): the friend may be offline or on an
 <!-- example: recipes/adminGive -->
 ```luau
 return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ balance: number }>)
-    coins.operation({
+    local giveCoins = coins.operation({
         name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
         category = "Admin",
         run = function(data, amount: number)
@@ -337,9 +337,7 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ bal
     local orders = PlayerData.createOrders(playerData) -- before the first load
     -- Yields. Check who asks before calling it. The ticket id makes a retry safe.
     return function(userId: number, amount: number, ticket: string): string
-        local request: PlayerData.OrderRequest =
-            { kind = "apply", by = "support", operation = "Admin.giveCoins", args = amount }
-        local placed = orders.place(userId, request, ticket)
+        local placed = orders.apply(userId, ticket, giveCoins, amount, { by = "support" })
         if not placed.ok then
             -- "Duplicate": this ticket is in the record already, from an earlier try.
             if placed.reason ~= "Duplicate" then

@@ -179,7 +179,7 @@ A transfer whose target record was erased also settles as `"unresolved"`, with `
 | `OnHold` | A support order holds the record: value may not leave it until a `lift` order. | Tell the player their account is under review. |
 | `NotGranted` | A refund order names a purchase the record never granted. The order is kept among the refused, and nothing was taken. | Operator: the refund may belong to another player. |
 
-`orders.place` and `orders.refund` also answer `Duplicate` (the id is in the record already, pending or done: a retry lands here, so it counts as placed), `TooMany` (the quota of pending orders, or of one sender), `TooLarge`, `Invalid`, `Erased`, `Corrupt`, `NewerData`, `WrongKind` and `SaveFailed` (try again with the same id).
+The calls of the orders module (`apply`, `hold`, `lift`, `refund`) also answer `Duplicate` (the id is in the record already, pending or done: a retry lands here, so it counts as placed), `TooMany` (the quota of pending orders, or of one sender), `TooLarge`, `Invalid`, `Erased`, `Corrupt`, `NewerData`, `WrongKind` and `SaveFailed` (try again with the same id).
 
 ### Slots and member records
 

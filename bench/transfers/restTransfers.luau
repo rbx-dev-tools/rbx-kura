@@ -37,7 +37,9 @@ end
 
 local function restTransfers(stage: TransferTypes.Stage): boolean
     local world = stage.world
-    for _, node in table.clone(stage.nodes) do
+    -- By index: a clone of the list would lose the generic calls of the orders module (old solver).
+    for index = 1, #stage.nodes do
+        local node = stage.nodes[index]
         if node.server.status() == "running" then
             for userId in table.clone(node.sessions) do
                 stage.leave(node, userId)
@@ -45,7 +47,9 @@ local function restTransfers(stage: TransferTypes.Stage): boolean
         end
     end
     stage.sleep(RELEASE_SECONDS)
-    for _, node in table.clone(stage.nodes) do
+    -- By index: a clone of the list would lose the generic calls of the orders module (old solver).
+    for index = 1, #stage.nodes do
+        local node = stage.nodes[index]
         node.server.crash()
     end
 

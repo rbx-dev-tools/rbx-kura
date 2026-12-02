@@ -8,6 +8,7 @@ local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local asTable = require("../../libraries/asTable")
 local awaitOn = require("../../../bench/transfers/awaitOn")
 local findStored = require("../../../bench/transfers/findStored")
+local placeRequest = require("../../../bench/transfers/placeRequest")
 local readBalance = require("../../../bench/transfers/readBalance")
 local readNumbers = require("../../libraries/readNumbers")
 local runOnStage = require("../../../bench/transfers/runOnStage")
@@ -24,7 +25,7 @@ local function place(
     orderId: string
 ): PlayerDataTypes.Result<nil>?
     return awaitOn(stage, node, 10, function(): PlayerDataTypes.Result<nil>
-        return node.orders.place(userId, request, orderId)
+        return placeRequest(node.orders, userId, request, orderId)
     end)
 end
 

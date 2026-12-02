@@ -6,7 +6,7 @@ type Coins = { balance: number }
 
 return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins>)
     -- Takes back what a refunded pack gave, down to zero: the coins may be spent already.
-    coins.operation({
+    local refundPack = coins.operation({
         name = "Shop.refundPack",
         category = "Refund",
         run = function(data, amount: number)
@@ -17,18 +17,14 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins
 
     -- Each call yields, and answers a Result.
     local function refund(userId: number, purchaseId: string, coinsGiven: number)
-        return orders.refund(userId, {
-            purchase = purchaseId, -- the PurchaseId the receipts module granted
-            operation = "Shop.refundPack",
-            args = coinsGiven,
-            by = "refunds",
-        })
+        -- `purchaseId`: the PurchaseId the receipts module granted. `args` is checked against the operation.
+        return orders.refund(userId, purchaseId, refundPack, coinsGiven, { by = "refunds" })
     end
     local function hold(userId: number, ticket: string, note: string)
-        return orders.place(userId, { kind = "hold", by = "support", note = note }, ticket)
+        return orders.hold(userId, ticket, { by = "support", note = note })
     end
     local function lift(userId: number, ticket: string)
-        return orders.place(userId, { kind = "lift", by = "support" }, ticket)
+        return orders.lift(userId, ticket, { by = "support" })
     end
     -- What the key holds: what waits, what the owner refused and why, and the hold.
     local function review(userId: number): { string }
