@@ -75,6 +75,6 @@ store.apply(player.UserId, earn, 10)
 
 The [getting started](getting-started.md) page builds a whole game from here, one step at a time.
 
-**Status:** version 0.1.0, before 1.0. The API is the one these pages show; no game with live players runs on it yet, so start with a game in development.
+**Status:** version {{ kura.version }}, before 1.0. The API is the one these pages show; no game with live players runs on it yet, so start with a game in development.
 
 </div>

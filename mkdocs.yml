@@ -32,6 +32,8 @@ validation:
 # build if the file does not exist.
 hooks:
   - docs-hooks/repo_links.py
+  # Writes the current version where a page has `{{ kura.tag }}` or `{{ kura.version }}`.
+  - docs-hooks/version.py
   # Leaves the requirements, the design and the bench out of the search, and
   # ranks the first guides above the other pages.
   - docs-hooks/search_rank.py

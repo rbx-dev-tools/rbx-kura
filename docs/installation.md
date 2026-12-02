@@ -17,9 +17,10 @@ private = true
 environment = "roblox"
 
 [dependencies]
-Kura = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "src" }
-Receipts = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/receipts" }
-Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/inbox" }
+# rev: the tag of a release, "v" and its version
+Kura = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "src" }
+Receipts = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/receipts" }
+Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/inbox" }
 ```
 
 Then run `pesde install`. Pesde writes the folder `roblox_packages`, with one file per alias you chose (`Kura.luau`, `Receipts.luau`, `Inbox.luau`) and the packages themselves under `roblox_packages/.pesde`. A module brings what it depends on, and every package of one tag shares one copy of the core. A game still lists a module it creates itself: gifts depend on the inbox and the receipts, and `Gifts.create(store, receipts, inbox)` takes their handles, so a game with gifts lists all three. Keep `rev` the same tag on every line, commit your `pesde.lock`, and change the tag on every line at once to update.
@@ -89,7 +90,7 @@ A game that does not use pesde adds the repository as a git submodule, at a tag:
 
 ```sh
 git submodule add https://github.com/rbx-dev-tools/rbx-kura vendor/rbx-kura
-git -C vendor/rbx-kura checkout v0.1.0
+git -C vendor/rbx-kura checkout {{ kura.tag }}
 ```
 
 and maps the core and each module it wants in its Rojo project file. The core keeps the name `src` and the modules folder the name `modules`, side by side: each module finds the core and the modules it depends on through the files of its `roblox_packages` folder, which the repository holds and which point at those two folders.
