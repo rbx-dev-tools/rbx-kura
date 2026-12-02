@@ -4949,4 +4949,13 @@ the record.
 
 **Two recipes of the same wave.** Two more rows of the parity table needed no call, only a page:
 perks granted and revoked (a slice and two operations, the recipe `perks`), and cooldowns (the
-recipe `cooldowns`, below). Both are on the recipes page with a fixture its specs run.
+recipe `cooldowns`). Both are on the recipes page with a fixture its specs run.
+
+**The clock of a cooldown.** The row asked for service time, never `os.time` compared between
+servers. The library answers no time of the service yet (`timesOf`, A20, is not built), so the
+recipe takes `now` from the game and states which clock it needs. What it can guarantee with any
+clock is kept in `peek`: the wait left is clamped to the full length of the cooldown, so a server
+whose clock is behind the one that started a wait never makes it longer, and one ahead shortens
+it by its offset at most. The refusal is an `allow` hook answering `Limited`, the reason of a rate
+limit, so the guarded operation is refused before it runs and changes nothing; the operation and
+the start of its wait are one `applyAll`, so neither lands without the other.

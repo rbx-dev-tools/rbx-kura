@@ -97,6 +97,70 @@ end
 
 `beforeSave` runs when a save takes its snapshot, so the new stamp and the coins paid at the load are in the same write: a crash before it loses both, and the next load pays again, once.
 
+## Cooldowns
+
+An action a player may repeat only after a wait: a chest once an hour, an emote every ten seconds. The slice holds, per action, the time it is allowed again; an `allow` hook refuses the action with `"Limited"` before it runs, and the action and the start of its wait are one `applyAll`:
+
+<!-- example: recipes/cooldowns -->
+```luau
+type Cooldowns = { nextAt: { [string]: number } }
+type Start = { name: string, at: number }
+
+-- The wait after each guarded operation, in seconds, by its name.
+local SECONDS: { [string]: number } = { ["Emotes.wave"] = 10, ["Chests.open"] = 3600 }
+
+-- Call it before any player is loaded. `now` answers seconds on one clock every server shares.
+return function(playerData: PlayerData.PlayerData, now: () -> number)
+    local cooldowns = playerData.slice<<Cooldowns>>({ key = "cooldowns", default = { nextAt = {} } })
+    -- Pure: the time is an argument, never read by the operation.
+    local start = cooldowns.operation({
+        name = "Cooldowns.start",
+        run = function(data, began: Start)
+            data.nextAt[began.name] = began.at + (SECONDS[began.name] or 0)
+            return data, nil
+        end,
+    })
+    local clear = cooldowns.operation({
+        name = "Cooldowns.clear",
+        run = function(data, name: string)
+            data.nextAt[name] = nil
+            return data, nil
+        end,
+    })
+
+    -- Seconds left before `name` is allowed again, 0 when it is. Never more than the full wait:
+    -- a time set by a server whose clock was ahead cannot make a wait longer.
+    local function peek(userId: PlayerData.Id, name: string): number
+        local held = playerData.read(userId, cooldowns)
+        local nextAt = held and held.nextAt[name]
+        return if nextAt ~= nil then math.clamp(nextAt - now(), 0, SECONDS[name] or 0) else 0
+    end
+
+    -- A guarded operation still waiting is refused with "Limited" before it runs.
+    playerData.allow(function(request)
+        local name = request.operation
+        if name ~= nil and SECONDS[name] ~= nil and peek(request.id, name) > 0 then
+            return "Limited"
+        end
+        return nil
+    end)
+
+    -- Applies a guarded operation and starts its wait, all or nothing.
+    local function use<A, R>(userId: number, operation: PlayerData.Operation<A, R>, args: A): PlayerData.StepsResult
+        return playerData.applyAll({
+            playerData.step(userId, operation, args),
+            playerData.step(userId, start, { name = operation.name, at = now() }),
+        })
+    end
+
+    return { peek = peek, use = use, clear = clear }
+end
+```
+
+`waits.use(userId, openChest, 50)` answers `{ ok = false, reason = "Limited" }` while the chest waits, and changes nothing. `waits.peek(userId, "Chests.open")` gives the seconds left, for a timer on screen. `playerData.apply(userId, waits.clear, "Chests.open")` ends a wait: an admin command, a product that skips it.
+
+**The clock.** The wait is kept in the record, so a player who leaves and joins another server finds it there, and that server compares the stored time with its own `now`. `os.time` differs from one server to another (requirements, section 0), and only the data store service's stamps are one clock for every server. Pass `now` a clock every server shares; with `os.time`, `peek` clamps the wait to its full length, so a server whose clock is behind never makes a wait longer, and one whose clock is ahead shortens it by that offset at most.
+
 ## Perks granted and taken back
 
 A perk is a flag a player owns: a faster walk, a title, a lobby room. Granting it and taking it back are both operations, so the [audit](../modules/audit-and-switches.md#audit-events) and `changed` see each one:
