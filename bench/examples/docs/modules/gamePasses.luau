@@ -1,5 +1,6 @@
 -- Game passes page: a pass with a permanent good, and a pass whose bonus a trial unlocks.
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local GamePasses = require("../../../../modules/gamePasses") -- shown: local GamePasses = require(game:GetService("ServerStorage").Packages.GamePasses)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 --- page
 type Armory = { swords: { string } }
@@ -12,9 +13,9 @@ local DOUBLE_COINS_PASS_ID = 7654321
 return function(
     store: Kura.Store,
     armory: Kura.Slice<Armory>,
-    check: (userId: number, passId: number) -> Kura.PassOwnership
+    check: (userId: number, passId: number) -> GamePasses.Ownership
 )
-    local passes = Kura.createGamePasses(store, {
+    local passes = GamePasses.create(store, {
         passes = { vip = VIP_PASS_ID, doubleCoins = DOUBLE_COINS_PASS_ID },
         check = check,
     })

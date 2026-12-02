@@ -34,6 +34,9 @@ This library starts from that list of failures rather than from an API:
 
 ## Status
 
+The core and each module are packages of their own, installed from git with pesde: a game
+takes only the modules it wants ([Installation](docs/installation.md)).
+
 Start with [Getting started](docs/getting-started.md): a small game built one step at a
 time, from a first saved value to a shop, a developer product and gifts. Then [the
 example game](docs/guides/example-game.md), the same game structured so its own specs
@@ -59,7 +62,7 @@ negative ids, accepted in the `studio` environment only
 | Typed API | `data` typed with no annotation and completion on every value, under both Luau solvers | `lune run completion` (luau-lsp as a language server) |
 | Receipts | developer products: a purchase never lost, never granted twice; a grant that yields or raises is refused | specs and seeded stories on the core |
 | Gifts (the inbox) | value from one record to another, delivered exactly once | specs and scenarios on the core ([`docs/transfers.md`](docs/transfers.md)) |
-| Shared data (guilds, counters) | `createShared`: a value several servers write at once with no owner, each operation applied once; coins move between a record and a guild bank whole ([module page](docs/modules/shared.md)) | specs; bench scenarios `sharedBank`, `sharedCounter`, `sharedMembers` (10 seeds each, 0 violation); a real-server case wired into `conformance.yml` |
+| Shared data (guilds, counters) | `Shared.create`: a value several servers write at once with no owner, each operation applied once; coins move between a record and a guild bank whole ([module page](docs/modules/shared.md)) | specs; bench scenarios `sharedBank`, `sharedCounter`, `sharedMembers` (10 seeds each, 0 violation); a real-server case wired into `conformance.yml` |
 | Trades (transactions) | several records changed all or nothing, decided in a store the library keeps; steps checked against their operations under both solvers | specs, ten scenarios on the core under every fault the bench injects ([`docs/transactions.md`](docs/transactions.md)); a two-key trade is in the core suite on live servers, run by CI on main |
 | Dropped items | an item on the ground stays in its owner's record until someone picks it up | specs and the drop scenarios on the core ([`docs/transfers.md`](docs/transfers.md)) |
 | Values and serializers | values frozen by default, buffers, the serializer combinators, an opt-in compact serializer; serializers of Roblox types as a [recipe page](docs/guides/roblox-serializers.md) | [`docs/values.md`](docs/values.md) |
@@ -79,7 +82,7 @@ negative ids, accepted in the `studio` environment only
 
 | Part | State |
 |---|---|
-| A game with live players, a published package | not started |
+| A game with live players | not started |
 
 ## License
 

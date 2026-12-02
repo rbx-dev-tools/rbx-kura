@@ -1,8 +1,21 @@
 -- The graph a game loads (requirement A8): every file the main entry `init.luau` requires,
--- directly or not, read from the sources. The memory world and the rest of `testing/` stay out of
--- it; they are the entry `testing/init.luau` of their own, for the game's specs.
+-- directly or not, read from the sources. No module is in it: each is a package of its own
+-- (`modules/`), which reaches the core through this entry. The memory world and the rest of
+-- `testing/` stay out of it too, but for `loadTesting`, which loads them when a game's spec calls it.
+local Audit = require("../modules/audit")
+local Drops = require("../modules/drops")
+local GamePasses = require("../modules/gamePasses")
+local Gifts = require("../modules/gifts")
+local Inbox = require("../modules/inbox")
 local Kura = require("../src")
+local Orders = require("../modules/orders")
+local PlayerText = require("../modules/playerText")
+local RateLimit = require("../modules/rateLimit")
+local Receipts = require("../modules/receipts")
+local Shared = require("../modules/shared")
 local SpecTypes = require("../bench/spec/SpecTypes")
+local Switches = require("../modules/switches")
+local Transactions = require("../modules/transactions")
 local findGlobalReads = require("../bench/libraries/findGlobalReads")
 local fs = require("@lune/fs")
 local listSources = require("../bench/libraries/listSources")
@@ -12,9 +25,24 @@ local testing = require("./testing")
 -- The Roblox globals only `findRobloxEngine` may name (design 3.1).
 local ROBLOX_GLOBALS = { "game", "Instance", "Enum", "workspace", "script" }
 local ENGINE_FILE = "src/core/services/findRobloxEngine.luau"
+local LOAD_TESTING = "src/core/store/loadTesting.luau"
+-- The types of the entry `testing/`, which the main entry names (a file that returns nil, loads nothing).
+local TESTING_TYPES = "src/testing/TestingTypes.luau"
 
-local MODULES =
-    { "audit", "serializers", "drops", "gamePasses", "inbox", "playerText", "receipts", "switches", "transactions" }
+local MODULES = {
+    "audit",
+    "drops",
+    "gamePasses",
+    "gifts",
+    "inbox",
+    "orders",
+    "playerText",
+    "rateLimit",
+    "receipts",
+    "shared",
+    "switches",
+    "transactions",
+}
 
 local function graphOf(entry: string): { [string]: boolean }
     return requireGraph({ entry }).files
@@ -26,58 +54,72 @@ return function(spec: SpecTypes.Spec)
     spec.test("only findRobloxEngine names a Roblox global", function(expect)
         local named = findGlobalReads(fs.readFile(ENGINE_FILE), ROBLOX_GLOBALS)
         expect.truthy(#named > 0, "the scan finds the globals of findRobloxEngine")
-        for _, file in listSources("src") do
-            if file ~= ENGINE_FILE then
-                for _, read in findGlobalReads(fs.readFile(file), ROBLOX_GLOBALS) do
-                    expect.truthy(false, `{file}:{read.line} names the Roblox global {read.name}`)
+        for _, root in { "src", "modules" } do
+            for _, file in listSources(root) do
+                if file ~= ENGINE_FILE then
+                    for _, read in findGlobalReads(fs.readFile(file), ROBLOX_GLOBALS) do
+                        expect.truthy(false, `{file}:{read.line} names the Roblox global {read.name}`)
+                    end
                 end
             end
         end
     end)
 
-    spec.test("the main entry loads the core and none of testing/", function(expect)
-        local graph = graphOf("src/init.luau")
-        expect.truthy(graph["src/core/store/createStore.luau"], "the core is read")
-        for file in graph do
-            expect.equal(string.find(file, "^src/testing/"), nil, `{file} is in a game's graph`)
+    spec.test("the main entry loads the core, no module, and testing/ only through loadTesting", function(expect)
+        local graph = requireGraph({ "src/init.luau" })
+        expect.truthy(graph.files["src/core/store/createStore.luau"], "the core is read")
+        for file in graph.files do
+            expect.equal(string.find(file, "^modules/"), nil, `{file} is a module in the graph of the core`)
+            if string.find(file, "^src/testing/") ~= nil and file ~= TESTING_TYPES then
+                local by = graph.requiredBy[file] or ""
+                local inside = string.find(by, "^src/testing/") ~= nil or by == LOAD_TESTING
+                expect.truthy(inside, `{file} is loaded by {by}, not through loadTesting`)
+            end
         end
+        expect.equal(graph.requiredBy["src/testing/init.luau"], LOAD_TESTING, "loadTesting loads the entry")
     end)
 
-    spec.test("the main entry gives the core and every module a game creates", function(expect)
+    spec.test("the main entry gives the core, and each module entry gives create", function(expect)
         local given: { [string]: unknown } = {
             createStore = Kura.createStore,
             createRobloxServices = Kura.createRobloxServices,
             bindPlayers = Kura.bindPlayers,
             perItem = Kura.perItem,
-            createReceipts = Kura.createReceipts,
-            createInbox = Kura.createInbox,
-            createTransactions = Kura.createTransactions,
-            createSwitches = Kura.createSwitches,
-            createDrops = Kura.createDrops,
-            createPlayerText = Kura.createPlayerText,
             createRobloxTextFilter = Kura.createRobloxTextFilter,
-            createAudit = Kura.createAudit,
-            createAnalyticsSink = Kura.createAnalyticsSink,
-            mapEconomyEvents = Kura.mapEconomyEvents,
-            createGamePasses = Kura.createGamePasses,
-            sweepOutbox = Kura.sweepOutbox,
-            sweepTransactions = Kura.sweepTransactions,
             erasurePatterns = Kura.erasurePatterns,
             readPages = Kura.readPages,
+            loadTesting = Kura.loadTesting,
+            readRecord = Kura.plugin.readRecord,
         }
         for name, value in given do
             expect.equal(type(value), "function", name)
         end
         expect.equal(type(Kura.serializers.record), "function", "the serializers")
-        local graph = graphOf("src/init.luau")
-        -- One way to load a module: the main entry, which holds them all.
+        expect.equal(Kura.loadTesting(), testing, "loadTesting gives the entry testing/")
         for _, module in MODULES do
-            local found = false
-            for file in graph do
-                found = found or string.find(file, `^src/modules/{module}/`) ~= nil
-            end
-            expect.truthy(found, `the module {module} is in the graph of the entry`)
+            local graph = graphOf(`modules/{module}/init.luau`)
+            expect.truthy(graph["src/init.luau"], `the module {module} reaches the core through its entry`)
         end
+        local creates: { [string]: unknown } = {
+            audit = Audit.create,
+            drops = Drops.create,
+            gamePasses = GamePasses.create,
+            gifts = Gifts.create,
+            inbox = Inbox.create,
+            orders = Orders.create,
+            playerText = PlayerText.create,
+            rateLimit = RateLimit.create,
+            receipts = Receipts.create,
+            shared = Shared.create,
+            switches = Switches.create,
+            transactions = Transactions.create,
+        }
+        for _, module in MODULES do
+            expect.equal(type(creates[module]), "function", `{module}.create`)
+        end
+        expect.equal(type(Inbox.sweepOutbox), "function", "the tool of the inbox")
+        expect.equal(type(Transactions.sweepTransactions), "function", "the tool of the transactions")
+        expect.equal(type(Audit.createAnalyticsSink), "function", "the sink of the audit")
     end)
 
     spec.test("the entry testing/ gives the memory world and checkDeclarations", function(expect)

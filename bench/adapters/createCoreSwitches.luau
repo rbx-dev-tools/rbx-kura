@@ -6,10 +6,10 @@
 -- servers while its key names no channel.
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local KuraTypes = require("../../src/KuraTypes")
-local ReceiptFormat = require("../../src/modules/receipts/ReceiptFormat")
-local SwitchTypes = require("../../src/modules/switches/SwitchTypes")
-local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
-local createSwitches = require("../../src/modules/switches/createSwitches")
+local ReceiptFormat = require("../../modules/receipts/ReceiptFormat")
+local SwitchTypes = require("../../modules/switches/SwitchTypes")
+local TransactionFormat = require("../../modules/transactions/TransactionFormat")
+local createSwitches = require("../../modules/switches/createSwitches")
 
 local function createCoreSwitches(store: KuraTypes.Store): SwitchTypes.Switches
     local defaults: { [string]: boolean } = {

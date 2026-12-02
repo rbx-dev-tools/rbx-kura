@@ -11,7 +11,7 @@
 -- `isActive` is `canMoveValue`: the game asks it before value leaves, which is what the answer is
 -- for. The game also uses it to decide whether a player goes on playing, so a session whose value
 -- cannot move for a moment (a failed save) stops acting in this bench, where a real game would only
--- close its shop. Receipts go through the receipts module of the library (`src/modules/receipts`):
+-- close its shop. Receipts go through the receipts module of the library (`modules/receipts`):
 -- the purchase id in the zone of the record and the grant in the same write, and
 -- `PurchaseGranted` only once that write is `Saved`.
 --
@@ -40,7 +40,7 @@ local GameTypes = require("../game/GameTypes")
 local KuraTypes = require("../../src/KuraTypes")
 local NamingFormat = require("../../src/core/naming/NamingFormat")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
-local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
+local ReceiptTypes = require("../../modules/receipts/ReceiptTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
 local coreCapabilities = require("./coreCapabilities")
@@ -53,8 +53,8 @@ local createCoreShared = require("./createCoreShared")
 local createCoreSharedLayout = require("./createCoreSharedLayout")
 local createCoreSwitches = require("./createCoreSwitches")
 local createCoreTools = require("./createCoreTools")
-local createOrders = require("../../src/modules/orders/createOrders")
-local createReceipts = require("../../src/modules/receipts/createReceipts")
+local createOrders = require("../../modules/orders/createOrders")
+local createReceipts = require("../../modules/receipts/createReceipts")
 local createStore = require("../../src/core/store/createStore")
 local declareCoreOperations = require("./declareCoreOperations")
 local declareCoreSlice = require("./declareCoreSlice")

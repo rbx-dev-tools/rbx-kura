@@ -14,8 +14,8 @@ local process = require("@lune/process")
 local removeBranches = require("../bench/analysis/removeBranches")
 local stdio = require("@lune/stdio")
 
--- The library, its plugins, the tools over Open Cloud, the bench and these scripts.
-local SOURCES = { "src", "plugins", "tools", "bench", ".lune" }
+-- The core, its modules, the tools over Open Cloud, the bench and these scripts.
+local SOURCES = { "src", "modules", "tools", "bench", ".lune" }
 -- Third-party code, kept byte for byte (THIRD-PARTY.md), and the declarations of the Roblox
 -- globals the analysis loads (LIMITS), which are not a script.
 local IGNORED = { "bench/reference/**", ".lune/definitions/**" }

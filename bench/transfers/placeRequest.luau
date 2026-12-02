@@ -2,7 +2,7 @@
 -- module (`apply`, `hold`, `lift`), as the specs describe their orders: an operation a build may
 -- not know, arguments a data store refuses. Yields.
 local KuraTypes = require("../../src/KuraTypes")
-local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
+local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local namedOperation = require("./namedOperation")
 
 local function placeRequest(

@@ -6,14 +6,14 @@
 local KuraTypes = require("../../src/KuraTypes")
 local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
-local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
+local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createDecisionStore = require("./createDecisionStore")
 local createNode = require("../transfers/createNode")
 local naiveTransact = require("./naiveTransact")
-local registerTransactions = require("../../src/modules/transactions/registerTransactions")
+local registerTransactions = require("../../modules/transactions/registerTransactions")
 local sweepPortsOf = require("./sweepPortsOf")
-local sweepTransactions = require("../../src/modules/transactions/sweepTransactions")
+local sweepTransactions = require("../../modules/transactions/sweepTransactions")
 
 -- Sets a slice to a whole value: what the naive transaction writes with.
 local function adopt(_: unknown, args: unknown): (unknown, unknown)

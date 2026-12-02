@@ -1,0 +1,67 @@
+-- Adds one order to the key of a record and says what became of it (design 33.1, write 3 of 6.3).
+-- Yields. Needs no session and no lock: any server, or a tool with the same ports, calls it.
+--
+-- A transform that cancels has only given an opinion about this server's read cache (design 6.5,
+-- requirement P7). So a cancel is believed only when the same decision is made on a fresh read;
+-- when the fresh read contradicts it, the cache was stale and the call is sent again: the rule of
+-- the inbox's deposit. A call that raises may have landed: it answers "SaveFailed", and the next
+-- try with the same id answers "Duplicate".
+local Kura = require("./roblox_packages/Kura")
+local OrdersFormat = require("./OrdersFormat")
+local OrdersTypes = require("./OrdersTypes")
+local answerPlacement = require("./answerPlacement")
+local decideOrder = require("./decideOrder")
+local orderTransform = require("./orderTransform")
+local safeRun = Kura.plugin.safeRun
+local stampWritten = Kura.plugin.stampWritten
+
+local function failed(detail: string): Kura.Result<nil>
+    return { ok = false, reason = "SaveFailed", detail = detail }
+end
+
+local function placeOrder(
+    services: Kura.Services,
+    place: Kura.Name,
+    orderId: string,
+    order: OrdersTypes.SupportOrder,
+    limits: OrdersTypes.Limits
+): Kura.Result<nil>
+    local written = stampWritten(services)
+    local store = services.dataStores.get(place.store)
+    for _ = 1, OrdersFormat.PLACE_CONFIRM_TRIES do
+        local seen: OrdersTypes.PlaceSeen = {}
+        local transform = orderTransform(orderId, order, limits, written, seen)
+        local returned: unknown = nil
+        local raised = safeRun(function()
+            returned = store:UpdateAsync(place.key, transform)
+        end)
+        if raised ~= nil then
+            return failed(raised.message)
+        end
+        local decision = seen.decision
+        if decision == nil then
+            return failed("the transform never ran")
+        elseif decision == "Added" then
+            -- The call returns what the key now holds: nil would mean the write was dropped.
+            return if returned ~= nil then answerPlacement("Added", limits) else failed("the write was dropped")
+        elseif seen.problem ~= nil then
+            services.report.warn(`orders: the placing transform threw: {seen.problem}`)
+            return failed(seen.problem)
+        end
+
+        local confirmed: OrdersTypes.PlaceDecision = "Corrupt"
+        local unread = safeRun(function()
+            local fresh = services.dataStores.getFresh(place.store, place.key)
+            confirmed = decideOrder(fresh, orderId, order, limits, written)
+        end)
+        if unread ~= nil then
+            return failed(unread.message)
+        elseif confirmed ~= "Added" then
+            return answerPlacement(confirmed, limits)
+        end
+        -- The cached value said no and the key says yes: send the call again.
+    end
+    return failed("the read cache kept contradicting the key")
+end
+
+return placeOrder

@@ -1,6 +1,6 @@
 # Transfers and dropped items
 
-The two modules under `src/modules/inbox` and `src/modules/drops`: what they guarantee, how a game
+The two modules under `modules/inbox` and `modules/drops`: what they guarantee, how a game
 uses them, what they ask of the core, and how they are proved. The protocol is the one of
 [`design.md`](design.md), section 11.3; this page says what the code added to it and where it
 stands. The requirement ids (T1, T3, E2, I1) are those of [`requirements.md`](requirements.md).

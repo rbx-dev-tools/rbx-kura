@@ -1,11 +1,11 @@
 -- Every record the player store holds, read from the service itself (no server, no cache), with
 -- the zones of the transfers narrowed. A stored value that is not a record is reported.
-local InboxFormat = require("../../src/modules/inbox/InboxFormat")
+local InboxFormat = require("../../modules/inbox/InboxFormat")
 local TransferFormat = require("./TransferFormat")
 local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
-local readCounters = require("../../src/modules/inbox/readCounters")
-local readDeliveries = require("../../src/modules/inbox/readDeliveries")
+local readCounters = require("../../modules/inbox/readCounters")
+local readDeliveries = require("../../modules/inbox/readDeliveries")
 local readRecord = require("../../src/core/record/readRecord")
 
 local function readStored(world: WorldTypes.World, violations: { TransferTypes.Violation }): { TransferTypes.Stored }

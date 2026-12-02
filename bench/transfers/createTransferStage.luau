@@ -2,7 +2,7 @@
 -- the test game. The actions are the synchronous calls a game makes (`send`, `drop`, `pickUp`),
 -- made from the director thread on behalf of a server; whatever yields (a load, a release) runs
 -- on a thread of that server, so a crash stops it where it stands.
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createNode = require("./createNode")

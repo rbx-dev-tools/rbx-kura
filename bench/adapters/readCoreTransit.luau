@@ -5,12 +5,12 @@
 -- transit, not destroyed (`AdapterTypes.StoredProfile.inTransit`). The intents of the guild
 -- (design 34.5) wait there too: a deposit taken or a withdrawal not given yet.
 local CoreAdapterFormat = require("./CoreAdapterFormat")
-local InboxFormat = require("../../src/modules/inbox/InboxFormat")
-local SharedFormat = require("../../src/modules/shared/SharedFormat")
+local InboxFormat = require("../../modules/inbox/InboxFormat")
+local SharedFormat = require("../../modules/shared/SharedFormat")
 local asTable = require("../../src/libraries/asTable")
 local readCoreOrders = require("./readCoreOrders")
-local readDeliveries = require("../../src/modules/inbox/readDeliveries")
-local readZone = require("../../src/modules/shared/readZone")
+local readDeliveries = require("../../modules/inbox/readDeliveries")
+local readZone = require("../../modules/shared/readZone")
 
 -- The zone of the guild of the test game in a record: its intents wait for the shared key (P6).
 local SHARED_ZONE = SharedFormat.ZONE_PREFIX .. CoreAdapterFormat.GUILD_KIND

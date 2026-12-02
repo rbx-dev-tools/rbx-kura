@@ -1,5 +1,5 @@
 -- The capability `drops` of the core's adapter: `Library.drops` through the dropped items module
--- (`src/modules/drops`, design 11.3), the way a game is meant to use it. A dropped item stays in
+-- (`modules/drops`, design 11.3), the way a game is meant to use it. A dropped item stays in
 -- the dropper's record, moved from `items` to `ground` by `dropMark`, and listed in the zone of the
 -- module with what gives it back (`dropRestore`); a pick-up is a transfer of the inbox from the
 -- dropper to the picker, `takeDropped` then `addItem`, delivered once.
@@ -7,9 +7,9 @@ local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameTypes = require("../game/GameTypes")
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local KuraTypes = require("../../src/KuraTypes")
-local createDrops = require("../../src/modules/drops/createDrops")
+local createDrops = require("../../modules/drops/createDrops")
 local sortedKeys = require("../game/sortedKeys")
 
 type CoreOperations = CoreAdapterTypes.CoreOperations

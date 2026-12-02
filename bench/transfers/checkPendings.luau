@@ -2,7 +2,7 @@
 -- is in its target's record, applied, parked or waiting in the inbox. One reported done that the
 -- target does not have is the worst lie the module could tell.
 local TransferTypes = require("./TransferTypes")
-local entryKey = require("../../src/modules/inbox/entryKey")
+local entryKey = require("../../modules/inbox/entryKey")
 
 local function checkPendings(
     started: { TransferTypes.Pending },

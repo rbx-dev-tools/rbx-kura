@@ -1,5 +1,6 @@
 -- Shared data page: a guild bank and a global counter with the shared mode, on every server.
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Shared = require("../../../../modules/shared") -- shown: local Shared = require(game:GetService("ServerStorage").Packages.Shared)
 
 --- page
 type Coins = { balance: number }
@@ -28,7 +29,7 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     })
 
     -- Before the first load, on every server that may write a guild.
-    local guilds = Kura.createShared(store, { kind = "guild", default = NO_GUILD })
+    local guilds = Shared.create(store, { kind = "guild", default = NO_GUILD })
     -- Operations of the guild: pure, run inside the write, on the value the key holds.
     local deposit = guilds.operation({
         name = "Guild.deposit",
@@ -72,7 +73,7 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     end)
 
     -- A global counter written by every server, at most once per call: nothing moves with it.
-    local eggs = Kura.createShared(store, { kind = "eggs", default = { count = 0 } :: Hatched })
+    local eggs = Shared.create(store, { kind = "eggs", default = { count = 0 } :: Hatched })
     local hatch = eggs.operation({
         name = "Eggs.hatch",
         run = function(counter, _: nil)

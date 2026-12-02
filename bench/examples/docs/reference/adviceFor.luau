@@ -2,7 +2,7 @@
 -- branch here, is an error of the analysis.
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 -- "retry": try again in a moment. "tell": tell the player. "ignore": nothing to do.
 -- "fix": a bug of the game. "operator": a person must look, and the data stays as it is.

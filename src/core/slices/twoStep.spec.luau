@@ -7,7 +7,8 @@
 -- next save encode the slice again (E10).
 local Kura = require("../..")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local SwitchFormat = require("../../modules/switches/SwitchFormat")
+local SwitchFormat = require("../../../modules/switches/SwitchFormat")
+local Switches = require("../../../modules/switches")
 local Testing = require("../../testing")
 local asTable = require("../../libraries/asTable")
 
@@ -46,7 +47,7 @@ local function startBuild(
         storeName = "mygame",
         rollout = "twoStep",
     })
-    Kura.createSwitches(store)
+    Switches.create(store)
     local counted: Encodes = encodes or {}
     local function count(version: number)
         counted[version] = (counted[version] or 0) + 1

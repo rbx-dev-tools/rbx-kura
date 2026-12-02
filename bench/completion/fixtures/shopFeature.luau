@@ -6,6 +6,12 @@
 -- `completionCases.luau`. Analysed, never run; stylua leaves this folder alone, since it would
 -- move the marks.
 local Kura = require("../../../src")
+local GamePasses = require("../../../modules/gamePasses")
+local Gifts = require("../../../modules/gifts")
+local Inbox = require("../../../modules/inbox")
+local Orders = require("../../../modules/orders")
+local Receipts = require("../../../modules/receipts")
+local Shared = require("../../../modules/shared")
 
 export type Coins = { balance: number, history: { number } }
 type Item = { kind: string, level: number }
@@ -201,7 +207,7 @@ return function(services: Kura.Services, userId: number)
     local _teleport = store.teleportAsync(userId, --[[@teleport.wrong="place")]]function() end)
 
     -- The receipts module, from the same entry: the grant of a product is an operation.
-    local receipts = Kura.createReceipts(store)
+    local receipts = Receipts.create(store)
     receipts.handle(1234567890, earn, function(receipt)
         return receipt.--[[@receipt.info]]CurrencySpent or 10
     end)
@@ -210,13 +216,13 @@ return function(services: Kura.Services, userId: number)
     end)
     local _process = receipts.--[[@receipts]]process
     -- The transfers module: a transfer that has not left is taken back (T3, design 32.5).
-    local inbox = Kura.createInbox(store)
+    local inbox = Inbox.create(store)
     local withdrawn = inbox.--[[@inbox]]withdraw(userId, "player/u1234567891#1")
     if not withdrawn.ok then
         local _late = withdrawn.--[[@withdraw.refused]]reason
     end
     -- The game-pass module: the status of a pass told at once and on each change (T7, design 32.5).
-    local passes = Kura.createGamePasses(store, {
+    local passes = GamePasses.create(store, {
         passes = { vip = 1234567 },
         check = function(_, _)
             return { owned = false, active = false }
@@ -227,25 +233,25 @@ return function(services: Kura.Services, userId: number)
     end)
     stopPasses()
     -- A product bought for another player, over the receipts and the inbox (A33).
-    local gifts = Kura.createGifts(store, receipts, inbox)
+    local gifts = Gifts.create(store, receipts, inbox)
     local _intended = gifts.--[[@gifts]]intended
     local ready = gifts.prepareAsync(userId, 1234567892, --[[@gifts.wrong="ten")]]1234567893)
     if not ready.ok then
         local _why = ready.--[[@gifts.refused]]reason
     end
     -- Support orders on a record held anywhere or by nobody, applied once by its owner (design 33.1).
-    local orders = Kura.createOrders(store)
+    local orders = Orders.create(store)
     local placed = orders.--[[@orders]]apply(userId, "ticket-1", earn, --[[@orders.args="ten", { by = "support" })]]100, { by = "support" })
     if not placed.ok then
         local _refused = placed.--[[@orders.refused]]reason
     end
     local _held = orders.hold(userId, "ticket-2", { --[[@orders.from=bye = "support" })]]by = "support", note = "chargeback" })
-    local function _show(view: Kura.OrdersView)
+    local function _show(view: Orders.OrdersView)
         local _pending = view.--[[@orders.view]]pending
     end
     -- A guild every server writes (design 34): its operations run on the guild, the player's side
     -- moves the coins with an intent in the record.
-    local guilds = Kura.createShared(store, {
+    local guilds = Shared.create(store, {
         kind = "guild",
         default = NO_GUILD,
         --[[@shared.options]]flushSeconds = 6,

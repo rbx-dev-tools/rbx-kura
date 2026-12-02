@@ -10,8 +10,8 @@
 -- versions (the serializer version and the migration version, S3, S4) is given as stored.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
-local OrdersFormat = require("../../src/modules/orders/OrdersFormat")
-local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
+local OrdersFormat = require("../../modules/orders/OrdersFormat")
+local TransactionFormat = require("../../modules/transactions/TransactionFormat")
 local coreSerializers = require("./coreSerializers")
 local coreSliceOf = require("./coreSliceOf")
 local inspectGameData = require("../game/inspectGameData")
@@ -19,9 +19,9 @@ local parseSessionId = require("../../src/core/naming/parseSessionId")
 local readCoreOrders = require("./readCoreOrders")
 local readCoreTransit = require("./readCoreTransit")
 local readGameData = require("../game/readGameData")
-local readHold = require("../../src/modules/orders/readHold")
+local readHold = require("../../modules/orders/readHold")
 local readRecord = require("../../src/core/record/readRecord")
-local readZone = require("../../src/modules/transactions/readZone")
+local readZone = require("../../modules/transactions/readZone")
 
 local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
     local record = readRecord(value)

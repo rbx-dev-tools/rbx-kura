@@ -45,7 +45,7 @@ local store = Kura.createStore({
     rollout = "twoStep",
 })
 -- Before any player is loaded: the switches say which pair of versions each slice is saved in.
-Kura.createSwitches(store)
+Switches.create(store)
 
 type Inventory = { coins: number }
 local inventory = store.slice<<Inventory>>({

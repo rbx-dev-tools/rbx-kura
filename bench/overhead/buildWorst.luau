@@ -5,19 +5,19 @@
 -- prepared transaction of four participants with 20 outcomes, slots, and the zones no bound limits
 -- at the counts `OverheadFormat` states. Arguments of gifts are those of the hour (`{ amount }`):
 -- the inbox bounds the count of its entries, not their size. Pure.
-local DropTypes = require("../../src/modules/drops/DropTypes")
-local GiftTypes = require("../../src/modules/gifts/GiftTypes")
-local InboxFormat = require("../../src/modules/inbox/InboxFormat")
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
-local OrdersFormat = require("../../src/modules/orders/OrdersFormat")
-local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
+local DropTypes = require("../../modules/drops/DropTypes")
+local GiftTypes = require("../../modules/gifts/GiftTypes")
+local InboxFormat = require("../../modules/inbox/InboxFormat")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
+local OrdersFormat = require("../../modules/orders/OrdersFormat")
+local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local OverheadFormat = require("./OverheadFormat")
-local ReceiptFormat = require("../../src/modules/receipts/ReceiptFormat")
+local ReceiptFormat = require("../../modules/receipts/ReceiptFormat")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 local RecordsFormat = require("../../src/core/records/RecordsFormat")
 local RecordsTypes = require("../../src/core/records/RecordsTypes")
-local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
-local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
+local TransactionFormat = require("../../modules/transactions/TransactionFormat")
+local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local asTable = require("../../src/libraries/asTable")
 
 local NOW = 1_800_003_600

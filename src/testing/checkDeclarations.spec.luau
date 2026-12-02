@@ -57,7 +57,7 @@ return function(spec: SpecTypes.Spec)
             checkDeclarations(declareGames.zoneName)
         end)
         expect.truthy(string.find(message, 'the slice "inbox"', 1, true) ~= nil, message)
-        expect.truthy(string.find(message, "the module inbox (src/modules/inbox)", 1, true) ~= nil, message)
+        expect.truthy(string.find(message, "the module inbox (modules/inbox)", 1, true) ~= nil, message)
         expect.equal(sites(message), linesOf('key = "inbox"'), message)
     end)
 

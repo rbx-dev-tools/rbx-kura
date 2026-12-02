@@ -8,7 +8,7 @@ An option is written next to the other fields, at one of three **scopes**: the i
 
 <!-- example: reference/optionScopes -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 return function(services: Kura.Services)
     -- The instance: for every slice that sets nothing itself.
@@ -244,7 +244,7 @@ A player who joins starts from the defaults of every slice, and keeps what they 
 
 ## Options of a shared kind
 
-`createShared(store, definition)` ([shared data](../modules/shared.md)) takes its own options, next to `kind` and `default`. An unknown field raises at the call.
+`Shared.create(store, definition)` ([shared data](../modules/shared.md)) takes its own options, next to `kind` and `default`. An unknown field raises at the call.
 
 | Option | Default | What it bounds |
 |---|---|---|

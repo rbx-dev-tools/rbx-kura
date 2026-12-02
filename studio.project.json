@@ -18,6 +18,9 @@
           "$path": "bench/studio"
         }
       },
+      "modules": {
+        "$path": "modules"
+      },
       "src": {
         "$path": "src"
       }

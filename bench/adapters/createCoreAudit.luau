@@ -4,9 +4,9 @@
 -- over every second, so a run ends with almost nothing waiting; what a crash loses, the audit
 -- loses too.
 local AdapterTypes = require("./AdapterTypes")
-local AuditTypes = require("../../src/modules/audit/AuditTypes")
+local AuditTypes = require("../../modules/audit/AuditTypes")
 local KuraTypes = require("../../src/KuraTypes")
-local createAudit = require("../../src/modules/audit/createAudit")
+local createAudit = require("../../modules/audit/createAudit")
 
 local function createCoreAudit(store: KuraTypes.Store, report: (event: AdapterTypes.AuditEvent) -> ()): AuditTypes.Audit
     return createAudit(store, {

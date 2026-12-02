@@ -4,17 +4,29 @@ For games where value passes from one player or key to another: gifts, messages,
 
 A **transfer** pairs a debit operation on the sender with a credit operation on the receiver. The receiver may be on this server, on another, or offline: the credit is applied by whichever server next holds their record.
 
+## Installing it
+
+Each module is a package of its own ([Installation](../installation.md)). Add the ones you use to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+
+```toml
+Inbox = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/inbox" }
+Drops = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/drops" }
+```
+
+and require them beside the core: `local Inbox = require(ServerStorage.Packages.Inbox)`, `local Drops = require(ServerStorage.Packages.Drops)`.
+
 ## What a game writes
 
 <!-- example: modules/gifts -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Inbox = require(game:GetService("ServerStorage").Packages.Inbox)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } } -- sword id -> true
 
 return function(store: Kura.Store)
-    local inbox = Kura.createInbox(store) -- before any player is loaded
+    local inbox = Inbox.create(store) -- before any player is loaded
 
     local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
@@ -106,7 +118,7 @@ A deposit into a world record is a transfer to a string id. Give it the channel 
 
 ## The calls
 
-`createInbox(store, config?)` registers the module, **before any player is loaded**. The config sets the quotas: `inboxMaxEntries` (100 entries waiting in one inbox), `inboxMaxPerSender` (10 of one sender among them) and `outboxMaxEntries` (20 transfers of a sender not yet acknowledged).
+`Inbox.create(store, config?)` registers the module, **before any player is loaded**. The config sets the quotas: `inboxMaxEntries` (100 entries waiting in one inbox), `inboxMaxPerSender` (10 of one sender among them) and `outboxMaxEntries` (20 transfers of a sender not yet acknowledged).
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -153,12 +165,14 @@ A dropped item **stays in the dropper's record**, marked as on the ground, until
 
 <!-- example: modules/drops -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Drops = require(game:GetService("ServerStorage").Packages.Drops)
+local Inbox = require(game:GetService("ServerStorage").Packages.Inbox)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 type Bag = { swords: { [string]: { dropped: boolean } } }
 
-return function(store: Kura.Store, inbox: Kura.Inbox)
-    local drops = Kura.createDrops(store, inbox) -- before any player is loaded
+return function(store: Kura.Store, inbox: Inbox.Inbox)
+    local drops = Drops.create(store, inbox) -- before any player is loaded
     local bag = store.slice<<Bag>>({ key = "bag", default = { swords = {} } })
     -- A dropped sword stays in the record, so it stays listed here.
     bag.uniques(function(data)
@@ -224,7 +238,7 @@ return function(store: Kura.Store, inbox: Kura.Inbox)
 end
 ```
 
-`createDrops(store, inbox, config?)` needs the inbox and is also created before any player is loaded. `config.returnSeconds` is how long an item stays on the ground (300 by default).
+`Drops.create(store, inbox, config?)` needs the inbox and is also created before any player is loaded. `config.returnSeconds` is how long an item stays on the ground (300 by default).
 
 | Call | Yields | What it does |
 |---|---|---|

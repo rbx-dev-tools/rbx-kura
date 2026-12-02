@@ -1,11 +1,12 @@
 -- Audit and switches page: the switches of a game.
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Switches = require("../../../../modules/switches") -- shown: local Switches = require(game:GetService("ServerStorage").Packages.Switches)
 
 return function(store: Kura.Store)
     -- Before any player is loaded.
-    local switches = Kura.createSwitches(store, {
+    local switches = Switches.create(store, {
         -- What a switch is while the key does not name it. A channel left out is closed: name
         -- the channel of every module you use.
         defaults = { shop = true, gifts = true, trades = true, doubleCoins = false },

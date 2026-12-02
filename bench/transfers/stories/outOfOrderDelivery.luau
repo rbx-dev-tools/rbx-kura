@@ -1,7 +1,7 @@
-local InboxFormat = require("../../../src/modules/inbox/InboxFormat")
+local InboxFormat = require("../../../modules/inbox/InboxFormat")
 local TransferFormat = require("../TransferFormat")
 local TransferTypes = require("../TransferTypes")
-local sweepOutbox = require("../../../src/modules/inbox/sweepOutbox")
+local sweepOutbox = require("../../../modules/inbox/sweepOutbox")
 
 local LIMITS = {
     inboxMaxEntries = InboxFormat.INBOX_MAX_ENTRIES,

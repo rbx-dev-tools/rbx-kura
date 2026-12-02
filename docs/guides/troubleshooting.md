@@ -139,8 +139,8 @@ Every call answers `{ ok = false, reason = "NotLoaded" }` and `read` answers `ni
 ```luau
 local store = Kura.createStore({ storeName = "mygame" })
 -- 1. Every module, then every slice, total and operation: no wait in between.
-local receipts = Kura.createReceipts(store)
-local inbox = Kura.createInbox(store)
+local receipts = Receipts.create(store)
+local inbox = Inbox.create(store)
 local shared = declareCoins(store)
 -- 2. Only then load players. Without this line (or your own `loadAsync`), every call answers
 --    "NotLoaded" and `read` answers nil.

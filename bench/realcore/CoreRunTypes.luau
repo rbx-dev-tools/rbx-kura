@@ -8,7 +8,7 @@
 local KuraTypes = require("../../src/KuraTypes")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
-local SharedTypes = require("../../src/modules/shared/SharedTypes")
+local SharedTypes = require("../../modules/shared/SharedTypes")
 
 export type Id = KuraTypes.Id
 

@@ -16,7 +16,7 @@ The server script is the same as in production. It hands the library nothing of 
 <!-- example: studio/serverScript -->
 ```luau
 local ServerStorage = game:GetService("ServerStorage")
-local Kura = require(ServerStorage.Kura)
+local Kura = require(ServerStorage.Packages.Kura)
 local declareCoins = require(ServerStorage.Game.declareCoins)
 
 local store = Kura.createStore({ storeName = "mygame" })
@@ -60,9 +60,9 @@ Lune has no Roblox engine, so every instance a spec makes is given the services 
 
 <!-- example: studio/memoryWorld -->
 ```luau
-local Kura = require("../vendor/rbx-playerdata/src")
-local Testing = require("../vendor/rbx-playerdata/src/testing")
+local Kura = require("../roblox_packages/Kura")
 local declareCoins = require("../src/server/declareCoins")
+local Testing = Kura.loadTesting()
 
 local USER = 1234567890
 local world = Testing.createMemoryWorld()
@@ -136,9 +136,9 @@ Each server of the world has players. Give its services to the instance, which `
 
 <!-- example: studio/players -->
 ```luau
-local Kura = require("../vendor/rbx-playerdata/src")
-local Testing = require("../vendor/rbx-playerdata/src/testing")
+local Kura = require("../roblox_packages/Kura")
 local declareCoins = require("../src/server/declareCoins")
+local Testing = Kura.loadTesting()
 
 local USER = 1234567890
 local world = Testing.createMemoryWorld()
@@ -186,15 +186,17 @@ It declares those five globals only, `unknown` but `warn`, so a script of the ga
 
 <!-- example: studio/declarations -->
 ```luau
-local Kura = require("../vendor/rbx-playerdata/src")
-local Testing = require("../vendor/rbx-playerdata/src/testing")
+local Inbox = require("../roblox_packages/Inbox")
+local Kura = require("../roblox_packages/Kura")
+local Receipts = require("../roblox_packages/Receipts")
 local declareCoins = require("../src/server/declareCoins")
+local Testing = Kura.loadTesting()
 
 -- Raises on the first collision: two slices with one key, two operations with one name, a slice
 -- named like a zone of a module.
 Testing.checkDeclarations(function(store)
-    Kura.createReceipts(store)
-    Kura.createInbox(store)
+    Receipts.create(store)
+    Inbox.create(store)
     declareCoins(store)
 end)
 ```
@@ -203,7 +205,7 @@ A collision reads like these:
 
 ```text
 the slice "coins" is declared twice: at src/server/coins.luau:12 and at src/server/shop.luau:8
-the slice "inbox" at src/server/mail.luau:4 is named like the zone "inbox" of the module inbox (src/modules/inbox)
+the slice "inbox" at src/server/mail.luau:4 is named like the zone "inbox" of the module inbox (modules/inbox)
 ```
 
 ## Snapshots and past records
@@ -233,12 +235,12 @@ JSON encoder. A buffer in a stored form (`serializers.bytes`, `serializers.compa
 
 <!-- example: studio/snapshots -->
 ```luau
-local Kura = require("../vendor/rbx-playerdata/src")
-local Testing = require("../vendor/rbx-playerdata/src/testing")
+local Kura = require("../roblox_packages/Kura")
 local declareCoins = require("../src/server/declareCoins")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
+local Testing = Kura.loadTesting()
 
 local SNAPSHOTS = "snapshots"
 
@@ -248,7 +250,7 @@ local function declareAll(store: Kura.Store)
 end
 
 -- The library touches no file itself: it is handed these.
-local files: Testing.SnapshotFiles = {
+local files: Kura.SnapshotFiles = {
     read = function(path: string): string?
         return if fs.isFile(path) then fs.readFile(path) else nil
     end,
@@ -263,7 +265,7 @@ local files: Testing.SnapshotFiles = {
         return if fs.isDir(folder) then fs.readDir(folder) else {}
     end,
 }
-local json: Testing.Json = {
+local json: Kura.SnapshotJson = {
     encode = function(value: unknown): string
         return serde.encode("json", value, true)
     end,

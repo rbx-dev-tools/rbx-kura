@@ -3,13 +3,13 @@
 --
 -- A scenario only sees a `Stage`. The servers run on the core of the library (the node of the
 -- transfer scenarios), with the transfers module beside the transactions. Each scenario runs with
--- one of two libraries: `ours`, the module of `src/modules/transactions`, and `naive`, a
+-- one of two libraries: `ours`, the module of `modules/transactions`, and `naive`, a
 -- transaction made of one write per record with no decision, which every scenario must catch.
 local KuraTypes = require("../../src/KuraTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SimTypes = require("../sim/SimTypes")
-local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
+local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local TransferTypes = require("../transfers/TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
 
@@ -158,7 +158,7 @@ export type Summary = {
     steps: number,
 }
 
--- One change of one place of a file of `src/modules/transactions` that a spec must catch. `old`
+-- One change of one place of a file of `modules/transactions` that a spec must catch. `old`
 -- is plain text found exactly once in the file; `model` names the broken variant of spec/broken
 -- the mutant is the Luau form of.
 export type Mutant = { file: string, old: string, new: string, model: string? }

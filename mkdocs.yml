@@ -129,6 +129,7 @@ extra:
 nav:
   - Home: index.md
   - Getting started:
+      - Installation: installation.md
       - Build a small game: getting-started.md
   - Guides:
       - The example game: guides/example-game.md

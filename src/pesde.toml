@@ -1,0 +1,11 @@
+# The core of Kura. It exports no module: each module is a package of its own (modules/).
+name = "kura/kura"
+version = "0.1.0"
+description = "Player data for Roblox: sessions, slices, operations and saves, with no module"
+license = "MPL-2.0"
+repository = "https://github.com/rbx-dev-tools/rbx-playerdata"
+
+[target]
+environment = "roblox"
+lib = "init.luau"
+build_files = ["."]

@@ -12,41 +12,52 @@ The core knows ownership, conditional writes, slices and operations, and nothing
 | [Shared data](../modules/shared.md) | Games with guilds, clans or global counters: a value several servers write at once, with no owner | P6 |
 | [Audit events](../modules/audit-and-switches.md#audit-events) | Every game in production, to see its economy | A4, I2, I5 |
 | [Switches](../modules/audit-and-switches.md#switches) | Every game in production, to turn a feature off live | X1 |
+| [Player text](../modules/player-text.md) | Games where a player writes text others read | E11 |
+| [Rate limit](../modules/rate-limit.md) | Games that limit how often a player may do something | E6 |
 
-Every module is created from the one entry of the library, on the instance: `Kura.createReceipts(store)`, `Kura.createInbox(store)`. Receipts and transfers are ready to use; trades, dropped items, audit, switches and player text are written, tested on the core, and still hardening.
+Every module is a **package of its own**, beside the core package `Kura`: a game installs the core and only the modules it wants, from the same git tag ([Installation](../installation.md)), and creates each one on the instance: `Receipts.create(store)`, `Inbox.create(store)`. Receipts and transfers are ready to use; trades, dropped items, audit, switches and player text are written, tested on the core, and still hardening.
 
 ## Turning a module on
 
-A game requires one entry, `Kura`, and turns a module on by calling its `create<Module>` function on the instance. There is no other way to load a module. A module a game never creates costs nothing at run time: it registers no plug-in, and its zone never appears in a record.
+A game requires the core, `Kura`, and the entry of each module it installed, and turns a module on by calling its `create` function on the instance. The core loads no module: a module a game did not install is not in its place at all, and one it installed but never creates costs nothing at run time: it registers no plug-in, and its zone never appears in a record.
 
 ```luau
-local Kura = require(ServerStorage.Kura)
+local Kura = require(ServerStorage.Packages.Kura)
+local Receipts = require(ServerStorage.Packages.Receipts)
 
 local store = Kura.createStore({ storeName = "mygame" })
-local receipts = Kura.createReceipts(store)
+local receipts = Receipts.create(store)
 ```
 
-| Module | What the entry gives |
-|---|---|
-| receipts | `createReceipts` |
-| game passes | `createGamePasses` |
-| inbox | `createInbox`, and `sweepOutbox` for a tool |
-| drops | `createDrops` |
-| transactions | `createTransactions`, and `sweepTransactions` for a tool |
-| shared | `createShared` |
-| audit | `createAudit`, `createAnalyticsSink`, `mapEconomyEvents` |
-| switches | `createSwitches` |
-| player text | `createPlayerText`, `createRobloxTextFilter` |
-| serializers | `serializers`: the combinators of a serializer (`record`, `array`, `map`), `bytes` and the compact form; the serializers of Roblox types are a [recipe page](../guides/roblox-serializers.md) |
+Every module follows one rule: the package is `kura/<name>` in the folder `modules/<name>` of the repository, its entry is required under the alias the game gives it in its `pesde.toml` (the pages use the name below), and `create(store, ...)` turns it on.
 
-The entry also exports the types of the modules (`Kura.Receipts`, `Kura.GamePasses`...). What a game's specs use, `createMemoryWorld`, `checkDeclarations` and `checkGameCode`, is the separate entry `testing`, which the main entry does not load. A file inside a module folder is not an entry: its path may change from one version to the next. The plug-in `rateLimit` is a package of its own, outside the library (`plugins/`).
+| Module | Package and folder | What its entry gives | Depends on |
+|---|---|---|---|
+| receipts | `kura/receipts`, `modules/receipts` | `create` | |
+| game passes | `kura/game_passes`, `modules/gamePasses` | `create` | |
+| inbox | `kura/inbox`, `modules/inbox` | `create`, and `sweepOutbox` for a tool | |
+| gifts | `kura/gifts`, `modules/gifts` | `create` | inbox, receipts |
+| drops | `kura/drops`, `modules/drops` | `create` | inbox |
+| orders | `kura/orders`, `modules/orders` | `create` | |
+| transactions | `kura/transactions`, `modules/transactions` | `create`, and `sweepTransactions` for a tool | |
+| shared | `kura/shared`, `modules/shared` | `create` | |
+| audit | `kura/audit`, `modules/audit` | `create`, `createAnalyticsSink`, `mapEconomyEvents` | |
+| switches | `kura/switches`, `modules/switches` | `create` | |
+| player text | `kura/player_text`, `modules/playerText` | `create` | |
+| rate limit | `kura/rate_limit`, `modules/rateLimit` | `create` | |
+
+Every module depends on the core; pesde installs what a module depends on with it, so a game that installs gifts gets the inbox and the receipts too. The core itself keeps what is not a module: the serializers (`Kura.serializers`: the combinators of a serializer, `record`, `array`, `map`, `bytes` and the compact form; the serializers of Roblox types are a [recipe page](../guides/roblox-serializers.md)), and `Kura.createRobloxTextFilter`, the text filter of the engine.
+
+Each module entry exports the types of its module (`Receipts.Receipts`, `Receipts.ReceiptInfo`, `GamePasses.Ownership`...). What a game's specs use, `createMemoryWorld`, `checkDeclarations` and `checkGameCode`, is the entry `testing`, which `Kura.loadTesting()` loads on demand, and whose types the core names (`Kura.MemoryWorld`, `Kura.SnapshotFiles`). A file inside a package other than its entry is not an entry: its path may change from one version to the next.
+
+A module reaches the core only the way a third-party plug-in would: through the entry of `Kura`, its store, the store's `host` (below), and `Kura.plugin`, the parts of the core a module builds on (the stored record, `readRecord` and `writeRecord`, and the generic helpers of the core). A game never needs `Kura.plugin`; a change of it is a change of the public surface, listed in the changelog.
 
 ## How a module plugs in
 
 A module is built on an instance:
 
 ```luau
-local receipts = Kura.createReceipts(store)
+local receipts = Receipts.create(store)
 ```
 
 It registers a **plug-in** with the core and returns its own API. The core calls a plug-in at a few fixed points and knows nothing else about it:

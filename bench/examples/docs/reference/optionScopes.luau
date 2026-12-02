@@ -1,7 +1,7 @@
 -- Options page: an option set at each of its scopes.
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 return function(services: Kura.Services)
     -- The instance: for every slice that sets nothing itself.

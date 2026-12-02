@@ -5,8 +5,8 @@
 local CoreRunFormat = require("../realcore/CoreRunFormat")
 local NamingFormat = require("../../src/core/naming/NamingFormat")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
-local SharedFormat = require("../../src/modules/shared/SharedFormat")
-local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
+local SharedFormat = require("../../modules/shared/SharedFormat")
+local TransactionFormat = require("../../modules/transactions/TransactionFormat")
 local buildName = require("../../src/core/naming/buildName")
 local coreStoreName = require("../realcore/coreStoreName")
 

@@ -350,9 +350,9 @@ Adapters today:
   `canMoveValue`. Values handed out are frozen, the default of the core;
   `--adapter kura-unfrozen` turns that off ([values.md](values.md)). The slice carries the validation and the migrations of the build (capability
   `schema`); the read without the cache is the fake's own (`server.getFresh`). Its
-  `processReceipt` is `receipts.process` of `src/modules/receipts`, registered on the instance as
+  `processReceipt` is `receipts.process` of `modules/receipts`, registered on the instance as
   a game registers it: the purchase id goes in the zone of the record with the grant, in one
-  write. Its `send` is `inbox.send` of `src/modules/inbox` (capability `transfers`): a gift or a
+  write. Its `send` is `inbox.send` of `modules/inbox` (capability `transfers`): a gift or a
   chest deposit is a debit and an outbox entry in one write, delivered once by sequence number.
   The chests are world records of the core, which `world` reads; no server of the test game holds
   one, so a deposit waits in the inbox of its chest and counts as in transit. `readStored` and
@@ -360,11 +360,11 @@ Adapters today:
   `teleport` is `teleportAsync` (capability `teleport`): the test game hands it the call to the
   platform, and a record the library loads again by itself, after a teleport that did not
   happen, reaches the game through the hooks `onReloading` and `onReloaded`. Its `transact` is
-  `transactions.transact` of `src/modules/transactions` (capability `transactions`,
+  `transactions.transact` of `modules/transactions` (capability `transactions`,
   `createCoreTransact`): the four steps of a trade are one transaction on the records of the
   server, with its decision keys in a store of their own (`createCoreDecisions`), and the game
   hears `done`, `abandoned` or `unresolved` once the `Pending` settles. Its `drops` are those of
-  `src/modules/drops` (capability `drops`, `createCoreDrops`), on the same inbox as the
+  `modules/drops` (capability `drops`, `createCoreDrops`), on the same inbox as the
   transfers: a dropped item moves from `items` to `ground` in its owner's record and stays
   there, listed in the zone of the module, until a pick-up, a transfer from the dropper to the
   picker, takes it, or it comes back. The game thus moves no value by hand on this adapter.

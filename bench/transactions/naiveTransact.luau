@@ -8,7 +8,7 @@ local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
 local TransferTypes = require("../transfers/TransferTypes")
 local createPending = require("../../src/libraries/createPending")
-local groupSteps = require("../../src/modules/transactions/groupSteps")
+local groupSteps = require("../../modules/transactions/groupSteps")
 
 -- The operation that sets a slice to a whole value, by slice.
 local ADOPT: { [string]: string } = { coins = "Coins.adopt", bag = "Bag.adopt" }

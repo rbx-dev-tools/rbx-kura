@@ -1,5 +1,5 @@
 -- Constants of the transaction scenarios.
-local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
+local TransactionFormat = require("../../modules/transactions/TransactionFormat")
 local TransferFormat = require("../transfers/TransferFormat")
 local buildName = require("../../src/core/naming/buildName")
 

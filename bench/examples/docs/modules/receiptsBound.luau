@@ -1,9 +1,9 @@
 -- Receipts page: the per-product handlers of `BindReceiptHandler`, instead of `ProcessReceipt`.
-local Kura = require("../../../../src")
+local Receipts = require("../../../../modules/receipts")
 
 -- `MarketplaceService` and `Enum` are `any` here: the standard platform the analysis runs on knows
 -- no Roblox global.
-return function(MarketplaceService: any, Enum: any, receipts: Kura.Receipts)
+return function(MarketplaceService: any, Enum: any, receipts: Receipts.Receipts)
     --- page
     MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receiptInfo)
         return Enum.ReceiptDecision[receipts.processBound(receiptInfo)]

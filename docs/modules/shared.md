@@ -4,6 +4,16 @@ For data several servers write at once, with no player who owns it: a guild (its
 
 A shared value lives in one key of its own, written with `UpdateAsync` by whichever server has something to add. Nobody holds a lease on it. What a server sends is not a value but **operations**: named, pure functions the write runs on what the key holds at that instant, the way a player record runs its operations. Two servers that deposit at the same moment both land, in some order, and neither overwrites the other.
 
+## Installing it
+
+The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+
+```toml
+Shared = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/shared" }
+```
+
+and require it beside the core: `local Shared = require(ServerStorage.Packages.Shared)`.
+
 ## A guild bank and a counter
 
 <!-- example: modules/guild -->
@@ -34,7 +44,7 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     })
 
     -- Before the first load, on every server that may write a guild.
-    local guilds = Kura.createShared(store, { kind = "guild", default = NO_GUILD })
+    local guilds = Shared.create(store, { kind = "guild", default = NO_GUILD })
     -- Operations of the guild: pure, run inside the write, on the value the key holds.
     local deposit = guilds.operation({
         name = "Guild.deposit",
@@ -78,7 +88,7 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     end)
 
     -- A global counter written by every server, at most once per call: nothing moves with it.
-    local eggs = Kura.createShared(store, { kind = "eggs", default = { count = 0 } :: Hatched })
+    local eggs = Shared.create(store, { kind = "eggs", default = { count = 0 } :: Hatched })
     local hatch = eggs.operation({
         name = "Eggs.hatch",
         run = function(counter, _: nil)
@@ -114,7 +124,7 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
 end
 ```
 
-Each kind is created once per server, before the first load, like every module: `createShared(store, { kind, default })`. Its operations are declared on the handle it returns, where the type of the value is known, so `run` needs no annotation but its arguments.
+Each kind is created once per server, before the first load, like every module: `Shared.create(store, { kind, default })`. Its operations are declared on the handle it returns, where the type of the value is known, so `run` needs no annotation but its arguments.
 
 ## Two paths
 

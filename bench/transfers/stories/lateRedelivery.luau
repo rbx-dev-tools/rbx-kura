@@ -1,7 +1,7 @@
-local InboxFormat = require("../../../src/modules/inbox/InboxFormat")
+local InboxFormat = require("../../../modules/inbox/InboxFormat")
 local TransferFormat = require("../TransferFormat")
 local TransferTypes = require("../TransferTypes")
-local deposit = require("../../../src/modules/inbox/deposit")
+local deposit = require("../../../modules/inbox/deposit")
 local readStored = require("../readStored")
 
 local LIMITS = {

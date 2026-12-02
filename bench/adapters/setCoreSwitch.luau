@@ -3,7 +3,7 @@
 -- command bar does, keeping the others. The store is the one that naming gives the switches. The
 -- tool yields, and answers true once the key is written.
 local NamingTypes = require("../../src/core/naming/NamingTypes")
-local SwitchFormat = require("../../src/modules/switches/SwitchFormat")
+local SwitchFormat = require("../../modules/switches/SwitchFormat")
 local WorldTypes = require("../sim/WorldTypes")
 local asTable = require("../../src/libraries/asTable")
 local buildName = require("../../src/core/naming/buildName")

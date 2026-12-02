@@ -1,6 +1,6 @@
 # Transactions
 
-The module under `src/modules/transactions`: what it guarantees, how a game uses it, what it asks
+The module under `modules/transactions`: what it guarantees, how a game uses it, what it asks
 of the core, and how it is proved. The protocol is the one of [`design.md`](design.md), section
 11.4, as the model checker left it ([`spec/Transfer.tla`](../spec/Transfer.tla),
 [`spec/README.md`](../spec/README.md)); this page says what the code added to it and where it
@@ -171,7 +171,7 @@ transaction (out of version 1).
 
 ### Specs
 
-`src/modules/transactions/*.spec.luau`, 83 tests, in two kinds.
+`modules/transactions/*.spec.luau`, 83 tests, in two kinds.
 
 On the simulated world of the bench, with servers on the core: a trade from end to end; the data
 untouched and the slices reserved until the decision, for a credit and for a change that moves no
@@ -425,7 +425,7 @@ prepare and what an ask keeps of memory (`prepareParticipant.spec`), the ask a s
   `sweepTransactions`, over Open Cloud, with an `open` that leaves live holders alone (see "On
   which host").
 - The per-player limit of E6 behind `allow`.
-- `src/modules/transactions/**` in the paths of `conformance.yml`, so that a change of the module
+- `modules/transactions/**` in the paths of `conformance.yml`, so that a change of the module
   alone runs the trade of the core suite: the token of the missions cannot edit a workflow.
 - A participant that leaves while its commit is being written loses what the collectors of the
   reserved slice still held (item 15 above). Closing that window means letting decided steps

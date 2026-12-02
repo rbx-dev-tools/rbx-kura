@@ -5,6 +5,16 @@ For any game that saves text a player wrote: a name, a sign, a message left for 
 !!! note "One fact still to measure"
     Whether `TextService:FilterStringAsync` accepts an author who is not in the server, and which `Enum.TextFilterContext` stored public text needs, is measured by the conformance case `filterAbsentAuthor` (a Luau execution task has no player); its result is not in the requirements yet. Until it is, the module filters in `PublicChat` by default; the option `context` changes it.
 
+## Installing it
+
+The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+
+```toml
+PlayerText = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/playerText" }
+```
+
+and require it beside the core: `local PlayerText = require(ServerStorage.Packages.PlayerText)`.
+
 ## What a game writes
 
 `Kura` is the module, `store` your instance, and `game` and `Enum` the engine's.
@@ -12,7 +22,7 @@ For any game that saves text a player wrote: a name, a sign, a message left for 
 <!-- example: modules/playerText -->
 ```luau
 -- Filters with TextService, at display.
-local playerText = Kura.createPlayerText(store, { maxLength = 80 })
+local playerText = PlayerText.create(store, { maxLength = 80 })
 -- The slice stores the raw text and its author.
 local sign = store.slice({
     key = "sign",
@@ -45,7 +55,7 @@ end
 
 ## The calls
 
-`createPlayerText(store, config?)`, at any time: the module registers nothing in the record. It filters with `config.filter` when given (a fake in a test), else with the text filter of the services of the instance (`TextService` in a game), and raises when there is neither; `context` (`"PublicChat"` or `"PrivateChat"`), `maxLength` (200 characters), `cacheSeconds` (300) and `maxEntries` (1,000 texts) have defaults.
+`PlayerText.create(store, config?)`, at any time: the module registers nothing in the record. It filters with `config.filter` when given (a fake in a test), else with the text filter of the services of the instance (`TextService` in a game), and raises when there is neither; `context` (`"PublicChat"` or `"PrivateChat"`), `maxLength` (200 characters), `cacheSeconds` (300) and `maxEntries` (1,000 texts) have defaults.
 
 | Call | Yields | What it does |
 |---|---|---|

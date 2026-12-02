@@ -1,16 +1,19 @@
 -- Receipts page: a developer product one player buys for another (A33).
+local Gifts = require("../../../../modules/gifts")
+local Inbox = require("../../../../modules/inbox")
 local Kura = require("../../../../src")
+local Receipts = require("../../../../modules/receipts")
 
 -- `prompt` is `MarketplaceService:PromptProductPurchase` in a game: the analysis knows no
 -- Roblox global.
-return function(store: Kura.Store, receipts: Kura.Receipts, prompt: (userId: number, productId: number) -> ())
+return function(store: Kura.Store, receipts: Receipts.Receipts, prompt: (userId: number, productId: number) -> ())
     --- page
     type Gems = { count: number }
     -- `prompt(userId, productId)` opens `MarketplaceService:PromptProductPurchase` for that player.
     local GEMS_GIFT = 1234567890 -- a developer product of your game
 
-    local inbox = Kura.createInbox(store)
-    local gifts = Kura.createGifts(store, receipts, inbox)
+    local inbox = Inbox.create(store)
+    local gifts = Gifts.create(store, receipts, inbox)
     local gems = store.slice<<Gems>>({ key = "gems", default = { count = 0 } })
     -- The giver paid Robux: the debit moves nothing.
     local give = gems.operation({

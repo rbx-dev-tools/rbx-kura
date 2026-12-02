@@ -2,6 +2,17 @@
 
 Two modules for every game in production: one to turn a feature off while it is live, one to see the economy. Both are created **before any player is loaded**.
 
+## Installing it
+
+Each module is a package of its own ([Installation](../installation.md)). Add the ones you use to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+
+```toml
+Switches = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/switches" }
+Audit = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/audit" }
+```
+
+and require them beside the core: `local Switches = require(ServerStorage.Packages.Switches)`, `local Audit = require(ServerStorage.Packages.Audit)`.
+
 ## Switches
 
 One key of a global store holds `{ [name]: boolean }`, written by a tool and never by a game server. Each server reads it every 30 seconds, and `switches.get(name)` answers at once from the last read.
@@ -12,11 +23,12 @@ The module below is given your instance: the switches run on its services and re
 
 <!-- example: modules/switches -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Switches = require(game:GetService("ServerStorage").Packages.Switches)
 
 return function(store: Kura.Store)
     -- Before any player is loaded.
-    local switches = Kura.createSwitches(store, {
+    local switches = Switches.create(store, {
         -- What a switch is while the key does not name it. A channel left out is closed: name
         -- the channel of every module you use.
         defaults = { shop = true, gifts = true, trades = true, doubleCoins = false },
@@ -36,7 +48,7 @@ To turn a feature off, a tool writes the whole value. In Studio, the command bar
 
 <!-- example: modules/switchTool -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 local name = Kura.buildName({ storeName = "mygame" }, "switches", nil, true)
 -- The whole value is replaced: write every switch that must not take its default.
@@ -65,7 +77,7 @@ The key is `switches` in the store `<storeName>.switches`, for example `mygame.s
 
 ### The calls
 
-`createSwitches(store, config?)`, on the services of the instance: the key `switches` of the store its naming gives the kind `switches`, read without the cache. `config.defaults` is what a switch is while the key does not name it; `config.blockMovesWhenUnreadable` (true by default) refuses moves of value while the key cannot be read.
+`Switches.create(store, config?)`, on the services of the instance: the key `switches` of the store its naming gives the kind `switches`, read without the cache. `config.defaults` is what a switch is while the key does not name it; `config.blockMovesWhenUnreadable` (true by default) refuses moves of value while the key cannot be read.
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -94,7 +106,7 @@ For a large economy, a **sink** that posts the batches to your own collector (tu
 <!-- example: modules/audit -->
 ```luau
 local HttpService = game:GetService("HttpService")
-local collector: Kura.AuditSink = {
+local collector: Audit.Sink = {
     -- May yield and may raise. A batch that raises, or is not answered for in 30 seconds, is
     -- counted as lost and never sent again.
     send = function(batch)
@@ -102,7 +114,7 @@ local collector: Kura.AuditSink = {
     end,
 }
 -- Before any player is loaded.
-local audit = Kura.createAudit(store, collector)
+local audit = Audit.create(store, collector)
 ```
 
 For a modest game, the sink of `AnalyticsService`: each total that moved becomes an economy event, a source when it rose and a sink when it fell.
@@ -110,14 +122,14 @@ For a modest game, the sink of `AnalyticsService`: each total that moved becomes
 <!-- example: modules/analyticsSink -->
 ```luau
 -- Logs to AnalyticsService.
-local sink = Kura.createAnalyticsSink(store, {
+local sink = Audit.createAnalyticsSink(store, {
     currencies = { coins = "Coins" }, -- total name -> currency name; others are not logged
 })
 ```
 
 ### The calls
 
-`createAudit(store, sink, config?)`, on the services of the instance (its clocks, tasks, reports, job id and build). `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults.
+`Audit.create(store, sink, config?)`, on the services of the instance (its clocks, tasks, reports, job id and build). `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults.
 
 | Call | What it does |
 |---|---|
@@ -126,7 +138,7 @@ local sink = Kura.createAnalyticsSink(store, {
 | `stats()` | `emitted`, `sent`, `dropped`, `lostBatches`, `lostEvents`, `waiting`. |
 | `stop()` | Stops listening. What waits is not sent. |
 
-`createAnalyticsSink(store, config?)`: logs to the AnalyticsService of the services of the instance, or to `config.analytics`; `currencies` maps a total name to a currency name (a total left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
+`Audit.createAnalyticsSink(store, config?)`: logs to the AnalyticsService of the services of the instance, or to `config.analytics`; `currencies` maps a total name to a currency name (a total left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
 
 ### What is guaranteed, and the limits
 

@@ -4,13 +4,23 @@ A plug-in for any game whose players can repeat a gesture that writes or moves v
 
 Each player has a bucket of tokens, `burst` deep and refilled at `perMinute`. An operation the game names spends one token; when the bucket is empty it is refused with `Limited` before it runs, and nothing changes.
 
+## Installing it
+
+The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+
+```toml
+RateLimit = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/rateLimit" }
+```
+
+and require it beside the core: `local RateLimit = require(ServerStorage.Packages.RateLimit)`.
+
 ## What a game writes
 
-The plug-in is a package of its own, outside the library: copy the folder `plugins/rateLimit` beside it (here as `ServerStorage.RateLimit`). `Kura` is the library, `store` your instance.
+The plug-in is a package of its own, installed as above (here as `ServerStorage.Packages.RateLimit`). `Kura` is the core, `store` your instance.
 
 <!-- example: modules/rateLimit -->
 ```luau
-local createRateLimit = require(game:GetService("ServerStorage").RateLimit.createRateLimit)
+local RateLimit = require(game:GetService("ServerStorage").Packages.RateLimit)
 
 type Sign = { text: string }
 
@@ -25,7 +35,7 @@ return function(store: Kura.Store)
     })
     -- Three writes at once, then one every ten seconds: a fourth in a burst is refused with
     -- "Limited" before it runs, and changes nothing.
-    local limit = createRateLimit(store, { operations = { "Signs.write" }, perMinute = 6, burst = 3 })
+    local limit = RateLimit.create(store, { operations = { "Signs.write" }, perMinute = 6, burst = 3 })
 
     -- Never yields. Answers why the write was refused, or nil.
     local function writeSign(userId: number, text: string): Kura.Reason?
@@ -39,7 +49,7 @@ end
 
 ## The calls
 
-`createRateLimit(store, config)`, before any player is loaded. `config.operations` names the operations that count; `perMinute`, the refill (6), and `burst`, the depth (3), have defaults.
+`RateLimit.create(store, config)`, before any player is loaded. `config.operations` names the operations that count; `perMinute`, the refill (6), and `burst`, the depth (3), have defaults.
 
 | Call | Yields | What it does |
 |---|---|---|

@@ -7,7 +7,7 @@
 -- what `GetNonChatStringForBroadcastAsync` and `GetNonChatStringForUserAsync` gave: the text, or
 -- the error. The author id is made up, of the right shape; an id of 0 is there to see the error
 -- the service gives for an author that cannot exist.
-local PlayerTextTypes = require("../../../../src/modules/playerText/PlayerTextTypes")
+local PlayerTextTypes = require("../../../../modules/playerText/PlayerTextTypes")
 local RealTypes = require("../RealTypes")
 local safeCall = require("../../../../src/libraries/safeCall")
 

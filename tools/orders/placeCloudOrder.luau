@@ -8,8 +8,8 @@
 --   local result = placeCloudOrder(call, { kind = "apply", by = "support", operation = "Admin.giveCoins", args = 100 }, "ticket-4521")
 local CloudOrderTypes = require("./CloudOrderTypes")
 local KuraTypes = require("../../src/KuraTypes")
-local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
-local buildOrder = require("../../src/modules/orders/buildOrder")
+local OrdersTypes = require("../../modules/orders/OrdersTypes")
+local buildOrder = require("../../modules/orders/buildOrder")
 local sendCloudOrder = require("./sendCloudOrder")
 
 local function placeCloudOrder(

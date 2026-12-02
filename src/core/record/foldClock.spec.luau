@@ -1,16 +1,16 @@
 -- The fold of requirement A20 (design 29.5): the stamp of an owner write enters `meta.clock` at the
 -- next write, whoever makes it, and every transform of the library on a record starts with it.
-local InboxTypes = require("../../modules/inbox/InboxTypes")
-local OrdersTypes = require("../../modules/orders/OrdersTypes")
+local InboxTypes = require("../../../modules/inbox/InboxTypes")
+local OrdersTypes = require("../../../modules/orders/OrdersTypes")
 local RecordTypes = require("./RecordTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
-local depositTransform = require("../../modules/inbox/depositTransform")
+local depositTransform = require("../../../modules/inbox/depositTransform")
 local foldClock = require("./foldClock")
 local fs = require("@lune/fs")
 local listSources = require("../../../bench/libraries/listSources")
-local orderTransform = require("../../modules/orders/orderTransform")
+local orderTransform = require("../../../modules/orders/orderTransform")
 local readRecord = require("./readRecord")
 local writeRecord = require("./writeRecord")
 
@@ -30,12 +30,12 @@ local CALLS: { [string]: string | false } = {
     ["src/core/session/acquireRecord.luau"] = "src/core/session/acquireRecord.luau",
     ["src/core/session/quarantineRecord.luau"] = false, -- the quarantine copy, written once
     ["src/core/session/sendSave.luau"] = "src/core/session/sendSave.luau",
-    ["src/modules/inbox/deposit.luau"] = "src/modules/inbox/depositTransform.luau",
-    ["src/modules/orders/placeOrder.luau"] = "src/modules/orders/orderTransform.luau",
-    ["src/modules/receipts/createReceiptBench.luau"] = false, -- a port of the bench: passes it on
-    ["src/modules/shared/eraseShared.luau"] = false, -- a shared key (design 34.3), not a record
-    ["src/modules/shared/pumpQueue.luau"] = false, -- a shared key (design 34.3), not a record
-    ["src/modules/transactions/createDecisionStore.luau"] = false, -- a decision key, not a record
+    ["modules/inbox/deposit.luau"] = "modules/inbox/depositTransform.luau",
+    ["modules/orders/placeOrder.luau"] = "modules/orders/orderTransform.luau",
+    ["bench/modules/createReceiptBench.luau"] = false, -- a port of the bench: passes it on
+    ["modules/shared/eraseShared.luau"] = false, -- a shared key (design 34.3), not a record
+    ["modules/shared/pumpQueue.luau"] = false, -- a shared key (design 34.3), not a record
+    ["modules/transactions/createDecisionStore.luau"] = false, -- a decision key, not a record
     ["src/testing/interceptCalls.luau"] = false, -- a port of the specs: passes it on
 }
 

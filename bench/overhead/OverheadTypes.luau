@@ -1,9 +1,9 @@
 -- Types of the record overhead measure (docs/bench.md, "What the library stores in a record"): what
 -- the library keeps in a player's record besides the game's slices, and the same for ProfileStore.
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local KuraTypes = require("../../src/KuraTypes")
-local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
-local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
+local OrdersTypes = require("../../modules/orders/OrdersTypes")
+local ReceiptTypes = require("../../modules/receipts/ReceiptTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local TestingTypes = require("../../src/testing/TestingTypes")
 

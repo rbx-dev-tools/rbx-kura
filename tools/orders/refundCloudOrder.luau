@@ -4,9 +4,9 @@
 -- `placeCloudOrder`.
 local CloudOrderTypes = require("./CloudOrderTypes")
 local KuraTypes = require("../../src/KuraTypes")
-local OrdersFormat = require("../../src/modules/orders/OrdersFormat")
-local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
-local buildOrder = require("../../src/modules/orders/buildOrder")
+local OrdersFormat = require("../../modules/orders/OrdersFormat")
+local OrdersTypes = require("../../modules/orders/OrdersTypes")
+local buildOrder = require("../../modules/orders/buildOrder")
 local sendCloudOrder = require("./sendCloudOrder")
 
 local function refundCloudOrder(call: CloudOrderTypes.CloudCall, refund: OrdersTypes.Refund): KuraTypes.Result<nil>

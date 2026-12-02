@@ -3,10 +3,10 @@
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
-local SharedFormat = require("../../src/modules/shared/SharedFormat")
+local SharedFormat = require("../../modules/shared/SharedFormat")
 local asTable = require("../../src/libraries/asTable")
 local buildName = require("../../src/core/naming/buildName")
-local readSharedKey = require("../../src/modules/shared/readSharedKey")
+local readSharedKey = require("../../modules/shared/readSharedKey")
 
 local function createCoreSharedLayout(naming: NamingTypes.Context): AdapterTypes.SharedLayout
     local function nameOf(kind: string, id: string): NamingTypes.Name

@@ -3,10 +3,10 @@
 --
 -- A scenario only sees a `Stage`. The stage puts each server on the core of the library
 -- (`createCore`), with the transfers and the dropped items built on it as a game builds them.
-local DropTypes = require("../../src/modules/drops/DropTypes")
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local DropTypes = require("../../modules/drops/DropTypes")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local KuraTypes = require("../../src/KuraTypes")
-local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
+local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SimTypes = require("../sim/SimTypes")

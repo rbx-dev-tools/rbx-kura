@@ -1,10 +1,11 @@
 -- Player text page: a sign a player writes and others read.
 local Kura = require("../../../../src")
+local PlayerText = require("../../../../modules/playerText")
 
 return function(store: Kura.Store)
     --- page
     -- Filters with TextService, at display.
-    local playerText = Kura.createPlayerText(store, { maxLength = 80 })
+    local playerText = PlayerText.create(store, { maxLength = 80 })
     -- The slice stores the raw text and its author.
     local sign = store.slice({
         key = "sign",

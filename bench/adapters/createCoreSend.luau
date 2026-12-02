@@ -1,5 +1,5 @@
 -- The capability `transfers` of the core's adapter: `Library.send` through `inbox.send` of the
--- transfers module (`src/modules/inbox`, design 11.3). Each transfer of `gameTransfers` is declared
+-- transfers module (`modules/inbox`, design 11.3). Each transfer of `gameTransfers` is declared
 -- on the inbox with the operations of the core that carry its debit and its credit, so a gift or a
 -- deposit is a debit and an outbox entry in one write, delivered once by sequence number.
 --
@@ -10,7 +10,7 @@
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local KuraTypes = require("../../src/KuraTypes")
 local gameTransfers = require("../game/gameTransfers")
 

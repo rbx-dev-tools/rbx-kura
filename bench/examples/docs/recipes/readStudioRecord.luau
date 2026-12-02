@@ -2,7 +2,7 @@
 -- `game` is `any` here: the standard platform the analysis runs on knows no Roblox global.
 return function(game: any)
     --- page
-    local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+    local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
     -- A place file opened from disk has no universe: give the session the ids of your experience.
     game:SetUniverseId(1234567890)

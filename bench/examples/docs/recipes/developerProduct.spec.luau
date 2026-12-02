@@ -1,4 +1,5 @@
 local Kura = require("../../../../src")
+local Receipts = require("../../../../modules/receipts")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local declareCoins = require("./coins")
@@ -11,7 +12,7 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
         local shared = declareCoins(store)
-        local marketplace: { ProcessReceipt: ((info: Kura.ReceiptInfo) -> string)? } = {}
+        local marketplace: { ProcessReceipt: ((info: Receipts.ReceiptInfo) -> string)? } = {}
         local game = {
             GetService = function(_: unknown, _: string)
                 return marketplace
@@ -23,7 +24,7 @@ return function(spec: SpecTypes.Spec)
         local processReceipt = marketplace.ProcessReceipt
         expect.truthy(processReceipt, "ProcessReceipt is set")
         if processReceipt ~= nil then
-            local info: Kura.ReceiptInfo = { PurchaseId = "purchase-1", PlayerId = USER, ProductId = 1234567890 }
+            local info: Receipts.ReceiptInfo = { PurchaseId = "purchase-1", PlayerId = USER, ProductId = 1234567890 }
             expect.equal(processReceipt(info), "granted")
             expect.equal(processReceipt(info), "granted", "asked again")
         end

@@ -1,5 +1,5 @@
 -- Constants of the adapter of this repository's core (`createKuraAdapter`).
-local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
+local TransactionFormat = require("../../modules/transactions/TransactionFormat")
 local buildName = require("../../src/core/naming/buildName")
 
 local GAME = "bench"

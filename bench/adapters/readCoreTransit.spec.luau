@@ -1,4 +1,4 @@
-local InboxFormat = require("../../src/modules/inbox/InboxFormat")
+local InboxFormat = require("../../modules/inbox/InboxFormat")
 local SpecTypes = require("../spec/SpecTypes")
 local readCoreTransit = require("./readCoreTransit")
 

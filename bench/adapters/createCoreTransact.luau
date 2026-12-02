@@ -1,11 +1,11 @@
 -- The capability `transactions` of the core's adapter: `Library.transact` through the transactions
--- module (`src/modules/transactions`, design 11.4), the way a game is meant to use it. Each step of
+-- module (`modules/transactions`, design 11.4), the way a game is meant to use it. Each step of
 -- the game is a step of the module on the record of its session, under the operation of the core
 -- of the same name; the call waits for the `Pending` to settle and says what it settled as.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local KuraTypes = require("../../src/KuraTypes")
-local createTransactions = require("../../src/modules/transactions/createTransactions")
+local createTransactions = require("../../modules/transactions/createTransactions")
 local exhaustiveMatch = require("../../src/libraries/exhaustiveMatch")
 
 type CoreOperations = CoreAdapterTypes.CoreOperations

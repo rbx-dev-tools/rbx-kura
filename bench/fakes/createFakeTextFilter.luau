@@ -2,7 +2,7 @@
 -- `TextService:FilterStringAsync`, until the measurement `filterAbsentAuthor` says otherwise. It
 -- accepts any author over 0, present or not, in either context, and hides nothing; an author of 0
 -- raises.
-local PlayerTextTypes = require("../../src/modules/playerText/PlayerTextTypes")
+local PlayerTextTypes = require("../../modules/playerText/PlayerTextTypes")
 
 local function createFakeTextFilter(): PlayerTextTypes.TextFilter
     return {

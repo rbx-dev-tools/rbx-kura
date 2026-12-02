@@ -48,14 +48,14 @@ A hook runs on the server that holds the record, synchronously, inside the call 
 
 Modules apply operations too, and `origin` tells which. Two kinds are never asked about, and the core applies them without a hook: the **credit** of a transfer (a gift arriving) and the **grant** of a purchase (anything the game's receipt handler applies). They complete a move that already happened, the debit of the sender or the payment of the buyer, so no answer could help: a credit refused for a reason that passes (`"Limited"`, `"Closed"`) would wait, and every later gift of the same sender behind it, as long as the hook refuses; refused for any other reason it would be parked; a refused grant answers `NotProcessedYet` at every retry of the purchase, and the player paid. A rule that must stop value from arriving stops it where it leaves: the debit, or the shop channel of the receipts module.
 
-### Sharing a rule: a plug-in, in `plugins/`
+### Sharing a rule: a plug-in, a package of its own
 
-A rule used by several games can live in a folder of its own, a plug-in. It works exactly like a rule written in the game; only the place of the code changes: a folder of `plugins/` built on the two hooks and nothing else, publishable as its own package. `plugins/rateLimit` is the first one: a token bucket per player on the operations a game names, refused with `"Limited"` (requirement E6). It counts the game's own calls and the debits a player sends (`origin` `"game"` or `"debit"`), so a gift whose debit operation is listed is limited like any gesture; an item given back spends no token, and a credit is never asked about.
+A rule used by several games can live in a folder of its own, a plug-in. It works exactly like a rule written in the game; only the place of the code changes: a package of its own built on the two hooks and nothing else, installed like the modules ([Installation](../installation.md)). `rateLimit` (`modules/rateLimit`) is the first one: a token bucket per player on the operations a game names, refused with `"Limited"` (requirement E6). It counts the game's own calls and the debits a player sends (`origin` `"game"` or `"debit"`), so a gift whose debit operation is listed is limited like any gesture; an item given back spends no token, and a credit is never asked about.
 
 ```luau
-local createRateLimit = require(path.to.plugins.rateLimit.createRateLimit)
+local RateLimit = require(path.to.Packages.RateLimit)
 
-local limit = createRateLimit(store, {
+local limit = RateLimit.create(store, {
     operations = { "Trades.offer", "Gifts.send" },
     perMinute = 6,
     burst = 3,

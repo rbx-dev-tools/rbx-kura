@@ -3,15 +3,18 @@
 -- `lune run completion`, as in `shopFeature.luau`; the expectations are in `completionCases.luau`.
 -- Analysed, never run; stylua leaves this folder alone.
 local Kura = require("../../../src")
+local Drops = require("../../../modules/drops")
+local Inbox = require("../../../modules/inbox")
+local Transactions = require("../../../modules/transactions")
 
 type Coins = { balance: number }
 type Bag = { swords: { [string]: { dropped: boolean } } }
 
 return function(services: Kura.Services, sellerId: number, buyerId: number)
     local store = Kura.createStore({ services = services, storeName = "mygame" })
-    local transactions = Kura.createTransactions(store)
-    local inbox = Kura.createInbox(store)
-    local drops = Kura.createDrops(store, inbox)
+    local transactions = Transactions.create(store)
+    local inbox = Inbox.create(store)
+    local drops = Drops.create(store, inbox)
 
     local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
     local bag = store.slice<<Bag>>({ key = "bag", default = { swords = {} } })

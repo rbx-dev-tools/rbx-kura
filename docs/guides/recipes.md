@@ -266,7 +266,7 @@ end
 ```luau
 local COINS_500 = 1234567890 -- the id of your developer product
 
-local receipts = Kura.createReceipts(store) -- before any player is loaded
+local receipts = Receipts.create(store) -- before any player is loaded
 local purchase = coins.operation({
     name = "Coins.purchase",
     category = "Purchase",
@@ -293,7 +293,7 @@ More in [Receipts](../modules/receipts.md).
 ```luau
 -- Call it before any player is loaded.
 return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
-    local inbox = Kura.createInbox(store)
+    local inbox = Inbox.create(store)
     local give = coins.operation({
         name = "Coins.give",
         run = function(data, gift: { amount: number }): ({ balance: number }?, nil)
@@ -334,7 +334,7 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
             return { balance = data.balance + amount }, data.balance + amount
         end,
     })
-    local orders = Kura.createOrders(store) -- before the first load
+    local orders = Orders.create(store) -- before the first load
     -- Yields. Check who asks before calling it. The ticket id makes a retry safe.
     return function(userId: number, amount: number, ticket: string): string
         local placed = orders.apply(userId, ticket, giveCoins, amount, { by = "support" })
@@ -439,7 +439,7 @@ Data with no value (a volume, a language, a key binding) needs no lock: an insta
 
 <!-- example: recipes/settings -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 type Settings = { music: number, language: string }
 
@@ -477,7 +477,7 @@ Stop the playtest, then in the command bar (the session needs [a universe](studi
 
 <!-- example: recipes/resetStudioPlayer -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 -- The same `storeName` as your `createStore` in Studio. The last argument says "this is
 -- Studio", which lets the negative ids of a local playtest name a key.
@@ -686,7 +686,7 @@ A restore is also refused with `Busy` while value is on its way in the record: a
 
 <!-- example: recipes/readStudioRecord -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 -- A place file opened from disk has no universe: give the session the ids of your experience.
 game:SetUniverseId(1234567890)
