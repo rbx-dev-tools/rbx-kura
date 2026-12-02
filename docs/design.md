@@ -50,6 +50,7 @@ is at the end of that list.
 29. [Version 8: what games need](#29-version-8-what-games-need)
 30. [Codec and migration lists](#30-codec-and-migration-lists)
 31. [The developer surface after three adoptions](#31-the-developer-surface-after-three-adoptions)
+32. [Parity with other libraries](#32-parity-with-other-libraries)
 
 ## 1. Principles
 
@@ -4899,3 +4900,34 @@ the first arrival.
 **Why on the host.** `bindPlayers` is built on the instance's public calls and its host, as a
 module is; a seal on the instance would be one more public call that only the loader needs.
 Totals and uniques declared late keep their own message, which already names the slice.
+
+## 32. Parity with other libraries
+
+The API parity table compares the calls a game finds in the libraries it could have chosen with
+the calls of this one. Each subsection here builds one or more of its missing rows, with the same
+shape as section 31: a requirement, the smallest design that answers it, and what it leaves out.
+
+### 32.1 The lifecycle of a session as the game sees it (A29)
+
+**Where a record stands.** A game could ask `sessionOf(id)`, which is nil both while a record
+loads and after its session ended, so a script could not tell "not yet" from "gone", nor see that
+a load waits on another server. `state(id)` answers a `RecordState`, one union of string
+literals: `None`, `Loading`, `Held`, `Teleporting` or `Releasing`, and a `LoadPhase` while it is
+`Loading`: `Reading` the key, `Waiting` for another server that holds the record (asked to release
+it, or watched until its lease runs out), `Resolving` once the record is taken and the plug-ins
+resolve it before `loaded`. `recordState` reads the session of the key in `context.sessions`,
+which holds it from the start of its load to its end, where `context.held` holds it only from
+`loaded`; a session the core holds but has not announced is still `Loading`, since the game cannot
+read it yet. The two internal states of a teleport, `Teleporting` and `Resolving`, are one for the
+game: the profile is read-only in both. The load loop sets the phase at each turn
+(`acquireRecord`), and `loadSession` sets `Resolving`.
+
+**Choices.** No `Released` and no `Refused`: the server keeps nothing per id once a session is
+over, so that no table grows with every player who ever visited, and `None` covers a record
+never loaded here, a released one and a load that stopped. How a session ended is told once, by
+`released`, and why a load stopped by `loadAsync` and `waitForLoad`. Migrations are no phase:
+they run inside the transform of the load's write, on a copy, without a yield, so no caller can
+see them under way. The phase is an answer of the same call and not a field of a table, so the
+common test stays `playerData.state(id) == "Held"`; the old solver widens the literals a call
+answers when they are bound to a local with no annotation (requirements, section 0), as it does
+for `saveAsync`, so the guide annotates the local.

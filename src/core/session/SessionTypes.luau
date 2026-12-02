@@ -53,6 +53,9 @@ export type Session = {
     handle: PlayerDataTypes.Session,
     epoch: number,
     state: State,
+    -- What the load waits for while the state is "Loading", and "Resolving" once the record is
+    -- taken and until `loaded` (A29): what `playerData.state` answers.
+    loadPhase: PlayerDataTypes.LoadPhase,
     -- Every declared slice by its key, as the game reads it.
     data: { [string]: unknown },
     -- Each slice this session changed, by key, with the last revision sent when it changed: the

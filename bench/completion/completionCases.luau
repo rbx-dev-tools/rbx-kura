@@ -47,6 +47,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "setDebug",
                         "signals",
                         "slice",
+                        "state",
                         "step",
                         "storage",
                         "subjectOf",
@@ -347,6 +348,19 @@ local cases: { CompletionTypes.Fixture } = {
                     items = { "args", "counterpart", "id", "operation", "origin", "record", "slice" },
                     exact = true,
                 },
+            },
+            {
+                marker = "state.typo",
+                what = "a state of a record compared with a text that is no state is a type error (A29)",
+                expect = { error = "Loadin" },
+                -- LuauSolverV2 lets a union of literals be compared with any text, as for reasons.
+                new = { noError = true },
+            },
+            {
+                marker = "phase.typo",
+                what = "a phase of a load compared with a text that is no phase is a type error (A29)",
+                expect = { error = "Wait" },
+                new = { noError = true },
             },
         },
     },

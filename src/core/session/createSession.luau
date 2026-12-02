@@ -31,6 +31,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         handle = { id = id, sessionId = sessionId, record = recordName(context.naming, id, isStudio) },
         epoch = 0,
         state = "Loading",
+        loadPhase = "Reading",
         data = {},
         changed = {},
         versions = {},

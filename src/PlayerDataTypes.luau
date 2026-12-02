@@ -170,6 +170,14 @@ export type AllowHook = (request: Request) -> Reason?
 -- of an old visit can never release the session of a new one. One table per session: two handles
 -- of the same session are the same table. `record` names the record, "<kind>/<key>".
 export type Session = { id: Id, sessionId: string, record: string }
+-- Where the record of an id stands on this server (A29, design 32.1): "None" when this server has
+-- no session on it (never loaded, released, or a load that stopped), "Loading" until `loaded`,
+-- "Held", "Teleporting" from a teleport's last write until it is settled, "Releasing".
+export type RecordState = "None" | "Loading" | "Held" | "Teleporting" | "Releasing"
+-- What a load waits for (A29): "Reading" the key, "Waiting" for another server that holds the
+-- record (asked to release it, or watched until its lease runs out), "Resolving" once the record
+-- is taken, while the plug-ins resolve it before `loaded`.
+export type LoadPhase = "Reading" | "Waiting" | "Resolving"
 
 -- What an applied operation moved, measured from the declared totals and uniques (A4).
 export type Applied = {
@@ -287,6 +295,9 @@ export type PlayerData = {
     waitForLoad: (id: Id, maxSeconds: number?) -> Result<Session>,
     -- The session this server holds for an id, nil when it holds none.
     sessionOf: (id: Id) -> Session?,
+    -- Where the record of an id stands on this server (A29), and while it is "Loading", what the
+    -- load waits for (nil otherwise). Never yields, sends nothing.
+    state: (id: Id) -> (RecordState, LoadPhase?),
 
     -- The records of a player beyond the profile (N7, N8): its save slots and what it has in each
     -- world, of the kinds the configuration declares. `createRecordAsync` lists the record in the

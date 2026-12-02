@@ -45,6 +45,7 @@ local moveRefusal = require("../session/moveRefusal")
 local nameRecord = require("../naming/nameRecord")
 local observe = require("./observe")
 local readEnvironment = require("../control/readEnvironment")
+local recordState = require("../session/recordState")
 local releaseOwned = require("../records/releaseOwned")
 local resolveContext = require("../naming/resolveContext")
 local resolveKinds = require("../records/resolveKinds")
@@ -346,6 +347,9 @@ local function createPlayerData(
         sessionOf = function(id: Id): PlayerDataTypes.Session?
             local session = context.held[id]
             return if session ~= nil then session.handle else nil
+        end,
+        state = function(id: Id): (PlayerDataTypes.RecordState, PlayerDataTypes.LoadPhase?)
+            return recordState(context, id)
         end,
         observe = function(bind: (id: Id) -> PlayerDataTypes.Cleanup?): PlayerDataTypes.Cleanup
             return observe(context, bind)

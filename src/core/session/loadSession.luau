@@ -78,6 +78,8 @@ local function loadSession(
     end
 
     session.state = "Held"
+    -- Taken, and not yet announced: the plug-ins resolve it, then `loaded` fires (A29).
+    session.loadPhase = "Resolving"
     -- What the lane runs: the types of the lane come from this function and from `mergeSaveKinds`.
     local function perform(kind: SessionTypes.SaveKind): SessionTypes.Answer
         -- A save asked while a grant runs takes its snapshot once the grant is whole (T5).

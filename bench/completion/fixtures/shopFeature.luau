@@ -207,5 +207,10 @@ return function(services: PlayerData.Services, userId: number)
     local stopObserving = coinsSlice.observe(function(_, value)
         local _shown = value.--[[@observe.value]]balance
     end)
+    -- Where the record stands on this server (A29): two unions of literals, annotated, since the
+    -- old solver widens the literals a call gives to an unannotated local.
+    local recordState: PlayerData.RecordState, loadPhase: PlayerData.LoadPhase? = playerData.state(userId)
+    local _loading = recordState == --[[@state.typo="Loadin"]]"Loading"
+    local _waiting = loadPhase == --[[@phase.typo="Wait"]]"Waiting"
     return stopListening, stopCollecting, stopAllowing, stopObserving
 end
