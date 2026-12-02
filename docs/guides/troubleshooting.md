@@ -41,7 +41,7 @@ The same error inside an operation or an edit means it runs in `clone` mode: clo
 The call answers `{ ok = false, reason = "Yielded" }`, and the output shows, with the stack:
 
 ```text
-[kura] error: the operation "Coins.slow" yielded: game code yielded where it must not (A12)
+[kura] error: the operation "Coins.slow" yielded: game code yielded where it must not
 ```
 
 Nothing in `run`, `edit`, a validator, a serializer, a valuable or a listener may wait: no `task.wait`, no data store or web request, no `WaitForChild`. Wait first, then change:
@@ -64,14 +64,14 @@ end
 
 **No message.** A key the library does not know yet is a new slice: every player starts from its default. The data under the old key is not lost, since slices a build does not declare are kept untouched. Put the key back as it was.
 
-To rename a slice on purpose, retire the old key and give the new slice a move, a first migration step that reads the old one:
+To rename a slice on purpose, retire the old key and give the new slice a move, a first migration step that reads the old one ([Migrations](migrations.md#retiring-or-renaming-a-slice) explains moves and the other changes of shape):
 
 <!-- example: troubleshooting/renameSlice -->
 ```luau
 return function(store: Kura.Store)
     -- The slice was declared with `key = "setting"` before: it is now retired.
     store.retiredSlice({ key = "setting" })
-    -- The first step of the new slice moves the old data in, on every record that holds it.
+    -- The first step of the new slice moves the old data in, for every player who has it.
     return store.slice({
         key = "settings",
         default = { music = true },
@@ -87,9 +87,9 @@ return function(store: Kura.Store)
 end
 ```
 
-The save that stores the result removes `setting` from the record and keeps its migration version one above its list, so a server still running the old build refuses the record (`NewerData`) instead of writing it back under the old key. A new player runs no move. A slice whose [`valuables`](../reference/api.md#the-instance) give an amount needs its move to declare `totals` too, so the load can check that no value appears or vanishes.
+The save that stores the result removes `setting` from the player's data and marks it retired, so a server still running the old build refuses that data (`NewerData`) instead of writing it back under the old key. A new player runs no move. A slice whose [`valuables`](../reference/api.md#the-instance) give an amount needs its move to declare `totals` too, so the load can check that no value appears or vanishes.
 
-A move that cannot work is refused before any record is read, at the first load (an error in Studio and in `checkDeclarations`):
+A move that cannot work is refused before any player's data is read, at the first load (an error in Studio and in `checkDeclarations`):
 
 ```text
 settings step 1 reads "settng", which is not a declared slice
@@ -163,7 +163,7 @@ In Studio and in tests this raises. In production the update is applied and coun
 ## 8. An operation that is not pure
 
 ```text
-the operation "Coins.roll" is not pure: two runs on the same input differ in the new value at balance (A11)
+the operation "Coins.roll" is not pure: two runs on the same input differ in the new value at balance
 ```
 
 In Studio and in tests each operation runs twice and must agree with itself. A clock, a random number or a variable outside the function makes two runs differ. Draw it before the call and pass it as an argument:
@@ -201,7 +201,7 @@ Players are sent away with your `loadFailed` message after about 90 seconds, and
 403: Cannot write to DataStore from studio if API access is not enabled.
 ```
 
-Nothing was written over the player's data: a failed load never creates or resets a record.
+Nothing was written over the player's data: a failed load never creates or resets it.
 
 To know it while it happens, read `store.health()` or listen to `store.signals.healthChanged`: `"Degraded"` after two failed or throttled data store calls in two minutes, `"Outage"` after five that are at least half the calls. It goes back to `"Healthy"` on its own once two minutes pass with no failure. A game can show a banner, or grey out a shop, from it.
 

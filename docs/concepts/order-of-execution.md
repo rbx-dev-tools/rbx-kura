@@ -73,7 +73,7 @@ Three rules follow:
 - **A serializer runs at every save and load**: it must be pure and must not yield, like a migration.
 - **A stored value that does not decode refuses the load** (`Corrupt`): the player's data is never replaced by the default. [Serializers for Roblox types](../guides/roblox-serializers.md) has the stored form of each type, and [values](../values.md) the details.
 
-**Changing how a slice is stored.** A serializer that once wrote data is never edited: the records it wrote must still decode. To store a slice another way, give `serializer` a list instead of one serializer, the old entries first and the new one last. The position of an entry is its **serializer version**, and the record keeps the version each slice was written with (`meta.serializers = { home = 2 }`; a slice with no serializer is at version 0 and is not listed). A load decodes each slice with the entry that wrote it; a save writes with the last entry. A record whose serializer version is above the list, written by a newer build, is refused with `NewerData` before anything is written. Annotate each entry `Kura.AnySerializer`: the old type solver takes the type of the first entry for a whole list written inline. The snapshot test of the testing entry keeps the stored form of each entry and fails when one is edited, removed or reordered ([Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records)).
+**Changing how a slice is stored.** A serializer that once wrote data is never edited: the records it wrote must still decode. To store a slice another way, give `serializer` a list instead of one serializer, the old entries first and the new one last. The position of an entry is its **serializer version**, and the record keeps the version each slice was written with (`meta.serializers = { home = 2 }`; a slice with no serializer is at version 0 and is not listed). A load decodes each slice with the entry that wrote it; a save writes with the last entry. A record whose serializer version is above the list, written by a newer build, is refused with `NewerData` before anything is written. Annotate each entry `Kura.AnySerializer`: the old type solver takes the type of the first entry for a whole list written inline. The snapshot test of the testing entry keeps the stored form of each entry and fails when one is edited, removed or reordered ([testing your steps](../guides/migrations.md#testing-your-steps)).
 
 ```luau
 -- 1: the spawn as a map; 2: the spawn as an array, a third of the bytes. Append only.
@@ -85,9 +85,7 @@ type Home = { name: string, spawn: Vector3, wallColor: Color3 }
 local home = store.slice<<Home>>({ key = "home", default = DEFAULT_HOME, serializer = { asMap, asArray } })
 ```
 
-The shape of a slice changes the same way, through its `migrations`: an append-only list of steps whose position is the slice's **migration version** (`meta.versions`). A load runs, on a copy, every step above the stored version, and saves the result at the last one; a new player starts from the default at the last version and runs none.
-
-**Moving data between slices.** A step may be a move: `reads = { inventory = "coinsRenamed" }` and `move(old, sources)` in place of `up`, declared in the slice that receives the data. The load runs the inventory up to its step labelled `"coinsRenamed"`, then the move, then the inventory's next step, which drops what moved, then the rest of both lists: every step of every slice runs in one order computed from the declarations, the same for every record. A slice that left the game is declared with `retiredSlice({ key = "pets" })` and read with the label `"retired"`; the next save removes its data. These checks run at the first load: a source or a label that does not exist, a label on the last step of its slice, or moves that would each have to run before the other, raise in Studio and tests and refuse every load on a live server. Declare every slice before the first load.
+**Changing the shape of a slice.** The shape of the data changes the same way, through the slice's `migrations`: an append-only list of steps, each run once per player at their first load with the build that added it, on a copy, before anything is written. A new player starts from the default and runs none, a field added to the default needs no step, and a step can also move data from another slice. [Migrations: changing your data over time](../guides/migrations.md) shows each case with its example and the rules.
 
 #### Making it smaller: a table packed into a buffer
 
@@ -190,7 +188,7 @@ flowchart TB
     E --> F["The server shuts down: the module finishes<br/>or hands over its work"]
 ```
 
-For example, a purchase: Roblox asks the receipts module to grant a product, the module changes the player's data, and the purchase id is saved in the same write as the item. Only after that save succeeds does the module tell Roblox the purchase is done, so a purchase is never granted twice and never lost. [Modules as plug-ins](modules.md) lists every point, and [Writing a small module](writing-a-module.md) shows both in code.
+For example, a purchase: Roblox asks the receipts module to grant a product, the module changes the player's data, and the purchase id is saved in the same write as the item. Only after that save succeeds does the module tell Roblox the purchase is done, so a purchase is never granted twice and never lost. [Modules as plug-ins](modules.md) lists every point, and [Writing a plug-in](../guides/writing-a-plugin.md) shows both in code.
 
 ## In detail
 
@@ -206,7 +204,7 @@ The diagrams below use four participants:
 Two facts hold everywhere on this page:
 
 - **The data lives in memory.** `read`, `update`, `apply` and `applyAll` never touch the DataStore and never yield. A save writes what memory holds.
-- **Every write of a record is one `UpdateAsync`** whose transform checks that this server still owns the record ([Sessions and the lease](sessions.md)).
+- **Every write of a record is one `UpdateAsync`** whose transform checks that this server still owns the record ([Sessions](sessions.md)).
 
 ### 1. A player joins
 
@@ -233,9 +231,9 @@ sequenceDiagram
     G->>L: read, update, apply
 ```
 
-**What happens.** The library reads the key without the cache, then sends write 1. Write 1 only changes the header of the record (the owner and the epoch); the migrated, filled and validated data stays in memory and reaches the key with the first save, so a load can never put a default over existing data. When another server holds the record, write 1 writes a release request instead, and the library polls the key until the record is free, or until the holder stayed still long enough to be taken over ([Changing server](sessions.md#changing-server)). A load gives up after 90 seconds.
+**What happens.** The library reads the key without the cache, then sends write 1. Write 1 only changes the header of the record (who owns it, and since which session); the migrated, filled and validated data stays in memory and reaches the key with the first save, so a load can never put a default over existing data. When another server holds the record, write 1 writes a release request instead, and the library polls the key until the record is free, or until the holder stayed still long enough to be taken over ([Changing server](sessions.md#changing-server)). A load gives up after 90 seconds.
 
-The migrations and the validators run inside the transform, and the transform may run more than once for one load: that is why they must be pure. A slice the record never had starts from its `default` (its `studio` value in Studio), already at the last version of its lists. A slice the record never had but that receives a move starts just before that move instead, so it still gets what moves into it.  A slice that does not decode, does not validate, or whose migration fails refuses the whole load (`Corrupt`, `MigrationFailed`, `NewerData`, `Erased`, `Yielded`): nothing is reset, and `bindPlayers` sends the player away with your `loadFailed` message.
+The migrations and the validators run inside the transform, and the transform may run more than once for one load: that is why they must be pure. A slice the record never had starts from its `default` (its `studio` value in Studio), already at the last version of its lists. A slice the record never had but that receives a move starts just before that move instead, so it still gets what moves into it. A slice that does not decode, does not validate, or whose migration fails refuses the whole load (`Corrupt`, `MigrationFailed`, `NewerData`, `Erased`, `Yielded`): nothing is reset, and `bindPlayers` sends the player away with your `loadFailed` message.
 
 Then the values are deep-frozen, the session's periodic save is armed, and each module resolves the load (a gift waiting in the inbox, a trade left undecided). Only after all of that does your game see the session: `read` answers, `loaded` fires, `canMoveValueChanged` says value can move, and your `observe` binders run, in that order.
 
@@ -313,14 +311,14 @@ sequenceDiagram
 
 **What triggers it.** A change does **not** trigger a save: it marks its slice changed, and the next save carries it. Saves come from:
 
-- the **periodic timer** of each session, about every 10 seconds. This save is also the renewal of the lease, so it is sent even when nothing changed. When the request budget of the server is low, a periodic save that only renews, or carries changes, waits for room, but never more than 20 seconds after the last one;
+- the **periodic timer** of each session, about every 10 seconds. This save also renews the session, so it is sent even when nothing changed. When the request budget of the server is low, a periodic save that only renews, or carries changes, waits for room, but never more than 20 seconds after the last one;
 - **`saveAsync(id)`**, for a moment that matters to the game. It is limited to 6 per record per minute, and refused while the budget is low (`Failed`, nothing lost: the periodic save writes the change);
 - a **module**, when its work must be durable now (a developer product, a transfer);
 - a **teleport** or a **release** (sections 4 to 6).
 
 A session sends one write at a time: a save asked while another is on its way is queued, and two queued saves become one.
 
-**What happens.** The hooks of `store.beforeSave(hook)` run first, `hook(id, last)` for the record about to be saved, while its session is held: what one changes goes through `apply`, `update` or `applyAll` like any change, fires `changed`, and is in this save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), where the hooks run once, when the release is asked for, before the data becomes read-only. Then the `beforeSave` collectors of the slices run, so a feature that keeps state outside the slice (ammunition on an instance) hands it over; a value a collector returns is checked like any write and fires `changed`, with no operation. The snapshot is taken when the call leaves: every change made before that goes out in this save. The transform is pure and the service may run it several times. It writes only if this session still owns the record (the **storage fence**) and if this revision is newer than the last one stored, so a late copy of an old save never puts older data back. Zones of modules this server does not run are carried through unchanged ([Modules as plug-ins](modules.md)).
+**What happens.** The hooks of `store.beforeSave(hook)` run first, `hook(id, last)` for the record about to be saved, while its session is held: what one changes goes through `apply`, `update` or `applyAll` like any change, fires `changed`, and is in this save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), where the hooks run once, when the release is asked for, before the data becomes read-only. Then the `beforeSave` collectors of the slices run, so a feature that keeps state outside the slice (ammunition on an instance) hands it over; a value a collector returns is checked like any write and fires `changed`, with no operation. The snapshot is taken when the call leaves: every change made before that goes out in this save. The transform is pure and the service may run it several times. It writes only if this session still owns the record and if this revision is newer than the last one stored, so a late copy of an old save never puts older data back. Zones of modules this server does not run are carried through unchanged ([Modules as plug-ins](modules.md)).
 
 `NotOwned` means another server took the record: the session ends and `sessionLost` fires (`bindPlayers` sends the player away). `Failed` and `Unknown` keep the session, retry with back-off, and stop value moving until a save lands; a later write settles an `Unknown` and fires `saveResolved`. A save that finds a release request from another server stops value moving and releases the record (section 4, with the reason `Requested`).
 
@@ -356,7 +354,7 @@ sequenceDiagram
 
 **What happens.** From the moment the release starts, the data is read-only: `update` and `apply` answer `Releasing`, so nothing the player does in the last instants can be lost between the snapshot and the reply. The release is a save that also clears the owner; the record is free for the next server at once, with no lease to wait for.
 
-A release that fails is tried again with back-off for 25 seconds. If it still did not land, the session ends with `Unknown` (`released(id, "Unknown")`): the lock stays in the key with the last saved data, and the next server takes the record over once the lease ran out (about 35 seconds).
+A release that fails is tried again with back-off for 25 seconds. If it still did not land, the session ends with `Unknown` (`released(id, "Unknown")`): the key still names this server as its owner, with the last saved data, and the next server takes the record over once that claim runs out (about 35 seconds).
 
 | | Your game code may | Your game code may not |
 |---|---|---|
@@ -488,7 +486,7 @@ Every function you give the library, when it runs, and its rule. **No yield** me
 
 ## When game code yields
 
-Every function of yours the library calls runs to its end in one go. Each runs in a coroutine of its own; one that yields (`task.wait`, a data store call, an event's `Wait`) is stopped where it yields, its thread is closed, and the rest of it never runs (requirement A12). What that means for each kind:
+Every function of yours the library calls runs to its end in one go. Each runs in a coroutine of its own; one that yields (`task.wait`, a data store call, an event's `Wait`) is stopped where it yields, its thread is closed, and the rest of it never runs. What that means for each kind:
 
 | Kind | When it yields |
 |---|---|
