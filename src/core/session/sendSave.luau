@@ -7,6 +7,7 @@
 -- cached value (design 6.5): when the fresh read disagrees, nothing was written and the save
 -- counts as failed, to be tried again. A throttle code is told to the budget (E3).
 local BudgetTypes = require("../budget/BudgetTypes")
+local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("./SessionTypes")
 local SliceFormat = require("../slices/SliceFormat")
 local SliceTypes = require("../slices/SliceTypes")
@@ -16,6 +17,7 @@ local classifyError = require("./classifyError")
 local classifyThrottle = require("../budget/classifyThrottle")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local readFresh = require("./readFresh")
+local readKeyFacts = require("../record/readKeyFacts")
 local recordBytes = require("../record/recordBytes")
 local watchRecordSize = require("./watchRecordSize")
 local writeRecord = require("../record/writeRecord")
@@ -40,11 +42,12 @@ local function sendSave(
             end
         end
     end
-    local last: { seen: SessionTypes.SaveSeen?, bytes: number?, tooLarge: boolean } = { tooLarge = false }
+    local last: { seen: SessionTypes.SaveSeen?, bytes: number?, tooLarge: boolean, info: ServiceTypes.KeyInfo? } =
+        { tooLarge = false }
     local encodeJson = if services.json then services.json.encode else nil
     context.budget.spend()
     local function call(): boolean
-        local value = session.store:UpdateAsync(session.name.key, function(stored, info)
+        local value, keyInfo = session.store:UpdateAsync(session.name.key, function(stored, info)
             local record, seen = context.transforms.save(input, stored)
             last.seen = seen
             if record == nil then
@@ -62,6 +65,7 @@ local function sendSave(
             local userIds, metadata = carryKeyInfo(info, session.userId)
             return written, userIds, metadata
         end)
+        last.info = keyInfo
         return value ~= nil
     end
     local answer = callWithin(services.tasks.spawn, services.tasks.delay, services.tasks.resume, seconds, call)
@@ -92,6 +96,8 @@ local function sendSave(
     end
     if answer.value then
         watchRecordSize(context, session, last.bytes or 0)
+        -- The stamps of this write, on the service's clock (A31).
+        session.keyFacts = readKeyFacts(last.info) or session.keyFacts
     end
     if answer.value or seen.outcome == "Saved" then
         return { seen = seen, committed = answer.value, outcome = "Saved" }

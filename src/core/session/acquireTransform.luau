@@ -17,12 +17,15 @@
 -- on the value this very write replaces: a holder that renewed since it was watched is not the
 -- one observed, and nothing is written.
 --
--- It changes `meta.owner`, `meta.release` and `meta.written` only, never `data`: the prepared
+-- It changes `meta.owner`, `meta.release`, `meta.written` and, when it takes the record, the count
+-- of sessions of the zone `meta.clock` (A31), never `data`: the prepared
 -- data lives in memory and reaches the key with the first save, so a load can never put a
 -- template over existing data (E5). A refusal comes before the lock (S3).
 local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
+local countSession = require("../record/countSession")
 local createRecord = require("../record/createRecord")
+local readClock = require("../record/readClock")
 local readRecord = require("../record/readRecord")
 local refuseAcquire = require("./refuseAcquire")
 
@@ -30,12 +33,13 @@ type Input = SessionTypes.AcquireInput
 
 type Seen = SessionTypes.AcquireSeen
 
--- The record with another owner zone, release request and stamp; every other field as it was.
+-- The record with another owner zone, release request, stamp and zones; every other field as it was.
 local function with(
     record: RecordTypes.Record,
     owner: RecordTypes.Owner,
     release: RecordTypes.ReleaseRequest?,
-    written: RecordTypes.Written
+    written: RecordTypes.Written,
+    zones: { [string]: unknown }
 ): RecordTypes.Record
     return {
         format = record.format,
@@ -49,18 +53,34 @@ local function with(
             written = written,
             erased = record.meta.erased,
         },
-        zones = record.zones,
+        zones = zones,
     }
+end
+
+-- The session that takes the record, as the zone `meta.clock` keeps it (A31).
+local function holderOf(input: Input): RecordTypes.ClockHolder
+    return { session = input.sessionId, place = input.written.place, since = input.written.at }
 end
 
 local function acquireTransform(input: Input, value: unknown): (RecordTypes.Record?, Seen)
     if value == nil then
         local created = createRecord(input.sessionId, input.written)
+        local zones, sessions = countSession(created.zones, 0, input.request, holderOf(input))
+        created.zones = zones
         local fresh = input.prepare(created)
         if not fresh.ok then
             return nil, refuseAcquire(fresh.reason or "Corrupt", fresh.detail)
         end
-        return created, { outcome = "Acquired", adopted = false, epoch = 1, prepared = fresh, zones = created.zones }
+        return created,
+            {
+                outcome = "Acquired",
+                adopted = false,
+                epoch = 1,
+                prepared = fresh,
+                zones = zones,
+                sessions = sessions,
+                isNew = input.request and sessions == 1,
+            }
     end
     local record, problem: RecordTypes.Problem? = readRecord(value)
     if record == nil then
@@ -78,8 +98,18 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
     local owner = meta.owner
     local holderId = owner.sessionId
     if holderId == input.sessionId then
-        local adopted: Seen =
-            { outcome = "Acquired", adopted = true, epoch = owner.epoch, prepared = prepared, zones = record.zones }
+        -- Write 1 of this very session landed already, and counted this session (E2).
+        local clock = readClock(record.zones)
+        local sessions = if clock ~= nil then clock.sessions else owner.epoch
+        local adopted: Seen = {
+            outcome = "Acquired",
+            adopted = true,
+            epoch = owner.epoch,
+            prepared = prepared,
+            zones = record.zones,
+            sessions = sessions,
+            isNew = input.request and sessions == 1,
+        }
         return nil, adopted
     end
     local observed = input.observed
@@ -90,9 +120,17 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
         and observed.renewCount == owner.renewCount
     if holderId == nil or (input.due and still) then
         local mine: RecordTypes.Owner = { sessionId = input.sessionId, epoch = owner.epoch + 1, renewCount = 0 }
-        local taken = with(record, mine, nil, input.written)
-        local took: Seen =
-            { outcome = "Acquired", adopted = false, epoch = mine.epoch, prepared = prepared, zones = record.zones }
+        local zones, sessions = countSession(record.zones, owner.epoch, input.request, holderOf(input))
+        local taken = with(record, mine, nil, input.written, zones)
+        local took: Seen = {
+            outcome = "Acquired",
+            adopted = false,
+            epoch = mine.epoch,
+            prepared = prepared,
+            zones = zones,
+            sessions = sessions,
+            isNew = input.request and sessions == 1,
+        }
         return taken, took
     end
 
@@ -106,7 +144,7 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
     end
     -- The request names the session it targets, so a late one never ends a later session.
     local request: RecordTypes.ReleaseRequest = { target = holderId, targetEpoch = owner.epoch, by = input.sessionId }
-    return with(record, owner, request, input.written), waiting
+    return with(record, owner, request, input.written, record.zones), waiting
 end
 
 return acquireTransform

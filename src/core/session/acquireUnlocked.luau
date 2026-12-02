@@ -8,6 +8,7 @@ local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
 local createRecord = require("../record/createRecord")
 local isSessionRecord = require("../record/isSessionRecord")
+local readClock = require("../record/readClock")
 local readRecord = require("../record/readRecord")
 local refuseAcquire = require("./refuseAcquire")
 
@@ -32,7 +33,18 @@ local function acquireUnlocked(input: SessionTypes.AcquireInput, value: unknown)
     if not prepared.ok then
         return nil, refuseAcquire(prepared.reason or "Corrupt", prepared.detail)
     end
-    return nil, { outcome = "Acquired", adopted = false, epoch = 0, prepared = prepared, zones = record.zones }
+    -- No write, so no count (A31): the count the record has, and new when the key was absent.
+    local clock = readClock(record.zones)
+    return nil,
+        {
+            outcome = "Acquired",
+            adopted = false,
+            epoch = 0,
+            prepared = prepared,
+            zones = record.zones,
+            sessions = if clock ~= nil then clock.sessions else 0,
+            isNew = value == nil,
+        }
 end
 
 return acquireUnlocked

@@ -149,7 +149,7 @@ local function loadSession(
     end
 
     context.held[id] = session
-    context.signals.loaded.fire(id)
+    context.signals.loaded.fire(id, session.isNew, session.sessions)
     announceCanMoveValue(context, session)
     for _, bind in table.clone(context.binders) do
         -- Game code (A12): a binder that yields is reported and stopped there.

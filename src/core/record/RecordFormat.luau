@@ -20,6 +20,9 @@ return table.freeze({
     -- refused as corrupt: stores are wiped before release, with no conversion (design 30.9).
     FORMAT = 2,
     CORE_FIELDS = CORE_FIELDS,
+    -- The zone the core keeps its count of sessions in (A31, design 32.2): a zone, so every
+    -- writer, a build older than it included, carries it as it is. No plug-in may claim it.
+    CLOCK_ZONE = "clock",
     -- How long the value of a slice from before a migration is kept (S3). Not used by the core
     -- yet: the two-step activation waits for the switches module.
     PREMIGRATION_KEEP_DAYS = 14,

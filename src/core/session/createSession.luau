@@ -64,6 +64,9 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         endOutcome = "NotOwned",
         cleanups = {},
         replay = nil,
+        sessions = 0,
+        isNew = false,
+        keyFacts = nil,
     }
 end
 

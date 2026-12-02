@@ -7,11 +7,13 @@ local function buildView(
     registry: SliceTypes.Registry,
     exists: boolean,
     held: boolean,
-    data: { [string]: unknown }
+    data: { [string]: unknown },
+    info: PlayerDataTypes.RecordInfo?
 ): PlayerDataTypes.View
     local view: PlayerDataTypes.View = {
         exists = exists,
         held = held,
+        info = info,
         read = function<T>(slice: PlayerDataTypes.Slice<T>): T?
             if registry.slices[slice.key] == nil then
                 error(`the slice "{slice.key}" was not declared on this instance`, 2)

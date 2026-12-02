@@ -48,6 +48,18 @@ export type Record = {
     zones: { [string]: unknown },
 }
 
+-- The zone `meta.clock` (requirement A31, design 32.2), written by write 1 only and carried by
+-- every other write as a zone it does not know. `sessions` counts the acquisitions of a player's
+-- load, a tool's quiet load excepted; a record from before the zone starts from its epoch.
+-- `holder` is the session write 1 last gave the record to, with its place and the date its server
+-- read on its own clock when it took it (`written.at`): a date for people, never for a duration.
+export type ClockHolder = { session: string, place: number, since: number }
+export type Clock = { sessions: number, holder: ClockHolder? }
+
+-- What the service's key info said of the key at the last write or read this server saw (A31):
+-- its times in seconds on the service's clock, and the user ids and metadata it carries.
+export type KeyFacts = { created: number, updated: number, userIds: { number }, metadata: { [string]: unknown } }
+
 -- Why a stored value is not a record this build can hold: not a record of this library, or one
 -- written by a newer format.
 export type Problem = "Corrupt" | "NewerData"

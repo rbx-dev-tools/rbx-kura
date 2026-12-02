@@ -222,7 +222,9 @@ export type Applied = {
 export type Config = ConfigTypes.Config
 
 export type PlayerDataSignals = {
-    loaded: Signal<Id>,
+    -- With whether this is the first player session of the record (`isNew`) and its count of
+    -- sessions, this one included (A31).
+    loaded: Signal<Id, boolean, number>,
     saved: Signal<Id, SaveOutcome, number>,
     -- An `Unknown` save settled by what a later write read in the key (E1): `Saved` when that
     -- very revision was there, `Failed` when it can no longer land, and `Unknown` for good when
@@ -250,6 +252,45 @@ export type View = {
     held: boolean,
     -- The value of a slice this instance declares, decoded and migrated as a load would, frozen.
     read: <T>(slice: Slice<T>) -> T?,
+    -- What the key says of the record (A31): its count of sessions, its times, the numbers of each
+    -- slice as stored, the key info, and its holder when another server holds it. Nil when the
+    -- key holds nothing; answered from the session for a record held here.
+    info: RecordInfo?,
+}
+
+-- The holder of a record another server holds, as a view reads it in the key (A31): the job id of
+-- its server, from its session id; its place; and when it took the record, read on that server's
+-- own clock. `place` and `since` are nil when the holder took it with a build older than A31.
+export type RecordHolder = {
+    server: string?,
+    place: number?,
+    since: number?,
+}
+
+-- What a game can know about a record (A31, design 32.2), read only. Times are seconds on the clock of
+-- the data store service, never a server's: dates to show, not to measure a duration with.
+export type RecordInfo = {
+    -- The session held here is the first player session of the record: the load that created it,
+    -- or the first after a tool or a module made it. False in a view, unless answered from the
+    -- session held here.
+    isNew: boolean,
+    -- The player sessions the record had, this one included. A tool's quiet load does not count;
+    -- a record from before the count started from its number of acquisitions.
+    sessions: number,
+    -- When the key was created, and its last write this server saw. Nil when no key info came.
+    created: number?,
+    updated: number?,
+    -- The record format, and the migration version and the codec version of each slice this build
+    -- declares (S2, S4): in a session, the numbers its data is at and every save writes.
+    format: number,
+    versions: { [string]: number },
+    codecs: { [string]: number },
+    -- The user ids and the metadata of the key info, as the last write carried them (N6).
+    userIds: { number },
+    metadata: { [string]: unknown },
+    -- Who holds the record, in a view of a record another server holds; nil otherwise. Read only:
+    -- nothing takes a record from its holder but the load protocol (P3).
+    holder: RecordHolder?,
 }
 
 -- The calls of an instance bound to one player's profile (A24), from `forPlayer(player)`: each is
@@ -324,6 +365,9 @@ export type PlayerData = {
     -- Where the record of an id stands on this server (A29), and while it is "Loading", what the
     -- load waits for (nil otherwise). Never yields, sends nothing.
     state: (id: Id) -> (RecordState, LoadPhase?),
+    -- What this server knows of the record it holds for an id (A31), frozen; nil when it holds none.
+    -- Never yields.
+    info: (id: Id) -> RecordInfo?,
 
     -- The records of a player beyond the profile (N7, N8): its save slots and what it has in each
     -- world, of the kinds the configuration declares. `createRecordAsync` lists the record in the
