@@ -43,4 +43,9 @@ return table.freeze({
     -- A line of a fixture that ends with this and a text is shown as that text: the path a game
     -- requires the library by, which differs from the path in this repository.
     SHOWN_AS = "-- shown: ",
+    -- The most lines, not blank, the smallest complete game of the Home page may show
+    -- (`home/smallestGame`): the owner asked "is the library pleasant to use?" and set the bar at
+    -- about 15 lines of game code. The game takes 26 today, 9 of them the Roblox side (the
+    -- leaderboard folder, the prompt, the loop); a change that makes it longer fails its spec.
+    SMALLEST_GAME_LINES = 26,
 })

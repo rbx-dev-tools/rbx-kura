@@ -7,7 +7,8 @@ local readReasonTypes = require("./readReasonTypes")
 
 local function reasonsByCall(): string
     local lines = { "| Reason | Answered by |", "|---|---|" }
-    for _, reason in readReasonTypes().Reason or {} do
+    local reasons: { string } = readReasonTypes().Reason or {}
+    for _, reason in reasons do
         local calls: { string } = {}
         for _, call in ReasonFormat.CALLS do
             if table.find(call.reasons, reason) ~= nil then
