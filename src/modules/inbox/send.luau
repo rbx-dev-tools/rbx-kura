@@ -4,7 +4,7 @@
 --
 -- In one change of memory: the debit runs, the totals it lowered become the amounts of the entry
 -- and the unique items it took out its `uniques` (measured, never declared), `sent[target] + 1`
--- gives the sequence number, and the entry joins the outbox. They are then in the same snapshot
+-- gives the sequence number (from the creation time of the source's key for a new pair), and the entry joins the outbox. They are then in the same snapshot
 -- and the same write (T1). A save is asked for at once, and nothing leaves the source before a
 -- save that carried the entry is `Saved`.
 --
@@ -97,12 +97,17 @@ local function send(
         end
     end
     local sent = readCounters(host.zone(session, InboxFormat.ZONE_SENT))
-    local seq = (sent[to] or 0) + 1
+    -- A pair's first number is the time its source's key was created, in milliseconds: a record
+    -- created again after an erasure or a deletion numbers its transfers above every number its
+    -- former self sent, which a target may still count as applied (X5, T3).
+    local previous = sent[to]
+    local seq = (previous or state.firstSeq(fromId)) + 1
     sent[to] = seq
     local entry: InboxTypes.Delivery = {
         from = from,
         to = to,
         seq = seq,
+        after = previous or 0,
         operation = transfer.credit,
         args = carried,
         amounts = amounts,

@@ -25,14 +25,17 @@
 -- one transaction of the transactions module (`createCoreTransact`, capability `transactions`),
 -- and a dropped item stays in its owner's record until a pick-up, a transfer of the same inbox,
 -- moves it (`createCoreDrops`, capability `drops`): the game moves no value by hand on this
--- adapter. Of the tools, only the sweep of orphan transactions is mapped (`sweepCore`, capability
--- `sweep`), and the switches of a two-step deployment (`rollOutCore`, capability `twoStep`: a
--- build with `rollout = "twoStep"` runs the switches module, `createCoreSwitches`). Not mapped yet
--- (design 12): the audit, the other tools, the limits, and the data version of the build in the
--- naming context.
+-- adapter. Every server runs the orders module, so the owner of a record applies the orders of the
+-- tools, and the game-pass module over the platform's check (`createCorePasses`, capability
+-- `passes`). The tools (`createCoreTools`) are the erasure, the refunds and the orders, the
+-- restore, the repair of a corrupt record, the sweep of orphan transactions, and the switches of a
+-- two-step deployment (a build with `rollout = "twoStep"` runs the switches module,
+-- `createCoreSwitches`). Not mapped yet (design 12): the audit, the isolation of a tester, the
+-- limits, and the data version of the build in the naming context.
 local AdapterTypes = require("./AdapterTypes")
 local ControlTypes = require("../../src/core/control/ControlTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
+local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameTypes = require("../game/GameTypes")
 local NamingFormat = require("../../src/core/naming/NamingFormat")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
@@ -42,9 +45,12 @@ local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
 local createBenchServices = require("./createBenchServices")
 local createCoreModules = require("./createCoreModules")
+local createCorePasses = require("./createCorePasses")
 local createCoreRecords = require("./createCoreRecords")
 local createCoreRecordsLayout = require("./createCoreRecordsLayout")
 local createCoreSwitches = require("./createCoreSwitches")
+local createCoreTools = require("./createCoreTools")
+local createOrders = require("../../src/modules/orders/createOrders")
 local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
 local declareCoreOperations = require("./declareCoreOperations")
@@ -54,8 +60,6 @@ local parseName = require("../../src/core/naming/parseName")
 local readCoreStored = require("./readCoreStored")
 local readCoreWorld = require("./readCoreWorld")
 local readGameData = require("../game/readGameData")
-local rollOutCore = require("./rollOutCore")
-local sweepCore = require("./sweepCore")
 local tamperCoreRecord = require("./tamperCoreRecord")
 
 -- One loaded profile, as the adapter follows it.
@@ -97,7 +101,8 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
     local store = buildName(naming, NamingFormat.PLAYER_KIND, nil, false).store
 
     -- The core on one server, with the slice and the operations of the build.
-    local function start(server: WorldTypes.Server, options: AdapterTypes.BootOptions)
+    local start: CoreAdapterTypes.Start
+    function start(server: WorldTypes.Server, options: AdapterTypes.BootOptions)
         local services = createBenchServices(server)
         if freezeValues == false then
             services.server.testWorld = nil
@@ -159,6 +164,15 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         -- An unlocked instance holds no value, and refuses the modules that move it (C3): no
         -- receipts and no transfers there.
         local receipts = if unlocked then nil else createReceipts(playerData)
+        -- The orders of support and of the refunds (T3, X4, T6), applied by the owner of a record,
+        -- and the game pass (T7) when the game gives its check. Neither in the unlocked mode.
+        if not unlocked then
+            createOrders(playerData)
+        end
+        local passCheck = options.passCheck
+        local refreshPasses = if passCheck ~= nil and not unlocked
+            then createCorePasses(playerData, operations, passCheck)
+            else nil
         local grants: { [string]: () -> boolean } = {}
         if receipts ~= nil then
             receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
@@ -434,6 +448,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             transact = if modules then modules.transact else nil,
             drops = if modules then modules.drops else nil,
             records = records,
+            refreshPasses = refreshPasses,
         }
     end
 
@@ -453,6 +468,12 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 records = true,
                 twoStep = true,
                 awayTime = true,
+                erasure = true,
+                refunds = true,
+                orders = true,
+                restore = true,
+                repair = true,
+                passes = true,
             },
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
@@ -470,24 +491,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
         decisions = if unlocked then nil else CoreAdapterFormat.DECISION_STORE,
         records = if unlocked then nil else createCoreRecordsLayout(naming),
-        tools = if unlocked
-            then {}
-            else {
-                sweep = function(server: WorldTypes.Server, ids: { string }, build: GameTypes.Build): boolean
-                    local services, playerData = start(server, { build = build })
-                    return sweepCore(server, playerData, services, ids)
-                end,
-                rollOut = function(server: WorldTypes.Server, build: GameTypes.Build, back: GameTypes.Build?): boolean
-                    -- The tool reads the pairs of each build and writes the key: it saves nothing.
-                    local function declared(declaring: GameTypes.Build): PlayerDataTypes.PlayerData
-                        local tool = table.clone(declaring)
-                        tool.rollout = "atOnce"
-                        local _, playerData = start(server, { build = tool })
-                        return playerData
-                    end
-                    return rollOutCore(server, naming, declared(build), if back then declared(back) else nil)
-                end,
-            },
+        tools = if unlocked then {} else createCoreTools(naming, start),
         boot = boot,
     }
 end

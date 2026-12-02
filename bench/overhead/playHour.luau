@@ -5,6 +5,7 @@
 local OverheadFormat = require("./OverheadFormat")
 local OverheadTypes = require("./OverheadTypes")
 local createOverheadGame = require("./createOverheadGame")
+local namedOperation = require("../transfers/namedOperation")
 
 local function purchaseId(n: number): string
     return string.format(`%0{OverheadFormat.PURCHASE_ID_LENGTH}x`, n)
@@ -53,13 +54,13 @@ local function playHour(): (unknown, OverheadTypes.Game)
         end)
     end
     game.run(function()
-        local placed = orders.place(player, {
-            kind = "apply",
-            by = "support",
-            operation = "Coins.earn",
-            args = { amount = 500 },
-            note = "compensation for the outage",
-        }, OverheadFormat.ORDER_ID)
+        local placed = orders.apply(
+            player,
+            OverheadFormat.ORDER_ID,
+            namedOperation("Coins.earn"),
+            { amount = 500 },
+            { by = "support", note = "compensation for the outage" }
+        )
         expect(placed.ok, "order placed")
     end)
     local elapsed = 0

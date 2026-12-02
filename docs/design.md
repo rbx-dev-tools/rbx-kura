@@ -1624,7 +1624,10 @@ of applied ids, so what a record remembers is one number per partner.
 1. **Debit, in memory.** `send` checks `canMoveValue`, the switch for the transfer's channel, the
    player's rate limit (E6) and `OUTBOX_MAX_ENTRIES`. It runs the debit; the totals' differences
    become `amounts`. In the same change of memory: `sent[target] + 1` gives `seq`, and the entry
-   `outbox["<target>#<seq>"]` is added. A refusal settles the `Pending` at once.
+   `outbox["<target>#<seq>"]` is added, with `after`, the `seq` it follows (0 for the first). The
+   first `seq` of a pair is the creation time of the source key in milliseconds, plus one: a
+   record erased and created again never reuses a number a target applied from the old record.
+   A refusal settles the `Pending` at once.
 2. **Debit durable (T1).** A save is asked for at once. Nothing leaves the source until that save
    is `Saved`: the debit and the outgoing entry are then in the key, in one write.
 3. **Deposit, strictly in sequence.** An entry is sent to its target only when **every entry
@@ -5489,10 +5492,14 @@ it does not hold: the player may be on this server, on another one, or offline.
 
 **API.** `createOrders(playerData, config?)` registers the plug-in and returns:
 
-- `place(id, { kind, by, operation?, args?, note? }, orderId) -> Result<nil>`, yields. The
-  caller chooses `orderId` (a ticket, an event and a user id, a code); a retry sends the same id.
-- `refund(id, { purchase, operation, args?, by, note? }) -> Result<nil>`, yields: `place` with
-  `kind = "apply"`, the purchase in the order and the id `refund/<purchase>`.
+- `apply<A, R>(id, orderId, operation: Operation<A, R>, args: A, from) -> Result<nil>`,
+  `hold(id, orderId, from)` and `lift(id, orderId, from)`, each yields. `from` is
+  `{ by, note? }`. The caller chooses `orderId` (a ticket, an event and a user id, a code); a
+  retry sends the same id. The order keeps the operation's name, and the arguments are typed
+  against the operation where the call is written (since 2026-12-02; until then one `place` took
+  a request table whose literal kind one solver widened, so a game had to annotate it).
+- `refund<A, R>(id, purchase, operation, args: A, from) -> Result<nil>`, yields: an `apply`
+  order with the purchase in it and the id `refund/<purchase>`.
 - `list(id) -> Result<OrdersView>`, yields: one fresh read of the key, the orders pending (those
   not counted done), the refused ones with their reason, and the hold.
 
@@ -5503,7 +5510,7 @@ id -> `{ order, reason, number }`, the last 50; `hold`, `{ order, by, note? }` o
 
 **Write 3** (`orderTransform`, `decideOrder`, 6.3). Pure, run again at every retry of the service:
 
-| Stored value | Decision | Answer of `place` |
+| Stored value | Decision | Answer of the call |
 |---|---|---|
 | absent | a record with no owner (epoch 0) and the order | ok |
 | not a record, or of a newer format | nothing | `Corrupt`, `NewerData` |

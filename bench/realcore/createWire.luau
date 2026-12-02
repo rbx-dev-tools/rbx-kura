@@ -74,6 +74,9 @@ local function createWire(services: ServiceTypes.Services): CoreRunTypes.Wire
                     end
                     return services.dataStores.getFresh(name, key)
                 end,
+                -- The versions of a key, for the restore of the support tools (requirement X2).
+                listVersions = services.dataStores.listVersions,
+                versionAt = services.dataStores.versionAt,
             },
             clocks = services.clocks,
             tasks = services.tasks,

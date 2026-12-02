@@ -410,17 +410,22 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "orders",
                 what = "the calls of the orders module (design 33.1)",
-                expect = { items = { "list", "place", "refund" }, exact = true },
+                expect = { items = { "apply", "hold", "lift", "list", "refund" }, exact = true },
             },
             {
                 marker = "orders.refused",
-                what = "`result.` of a refused `orders.place`",
+                what = "`result.` of a refused `orders.apply`",
                 expect = { items = { "detail", "ok", "reason" }, exact = true },
             },
             {
-                marker = "orders.kind",
-                what = "a kind of order that does not exist is a type error",
-                expect = { error = "freeze" },
+                marker = "orders.args",
+                what = "arguments of the wrong type to `orders.apply` are a type error",
+                expect = { error = "Expected this to be 'number', but got 'string'" },
+            },
+            {
+                marker = "orders.from",
+                what = "a sender with no `by` is a type error",
+                expect = { error = "by" },
             },
             {
                 marker = "orders.view",

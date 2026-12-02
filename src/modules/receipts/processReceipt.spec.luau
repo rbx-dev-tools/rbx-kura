@@ -171,12 +171,17 @@ return function(spec: SpecTypes.Spec)
     end
 
     -- How many letters the key of the buyer says were sent to the friend.
+    -- How many entries the key says the player sent to the friend: the pair counts up from the
+    -- creation of the key, in milliseconds (`firstSeq` of the inbox).
     local function sentInKey(bench: TestingTypes.ReceiptBench, server: TestingTypes.ReceiptBenchServer): number
         local name = server.playerData.nameOf(USER)
         local record = readRecord(bench.world.stored(name.store, name.key))
         local sent = asTable(record and record.zones.sent)
         local count = sent and sent[server.playerData.host.recordOf(FRIEND)]
-        return if type(count) == "number" then count else 0
+        local info = server.playerData.info(USER)
+        local created = info and info.created
+        local first = if created then math.floor(created * 1000 + 0.5) else 0
+        return if type(count) == "number" then count - first else 0
     end
 
     spec.test("a grant that sends a gift and then raises keeps its purchase id: one gift", function(expect)

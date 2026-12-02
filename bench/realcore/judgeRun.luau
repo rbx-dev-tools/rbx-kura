@@ -14,6 +14,7 @@ local checkOwners = require("./checks/checkOwners")
 local checkRecords = require("./checks/checkRecords")
 local checkReleaseRequest = require("./checks/checkReleaseRequest")
 local checkRenewals = require("./checks/checkRenewals")
+local checkSupport = require("./checks/checkSupport")
 local checkTrade = require("./checks/checkTrade")
 local checkView = require("./checks/checkView")
 local createFindings = require("./checks/createFindings")
@@ -33,6 +34,7 @@ local CHECKS: { [string]: Check } = {
     crashTakeover = checkCrashTakeover,
     renewals = checkRenewals,
     budgetHold = checkBudgetHold,
+    support = checkSupport,
 }
 
 local function judgeRun(events: { CoreRunTypes.Event }): CoreRunTypes.Judgement

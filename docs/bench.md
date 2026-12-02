@@ -306,7 +306,7 @@ run records it when it happens (`takenFromLive`, `bench/scenarios/watchTakeovers
 
 | Member | What it is |
 |---|---|
-| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `audit`, `limits`, `teleport`, `restart` (it acts on an announced restart), `view` (it reads a record without a session), and those of its tools (`erasure`, `refunds`, `switches`, `naming`, `sweep`) |
+| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `audit`, `limits`, `teleport`, `restart` (it acts on an announced restart), `view` (it reads a record without a session), and those of its tools (`erasure`, `refunds`, `orders`, `restore`, `repair`, `switches`, `naming`, `sweep`), and `passes` (it grants the good of a game pass on a check of ownership) |
 | `boot(server, { build, audit })` | Starts the library on one simulated server, with the build of the game and the sink of its audit, and returns the functions below |
 | `load(userId, hooks)` | Loads a profile and takes the session; nil when it failed, was refused or the player left, with the reason of a refusal (`NewerData`, `MigrationFailed`, `Corrupt`) |
 | `session.read()` | The data as it is in memory. The game only reads it |
@@ -319,7 +319,7 @@ run records it when it happens (`takenFromLive`, `bench/scenarios/watchTakeovers
 | `processReceipt(session, id, operation, args)` | Grants a purchase by a named operation, the way the library documents, and answers the platform |
 | `transact(steps)` | Optional (`transactions`): named operations on several profiles as one, all or nothing |
 | `send(session, target, transfer, args)` | Optional (`transfers`): a transfer of `gameTransfers` to another player's record or to a world record; true when accepted, the delivery being the library's business |
-| `tools` | Optional, each with its capability: `erase`, `refund`, `setSwitch`, `isolate`, `sweep`, run on the tools machine |
+| `tools` | Optional, each with its capability: `erase`, `refund`, `order`, `restore`, `repair`, `setSwitch`, `isolate`, `sweep`, run on the tools machine |
 | `readStored(value)` | For the checker: the player data, the lock holder, the session counter and the `lastSession` of a stored value; the ids in transit in it (outbox, inbox, orders), a transaction it is prepared for, the migrations that ran on it, the slices the game does not declare, and whether the game can read its data |
 | `world` | Optional: the store of the world records and how to read one, for a library that writes them itself |
 | `tamper(value, change)` | For scenarios: the stored value with its player data changed |
@@ -369,10 +369,15 @@ Adapters today:
   there, listed in the zone of the module, until a pick-up, a transfer from the dropper to the
   picker, takes it, or it comes back. The game thus moves no value by hand on this adapter.
   `readStored` reports the transaction a record is prepared for, so T6 is judged on the core. Its
-  one tool is the sweep of orphan transactions (capability `sweep`, `sweepCore`):
-  `sweepTransactions` of the module through the quiet load, on the decision keys it is handed, on
-  the same ports as the trade scenarios (`sweepPortsOf`). It has no audit, no other tool and no
-  limit yet: the scenarios that need one of those are not applicable to it.
+  tools (`createCoreTools`) each start an instance of the build on the tools machine: the sweep of
+  orphan transactions (capability `sweep`, `sweepCore`) on the decision keys it is handed, on the
+  same ports as the trade scenarios (`sweepPortsOf`); `eraseAsync` (`erasure`); `orders.refund`
+  (`refunds`); orders, holds and lifts placed from that instance or through the order tool over
+  Open Cloud on the simulated service (`orders`, `createSimCloud`), sent again with the same id
+  after a failure; `restoreAsync` at the time of a version of the key (`restore`); and the repair
+  of a corrupt record from its quarantined copy (`repair`). Its game passes (`passes`,
+  `createCorePasses`) grant the good of the pass on the check the platform answers. It has no
+  audit and no limit yet: the scenarios that need one are not applicable to it.
 - `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
   refuses. The game plays on whatever `canMoveValue` says, since the data holds no value the mode
@@ -648,6 +653,7 @@ capabilities without which it is not run.
 | `receiptGrantImpossible` | T5 |  | A player buys on a server whose saves cannot land, and the server then crashes: the answer must have been NotProcessedYet, never PurchaseGranted. |
 | `shutdownDuringPurchase` | E2, E4, T5 |  | Six players buy a product while every data store call takes up to three seconds, one more buys as the server shuts down within two seconds; they reconnect elsewhere, where the platform asks again for what it still owes. |
 | `refund` | T6 | refunds | Two purchases are refunded, one while its buyer is connected and one while the buyer is away: each withdrawal must be in the profile once. |
+| `ordersWhilePlaying` | T3, X4, T6 | orders, refunds, teleport | Support grants coins by orders from a server and over Open Cloud on the simulated service while players play, move and their server crashes, with one write in twelve landing then raising; an order goes to a player who never played, a player is held then lifted, a purchase is refunded twice. Each order is credited exactly once at rest, nothing leaves a record on hold, and the refund takes back once. |
 | `transactionInterleaved` | T2 | transactions | A trade goes through the library's transaction across two keys while, at a step the seed picks, the server crashes, another server writes one of the keys, or another server asks for one of the profiles. The trade must be whole or absent. |
 | `sameItemTwoTrades` | T2, I1 | transactions | Two players buy the same item from a third at the same instant, and half the time the server then crashes: the item ends in one place and each trade is whole or absent. |
 | `orphanTransaction` | T6, T2 | transactions, sweep | A server crashes in the middle of a trade; one of the two players comes back, the other never does, and a day later the sweep runs: no record may stay prepared. |
@@ -655,6 +661,7 @@ capabilities without which it is not run.
 | `conservationAudit` | A4, I2 | audit | Ten minutes of ordinary play on two servers, with one change of server and no failure: the coins the audit reported add up to what the store holds. |
 | `valueCreatingBug` | I3 | audit | One server runs a build whose earns give a thousand coins that nothing accounts for: the audit must show it within a day. |
 | `corruptSlice` | I4 |  | The coins of a stored profile are replaced by text; the player joins a server, then another: the record must stay as it is, and nobody plays on it. |
+| `repairWhileLoading` | I4 | repair | A stored profile is made corrupt; servers refuse to load it while support reads its quarantined copy, makes its coins add up from its own records and writes it back as the player tries to join. The repaired record loads, and is no longer corrupt at rest. |
 | `validateBrokenForAll` | I4 |  | A build whose validation refuses every record is deployed on one server; six players arrive there, are sent away, and go back to a server of the good build. |
 | `unknownSliceKept` | S1 |  | A stored profile holds a slice this build does not declare (another place wrote it); the player plays on two servers: the slice must still be there. |
 | `failingMigration` | S2, S5 |  | A new build runs two migrations, and the second throws half way; two players meet it, are sent away, and go back to a server of the old build. Another build has a step that leaves the refunds as text and says it succeeded; two more players meet it. On the core, each step of the game's migrations has the game's validation as its validator, so the load is refused at that step. |
@@ -663,6 +670,9 @@ capabilities without which it is not run.
 | `sliceRenamedDuringRollout` | S6, S3 |  | Two builds are live during a rollout, and the new one renames the slice of the game's data or marks the profile (a library with no slices). The core moves it, from the retired slice `game` to `progress`, counted by its coins and items (design 30.13). Players play, give and move between the builds; the old build meets records the new one moved and must refuse them. A record that holds the game's data under both names counts as corrupt, so a rename that copies instead of moving is a violation. |
 | `twoStepRollout` | S3 | twoStep | A build that appends a codec entry and a migration step with its way back rolls out in two steps next to the build before it, both with `rollout = "twoStep"`, while players teleport, rejoin and move value between them: the new build published with its switch off, the switch turned on while old servers still run, the old servers drained, then a rollback that brings the old build back. See [The two-step deployment](#the-two-step-deployment). |
 | `erasureWhileConnected` | X5 | erasure | A player's record is erased while the player is connected; the server keeps saving, the player leaves, and the same person comes back later as a new player. |
+| `erasureWhileHeld` | X5 | erasure, teleport | Erasures asked while the player plays here, plays on another server, moves between them or was on a server that crashed: refused while a live session holds the record, done once nobody does, and the player who comes back starts anew while the gifts of others still arrive. |
+| `restoreWhileHeld` | X2, P1 | restore, teleport | An admin restores three players to the version their key kept an hour earlier while they play, move, join again at the instant of the restore or were on a server that crashed, then once nobody plays: a record a live session holds is never taken, a session older than the restore never writes over it, nothing is granted twice. |
+| `passTrials` | T7 | passes, teleport | Players try a game pass for free and the trial ends while they are away, convert a trial to a purchase then their server crashes, or buy on another server, with a quarter of the ownership checks failing. The permanent good of the pass is granted only to buyers, and to every buyer who loaded after the purchase. |
 | `scopedIdPlayer` | N1, N2 |  | A player with a ten digit id and one with a thirteen digit id, as a scoped id may be, hop between three servers: each key reads back as its player, and nothing is lost. |
 | `isolatedTester` | N4 | naming | A player is made an isolated tester by configuration, plays, and is put back: the tester starts from a fresh profile and the production profile is not touched meanwhile. |
 | `nameVersionChanged` | N5 | naming | A server starts on a build whose data version changed, with no stated reset, and a player joins it: it must not hand out an empty profile as if nothing had happened. |

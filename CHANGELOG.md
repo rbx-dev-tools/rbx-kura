@@ -88,6 +88,13 @@ Every call that takes a function of a slice's data is a method of the handle `sl
     the engine's services when absent.
   - A game that builds ports from the services (switches, audit) reads the instance's,
     `playerData.host.services`.
+- **Breaking: orders are typed calls.** `orders.place(id, request, orderId)` is gone, and with it
+  the export `OrderRequest`, whose literal kind one solver widened so a game had to annotate the
+  table: `orders.apply(id, orderId, operation, args, from)`, `orders.hold(id, orderId, from)`,
+  `orders.lift(id, orderId, from)`, and `orders.refund(id, purchase, operation, args, from)` in
+  place of `refund(id, { purchase, operation, args, by })`. `operation` is the handle the slice
+  gave, so `args` is checked against it; `from` is `{ by, note? }` (the export `OrderSender`).
+  The stored order and the order tool over Open Cloud are unchanged.
 - `playerData.operation`, `playerData.update`, `playerData.changed` and `playerData.beforeSave`
   are gone: they are methods of the slice handle.
 - `totals` and `uniques` left the slice definition, where they are now refused: declare them with
@@ -307,6 +314,12 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 ### Fixed
 
+- Gifts: a record erased and created again restarted the numbers of its pairs at 1, and a player
+  who had received from the old record dropped the gifts of the new one as already applied. The
+  numbers of a pair now start at the creation time of the source key, and an entry stores the
+  number it follows. Entries written before keep working.
+- `eraseAsync` and `restoreAsync` answered `Busy` for ever for a player who had once traded: the
+  outcomes the transactions zone keeps were read as value on its way. Only a pending transaction is.
 - `Testing.checkDeclarations` refuses a slice named like a zone of the orders (`orders`,
   `ordersDone`, `ordersRefused`, `hold`), transactions (`tx`) and gifts (`giftIntents`) modules,
   as it did for the other modules: such a slice failed later, when the module was turned on.

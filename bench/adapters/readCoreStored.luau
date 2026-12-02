@@ -1,7 +1,8 @@
 -- What a stored value of the core means to the invariant checker: the game's slice as its data,
 -- under either key a build keeps it (`coreSliceOf`), the job id of `owner.sessionId` as the holder,
 -- the epoch, the last session (its revision as text), the transfers waiting in its zones (in
--- transit), the transaction it is prepared for, and what the checks of the schema read. A slice
+-- transit), the transaction it is prepared for, whether it is on hold, and what the checks of the
+-- schema read. A slice
 -- the test game does not declare is a slice of the record other than the game's, or a field of the
 -- game's slice the game does not know.
 --
@@ -9,13 +10,16 @@
 -- versions (the codec version and the migration version, S3, S4) is given as stored.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
+local OrdersFormat = require("../../src/modules/orders/OrdersFormat")
 local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
 local coreCodecs = require("./coreCodecs")
 local coreSliceOf = require("./coreSliceOf")
 local inspectGameData = require("../game/inspectGameData")
 local parseSessionId = require("../../src/core/naming/parseSessionId")
+local readCoreOrders = require("./readCoreOrders")
 local readCoreTransit = require("./readCoreTransit")
 local readGameData = require("../game/readGameData")
+local readHold = require("../../src/modules/orders/readHold")
 local readRecord = require("../../src/core/record/readRecord")
 local readZone = require("../../src/modules/transactions/readZone")
 
@@ -46,6 +50,12 @@ local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
     -- state this build cannot read, which is just as unresolved.
     local tx = readZone(record.zones[TransactionFormat.ZONE])
     local pending = if tx.pending ~= nil then tx.pending.id elseif tx.foreign ~= nil then "foreign" else nil
+    -- On hold with no lift waiting: the owner lets no value out (X4).
+    local lifting = false
+    for _, order in readCoreOrders(record.zones) do
+        lifting = lifting or order.kind == "lift"
+    end
+    local held = readHold(record.zones[OrdersFormat.ZONE_HOLD]) ~= nil and not lifting
     return {
         data = if stored ~= nil then readGameData(stored) else nil,
         holder = holder,
@@ -53,6 +63,7 @@ local function readCoreStored(value: unknown): AdapterTypes.StoredProfile
         lastSession = if last then { session = last.session, revision = tostring(last.revision) } else nil,
         inTransit = readCoreTransit(record.zones),
         pending = pending,
+        held = held,
         migrations = inspection.migrations,
         unknown = unknown,
         -- The game's slice under both keys doubles the player's value: no build can read that.

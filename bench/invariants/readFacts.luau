@@ -29,6 +29,7 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
     local abandoned: { [string]: boolean } = {}
     local builds: { [string]: InvariantTypes.ServerBuild } = {}
     local erasedAt: { [number]: number } = {}
+    local restoredAt: { [number]: number } = {}
     local restAt = result.seconds
     -- The event `rest`, once reached: what follows is the rest pass, whose writes only make the
     -- settled state (and the decision keys left), and which no other fact sees.
@@ -107,6 +108,8 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
             }
         elseif event.kind == "tool" and event.id == "erase" and event.result == "done" and event.user then
             erasedAt[event.user] = event.seq
+        elseif event.kind == "tool" and event.id == "restore" and event.result == "done" and event.user then
+            restoredAt[event.user] = event.seq
         elseif (event.kind == "crash" or event.kind == "shutdownEnd") and server then
             endedAt[server] = event.t
         elseif event.kind == "freeze" and server then
@@ -192,6 +195,7 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
         abandoned = abandoned,
         builds = builds,
         erasedAt = erasedAt,
+        restoredAt = restoredAt,
         backend = result.world.backend,
         holderAt = function(user: number, seq: number): string?
             local holder: string? = nil

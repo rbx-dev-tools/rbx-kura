@@ -39,6 +39,28 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(empty ~= nil and empty.uniques == nil, "empty list")
     end)
 
+    spec.test(
+        "the number an entry follows reads back, and one that does not come before it is refused",
+        function(expect)
+            local first = stored(1800000000246)
+            first.after = 0
+            local delivery = readDelivery(first)
+            expect.equal(delivery and delivery.after, 0, "the first of its pair follows nothing")
+            local next = stored(1800000000247)
+            next.after = 1800000000246
+            local second = readDelivery(next)
+            expect.equal(second and second.after, 1800000000246)
+            local older = readDelivery(stored(4))
+            expect.truthy(older ~= nil and older.after == nil, "an entry of an older build")
+            next.after = 1800000000247
+            expect.equal(readDelivery(next), nil, "follows itself")
+            next.after = 2.5
+            expect.equal(readDelivery(next), nil, "a whole number")
+            next.after = "1"
+            expect.equal(readDelivery(next), nil)
+        end
+    )
+
     spec.test("what is not a delivery is refused, whatever wrote it", function(expect)
         expect.equal(readDelivery(nil), nil)
         expect.equal(readDelivery("gift"), nil)

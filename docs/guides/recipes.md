@@ -327,7 +327,7 @@ More in [Transfers](../modules/transfers.md): the friend may be offline or on an
 <!-- example: recipes/adminGive -->
 ```luau
 return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ balance: number }>)
-    coins.operation({
+    local giveCoins = coins.operation({
         name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
         category = "Admin",
         run = function(data, amount: number)
@@ -337,9 +337,7 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ bal
     local orders = PlayerData.createOrders(playerData) -- before the first load
     -- Yields. Check who asks before calling it. The ticket id makes a retry safe.
     return function(userId: number, amount: number, ticket: string): string
-        local request: PlayerData.OrderRequest =
-            { kind = "apply", by = "support", operation = "Admin.giveCoins", args = amount }
-        local placed = orders.place(userId, request, ticket)
+        local placed = orders.apply(userId, ticket, giveCoins, amount, { by = "support" })
         if not placed.ok then
             -- "Duplicate": this ticket is in the record already, from an earlier try.
             if placed.reason ~= "Duplicate" then
@@ -647,6 +645,8 @@ end
 ```
 
 A key that holds nothing now is refused with `Erased`, since Roblox's automatic erasure leaves no mark: when you know the player was not erased, pass `{ notErased = true }`.
+
+A restore is also refused with `Busy` while value is on its way in the record: a gift sent and not yet confirmed, a credit waiting in the key, or an undecided trade. The old data would not show the debit of a gift whose credit is still to come. The next session of the player delivers what waits; restore once they left. Roblox keeps one version per key and per UTC hour, so a restore picks an hour, not a moment ([requirements, section 0](../requirements.md#0-platform-constraints)).
 
 ## Read a record in Studio
 

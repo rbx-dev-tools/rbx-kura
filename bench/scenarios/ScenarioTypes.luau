@@ -10,6 +10,16 @@ local WorldTypes = require("../sim/WorldTypes")
 export type StageTools = {
     erase: (userId: number) -> boolean,
     refund: (userId: number, purchaseId: string) -> boolean,
+    -- Capability `orders`: places an order of `kind` in the player's record, from a game server's
+    -- instance or by the order tool over Open Cloud, and answers its id once the record holds it,
+    -- nil when the tool gave up (the order may still have landed). Recorded as the tool
+    -- `order<Kind>` (`orderGrant`, `orderHold`, `orderLift`), with the order id and the coins.
+    order: (userId: number, kind: AdapterTypes.OrderKind, via: AdapterTypes.OrderPath) -> string?,
+    -- Capability `restore`: restores the player's record to the oldest version its key keeps
+    -- (X2), the current one when the key keeps no other. False while a server holds the record.
+    restore: (userId: number) -> boolean,
+    -- Capability `repair`: puts a fixed record in place of a corrupt one (I4).
+    repair: (userId: number) -> boolean,
     setSwitch: (channel: string, on: boolean) -> boolean,
     -- Turns on the switches of the newest pair of versions of `build` (capability `twoStep`), or,
     -- with `back`, rolls `build` back to that build. Recorded as the tool `rollOut` or `rollBack`,

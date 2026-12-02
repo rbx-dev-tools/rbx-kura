@@ -6,6 +6,9 @@ local SimFormat = require("../sim/SimFormat")
 local WorldTypes = require("../sim/WorldTypes")
 local sweepOf = require("./sweepOf")
 
+-- The coins an order of the tools gives (capability `orders`).
+local ORDER_COINS = 25
+
 local function createStage(
     world: WorldTypes.World,
     platform: GameTypes.Platform,
@@ -34,9 +37,12 @@ local function createStage(
         name: string,
         userId: number?,
         detail: string?,
-        tool: ((server: WorldTypes.Server) -> boolean)?
+        tool: ((server: WorldTypes.Server) -> boolean)?,
+        amount: number?
     ): boolean
         local server = toolServer()
+        -- When the tool started: a session opened later cannot have been in its way.
+        world.history.record({ kind = "toolStart", server = server.name, user = userId, id = name, detail = detail })
         local ok = false
         if tool ~= nil then
             runOn(server, function()
@@ -50,6 +56,7 @@ local function createStage(
             user = userId,
             id = name,
             detail = detail,
+            amount = amount,
             result = if ok then "done" else "failed",
         })
         return ok
@@ -94,6 +101,44 @@ local function createStage(
                 local refund = tools.refund
                 return runTool("refund", userId, purchaseId, refund and function(server: WorldTypes.Server): boolean
                     return refund(server, userId, purchaseId)
+                end)
+            end,
+            order = function(userId: number, kind: AdapterTypes.OrderKind, via: AdapterTypes.OrderPath): string?
+                local order = tools.order
+                local placed: AdapterTypes.ToolOrder = {
+                    id = world.nextId("order"),
+                    kind = kind,
+                    amount = if kind == "grant" then ORDER_COINS else 0,
+                    via = via,
+                }
+                local build = platform.deployedBuild()
+                local name = `order{string.upper(string.sub(kind, 1, 1))}{string.sub(kind, 2)}`
+                local done = runTool(name, userId, placed.id, order and function(server: WorldTypes.Server): boolean
+                    return order(server, userId, placed, build)
+                end, placed.amount)
+                return if done then placed.id else nil
+            end,
+            restore = function(userId: number): boolean
+                local restore = tools.restore
+                local versions = world.backend.versions(adapter.store, adapter.keyOf(userId))
+                local oldest = versions[1]
+                local build = platform.deployedBuild()
+                return runTool(
+                    "restore",
+                    userId,
+                    nil,
+                    restore
+                        and oldest
+                        and function(server: WorldTypes.Server): boolean
+                            return restore(server, userId, oldest.createdMs, build)
+                        end
+                )
+            end,
+            repair = function(userId: number): boolean
+                local repair = tools.repair
+                local build = platform.deployedBuild()
+                return runTool("repair", userId, nil, repair and function(server: WorldTypes.Server): boolean
+                    return repair(server, userId, build)
                 end)
             end,
             setSwitch = function(channel: string, on: boolean): boolean
