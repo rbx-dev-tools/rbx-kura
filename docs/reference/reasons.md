@@ -43,7 +43,7 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "tell"
     elseif reason == "NotListed" or reason == "TooMany" then
         return "tell"
-    elseif reason == "TooLate" then
+    elseif reason == "TooLate" or reason == "OnHold" then
         return "tell"
     elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" or reason == "Left" then
         return "ignore"
@@ -61,6 +61,8 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "fix"
     elseif reason == "OtherMode" or reason == "WrongKind" then
         return "fix"
+    elseif reason == "NotGranted" then
+        return "operator"
     elseif reason == "Corrupt" or reason == "MigrationFailed" then
         return "operator"
     end
@@ -168,6 +170,15 @@ A teleport also answers `NotLoaded`, `Releasing`, `Closing` and `Busy`.
 | `Aborted` | The trade was aborted and nothing changed; `detail` says why. | Tell both players; they may try again. |
 
 A transfer whose target record was erased also settles as `"unresolved"`, with `Erased`: the entry stays in the sender's record.
+
+### Orders
+
+| Reason | When | What the game does |
+|---|---|---|
+| `OnHold` | A support order holds the record: value may not leave it until a `lift` order. | Tell the player their account is under review. |
+| `NotGranted` | A refund order names a purchase the record never granted. The order is kept among the refused, and nothing was taken. | Operator: the refund may belong to another player. |
+
+`orders.place` and `orders.refund` also answer `Duplicate` (the id is in the record already, pending or done: a retry lands here, so it counts as placed), `TooMany` (the quota of pending orders, or of one sender), `TooLarge`, `Invalid`, `Erased`, `Corrupt`, `NewerData`, `WrongKind` and `SaveFailed` (try again with the same id).
 
 ### Slots and member records
 

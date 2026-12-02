@@ -16,8 +16,9 @@ type Cleanup = LibraryTypes.Cleanup
 
 -- Where a change of a record comes from (requirement A14): the game's own call (`game`), the debit
 -- of a transfer a module sends (`debit`), the credit of a transfer arriving (`credit`), the grant
--- of a purchase (`receipt`), an item given back to its owner (`restore`).
-export type Origin = "game" | "debit" | "credit" | "receipt" | "restore"
+-- of a purchase (`receipt`), an item given back to its owner (`restore`), a support order applied
+-- by the owner of its record (`order`, design 33.1).
+export type Origin = "game" | "debit" | "credit" | "receipt" | "restore" | "order"
 
 -- How a load treats a record another server holds (design 7.5). "ask", the default: the holder
 -- is asked for its record, and gives it within a save period. "quiet": nothing is ever asked of

@@ -245,6 +245,7 @@ local function applySteps(
             record = session.handle.record,
             session = session.sessionId,
             counterpart = counterpart,
+            origin = origin,
             balances = outcome.balances,
             args = planned.args,
             data = outcome.data,

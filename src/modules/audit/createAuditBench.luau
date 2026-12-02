@@ -92,6 +92,7 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
                 uniquesOut = {},
                 record = made.host.recordOf(id),
                 session = "job#1",
+                origin = "game",
                 balances = { coins = balances[id] },
             })
         end,

@@ -198,6 +198,8 @@ export type Applied = {
     session: string,
     -- The other record of a transfer or of a transaction, when a module applied the operation.
     counterpart: string?,
+    -- Where the change came from (A14): "order" for a support order its owner applied (33.1).
+    origin: Origin,
     -- The declared totals of the slice after the operation.
     balances: { [string]: number },
     -- The arguments the operation was given, and the value of its slice it left, frozen (A22).

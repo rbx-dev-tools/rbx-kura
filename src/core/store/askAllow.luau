@@ -2,16 +2,17 @@
 -- A14): the first reason refuses it. A hook that raises or yields (A12) is reported and refuses
 -- nothing it did not decide. No hook, no cost: the request is only built when one listens.
 --
--- A credit or a receipt grant is never asked about: it completes a transfer another record already
--- debited, or a purchase already paid. A refusal there could only hurt: a transient reason would
--- leave the entry waiting and block every later entry of its sender, another reason would park it,
--- and a refused grant answers NotProcessedYet at every retry of the purchase.
+-- A credit, a receipt grant or a support order is never asked about: it completes a transfer
+-- another record already debited or a purchase already paid, or it is what support decided
+-- (design 33.1). A refusal there could only hurt: a transient reason would leave the entry waiting
+-- and block every later entry of its sender, another reason would park it, a refused grant
+-- answers NotProcessedYet at every retry of the purchase, and a refused order is lost to support.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local askHook = require("../session/askHook")
 
 local function askAllow(context: SessionTypes.Context, request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
-    if request.origin == "credit" or request.origin == "receipt" then
+    if request.origin == "credit" or request.origin == "receipt" or request.origin == "order" then
         return nil
     end
     for _, hook in table.clone(context.allowHooks) do

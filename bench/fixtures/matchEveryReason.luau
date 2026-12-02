@@ -87,6 +87,10 @@ local function explain(result: PlayerDataTypes.Result<number>): string
         return "you took it back"
     elseif reason == "TooLate" then
         return "it is already on its way"
+    elseif reason == "OnHold" then
+        return "your account is under review"
+    elseif reason == "NotGranted" then
+        return "no such purchase"
     elseif reason == "Aborted" then
         return "the trade did not happen"
     elseif reason == "PluginFailed" then

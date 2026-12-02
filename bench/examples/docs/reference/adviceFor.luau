@@ -25,7 +25,7 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "tell"
     elseif reason == "NotListed" or reason == "TooMany" then
         return "tell"
-    elseif reason == "TooLate" then
+    elseif reason == "TooLate" or reason == "OnHold" then
         return "tell"
     elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" or reason == "Left" then
         return "ignore"
@@ -43,6 +43,8 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "fix"
     elseif reason == "OtherMode" or reason == "WrongKind" then
         return "fix"
+    elseif reason == "NotGranted" then
+        return "operator"
     elseif reason == "Corrupt" or reason == "MigrationFailed" then
         return "operator"
     end

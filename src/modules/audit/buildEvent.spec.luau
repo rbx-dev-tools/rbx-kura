@@ -16,6 +16,7 @@ return function(spec: SpecTypes.Spec)
             record = "player/u1234567890",
             session = "job#3",
             counterpart = "world/wshop",
+            origin = "game",
             balances = { coins = 400 },
         }
         local event = buildEvent(applied, { build = "318", server = "job", at = 1796054400 })
@@ -47,6 +48,7 @@ return function(spec: SpecTypes.Spec)
             uniquesOut = {},
             record = "world/wplot-17",
             session = "job#1",
+            origin = "credit",
             balances = { coins = 5 },
         }
         local event = buildEvent(applied, { build = "1", server = "job", at = 0 })
