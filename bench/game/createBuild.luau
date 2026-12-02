@@ -11,7 +11,7 @@ local function createBuild(changes: Changes?): GameTypes.Build
         storeVersion = given.storeVersion or 1,
         acknowledgedReset = given.acknowledgedReset == true,
         migrations = given.migrations or {},
-        codecs = given.codecs or 0,
+        serializers = given.serializers or 0,
         rollout = given.rollout or "atOnce",
         brokenValidate = given.brokenValidate == true,
         leak = given.leak or 0,

@@ -62,12 +62,12 @@ local FIELDS: { OverheadTypes.Field } = {
         empty = "while no slice has a migration",
     },
     {
-        path = "meta.codecs",
+        path = "meta.serializers",
         owner = "core",
-        holds = "the codec version of each slice",
+        holds = "the serializer version of each slice",
         bound = "one number per slice, absent at 0",
-        requirement = "S4: which codec entry decodes the stored form",
-        empty = "while no slice has a codec",
+        requirement = "S4: which serializer entry decodes the stored form",
+        empty = "while no slice has a serializer",
     },
     {
         path = "meta.erased",

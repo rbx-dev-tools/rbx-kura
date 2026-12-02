@@ -38,7 +38,7 @@ Every field, who writes it, and why it is there. A field is absent while it is e
 | `meta.clock` | core | the count of sessions, the holder, the service's stamp of the last owner write | one entry, about 160 bytes | A31, A20 | never once a player loaded it |
 | `meta.release` | core | a request to the holder to save and release | one entry, about 125 bytes | P4 | while no server asks |
 | `meta.versions` | core | the migration version of each slice | one number per slice | S2, S3 | while no slice has a migration |
-| `meta.codecs` | core | the codec version of each slice | one number per slice | S4 | while no slice has a codec |
+| `meta.serializers` | core | the serializer version of each slice | one number per slice | S4 | while no slice has a serializer |
 | `meta.erased` | core | when the record was erased | one number | X5 | unless erased |
 | `meta.markers` | core, on the first marker declared | once-only grants and when each was set | no bound: one per marker your operations name | A26 | while no marker applied |
 | `meta.index` | core, with `kinds` | the player's slots, with state and order | `maxSlots`, 5 by default | N7, N8 | while no slot |

@@ -39,7 +39,7 @@ Kura.bindPlayers(store, {
 | `doubleRun` | An operation or an edit that reads a clock, a random number or outside state. | The call raises `... is not pure: two runs on the same input differ in ...`. |
 | `replayCheck` | A write that does not give the same value when run again at the save, or a change made outside the library. | An error in the output at the save; the save goes on. |
 | `detectYields` | A wait inside a function the library calls. | The call answers `Yielded`, and the output shows the stack. |
-| `validateEveryWrite` | A value or a codec that gives a form a data store refuses. | The edit answers `Invalid`, with the path of what is wrong. |
+| `validateEveryWrite` | A value or a serializer that gives a form a data store refuses. | The edit answers `Invalid`, with the path of what is wrong. |
 | `strictUpdates` | A plain `update` that takes value away. | The call raises `... value leaves through an operation`. |
 
 - A write in copy mode that takes more than about 1 ms warns once per slice, and names the mode that costs less.
@@ -212,23 +212,23 @@ Once your game is released, every record a build ever saved must still load in t
 functions of the testing entry check it from your Lune specs and your CI, before a build ships:
 
 - `Testing.snapshot(options)` keeps, in your repository, the stored form of a few samples of every
-  slice: `snapshots/<slice>/codec<n>.json` for each entry of its codec list, and
+  slice: `snapshots/<slice>/serializer<n>.json` for each entry of its serializer list, and
   `snapshots/<slice>/v<m>.json` at each migration version, with the versions of the other slices
   at that time. The samples are the default, the studio value, then the `samples` you give, in that
-  order ("sample 1" in a message is the default). At every run, each kept `codec<n>.json` must
+  order ("sample 1" in a message is the default). At every run, each kept `serializer<n>.json` must
   decode with entry n and encode back into the same form, and the newest entry must encode today's
   samples into what its file keeps: an entry edited, removed or swapped fails, naming the slice,
   the entry, the sample and the first difference. A kept `v<m>.json` above the migration list is a
   step that was removed.
 - `Testing.checkMigrations(options)` loads every kept sample of every past version in the current
-  build, as a real load does: the codec entry of its version, then the missing steps and moves.
+  build, as a real load does: the serializer entry of its version, then the missing steps and moves.
   It fails when the load is refused (a step raises, the slice's `validate` refuses the result) or
   when a slice of the result does not survive a save and a load, and it names the file and the
   sample. A move added after its source had already dropped what it reads is reported with both
   files. It also loads a new player, from the defaults and from the studio values.
 
 The library touches no file: you hand in the functions that read, write and list files, and your
-JSON encoder. A buffer in a stored form (`codecs.bytes`, `codecs.compact`) is kept as
+JSON encoder. A buffer in a stored form (`serializers.bytes`, `serializers.compact`) is kept as
 `{ "$buffer": "<base64>" }`.
 
 <!-- example: studio/snapshots -->
@@ -272,7 +272,7 @@ local json: Testing.Json = {
     end,
 }
 
--- Keeps the stored form of every codec entry and of the newest migration version of each slice.
+-- Keeps the stored form of every serializer entry and of the newest migration version of each slice.
 -- On a developer's machine a missing file is written, to be committed; in CI it fails.
 Testing.snapshot({
     declare = declareAll,
@@ -286,7 +286,7 @@ Testing.snapshot({
 Testing.checkMigrations({ declare = declareAll, folder = SNAPSHOTS, files = files, json = json })
 ```
 
-Missing files are written when `writeMissing` is true: run the specs once after adding a codec entry
+Missing files are written when `writeMissing` is true: run the specs once after adding a serializer entry
 or a migration step, and commit the new files with the change. In CI, `writeMissing` is false, so a
 change that forgot its files fails. A kept file is never written again, and the test never repairs
 one: the history of what your game stored is the point. Before release, when outdated data is wiped
@@ -295,7 +295,7 @@ it. Both raise once, with every failure:
 
 ```text
 the snapshot test failed (S8, S9):
-home entry 2 does not give back codec2.json, sample 2, at [1]: 10 then 5: an entry was edited, or two entries were swapped
+home entry 2 does not give back serializer2.json, sample 2, at [1]: 10 then 5: an entry was edited, or two entries were swapped
 checkMigrations failed (S9):
 snapshots/coins/v0.json, sample 2: the load is refused (MigrationFailed): slice "coins" step 1: src/server/coins:14: no such coins
 (the stack of the step follows)

@@ -28,7 +28,6 @@ local TransactionTypes = require("@self/modules/transactions/TransactionTypes")
 local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
 local callGame = require("@self/libraries/callGame")
-local codecs = require("@self/modules/codecs/codecs")
 local createAnalyticsSink = require("@self/modules/audit/createAnalyticsSink")
 local createAudit = require("@self/modules/audit/createAudit")
 local createDrops = require("@self/modules/drops/createDrops")
@@ -54,6 +53,7 @@ local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 local readPages = require("@self/libraries/readPages")
 local reconcileRecords = require("@self/core/records/reconcileRecords")
+local serializers = require("@self/modules/serializers/serializers")
 local subjectOf = require("@self/core/naming/subjectOf")
 local sweepOutbox = require("@self/modules/inbox/sweepOutbox")
 local sweepTransactions = require("@self/modules/transactions/sweepTransactions")
@@ -80,8 +80,8 @@ export type SliceDefinition<T> = KuraTypes.SliceDefinition<T>
 export type Operation<A, R, T = any> = KuraTypes.Operation<A, R, T>
 export type OperationDefinition<T, A, R> = KuraTypes.OperationDefinition<T, A, R>
 export type Migration = KuraTypes.Migration
-export type Codec<T> = KuraTypes.Codec<T>
-export type AnyCodec = KuraTypes.AnyCodec
+export type Serializer<T> = KuraTypes.Serializer<T>
+export type AnySerializer = KuraTypes.AnySerializer
 export type Step = KuraTypes.Step
 export type OperationStep = KuraTypes.OperationStep
 export type UpdateStep = KuraTypes.UpdateStep
@@ -227,8 +227,8 @@ return {
     createAnalyticsSink = createAnalyticsSink,
     -- The economy events of AnalyticsService one audit event stands for (I5); pure.
     mapEconomyEvents = mapEconomyEvents,
-    -- Codecs of Roblox datatypes and their combinators, for the `codec` of a slice (S4).
-    codecs = codecs,
+    -- Serializers of Roblox datatypes and their combinators, for the `serializer` of a slice (S4).
+    serializers = serializers,
     -- Runs a function that must not yield (A12): `noYield` raises "Yielding is not allowed"
     -- with the stack when it yields, and its rest never runs; `callGame(true, fn, ...)` answers
     -- the failure first instead, as the library does for every function of the game it calls.

@@ -148,7 +148,7 @@ Reads the key without the cache before every write that may commit, which adds o
 
 ### `rollout`
 
-How a new codec entry or a new migration step reaches the stored data. `"atOnce"`, the default, writes every slice with the last entry of its codec list and at the last step of its migration list from the first save of the new build. A server of the build before it then refuses those records with `NewerData` before it takes the lock, so nothing is written over, but a player it sends away cannot play there until it is updated. `"twoStep"` needs the switches module: each slice is written in the newest pair of versions whose switch `schema.<slice>.codec<c>.v<m>` is on, through the `down` of the steps above it, so the build before reads every record until a tool switches on the pairs of the new one ([Deploying a format change](../guides/deploying-a-format-change.md)). **Leave `atOnce`** before release, when outdated data is wiped anyway; **turn `twoStep` on** for release.
+How a new serializer entry or a new migration step reaches the stored data. `"atOnce"`, the default, writes every slice with the last entry of its serializer list and at the last step of its migration list from the first save of the new build. A server of the build before it then refuses those records with `NewerData` before it takes the lock, so nothing is written over, but a player it sends away cannot play there until it is updated. `"twoStep"` needs the switches module: each slice is written in the newest pair of versions whose switch `schema.<slice>.serializer<c>.v<m>` is on, through the `down` of the steps above it, so the build before reads every record until a tool switches on the pairs of the new one ([Deploying a format change](../guides/deploying-a-format-change.md)). **Leave `atOnce`** before release, when outdated data is wiped anyway; **turn `twoStep` on** for release.
 
 ### `freezeValues`
 
@@ -156,7 +156,7 @@ Every value the library hands out is deep-frozen, so a change in place raises `a
 
 ### `detectYields`
 
-Runs each function of the game (operations, edits, validators, codecs, totals, migrations, listeners) in a coroutine made for the call, so a yield refuses the call with `Yielded`. **Leave it on**: without it, a yield inside an operation lets other code run in the middle of a change. The grant of a purchase is checked whatever this option says.
+Runs each function of the game (operations, edits, validators, serializers, totals, migrations, listeners) in a coroutine made for the call, so a yield refuses the call with `Yielded`. **Leave it on**: without it, a yield inside an operation lets other code run in the middle of a change. The grant of a purchase is checked whatever this option says.
 
 ### `strictUpdates`
 
@@ -172,7 +172,7 @@ At each save, runs again what was applied since the last one, on the value saved
 
 ### `validateEveryWrite`
 
-Checks each new value of a slice whole on its stored form, with its depth and the path of what is wrong, instead of on its new tables only. A codec that writes a form a data store refuses is then found at the edit that caused it. The load and the save validate the stored form whatever this says. **Turn it on** in production while a new codec is young.
+Checks each new value of a slice whole on its stored form, with its depth and the path of what is wrong, instead of on its new tables only. A serializer that writes a form a data store refuses is then found at the edit that caused it. The load and the save validate the stored form whatever this says. **Turn it on** in production while a new serializer is young.
 
 ### `viewSeconds`
 
@@ -209,7 +209,7 @@ These fields describe a declaration; they are not trade-offs.
 | Where | Fields |
 |---|---|
 | instance | `storeName` (required), `testers`, `acknowledgedReset`, `kinds`, `services` |
-| slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `codec`, `kind` |
+| slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `serializer`, `kind` |
 | operation, action | `name` and `run` (required), `category`, `once`, `marker` |
 
 - `storeName` is the name of the data store of the instance, used as is: its records live in the store of that name, and every other store of the instance derives from it, `<storeName>.world`, `<storeName>.quarantine`, `<storeName>.own.u<userId>` for slots and member records, `<storeName>.decisions` for trades. It holds letters, digits, underscores and dashes, and `createStore` refuses one too long for `<storeName>.quarantine` to fit in the 50 characters of a data store name (39 characters at most). A new name starts every record from its default: that is how a game resets its data before release.

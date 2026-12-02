@@ -21,10 +21,10 @@ return table.freeze({
     -- data store accepts (requirements, section 0), so a slice is refused by the library long
     -- before the service would refuse its record.
     MAX_DEPTH = 100,
-    -- The switch of a pair of versions of a slice is `<prefix>.<slice>.codec<c>.v<m>` (design 30.5):
+    -- The switch of a pair of versions of a slice is `<prefix>.<slice>.serializer<c>.v<m>` (design 30.5):
     -- a tool turns it on once every server of the universe runs the build that writes the pair.
     PAIR_SWITCH_PREFIX = "schema",
-    -- Counted when a save could not write a slice in its older pair (a `down` or an older codec
+    -- Counted when a save could not write a slice in its older pair (a `down` or an older serializer
     -- entry that failed) and wrote its newest pair instead.
     COUNT_DOWN_FAILED = "slices.down.failed",
 })

@@ -1,11 +1,11 @@
 -- The end of the load of one live slice (design 30.3, step 6), once its steps ran: fill from the
 -- default, the slice's validator, then what the next save would write, the value through its last
--- codec entry, checked by `isStorable` as an edit is checked, because `JSONDecode` keeps bytes that
+-- serializer entry, checked by `isStorable` as an edit is checked, because `JSONDecode` keeps bytes that
 -- are not UTF-8. Returns the value the session holds, or nil, the refusal and what went wrong.
 --
 -- A value its validator refuses after steps of this load is a "MigrationFailed" naming the last
 -- step, which the validator checks (S5); otherwise it is "Corrupt" (I4), and so is a value that
--- does not encode again or holds a buffer (checkSlice). A codec or a validator that yields
+-- does not encode again or holds a buffer (checkSlice). A serializer or a validator that yields
 -- refuses with "Yielded" (A12).
 local SliceTypes = require("./SliceTypes")
 local callGame = require("../../libraries/callGame")
@@ -43,9 +43,9 @@ local function finishSlice(
         end
         return nil, "Corrupt", `slice "{key}" does not pass its validator{because}`
     end
-    -- What the next save would write: the value through its last codec, as an edit is checked.
+    -- What the next save would write: the value through its last serializer, as an edit is checked.
     local again: unknown = value
-    local encode = entry.encode
+    local encode = entry.serialize
     if encode ~= nil then
         local encodeFailure, encoded = callGame(detect, encode, value)
         if encodeFailure ~= nil then
@@ -60,7 +60,7 @@ local function finishSlice(
         return nil, "Corrupt", `slice "{key}" holds, once decoded, {notStorable or "a value a data store refuses"}`
     elseif containsBuffer(value) then
         -- A live value holds no buffer (checkSlice): a step of the game turns one into what the
-        -- slice holds now, such as a string for codecs.bytes.
+        -- slice holds now, such as a string for serializers.bytes.
         return nil, "Corrupt", `slice "{key}" holds a buffer in its live value`
     end
     return value, nil, nil

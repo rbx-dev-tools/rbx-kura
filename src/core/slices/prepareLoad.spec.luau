@@ -1,4 +1,4 @@
--- What a load makes of a stored record (design 10, 30.3): decoding with the stored codec entry,
+-- What a load makes of a stored record (design 10, 30.3): decoding with the stored serializer entry,
 -- the steps above the stored version, filling, refusals.
 local RecordTypes = require("../record/RecordTypes")
 local SliceFormat = require("./SliceFormat")
@@ -28,12 +28,12 @@ local INVALID_UTF8 = {
 local function recordWith(
     data: { [string]: unknown },
     versions: { [string]: number }?,
-    codecs: { [string]: number }?
+    serializers: { [string]: number }?
 ): RecordTypes.Record
     return {
         format = 2,
         data = data,
-        meta = { owner = { epoch = 1, renewCount = 0 }, versions = versions, codecs = codecs },
+        meta = { owner = { epoch = 1, renewCount = 0 }, versions = versions, serializers = serializers },
         zones = {},
     }
 end
@@ -66,7 +66,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(prepared.ok, true)
         expect.equal(prepared.data, { coins = { balance = 0, gems = 0 }, settings = { music = true } })
         expect.equal(prepared.versions, { coins = 1, settings = 0 }, "a fresh slice is at its last version")
-        expect.equal(prepared.codecs, { coins = 0, settings = 0 })
+        expect.equal(prepared.serializers, { coins = 0, settings = 0 })
         expect.equal(prepared.migrated, {}, "and runs no step")
         local inStudio = prepareLoad(registry(false), recordWith({}), true)
         expect.equal(inStudio.data.coins, { balance = 10000, gems = 50 })
@@ -98,8 +98,8 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(string.find(prepared.detail or "", "migration version 2", 1, true) ~= nil, prepared.detail)
         local encoded =
             prepareLoad(registry(false), recordWith({ coins = { balance = 7 } }, { coins = 1 }, { coins = 1 }), false)
-        expect.equal(encoded.reason, "NewerData", "a codec version above a slice with no codec")
-        expect.truthy(string.find(encoded.detail or "", "codec version 1", 1, true) ~= nil, encoded.detail)
+        expect.equal(encoded.reason, "NewerData", "a serializer version above a slice with no serializer")
+        expect.truthy(string.find(encoded.detail or "", "serializer version 1", 1, true) ~= nil, encoded.detail)
         local foreign = recordWith({}, { seasonPass = 4 }, { seasonPass = 2 })
         expect.equal(prepareLoad(registry(false), foreign, false).ok, true, "of a slice of another place: ignored")
     end)
@@ -131,9 +131,9 @@ return function(spec: SpecTypes.Spec)
         local function same(value: unknown): unknown
             return value
         end
-        -- Stored by the codec for the first, as it is for the second.
+        -- Stored by the serializer for the first, as it is for the second.
         local definitions: { SliceTypes.Definition } = {
-            { key = "notes", default = { text = "" }, codec = { encode = same, decode = raises } },
+            { key = "notes", default = { text = "" }, serializer = { serialize = same, deserialize = raises } },
             { key = "notes", default = { text = "" }, validate = raises },
         }
         for _, definition in definitions do
@@ -141,8 +141,8 @@ return function(spec: SpecTypes.Spec)
             armed = false
             declareSlice(slices, definition)
             armed = true
-            local codecs = if definition.codec ~= nil then { notes = 1 } else nil
-            local prepared = prepareLoad(slices, recordWith({ notes = { text = "a" } }, nil, codecs), false)
+            local serializers = if definition.serializer ~= nil then { notes = 1 } else nil
+            local prepared = prepareLoad(slices, recordWith({ notes = { text = "a" } }, nil, serializers), false)
             expect.equal(prepared.reason, "Corrupt")
             local detail = prepared.detail or ""
             expect.truthy(string.find(detail, "broken by the game", 1, true), detail)
@@ -166,15 +166,15 @@ return function(spec: SpecTypes.Spec)
             key = "blob",
             default = { data = "" },
             validate = anything,
-            -- As `codecs.bytes` does: the bytes live in a string and are stored as a buffer, so the
+            -- As `serializers.bytes` does: the bytes live in a string and are stored as a buffer, so the
             -- live value, which is not UTF-8, is one the next save can write.
-            codec = {
-                encode = function(value: unknown): unknown
+            serializer = {
+                serialize = function(value: unknown): unknown
                     local fields = asTable(value)
                     local data = if fields then fields.data else nil
                     return { data = if type(data) == "string" then buffer.fromstring(data) else data }
                 end,
-                decode = function(held: unknown): unknown
+                deserialize = function(held: unknown): unknown
                     return held
                 end,
             },
@@ -206,17 +206,17 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
-    spec.test("each refused shape in a stored record refuses the load before any codec runs", function(expect)
+    spec.test("each refused shape in a stored record refuses the load before any serializer runs", function(expect)
         local decoded = 0
         local slices: SliceTypes.Registry = { slices = {}, order = {} }
         declareSlice(slices, {
             key = "bag",
             default = { items = {} },
-            codec = {
-                encode = function(value: unknown): unknown
+            serializer = {
+                serialize = function(value: unknown): unknown
                     return value
                 end,
-                decode = function(stored: unknown): unknown
+                deserialize = function(stored: unknown): unknown
                     decoded += 1
                     return stored
                 end,
@@ -237,10 +237,10 @@ return function(spec: SpecTypes.Spec)
             expect.equal(prepared.reason, "Corrupt", shape.name)
             expect.truthy(string.find(prepared.detail or "", shape.says, 1, true) ~= nil, shape.name)
         end
-        expect.equal(decoded, 0, "the codec never saw a refused form")
+        expect.equal(decoded, 0, "the serializer never saw a refused form")
     end)
 
-    spec.test("a decoded value a data store would refuse is caught after the codec", function(expect)
+    spec.test("a decoded value a data store would refuse is caught after the serializer", function(expect)
         local slices: SliceTypes.Registry = { slices = {}, order = {} }
         declareSlice(slices, {
             key = "name",
@@ -248,12 +248,12 @@ return function(spec: SpecTypes.Spec)
             validate = function(): boolean
                 return true
             end,
-            codec = {
-                encode = function(value: unknown): unknown
+            serializer = {
+                serialize = function(value: unknown): unknown
                     return value
                 end,
-                -- A codec that turns stored bytes into a string the next save could not write.
-                decode = function(stored: unknown): unknown
+                -- A serializer that turns stored bytes into a string the next save could not write.
+                deserialize = function(stored: unknown): unknown
                     local fields = asTable(stored)
                     return { text = (if fields then tostring(fields.hex) else "") .. "\xC3" }
                 end,
@@ -294,40 +294,40 @@ return function(spec: SpecTypes.Spec)
         expect.equal(stored.data.coins, 12, "the record is untouched")
     end)
 
-    spec.test("a slice stored by codec 1 of 3 decodes with the first and is written by the third", function(expect)
+    spec.test("a slice stored by serializer 1 of 3 decodes with the first and is written by the third", function(expect)
         -- A spawn point: a map, then an array, then whole centimetres in an array (design 30.2).
         local function point(x: unknown, y: unknown): { x: number, y: number }
             return { x = if type(x) == "number" then x else 0, y = if type(y) == "number" then y else 0 }
         end
         local decoded: { number } = {}
-        local asMap: SliceTypes.Codec = {
-            encode = function(value: unknown): unknown
+        local asMap: SliceTypes.Serializer = {
+            serialize = function(value: unknown): unknown
                 return value
             end,
-            decode = function(stored: unknown): unknown
+            deserialize = function(stored: unknown): unknown
                 table.insert(decoded, 1)
                 local fields: { [unknown]: unknown } = asTable(stored) or {}
                 return point(fields.x, fields.y)
             end,
         }
-        local asArray: SliceTypes.Codec = {
-            encode = function(value: unknown): unknown
+        local asArray: SliceTypes.Serializer = {
+            serialize = function(value: unknown): unknown
                 local fields: { [unknown]: unknown } = asTable(value) or {}
                 return { fields.x, fields.y }
             end,
-            decode = function(stored: unknown): unknown
+            deserialize = function(stored: unknown): unknown
                 table.insert(decoded, 2)
                 local fields: { [unknown]: unknown } = asTable(stored) or {}
                 return point(fields[1], fields[2])
             end,
         }
-        local asCentimetres: SliceTypes.Codec = {
-            encode = function(value: unknown): unknown
+        local asCentimetres: SliceTypes.Serializer = {
+            serialize = function(value: unknown): unknown
                 local fields: { [unknown]: unknown } = asTable(value) or {}
                 local x, y = fields.x, fields.y
                 return { if type(x) == "number" then x * 100 else 0, if type(y) == "number" then y * 100 else 0 }
             end,
-            decode = function(stored: unknown): unknown
+            deserialize = function(stored: unknown): unknown
                 table.insert(decoded, 3)
                 local fields: { [unknown]: unknown } = asTable(stored) or {}
                 local x, y = fields[1], fields[2]
@@ -335,13 +335,16 @@ return function(spec: SpecTypes.Spec)
             end,
         }
         local slices: SliceTypes.Registry = { slices = {}, order = {} }
-        declareSlice(slices, { key = "home", default = { x = 0, y = 0 }, codec = { asMap, asArray, asCentimetres } })
+        declareSlice(
+            slices,
+            { key = "home", default = { x = 0, y = 0 }, serializer = { asMap, asArray, asCentimetres } }
+        )
         table.clear(decoded)
         local prepared = prepareLoad(slices, recordWith({ home = { x = 10, y = 5 } }, nil, { home = 1 }), false)
         expect.equal(prepared.ok, true)
         expect.equal(decoded, { 1 }, "the entry that wrote the stored form decodes it")
         expect.equal(prepared.data.home, { x = 10, y = 5 })
-        expect.equal(prepared.codecs.home, 3, "the next save writes with the last entry")
+        expect.equal(prepared.serializers.home, 3, "the next save writes with the last entry")
         local stored = encodeSlices(slices, prepared.data, {})
         expect.equal(stored.home, { 1000, 500 })
 
@@ -350,7 +353,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(decoded, { 3 })
         expect.equal(again.data.home, { x = 10, y = 5 })
         local newer = prepareLoad(slices, recordWith({ home = { 1000, 500 } }, nil, { home = 4 }), false)
-        expect.equal(newer.reason, "NewerData", "a codec version above the list")
+        expect.equal(newer.reason, "NewerData", "a serializer version above the list")
     end)
 
     spec.test("a record of one kind runs the steps of its own slices only (N7)", function(expect)

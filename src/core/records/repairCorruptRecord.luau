@@ -118,7 +118,7 @@ local function repairCorruptRecord(
                         lastSession = good.meta.lastSession,
                         release = nil,
                         versions = good.meta.versions,
-                        codecs = good.meta.codecs,
+                        serializers = good.meta.serializers,
                         written = notOwner(good.meta.written),
                         erased = nil,
                     },

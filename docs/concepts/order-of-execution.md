@@ -32,57 +32,57 @@ A player's data belongs to one server at a time. Every save checks that this ser
 
 ### What is saved: serialization
 
-A DataStore only keeps text (JSON): numbers, strings, booleans, and tables of them. A Roblox value such as a `Vector3`, a `Color3` or a `CFrame` cannot be written as it is. A slice that holds one declares a **codec**: the pair of functions that turns the value into a form a DataStore keeps (encode, at each save) and back (decode, at each load).
+A DataStore only keeps text (JSON): numbers, strings, booleans, and tables of them. A Roblox value such as a `Vector3`, a `Color3` or a `CFrame` cannot be written as it is. A slice that holds one declares a **serializer**: the pair of functions that turns the value into a form a DataStore keeps (encode, at each save) and back (decode, at each load).
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 35}}}%%
 flowchart TB
-    A["In memory, what your game uses:<br/>spawn = Vector3(10, 5, 2)"] -- "save: the codec encodes" --> B["Stored form:<br/>spawn = { x = 10, y = 5, z = 2 }"]
+    A["In memory, what your game uses:<br/>spawn = Vector3(10, 5, 2)"] -- "save: the serializer encodes" --> B["Stored form:<br/>spawn = { x = 10, y = 5, z = 2 }"]
     B --> C["DataStore<br/>(JSON text)"]
-    C -- "load: the codec decodes" --> D["In memory again:<br/>spawn = Vector3(10, 5, 2)"]
+    C -- "load: the serializer decodes" --> D["In memory again:<br/>spawn = Vector3(10, 5, 2)"]
 ```
 
-The library ships the mechanism and no format of its own for Roblox types: `codecs.record`, `codecs.array` and `codecs.map` combine the codecs of the fields, and the codecs of the types themselves (`Vector2`, `Vector3`, `CFrame`, `Color3`, `UDim`, `UDim2`, `EnumItem`, `DateTime`, `NumberRange`, `BrickColor`) are code you copy into your game from [Codecs for Roblox types](../guides/roblox-codecs.md), so their stored format is yours and changes only when you change it. In a record, the fields you name go through their codec and the others are stored as they are:
+The library ships the mechanism and no format of its own for Roblox types: `serializers.record`, `serializers.array` and `serializers.map` combine the serializers of the fields, and the serializers of the types themselves (`Vector2`, `Vector3`, `CFrame`, `Color3`, `UDim`, `UDim2`, `EnumItem`, `DateTime`, `NumberRange`, `BrickColor`) are code you copy into your game from [Serializers for Roblox types](../guides/roblox-serializers.md), so their stored format is yours and changes only when you change it. In a record, the fields you name go through their serializer and the others are stored as they are:
 
 ```luau
-local codecs = Kura.codecs
-local robloxCodecs = require(path.to.robloxCodecs) -- copied from the recipe page
+local serializers = Kura.serializers
+local robloxSerializers = require(path.to.robloxSerializers) -- copied from the recipe page
 
 local DEFAULT_HOME = { name = "Home", spawn = Vector3.zero, wallColor = Color3.new(1, 1, 1) }
 
 local home = store.slice({
     key = "home",
     default = DEFAULT_HOME,
-    codec = codecs.record(DEFAULT_HOME, {
-        spawn = robloxCodecs.vector3(Vector3.new),
-        wallColor = robloxCodecs.color3(Color3.new),
+    serializer = serializers.record(DEFAULT_HOME, {
+        spawn = robloxSerializers.vector3(Vector3.new),
+        wallColor = robloxSerializers.color3(Color3.new),
     }),
 })
 ```
 
 | What your slice holds | What to do |
 |---|---|
-| numbers, strings, booleans, tables of them | nothing: no codec needed |
-| Roblox types (`Vector3`, `Color3`, `CFrame`, an `Enum` item...) | a codec copied from [the recipe page](../guides/roblox-codecs.md), as above |
-| a format of an outside serializer | one codec entry that calls it ([the recipe page](../guides/roblox-codecs.md#an-outside-serializer)) |
+| numbers, strings, booleans, tables of them | nothing: no serializer needed |
+| Roblox types (`Vector3`, `Color3`, `CFrame`, an `Enum` item...) | a serializer copied from [the recipe page](../guides/roblox-serializers.md), as above |
+| a format of an outside serializer | one serializer entry that calls it ([the recipe page](../guides/roblox-serializers.md#an-outside-serializer)) |
 | an Instance (a Part, a Tool, a Model) | never saved: save what lets you rebuild it, such as its name or an item id |
 
 Three rules follow:
 
-- **A value with no codec that a DataStore cannot keep is refused** at the change that puts it there (`Invalid`), not at the save, so you see the mistake at once.
-- **A codec runs at every save and load**: it must be pure and must not yield, like a migration.
-- **A stored value that does not decode refuses the load** (`Corrupt`): the player's data is never replaced by the default. [Codecs for Roblox types](../guides/roblox-codecs.md) has the stored form of each type, and [values](../values.md) the details.
+- **A value with no serializer that a DataStore cannot keep is refused** at the change that puts it there (`Invalid`), not at the save, so you see the mistake at once.
+- **A serializer runs at every save and load**: it must be pure and must not yield, like a migration.
+- **A stored value that does not decode refuses the load** (`Corrupt`): the player's data is never replaced by the default. [Serializers for Roblox types](../guides/roblox-serializers.md) has the stored form of each type, and [values](../values.md) the details.
 
-**Changing how a slice is stored.** A codec that once wrote data is never edited: the records it wrote must still decode. To store a slice another way, give `codec` a list instead of one codec, the old entries first and the new one last. The position of an entry is its **codec version**, and the record keeps the version each slice was written with (`meta.codecs = { home = 2 }`; a slice with no codec is at version 0 and is not listed). A load decodes each slice with the entry that wrote it; a save writes with the last entry. A record whose codec version is above the list, written by a newer build, is refused with `NewerData` before anything is written. Annotate each entry `Kura.AnyCodec`: the old type solver takes the type of the first entry for a whole list written inline. The snapshot test of the testing entry keeps the stored form of each entry and fails when one is edited, removed or reordered ([Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records)).
+**Changing how a slice is stored.** A serializer that once wrote data is never edited: the records it wrote must still decode. To store a slice another way, give `serializer` a list instead of one serializer, the old entries first and the new one last. The position of an entry is its **serializer version**, and the record keeps the version each slice was written with (`meta.serializers = { home = 2 }`; a slice with no serializer is at version 0 and is not listed). A load decodes each slice with the entry that wrote it; a save writes with the last entry. A record whose serializer version is above the list, written by a newer build, is refused with `NewerData` before anything is written. Annotate each entry `Kura.AnySerializer`: the old type solver takes the type of the first entry for a whole list written inline. The snapshot test of the testing entry keeps the stored form of each entry and fails when one is edited, removed or reordered ([Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records)).
 
 ```luau
 -- 1: the spawn as a map; 2: the spawn as an array, a third of the bytes. Append only.
-local asMap: Kura.AnyCodec = { encode = encodeAsMap, decode = decodeMap }
-local asArray: Kura.AnyCodec = { encode = encodeAsArray, decode = decodeArray }
+local asMap: Kura.AnySerializer = { serialize = encodeAsMap, deserialize = decodeMap }
+local asArray: Kura.AnySerializer = { serialize = encodeAsArray, deserialize = decodeArray }
 
--- Named at the call: the entries are `AnyCodec`, so the default alone would not type the slice.
+-- Named at the call: the entries are `AnySerializer`, so the default alone would not type the slice.
 type Home = { name: string, spawn: Vector3, wallColor: Color3 }
-local home = store.slice<<Home>>({ key = "home", default = DEFAULT_HOME, codec = { asMap, asArray } })
+local home = store.slice<<Home>>({ key = "home", default = DEFAULT_HOME, serializer = { asMap, asArray } })
 ```
 
 The shape of a slice changes the same way, through its `migrations`: an append-only list of steps whose position is the slice's **migration version** (`meta.versions`). A load runs, on a copy, every step above the stored version, and saves the result at the last one; a new player starts from the default at the last version and runs none.
@@ -91,12 +91,12 @@ The shape of a slice changes the same way, through its `migrations`: an append-o
 
 #### Making it smaller: a table packed into a buffer
 
-A slice that grows large (a long inventory, a list of quests) can be stored packed instead of as plain JSON. `codecs.compact` turns the slice into one `buffer` with its own compact format: each key written once, small numbers in one byte. Roblox then compresses that buffer with zstd on its own when it is shorter that way. At the next load the buffer is decoded back into the table your game uses: your code never sees the buffer.
+A slice that grows large (a long inventory, a list of quests) can be stored packed instead of as plain JSON. `serializers.compact` turns the slice into one `buffer` with its own compact format: each key written once, small numbers in one byte. Roblox then compresses that buffer with zstd on its own when it is shorter that way. At the next load the buffer is decoded back into the table your game uses: your code never sees the buffer.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 35}}}%%
 flowchart TB
-    A["In memory: the inventory table<br/>your game reads and changes"] -- "save: codecs.compact packs it" --> B["One buffer: keys written once,<br/>small numbers in one byte"]
+    A["In memory: the inventory table<br/>your game reads and changes"] -- "save: serializers.compact packs it" --> B["One buffer: keys written once,<br/>small numbers in one byte"]
     B -- "Roblox compresses it (zstd)<br/>when that makes it shorter" --> C["DataStore"]
     C -- "load: decompressed, then unpacked" --> D["In memory: the same table"]
 ```
@@ -115,11 +115,11 @@ local DEFAULT_INVENTORY = { items = {} }
 local inventory = store.slice({
     key = "inventory",
     default = DEFAULT_INVENTORY,
-    codec = codecs.compact(codecs.plain(DEFAULT_INVENTORY)),
+    serializer = serializers.compact(serializers.plain(DEFAULT_INVENTORY)),
 })
 ```
 
-Plain JSON stays the default, because any tool can read it. Turn `compact` on for a slice that is large, or that grows toward its `maxBytes` or the 4 MiB of a key: it is the first remedy for a big slice. A slice can switch to it at any time with no migration, because the decoder still reads the plain form a record saved before. For a slice of Roblox types, pack the codec of the record instead of `codecs.plain`: `codecs.compact(homeCodec)`.
+Plain JSON stays the default, because any tool can read it. Turn `compact` on for a slice that is large, or that grows toward its `maxBytes` or the 4 MiB of a key: it is the first remedy for a big slice. A slice can switch to it at any time with no migration, because the decoder still reads the plain form a record saved before. For a slice of Roblox types, pack the serializer of the record instead of `serializers.plain`: `serializers.compact(homeSerializer)`.
 
 ### Words used below
 
@@ -130,7 +130,7 @@ Plain JSON stays the default, because any tool can read it. Turn `compact` on fo
 | **session** | this server holding a player's record, from the load to the release |
 | **operation** | a named change your game declares, such as "buy an item", run by `apply` |
 | **release** | the last save, after which another server may load the record |
-| **codec** | how a slice's value is turned into a form a DataStore keeps, and back |
+| **serializer** | how a slice's value is turned into a form a DataStore keeps, and back |
 
 ## Rules and modules
 
@@ -224,7 +224,7 @@ sequenceDiagram
     L->>D: fresh read of the key
     D-->>L: record, or nothing (new player)
     L->>D: UpdateAsync (write 1): take the record
-    Note over L,D: in the transform: versions above the lists refused, each slice decoded with its stored codec entry, the steps of every slice above its stored version in one order (moves between slices included), then each slice filled from the default and validated
+    Note over L,D: in the transform: versions above the lists refused, each slice decoded with its stored serializer entry, the steps of every slice above its stored version in one order (moves between slices included), then each slice filled from the default and validated
     D-->>L: record owned by this session
     Note over L: freeze the values, arm the periodic save, modules resolve the load
     L->>G: signals.loaded(id)
@@ -244,7 +244,7 @@ A player who rejoins the same server while the old session is still releasing is
 | | Your game code may | Your game code may not |
 |---|---|---|
 | Before `loaded` | declare slices, operations, totals and uniques (totals and uniques before the first load) | expect data: `read` answers `nil`, `update` and `apply` answer `NotLoaded` |
-| In a migration, `validate`, a codec | compute from the value it is given | yield, read a clock, a random number or another slice |
+| In a migration, `validate`, a serializer | compute from the value it is given | yield, read a clock, a random number or another slice |
 | In `loaded`, an `observe` binder | read, update, apply, start a system and return its cleanup | yield: the binder is stopped where it yields and reported |
 
 ### 2. A write
@@ -263,7 +263,7 @@ sequenceDiagram
     L->>G: run(data, args)
     G-->>L: new value and result, or nil
     Note over G,L: run twice in Studio and tests (doubleRun)
-    Note over L,D: checks: freeze, totals and uniques, validate, codec, maxBytes, record size, reserved slice (Busy), canMoveValue rule
+    Note over L,D: checks: freeze, totals and uniques, validate, serializer, maxBytes, record size, reserved slice (Busy), canMoveValue rule
     Note over L: keep the new values in memory, mark the slices changed
     L->>G: slice.changed(id, new, old, op)
     L->>G: signals.applied(event)
@@ -470,7 +470,7 @@ Every function you give the library, when it runs, and its rule. **No yield** me
 |---|---|---|---|
 | `default`, `studio` | `slice` | at a load, for a slice the record never had (copied) | a plain value |
 | `validate` | `slice` | at a load, and at every write of the slice (also on a collector's value) | pure, no yield, returns `true` to accept |
-| `codec` (`encode`, `decode`), or each entry of a codec list | `slice` | `decode` of the entry that wrote the stored form at a load, `encode` of the last entry at every write check and every save | pure, no yield |
+| `serializer` (`serialize`, `deserialize`), or each entry of a serializer list | `slice` | `deserialize` of the entry that wrote the stored form at a load, `serialize` of the last entry at every write check and every save | pure, no yield |
 | `migrations` of a slice (each step's `up` or `move`, its `validate` and `totals`) | `slice`, `retiredSlice` | at a load, the steps above the stored version, inside the transform of write 1, possibly more than once | pure, no yield |
 | `measure` | `slice.total` | before and after every write of the slice | pure, no yield |
 | `list` | `slice.uniques` | before and after every write of the slice | pure, no yield |
@@ -493,8 +493,8 @@ Every function of yours the library calls runs to its end in one go. Each runs i
 
 | Kind | When it yields |
 |---|---|
-| `run`, edit, validator, codec, total, unique list | the operation or the update is refused with `Yielded`, and nothing changes |
-| codec, migration or validator at a load | the load is refused with `Yielded` |
+| `run`, edit, validator, serializer, total, unique list | the operation or the update is refused with `Yielded`, and nothing changes |
+| serializer, migration or validator at a load | the load is refused with `Yielded` |
 | `beforeSave` collector | its slice keeps its value, the save goes on, and it is reported |
 | listener, binder, plug-in hook | the change already happened: it is reported, and the other listeners run |
 | grant of a receipt | the purchase is not acknowledged; if the grant changed the data before it yielded, its purchase id is kept with what it changed, so it is never granted twice |

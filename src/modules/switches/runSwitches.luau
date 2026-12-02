@@ -16,7 +16,7 @@
 -- each other switch is the channel of its name for the modules that ask the core (`allow`): the
 -- shop, gifts, trades, deposits.
 --
--- With `rollout = "twoStep"`, the switches `schema.<slice>.codec<c>.v<m>` say which pair of versions
+-- With `rollout = "twoStep"`, the switches `schema.<slice>.serializer<c>.v<m>` say which pair of versions
 -- each slice is saved in (design 30.5): the core asks them through `switchOn`.
 local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")

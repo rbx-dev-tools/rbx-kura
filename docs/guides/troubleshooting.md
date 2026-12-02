@@ -44,7 +44,7 @@ The call answers `{ ok = false, reason = "Yielded" }`, and the output shows, wit
 [kura] error: the operation "Coins.slow" yielded: game code yielded where it must not (A12)
 ```
 
-Nothing in `run`, `edit`, a validator, a codec, a total or a listener may wait: no `task.wait`, no data store or web request, no `WaitForChild`. Wait first, then change:
+Nothing in `run`, `edit`, a validator, a serializer, a total or a listener may wait: no `task.wait`, no data store or web request, no `WaitForChild`. Wait first, then change:
 
 <!-- example: troubleshooting/yieldOutside -->
 ```luau
@@ -117,7 +117,7 @@ The call answers `TooLarge`, and `detail` says by how much:
 slice "bag" takes 111 bytes, over its 40
 ```
 
-Nothing is printed: read `result.reason` and `result.detail`. The limit of a slice is 262,144 bytes by default. Raise it for a slice that is meant to grow, or store it smaller: `Kura.codecs.compact` packs a slice into one buffer ([values](../values.md)).
+Nothing is printed: read `result.reason` and `result.detail`. The limit of a slice is 262,144 bytes by default. Raise it for a slice that is meant to grow, or store it smaller: `Kura.serializers.compact` packs a slice into one buffer ([values](../values.md)).
 
 <!-- example: troubleshooting/bigSlice -->
 ```luau

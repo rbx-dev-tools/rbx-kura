@@ -50,7 +50,7 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
     -- Refuses a buffer in the stored value of a slice (docs/values.md): for a slice whose stored
     -- JSON must stay readable by tools that do not decode buffers.
     refuseBuffers = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "asSet" },
-    -- How new codec entries and migration steps reach the stored data (S3, design 30.5).
+    -- How new serializer entries and migration steps reach the stored data (S3, design 30.5).
     rollout = { scopes = { "instance" }, kind = "rollout", default = "atOnce", development = "asSet" },
     -- The share of the request budgets left to the game's own requests (E3, design 23.4): the
     -- library keeps its writes within the rest, and stretches its renewals when that is short.
@@ -116,7 +116,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         studio = true,
         validate = true,
         migrations = true,
-        codec = true,
+        serializer = true,
         kind = true,
     },
     operation = { name = true, run = true, category = true, once = true, marker = true },
@@ -131,11 +131,11 @@ local ROWS: { ControlTypes.Row } = {
     { row = "Mode of a kind of record (C3)", kind = "options", options = { "mode" } },
     { row = "Freeze of values handed out (A10)", kind = "options", options = { "freezeValues" } },
     { row = "Writing mode, `writes` (A10)", kind = "options", options = { "writes" } },
-    { row = "Codec of a slice (A2, S4)", kind = "elsewhere", where = "the `codec` field of a slice" },
+    { row = "Serializer of a slice (A2, S4)", kind = "elsewhere", where = "the `serializer` field of a slice" },
     {
         row = "Compact stored form",
         kind = "elsewhere",
-        where = "the codec `codecs.compact` given as the `codec` field of a slice",
+        where = "the serializer `serializers.compact` given as the `serializer` field of a slice",
     },
     { row = "Buffers in a slice, refused with `refuseBuffers`", kind = "options", options = { "refuseBuffers" } },
     {
@@ -203,7 +203,7 @@ local ROWS: { ControlTypes.Row } = {
     },
     { row = "Storage in Studio, `storage` (A18)", kind = "options", options = { "storage" } },
     {
-        row = "How new codec entries and migration steps reach the stored data, `rollout` (S3, version 9)",
+        row = "How new serializer entries and migration steps reach the stored data, `rollout` (S3, version 9)",
         kind = "options",
         options = { "rollout" },
     },

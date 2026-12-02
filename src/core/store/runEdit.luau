@@ -1,5 +1,5 @@
 -- The part of an update that runs game code (requirement A12): the edit, in the slice's writing
--- mode and with the double run when it is on (`runWrite`), the slice's validator and codec
+-- mode and with the double run when it is on (`runWrite`), the slice's validator and serializer
 -- through `checkSlice`, and its totals and uniques. `update` calls it through `callGame`, so a
 -- raise or a yield in any of them refuses the update with nothing changed, and decides itself
 -- what to keep. An edit that returns the value it was given changes nothing (design 20.5).

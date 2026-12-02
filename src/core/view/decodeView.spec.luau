@@ -1,7 +1,7 @@
 -- What a view makes of the stored record (requirement A17, design 29.1), through `viewAsync`: the
 -- refusals of a load, an absent key that is not passed off as defaults, steps run on a copy and
 -- never saved, and values that are frozen and typed by their slice. A view decodes a record of
--- format 2 exactly as a load does (design 30.3): `NewerData` from the stored numbers, the codec
+-- format 2 exactly as a load does (design 30.3): `NewerData` from the stored numbers, the serializer
 -- entry the record names, the steps above the stored version, the seal before the first view.
 local ControlTypes = require("../control/ControlTypes")
 local KuraTypes = require("../../KuraTypes")
@@ -18,14 +18,19 @@ local USER = 1234567890
 local STORE, KEY = "spec", "u1234567890"
 
 -- A record of the session mode as a save leaves it, `coins` stored at migration version `version`
--- and codec version `codec` (0 omitted, as a save omits it).
-local function storedRecord(coins: unknown, version: number, holder: string?, codec: number?): { [string]: unknown }
+-- and serializer version `serializer` (0 omitted, as a save omits it).
+local function storedRecord(
+    coins: unknown,
+    version: number,
+    holder: string?,
+    serializer: number?
+): { [string]: unknown }
     local meta: { [string]: unknown } = { owner = { sessionId = holder, epoch = 3, renewCount = 2 } }
     if version > 0 then
         meta.versions = { coins = version }
     end
-    if codec ~= nil and codec > 0 then
-        meta.codecs = { coins = codec }
+    if serializer ~= nil and serializer > 0 then
+        meta.serializers = { coins = serializer }
     end
     return { format = RecordFormat.FORMAT, data = { coins = coins }, meta = meta }
 end
@@ -97,13 +102,13 @@ return function(spec: SpecTypes.Spec)
         expect.equal(if done.ok then done.value.held else nil, true, "held by the session it names")
     end)
 
-    spec.test("a record at a newer migration or codec version is NewerData, as a load answers", function(expect)
+    spec.test("a record at a newer migration or serializer version is NewerData, as a load answers", function(expect)
         local world = createMemoryWorld()
         local viewer = startViewer(world)
         world.put(STORE, "u1", storedRecord({ balance = 1 }, 2, nil))
         expect.equal(reasonOf(viewer.viewAsync(1)), "NewerData", "a step this build does not declare")
         world.put(STORE, "u2", storedRecord({ balance = 1 }, 1, nil, 2))
-        expect.equal(reasonOf(viewer.viewAsync(2)), "NewerData", "a codec this build does not declare")
+        expect.equal(reasonOf(viewer.viewAsync(2)), "NewerData", "a serializer this build does not declare")
         local loader = createStore({
             services = world.server("job-load"),
             storeName = "spec",
@@ -113,34 +118,35 @@ return function(spec: SpecTypes.Spec)
         expect.equal(if loaded.ok then "ok" else loaded.reason, "NewerData", "the load answers the same")
     end)
 
-    spec.test("a view decodes each slice with the codec entry its record names", function(expect)
+    spec.test("a view decodes each slice with the serializer entry its record names", function(expect)
         local world = createMemoryWorld()
         local viewer = createStore({
             services = world.server("job-view"),
             storeName = "spec",
         })
-        local first: KuraTypes.AnyCodec = {
-            encode = function(value: Coins): unknown
+        local first: KuraTypes.AnySerializer = {
+            serialize = function(value: Coins): unknown
                 return value.balance
             end,
-            decode = function(stored: unknown): Coins
+            deserialize = function(stored: unknown): Coins
                 return { balance = if type(stored) == "number" then stored else -1 }
             end,
         }
-        local second: KuraTypes.AnyCodec = {
-            encode = function(value: Coins): unknown
+        local second: KuraTypes.AnySerializer = {
+            serialize = function(value: Coins): unknown
                 return tostring(value.balance)
             end,
-            decode = function(stored: unknown): Coins
+            deserialize = function(stored: unknown): Coins
                 return { balance = if type(stored) == "string" then tonumber(stored) or -1 else -1 }
             end,
         }
-        local coins = viewer.slice<<Coins>>({ key = "coins", default = { balance = 0 }, codec = { first, second } })
+        local coins =
+            viewer.slice<<Coins>>({ key = "coins", default = { balance = 0 }, serializer = { first, second } })
         world.put(STORE, "u1", storedRecord(7, 0, nil, 1))
         world.put(STORE, "u2", storedRecord("9", 0, nil, 2))
         local one, two = viewer.viewAsync(1), viewer.viewAsync(2)
-        expect.equal(if one.ok then one.value.read(coins) else nil, { balance = 7 }, "codec 1")
-        expect.equal(if two.ok then two.value.read(coins) else nil, { balance = 9 }, "codec 2")
+        expect.equal(if one.ok then one.value.read(coins) else nil, { balance = 7 }, "serializer 1")
+        expect.equal(if two.ok then two.value.read(coins) else nil, { balance = 9 }, "serializer 2")
     end)
 
     spec.test("the declarations are sealed before the first view, as before the first load", function(expect)

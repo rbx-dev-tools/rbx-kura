@@ -5,19 +5,19 @@
 --
 -- The live value holds no buffer because table.freeze cannot freeze one: a buffer handed out could
 -- be changed in place, unseen by the totals of A3, by the old value `changed` hands out, and by
--- the snapshot of a save. Binary data lives in an immutable string, and a codec stores it as a
--- buffer (codecs.bytes, the compact codec; docs/values.md).
+-- the snapshot of a save. Binary data lives in an immutable string, and a serializer stores it as a
+-- buffer (serializers.bytes, the compact serializer; docs/values.md).
 --
 -- Only new tables are walked (design 19.4): a frozen table checked whole once is kept in the
 -- slice's weak `checked` cache with its size, and a frozen table cannot have changed since. The
--- size of a slice with no codec is the estimate (estimateBytes, never below what JSONEncode
+-- size of a slice with no serializer is the estimate (estimateBytes, never below what JSONEncode
 -- writes) summed over new and known tables; only an estimate over the limit is measured again
 -- with the engine's own encoder, so a refusal is never decided on the estimate alone. A slice
--- with a codec is checked whole on its stored form, which the codec makes new at every call.
+-- with a serializer is checked whole on its stored form, which the serializer makes new at every call.
 --
 -- With `whole`, or the option `validateEveryWrite` of the slice (always on in Studio and in tests),
 -- the stored form is checked whole whatever the cache holds, as a load validates what it reads
--- (I6, design 20.4): its depth too, and the refusal gives the path of what is wrong, so a codec
+-- (I6, design 20.4): its depth too, and the refusal gives the path of what is wrong, so a serializer
 -- that writes a form the service refuses is found at the edit that caused it rather than at the
 -- save.
 local SliceFormat = require("./SliceFormat")
@@ -34,7 +34,7 @@ local function checkSlice(entry: SliceTypes.Entry, value: unknown, whole: boolea
         local where = if problem ~= nil then ` ({problem})` else ""
         return "Invalid", `the value of slice "{entry.key}" does not pass its validator{where}`
     end
-    local encode = entry.encode
+    local encode = entry.serialize
     local validateStored = whole == true or entry.validateEveryWrite
     local known = if encode == nil and not validateStored then entry.checked else nil
     if containsBuffer(value, known) then

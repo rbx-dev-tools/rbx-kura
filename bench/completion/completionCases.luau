@@ -71,7 +71,7 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "slice.options",
                 what = "the options of `slice({ ... })` not written yet",
                 expect = {
-                    items = { "studio", "validate", "migrations", "codec", "maxBytes", "writes", "freezeValues" },
+                    items = { "studio", "validate", "migrations", "serializer", "maxBytes", "writes", "freezeValues" },
                 },
                 -- The old solver's autocomplete gives no expected type to a table inside a generic
                 -- call: no option is offered. A misspelt option is refused at declaration.
@@ -180,7 +180,7 @@ local cases: { CompletionTypes.Fixture } = {
             },
             {
                 marker = "home.read",
-                what = "the value of a slice stored through a record codec",
+                what = "the value of a slice stored through a record serializer",
                 expect = {
                     items = { "lamps", "spawn" },
                     exact = true,
@@ -198,7 +198,7 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = {
                     items = {
                         "awaySeconds",
-                        "codecs",
+                        "serializers",
                         "created",
                         "format",
                         "holder",

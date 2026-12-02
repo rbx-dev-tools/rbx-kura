@@ -1,7 +1,7 @@
 -- Declares a slice in the registry of an instance (requirement A2): `key` and `default` are
 -- enough, every other part has a default. Raises on a declaration that cannot work: a key used
 -- twice (also as a retired slice), a default its own validator refuses or a data store would not
--- take, a codec that is neither one codec nor a list of them, a migration list that fails the
+-- take, a serializer that is neither one serializer nor a list of them, a migration list that fails the
 -- checks of one declaration (`checkSteps`, design 30.6), a slice declared once the declarations
 -- are sealed. Its totals and its uniques are declared afterwards, on its handle (`declareTotal`,
 -- `declareUniques`).
@@ -12,9 +12,9 @@ local callGame = require("../../libraries/callGame")
 local checkNewKey = require("./checkNewKey")
 local checkSlice = require("./checkSlice")
 local checkSteps = require("./checkSteps")
-local codecList = require("./codecList")
 local failureVerb = require("../../libraries/failureVerb")
 local inferValidator = require("./inferValidator")
+local serializerList = require("./serializerList")
 
 local function declareSlice(registry: SliceTypes.Registry, definition: SliceTypes.Definition): SliceTypes.Entry
     local key = definition.key
@@ -23,8 +23,8 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         error(`the slice "{key}" needs a default`, 0)
     end
     local migrations = checkSteps(key, definition.migrations)
-    local codecs = codecList(key, definition.codec)
-    local last = codecs[#codecs]
+    local serializers = serializerList(key, definition.serializer)
+    local last = serializers[#serializers]
     local inferred, explain = inferValidator(definition.default)
     local validate: (value: unknown) -> boolean = definition.validate or inferred
     local entry: SliceTypes.Entry = {
@@ -37,8 +37,8 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         explain = if definition.validate == nil then explain else nil,
         totals = {},
         migrations = migrations,
-        codecs = codecs,
-        encode = if last ~= nil then last.encode else nil,
+        serializers = serializers,
+        serialize = if last ~= nil then last.serialize else nil,
         maxBytes = definition.maxBytes or SliceFormat.SLICE_MAX_BYTES,
         refuseBuffers = definition.refuseBuffers == true,
         encodeJson = registry.encodeJson,
@@ -56,7 +56,7 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
     setmetatable(entry.checked, LibraryFormat.WEAK_KEYS)
     setmetatable(entry.heights, LibraryFormat.WEAK_KEYS)
     -- A default is checked whole, stored form included, whatever the option says (I6). The check
-    -- runs the game's validator and codec: through the yield check, as everywhere else (A12).
+    -- runs the game's validator and serializer: through the yield check, as everywhere else (A12).
     for _, value in { entry.default, entry.studio } do
         -- Kept through annotated upvalues: the old solver widens a literal union a generic returns.
         local reason: SliceTypes.CheckRefusal? = nil

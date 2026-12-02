@@ -1,13 +1,13 @@
 -- S3 in a two-step deployment (design 30.5): a build writes the pair of versions a tool switched on,
 -- so a server of the build before it never meets a record it cannot read while that pair is the
 -- newest one switched on. Judged from the tools `rollOut` and `rollBack` (capability `twoStep`),
--- whose detail is the pair `codec<c>.v<m>` they switched, and from the pair each write of a game
+-- whose detail is the pair `serializer<c>.v<m>` they switched, and from the pair each write of a game
 -- server stored the game's data in (`StoredProfile.pair`).
 --
 -- - No load is refused with `NewerData` once a pair is switched on and until a newer pair is: the
 --   first pair switched on is the one of the build already live (the first step of the page
 --   "Deploying a format change"), and the new build writes it until its own is on.
--- - No game server writes a pair above the newest one switched on: one whose codec version or
+-- - No game server writes a pair above the newest one switched on: one whose serializer version or
 --   migration version is higher, which the build of that pair cannot read. A rollback that takes
 --   the newest pair off leaves the servers one poll of the switches to see it: writes within
 --   `SWITCH_BOUND_SECONDS` of it are not judged. After that bound, a record a server of the newer
@@ -24,24 +24,24 @@ local SimFormat = require("../sim/SimFormat")
 type Pair = AdapterTypes.StoredPair
 
 local function parsePair(text: string): Pair?
-    local codec, version = string.match(text, "^codec(%d+)%.v(%d+)$")
-    local c, v = tonumber(codec), tonumber(version)
+    local serializer, version = string.match(text, "^serializer(%d+)%.v(%d+)$")
+    local c, v = tonumber(serializer), tonumber(version)
     if c == nil or v == nil then
         return nil
     end
-    return { codec = c, version = v }
+    return { serializer = c, version = v }
 end
 
 -- Whether a build that writes `newest` cannot read `pair`.
 local function above(pair: Pair, newest: Pair): boolean
-    return pair.codec > newest.codec or pair.version > newest.version
+    return pair.serializer > newest.serializer or pair.version > newest.version
 end
 
 local checkTwoStep: InvariantTypes.Check = function(facts, report)
     -- Every pair a tool named, and whether its switch is on now.
     local named: { [string]: Pair } = {}
     local on: { [string]: boolean } = {}
-    -- The newest pair switched on: the higher migration version, then the higher codec version.
+    -- The newest pair switched on: the higher migration version, then the higher serializer version.
     local newest: Pair? = nil
     -- Whether a pair newer than the first one was ever switched on, and when the newest pair last
     -- went down (a rollback).
@@ -70,7 +70,7 @@ local checkTwoStep: InvariantTypes.Check = function(facts, report)
                 elseif
                     current == nil
                     or candidate.version > current.version
-                    or (candidate.version == current.version and candidate.codec > current.codec)
+                    or (candidate.version == current.version and candidate.serializer > current.serializer)
                 then
                     newest = candidate
                 end
@@ -102,7 +102,7 @@ local checkTwoStep: InvariantTypes.Check = function(facts, report)
                     commit.t,
                     commit.server,
                     commit.user,
-                    `stored codec{stored.codec}.v{stored.version}, newest on codec{limit.codec}.v{limit.version}`
+                    `stored serializer{stored.serializer}.v{stored.version}, newest on serializer{limit.serializer}.v{limit.version}`
                 )
             end
         end

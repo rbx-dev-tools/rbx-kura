@@ -12,13 +12,13 @@
 -- rename are steps of the new slice.
 --
 -- A migration whose operation `migrationDown.<name>` exists declares it as its way back (S3), and
--- the slice declares the first `build.codecs` entries of `coreCodecs` (S4), so a build can write
+-- the slice declares the first `build.serializers` entries of `coreSerializers` (S4), so a build can write
 -- the pair of versions of an older one with `rollout = "twoStep"` (design 30.5).
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local GameTypes = require("../game/GameTypes")
 local KuraTypes = require("../../src/KuraTypes")
 local asTable = require("../../src/libraries/asTable")
-local coreCodecs = require("./coreCodecs")
+local coreSerializers = require("./coreSerializers")
 local createTemplate = require("../game/createTemplate")
 local gameOperations = require("../game/gameOperations")
 local readGameData = require("../game/readGameData")
@@ -114,10 +114,10 @@ local function declareCoreSlice(store: KuraTypes.Store, build: GameTypes.Build):
         }
         migrations = { rename }
     end
-    -- The first `build.codecs` entries of the codec list (S4), none when 0: the slice as it is.
-    local codecs: { KuraTypes.AnyCodec } = {}
-    for version = 1, build.codecs do
-        table.insert(codecs, coreCodecs[version])
+    -- The first `build.serializers` entries of the serializer list (S4), none when 0: the slice as it is.
+    local serializers: { KuraTypes.AnySerializer } = {}
+    for version = 1, build.serializers do
+        table.insert(serializers, coreSerializers[version])
     end
     local default = createTemplate()
     return store.slice({
@@ -132,7 +132,7 @@ local function declareCoreSlice(store: KuraTypes.Store, build: GameTypes.Build):
             return validateGameData(value)
         end,
         migrations = migrations,
-        codec = if #codecs > 0 then codecs else nil,
+        serializer = if #serializers > 0 then serializers else nil,
     })
 end
 

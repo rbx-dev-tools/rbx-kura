@@ -2,7 +2,7 @@
 -- the session protocol: never a write outside a session (P1). Yields.
 --
 --   1. The version current at `atMs`, read with `GetVersionAtTimeAsync` (section 0), not found
---      by listing versions. It is decoded as a load decodes a record (`decodeView`): its codecs and
+--      by listing versions. It is decoded as a load decodes a record (`decodeView`): its serializers and
 --      migrations bring it to this build. A version that holds the erasure mark is refused with
 --      "Erased", one this build cannot read with a load's reason, and a time when the key held
 --      nothing with "Invalid".

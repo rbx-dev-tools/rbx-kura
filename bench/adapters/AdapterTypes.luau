@@ -184,9 +184,9 @@ export type Library = {
 -- What the library last wrote, when it records it in the key (requirement E1).
 export type LastSession = { session: string, revision: string }
 
--- The pair of versions the game's data is stored in (S3, S4): the entry of the codec list that
+-- The pair of versions the game's data is stored in (S3, S4): the entry of the serializer list that
 -- encoded it, and the number of migration steps it went through.
-export type StoredPair = { codec: number, version: number }
+export type StoredPair = { serializer: number, version: number }
 
 -- What a stored value of the profile store means, read by the invariant checker.
 export type StoredProfile = {

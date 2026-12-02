@@ -1,14 +1,14 @@
--- The codecs table as a game uses it: a record holding every Roblox datatype through the codecs of
--- the recipe page (docs/guides/roblox-codecs.md), arrays and maps of them, and a nested record,
+-- The serializers table as a game uses it: a record holding every Roblox datatype through the serializers of
+-- the recipe page (docs/guides/roblox-serializers.md), arrays and maps of them, and a nested record,
 -- goes to a storable form and back equal.
-local CodecTypes = require("./CodecTypes")
+local SerializerTypes = require("./SerializerTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local codecs = require("./codecs")
 local isStorable = require("../../libraries/isStorable")
-local robloxCodecs = require("../../../bench/examples/docs/codecs/robloxCodecs")
+local robloxSerializers = require("../../../bench/examples/docs/serializers/robloxSerializers")
+local serializers = require("./serializers")
 
 -- The typings Lune ships for `@lune/roblox` declare none of its datatypes, so the module is read
--- as `any`; the codecs under test then infer their value type as `any` too.
+-- as `any`; the serializers under test then infer their value type as `any` too.
 local roblox = require("@lune/roblox") :: any
 
 -- No Roblox type exists here, so the datatype fields are `unknown`; a game names them.
@@ -51,21 +51,21 @@ end
 
 return function(spec: SpecTypes.Spec)
     local r = roblox
-    -- No annotation: each codec is typed by its shape, a list of rooms as a list of them.
-    local roomCodec = codecs.record(DEFAULT_ROOM, { door = robloxCodecs.cframe(r.CFrame.new) })
-    local roomsCodec: CodecTypes.Codec<{ Room }> = codecs.array(roomCodec)
-    local plotCodec = codecs.record(DEFAULT_PLOT, {
-        origin = robloxCodecs.cframe(r.CFrame.new),
-        size = robloxCodecs.vector2(r.Vector2.new),
-        lamps = codecs.array(robloxCodecs.vector3(r.Vector3.new)),
-        paints = codecs.map(robloxCodecs.color3(r.Color3.new)),
-        floor = robloxCodecs.enum(r.Enum.Material:GetEnumItems()),
-        built = robloxCodecs.dateTime(fromUnixTimestampMillis),
-        glow = robloxCodecs.numberRange(r.NumberRange.new),
-        brick = robloxCodecs.brickColor(r.BrickColor.new),
-        panel = robloxCodecs.udim2(r.UDim2.new),
-        margin = robloxCodecs.udim(r.UDim.new),
-        rooms = roomsCodec,
+    -- No annotation: each serializer is typed by its shape, a list of rooms as a list of them.
+    local roomSerializer = serializers.record(DEFAULT_ROOM, { door = robloxSerializers.cframe(r.CFrame.new) })
+    local roomsSerializer: SerializerTypes.Serializer<{ Room }> = serializers.array(roomSerializer)
+    local plotSerializer = serializers.record(DEFAULT_PLOT, {
+        origin = robloxSerializers.cframe(r.CFrame.new),
+        size = robloxSerializers.vector2(r.Vector2.new),
+        lamps = serializers.array(robloxSerializers.vector3(r.Vector3.new)),
+        paints = serializers.map(robloxSerializers.color3(r.Color3.new)),
+        floor = robloxSerializers.enum(r.Enum.Material:GetEnumItems()),
+        built = robloxSerializers.dateTime(fromUnixTimestampMillis),
+        glow = robloxSerializers.numberRange(r.NumberRange.new),
+        brick = robloxSerializers.brickColor(r.BrickColor.new),
+        panel = robloxSerializers.udim2(r.UDim2.new),
+        margin = robloxSerializers.udim(r.UDim.new),
+        rooms = roomsSerializer,
     })
 
     spec.test("a record of every datatype goes to a storable form and comes back equal", function(expect)
@@ -83,9 +83,9 @@ return function(spec: SpecTypes.Spec)
             rooms = { { name = "hall", door = r.CFrame.new(1, 0, 2) } },
             owner = 1234567890,
         }
-        local stored = plotCodec.encode(value)
+        local stored = plotSerializer.serialize(value)
         expect.truthy(isStorable(stored), "storable")
-        local decoded = plotCodec.decode(stored)
+        local decoded = plotSerializer.deserialize(stored)
         for _, name in { "origin", "size", "floor", "glow", "brick", "panel", "margin" } do
             -- Indexing by a name read from a list: the record type has no string indexer.
             expect.truthy((decoded :: any)[name] == (value :: any)[name], name)
@@ -96,14 +96,16 @@ return function(spec: SpecTypes.Spec)
         expect.equal(decoded.built, { UnixTimestampMillis = 1700000000123 }, "built")
         expect.equal(decoded.rooms[1].name, "hall", "room name")
         expect.truthy(decoded.rooms[1].door == value.rooms[1].door, "room door")
-        expect.equal(decoded.owner, 1234567890, "a field without codec")
-        local again = plotCodec.encode(decoded)
+        expect.equal(decoded.owner, 1234567890, "a field without serializer")
+        local again = plotSerializer.serialize(decoded)
         expect.equal(again, stored, "encoding the decoded value gives the same stored form")
     end)
 
     spec.test("an error deep in the stored form names the path to it", function(expect)
         local message = expect.fails(function()
-            plotCodec.decode({ rooms = { { name = "hall", door = { 1, 2, 3 } }, { name = "attic", door = { 1, 2 } } } })
+            plotSerializer.deserialize({
+                rooms = { { name = "hall", door = { 1, 2, 3 } }, { name = "attic", door = { 1, 2 } } },
+            })
         end)
         expect.truthy(string.find(message, "rooms: [2]: door:", 1, true) == 1, `the path is named: {message}`)
     end)

@@ -9,7 +9,7 @@ return function(spec: SpecTypes.Spec)
         owner = { sessionId = "job-a#1", epoch = 3, renewCount = 41 },
         lastSession = { session = "job-a#1", revision = 41 },
         versions = { coins = 2, pets = 1 },
-        codecs = { coins = 1 },
+        serializers = { coins = 1 },
         inbox = { { from = "u1234567890", amount = 5 } },
     }
     local records: { [string]: { [string]: unknown } } = {
@@ -45,7 +45,7 @@ return function(spec: SpecTypes.Spec)
         end
         local stored = { balance = 12 }
         local forms: { [string]: SliceTypes.StoredForm } =
-            { coins = { live = stored, stored = stored, pair = { codec = 0, version = 0 } } }
+            { coins = { live = stored, stored = stored, pair = { serializer = 0, version = 0 } } }
         local record: { [string]: unknown } = { format = 2, data = { coins = stored }, meta = meta }
         local first = recordBytes(record, forms, counting)
         expect.equal(first, #encodeRobloxJson(record))

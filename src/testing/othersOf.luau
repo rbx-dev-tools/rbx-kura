@@ -1,6 +1,6 @@
 -- The numbers every other slice of the same kind of record is written at by this build, for the
 -- `others` of a `v<m>.json` file (design 30.8): a live slice at the end of both its lists, a
--- retired one at one above its migration list with no codec, as `prepareLoad` gives them with
+-- retired one at one above its migration list with no serializer, as `prepareLoad` gives them with
 -- `rollout = "atOnce"`. A slice that records of `kind` do not hold is not listed (N7).
 local NamingTypes = require("../core/naming/NamingTypes")
 local SliceTypes = require("../core/slices/SliceTypes")
@@ -23,7 +23,7 @@ local function othersOf(
         local retired = registry.slices[other] == nil
         others[other] = {
             version = #lists.migrations + (if retired then 1 else 0),
-            codec = if retired then 0 else #lists.codecs,
+            serializer = if retired then 0 else #lists.serializers,
         }
     end
     return others

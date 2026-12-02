@@ -625,12 +625,12 @@ end
 
 ## Export a player's data
 
-A request to see one's data is answered with `exportAsync`: every record of the player, the profile then the slots and member records it lists, each slice in its stored form, the plain tables a data store keeps, so `HttpService:JSONEncode` takes it whatever the codecs decode to. It reads and never takes: the player may be playing on any server, and a record held elsewhere gives what that server last saved.
+A request to see one's data is answered with `exportAsync`: every record of the player, the profile then the slots and member records it lists, each slice in its stored form, the plain tables a data store keeps, so `HttpService:JSONEncode` takes it whatever the serializers decode to. It reads and never takes: the player may be playing on any server, and a record held elsewhere gives what that server last saved.
 
 <!-- example: recipes/exportOnRequest -->
 ```luau
 -- Yields. `encode` is `HttpService:JSONEncode` in a game: every slice comes in its stored form,
--- plain tables that JSON holds, whatever its codec decodes to.
+-- plain tables that JSON holds, whatever its serializer decodes to.
 local function exportPlayer(store: Kura.Store, userId: number, encode: (unknown) -> string): string
     local exported = store.exportAsync(userId)
     if not exported.ok then
@@ -698,7 +698,7 @@ local record = game:GetService("DataStoreService"):GetDataStore(name.store):GetA
 print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))
 ```
 
-It reads the record of the `studio` stores, in the stored form: what each codec encodes. A read may be served from the cache for a few seconds.
+It reads the record of the `studio` stores, in the stored form: what each serializer encodes. A read may be served from the cache for a few seconds.
 
 ## Teleport a player
 

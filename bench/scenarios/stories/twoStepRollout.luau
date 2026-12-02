@@ -1,6 +1,6 @@
 -- A format change rolled out in two steps (requirement S3, design 30.5, the page "Deploying a
--- format change"). The old build stores the game's slice with codec entry 1 after the step `stamp`,
--- the pair (1, 1); the new build appends codec entry 2 and the step `season`, which has a way back,
+-- format change"). The old build stores the game's slice with serializer entry 1 after the step `stamp`,
+-- the pair (1, 1); the new build appends serializer entry 2 and the step `season`, which has a way back,
 -- the pair (2, 2). Both write with `rollout = "twoStep"`, and the tool switches pairs on and off.
 -- Players move between the builds all along, by teleports and rejoins, while the renewals of both
 -- run, and value moves: earns, trades, gifts through the inbox to players anywhere, deposits.
@@ -52,15 +52,16 @@ end
 
 local scenario: ScenarioTypes.Scenario = {
     name = "twoStepRollout",
-    summary = "A build that adds a codec entry and a migration step with its way back rolls out in "
+    summary = "A build that adds a serializer entry and a migration step with its way back rolls out in "
         .. "two steps next to the build before it, players moving between them: the switch off, "
         .. "on, the old servers drained, then a rollback.",
     proves = { "S3" },
     needs = { "twoStep" },
     lossless = false,
     run = function(stage)
-        local old = createBuild({ name = "old", migrations = { "stamp" }, codecs = 1, rollout = "twoStep" })
-        local new = createBuild({ name = "new", migrations = { "stamp", "season" }, codecs = 2, rollout = "twoStep" })
+        local old = createBuild({ name = "old", migrations = { "stamp" }, serializers = 1, rollout = "twoStep" })
+        local new =
+            createBuild({ name = "new", migrations = { "stamp", "season" }, serializers = 2, rollout = "twoStep" })
         -- The first time: the pair of the build that is live is switched on before anything else.
         stage.tools.rollOut(old)
         stage.server("A1", nil, old)

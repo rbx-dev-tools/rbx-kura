@@ -3,7 +3,7 @@
 -- first, each sample is loaded as a real load would: a record of format 2 assembled from the file
 -- and, for each slice of its `others`, the kept sample of that slice at that version
 -- (`assembleRecord`), given to the library's own `prepareLoad` for the kind of record that holds
--- the slice (N7): the codec entry of each stored version, then the missing steps and moves in the
+-- the slice (N7): the serializer entry of each stored version, then the missing steps and moves in the
 -- sealed order. It fails when the load is refused (a step that raises, a validator that refuses,
 -- a value a data store would not take), and when a slice of the result does not survive a save and
 -- a load (`checkRoundTrips`). With `down` steps, each loaded value is also written back in every
@@ -80,7 +80,7 @@ local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
         for _, version in versions do
             local file = kept(key, version)
             if file ~= nil and file.version == version then
-                table.insert(older, { codec = file.codec, version = version })
+                table.insert(older, { serializer = file.serializer, version = version })
             end
         end
         for _, version in versions do

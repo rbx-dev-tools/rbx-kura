@@ -1,5 +1,5 @@
 -- The round trip of every live slice a load gave (S9, design 30.8): the value through the newest
--- codec entry (as it is when the slice has none) and the game's JSON, then decoded again, must
+-- serializer entry (as it is when the slice has none) and the game's JSON, then decoded again, must
 -- give the same value. Each failure goes to `problems`, after `where`.
 local SliceTypes = require("../core/slices/SliceTypes")
 local TestingTypes = require("./TestingTypes")
@@ -23,7 +23,7 @@ local function checkRoundTrips(
             continue
         end
         local stored: unknown = deepCopy(value)
-        local encode = entry.encode
+        local encode = entry.serialize
         if encode ~= nil then
             local failure, encoded = callGame(true, encode, stored)
             if failure ~= nil then
@@ -38,9 +38,9 @@ local function checkRoundTrips(
             continue
         end
         local decoded: unknown = decodeSnapshot(back)
-        local last = entry.codecs[#entry.codecs]
+        local last = entry.serializers[#entry.serializers]
         if last ~= nil then
-            local failure, again = callGame(true, last.decode, decoded)
+            local failure, again = callGame(true, last.deserialize, decoded)
             if failure ~= nil then
                 table.insert(problems, `{where}: slice {key} does not decode what it encoded: {failure.message}`)
                 continue

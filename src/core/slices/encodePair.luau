@@ -1,6 +1,6 @@
 -- The stored form of a live value of a slice in an older pair of versions (requirement S3, design
 -- 30.5): the `down` of each step from the newest version back to `pair.version`, on a copy, then
--- the encode of codec entry `pair.codec` (none at 0), checked as a data store would take it.
+-- the encode of serializer entry `pair.serializer` (none at 0), checked as a data store would take it.
 -- Answers the stored form, or nil and why not: a `down` or an entry that raised or yielded (A12),
 -- or a form a data store refuses. The caller then writes the newest pair, so a failing way back
 -- never loses a save. Never raises.
@@ -29,18 +29,18 @@ local function encodePair(
         end
         current = older
     end
-    local codec = entry.codecs[pair.codec]
-    if codec ~= nil then
-        local failure, encoded = callGame(detect, codec.encode, current)
+    local serializer = entry.serializers[pair.serializer]
+    if serializer ~= nil then
+        local failure, encoded = callGame(detect, serializer.serialize, current)
         if failure ~= nil then
-            return nil, `slice "{entry.key}" codec {pair.codec} failed to encode: {failure.traceback}`
+            return nil, `slice "{entry.key}" serializer {pair.serializer} failed to serialize: {failure.traceback}`
         end
         current = encoded
     end
     local problem = validateSerialized(current)
     if problem ~= nil then
         return nil,
-            `slice "{entry.key}" in codec {pair.codec} at version {pair.version} has a stored form a data store refuses: {problem}`
+            `slice "{entry.key}" in serializer {pair.serializer} at version {pair.version} has a stored form a data store refuses: {problem}`
     end
     return current, nil
 end

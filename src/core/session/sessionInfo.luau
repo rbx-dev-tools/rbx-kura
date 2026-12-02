@@ -21,7 +21,7 @@ local function sessionInfo(session: SessionTypes.Session): KuraTypes.RecordInfo
         awaySeconds = if loaded ~= nil and ownerWrite ~= nil then math.max(0, loaded - ownerWrite) else nil,
         format = RecordFormat.FORMAT,
         versions = table.clone(session.versions),
-        codecs = table.clone(session.codecs),
+        serializers = table.clone(session.serializers),
         userIds = if facts ~= nil then table.clone(facts.userIds) else {},
         metadata = if facts ~= nil then table.clone(facts.metadata) else {},
         -- This server holds it: no other holder to name.

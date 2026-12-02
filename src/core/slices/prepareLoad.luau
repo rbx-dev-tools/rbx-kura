@@ -3,11 +3,11 @@
 -- for the seal of the registry (`sealDeclarations`), computed once and kept.
 --
 --   1. Declarations that cannot work together refuse every load ("MigrationFailed").
---   2. A slice this build declares, live or retired, stored at a codec version or a migration
+--   2. A slice this build declares, live or retired, stored at a serializer version or a migration
 --      version above its lists is refused first, as "NewerData" (S3, `findNewerData`).
---   3. The stored form of every declared slice is checked before any codec runs
+--   3. The stored form of every declared slice is checked before any serializer runs
 --      (`validateSerialized`, I6): a data store never wrote a form it refuses, so it is "Corrupt".
---   4. Each slice the record holds is decoded with the codec entry of its stored codec version
+--   4. Each slice the record holds is decoded with the serializer entry of its stored serializer version
 --      (none at 0); a decoder that raises is "Corrupt".
 --   5. The steps run, every slice above its version, in the sealed order (`runSteps`), with the
 --      moves between slices and their totals (S6). A slice the record does not hold starts before
@@ -23,7 +23,7 @@
 --
 -- One failed step refuses the load with "MigrationFailed" (S2, S5, S6). A slice is never reset
 -- to its default. Slices this build does not declare are not looked at, nor are their numbers. A
--- codec, a step, a total or a validator that yields refuses the load with "Yielded" (A12).
+-- serializer, a step, a total or a validator that yields refuses the load with "Yielded" (A12).
 --
 -- `kind` is the kind of the record (N7): every step above runs on the slices, live and retired,
 -- that records of that kind hold (`holdsSlice`), and on no other; nil takes every slice, as a
@@ -50,7 +50,7 @@ local function refuse(reason: SliceTypes.LoadRefusal, detail: string): SliceType
         detail = detail,
         data = {},
         versions = {},
-        codecs = {},
+        serializers = {},
         held = {},
         migrated = {},
     }
@@ -110,10 +110,10 @@ local function prepareLoad(
     local keys: { string } = table.clone(retiredKeys)
     table.move(liveKeys, 1, #liveKeys, #keys + 1, keys)
     local detect = registry.detectYields ~= false
-    local storedVersions, storedCodecs = record.meta.versions or {}, record.meta.codecs or {}
+    local storedVersions, storedSerializers = record.meta.versions or {}, record.meta.serializers or {}
     local walk: SliceTypes.Walk = { values = {}, positions = {}, held = {}, ran = {} }
     local versions: { [string]: number } = {}
-    local codecs: { [string]: number } = {}
+    local serializers: { [string]: number } = {}
     local holdsAny = false
     local held: { [string]: SliceTypes.Pair } = {}
     for _, key in keys do
@@ -126,7 +126,7 @@ local function prepareLoad(
         -- With `rollout = "atOnce"`, a live slice is written at the end of both its lists, and a
         -- retired one is stored as its number alone, one above its list.
         versions[key] = #lists.migrations + (if retired then 1 else 0)
-        codecs[key] = if retired then 0 else #lists.codecs
+        serializers[key] = if retired then 0 else #lists.serializers
         local stored = record.data[key]
         local problem = validateSerialized(stored)
         if problem ~= nil then
@@ -135,17 +135,20 @@ local function prepareLoad(
             continue
         end
         local value: unknown = deepCopy(stored)
-        local codecVersion = storedCodecs[key] or 0
-        local codec = lists.codecs[codecVersion]
-        if codec ~= nil then
-            local failure, decoded = callGame(detect, codec.decode, value)
+        local serializerVersion = storedSerializers[key] or 0
+        local serializer = lists.serializers[serializerVersion]
+        if serializer ~= nil then
+            local failure, decoded = callGame(detect, serializer.deserialize, value)
             if failure ~= nil then
                 if failure.kind == "Yielded" then
-                    return refuse("Yielded", `slice "{key}" yielded in its codec {codecVersion}: {failure.traceback}`)
+                    return refuse(
+                        "Yielded",
+                        `slice "{key}" yielded in its serializer {serializerVersion}: {failure.traceback}`
+                    )
                 end
                 return refuse(
                     "Corrupt",
-                    `slice "{key}" does not decode with its codec {codecVersion}: {failure.traceback}`
+                    `slice "{key}" does not deserialize with its serializer {serializerVersion}: {failure.traceback}`
                 )
             end
             value = decoded
@@ -155,7 +158,7 @@ local function prepareLoad(
         walk.held[key] = true
         holdsAny = true
         if not retired then
-            held[key] = { codec = codecVersion, version = version }
+            held[key] = { serializer = serializerVersion, version = version }
         end
     end
     -- Where each slice the record does not hold starts.
@@ -216,7 +219,7 @@ local function prepareLoad(
         ok = true,
         data = data,
         versions = versions,
-        codecs = codecs,
+        serializers = serializers,
         held = held,
         migrated = migrated,
         removed = if #retiredKeys > 0 then table.clone(retiredKeys) else nil,

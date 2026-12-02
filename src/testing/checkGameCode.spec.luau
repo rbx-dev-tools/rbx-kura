@@ -1,5 +1,5 @@
 -- The check of a game's code for its Lune specs (requirement A12): a game whose functions end
--- passes, and one whose codec, total, listener or plug-in yields or raises fails, the function
+-- passes, and one whose serializer, total, listener or plug-in yields or raises fails, the function
 -- named.
 local KuraTypes = require("../KuraTypes")
 local SpecTypes = require("../../bench/spec/SpecTypes")
@@ -9,7 +9,7 @@ type Wallet = { coins: number }
 
 local EMPTY: Wallet = { coins = 0 }
 
--- A game with a codec, a total, a migration and a listener; `broken` names the part that fails.
+-- A game with a serializer, a total, a migration and a listener; `broken` names the part that fails.
 local function game(broken: string?): (store: KuraTypes.Store) -> ()
     local function fault(part: string)
         if broken == `{part} yields` then
@@ -22,12 +22,12 @@ local function game(broken: string?): (store: KuraTypes.Store) -> ()
         local wallet = store.slice({
             key = "wallet",
             default = EMPTY,
-            codec = {
-                encode = function(value: Wallet): unknown
+            serializer = {
+                serialize = function(value: Wallet): unknown
                     fault("encode")
                     return { c = value.coins }
                 end,
-                decode = function(stored: unknown): Wallet
+                deserialize = function(stored: unknown): Wallet
                     fault("decode")
                     local fields: { [string]: unknown } = if type(stored) == "table"
                         then stored :: { [string]: unknown }
@@ -67,7 +67,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a function that yields or raises fails the check, named", function(expect)
         local cases = {
             { broken = "encode yields", named = "could not be checked: its code yielded" },
-            { broken = "decode raises", named = "codec decode raised" },
+            { broken = "decode raises", named = "serializer decode raised" },
             { broken = "total raises", named = "could not be checked: its code raised" },
             { broken = "total yields", named = "could not be checked: its code yielded" },
             { broken = "migration yields", named = 'step 1 ("fromGold") yielded' },

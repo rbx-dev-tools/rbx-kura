@@ -111,12 +111,12 @@ return function(spec: SpecTypes.Spec)
     spec.test("a result that does not survive a save and a load fails", function(expect)
         local memory = createMemoryFiles()
         both(memory, coinsGame(), { coins = { 1.25 } })
-        -- The newest codec keeps whole coins only.
-        local whole: KuraTypes.AnyCodec = {
-            encode = function(value: unknown): unknown
+        -- The newest serializer keeps whole coins only.
+        local whole: KuraTypes.AnySerializer = {
+            serialize = function(value: unknown): unknown
                 return math.floor(coinsOf(value))
             end,
-            decode = function(stored: unknown): unknown
+            deserialize = function(stored: unknown): unknown
                 return { coins = stored }
             end,
         }
@@ -125,7 +125,7 @@ return function(spec: SpecTypes.Spec)
                 store.slice({
                     key = "coins",
                     default = { coins = 0 },
-                    codec = { whole },
+                    serializer = { whole },
                     migrations = { { up = toTable } },
                 })
             end)
@@ -163,7 +163,7 @@ return function(spec: SpecTypes.Spec)
         end)
         local companions: { [unknown]: unknown } = asTable(json.decode(memory.contents["snapshots/companions/v1.json"]))
             or {}
-        expect.equal(companions.others, { pets = { version = 1, codec = 0 } })
+        expect.equal(companions.others, { pets = { version = 1, serializer = 0 } })
     end)
 
     spec.test("a move added after its source passed the label fails with both files", function(expect)
@@ -212,18 +212,18 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a new player whose studio value does not survive a save and a load fails", function(expect)
-        local whole: KuraTypes.AnyCodec = {
-            encode = function(value: unknown): unknown
+        local whole: KuraTypes.AnySerializer = {
+            serialize = function(value: unknown): unknown
                 return math.floor(coinsOf(value))
             end,
-            decode = function(stored: unknown): unknown
+            deserialize = function(stored: unknown): unknown
                 return { coins = stored }
             end,
         }
         local message = expect.fails(function()
             checkMigrations({
                 declare = function(store: KuraTypes.Store)
-                    store.slice({ key = "coins", default = { coins = 0 }, studio = { coins = 2.5 }, codec = whole })
+                    store.slice({ key = "coins", default = { coins = 0 }, studio = { coins = 2.5 }, serializer = whole })
                 end,
                 folder = "snapshots",
                 files = createMemoryFiles().files,
@@ -277,7 +277,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(
             string.find(
                 message,
-                "snapshots/coins/v0.json, sample 2: slice coins does not come back from codec 0 version 0",
+                "snapshots/coins/v0.json, sample 2: slice coins does not come back from serializer 0 version 0",
                 1,
                 true
             ),

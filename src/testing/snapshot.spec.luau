@@ -1,10 +1,10 @@
 -- The snapshot test (S8, design 30.8): the files it writes, and an edited, removed or swapped
--- codec entry, a removed step and a missing file in CI, each with its message.
+-- serializer entry, a removed step and a missing file in CI, each with its message.
 local KuraTypes = require("../KuraTypes")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local TestingTypes = require("./TestingTypes")
 local asTable = require("../libraries/asTable")
-local bytesCodec = require("../modules/codecs/bytesCodec")
+local bytesSerializer = require("../modules/serializers/bytesSerializer")
 local createMemoryFiles = require("../../bench/spec/createMemoryFiles")
 local serde = require("@lune/serde")
 local snapshot = require("./snapshot")
@@ -33,31 +33,31 @@ local function spawnOf(stored: unknown, first: unknown, second: unknown): Home
 end
 
 -- 1: the spawn as a map; 2: the spawn as an array.
-local MAP: KuraTypes.AnyCodec = {
-    encode = function(home: Home): unknown
+local MAP: KuraTypes.AnySerializer = {
+    serialize = function(home: Home): unknown
         return { x = home.spawn.x, y = home.spawn.y }
     end,
-    decode = function(stored: unknown): Home
+    deserialize = function(stored: unknown): Home
         return spawnOf(stored, "x", "y")
     end,
 }
-local ARRAY: KuraTypes.AnyCodec = {
-    encode = function(home: Home): unknown
+local ARRAY: KuraTypes.AnySerializer = {
+    serialize = function(home: Home): unknown
         return { home.spawn.x, home.spawn.y }
     end,
-    decode = function(stored: unknown): Home
+    deserialize = function(stored: unknown): Home
         return spawnOf(stored, 1, 2)
     end,
 }
 -- Entry 2 edited: it swaps the two numbers in its encode.
-local ARRAY_EDITED: KuraTypes.AnyCodec = {
-    encode = function(home: Home): unknown
+local ARRAY_EDITED: KuraTypes.AnySerializer = {
+    serialize = function(home: Home): unknown
         return { home.spawn.y, home.spawn.x }
     end,
-    decode = ARRAY.decode,
+    deserialize = ARRAY.deserialize,
 }
 
-local function homeGame(codecs: { KuraTypes.AnyCodec }, steps: number?): (store: KuraTypes.Store) -> ()
+local function homeGame(serializers: { KuraTypes.AnySerializer }, steps: number?): (store: KuraTypes.Store) -> ()
     return function(store)
         local migrations: { KuraTypes.Migration } = {}
         for _ = 1, steps or 0 do
@@ -70,7 +70,7 @@ local function homeGame(codecs: { KuraTypes.AnyCodec }, steps: number?): (store:
         store.slice<<Home>>({
             key = "home",
             default = { spawn = { x = 0, y = 0 } },
-            codec = codecs,
+            serializer = serializers,
             migrations = migrations,
         })
     end
@@ -93,13 +93,13 @@ return function(spec: SpecTypes.Spec)
     spec.test("the first run writes the newest entry and the newest version, the next passes", function(expect)
         local memory = createMemoryFiles()
         run(memory, homeGame({ MAP, ARRAY }, 1))
-        expect.equal(memory.files.list("snapshots/home"), { "codec2.json", "v1.json" })
+        expect.equal(memory.files.list("snapshots/home"), { "serializer2.json", "v1.json" })
         expect.equal(
-            json.decode(memory.contents["snapshots/home/codec2.json"]),
-            { slice = "home", codec = 2, stored = { { 0, 0 }, { 10, 5 } } }
+            json.decode(memory.contents["snapshots/home/serializer2.json"]),
+            { slice = "home", serializer = 2, stored = { { 0, 0 }, { 10, 5 } } }
         )
         local version: { [unknown]: unknown } = asTable(json.decode(memory.contents["snapshots/home/v1.json"])) or {}
-        expect.equal({ version.version, version.codec }, { 1, 2 })
+        expect.equal({ version.version, version.serializer }, { 1, 2 })
         run(memory, homeGame({ MAP, ARRAY }, 1), true)
     end)
 
@@ -107,10 +107,10 @@ return function(spec: SpecTypes.Spec)
         local memory = createMemoryFiles()
         run(memory, homeGame({ MAP }))
         run(memory, homeGame({ MAP, ARRAY }))
-        expect.equal(memory.files.list("snapshots/home"), { "codec1.json", "codec2.json", "v0.json" })
-        expect.equal(json.decode(memory.contents["snapshots/home/codec1.json"]), {
+        expect.equal(memory.files.list("snapshots/home"), { "serializer1.json", "serializer2.json", "v0.json" })
+        expect.equal(json.decode(memory.contents["snapshots/home/serializer1.json"]), {
             slice = "home",
-            codec = 1,
+            serializer = 1,
             stored = { { x = 0, y = 0 }, { x = 10, y = 5 } },
         })
     end)
@@ -121,37 +121,45 @@ return function(spec: SpecTypes.Spec)
             run(memory, homeGame({ MAP }), true)
         end)
         expect.truthy(
-            string.find(message, "snapshots/home/codec1.json is missing, and writeMissing is false", 1, true),
+            string.find(message, "snapshots/home/serializer1.json is missing, and writeMissing is false", 1, true),
             message
         )
         expect.equal(memory.files.list("snapshots/home"), {})
     end)
 
-    spec.test("an edited encode fails, naming the entry, the sample and the difference", function(expect)
+    spec.test("an edited serialize fails, naming the entry, the sample and the difference", function(expect)
         local memory = createMemoryFiles()
         run(memory, homeGame({ MAP, ARRAY }))
         local message = expect.fails(function()
             run(memory, homeGame({ MAP, ARRAY_EDITED }))
         end)
         expect.truthy(
-            string.find(message, "home entry 2 does not give back codec2.json, sample 2, at [1]: 10 then 5", 1, true),
+            string.find(
+                message,
+                "home entry 2 does not give back serializer2.json, sample 2, at [1]: 10 then 5",
+                1,
+                true
+            ),
             message
         )
     end)
 
-    spec.test("an edited decode fails", function(expect)
+    spec.test("an edited deserialize fails", function(expect)
         local memory = createMemoryFiles()
         run(memory, homeGame({ MAP, ARRAY }))
-        local edited: KuraTypes.AnyCodec = {
-            encode = ARRAY.encode,
-            decode = function(stored: unknown): Home
+        local edited: KuraTypes.AnySerializer = {
+            serialize = ARRAY.serialize,
+            deserialize = function(stored: unknown): Home
                 return spawnOf(stored, 2, 1)
             end,
         }
         local message = expect.fails(function()
             run(memory, homeGame({ MAP, edited }))
         end)
-        expect.truthy(string.find(message, "home entry 2 does not give back codec2.json, sample 2", 1, true), message)
+        expect.truthy(
+            string.find(message, "home entry 2 does not give back serializer2.json, sample 2", 1, true),
+            message
+        )
     end)
 
     spec.test("a removed entry fails", function(expect)
@@ -162,7 +170,12 @@ return function(spec: SpecTypes.Spec)
             run(memory, homeGame({ MAP }))
         end)
         expect.truthy(
-            string.find(message, "home: codec2.json exists but the list has 1 entries: an entry was removed", 1, true),
+            string.find(
+                message,
+                "home: serializer2.json exists but the list has 1 entries: an entry was removed",
+                1,
+                true
+            ),
             message
         )
     end)
@@ -177,7 +190,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(
             string.find(
                 message,
-                "home entry 1 does not give back codec1.json, sample 1, at [1]: nothing then 0",
+                "home entry 1 does not give back serializer1.json, sample 1, at [1]: nothing then 0",
                 1,
                 true
             ),
@@ -186,7 +199,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(
             string.find(
                 message,
-                "home entry 2 does not give back codec2.json, sample 2, at [1]: 10 then nothing",
+                "home entry 2 does not give back serializer2.json, sample 2, at [1]: 10 then nothing",
                 1,
                 true
             ),
@@ -210,7 +223,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(
             string.find(
                 message,
-                "home entry 1 encodes sample 2 otherwise than codec1.json keeps it, at y: 5 then 6",
+                "home entry 1 encodes sample 2 otherwise than serializer1.json keeps it, at y: 5 then 6",
                 1,
                 true
             ),
@@ -233,12 +246,12 @@ return function(spec: SpecTypes.Spec)
     spec.test("a buffer is kept in base64 and compared byte for byte", function(expect)
         local memory = createMemoryFiles()
         local function declare(store: KuraTypes.Store)
-            store.slice({ key = "blob", default = "\0\1\2", codec = bytesCodec })
+            store.slice({ key = "blob", default = "\0\1\2", serializer = bytesSerializer })
         end
         run(memory, declare)
         expect.equal(
-            json.decode(memory.contents["snapshots/blob/codec1.json"]),
-            { slice = "blob", codec = 1, stored = { { ["$buffer"] = "AAEC" } } }
+            json.decode(memory.contents["snapshots/blob/serializer1.json"]),
+            { slice = "blob", serializer = 1, stored = { { ["$buffer"] = "AAEC" } } }
         )
         run(memory, declare, true)
     end)

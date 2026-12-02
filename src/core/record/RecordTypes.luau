@@ -36,9 +36,9 @@ export type Meta = {
     -- The migration version of each slice: how many of its steps its stored value has been
     -- through (S2). Absent means 0, and so does a slice missing from the map.
     versions: { [string]: number }?,
-    -- The codec version of each slice: the entry of its codec list that encoded the stored form
+    -- The serializer version of each slice: the entry of its serializer list that encoded the stored form
     -- (S4). Absent means 0, a slice stored as it is.
-    codecs: { [string]: number }?,
+    serializers: { [string]: number }?,
     written: Written?,
     -- Stronger than the lock (X5).
     erased: number?,

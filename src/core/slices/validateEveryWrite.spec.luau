@@ -1,5 +1,5 @@
 -- Validation of the stored form at every write (requirement I6, C4, design 20.4): in Studio and in
--- the test world a codec that writes a form the service refuses is caught at the edit that caused
+-- the test world a serializer that writes a form the service refuses is caught at the edit that caused
 -- it; on a live server the edit passes and the save refuses to send it.
 local KuraTypes = require("../../KuraTypes")
 local SliceFormat = require("./SliceFormat")
@@ -12,7 +12,7 @@ local USER_ID = 1234567890
 
 type Level = { depth: number }
 
--- An instance whose slice stores `depth` as that many nested tables: a codec with a bug once the
+-- An instance whose slice stores `depth` as that many nested tables: a serializer with a bug once the
 -- depth passes what a stored form may hold.
 local function instance(
     world: TestingTypes.MemoryWorld,
@@ -32,15 +32,15 @@ local function instance(
     local slice = store.slice({
         key = "level",
         default = start,
-        codec = {
-            encode = function(value: Level): unknown
+        serializer = {
+            serialize = function(value: Level): unknown
                 local stored: unknown = true
                 for _ = 1, value.depth do
                     stored = { inner = stored }
                 end
                 return stored
             end,
-            decode = function(_stored: unknown): Level
+            deserialize = function(_stored: unknown): Level
                 return { depth = 1 }
             end,
         },
@@ -53,7 +53,7 @@ local function deeper(): Level
 end
 
 return function(spec: SpecTypes.Spec)
-    spec.test("in Studio a codec that writes a refused form is caught at the edit", function(expect)
+    spec.test("in Studio a serializer that writes a refused form is caught at the edit", function(expect)
         local world = createMemoryWorld()
         local store, slice = instance(world, true, nil)
         expect.truthy(store.loadAsync(USER_ID).ok)

@@ -131,7 +131,7 @@ local function applySteps(
         if old == nil then
             old = session.data[key]
         end
-        -- The game's `run` or edit, totals, uniques, validator, codec and `once`, in one coroutine:
+        -- The game's `run` or edit, totals, uniques, validator, serializer and `once`, in one coroutine:
         -- what they raise or a yield is a refusal with its stack, never an error thrown through the
         -- core (A12).
         local settings: OperationTypes.WriteSettings =

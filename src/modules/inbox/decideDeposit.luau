@@ -81,7 +81,7 @@ local function decideDeposit(
             lastSession = meta.lastSession,
             release = meta.release,
             versions = meta.versions,
-            codecs = meta.codecs,
+            serializers = meta.serializers,
             written = written,
             erased = nil,
         },

@@ -12,7 +12,7 @@ local checkSynthetic = require("../spec/checkSynthetic")
 local countViolations = require("../spec/countViolations")
 local createTemplate = require("../game/createTemplate")
 
-local OLD, NEW = "codec1.v1", "codec2.v2"
+local OLD, NEW = "serializer1.v1", "serializer2.v2"
 
 local function pairAdapter(): AdapterTypes.Adapter
     local naive = adapterFactories.naive()
@@ -21,9 +21,9 @@ local function pairAdapter(): AdapterTypes.Adapter
         local fields: { [unknown]: unknown } = asTable(value) or {}
         local stored = naive.readStored(fields.data)
         local pair: { [unknown]: unknown } = asTable(fields.pair) or {}
-        local codec, version = pair.codec, pair.version
-        if type(codec) == "number" and type(version) == "number" then
-            stored.pair = { codec = codec, version = version }
+        local serializer, version = pair.serializer, pair.version
+        if type(serializer) == "number" and type(version) == "number" then
+            stored.pair = { serializer = serializer, version = version }
         end
         return stored
     end
@@ -37,9 +37,9 @@ return function(spec: SpecTypes.Spec)
         world.history.record({ kind = "tool", server = SimFormat.TOOLS_OWNER, id = id, detail = pair, result = "done" })
     end
 
-    local function write(world: WorldTypes.World, codec: number, version: number)
+    local function write(world: WorldTypes.World, serializer: number, version: number)
         local server = world.findServer("B") or world.addServer("B")
-        local value = { data = createTemplate(), pair = { codec = codec, version = version } }
+        local value = { data = createTemplate(), pair = { serializer = serializer, version = version } }
         server.getDataStore(adapter.store):SetAsync(adapter.keyOf(1001), value)
     end
 

@@ -1,10 +1,10 @@
 -- The pair of versions a save writes a slice in (requirement S3, design 30.5, 33.2).
 --
--- With `rollout = "atOnce"` (or no rollout), the newest pair: the length of its codec list and of
+-- With `rollout = "atOnce"` (or no rollout), the newest pair: the length of its serializer list and of
 -- its migration list. With `rollout = "twoStep"`, the newest pair whose switch is on
--- (`pairSwitch`), among the pairs this build can write: a codec entry of its list (0 included)
+-- (`pairSwitch`), among the pairs this build can write: a serializer entry of its list (0 included)
 -- and a migration version from which every step above declares `down`. Newest is the higher
--- migration version first, then the higher codec version: the pairs builds write only grow in
+-- migration version first, then the higher serializer version: the pairs builds write only grow in
 -- both. When the newest pair's switch is on, or no writable pair's switch is, the newest pair.
 --
 -- While the switches cannot be read (`switchOn` answers nil: before the first read, or stale), a
@@ -17,7 +17,7 @@ local pairSwitch = require("./pairSwitch")
 type Pair = SliceTypes.Pair
 
 local function writePair(registry: SliceTypes.Registry, entry: SliceTypes.Entry, kept: Pair?): Pair
-    local newest: Pair = { codec = #entry.codecs, version = #entry.migrations }
+    local newest: Pair = { serializer = #entry.serializers, version = #entry.migrations }
     local switchOn = registry.switchOn
     if registry.rollout ~= "twoStep" or switchOn == nil then
         return newest
@@ -29,27 +29,27 @@ local function writePair(registry: SliceTypes.Registry, entry: SliceTypes.Entry,
     end
     local function writable(pair: Pair?): boolean
         return pair ~= nil
-            and pair.codec >= 0
-            and pair.codec <= newest.codec
+            and pair.serializer >= 0
+            and pair.serializer <= newest.serializer
             and pair.version >= lowest
             and pair.version <= newest.version
     end
     local last = registry.lastPairs or {}
     registry.lastPairs = last
     for version = newest.version, lowest, -1 do
-        for codec = newest.codec, 0, -1 do
-            local on = switchOn(pairSwitch(entry.key, codec, version))
+        for serializer = newest.serializer, 0, -1 do
+            local on = switchOn(pairSwitch(entry.key, serializer, version))
             if on == nil then
                 -- The switches cannot be read: write what this server last chose, or what was stored.
                 local chosen = last[entry.key]
                 if chosen ~= nil and writable(chosen) then
                     return chosen
                 elseif kept ~= nil and writable(kept) then
-                    return { codec = kept.codec, version = kept.version }
+                    return { serializer = kept.serializer, version = kept.version }
                 end
                 return newest
             elseif on then
-                local pair: Pair = { codec = codec, version = version }
+                local pair: Pair = { serializer = serializer, version = version }
                 last[entry.key] = pair
                 return pair
             end

@@ -37,7 +37,7 @@ local tellSaved = require("./tellSaved")
 
 type Sent = SessionTypes.Sent
 
--- What the codecs made of the live values: the stored slices, and the form of each to keep.
+-- What the serializers made of the live values: the stored slices, and the form of each to keep.
 type Encoded = {
     stored: { [string]: unknown },
     forms: { [string]: SliceTypes.StoredForm },
@@ -96,9 +96,9 @@ local function saveSession(
             session.changed[key] = nil
         end
     end
-    -- The codecs are game code (A12): one that raises or yields fails this save, and is reported.
+    -- The serializers are game code (A12): one that raises or yields fails this save, and is reported.
     -- A slice that did not change since the last confirmed write goes out in the stored form of
-    -- that write: a renewal with nothing changed runs no codec (E10). Each slice is written in the
+    -- that write: a renewal with nothing changed runs no serializer (E10). Each slice is written in the
     -- pair of versions the rollout gives it (design 30.5), and carries its numbers.
     local encodeFailure, encoded = callGame(context.detectYields, function(): Encoded
         local stored, kept, failures = encodeSlices(context.slices, session.data, session.forms, session.held)
@@ -121,10 +121,10 @@ local function saveSession(
         )
         local slices = encoded.stored
         local versions: { [string]: number } = table.clone(session.versions)
-        local codecs: { [string]: number } = table.clone(session.codecs)
+        local serializers: { [string]: number } = table.clone(session.serializers)
         for key, form in encoded.forms do
             versions[key] = form.pair.version
-            codecs[key] = form.pair.codec
+            serializers[key] = form.pair.serializer
         end
         for _, failure in encoded.failures do
             -- The slice goes out in its newest pair: an older server refuses the record until a
@@ -143,7 +143,7 @@ local function saveSession(
             slices = slices,
             changed = changed,
             versions = versions,
-            codecs = codecs,
+            serializers = serializers,
             isNewerData = function(meta: RecordTypes.Meta): boolean
                 return findNewerData(context.slices, meta, kindOf(session.id)) ~= nil
             end,

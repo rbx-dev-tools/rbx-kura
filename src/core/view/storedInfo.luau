@@ -36,7 +36,7 @@ local function storedInfo(record: RecordTypes.Record, facts: RecordTypes.KeyFact
         awaySeconds = nil,
         format = record.format,
         versions = table.clone(record.meta.versions or {}),
-        codecs = table.clone(record.meta.codecs or {}),
+        serializers = table.clone(record.meta.serializers or {}),
         userIds = if facts ~= nil then table.clone(facts.userIds) else {},
         metadata = if facts ~= nil then table.clone(facts.metadata) else {},
         holder = holder,

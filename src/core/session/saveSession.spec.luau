@@ -28,66 +28,69 @@ local function storedRecord(world: TestingTypes.MemoryWorld): (string, number, n
 end
 
 return function(spec: SpecTypes.Spec)
-    spec.test("a renewal with nothing changed runs no codec and no check, and writes the same data", function(expect)
-        local world = createMemoryWorld()
-        local store = createStore({
-            services = world.server("job-a"),
-            storeName = "spec",
-            freezeValues = true,
-        })
-        local encodes, decodes, checks = 0, 0, 0
-        local origin: Point = { x = 0, y = 0 }
-        local position = store.slice({
-            key = "position",
-            default = origin,
-            validate = function(value: unknown): boolean
-                checks += 1
-                return type(value) == "table"
-            end,
-            codec = {
-                encode = function(point: Point): unknown
-                    encodes += 1
-                    return `{point.x};{point.y}`
+    spec.test(
+        "a renewal with nothing changed runs no serializer and no check, and writes the same data",
+        function(expect)
+            local world = createMemoryWorld()
+            local store = createStore({
+                services = world.server("job-a"),
+                storeName = "spec",
+                freezeValues = true,
+            })
+            local encodes, decodes, checks = 0, 0, 0
+            local origin: Point = { x = 0, y = 0 }
+            local position = store.slice({
+                key = "position",
+                default = origin,
+                validate = function(value: unknown): boolean
+                    checks += 1
+                    return type(value) == "table"
                 end,
-                decode = function(stored: unknown): Point
-                    decodes += 1
-                    local x, y = string.match(tostring(stored), "^(-?%d+);(-?%d+)$")
-                    return { x = tonumber(x) or 0, y = tonumber(y) or 0 }
-                end,
-            },
-        })
-        local outcomes: { string } = {}
-        store.signals.saved.connect(function(_, outcome: string)
-            table.insert(outcomes, outcome)
-        end)
-        expect.truthy(store.loadAsync(USER_ID).ok)
-        position.update(USER_ID, function(_: Point): Point?
-            return { x = 3, y = -4 }
-        end)
-        expect.equal(store.saveAsync(USER_ID), "Saved")
-        local data, renewCount, revision = storedRecord(world)
-        expect.truthy(string.find(data, "3;-4", 1, true) ~= nil, data)
-        local encoded, decoded, checked = encodes, decodes, checks
+                serializer = {
+                    serialize = function(point: Point): unknown
+                        encodes += 1
+                        return `{point.x};{point.y}`
+                    end,
+                    deserialize = function(stored: unknown): Point
+                        decodes += 1
+                        local x, y = string.match(tostring(stored), "^(-?%d+);(-?%d+)$")
+                        return { x = tonumber(x) or 0, y = tonumber(y) or 0 }
+                    end,
+                },
+            })
+            local outcomes: { string } = {}
+            store.signals.saved.connect(function(_, outcome: string)
+                table.insert(outcomes, outcome)
+            end)
+            expect.truthy(store.loadAsync(USER_ID).ok)
+            position.update(USER_ID, function(_: Point): Point?
+                return { x = 3, y = -4 }
+            end)
+            expect.equal(store.saveAsync(USER_ID), "Saved")
+            local data, renewCount, revision = storedRecord(world)
+            expect.truthy(string.find(data, "3;-4", 1, true) ~= nil, data)
+            local encoded, decoded, checked = encodes, decodes, checks
 
-        -- Three renewal periods with nothing changed.
-        world.advance(32)
-        local dataAfter, renewCountAfter, revisionAfter = storedRecord(world)
-        expect.equal(#outcomes, 4, "the save, then three renewals")
-        expect.equal(renewCountAfter, renewCount + 3, "each renewal is a write: the counter is its sign of life")
-        expect.equal(revisionAfter, revision + 3)
-        expect.equal(dataAfter, data, "the same data bytes")
-        expect.equal(encodes, encoded, "no codec ran")
-        expect.equal(decodes, decoded)
-        expect.equal(checks, checked, "no slice was checked again")
+            -- Three renewal periods with nothing changed.
+            world.advance(32)
+            local dataAfter, renewCountAfter, revisionAfter = storedRecord(world)
+            expect.equal(#outcomes, 4, "the save, then three renewals")
+            expect.equal(renewCountAfter, renewCount + 3, "each renewal is a write: the counter is its sign of life")
+            expect.equal(revisionAfter, revision + 3)
+            expect.equal(dataAfter, data, "the same data bytes")
+            expect.equal(encodes, encoded, "no serializer ran")
+            expect.equal(decodes, decoded)
+            expect.equal(checks, checked, "no slice was checked again")
 
-        -- A change is encoded once, by the next write, and then reused in turn.
-        position.update(USER_ID, function(point: Point): Point?
-            return { x = point.x + 1, y = point.y }
-        end)
-        world.advance(22)
-        expect.equal(encodes, encoded + 2, "encoded by the check of the edit, then once by the next write")
-        expect.truthy(string.find(storedRecord(world), "4;-4", 1, true) ~= nil)
-    end)
+            -- A change is encoded once, by the next write, and then reused in turn.
+            position.update(USER_ID, function(point: Point): Point?
+                return { x = point.x + 1, y = point.y }
+            end)
+            world.advance(22)
+            expect.equal(encodes, encoded + 2, "encoded by the check of the edit, then once by the next write")
+            expect.truthy(string.find(storedRecord(world), "4;-4", 1, true) ~= nil)
+        end
+    )
 
     spec.test("each write is counted as empty, changed or a release", function(expect)
         local world = createMemoryWorld()
@@ -148,12 +151,12 @@ return function(spec: SpecTypes.Spec)
         local level = store.slice({
             key = "level",
             default = { reached = 1 },
-            codec = {
-                encode = function(value: { reached: number }): unknown
+            serializer = {
+                serialize = function(value: { reached: number }): unknown
                     encodes += 1
                     return value.reached
                 end,
-                decode = function(stored: unknown): { reached: number }
+                deserialize = function(stored: unknown): { reached: number }
                     return { reached = tonumber(stored) or 1 }
                 end,
             },

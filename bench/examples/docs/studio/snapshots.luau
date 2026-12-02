@@ -44,7 +44,7 @@ local json: Testing.Json = {
     end,
 }
 
--- Keeps the stored form of every codec entry and of the newest migration version of each slice.
+-- Keeps the stored form of every serializer entry and of the newest migration version of each slice.
 -- On a developer's machine a missing file is written, to be committed; in CI it fails.
 Testing.snapshot({
     declare = declareAll,

@@ -1,7 +1,7 @@
 -- What a view makes of one stored value (requirement A17, design 29.1). Pure, like the load it
 -- follows (design 10, 30.3), and on a copy: `readRecord`, the refusals of a load (an erased record,
 -- one of the other mode), then `prepareLoad` as a load runs it: "NewerData" from the stored
--- numbers, `validateSerialized`, each slice decoded with its stored codec entry, the steps and
+-- numbers, `validateSerialized`, each slice decoded with its stored serializer entry, the steps and
 -- moves in the sealed order, the check after decoding; then `deepFreeze`. Nothing it produces is
 -- ever written: the steps it ran are forgotten with the view (S2).
 --

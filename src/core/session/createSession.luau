@@ -35,7 +35,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         data = {},
         changed = {},
         versions = {},
-        codecs = {},
+        serializers = {},
         held = {},
         forms = {},
         scalarSizes = {},
