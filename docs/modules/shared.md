@@ -2,7 +2,59 @@
 
 For data several servers write at once, with no player who owns it: a guild (its members, its bank), a global counter, a custom leaderboard. Its promises: **each operation is applied once**, and **value moves between a player's record and the shared value whole**: a coin that leaves a record for a guild bank lands in the bank, or comes back.
 
-A shared value lives in one key of its own, written with `UpdateAsync` by whichever server has something to add. No server holds it. What a server sends is not a value but **operations**: named, pure functions the write runs on what the key holds at that instant, the way a player record runs its operations. Two servers that deposit at the same moment both land, in some order, and neither overwrites the other.
+## The smallest shared value
+
+A counter of eggs hatched in the whole game, which every server adds to (install the package first, [below](#installing-it)). `store` is your store:
+
+<!-- example: modules/eggCounter -->
+```luau
+type Counter = { count: number }
+
+-- Before any player is loaded, on every server.
+local counters = Shared.create(store, { kind = "counter", default = { count = 0 } :: Counter })
+-- Runs inside the write, on what the key holds at that instant: never on a stale copy.
+local addOne = counters.operation({
+    name = "Counter.addOne",
+    run = function(counter, _: nil)
+        counter.count += 1
+        return counter, nil
+    end,
+})
+
+-- Never yields: kept in memory and written within 6 seconds, with the other servers' adds.
+local function eggHatched()
+    counters.apply("eggs", addOne, nil)
+end
+-- Yields when this server's copy is older than 30 seconds.
+local function eggsHatched(): number?
+    local read = counters.readAsync("eggs")
+    return if read.ok then read.value.count else nil
+end
+```
+
+A shared value lives in one key of its own, written with `UpdateAsync` by whichever server has something to add. No server holds it. What a server sends is not a value but **operations**: named, pure functions the write runs on what the key holds at that instant. Two servers that add at the same moment both land, in some order, and neither overwrites the other.
+
+### What it answers, what it stores
+
+| You call | It answers |
+|---|---|
+| `eggHatched()`, twice on one server and once on another | nothing at once: each server writes its adds within 6 seconds |
+| `eggsHatched()` | `3`, once this server read the key again (its copy is kept 30 seconds) |
+
+The value `eggs` is the key `weggs` of the store `mygame.shared-counter`. After those writes it holds:
+
+```json
+{
+  "data": { "count": 3 },
+  "writers": {
+    "a:1": { "seq": 2, "at": 3, "refused": {} },
+    "b:2": { "seq": 1, "at": 2, "refused": {} }
+  },
+  "shared": 1, "version": 3, "floor": 0
+}
+```
+
+`data` is the value your operations see. `writers` keeps, for each server or player that wrote, the number of its last operation, so an operation sent twice (a write that raised after it landed) is applied once. No player record changes: `counters.apply` moves no value.
 
 ## Installing it
 
@@ -14,7 +66,9 @@ Shared = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modu
 
 and require it beside the core: `local Shared = require(ServerStorage.Packages.Shared)`.
 
-## A guild bank and a counter
+## A guild bank: value that leaves a player
+
+A deposit takes coins from the player's record and puts them in the guild's bank. It goes through `applyFor`, which first writes the deposit in the player's record, so a crash anywhere can neither lose the coins nor deposit them twice:
 
 <!-- example: modules/guild -->
 ```luau
@@ -125,6 +179,43 @@ end
 ```
 
 Each kind is created once per server, before the first load, like every module: `Shared.create(store, { kind, default })`. Its values live in the store `<storeName>.shared-<kind>`, or in the one you name with `storeName` in the definition. Its operations are declared on the handle it returns, where the type of the value is known, so `run` needs no annotation but its arguments.
+
+### What a deposit answers and stores
+
+| You call | It answers |
+|---|---|
+| `deposit(1234567890, "g1", 60)` with 100 coins | a `Pending`: the 60 coins leave the record at once; then `"done"`, `{ ok = true }`, once the guild took them |
+| `withdraw(1234567890, "g1", 500)` from a bank of 60 | `"failed"`, `{ ok = false, reason = "Refused", detail = "Poor" }`: what the guild's `run` returned; no coin moves |
+
+The player's record while the deposit is on its way: the coins are gone and the deposit is kept as an **intent**, in the same write. Once the guild answered, the intent is removed:
+
+```json
+{
+  "data": { "coins": { "balance": 40 } },
+  "meta": {
+    "shared.guild": {
+      "writer": "a:3", "next": 2,
+      "intents": { "1": { "key": "g1", "operation": "Guild.deposit", "args": 60, "seen": 0 } }
+    }
+  }
+}
+```
+
+```json
+{ "data": { "coins": { "balance": 40 } }, "meta": { "shared.guild": { "writer": "a:3", "next": 2, "intents": {} } } }
+```
+
+The guild's key (`wg1` in `mygame.shared-guild`) after the deposit:
+
+```json
+{
+  "data": { "bank": 60, "members": {} },
+  "writers": { "a:3": { "seq": 1, "at": 1, "refused": {} } },
+  "shared": 1, "version": 1, "floor": 0
+}
+```
+
+The player's `writer` and the number of the intent are the ones the guild key remembers: a crash after the deposit landed sends the intent again at the next load, and the key answers it without depositing twice.
 
 ## Two paths
 

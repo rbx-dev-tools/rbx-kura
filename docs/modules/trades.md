@@ -2,6 +2,79 @@
 
 For what must change in several records or not at all: a trade between two players, or between a player and a world record. Its promise: **a trade is all or nothing.** Ready to use: it is tested on the simulation under every failure it injects ([the proof](../transactions.md)), and the decisions go to a store the library keeps for you.
 
+## The smallest trade
+
+A sword sold for coins between two players of one server (install the package first, [below](#installing-it)). `store` is your store:
+
+<!-- example: modules/tradeSmallest -->
+```luau
+type Bag = { coins: number, swords: { [string]: boolean } }
+
+local transactions = Transactions.create(store) -- before any player is loaded
+local bag = store.slice<<Bag>>({ key = "bag", default = { coins = 0, swords = {} } })
+
+-- The seller gives the sword and gets the coins; refuses a sword they do not have.
+local sell = bag.operation({
+    name = "Bag.sell",
+    run = function(data, deal: { sword: string, price: number }): (Bag?, string?)
+        if not data.swords[deal.sword] then
+            return nil, "NotOwned"
+        end
+        data.swords[deal.sword] = nil
+        data.coins += deal.price
+        return data, nil
+    end,
+})
+-- The buyer gets the sword and pays; refuses when they cannot pay.
+local buy = bag.operation({
+    name = "Bag.buy",
+    run = function(data, deal: { sword: string, price: number }): (Bag?, string?)
+        if data.coins < deal.price then
+            return nil, "NotEnough"
+        end
+        data.coins -= deal.price
+        data.swords[deal.sword] = true
+        return data, nil
+    end,
+})
+
+-- Never yields. Both steps happen, or neither does.
+local function trade(sellerId: number, buyerId: number, sword: string, price: number): Kura.Pending<nil>
+    local deal = { sword = sword, price = price }
+    return transactions.transact({
+        transactions.step(sellerId, sell, deal),
+        transactions.step(buyerId, buy, deal),
+    })
+end
+```
+
+A trade is a list of steps, each a [named operation](../concepts/operations.md) on one participant's record. The module runs them as one transaction.
+
+### What it answers, what it stores
+
+`trade` answers a `Pending` at once, and never yields:
+
+| You call | It answers |
+|---|---|
+| `trade(1234567890, 1234567891, "sword-9", 30)`, a sword the seller does not have | `status()` is `"failed"` at once, `result()` is `{ ok = false, reason = "Refused", detail = "NotOwned" }`: nothing written anywhere |
+| `trade(1234567890, 1234567891, "sword-1", 30)` | `"pending"`, then `"done"` and `{ ok = true }` once both records are written, usually within a second |
+| a trade whose server lost a session or a write midway | `"unresolved"`: ask `transactions.outcomeAsync(trade.id, { sellerId, buyerId })` later, never undo it yourself |
+
+The seller's record before and after (the buyer's changes the same way: 100 coins become 70, and `sword-1` arrives):
+
+```json
+{ "data": { "bag": { "coins": 0, "swords": { "sword-1": true } } }, "meta": {} }
+```
+
+```json
+{
+  "data": { "bag": { "coins": 30, "swords": {} } },
+  "meta": { "tx": { "count": 1, "resolved": { "a.1": { "n": 1, "outcome": "applied" } } } }
+}
+```
+
+`meta.tx` remembers the last 20 trades of the record and how each ended, by trade id (`trade.id`, here `a.1`), so a late copy of a step can never apply twice. While a trade runs, it also holds the steps waiting for the decision.
+
 ## Installing it
 
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
@@ -12,112 +85,9 @@ Transactions = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path =
 
 and require it beside the core: `local Transactions = require(ServerStorage.Packages.Transactions)`.
 
-## What a game writes
+## Where the decisions are kept
 
-A trade is a list of steps, each a [named operation](../concepts/operations.md) on one participant's record. The module runs them as one transaction and answers a `Pending`:
-
-<!-- example: modules/trade -->
-```luau
-local Kura = require(game:GetService("ServerStorage").Packages.Kura)
-local Transactions = require(game:GetService("ServerStorage").Packages.Transactions)
-
-type Coins = { balance: number }
-type Swords = { owned: { [string]: boolean } }
-
-return function(store: Kura.Store)
-    -- Before any player is loaded. The decisions go to the built-in store.
-    local transactions = Transactions.create(store)
-
-    local coins = store.slice<<Coins>>({
-        key = "coins",
-        default = { balance = 0 },
-        valuables = {
-            coins = function(data)
-                return data.balance
-            end,
-        },
-    })
-    local swords = store.slice<<Swords>>({
-        key = "swords",
-        default = { owned = {} },
-        valuables = {
-            swords = function(data)
-                return data.owned
-            end,
-        },
-    })
-
-    local pay = coins.operation({
-        name = "Coins.pay",
-        run = function(data, price: number): (Coins?, string?)
-            if price <= 0 or data.balance < price then
-                return nil, "NotEnough"
-            end
-            return { balance = data.balance - price }, nil
-        end,
-    })
-    local earn = coins.operation({
-        name = "Coins.earn",
-        run = function(data, price: number)
-            return { balance = data.balance + price }, nil
-        end,
-    })
-    local giveSword = swords.operation({
-        name = "Swords.give",
-        run = function(data, sword: { id: string }): (Swords?, string?)
-            if not data.owned[sword.id] then
-                return nil, "NotOwned"
-            end
-            data.owned[sword.id] = nil
-            return data, nil
-        end,
-    })
-    local takeSword = swords.operation({
-        name = "Swords.take",
-        run = function(data, sword: { id: string })
-            data.owned[sword.id] = true
-            return data, nil
-        end,
-    })
-
-    -- Both players are on this server. Never yields.
-    local function sell(sellerId: number, buyerId: number, swordId: string, price: number): Kura.Pending<nil>
-        -- Each step is checked against its operation: `pay` takes a number, `giveSword` a table.
-        local trade = transactions.transact({
-            transactions.step(sellerId, giveSword, { id = swordId }),
-            transactions.step(buyerId, takeSword, { id = swordId }),
-            transactions.step(buyerId, pay, price),
-            transactions.step(sellerId, earn, price),
-        })
-        trade.settled(function(result)
-            if result.ok then
-                print(`trade {trade.id}: done`)
-            elseif trade.status() == "failed" then
-                print(`trade {trade.id}: nothing changed ({result.reason})`)
-            else
-                -- "unresolved": ask `transactions.outcomeAsync` later, never undo it yourself.
-                print(`trade {trade.id}: not known yet`)
-            end
-        end)
-        return trade
-    end
-
-    return {
-        transactions = transactions,
-        sell = sell,
-        coins = coins,
-        swords = swords,
-        pay = pay,
-        earn = earn,
-        give = giveSword,
-        take = takeSword,
-    }
-end
-```
-
-### Where the decisions are kept
-
-Each trade is decided by one write in a key of its own, outside the records. **The library keeps that key for you**: a data store of the instance, named by the naming function like the stores of the records (`<storeName>.decisions`, `mygame.decisions`), or the name you give as `config.storeName`. It goes through the storage the instance chose, so a Studio with no access to the data stores keeps its decisions in memory with its records. A key holds the names of the records of one trade and who decided, never game data, and is removed once every record is resolved.
+Each trade is decided by one write in a key of its own, outside the records. **The library keeps that key for you**: a data store named like the store of the records (`<storeName>.decisions`, `mygame.decisions`), or the name you give as `config.storeName`. It goes through the storage your store uses, so a Studio with no access to the data stores keeps its decisions in memory with its records. A key holds the names of the records of one trade and who decided, never game data, and is removed once every record is resolved.
 
 A game that wants its decisions somewhere else gives a `DecisionStore` of its own, `{ update, remove, read }`, as `config.decisions`: `update(id, transform)` is a compare and set (`UpdateAsync`, where a transform that returns nil writes nothing), `remove(id)` a removal, `read(id)` what the service holds now, never a cached value. Every call yields and may raise. It must be durable for as long as a player may stay away: a MemoryStore is not (its items expire after 45 days at most, and the service promises no durability).
 

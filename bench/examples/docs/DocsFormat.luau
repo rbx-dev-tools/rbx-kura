@@ -32,6 +32,8 @@ local PAGES: { string } = {
     "docs/guides/migrations.md",
     "docs/guides/reading-data.md",
     "docs/guides/writing-a-plugin.md",
+    -- Handed over by the plug-in guide, until it is placed in docs/concepts/operations.md.
+    "docs/.moved/allow-hook.md",
 }
 table.freeze(PAGES)
 

@@ -1,88 +1,47 @@
 # Writing a plug-in
 
-Your game can add its own rules, logs and analytics around every change of player data. There are three levels, and most needs stop at the first:
+Code you reuse in several games, around the player data of each. There are two kinds:
 
-| Level | When | What it can do |
-|---|---|---|
-| [1. A rule](#1-a-rule-in-your-game) | A rule of one game: a closed shop, an anti-cheat check, a log | Refuse a change before it runs, see every change after it |
-| [2. A reusable plug-in](#2-a-reusable-plug-in) | The same rule in several games | The same, in a folder of its own you can publish as a package |
-| [3. A module with its own data](#3-a-module-with-its-own-data) | Something that must be saved in the same write as a change | Keep data of its own in each player's record |
+| Kind | Keeps data in the record? | For | Example of the library |
+|---|---|---|---|
+| [A plug-in](#a-plug-in) | No | Rules, logs, limits around every change | [Rate limit](../modules/rate-limit.md) |
+| [A module](#a-module-with-its-own-data) | Yes, saved in the same write as the change it belongs to | Something that must never be saved apart from a change | [Receipts](../modules/receipts.md), [gifts](../modules/transfers.md), [trades](../modules/trades.md) |
 
-## 1. A rule in your game
+A rule of one game alone (a closed shop, an anti-cheat check) needs neither: it is one `store.allow` hook in your game's code, explained with the [operations](../concepts/operations.md).
 
-Every store has two hooks:
+## A plug-in
 
-- **`store.allow(hook)`** is asked before every operation and every plain update. It returns `nil` to let the change through, or a [reason](../reference/reasons.md) to refuse it: nothing changes, and the caller gets `{ ok = false, reason = ... }`. `coins.allow(hook)` takes the same hook and is asked only about changes of that slice.
-- **`store.signals.applied`** fires after every operation that changed something, with its name, the player, what moved under each [valuable](../getting-started.md) name (`deltas`), the amounts after (`balances`) and the unique items that came in or went out (`uniquesIn`, `uniquesOut`).
+A plug-in is a function that takes the store, adds hooks, and returns how to remove them. The smallest one writes a line for every coin that moves:
 
-Here, a shop that a switch of the game can close, coins that only named operations may change, and a log line for every coin that moves:
-
-<!-- example: plugins/shopRules.rules -->
+<!-- example: plugins/coinLog -->
 ```luau
--- A switch of your game: while it is false, the shop sells nothing.
-local shop = { open = true }
+-- A plug-in is a function that takes the store, adds hooks, and returns how to remove them.
+local function createCoinLog(store: Kura.Store, log: (line: string) -> ()): () -> ()
+    -- After every operation that changed something.
+    return store.signals.applied.connect(function(event)
+        local moved = event.deltas.coins -- what moved under the valuable named `coins`
+        if moved ~= nil then
+            log(`{event.operation}: {moved} coins for {event.id}, {event.balances.coins} now`)
+        end
+    end)
+end
 
--- Asked before every operation and every plain update of the store.
-store.allow(function(request)
-    if request.operation == "Shop.buy" and not shop.open then
-        return "Closed"
-    end
-    return nil
-end)
-
--- Asked only about the coins: every change of the coins goes through a named operation.
-coins.allow(function(request)
-    if request.operation == nil then
-        return "Refused"
-    end
-    return nil
-end)
-
--- After every operation that changed something.
-store.signals.applied.connect(function(event)
-    local moved = event.deltas.coins
-    if moved ~= nil then
-        log(`{event.operation}: {moved} coins for {event.id}, {event.balances.coins} left`)
-    end
-end)
+-- In the game, before any player is loaded.
+local stopLog = createCoinLog(store, print)
 ```
 
-`coins` is a slice whose `valuables` name its balance `coins`, and `Shop.buy` an operation of that slice.
+### What it answers, what it stores
 
-What to know about hooks:
-
-- **They run inside the change they judge**, on the server that holds the player, synchronously. A hook must not wait (`task.wait`, a web request, a data store call).
-- **A hook that raises an error refuses nothing.** The error and its stack are reported, and the change goes on: a bug in a rule never blocks players by accident.
-- **Hooks are asked in the order they were added**, store and slice hooks together. The first reason refuses the change, and the hooks after it are not asked.
-- **What `allow` returns removes the hook**, as does what `connect` returns for a signal.
-
-The request a hook sees:
-
-| Field | What it holds |
+| What happens | What the plug-in does |
 |---|---|
-| `id` | The player's user id (or the id of the record) |
-| `slice` | The key of the slice the change touches |
-| `operation` | The name of the operation; `nil` for a plain update |
-| `args` | The arguments of the operation; `nil` for a plain update |
-| `counterpart` | The other record when a module applies the operation (a gift sent, a deposit) |
-| `origin` | `"game"` for your own calls, `"debit"` when a module sends value away (a gift, a deposit, a drop), `"restore"` when an item goes back to its owner |
+| `store.apply(1234567890, earn, 10)`, where `earn` adds coins | logs `Coins.earn: 10 coins for 1234567890, 10 now` |
+| `stopLog()`, then the same call | logs nothing: the hook is removed |
 
-**Three kinds of change cannot be refused**: a gift arriving (the credit of a transfer), the grant of a purchase and a support order. The hooks are asked about them with `request.mandatory = true`, so your logs see them, and the answer is ignored. They complete something that already happened, the sender's debit or the buyer's payment, or what support decided, so refusing them could only lose them or block them. A rule that must stop value from arriving stops it where it leaves: at the sender's debit, or at the shop.
+Nothing is stored: a plug-in keeps nothing in the record and takes no part in the save.
 
-## 2. A reusable plug-in
+### A plug-in that refuses changes
 
-A rule you want in several games becomes a plug-in: a function that takes the store and its options, adds its hooks, and returns what the game needs to control it. It works exactly like a rule written in the game; only the place of the code changes.
-
-The library comes with one, [Rate limit](../modules/rate-limit.md): a bucket of tokens per player on the operations a game names. It is a package of its own, installed like the modules ([Installation](../installation.md)), and a game turns it on with one call, before any player is loaded:
-
-<!-- example: modules/rateLimit.use -->
-```luau
--- Three writes at once, then one every ten seconds: a fourth in a burst is refused with
--- "Limited" before it runs, and changes nothing.
-local limit = RateLimit.create(store, { operations = { "Signs.write" }, perMinute = 6, burst = 3 })
-```
-
-Writing your own takes a few dozen lines. This one makes a player wait between two of the operations a game names, and forgets the player when their session ends:
+`store.allow(hook)` asks a hook before every operation: it returns `nil` to let it through, or a [reason](../reference/reasons.md) to refuse it, and the caller gets `{ ok = false, reason = ... }` with nothing changed. This plug-in makes a player wait between two of the operations a game names, and forgets the player when their session ends:
 
 <!-- example: plugins/cooldown -->
 ```luau
@@ -136,20 +95,30 @@ local function createCooldown(store: Kura.Store, config: Config): Cooldown
 end
 ```
 
-A game uses it as it uses `rateLimit`: `createCooldown(store, { operations = { "Emotes.wave" }, seconds = 5 })`.
+A game turns it on with one call, before any player is loaded: `createCooldown(store, { operations = { "Emotes.wave" }, seconds = 5 })`. A second wave within 5 seconds then answers `{ ok = false, reason = "Limited" }`.
 
-What makes a good plug-in:
+The library's own plug-in, [Rate limit](../modules/rate-limit.md), is built the same way, with a bucket of tokens instead of a delay:
 
-- **It is built on the public hooks and nothing else**: `allow`, `signals`, `observe`. It keeps nothing in the record and takes no part in the save.
+<!-- example: modules/rateLimit.use -->
+```luau
+-- Three writes at once, then one every ten seconds: a fourth in a burst is refused with
+-- "Limited" before it runs, and changes nothing.
+local limit = RateLimit.create(store, { operations = { "Signs.write" }, perMinute = 6, burst = 3 })
+```
+
+### What makes a good plug-in
+
+- **It is built on the public hooks and nothing else**: `allow`, `signals`, `observe`. The fields a hook sees and the order hooks run in are on the [operations](../concepts/operations.md) page.
+- **It never waits.** A hook runs inside the change it judges, on the server that holds the player: no `task.wait`, web request or data store call.
 - **It reads time from `store.host.services.clocks.clock`**, the clock the library runs on: the server's own clock in a game, the clock a test moves in a spec. That clock only measures durations, which is all a cooldown or a bucket needs.
 - **It cleans up**: what it keeps per player is dropped when the session ends (`observe` returns the cleanup), and a `stop` removes its hooks.
 - **It lives in a folder of its own**, publishable as a package: one function per file, its types in a `*Types.luau`, its constants in a `*Format.luau`, a spec next to each file, run on the memory world of the library's `testing` entry. The package `modules/rateLimit` of the repository is the model to copy, installed like the modules ([Installation](../installation.md)).
 
-## 3. A module with its own data
+## A module with its own data
 
-A plug-in cannot put anything in the record. When something must be saved **in the same write** as the change it belongs to (the id of a purchase beside the coins it granted, the outgoing entry of a gift beside the debit), it is a module. The modules of the library (receipts, gifts, trades, audit, switches) are built this way; [Modules as plug-ins](../concepts/modules.md) lists the points where the core calls them.
+A plug-in cannot put anything in the record. When something must be saved **in the same write** as the change it belongs to (the id of a purchase beside the coins it granted, the outgoing entry of a gift beside the debit), it is a module. [Modules as plug-ins](../concepts/modules.md) lists the points where the core calls them.
 
-A module registers itself on `store.host`, owns one or more **zones** of the record (fields beside the slices, which the game does not read directly), and decides what each zone becomes in every save. A minimal one, which counts the sessions of each player:
+A module registers itself on `store.host`, owns one or more **zones** of the record (fields of `meta`, beside the slices, which the game does not read directly), and decides what each zone becomes in every save. A minimal one, which counts the visits of each player:
 
 <!-- example: plugins/visits -->
 ```luau
@@ -193,10 +162,24 @@ local function createVisits(store: Kura.Store): Visits
 end
 ```
 
-!!! tip "Game data belongs in a slice"
-    The count of visits is only an example of the interface: in a game, it would be a slice, which is simpler and comes with operations, `observe` and migrations. A zone is for what a module must keep for itself, such as the purchase ids that make a grant happen once.
+### What it answers, what it stores
 
-The rules of a module:
+| You call | It answers |
+|---|---|
+| `visits.count(1234567890)` before the player is loaded | `0` |
+| the same after their first load, on server `a` | `1` |
+| the same after their next load, on server `b` | `2` |
+
+The record after the second visit: the zone `visits` is a field of `meta`, saved with the slices in the same write:
+
+```json
+{ "data": { "coins": { "balance": 0 } }, "meta": { "visits": 2 } }
+```
+
+!!! tip "Game data belongs in a slice"
+    The count of visits is only an example of the interface: in a game, it would be a slice, which is simpler and comes with operations, `observe` and migrations. A zone is for what a module must keep for itself, such as the purchase ids that make a grant happen once (`meta.receipts`).
+
+### The rules of a module
 
 - **Register before any player is loaded.** A record loaded earlier never met the module, and `register` raises.
 - **A zone is replaced as a whole** with `host.setZone`, never changed in place.

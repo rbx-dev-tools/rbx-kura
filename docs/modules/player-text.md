@@ -2,22 +2,9 @@
 
 For any game that saves text a player wrote: a name, a sign, a message left for others. Its promise: **text a player wrote is shown to others only through the filter of the moment, and saved data never holds filtered text.**
 
-!!! note "One fact still to measure"
-    Whether `TextService:FilterStringAsync` accepts an author who is not in the server, and which `Enum.TextFilterContext` stored public text needs, is measured by the conformance case `filterAbsentAuthor` (a Luau execution task has no player); its result is not in the requirements yet. Until it is, the module filters in `PublicChat` by default; the option `context` changes it.
+## The smallest use
 
-## Installing it
-
-The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
-
-```toml
-PlayerText = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/playerText" }
-```
-
-and require it beside the core: `local PlayerText = require(ServerStorage.Packages.PlayerText)`.
-
-## What a game writes
-
-`Kura` is the module, `store` your instance, and `game` and `Enum` the engine's.
+A sign each player writes and others read (install the package first, [below](#installing-it)). `store` is your store:
 
 <!-- example: modules/playerText -->
 ```luau
@@ -52,6 +39,35 @@ local function showTo(ownerId: number, viewerId: number): string
     return playerText.showAsync(held, viewerId) or ""
 end
 ```
+
+### What it answers, what it stores
+
+| You call | It answers |
+|---|---|
+| `write(1234567890, "hello")` | `nil`: kept. `playerText.entry` answered `{ ok = true, value = { text = "hello", author = 1234567890 } }` |
+| `write(1234567890, string.rep("a", 81))` | `"TooLarge"`: over `maxLength` (80 here), nothing kept |
+| `showTo(1234567890, 1234567891)` | the text as Roblox's filter shows it to that viewer now, for example `"hello"` or `"#####"`; `""` while the filter fails, never the raw text |
+
+The writer's record after `write`: the raw text and its author, never the filtered text:
+
+```json
+{ "data": { "sign": { "text": "hello", "author": 1234567890 } }, "meta": {} }
+```
+
+The filter changes over time, so a filtered result saved today would be wrong tomorrow: the module filters each time the text is shown, with a cache of 5 minutes.
+
+## Installing it
+
+The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+
+```toml
+PlayerText = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/playerText" }
+```
+
+and require it beside the core: `local PlayerText = require(ServerStorage.Packages.PlayerText)`.
+
+!!! note "One fact still to measure"
+    Whether `TextService:FilterStringAsync` accepts an author who is not in the server, and which `Enum.TextFilterContext` stored public text needs, is measured by the conformance case `filterAbsentAuthor` (a Luau execution task has no player); its result is not in the requirements yet. Until it is, the module filters in `PublicChat` by default; the option `context` changes it.
 
 ## The calls
 

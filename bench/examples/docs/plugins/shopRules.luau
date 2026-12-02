@@ -1,4 +1,4 @@
--- Writing a plug-in, level 1: rules of a game on the two public hooks, `allow` and `applied`.
+-- Operations page: rules of one game on the two public hooks, `allow` and `applied`.
 local Kura = require("../../../../src")
 
 --- page

@@ -2,7 +2,58 @@
 
 For any game that sells game passes. Its promise: **a free trial never becomes a permanent good.**
 
-Since 2026-12-02 a player may try a pass for free, for a whole session and at least an hour. During the trial `UserOwnsGamePassAsync` answers true, and nothing fires when the trial ends. A game that grants something permanent when that call says yes (a sword, coins, a title kept in the record) gives it to every player who tried the pass. The platform's answer is `MarketplaceService:GetPassOwnershipAsync(player, passId)`: `Owned` when the pass was bought, `Active` when the player may use it now, bought or in a trial.
+## The smallest use
+
+One VIP pass, checked when each player loads (install the package first, [below](#installing-it)). `store` is your store:
+
+<!-- example: modules/passCheck -->
+```luau
+local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local VIP_PASS = 1234567 -- the id of your game pass
+
+-- Before any player is loaded.
+local passes = GamePasses.create(store, {
+    passes = { vip = VIP_PASS },
+    -- Asks Roblox whether the player bought the pass (Owned) or may use it now, bought or in a
+    -- free trial (Active).
+    check = function(userId, passId)
+        local player = Players:GetPlayerByUserId(userId)
+        local ownership = MarketplaceService:GetPassOwnershipAsync(player, passId)
+        return { owned = ownership.Owned, active = ownership.Active }
+    end,
+})
+
+-- Anywhere in the game, never yields: true while the player bought the pass or is trying it.
+local function isVip(userId: number): boolean
+    return passes.active(userId, "vip")
+end
+```
+
+### What it answers, what it stores
+
+| You call | It answers |
+|---|---|
+| `passes.active(userId, "vip")` | `true` while the player bought the pass or is trying it for free; never yields |
+| `passes.status(userId, "vip")` | `"Trial"` during a free trial, `"Owned"` once bought, `"None"`, or `"Unknown"` while the check has not answered |
+| `passes.refreshAsync(userId)`, after a purchase | the statuses of every pass, checked again |
+
+The player's record during a trial, then after they bought the pass:
+
+```json
+{ "data": {}, "meta": {} }
+```
+
+```json
+{ "data": {}, "meta": { "passes": { "1234567": true } } }
+```
+
+A trial writes nothing: what it unlocks is computed again at each load, so a trial that ends while the player is away leaves nothing behind. `meta.passes` holds, by pass id, the passes the record knows were **bought**: the good of such a pass (below) is granted once, in the same write.
+
+## Why trials matter
+
+Since 2026-12-02 a player may try a pass for free, for a whole session and at least an hour. During the trial `UserOwnsGamePassAsync` answers true, and nothing fires when the trial ends. A game that grants something permanent when that call says yes (a sword, coins, a title kept in the record) gives it to every player who tried the pass. Roblox's answer is `MarketplaceService:GetPassOwnershipAsync(player, passId)`: `Owned` when the pass was bought, `Active` when the player may use it now, bought or in a trial. The module reads both and keeps them apart.
 
 ## Installing it
 
@@ -14,7 +65,9 @@ GamePasses = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "
 
 and require it beside the core: `local GamePasses = require(ServerStorage.Packages.GamePasses)`.
 
-## What a game writes
+## A permanent good, and a bonus for a trial
+
+`passes.onOwned` grants a good once per record, and only when the pass is bought; what a pass unlocks while it is active is read with `passes.active`, never stored:
 
 <!-- example: modules/gamePasses -->
 ```luau
@@ -64,10 +117,22 @@ return function(
 end
 ```
 
-On a server, `check` calls `MarketplaceService:GetPassOwnershipAsync(player, passId)`, and `PromptGamePassPurchaseFinished` calls `purchaseFinished(player.UserId, done)`. The spec next to the fixture plays a trial, then its purchase: the bonus is on during the trial, and the sword is granted once, at the purchase.
+`check` is the one of [the smallest use](#the-smallest-use), and `PromptGamePassPurchaseFinished` calls `purchaseFinished(player.UserId, done)`. During a trial the bonus is on and the record does not change; at the purchase the sword is granted once. The record after the purchase:
+
+```json
+{
+  "data": { "armory": { "swords": ["vip-sword"] } },
+  "meta": { "passes": { "1234567": true, "7654321": true } }
+}
+```
+
+## The calls
+
+`GamePasses.create(store, { passes, check })`, before any player is loaded: `passes` names each pass id, `check(userId, passId)` answers `{ owned, active }`.
 
 | Call | Yields | Answers |
 |---|---|---|
+| `onOwned(name, operation, argsOf)` | no | grants the pass's permanent good, `operation` with the arguments `argsOf(passId)` returns, once per record and only when the pass is bought |
 | `status(userId, name)` | no | `"Owned"`, `"Trial"`, `"None"`, or `"Unknown"` while the check has not answered or failed every try |
 | `owns(userId, name)` | no | bought: the record holds the grant of the pass, or the last check says `Owned`. Never true in a trial |
 | `active(userId, name)` | no | bought, or in a trial now |
@@ -77,10 +142,10 @@ On a server, `check` calls `MarketplaceService:GetPassOwnershipAsync(player, pas
 ## How it keeps the promise
 
 - Every pass is checked when a record is loaded, so what a trial unlocks is computed again at each load. Nothing of a trial is written to the record: when the trial ends with the player away, the next load finds the pass not active, with no event needed.
-- The permanent good is granted only on `Owned`. The operation and the pass id, kept in the record's zone `passes`, are one change of memory, so they reach the key in the same write: the good is granted once per record, on any server. A trial converted to a purchase grants it at the next `refresh`.
+- The permanent good is granted only on `Owned`. The operation and the pass id, kept in `meta.passes`, are one change of memory, so they reach the key in the same write: the good is granted once per record, on any server. A trial converted to a purchase grants it at the next `refreshAsync`.
 - A check that raises is tried again (1, 2, then 4 seconds apart). After the last try the status is `Unknown`, which neither grants nor takes away: a pass whose grant the record holds stays owned while the platform cannot be reached. A failed check is never read as "not owned".
 - The good is a paid one: the game's `allow` hooks are not asked about it, as for a receipt.
-- `observe` tells what `status` and `active` answer, after every check (the one of the load, each `refresh`) and when the session ends, and only when one of them changed. A revoked pass is told by its status (`"None"`); `active` stays true while the record holds the grant of the pass, since the module never takes a bought good back (a refund goes through the receipts). A listener may be connected before the player arrives: it hears `"Unknown"`, `false` first.
+- `observe` tells what `status` and `active` answer, after every check (the one of the load, each `refreshAsync`) and when the session ends, and only when one of them changed. A revoked pass is told by its status (`"None"`); `active` stays true while the record holds the grant of the pass, since the module never takes a bought good back. A listener may be connected before the player arrives: it hears `"Unknown"`, `false` first.
 - A grant the library refuses (the slice is reserved by a trade, the value would be too large, or the function that gives the arguments of the good raised or yielded: it runs through the yield check) is reported and tried again while the player stays and the pass is still owned: 2, 5, 15, 30, then 60 seconds apart. After the last try the good waits for the next load or `refreshAsync`. Such a failure never stops the check of the other passes.
 
 ## Before `GetPassOwnershipAsync` is available

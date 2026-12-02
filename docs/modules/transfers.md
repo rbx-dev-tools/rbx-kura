@@ -2,7 +2,90 @@
 
 For games where value passes from one player or key to another: gifts, messages, items dropped for someone else to pick up, deposits into a world record. Its promises: **what leaves the sender is saved before it reaches the receiver**, a transfer is **delivered exactly once**, and **a unique item is in one place**.
 
-A **transfer** pairs a debit operation on the sender with a credit operation on the receiver. The receiver may be on this server, on another, or offline: the credit is applied by whichever server next holds their record.
+## The smallest gift
+
+One player gives coins to another, who may be offline (install the package first, [below](#installing-it)). `store` is your store and `coins` a slice `{ balance: number }`:
+
+<!-- example: modules/coinGift -->
+```luau
+local inbox = Inbox.create(store) -- before any player is loaded
+
+-- Runs on the sender: refuses what they cannot give.
+local giveCoins = coins.operation({
+    name = "Coins.give",
+    run = function(data, amount: number): (Coins?, string?)
+        if data.balance < amount then
+            return nil, "NotEnough"
+        end
+        return { balance = data.balance - amount }, nil
+    end,
+})
+-- Runs on the receiver, now or at their next load: never refuses.
+local receiveCoins = coins.operation({
+    name = "Coins.receive",
+    run = function(data, amount: number)
+        return { balance = data.balance + amount }, nil
+    end,
+})
+local coinGift = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
+
+-- Never yields. The receiver may be on this server, on another one, or offline.
+local function giveTo(fromId: number, toId: number, amount: number): Kura.Pending<nil>
+    return inbox.send(fromId, toId, coinGift, amount)
+end
+```
+
+A **transfer** pairs a debit operation on the sender with a credit operation on the receiver. The credit is applied by whichever server next holds the receiver's record: this one, another one, or the one of their next visit.
+
+### What it answers, what it stores
+
+`giveTo` answers a `Pending` at once: `status()` says where the gift is, `result()` the answer once it is settled.
+
+| You call | It answers |
+|---|---|
+| `giveTo(1234567890, 1234567891, 500)` with 100 coins | `status()` is `"failed"` at once, `result()` is `{ ok = false, reason = "Refused", detail = "NotEnough" }`: nothing changed |
+| `giveTo(1234567890, 1234567891, 40)` | `"pending"`: the 40 coins left the sender in memory; then `"done"`, `{ ok = true }`, once the gift is in the receiver's record |
+
+The sender's record once the debit is saved and while the gift is on its way (`meta.outbox`), then once it was delivered:
+
+```json
+{
+  "data": { "coins": { "balance": 60 } },
+  "meta": {
+    "outbox": {
+      "player/u1234567891#1800000000001": {
+        "operation": "Coins.receive", "args": 40, "after": 0
+      }
+    },
+    "sent": { "player/u1234567891": 1800000000001 }
+  }
+}
+```
+
+```json
+{ "data": { "coins": { "balance": 60 } }, "meta": { "sent": { "player/u1234567891": 1800000000001 } } }
+```
+
+The receiver is offline: the gift waits in their record (`meta.inbox`), and their next load applies it:
+
+```json
+{
+  "data": {},
+  "meta": {
+    "inbox": {
+      "player/u1234567890#1800000000001": {
+        "operation": "Coins.receive", "args": 40, "after": 0
+      }
+    }
+  }
+}
+```
+
+```json
+{ "data": { "coins": { "balance": 40 } }, "meta": { "applied": { "player/u1234567890": 1800000000001 } } }
+```
+
+Each gift has a sequence number from its sender. `meta.sent` and `meta.applied` keep, per other record, the last number sent and the last applied, so a gift deposited twice is applied once; `after` is the number of the gift before it from the same sender (0 for the first), so gifts land in the order sent. When the slice names [valuables](../concepts/moving-value.md), as in the fuller example below, an entry also holds `amounts` (`{ "coins": 40 }`) and `uniques` (the ids of unique items): what the debit took, measured by the library, never declared by the caller.
 
 ## Installing it
 
@@ -15,7 +98,9 @@ Drops = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modul
 
 and require them beside the core: `local Inbox = require(ServerStorage.Packages.Inbox)`, `local Drops = require(ServerStorage.Packages.Drops)`.
 
-## What a game writes
+## Coins and unique items
+
+A fuller version: coins counted in the valuables, swords that exist once and that the library follows from one record to the other, and what the game does with each status of the `Pending`:
 
 <!-- example: modules/gifts -->
 ```luau
@@ -248,6 +333,17 @@ return function(store: Kura.Store, inbox: Inbox.Inbox)
     }
 end
 ```
+
+`drop(1234567890, "sword-1")` answers `{ ok = true }`, and a second drop of the same sword `{ ok = false, reason = "AlreadyDropped" }`. The dropper's record while the sword lies on the ground: still theirs, marked by the game's `drop` operation, and listed in `meta.ground` with what gives it back:
+
+```json
+{
+  "data": { "bag": { "swords": { "sword-1": { "dropped": true } } } },
+  "meta": { "ground": { "sword-1": { "kind": "Bag.sword", "args": { "id": "sword-1" } } } }
+}
+```
+
+A pick-up is then a gift of the sword from the dropper to the picker, stored as above (`meta.outbox`, `meta.inbox`).
 
 `Drops.create(store, inbox, config?)` needs the inbox and is also created before any player is loaded. `config.returnSeconds` is how long an item stays on the ground (300 by default).
 
