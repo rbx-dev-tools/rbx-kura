@@ -93,6 +93,10 @@ export type TeleportFate = "arrive" | "raise" | "initFailed"
 
 export type ReceiptAnswer = "PurchaseGranted" | "NotProcessedYet"
 
+-- What the platform says of the game pass for one player, as `GetPassOwnershipAsync` answers it
+-- (T7): bought, and usable now. A free trial is active and not owned.
+export type PassOwnership = { owned: boolean, active: boolean }
+
 -- The game of one server.
 export type Game = {
     server: string,
@@ -105,6 +109,8 @@ export type Game = {
     isServing: (userId: number) -> boolean,
     -- The platform's ProcessReceipt callback.
     processReceipt: (userId: number, purchaseId: string) -> ReceiptAnswer,
+    -- PromptGamePassPurchaseFinished for the player: a purchase or the start of a trial.
+    passPrompted: (userId: number) -> (),
     -- One action of the player, picked by the seeded source. Scenarios may also call it directly.
     act: (userId: number, action: string, args: ActionArgs?) -> (),
     -- Sends the player of that visit to another server through the library (requirement E9):
@@ -174,6 +180,13 @@ export type Platform = {
     replayReceipts: (userId: number) -> (),
     -- Probability that the platform misses a PurchaseGranted answer and asks again later.
     setAnswerLoss: (chance: number) -> (),
+    -- The game pass of the player changes (T7): bought, or in a free trial (active, not owned),
+    -- or neither, as at the end of a trial. The server the player is on is told, as
+    -- PromptGamePassPurchaseFinished tells it, when `prompted` is set.
+    setPass: (userId: number, ownership: PassOwnership, prompted: boolean) -> (),
+    -- What `GetPassOwnershipAsync` answers now; raises with the chance `setPassFailures` gives.
+    passOf: (userId: number) -> PassOwnership,
+    setPassFailures: (chance: number) -> (),
 }
 
 export type BuildChanges = {

@@ -93,6 +93,10 @@ export type Facts = {
     -- The players whose record a tool erased, with the sequence number of the erasure. What they
     -- owned is gone on purpose: it is neither lost data nor a broken transfer.
     erasedAt: { [number]: number },
+    -- The players whose record a tool restored to an older version, with the sequence number of the
+    -- last restore. Their data went back on purpose: what they received or were granted since that
+    -- version is gone with it (X2), which is neither a broken transfer nor a lost receipt.
+    restoredAt: { [number]: number },
     -- The stores at rest, for the checks that read keys no event names: the records of a player
     -- beyond the profile (N8). Absent from facts a spec builds by hand.
     backend: DataStoreTypes.Backend?,

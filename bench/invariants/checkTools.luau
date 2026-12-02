@@ -2,7 +2,8 @@
 -- after a tool reported that it was done.
 --
 -- X5, erasure: a session that was open before the erasure never writes the player's data again.
--- T6, refund: at rest, the refund is in the profile exactly once, or still waits in the record.
+-- T6, refund: at rest, the refund is in the profile exactly once when the purchase was granted
+-- before it, never when the purchase is not there, or still waits in the record.
 -- N4, isolated tester: while a player is isolated, the first load gives a fresh profile and no
 -- game server changes the production profile.
 -- X1, switch: once a channel has been off for the bound, no value moves through it. Only moves
@@ -121,19 +122,38 @@ local checkTools: InvariantTypes.Check = function(facts, report)
         end
     end
 
+    -- A refund is applied once when the record had granted the purchase by the time the refund was
+    -- placed, never twice, and never to a purchase the record does not hold (T6). A refund placed
+    -- before the grant was saved may be refused (`NotGranted`, recorded): it then does nothing.
+    local function grantedBefore(user: number, purchase: string, seq: number): boolean
+        local commits: { InvariantTypes.ProfileCommit } = facts.commits[facts.adapter.keyOf(user)] or {}
+        for _, commit in commits do
+            local data = commit.stored.data
+            if commit.seq < seq and data ~= nil and (data.purchases[purchase] or 0) > 0 then
+                return true
+            end
+        end
+        return false
+    end
+    local started: { [string]: number } = {}
     for _, event in facts.events do
         local user, purchase = event.user, event.detail
-        if event.kind == "tool" and event.id == "refund" and event.result == "done" and user and purchase then
+        if event.kind == "toolStart" and event.id == "refund" and purchase then
+            started[purchase] = event.seq
+        elseif event.kind == "tool" and event.id == "refund" and event.result == "done" and user and purchase then
             local data = facts.finalProfiles[user]
             local applied = if data then data.refunds[purchase] or 0 else 0
-            if applied ~= 1 and not facts.finalTransit[purchase] then
+            local granted = data ~= nil and (data.purchases[purchase] or 0) > 0
+            local owed = grantedBefore(user, purchase, started[purchase] or event.seq)
+            local wrong = applied > 1 or (applied == 1 and not granted) or (applied == 0 and owed)
+            if wrong and not facts.finalTransit[purchase] and facts.erasedAt[user] == nil then
                 violate(
                     "T6",
                     "a refund was not applied exactly once",
                     event,
                     event.server,
                     user,
-                    `{purchase} refunded {applied} times at rest`
+                    `{purchase} refunded {applied} times at rest, granted {granted}, before the refund {owed}`
                 )
             end
         end

@@ -52,7 +52,10 @@ local function restPass(world: WorldTypes.World, platform: GameTypes.Platform, a
     local server = world.addServer(SimFormat.REST_OWNER)
     local left = #users
     server.spawn(function()
-        local library = adapter.boot(server, { build = build })
+        local library = adapter.boot(
+            server,
+            { build = build, passCheck = if adapter.capabilities.passes then platform.passOf else nil }
+        )
         for _, userId in users do
             server.spawn(function()
                 local session = library.load(userId, HOOKS)

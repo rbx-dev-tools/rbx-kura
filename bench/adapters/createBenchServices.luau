@@ -4,8 +4,10 @@
 -- One port has no direct counterpart in the bench: `random`, for jitter. The adapter is not given
 -- the world's seeded sources, so the draws come from a small generator seeded by the job id, which
 -- the seed of the run decides.
+local LibraryTypes = require("../../src/libraries/LibraryTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local WorldTypes = require("../sim/WorldTypes")
+local deepCopy = require("../../src/libraries/deepCopy")
 local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 local resumeThread = require("../../src/libraries/resumeThread")
 
@@ -51,7 +53,45 @@ local function createBenchServices(server: WorldTypes.Server): ServiceTypes.Serv
     end
 
     return {
-        dataStores = { get = get, getFresh = getFresh },
+        dataStores = {
+            get = get,
+            getFresh = getFresh,
+            -- ListVersionsAsync over the same versions, on one page. A removal leaves no deleted
+            -- version in the fake: the versions of a removed key are those it kept before.
+            listVersions = function(
+                name: string,
+                key: string,
+                minMs: number,
+                maxMs: number
+            ): LibraryTypes.Pages<ServiceTypes.VersionInfo>
+                local page: { ServiceTypes.VersionInfo } = {}
+                for _, version in server.versions(name, key) do
+                    local at = version.createdMs
+                    if (minMs == 0 or at >= minMs) and (maxMs == 0 or at <= maxMs) then
+                        table.insert(page, { Version = version.version, CreatedTime = at, IsDeleted = false })
+                    end
+                end
+                local pages: LibraryTypes.Pages<ServiceTypes.VersionInfo> = {
+                    IsFinished = true,
+                    GetCurrentPage = function(_): { ServiceTypes.VersionInfo }
+                        return page
+                    end,
+                    AdvanceToNextPageAsync = function(_) end,
+                }
+                return pages
+            end,
+            -- GetVersionAtTimeAsync over the versions the fake keeps (X2): the value of the newest one
+            -- made at `atMs` or before. Not counted against a budget, as a tool's call is not.
+            versionAt = function(name: string, key: string, atMs: number): (unknown, ServiceTypes.KeyInfo?)
+                local current: unknown = nil
+                for _, version in server.versions(name, key) do
+                    if version.createdMs <= atMs then
+                        current = version.value
+                    end
+                end
+                return deepCopy(current), nil
+            end,
+        },
         clocks = { clock = server.clock.clock, time = server.clock.time },
         tasks = {
             spawn = function(fn: () -> ())

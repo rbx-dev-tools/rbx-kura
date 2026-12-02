@@ -105,12 +105,31 @@ local checkConservation: InvariantTypes.Check = function(facts, report)
         end
     end
 
+    -- The unique items that went through an erased or a restored player: a restore brings back a
+    -- version from before they came or left, and an erasure takes them with the record (X2, X5).
+    -- A trade names its item in `key`, the other moves in `id`.
+    local rewound: { [string]: boolean } = {}
+    for _, event in facts.events do
+        local user, other = event.user, event.other
+        local touched = (user ~= nil and (facts.erasedAt[user] ~= nil or facts.restoredAt[user] ~= nil))
+            or (other ~= nil and (facts.erasedAt[other] ~= nil or facts.restoredAt[other] ~= nil))
+        if touched then
+            local id, key = event.id, event.key
+            if id ~= nil then
+                rewound[id] = true
+            end
+            if key ~= nil then
+                rewound[key] = true
+            end
+        end
+    end
     local empty: GameTypes.GameData? = nil
     for _, event in facts.events do
         local id, user = event.id, event.user
-        -- What an erased player gave, received or owned went with the record.
-        local erased = (user ~= nil and facts.erasedAt[user] ~= nil)
-            or (event.other ~= nil and facts.erasedAt[event.other] ~= nil)
+        -- What an erased player gave, received or owned went with the record, and so did what a
+        -- restored one moved after the version a tool brought back (X2).
+        local erased = (user ~= nil and (facts.erasedAt[user] ~= nil or facts.restoredAt[user] ~= nil))
+            or (event.other ~= nil and (facts.erasedAt[event.other] ~= nil or facts.restoredAt[event.other] ~= nil))
         if id and user and not erased then
             local own = profiles[user] or empty
             local sent = event.result == "sent"
@@ -140,7 +159,7 @@ local checkConservation: InvariantTypes.Check = function(facts, report)
                     debit = own ~= nil and own.deposits[id] ~= nil,
                     credited = if chest.deposits[id] ~= nil then event.amount or 0 else 0,
                 })
-            elseif event.kind == "mint" then
+            elseif event.kind == "mint" and not rewound[id] then
                 local holders: { string } = {}
                 for _, holder in sortedKeys(profiles) do
                     -- An item on the ground of a library that keeps it in its record is still there.

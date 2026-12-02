@@ -131,6 +131,9 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
         getFresh = function(storeName: string, key: string): (unknown, DataStoreTypes.KeyInfo?)
             return getDataStore(storeName):GetAsync(key, FRESH)
         end,
+        versions = function(storeName: string, key: string): { DataStoreTypes.VersionInfo }
+            return parts.backend.versions(storeName, key)
+        end,
         requests = function(): number
             return sent.count
         end,

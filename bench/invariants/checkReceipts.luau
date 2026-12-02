@@ -1,6 +1,7 @@
 -- E2 and T5: nothing is granted twice, and a purchase answered PurchaseGranted is never lost.
 -- Judged at rest: every receipt a server answered PurchaseGranted for must be in the player's
--- stored profile, exactly once. A purchase made before the player's record was erased went with it.
+-- stored profile, exactly once. A purchase made before the player's record was erased went with it,
+-- and one made before a restore went back with the data.
 local InvariantTypes = require("./InvariantTypes")
 local sortedKeys = require("../game/sortedKeys")
 
@@ -8,7 +9,8 @@ local checkReceipts: InvariantTypes.Check = function(facts, report)
     local judged: { [string]: boolean } = {}
     for _, event in facts.events do
         local id, user = event.id, event.user
-        local erased = if user then facts.erasedAt[user] else nil
+        -- A restore brings back a version from before the grant, and keeps the purchase id (X2).
+        local erased = if user then facts.erasedAt[user] or facts.restoredAt[user] else nil
         local kept = erased == nil or event.seq > erased
         if
             event.kind == "receipt"
