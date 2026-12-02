@@ -29,6 +29,7 @@ local createRecord = require("../record/createRecord")
 local freshStart = require("./freshStart")
 local readClock = require("../record/readClock")
 local readRecord = require("../record/readRecord")
+local readVisit = require("../record/readVisit")
 local refuseAcquire = require("./refuseAcquire")
 
 type Input = SessionTypes.AcquireInput
@@ -123,6 +124,12 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             zones = record.zones,
             sessions = sessions,
             isNew = input.request and sessions == 1,
+            -- Write 1 of a profile names its visit with its own session id when it clears (design 35.4);
+            -- a record it created had nothing to clear.
+            cleared = sessions > 1
+                and input.fresh ~= nil
+                and input.fresh.by == "handoff"
+                and readVisit(record.zones) == input.fresh.visit,
             -- The fold this very write 1 made.
             ownerWrite = lastOwnerWrite(input, clock),
         }
@@ -156,6 +163,7 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             zones = zones,
             sessions = sessions,
             isNew = input.request and sessions == 1,
+            cleared = cleared ~= nil,
             ownerWrite = lastOwnerWrite(input, readClock(record.zones)),
         }
         return taken, took

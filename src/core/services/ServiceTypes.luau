@@ -131,6 +131,12 @@ export type LogStep =
     | "storage"
     -- A value of a `beforeSave` collector refused: the slice kept as it was (A27).
     | "collect"
+    -- A load cleared its record under `freshOnJoin` (A34).
+    | "fresh"
+    -- A plain update or a collected value lowered an amount, applied in production (A3).
+    | "lowered"
+    -- A slot or member record whose creation or deletion a load of the profile finished (N8).
+    | "repair"
 
 -- What a step adds to the fields of its session (X7).
 export type LogFields = {

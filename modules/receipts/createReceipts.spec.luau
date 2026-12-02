@@ -287,13 +287,13 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
         local asked = 0
-        a.store.allow(function(_: KuraTypes.Request): KuraTypes.Reason?
-            asked += 1
+        a.store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
+            asked += if request.mandatory then 1 else 100
             return "Closed"
         end)
         expect.truthy(a.load(USER))
         expect.equal(a.receipts.processAsync(bench.receipt("r1")), "PurchaseGranted")
-        expect.equal(asked, 0, "a grant is a receipt, which no hook is asked about (A14)")
+        expect.equal(asked, 1, "a grant is asked about as mandatory, and its answer ignored (A14)")
         expect.equal((bench.stored(USER)), { coins = 100, grants = { r1 = 1 } })
     end)
 end

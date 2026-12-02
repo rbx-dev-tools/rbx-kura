@@ -8,6 +8,7 @@
 local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local askAllow = require("../store/askAllow")
+local isMandatory = require("../store/isMandatory")
 local originOf = require("../store/originOf")
 local recordRefusal = require("./recordRefusal")
 local reportLowered = require("../store/reportLowered")
@@ -20,6 +21,7 @@ local function checkCollected(
     lowered: string?
 ): (KuraTypes.Reason?, string?)
     if #context.allowHooks > 0 then
+        local origin: KuraTypes.Origin = originOf(context, "game")
         local refused: KuraTypes.Reason? = askAllow(context, {
             id = session.id,
             record = session.handle.record,
@@ -27,7 +29,8 @@ local function checkCollected(
             operation = nil,
             args = nil,
             counterpart = nil,
-            origin = originOf(context, "game"),
+            origin = origin,
+            mandatory = isMandatory(origin),
         })
         if refused ~= nil then
             return refused, "an allow hook refused it"
@@ -41,7 +44,7 @@ local function checkCollected(
         if context.strictUpdates then
             return "Invalid", `it lowers {lowered}: value leaves through an operation (A3)`
         end
-        reportLowered(context, key, lowered)
+        reportLowered(context, session, key, lowered)
     end
     return nil, nil
 end

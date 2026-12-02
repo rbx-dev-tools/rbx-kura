@@ -159,6 +159,8 @@ export type Session = {
     -- left them; and what the key info of the last write or read of the session said.
     sessions: number,
     isNew: boolean,
+    -- Whether the load of this session cleared the record under `freshOnJoin` (A34).
+    cleared: boolean,
     keyFacts: RecordTypes.KeyFacts?,
     -- A20 (design 29.5): whether the saves of this session are owner writes (a player's load, not
     -- a tool's quiet one); the service's stamp of its acquiring write (`loaded`) and of the last
@@ -344,6 +346,8 @@ export type AcquireSeen = {
     -- its first player session (A31).
     sessions: number?,
     isNew: boolean?,
+    -- When acquired: whether this write 1 cleared the record under `freshOnJoin` (A34).
+    cleared: boolean?,
     -- When a player's load acquired: the service's stamp of the last owner write before it, in
     -- seconds, when the fold can tell it (A20, design 29.5).
     ownerWrite: number?,

@@ -45,6 +45,7 @@ return function(spec: SpecTypes.Spec)
             operation = "Coins.earn",
             args = 5,
             origin = "game",
+            mandatory = false,
         }, "the request of store.allow")
 
         stop()
@@ -145,21 +146,24 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(anyHasText(world.failures, "an allow hook yielded"), "the yield")
     end)
 
-    spec.test("a slice hook is never asked about a credit nor a receipt grant", function(expect)
-        local world = createMemoryWorld()
-        local game = createCoinsGame(world, "a")
-        local session = game.store.loadAsync(USER)
-        assert(session.ok, "no session")
-        local origins: { string } = {}
-        game.coins.allow(function(request)
-            table.insert(origins, request.origin)
-            return "Closed"
-        end)
-        local host = game.store.host
-        expect.truthy(host.apply(session.value, "Coins.earn", 2, "player/u2345678901", "credit").ok, "a credit")
-        expect.truthy(host.apply(session.value, "Coins.earn", 3, nil, "receipt").ok, "a grant")
-        expect.equal(reasonOf(game.store.apply(USER, game.earn, 1)), "Closed")
-        expect.equal(origins, { "game" })
-        expect.equal(game.balance(USER), 5)
-    end)
+    spec.test(
+        "a slice hook is asked about a credit and a receipt grant as mandatory, its answer ignored",
+        function(expect)
+            local world = createMemoryWorld()
+            local game = createCoinsGame(world, "a")
+            local session = game.store.loadAsync(USER)
+            assert(session.ok, "no session")
+            local origins: { string } = {}
+            game.coins.allow(function(request)
+                table.insert(origins, `{request.origin}{if request.mandatory then "!" else ""}`)
+                return "Closed"
+            end)
+            local host = game.store.host
+            expect.truthy(host.apply(session.value, "Coins.earn", 2, "player/u2345678901", "credit").ok, "a credit")
+            expect.truthy(host.apply(session.value, "Coins.earn", 3, nil, "receipt").ok, "a grant")
+            expect.equal(reasonOf(game.store.apply(USER, game.earn, 1)), "Closed")
+            expect.equal(origins, { "credit!", "receipt!", "game" })
+            expect.equal(game.balance(USER), 5)
+        end
+    )
 end

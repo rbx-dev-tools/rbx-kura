@@ -154,7 +154,7 @@ Runs each function of the game (operations, edits, validators, serializers, valu
 
 ### `strictUpdates`
 
-A plain `update` that lowers a declared total, or drops a unique item, **raises** in the caller. Off, in production, it is applied, counted (`update.loweredTotal`) and not refused, because refusing it there would turn a missed test into a broken game. **Turn it on** if your game would rather fail the call. It also makes the defects a module finds (a gift whose credit differs from its debit, a drop that moves value) errors in the report.
+A plain `update` that lowers a declared total, or drops a unique item, **raises** in the caller. Off, in production, it is applied, counted (`update.loweredTotal`), written as an event of the log at the level `warn` each time (warned of once per slice) and not refused, because refusing it there would turn a missed test into a broken game. **Turn it on** if your game would rather fail the call. It also makes the defects a module finds (a gift whose credit differs from its debit, a drop that moves value) errors in the report.
 
 ### `doubleRun`
 
@@ -220,7 +220,7 @@ Each module takes its own settings in its `create` call: see [receipts](../modul
 What a load does with a record that holds a slice this build does not declare, live or retired.
 
 - `"keep"`: the record loads as it is and the next save keeps the key. A build never touches what it does not know.
-- `"refuse"`: the load answers `UnknownKeys` before the lock is taken, nothing is written (not even a release request), and `bindPlayersAsync` sends the player away like any failed load. The circuit breaker counts it. The zones of the modules are not slices, and a slice renamed by a move (`retiredSlice`) is declared, so neither is unknown.
+- `"refuse"`: the load answers `UnknownKeys` before the lock is taken, nothing is written (not even a release request), and `bindPlayersAsync` sends the player away like any failed load. The zones of the modules are not slices, and a slice renamed by a move (`retiredSlice`) is declared, so neither is unknown.
 
 **Turn it on** to find a slice removed by mistake, or a record another build wrote, in Studio and in your specs first. With places published apart, or a deployment in two steps, a refusing build turns away the records a newer build wrote: that is what the option asks for ([Deploying a format change](../guides/deploying-a-format-change.md#refusing-what-the-build-does-not-declare)).
 
@@ -229,6 +229,8 @@ What a load does with a record that holds a slice this build does not declare, l
 ### `freshOnJoin`
 
 A player who joins starts from the defaults of every slice, and keeps what they do across teleports between the game's servers. For a test place that shares the store of the live places: `freshOnJoin = game.PlaceId == DEV_PLACE_ID`.
+
+- **A clearing is never silent**: the load that clears answers `info(id).cleared = true`, counts `load.cleared`, and writes an event of the log at the level `info` (step `fresh`), with `debug` off too.
 
 - **A join clears the record in the key**: the load that takes the player's profile writes it with no slice, so what they had there before is gone (the versions Roblox keeps of the key still hold it). Turn it on only where that is wanted.
 - **A teleport keeps everything**: the write of a teleport through `teleportAsync` marks the record, and the destination's load keeps it as it is. A teleport that fails after its release loads the data again on this server, with everything.

@@ -20,6 +20,7 @@ local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
+local announceCleared = require("./announceCleared")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local foldClock = require("../record/foldClock")
@@ -172,6 +173,10 @@ local function acquireRecord(
             session.epoch = seen.epoch
             session.sessions = seen.sessions or 0
             session.isNew = seen.isNew == true
+            session.cleared = seen.cleared == true
+            if session.cleared then
+                announceCleared(context, session)
+            end
             -- The key info of write 1, or of the read the record was taken on with no write.
             session.keyFacts = readKeyFacts(keyInfo or fresh.info)
             -- A20 (design 29.5): the stamp of the write that took the record, or of the read an

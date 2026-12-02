@@ -39,10 +39,11 @@ return function(spec: SpecTypes.Spec)
             operation = "Coins.earn",
             args = 5,
             origin = "game",
+            mandatory = false,
         })
         expect.equal(
             asked[2],
-            { id = USER, record = "player/u1234567890", slice = "coins", origin = "game" },
+            { id = USER, record = "player/u1234567890", slice = "coins", origin = "game", mandatory = false },
             "an update"
         )
 
@@ -119,31 +120,39 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.balance(USER), 2)
         expect.equal(#world.failures, 1, "true is reported, false is a plain yes")
     end)
-    spec.test("a credit and a receipt grant are never asked about; the rest is, with its origin", function(expect)
-        local world = createMemoryWorld()
-        local game = createCoinsGame(world, "a")
-        local session = game.store.loadAsync(USER)
-        if not session.ok then
-            error("no session")
+    spec.test(
+        "a credit and a receipt grant are asked as mandatory and land whatever the answer; the rest is refused",
+        function(expect)
+            local world = createMemoryWorld()
+            local game = createCoinsGame(world, "a")
+            local session = game.store.loadAsync(USER)
+            if not session.ok then
+                error("no session")
+            end
+            local host = game.store.host
+            local origins: { string } = {}
+            game.store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
+                table.insert(origins, `{request.origin}{if request.mandatory then "!" else ""}`)
+                return "Closed"
+            end)
+            local credit = host.apply(session.value, "Coins.earn", 7, "player/u2345678901", "credit")
+            expect.truthy(credit.ok, "a credit lands: refusing it could only block or park the entry")
+            local granted = false
+            host.within("receipt", function()
+                granted = game.store.apply(USER, game.earn, 3).ok
+            end)
+            expect.truthy(granted, "a grant lands: refusing a paid purchase answers NotProcessedYet for ever")
+            expect.equal(game.balance(USER), 10)
+            expect.equal(host.apply(session.value, "Coins.earn", 1, nil, "restore").reason, "Closed")
+            expect.equal(host.apply(session.value, "Coins.earn", 1, "player/u2345678901", "debit").reason, "Closed")
+            local played = game.store.apply(USER, game.earn, 1)
+            expect.equal(if played.ok then "ok" else played.reason, "Closed", "the thread is the game's again")
+            expect.equal(
+                origins,
+                { "credit!", "receipt!", "restore", "debit", "game" },
+                "a mandatory request is marked"
+            )
+            expect.equal(world.counts["allow.ignored"], 2, "the reasons it was given are counted and ignored")
         end
-        local host = game.store.host
-        local origins: { KuraTypes.Origin } = {}
-        game.store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
-            table.insert(origins, request.origin)
-            return "Closed"
-        end)
-        local credit = host.apply(session.value, "Coins.earn", 7, "player/u2345678901", "credit")
-        expect.truthy(credit.ok, "a credit lands: refusing it could only block or park the entry")
-        local granted = false
-        host.within("receipt", function()
-            granted = game.store.apply(USER, game.earn, 3).ok
-        end)
-        expect.truthy(granted, "a grant lands: refusing a paid purchase answers NotProcessedYet for ever")
-        expect.equal(game.balance(USER), 10)
-        expect.equal(host.apply(session.value, "Coins.earn", 1, nil, "restore").reason, "Closed")
-        expect.equal(host.apply(session.value, "Coins.earn", 1, "player/u2345678901", "debit").reason, "Closed")
-        local played = game.store.apply(USER, game.earn, 1)
-        expect.equal(if played.ok then "ok" else played.reason, "Closed", "the thread is the game's again")
-        expect.equal(origins, { "restore", "debit", "game" })
-    end)
+    )
 end

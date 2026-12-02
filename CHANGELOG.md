@@ -7,6 +7,16 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Added
 
+- **What the library changes on its own is visible**, with `debug` off too:
+  - `info(id).cleared` is true for a session whose load cleared the record under `freshOnJoin`;
+    the load counts `load.cleared` and writes an event of the log at the level `info` (`fresh`);
+  - each value a plain update lowers in production writes an event of the log at the level
+    `warn` (`lowered`), beside the one warning per slice;
+  - each repair a load makes of a player's index of slots or of a world's members counts
+    `records.repaired` and writes an event of the log at the level `info` (`repair`).
+- `Request.mandatory`: the `allow` hooks are now asked about a credit, a receipt grant and a
+  support order too, with `mandatory = true`; the answer is ignored, and a reason given is counted
+  (`allow.ignored`).
 - **`reconcile = true`**, a slice option off by default: a load fills the fields the stored value
   lacks inside nested tables too, from the default, as ProfileStore's `Reconcile`. For a record
   such as `settings` that gains a field later. A `reconcile` slice whose default holds a nested
@@ -27,6 +37,10 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Changed
 
+- `signals.corrupt` gives a third value: whether the quarantine key holds the raw value now
+  (false when the copy failed; the next load tries again).
+- The circuit breaker the docs promised for corrupt loads was never built, and is no longer
+  promised: each refused load is refused on its own.
 - **A load fills only a missing top-level field from the default.** A field the record holds is no
   longer filled inside: an item of `default = { owned = { starter = true } }` the player sold no
   longer comes back at the next load. A field added later inside a nested table needs

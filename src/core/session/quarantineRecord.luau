@@ -1,6 +1,7 @@
 -- What a load refused as `Corrupt` does before it answers (I4, design 32.4): the raw value it read
 -- goes to the quarantine key of the record (`nameQuarantine`), then `signals.corrupt` fires with
--- what is wrong. Yields.
+-- what is wrong and whether the raw value is in quarantine now (copied by this load, or kept from
+-- an earlier one), so a game's monitoring knows an operator can read it. Yields.
 --
 -- The copy is one conditional write that writes only to an absent key: the first copy of a record
 -- stays, and a load tried again, on this server or another, writes nothing more. The record's own
@@ -73,7 +74,7 @@ local function quarantineRecord(
             end
         end
     end
-    context.signals.corrupt.fire(session.id, detail)
+    context.signals.corrupt.fire(session.id, detail, outcome == "Written" or outcome == "Kept")
     return outcome
 end
 

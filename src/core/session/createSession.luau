@@ -69,6 +69,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         replay = nil,
         sessions = 0,
         isNew = false,
+        cleared = false,
         keyFacts = nil,
         ownerWrites = false,
         loaded = nil,

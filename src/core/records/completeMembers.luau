@@ -7,6 +7,7 @@
 local RecordsFormat = require("./RecordsFormat")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
+local announceRepair = require("./announceRepair")
 local heldSession = require("./heldSession")
 local idOf = require("../naming/idOf")
 local nameRecord = require("../naming/nameRecord")
@@ -42,8 +43,10 @@ local function completeMembers(context: SessionTypes.Context, world: SessionType
             continue
         elseif fresh.value ~= nil then
             writeMember(world, userId, { state = "ready", since = now.since })
+            announceRepair(context, world, id, "Ready")
         elseif context.services.clocks.time() - now.since > RecordsFormat.MEMBER_STALE_SECONDS then
             writeMember(world, userId, nil)
+            announceRepair(context, world, id, "Dropped")
         end
     end
 end

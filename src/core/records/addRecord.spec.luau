@@ -4,6 +4,7 @@
 -- in agreement.
 local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createRecordsGame = require("../../testing/createRecordsGame")
@@ -11,6 +12,17 @@ local createStore = require("../store/createStore")
 
 local PLAYER = 1234567890
 local WORLD = "plot-17"
+
+-- The repairs a world logged (N8): the outcome of each event `repair`, in order.
+local function repairs(world: TestingTypes.MemoryWorld): { string }
+    local outcomes: { string } = {}
+    for _, event in world.logs do
+        if event.step == "repair" and event.level == "info" then
+            table.insert(outcomes, event.outcome or "")
+        end
+    end
+    return outcomes
+end
 
 local function reasonOf<R>(result: KuraTypes.Result<R>?): string
     if result == nil then
@@ -225,6 +237,8 @@ return function(spec: SpecTypes.Spec)
         world.advance(100)
         expect.truthy(loading(), "loaded after the takeover")
         expect.equal(second.store.listRecords(PLAYER), {}, "no key: the entry left")
+        expect.equal(repairs(world), { "Dropped" }, "the repair is an event of the log")
+        expect.equal(world.counts["records.repaired"], 1)
         expect.equal(second.store.saveAsync(PLAYER), "Saved")
         expect.equal(game.storedZone(PLAYER, "index"), nil)
     end)
@@ -250,6 +264,8 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(loading(), "loaded after the takeover")
         expect.equal(second.store.listRecords(PLAYER)[1].state, "ready")
         expect.equal(second.store.listMembers(WORLD), { { userId = PLAYER, state = "ready" } })
+        expect.equal(repairs(world), { "Ready", "Ready" }, "the index entry and the member")
+        expect.equal(world.counts["records.repaired"], 2)
         local member2 = second.start(function()
             return second.store.loadAsync(member).ok
         end)

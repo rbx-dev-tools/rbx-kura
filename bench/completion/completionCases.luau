@@ -217,6 +217,7 @@ local cases: { CompletionTypes.Fixture } = {
                     items = {
                         "awaySeconds",
                         "serializers",
+                        "cleared",
                         "created",
                         "format",
                         "holder",
@@ -548,7 +549,7 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "allow.request",
                 what = "`request` in the `allow` hook of a slice, not annotated",
                 expect = {
-                    items = { "args", "counterpart", "id", "operation", "origin", "record", "slice" },
+                    items = { "args", "counterpart", "id", "mandatory", "operation", "origin", "record", "slice" },
                     exact = true,
                 },
             },

@@ -23,6 +23,10 @@ export type MemberEntry = { state: MemberState, since: number }
 -- The zone `members` of a world, by user id written as a string (a key of a stored table).
 export type Members = { [string]: MemberEntry }
 
+-- What a repair of a load made of an entry an earlier session left under way (N8, `announceRepair`):
+-- the record exists and is ready, the entry left with no record behind it, or the deletion finished.
+export type RepairOutcome = "Ready" | "Dropped" | "Deleted"
+
 -- The kinds of records a game declares (`Config.kinds`) and their bounds. A kind not declared
 -- is refused at every call that names it.
 export type SlotRules = { maxSlots: number }

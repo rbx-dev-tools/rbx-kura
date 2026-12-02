@@ -164,8 +164,11 @@ export type Request = {
     args: unknown,
     -- The other record, when a module applies the operation for a transfer.
     counterpart: string?,
-    -- `game`, `debit` or `restore`: the hook is never asked about the others.
+    -- Where the change comes from: `game`, `debit`, `restore`, `credit`, `receipt` or `order`.
     origin: Origin,
+    -- A credit, a receipt grant or a support order (design 33.1): it happens whatever the hook
+    -- answers, and its answer is ignored. The hook is asked so the game's logs see it.
+    mandatory: boolean,
 }
 
 -- Accepts a request (nil) or refuses it with a reason: a rate limit ("Limited"), an anti-cheat
@@ -221,9 +224,11 @@ export type StoreSignals = {
     applied: Signal<Applied>,
     -- The answer of `health()` changed (A32), with the new one.
     healthChanged: Signal<Health>,
-    -- A load refused as `Corrupt` (I4), with what is wrong: once per refused load, after the raw
-    -- value went to quarantine (`readQuarantineAsync`). For the game's monitoring.
-    corrupt: Signal<Id, string>,
+    -- A load refused as `Corrupt` (I4), with what is wrong: once per refused load, after the copy
+    -- of the raw value to quarantine was tried. Then whether the quarantine key holds that copy
+    -- now (`readQuarantineAsync`): false when the copy failed (the next load tries again) or the
+    -- key held nothing. For the game's monitoring.
+    corrupt: Signal<Id, string, boolean>,
     -- A value a slice's `beforeSave` collector handed over was refused (A27): the slice, and the
     -- reason of the check that refused it, as `slice.update` would have been refused. The slice
     -- kept its value and the save went on.

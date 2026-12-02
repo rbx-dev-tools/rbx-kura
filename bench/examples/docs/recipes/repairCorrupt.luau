@@ -4,8 +4,8 @@ local Kura = require("../../../../src")
 --- page
 -- At startup: every refused load is reported to the game's monitoring.
 local function watchCorrupt(store: Kura.Store, report: (message: string) -> ())
-    return store.signals.corrupt.connect(function(id, detail)
-        report(`corrupt record {id}: {detail}`)
+    return store.signals.corrupt.connect(function(id, detail, quarantined)
+        report(`corrupt record {id}: {detail}{if quarantined then "" else " (no copy in quarantine yet)"}`)
     end)
 end
 

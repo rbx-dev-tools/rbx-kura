@@ -18,7 +18,7 @@ local createMoveSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, 
 local createReleasedSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, string, KuraTypes.EndReason> =
     createSignal
 local createClosingSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<()> = createSignal
-local createCorruptSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, string> = createSignal
+local createCorruptSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, string, boolean> = createSignal
 local createAppliedSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<KuraTypes.Applied> = createSignal
 local createHealthSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<KuraTypes.Health> = createSignal
 local createRefusedSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, string, KuraTypes.Reason> =

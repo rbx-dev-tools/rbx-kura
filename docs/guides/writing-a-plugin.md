@@ -67,7 +67,7 @@ The request a hook sees:
 | `counterpart` | The other record when a module applies the operation (a gift sent, a deposit) |
 | `origin` | `"game"` for your own calls, `"debit"` when a module sends value away (a gift, a deposit, a drop), `"restore"` when an item goes back to its owner |
 
-**Two kinds of change are never asked about**: a gift arriving (the credit of a transfer) and the grant of a purchase. Both complete something that already happened, the sender's debit or the buyer's payment, so refusing them could only lose them or block them. A rule that must stop value from arriving stops it where it leaves: at the sender's debit, or at the shop.
+**Three kinds of change cannot be refused**: a gift arriving (the credit of a transfer), the grant of a purchase and a support order. The hooks are asked about them with `request.mandatory = true`, so your logs see them, and the answer is ignored. They complete something that already happened, the sender's debit or the buyer's payment, or what support decided, so refusing them could only lose them or block them. A rule that must stop value from arriving stops it where it leaves: at the sender's debit, or at the shop.
 
 ## 2. A reusable plug-in
 

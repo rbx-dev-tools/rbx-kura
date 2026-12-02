@@ -44,6 +44,7 @@ local changeRefusal = require("../session/changeRefusal")
 local classifyFlow = require("../operations/classifyFlow")
 local failureVerb = require("../../libraries/failureVerb")
 local findEditLowered = require("./findEditLowered")
+local isMandatory = require("./isMandatory")
 local keepSlice = require("./keepSlice")
 local kindRefusal = require("../records/kindRefusal")
 local leaseRefusal = require("../session/leaseRefusal")
@@ -114,6 +115,7 @@ local function applySteps(
                 args = planned.args,
                 counterpart = counterpart,
                 origin = origin,
+                mandatory = isMandatory(origin),
             })
             if refused ~= nil then
                 return refuseStep(refused, nil, index, planned, { kind = "rule" }), results, applied
@@ -241,7 +243,7 @@ local function applySteps(
     -- and tests, before anything is kept, and is counted in production.
     local loweredSlice, lowered = findEditLowered(flows, arrived)
     if loweredSlice ~= nil and lowered ~= nil then
-        reportLowered(context, loweredSlice, lowered)
+        reportLowered(context, session, loweredSlice, lowered)
     end
     local gone: { string } = {}
     for unique in left do
