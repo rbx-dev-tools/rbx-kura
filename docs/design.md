@@ -5066,3 +5066,78 @@ another server names that server, its place and the date it took it, frozen; a f
 one held here name none; an absent key has no info; a stamp of another session, or none, gives
 the server alone, and a record from before the zone counts its epoch. Completion case
 `view.holder`.
+
+### 32.3 Health of the data stores (A32, X3, I4)
+
+What existed: the counters of X3 through `report.count` (a game's collector sees them, the game
+itself does not), the budget of E3, which holds back the saves that can wait after a throttle
+code, and saves that fail and are tried again. A game could not ask whether the stores are
+failing. ProfileStore has `IsCriticalState` and `OnCriticalToggle` (critical from 5 failed calls
+in 120 s), DataKeep a `CriticalStateSignal`, Scribe `GetStatus` and `OnStatusChanged`.
+
+**The state.** `health()` answers `"Healthy"`, `"Degraded"` or `"Outage"`, a union of three and
+not a boolean: a game greys out a shop while degraded and shows a banner during an outage.
+`signals.healthChanged` fires with the new state at each change, once, and `health.<state>` is
+counted for the alerts. One monitor per instance (`createHealth`, in `context.health`), so the
+signal of an instance tells of the calls that instance made.
+
+**What feeds it.** Every data store call of the core is told to the monitor by `tellCall`, from
+the answer of `callWithin` it already has: write 1 of a load (`acquireRecord`), write 2
+(`sendSave`), a fresh read (`readFresh`, which the load loop and the checks of a save use), and
+the read of a view (`readView`). A call that returned is answered, whatever its transform
+decided; one that raised is throttled when `classifyThrottle` names a limit, failed otherwise;
+one with no answer within `CALL_TIMEOUT_SECONDS` is a timeout. The last three are incidents. The
+budget is read when the state is judged: a budget that holds back the saves that carry changes
+(`waitFor("changed") > 0`, a pause after a throttle code, a full allowance or a low server
+budget) degrades the stores with no incident, since changes then wait in memory.
+
+**The thresholds** (`HealthFormat`). The calls and incidents are counted by the second over
+`WINDOW_SECONDS` = 120, ProfileStore's window. `"Degraded"` from `DEGRADED_INCIDENTS` = 2: one
+failed call is the noise of a busy service, and two in two minutes say that something keeps
+failing. `"Outage"` from `OUTAGE_INCIDENTS` = 5, ProfileStore's figure, when they are also at
+least `OUTAGE_SHARE` = half the calls of the window: a full server that saved a hundred times in
+two minutes and met five throttles is degraded, not out. They are constants, not options: the
+state is information, and a game that wants another line reads `health()` and counts on its own.
+
+**Going back.** An incident leaves the window on its own: each judgement sets one timer for the
+second the oldest incident leaves (`tasks.delay`), which judges again. An outage stops the saves
+too, so a state that only calls could move back would stay `"Outage"` on a quiet server.
+
+**Left open, decided here.** The circuit breaker of I4 is not built (section 15, item 41): when
+it is, the loads it stops make `"Outage"`. The calls of the records of N7 (index, members, the
+fence and removal of a key) and the probe of A18 are not told: they are rare and each answers
+its own caller. The health is per instance and per server; the experience's view is the
+collector's, from the counters (X3).
+
+**The game's sinks** (X3). `createRobloxServices` took `count` from the game and printed
+everything else: an error caught in a listener, a collector or a resumed thread went to `warn`
+with `[playerdata] error: `, and the events of X7 to `print` and `warn`, where a game with its own
+logger (an analytics service, a webhook, a ring buffer for support) could not reach them without
+wrapping the services by hand. `RobloxOptions` now takes `fail(message)` and `log(event)` next to
+`count`. A sink given replaces the output for what it receives, as `count` does: the game's logger
+decides whether it also prints, and nothing is told twice. `report.warn`, the advice of the
+library to the developer (a slow copy, a large record), stays on the output: it is for the person
+at Studio, and a game that wants it too wraps the services as before. The core already hands each
+event of the log over in a thread of its own, so a sink may yield; `fail` is called where the
+error was caught, and a game sink that yields there holds nothing of the protocol, since every
+caller of `report.fail` has already finished the step it reports.
+
+**What a game sees of its saves** (A32). `saveInfo(id)` answers, for a record this server holds,
+a frozen table read from the session with no request: `savedAt`, `outcome`, `dirty`, `bytes`.
+A game shows "saved 10 s ago" from it, warns a player who leaves while `dirty` after a failure,
+or watches a record grow toward the limit of a key. Decided here, each the smallest reading:
+
+- `savedAt` is `clocks.time()` (this server's `os.time`) when a save of this session answered
+  `Saved`, set in `saveSession`. A20's times are on the service's clock because they compare
+  sessions on different servers; this one compares with the server's own now, for display, and
+  the service's `UpdatedTime` would cost a read.
+- `outcome` is what the last save answered, whatever it was (`Saved`, `Failed`, `Unknown`,
+  `NotOwned`), not `lastOutcome`, which only follows what tells of the lease.
+- `dirty` is true when a slice changed at a revision the last confirmed save did not carry: the
+  same test `saveSession` uses to know which slices a save carries (`changed` against
+  `savedRevision`). The zones of the plug-ins (an inbox, markers) are not counted: they belong to
+  modules and are saved with their own guarantees.
+- `bytes` is the size of the whole record its last confirmed save measured (`recordBytes`,
+  E7), nil before the first save of the session: nothing is measured at the load.
+- Nil for a record not held here: a view (A17) tells nothing of saves, and another server's
+  saves are its own.

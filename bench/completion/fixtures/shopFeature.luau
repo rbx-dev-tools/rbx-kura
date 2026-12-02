@@ -240,5 +240,13 @@ return function(services: PlayerData.Services, userId: number)
     local recordState: PlayerData.RecordState, loadPhase: PlayerData.LoadPhase? = playerData.state(userId)
     local _loading = recordState == --[[@state.typo="Loadin"]]"Loading"
     local _waiting = loadPhase == --[[@phase.typo="Wait"]]"Waiting"
+    -- The health of the data stores (A32): a closed union.
+    local _health: PlayerData.Health = --[[@health.unknown="Healty"]]playerData.health()
+    local _outage: PlayerData.Health = --[[@health.known="Outage"]]playerData.health()
+    -- What the game sees of the saves of a record (A32).
+    local info = playerData.saveInfo(userId)
+    if info ~= nil then
+        local _dirty = info.--[[@saveInfo]]dirty
+    end
     return stopListening, stopCollecting, stopAllowing, stopObserving
 end

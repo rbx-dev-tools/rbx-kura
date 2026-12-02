@@ -20,6 +20,7 @@ local classifyThrottle = require("../budget/classifyThrottle")
 local decodeView = require("./decodeView")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local readKeyFacts = require("../record/readKeyFacts")
+local tellCall = require("../health/tellCall")
 local viewRefusal = require("./viewRefusal")
 
 type Result = PlayerDataTypes.Result<PlayerDataTypes.View>
@@ -73,6 +74,7 @@ local function readView(
             return { value = value, info = info }
         end
     )
+    tellCall(context, answer)
     if answer.status == "returned" then
         return answerOf(context, answer.value.value, kind, answer.value.info), true
     elseif answer.status == "raised" then

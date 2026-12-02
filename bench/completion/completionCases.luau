@@ -29,6 +29,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "edit",
                         "eraseAsync",
                         "forPlayer",
+                        "health",
                         "createRecordAsync",
                         "deleteRecordAsync",
                         "host",
@@ -44,6 +45,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "resetAsync",
                         "retiredSlice",
                         "saveAsync",
+                        "saveInfo",
                         "schema",
                         "sessionOf",
                         "setDebug",
@@ -318,6 +320,21 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "reason.unknown",
                 what = "a text that is no reason is not a `Reason`",
                 expect = { error = "NotConfirmd" },
+            },
+            {
+                marker = "saveInfo",
+                what = "what `saveInfo` tells of the saves of a record, after a nil check (A32)",
+                expect = { items = { "bytes", "dirty", "outcome", "savedAt" }, exact = true },
+            },
+            {
+                marker = "health.known",
+                what = "`health()` and each of its three states are a `Health` (A32)",
+                expect = { noError = true },
+            },
+            {
+                marker = "health.unknown",
+                what = "a text that is no state of the health is not a `Health`",
+                expect = { error = "Healty" },
             },
             {
                 marker = "teleport.refused",

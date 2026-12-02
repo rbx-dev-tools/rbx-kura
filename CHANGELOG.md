@@ -182,6 +182,14 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `userIds` and `metadata` of the key info, read only.
   A view carries the same `info`; for a record another server holds, `info.holder` names that
   server's job id, its place and since when, read only. Type `RecordHolder`.
+- **Health of the data stores** (A32): `playerData.health()` answers `"Healthy"`, `"Degraded"` or
+  `"Outage"` from the data store calls of the core and the request budget, and
+  `signals.healthChanged` tells each change. Type `Health`.
+- **The game's sinks** (X3): `createRobloxServices(engine, { fail = ..., log = ... })` sends the
+  errors the library catches and the events of the log to the game's own logger, as `count` sends
+  the counters; absent, they are printed as before.
+- **What a game sees of its saves** (A32): `playerData.saveInfo(id)` answers `savedAt`, `outcome`,
+  `dirty` and `bytes` for a record this server holds, read only. Type `SaveInfo`.
 
 ### Fixed
 

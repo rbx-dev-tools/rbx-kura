@@ -2,6 +2,7 @@
 -- to a release or a loss, and what the pieces of one instance share.
 local BudgetTypes = require("../budget/BudgetTypes")
 local ControlTypes = require("../control/ControlTypes")
+local HealthTypes = require("../health/HealthTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
 local OperationTypes = require("../operations/OperationTypes")
@@ -99,6 +100,10 @@ export type Session = {
     -- the warning size was reported (E7).
     recordBytes: number?,
     sizeWarned: boolean,
+    -- What `saveInfo` tells (A32): the time on `clocks.time` the last save of this session
+    -- landed, and what its last save answered, whatever it was.
+    savedAt: number?,
+    lastSaveOutcome: SaveOutcome?,
 
     lane: LibraryTypes.Lane<SaveKind, Answer>?,
     -- Set once a release was asked for: the answer of the call that serves it.
@@ -258,6 +263,9 @@ export type Context = {
     -- this server now, which the completion of an index leaves alone (N8).
     kinds: RecordsTypes.Kinds?,
     recordsBusy: { [number | string]: boolean }?,
+    -- The health of the data stores as this instance sees them (A32): every data store call is
+    -- told to it (`tellCall`). Set once the signals exist.
+    health: HealthTypes.Monitor?,
 }
 
 -- The writes a session kept since `start`, and whether Studio warned of their rate (A5).

@@ -333,4 +333,40 @@ return function(spec: SpecTypes.Spec)
         fake.restartScheduled({ UnixTimestamp = 1800000600 }, "DeveloperUpdate", {})
         expect.equal(announced, { 1800000600 }, "the earliest time of the restart, in Unix seconds")
     end)
+
+    spec.test("the game's sinks get the errors and the events, and the output gets them without", function(expect)
+        local event: ServiceTypes.LogEvent = { level = "error", step = "save", message = "the save failed" }
+        local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
+        local printed: { string } = {}
+        local bare = table.clone(fake.engine)
+        bare.warn = function(message: string)
+            table.insert(printed, message)
+        end
+        local plain = createRobloxServices(bare)
+        plain.report.fail("a listener raised")
+        local log = plain.report.log
+        if log ~= nil then
+            log(event)
+        end
+        expect.equal(printed, { "[playerdata] error: a listener raised", "the save failed" })
+
+        local failures: { string } = {}
+        local events: { ServiceTypes.LogEvent } = {}
+        local sunk = createRobloxServices(bare, {
+            fail = function(message: string)
+                table.insert(failures, message)
+            end,
+            log = function(received: ServiceTypes.LogEvent)
+                table.insert(events, received)
+            end,
+        })
+        sunk.report.fail("a listener raised")
+        local sunkLog = sunk.report.log
+        if sunkLog ~= nil then
+            sunkLog(event)
+        end
+        expect.equal(failures, { "a listener raised" }, "the message as caught, with no prefix")
+        expect.equal(events, { event })
+        expect.equal(#printed, 2, "nothing more reached the output")
+    end)
 end

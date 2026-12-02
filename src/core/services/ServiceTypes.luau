@@ -238,6 +238,12 @@ export type RobloxOptions = {
     build: string?,
     -- Where the counters of requirement X3 go. Nowhere when absent.
     count: ((name: string, amount: number) -> ())?,
+    -- Where the errors the library catches go (`report.fail`): a listener, a collector or a
+    -- resumed thread that raised, with its stack. The engine's `warn` when absent.
+    fail: ((message: string) -> ())?,
+    -- Where the structured events of X7 go (`report.log`), each in a thread of its own. One line
+    -- each through `print` or `warn` when absent.
+    log: ((event: LogEvent) -> ())?,
 }
 
 return nil

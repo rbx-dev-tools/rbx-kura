@@ -4,6 +4,7 @@
 local NamingTypes = require("../naming/NamingTypes")
 local SessionTypes = require("./SessionTypes")
 local callWithin = require("../../libraries/callWithin")
+local tellCall = require("../health/tellCall")
 
 local function readFresh(context: SessionTypes.Context, name: NamingTypes.Name, seconds: number): SessionTypes.Read?
     local services = context.services
@@ -12,6 +13,7 @@ local function readFresh(context: SessionTypes.Context, name: NamingTypes.Name, 
         return { value = value, info = info }
     end
     local answer = callWithin(services.tasks.spawn, services.tasks.delay, services.tasks.resume, seconds, read)
+    tellCall(context, answer)
     if answer.status == "returned" then
         return answer.value
     end

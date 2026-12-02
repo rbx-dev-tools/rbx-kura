@@ -36,6 +36,20 @@ export type Pending<R> = ResultTypes.Pending<R>
 export type PendingControl<R> = ResultTypes.PendingControl<R>
 export type TeleportRefusal = ResultTypes.TeleportRefusal
 export type SaveOutcome = ResultTypes.SaveOutcome
+-- The health of the data stores as this instance sees them (A32): "Degraded" from two failed,
+-- throttled or unanswered calls in two minutes, or while the budget holds the saves back;
+-- "Outage" from five that are at least half the calls (design 32.3).
+export type Health = "Healthy" | "Degraded" | "Outage"
+-- What `saveInfo` tells of the saves of a record this server holds (A32), frozen. `savedAt` is
+-- the time (`os.time`, this server's clock) the last save of this session landed, `outcome` what
+-- its last save answered, both nil before the first; `dirty` says a change waits for a save;
+-- `bytes` is the size of the record its last confirmed save measured, nil before it.
+export type SaveInfo = {
+    savedAt: number?,
+    outcome: SaveOutcome?,
+    dirty: boolean,
+    bytes: number?,
+}
 
 -- What a slice is declared with, defined in `DeclarationTypes.luau` (S2, S4, S6, design 30.2).
 export type Migration = DeclarationTypes.Migration
@@ -240,6 +254,8 @@ export type PlayerDataSignals = {
     -- any record released, so the game stops starting work that a call would refuse with `Closing`.
     closing: Signal<()>,
     applied: Signal<Applied>,
+    -- The answer of `health()` changed (A32), with the new one.
+    healthChanged: Signal<Health>,
 }
 
 -- A record read with no session (requirement A17, design 29.1): a copy, frozen, that grants
@@ -419,6 +435,11 @@ export type PlayerData = {
     -- Where the records of this instance live (A18): "roblox" or "memory", chosen once when the
     -- instance was made, or "probing" while the one read of the probe in Studio has not answered.
     storage: () -> ServiceTypes.StorageState,
+    -- The health of the data stores as this instance sees them (A32), judged now. Never yields.
+    health: () -> Health,
+    -- The saves of a record this server holds (A32): when the last landed, what the last answered,
+    -- whether a change waits, the stored size. Nil when no session is held. Never yields.
+    saveInfo: (id: Id) -> SaveInfo?,
 }
 
 -- How a load treats a record another server holds (design 7.5). "ask", the default: the holder

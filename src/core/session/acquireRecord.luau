@@ -29,6 +29,7 @@ local readKeyFacts = require("../record/readKeyFacts")
 local readStamp = require("../../libraries/readStamp")
 local stampWritten = require("../record/stampWritten")
 local takeoverDue = require("./takeoverDue")
+local tellCall = require("../health/tellCall")
 local writeRecord = require("../record/writeRecord")
 
 local function sameHolder(a: SessionTypes.Holder, b: SessionTypes.Holder): boolean
@@ -107,6 +108,7 @@ local function acquireRecord(
                 return value ~= nil
             end
             local answer = callWithin(tasks.spawn, tasks.delay, tasks.resume, SessionFormat.CALL_TIMEOUT_SECONDS, call)
+            tellCall(context, answer)
             local saw = last.seen
             if answer.status ~= "returned" or saw == nil then
                 -- It may have landed: the next turn carries the same session id and finds out.

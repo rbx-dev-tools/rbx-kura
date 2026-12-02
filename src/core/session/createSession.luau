@@ -50,6 +50,8 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         forcedSaves = {},
         recordBytes = nil,
         sizeWarned = false,
+        savedAt = nil,
+        lastSaveOutcome = nil,
         lane = nil,
         releaseGate = nil,
         releaseStart = nil,

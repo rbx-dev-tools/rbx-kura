@@ -19,6 +19,7 @@ local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local readFresh = require("./readFresh")
 local readKeyFacts = require("../record/readKeyFacts")
 local recordBytes = require("../record/recordBytes")
+local tellCall = require("../health/tellCall")
 local watchRecordSize = require("./watchRecordSize")
 local writeRecord = require("../record/writeRecord")
 
@@ -69,6 +70,7 @@ local function sendSave(
         return value ~= nil
     end
     local answer = callWithin(services.tasks.spawn, services.tasks.delay, services.tasks.resume, seconds, call)
+    tellCall(context, answer)
     if answer.status == "raised" then
         local throttle: BudgetTypes.ThrottleLevel? = classifyThrottle(answer.failure.message)
         if throttle ~= nil then
