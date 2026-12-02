@@ -15,6 +15,13 @@ local playTurn = require("./playTurn")
 local prepareByHand = require("./prepareByHand")
 local sortedKeys = require("./sortedKeys")
 
+-- What the library tells of the time away of a session (capability `awayTime`, A20), for the
+-- `loaded` event; nil without the capability.
+local function timesOf(session: AdapterTypes.Session): AdapterTypes.AwayTimes?
+    local times = session.times
+    return if times ~= nil then times() else nil
+end
+
 local function createGame(
     world: WorldTypes.World,
     server: WorldTypes.Server,
@@ -156,7 +163,7 @@ local function createGame(
                     return
                 end
                 slot.session = reloaded
-                context.record(userId, { kind = "loaded", amount = reloaded.read().earned })
+                context.record(userId, { kind = "loaded", amount = reloaded.read().earned, value = timesOf(reloaded) })
                 server.spawn(drive, slot, reloaded)
             end,
         })
@@ -183,7 +190,7 @@ local function createGame(
             end
         end
         slot.session = session
-        context.record(userId, { kind = "loaded", amount = session.read().earned })
+        context.record(userId, { kind = "loaded", amount = session.read().earned, value = timesOf(session) })
         if slot.left then
             release(slot, session)
             return

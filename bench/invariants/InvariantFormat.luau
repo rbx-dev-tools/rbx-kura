@@ -94,4 +94,9 @@ return table.freeze({
     -- How old a state of the key a view may show (A17): what a holder saved trails its memory by a
     -- renewal period, a read may come from the cache, and a view is kept `ViewFormat.SECONDS`.
     VIEW_STALE_SECONDS = SessionFormat.RENEW_PERIOD_SECONDS + SessionFormat.CACHE_WINDOW_SECONDS + ViewFormat.SECONDS,
+    -- How far over the true gap a time away may be (A20): the last renewal that landed before a
+    -- crash is the last owner write, one renewal period at most before it (design 29.5).
+    AWAY_OVER_SECONDS = SessionFormat.RENEW_PERIOD_SECONDS,
+    -- Two stamps of the service are kept to the millisecond: what the time away may differ by.
+    AWAY_STAMP_SECONDS = 0.002,
 })

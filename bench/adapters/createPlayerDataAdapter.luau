@@ -349,6 +349,13 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                     end
                     return if result.ok then "Sent" else result.reason
                 end,
+                times = function(): AdapterTypes.AwayTimes
+                    local info = playerData.info(userId)
+                    if info == nil then
+                        return {}
+                    end
+                    return { awaySeconds = info.awaySeconds, loaded = info.loaded, lastOwnerWrite = info.lastOwnerWrite }
+                end,
             }
             bySession[session] = held
             return session
@@ -435,6 +442,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 sweep = true,
                 view = true,
                 records = true,
+                awayTime = true,
             },
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,

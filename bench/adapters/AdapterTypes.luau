@@ -44,7 +44,15 @@ export type Session = {
     -- `send` only once the record is saved and released (requirement E9). Yields. "Sent", or the
     -- library's reason: the player then stays, on this session or on the one `onReloaded` gave.
     teleport: ((send: () -> ()) -> string)?,
+    -- Capability `awayTime` (A20): what the library tells of this session's time away, read once
+    -- the load is done. The test game puts it on its `loaded` event.
+    times: (() -> AwayTimes)?,
 }
+
+-- What a library tells of the time away of a session (A20): the time away in seconds, and the
+-- stamps of the data store service it comes from (seconds since the Unix epoch), the acquiring
+-- write of the session and the last owner write before it. Each nil when the library cannot say.
+export type AwayTimes = { awaySeconds: number?, loaded: number?, lastOwnerWrite: number? }
 
 -- One step of a transaction: a named operation on the data of one session.
 export type Step = {
@@ -197,7 +205,8 @@ export type Adapter = {
     -- `schema` (it validates and migrates a record itself, inside the load), `audit`, `limits` (a
     -- size limit per record and a rate limit per player), `teleport` (it sends a player to another
     -- server itself, once the record is released), `drops` (it keeps a dropped item in the record
-    -- of its owner until a pick-up moves it), `view` (it reads a record without a session), and the
+    -- of its owner until a pick-up moves it), `view` (it reads a record without a session), `awayTime`
+    -- (it tells a session its time away on the clock of the data store service, A20), and the
     -- capabilities of the tools.
     capabilities: { [string]: boolean },
     -- The data store the library keeps profiles in.

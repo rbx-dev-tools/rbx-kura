@@ -1,5 +1,6 @@
 -- Every scenario, in the order the sweep runs them and the documentation lists them.
 local ScenarioTypes = require("./ScenarioTypes")
+local awayTimeSkewedClocks = require("./stories/awayTimeSkewedClocks")
 local changeOfServer = require("./stories/changeOfServer")
 local clockSkew = require("./stories/clockSkew")
 local conservationAudit = require("./stories/conservationAudit")
@@ -99,6 +100,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     teleportSaveUnknown,
     teleportInitFailed,
     viewWhileHeld,
+    awayTimeSkewedClocks,
     ordinaryActionSpam,
     tradeSpam,
     unboundedList,
