@@ -1,6 +1,8 @@
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local findStored = require("../../../bench/transfers/findStored")
+local pairKey = require("../../../bench/transfers/pairKey")
+local pairNumber = require("../../../bench/transfers/pairNumber")
 local readBalance = require("../../../bench/transfers/readBalance")
 local runOnStage = require("../../../bench/transfers/runOnStage")
 local startPair = require("../../../bench/transfers/startPair")
@@ -13,13 +15,16 @@ return function(spec: SpecTypes.Spec)
             local gift = stage.gift(a, 1001, 1002, 30)
             assert(gift ~= nil, "no gift")
             expect.equal(readBalance(a, 1001), 70, "the debit is in memory")
-            expect.equal(a.inbox.withdraw(1001, "player/u1002#1"), { ok = true, value = nil })
+            expect.equal(
+                a.inbox.withdraw(1001, pairKey(stage.world, "player/u1001", "player/u1002", 1)),
+                { ok = true, value = nil }
+            )
             expect.equal(readBalance(a, 1001), 100, "given back in the same change")
             expect.equal(a.inbox.outgoing(1001), {})
             expect.equal(gift.status(), "failed")
             expect.equal(gift.result(), { ok = false, reason = "Withdrawn" })
             expect.equal(
-                a.inbox.withdraw(1001, "player/u1002#1"),
+                a.inbox.withdraw(1001, pairKey(stage.world, "player/u1001", "player/u1002", 1)),
                 { ok = false, reason = "TooLate" },
                 "a second withdrawal finds nothing"
             )
@@ -33,9 +38,13 @@ return function(spec: SpecTypes.Spec)
         end)
         local source, target = findStored(world, "player/u1001"), findStored(world, "player/u1002")
         assert(source ~= nil and target ~= nil, "no record")
-        expect.equal(source.sent, { ["player/u1002"] = 2 }, "a sequence number never goes down")
+        expect.equal(
+            source.sent,
+            { ["player/u1002"] = pairNumber(world, "player/u1001", 2) },
+            "a sequence number never goes down"
+        )
         expect.equal(source.outbox, {})
-        expect.equal(target.applied, { ["player/u1001"] = 2 })
+        expect.equal(target.applied, { ["player/u1001"] = pairNumber(world, "player/u1001", 2) })
     end)
 
     spec.test("once its delivery started, a transfer is never withdrawn and arrives once", function(expect)
@@ -52,8 +61,14 @@ return function(spec: SpecTypes.Spec)
             local gift = stage.gift(a, 1001, 1002, 30)
             assert(gift ~= nil, "no gift")
             stage.sleep(3)
-            expect.truthy(a.inbox.outgoing(1001)["player/u1002#1"] ~= nil, "still in the outbox")
-            expect.equal(a.inbox.withdraw(1001, "player/u1002#1"), { ok = false, reason = "TooLate" })
+            expect.truthy(
+                a.inbox.outgoing(1001)[pairKey(stage.world, "player/u1001", "player/u1002", 1)] ~= nil,
+                "still in the outbox"
+            )
+            expect.equal(
+                a.inbox.withdraw(1001, pairKey(stage.world, "player/u1001", "player/u1002", 1)),
+                { ok = false, reason = "TooLate" }
+            )
             expect.equal(readBalance(a, 1001), 70, "nothing given back")
             heal()
             stage.sleep(80)

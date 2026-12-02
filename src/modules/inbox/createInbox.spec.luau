@@ -4,6 +4,8 @@ local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local findStored = require("../../../bench/transfers/findStored")
+local pairKey = require("../../../bench/transfers/pairKey")
+local pairNumber = require("../../../bench/transfers/pairNumber")
 local readBalance = require("../../../bench/transfers/readBalance")
 local runOnStage = require("../../../bench/transfers/runOnStage")
 local shaped = require("../../../bench/transfers/shaped")
@@ -31,9 +33,9 @@ return function(spec: SpecTypes.Spec)
         end)
         local source, target = findStored(world, "player/u1001"), findStored(world, "player/u1002")
         assert(source ~= nil and target ~= nil, "no source")
-        expect.equal(source.sent, { ["player/u1002"] = 1 })
+        expect.equal(source.sent, { ["player/u1002"] = pairNumber(world, "player/u1001", 1) })
         expect.equal(source.outbox, {})
-        expect.equal(target.applied, { ["player/u1001"] = 1 })
+        expect.equal(target.applied, { ["player/u1001"] = pairNumber(world, "player/u1001", 1) })
         expect.equal(target.inbox, {}, "the key's inbox was never used")
         expect.equal(shaped(COINS, target.record.data.coins).balance, 30)
     end)
@@ -55,7 +57,7 @@ return function(spec: SpecTypes.Spec)
         end)
         local target = findStored(world, "player/u1002")
         assert(target ~= nil, "no target")
-        expect.equal(target.applied, { ["player/u1001"] = 2 })
+        expect.equal(target.applied, { ["player/u1001"] = pairNumber(world, "player/u1001", 2) })
         expect.equal(target.inbox, {}, "credit, mark and removal were one write")
     end)
 
@@ -70,7 +72,7 @@ return function(spec: SpecTypes.Spec)
             local waiting = findStored(stage.world, "player/u1002")
             assert(waiting ~= nil, "no waiting")
             expect.equal(waiting.record.meta.owner.sessionId, nil)
-            expect.truthy(waiting.inbox["player/u1001#1"] ~= nil, "in the inbox")
+            expect.truthy(waiting.inbox[pairKey(stage.world, "player/u1001", "player/u1001", 1)] ~= nil, "in the inbox")
             stage.join(b, 1002)
             expect.truthy(stage.joined(b, 1002, 30), "the record loads")
             expect.equal(readBalance(b, 1002), 30, "credited by the load")
@@ -214,7 +216,10 @@ return function(spec: SpecTypes.Spec)
             expect.truthy(stage.joined(b, 1001, 30), "the source loads elsewhere")
             stage.sleep(2)
             local target = findStored(stage.world, "player/u1002")
-            expect.truthy(target ~= nil and target.inbox["player/u1001#1"] ~= nil, "delivered by the load")
+            expect.truthy(
+                target ~= nil and target.inbox[pairKey(stage.world, "player/u1001", "player/u1001", 1)] ~= nil,
+                "delivered by the load"
+            )
         end)
     end)
 
@@ -228,13 +233,24 @@ return function(spec: SpecTypes.Spec)
             expect.equal(readBalance(b, 1002), 7, "the gift after it arrived")
             expect.equal(after and after.status(), "done")
             local parked = b.inbox.parked(1002)
-            expect.truthy(parked["player/u1001#1"] ~= nil, "parked under its key")
+            expect.truthy(
+                parked[pairKey(stage.world, "player/u1001", "player/u1001", 1)] ~= nil,
+                "parked under its key"
+            )
             expect.equal(b.core.counters["inbox.parked"], 1)
         end)
         local target = findStored(world, "player/u1002")
         assert(target ~= nil, "no target")
-        expect.equal(target.applied, { ["player/u1001"] = 2 }, "applied moved past the parked entry")
-        expect.equal(target.parked["player/u1001#1"].amounts, { coins = 20 }, "its value is kept")
+        expect.equal(
+            target.applied,
+            { ["player/u1001"] = pairNumber(world, "player/u1001", 2) },
+            "applied moved past the parked entry"
+        )
+        expect.equal(
+            target.parked[pairKey(world, "player/u1001", "player/u1001", 1)].amounts,
+            { coins = 20 },
+            "its value is kept"
+        )
         expect.equal(target.inbox, {})
     end)
 
@@ -253,7 +269,10 @@ return function(spec: SpecTypes.Spec)
             heal()
         end)
         local source = findStored(world, "player/u1001")
-        expect.truthy(source ~= nil and source.outbox["player/u1002#1"] ~= nil, "the next owner delivers it")
+        expect.truthy(
+            source ~= nil and source.outbox[pairKey(world, "player/u1001", "player/u1002", 1)] ~= nil,
+            "the next owner delivers it"
+        )
     end)
 
     spec.test("in tests, a credit that does not give what the debit took raises", function(expect)

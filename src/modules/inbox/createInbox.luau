@@ -34,6 +34,11 @@ local function createInbox(
         transfers = {},
         sources = {},
         savedApplied = {},
+        firstSeq = function(id: PlayerDataTypes.Id): number
+            local info = playerData.info(id)
+            local created = if info ~= nil then info.created else nil
+            return if created ~= nil then math.floor(created * 1000 + 0.5) else 0
+        end,
     }
 
     host.register({

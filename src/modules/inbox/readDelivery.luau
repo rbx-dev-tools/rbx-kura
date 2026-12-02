@@ -19,6 +19,10 @@ local function readDelivery(value: unknown): InboxTypes.Delivery?
     if type(seq) ~= "number" or not isCount(seq) then
         return nil
     end
+    local after = fields.after
+    if after ~= nil and (type(after) ~= "number" or after % 1 ~= 0 or after < 0 or after >= seq) then
+        return nil
+    end
     local amounts: { [string]: number } = {}
     local storedAmounts: { [unknown]: unknown } = asTable(fields.amounts) or {}
     for total, amount in storedAmounts do
@@ -44,6 +48,7 @@ local function readDelivery(value: unknown): InboxTypes.Delivery?
         from = from,
         to = to,
         seq = seq,
+        after = if type(after) == "number" then after else nil,
         operation = operation,
         args = fields.args,
         amounts = amounts,

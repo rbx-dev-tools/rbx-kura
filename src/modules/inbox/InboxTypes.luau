@@ -13,8 +13,14 @@ export type Delivery = {
     -- Source and target records, "<kind>/<key>".
     from: string,
     to: string,
-    -- Per pair of source and target, counted from 1 by the source.
+    -- Per pair of source and target, counted up by the source from the creation time of its key
+    -- in milliseconds, so a record created again after an erasure or a deletion numbers above its
+    -- former self (X5, T3). Entries written before 2026-12-02 counted from 1.
     seq: number,
+    -- The number of the entry of the pair before this one, 0 for the first: what the target must
+    -- have applied for this one to be credited in its memory. Absent on an entry written before
+    -- 2026-12-02, whose pair had no gap but a withdrawal: `seq - 1`.
+    after: number?,
     -- Name of the credit operation, and what it is given.
     operation: string,
     args: unknown,
@@ -103,6 +109,9 @@ export type State = {
     -- By session id: `applied` as the key holds it for a record this server holds, from its
     -- load or its last saved write. A credit given in memory is confirmed against it.
     savedApplied: { [string]: { [string]: number } },
+    -- The number before the first transfer of a new pair from the record `id` held here: the
+    -- creation time of its key in milliseconds, 0 when no key info told it.
+    firstSeq: (id: PlayerDataTypes.Id) -> number,
 }
 
 export type Inbox = {
