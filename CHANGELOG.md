@@ -261,6 +261,8 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   read, never a blind set, and keeps the key's user ids and attributes. The API key comes from
   `ROBLOX_API_KEY` or `--api-key` and is never printed.
 - **`applied` says where a change came from**: the event carries `origin`.
+- **The documentation site** has a new home page and a look close to VitePress, still built by
+  MkDocs Material from `docs/` in place.
 
 ### Refusing unknown slices and fields (A21)
 

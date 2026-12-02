@@ -1,0 +1,13 @@
+{#- The look of the site, see docs/stylesheets/extra.css. Templates of Material are extended,
+    never copied: this file adds to its blocks, and calls its own partials. -#}
+{% extends "base.html" %}
+
+{#- The section links sit in the header row, as on a VitePress site. They are Material's own
+    tabs, included here without the `navigation.tabs` feature so that the sidebar keeps the whole
+    navigation; extra.css lays the two over each other in one sticky row. -#}
+{% block header %}
+  <div class="pd-header">
+    {{ super() }}
+    {% include "partials/tabs.html" %}
+  </div>
+{% endblock %}
