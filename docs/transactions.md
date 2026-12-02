@@ -315,7 +315,7 @@ Since 2026-12-02 every trade node keeps its decisions in the built-in store, ove
 stores of its server and their faults, as a game that passes no store does; the bench's own
 store is gone. Ten seeds of each scenario, with each library, on the core (`lune run transactions
 -- sweep --seeds 10 --library ours`, then `naive`, run through the heavy queue on commit
-`3a7026e`):
+`01a7149`, whose code the runs used):
 
 | Scenario | Module: seeds breached | Trades | Done | Failed | Unresolved | Never told | Naive: seeds breached |
 |---|---|---|---|---|---|---|---|
@@ -345,7 +345,8 @@ every key it left was removed by a later load or by the sweep of the rest phase.
 The real service: the core suite on live servers (`lune run realcore`, `bench/realcore`) plays a
 `trade` scenario, a player record pays a world record on one server through the built-in store,
 and judges it done, both keys holding it, and the decision key removed. It runs in CI on main
-(`conformance.yml`); its simulated run passes (`lune run realcore -- simulate`).
+(`conformance.yml`) when a file of `bench/realcore` or `src/core` changes; its simulated run
+passes (`lune run realcore -- simulate`).
 
 ### Reviews
 
@@ -424,6 +425,8 @@ prepare and what an ask keeps of memory (`prepareParticipant.spec`), the ask a s
   `sweepTransactions`, over Open Cloud, with an `open` that leaves live holders alone (see "On
   which host").
 - The per-player limit of E6 behind `allow`.
+- `src/modules/transactions/**` in the paths of `conformance.yml`, so that a change of the module
+  alone runs the trade of the core suite: the token of the missions cannot edit a workflow.
 - A participant that leaves while its commit is being written loses what the collectors of the
   reserved slice still held (item 15 above). Closing that window means letting decided steps
   into a session whose release was asked for and not sent yet: a new state of the session
