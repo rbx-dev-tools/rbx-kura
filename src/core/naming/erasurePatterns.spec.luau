@@ -36,7 +36,8 @@ return function(spec: SpecTypes.Spec)
         local written: { NamingTypes.Name } = {}
         for version = 1, 2 do
             local testers: { [number]: NamingTypes.Override } = { [TESTER] = { tester = "fresh" } }
-            local playerData = PlayerData.createPlayerData(world.server(`server-{version}`), {
+            local playerData = PlayerData.createPlayerData({
+                services = world.server(`server-{version}`),
                 game = "mygame",
                 dataVersion = version,
                 environment = "test",

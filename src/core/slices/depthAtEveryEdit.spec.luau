@@ -25,7 +25,7 @@ end
 local function createGame(): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<Tree>)
     local services = createMemoryWorld().server("job-a")
     services.server.testWorld = nil
-    local playerData = createPlayerData(services, { game = "spec", dataVersion = 1, environment = "test" })
+    local playerData = createPlayerData({ services = services, game = "spec", dataVersion = 1, environment = "test" })
     local empty: Tree = {}
     local slice = playerData.slice({
         key = "tree",

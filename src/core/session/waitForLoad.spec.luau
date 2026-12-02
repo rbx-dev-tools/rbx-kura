@@ -75,10 +75,10 @@ return function(spec: SpecTypes.Spec)
         local other = createCoinsGame(world, "job-b")
         other.playerData.loadAsync(USER_ID)
         local game = createCoinsGame(world, "job-a")
-        local services = world.server("job-a")
+        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, services, MESSAGES)
+        bindPlayers(game.playerData, MESSAGES)
 
         local answer: Answer? = nil
         services.tasks.spawn(function()

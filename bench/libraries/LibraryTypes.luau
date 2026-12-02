@@ -29,4 +29,7 @@ export type RequireGraph = {
     foreign: { Required },
 }
 
+-- A Roblox global a source names (`findGlobalReads`): which one, and on which line.
+export type GlobalRead = { name: string, line: number }
+
 return nil

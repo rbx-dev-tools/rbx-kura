@@ -8,7 +8,7 @@ local OWNER, VIEWER = 1234567890, 1234567891
 return function(spec: SpecTypes.Spec)
     spec.test("the record holds the raw text, and a viewer sees it filtered", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local down = false
         local game = {
             GetService = function(_: unknown, _: string)

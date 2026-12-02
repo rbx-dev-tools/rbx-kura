@@ -4,7 +4,7 @@
 --
 --   local Testing = require("../vendor/rbx-playerdata/src/testing")
 --   local world = Testing.createMemoryWorld()
---   local playerData = PlayerData.createPlayerData(world.server("server-a"), { game = "spec", dataVersion = 1 })
+--   local playerData = PlayerData.createPlayerData({ services = world.server("server-a"), game = "spec", dataVersion = 1 })
 --   world.failNext("UpdateAsync", key, "after") -- the next write lands, and its call raises
 --
 -- `createMemoryWorld` gives several servers over one set of stores and one clock, with failures

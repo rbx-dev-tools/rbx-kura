@@ -66,7 +66,7 @@ type Setup = {
 local function setup(config: { cacheSeconds: number?, maxEntries: number? }?): Setup
     local world = createMemoryWorld()
     local services = world.server("job-a")
-    local playerData = createPlayerData(services, { game = "spec", dataVersion = 1, environment = "test" })
+    local playerData = createPlayerData({ services = services, game = "spec", dataVersion = 1, environment = "test" })
     local fake = createFake(services.tasks.wait)
     local text = createPlayerText(playerData, {
         filter = fake.port,

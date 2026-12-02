@@ -1,6 +1,7 @@
--- Builds one instance of the library over the services it is given (design 3, 9): its registry of
--- slices and operations, its sessions, its signals. Two instances share nothing, and no module
--- has state at require time. The core names no Roblox global: everything comes in as a port.
+-- Builds one instance of the library over the services of its options (design 3, 9): its registry
+-- of slices and operations, its sessions, its signals. Two instances share nothing, and no module
+-- has state at require time. Everything comes in as a port: the services given, or, when none is,
+-- the ones `createRobloxServices` builds over the engine the script runs on (design 3.1).
 --
 -- The registries keep declarations with their types erased, so one table holds the slices of
 -- every feature. A slice comes back as its typed handle (`createSliceHandle`), which carries the
@@ -32,6 +33,7 @@ local createHost = require("./createHost")
 local createPlayerHandle = require("./createPlayerHandle")
 local createRecordsApi = require("../records/createRecordsApi")
 local createRecordsPlugin = require("../records/createRecordsPlugin")
+local createRobloxServices = require("../services/createRobloxServices")
 local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
 local createStoragePort = require("../services/createStoragePort")
@@ -66,12 +68,10 @@ type Slice<T> = PlayerDataTypes.Slice<T>
 type Operation<A, R> = PlayerDataTypes.Operation<A, R>
 type Result<R> = PlayerDataTypes.Result<R>
 
-local function createPlayerData(
-    services: ServiceTypes.Services,
-    config: PlayerDataTypes.Config
-): PlayerDataTypes.PlayerData
-    local isStudio = services.server.isStudio
+local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes.PlayerData
     checkNames("instance", config, "createPlayerData")
+    local services: ServiceTypes.Services = config.services or createRobloxServices()
+    local isStudio = services.server.isStudio
     local environment: ControlTypes.Environment = readEnvironment(services.server)
     local warnedOptions: { [string]: boolean } = {}
     local settings = resolveOptions(config, nil, nil, environment, warnedOptions, services.report.warn)

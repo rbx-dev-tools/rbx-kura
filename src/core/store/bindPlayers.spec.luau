@@ -26,10 +26,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player who arrives is loaded, and released when they leave", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = world.server("job-a")
+        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, services, MESSAGES)
+        bindPlayers(game.playerData, MESSAGES)
 
         players.join(USER_ID)
         expect.equal(game.balance(USER_ID), 0, "loaded")
@@ -44,9 +44,9 @@ return function(spec: SpecTypes.Spec)
     spec.test("a slice declared after bindPlayers raises as late, naming bindPlayers", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = world.server("job-a")
+        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
         services.players = createPlayersPort(services.tasks.spawn).port
-        bindPlayers(game.playerData, services, MESSAGES)
+        bindPlayers(game.playerData, MESSAGES)
         local message = expect.fails(function()
             game.playerData.slice({ key = "late", default = { level = 1 } })
         end, "no player came yet, and the slice is late all the same")
@@ -59,10 +59,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a visit follows the session loaded again after a teleport that did not happen", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = world.server("job-a")
+        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, services, MESSAGES)
+        bindPlayers(game.playerData, MESSAGES)
 
         players.join(USER_ID)
         game.playerData.apply(USER_ID, game.earn, 5)
@@ -95,10 +95,10 @@ return function(spec: SpecTypes.Spec)
                 end
             end)
             local game = createCoinsGame(world, "job-a")
-            local services = world.server("job-a")
+            local services = game.playerData.host.services -- the instance's: what bindPlayers reads
             local players = createPlayersPort(services.tasks.spawn)
             services.players = players.port
-            bindPlayers(game.playerData, services, MESSAGES)
+            bindPlayers(game.playerData, MESSAGES)
             leave = function()
                 players.leave(USER_ID)
             end
@@ -129,10 +129,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a session the game loads for an absent player is left alone", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = world.server("job-a")
+        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, services, MESSAGES)
+        bindPlayers(game.playerData, MESSAGES)
 
         expect.truthy(game.playerData.loadAsync(USER_ID).ok)
         world.advance(30)
@@ -143,10 +143,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("TeleportInitFailed loads the record again for the visit of a player who was sent", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = world.server("job-a")
+        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, services, MESSAGES)
+        bindPlayers(game.playerData, MESSAGES)
         local loads = 0
         game.playerData.signals.loaded.connect(function()
             loads += 1
@@ -178,10 +178,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player whose load fails is sent away, and nothing is written", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = world.server("job-a")
+        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, services, MESSAGES)
+        bindPlayers(game.playerData, MESSAGES)
 
         world.put("spec.player.test.v1", "u1234567890", { format = 99 })
         players.join(USER_ID)

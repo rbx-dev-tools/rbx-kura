@@ -9,7 +9,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("each operation becomes an event, posted in a batch", function(expect)
         local world = Testing.createMemoryWorld()
         local services = world.server("a")
-        local playerData = PlayerData.createPlayerData(services, { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = services, game = "docs", dataVersion = 1 })
         local posted: { unknown } = {}
         local audit = createAudit(playerData, services, {
             GetService = function(_: unknown, _: string)

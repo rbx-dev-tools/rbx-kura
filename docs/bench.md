@@ -143,7 +143,9 @@ no `read` or `write` property). The one file that is not analysed is the third-p
 (`bench/reference/profilestore/ProfileStore.luau`): it is kept byte for byte, starts with
 `--!nocheck`, and is left out of formatting and lints too. The two scripts of the Luau execution
 tasks, `bench/cloud/task/main.luau` and `realcore.luau`, are `--!nocheck` as well: they are the
-files that name Roblox globals, which the standard platform does not know.
+files that name Roblox globals, which the standard platform does not know. In `src`, only
+`findRobloxEngine` names them; the analysis declares the five it reads
+(`.lune/definitions/robloxGlobals.d.luau`, design 3.1).
 
 ## Reuse of KeepBlox's bench: decided against, ideas credited
 
@@ -966,7 +968,8 @@ The runner builds the same place as the conformance suite, now with `src` and `b
 it, saves it as a version of the test place, and starts **three Luau execution tasks at once** on
 that version: three real servers of one universe, on the same data stores. Each task runs
 `bench/cloud/task/realcore.luau`, which builds the ports with the core's own
-`createRobloxServices` and hands them to `runRole`. Roles A and B are played in a thread of their
+`createRobloxServices()`, over the engine the library finds itself (design 3.1), and hands them to
+`runRole`. Roles A and B are played in a thread of their
 own (see "First results of the core suite" for why); role C is played in the main thread of its
 task and ends on `releaseAsync`, which is the check of requirement E12 on a real server: its task
 completes only if the core wakes that thread through the engine. Everything else is plain Luau, the same files

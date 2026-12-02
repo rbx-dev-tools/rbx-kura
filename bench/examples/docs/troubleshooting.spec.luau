@@ -12,7 +12,7 @@ local USER = 1234567890
 -- An instance with a slice of coins, loaded when `load` says so.
 local function start(load: boolean)
     local world = Testing.createMemoryWorld()
-    local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+    local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
     local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
@@ -60,7 +60,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("3: a renamed slice keeps its data, and a new player starts from the default", function(expect)
         local world = Testing.createMemoryWorld()
-        local before = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local before = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local setting = before.slice({ key = "setting", default = { music = true } })
         local session = before.loadAsync(USER)
         setting.update(USER, function()
@@ -69,7 +69,7 @@ return function(spec: SpecTypes.Spec)
         if session.ok then
             before.releaseAsync(session.value)
         end
-        local after = PlayerData.createPlayerData(world.server("b"), { game = "docs", dataVersion = 1 })
+        local after = PlayerData.createPlayerData({ services = world.server("b"), game = "docs", dataVersion = 1 })
         local settings = renameSlice(after)
         expect.truthy(after.loadAsync(USER).ok)
         expect.equal(after.read(USER, settings), { music = false })
@@ -77,7 +77,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(after.read(USER + 1, settings), { music = true })
         expect.equal(world.failures, {})
 
-        local misspelt = PlayerData.createPlayerData(world.server("c"), { game = "docs", dataVersion = 1 })
+        local misspelt = PlayerData.createPlayerData({ services = world.server("c"), game = "docs", dataVersion = 1 })
         misspelt.slice({
             key = "settings",
             default = { music = true },
@@ -127,8 +127,9 @@ return function(spec: SpecTypes.Spec)
         -- The casts below hand over declarations the types refuse: the instance checks them at run
         -- time, which is what this test is about.
         local unknown = expect.fails(function()
-            local config: { [string]: unknown } = { game = "docs", dataVersion = 1, freezeValue = true }
-            PlayerData.createPlayerData(world.server("b"), (config :: unknown) :: PlayerData.Config)
+            local config: { [string]: unknown } =
+                { services = world.server("b"), game = "docs", dataVersion = 1, freezeValue = true }
+            PlayerData.createPlayerData((config :: unknown) :: PlayerData.Config)
         end)
         expectQuoted(expect, quoted(unknown))
         local misspelt = expect.fails(function()
@@ -200,7 +201,7 @@ return function(spec: SpecTypes.Spec)
         end
         declareEarn()
         expectQuoted(expect, declaredTwice(declareEarn))
-        local elsewhere = PlayerData.createPlayerData(world.server("b"), { game = "docs", dataVersion = 1 })
+        local elsewhere = PlayerData.createPlayerData({ services = world.server("b"), game = "docs", dataVersion = 1 })
         local foreign = expect.fails(function()
             elsewhere.read(USER, coins)
             assert(elsewhere.loadAsync(USER + 1).ok, "loaded")
@@ -228,7 +229,12 @@ return function(spec: SpecTypes.Spec)
         local studio = world.server("c")
         studio.server.isStudio = true
         local production = expect.fails(function()
-            PlayerData.createPlayerData(studio, { game = "docs", dataVersion = 1, environment = "production" })
+            PlayerData.createPlayerData({
+                services = studio,
+                game = "docs",
+                dataVersion = 1,
+                environment = "production",
+            })
         end)
         expectQuoted(expect, string.match(quoted(production), "^(.-):") or production)
     end)

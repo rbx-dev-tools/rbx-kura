@@ -23,7 +23,8 @@ local function createCore(
     local counters: { [string]: number } = {}
     local warnings: { string } = {}
     local services = createNodeServices(server, world, counters, warnings)
-    local playerData = createPlayerData(services, {
+    local playerData = createPlayerData({
+        services = services,
         game = TransferFormat.GAME,
         dataVersion = TransferFormat.DATA_VERSION,
         environment = "test",

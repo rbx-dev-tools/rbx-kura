@@ -4,7 +4,8 @@
 local TutorialTypes = require("./TutorialTypes")
 
 -- The Roblox globals are parameters, `any`: the standard platform the analysis runs on knows no
--- Roblox global. `library` is the library itself, whose `createRobloxServices` the spec replaces.
+-- Roblox global. `library` is the library itself, which the spec points at the memory world where
+-- the real one would find the Roblox engine (`createFakeRoblox`).
 return function(
     game: any,
     task: any,
@@ -19,9 +20,7 @@ return function(
     local _storage = game:GetService("ServerStorage") -- shown: local ServerStorage = game:GetService("ServerStorage")
     local PlayerData = library -- shown: local PlayerData = require(ServerStorage.PlayerData)
 
-    local services =
-        PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })
-    local playerData = PlayerData.createPlayerData(services, { game = "mygame", dataVersion = 1 })
+    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
 
     local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
 
@@ -32,7 +31,7 @@ return function(
         end,
     })
 
-    PlayerData.bindPlayers(playerData, services, {
+    PlayerData.bindPlayers(playerData, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })

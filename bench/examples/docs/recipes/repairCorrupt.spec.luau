@@ -10,7 +10,7 @@ local USER, OTHER = 1234567890, 1234567891
 return function(spec: SpecTypes.Spec)
     spec.test("a corrupt record is reported, repaired by an admin, and another one erased", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local game = declareCoins(playerData)
         local reports: { string } = {}
         repairCorrupt.watchCorrupt(playerData, function(message)

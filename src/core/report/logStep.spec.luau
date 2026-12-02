@@ -15,7 +15,7 @@ local ALICE, BOB = 1234567890, 2345678901
 local EMPTY: Coins = { balance = 0 }
 
 local function coinsGame(services: ServiceTypes.Services, debug: boolean)
-    local playerData = createPlayerData(services, { game = "spec", dataVersion = 1, debug = debug })
+    local playerData = createPlayerData({ services = services, game = "spec", dataVersion = 1, debug = debug })
     local coins = playerData.slice({ key = "coins", default = EMPTY })
     coins.total("coins", function(data: Coins): number
         return data.balance

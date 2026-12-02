@@ -8,9 +8,9 @@ local declareCoins = require("../recipes/coins") -- shown: local declareCoins = 
 local USER = 1234567890
 local world = Testing.createMemoryWorld()
 local services = world.server("server-a") -- its players port is `world.players("server-a")`
-local playerData = PlayerData.createPlayerData(services, { game = "mygame", dataVersion = 1 })
+local playerData = PlayerData.createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
 local game = declareCoins(playerData)
-PlayerData.bindPlayers(playerData, services, {
+PlayerData.bindPlayers(playerData, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -23,9 +23,9 @@ assert(playerData.sessionOf(USER) == nil, "released")
 
 -- The same player on another server finds what the first one saved.
 local servicesB = world.server("server-b")
-local b = PlayerData.createPlayerData(servicesB, { game = "mygame", dataVersion = 1 })
+local b = PlayerData.createPlayerData({ services = servicesB, game = "mygame", dataVersion = 1 })
 local again = declareCoins(b)
-PlayerData.bindPlayers(b, servicesB, { loadFailed = "Rejoin.", sessionLost = "Moved." })
+PlayerData.bindPlayers(b, { loadFailed = "Rejoin.", sessionLost = "Moved." })
 world.players("server-b").join(USER)
 local held = b.read(USER, again.coins)
 assert(held ~= nil and held.balance == 25, "saved at the departure")

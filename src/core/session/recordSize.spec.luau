@@ -28,7 +28,8 @@ local function createGame(
         -- A live server: the development checks, which measure the stored form at every edit, are off.
         services.server.testWorld = nil
     end
-    local playerData = createPlayerData(services, {
+    local playerData = createPlayerData({
+        services = services,
         game = "spec",
         dataVersion = 1,
         environment = "test",
@@ -167,7 +168,8 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld(nil)
         local services = world.server("job-a")
         services.server.testWorld = nil
-        local playerData = createPlayerData(services, { game = "spec", dataVersion = 1, environment = "test" })
+        local playerData =
+            createPlayerData({ services = services, game = "spec", dataVersion = 1, environment = "test" })
         local encoded = 0
         playerData.slice({
             key = "build",

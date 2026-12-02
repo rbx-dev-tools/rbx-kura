@@ -68,7 +68,8 @@ local function createReceiptBench(): Bench
             }
         end
 
-        local playerData, plugins = watchPlugins(createPlayerData(services, {
+        local playerData, plugins = watchPlugins(createPlayerData({
+            services = services,
             game = "spec",
             dataVersion = 1,
             environment = "test",

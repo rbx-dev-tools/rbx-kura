@@ -190,7 +190,7 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("the budget port reads the engine's budget of a request type and counts the players", function(expect)
         local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
-        local budget = createRobloxServices(fake.engine).budget
+        local budget = createRobloxServices({ engine = fake.engine }).budget
         expect.truthy(budget ~= nil, "an engine with its Enum has a budget port")
         if budget ~= nil then
             expect.equal(budget.available("UpdateAsync"), 146)
@@ -203,12 +203,12 @@ return function(spec: SpecTypes.Spec)
         end
         local bare = table.clone(fake.engine)
         bare.Enum = nil
-        expect.equal(createRobloxServices(bare).budget, nil, "without the Enum global nothing is read")
+        expect.equal(createRobloxServices({ engine = bare }).budget, nil, "without the Enum global nothing is read")
     end)
 
     spec.test("the data store port passes the calls through, and the fresh read skips the cache", function(expect)
         local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
-        local services = createRobloxServices(fake.engine)
+        local services = createRobloxServices({ engine = fake.engine })
         local store = services.dataStores.get("mygame.player.prod.v1")
         local value = store:UpdateAsync("u1234567890", function(stored: unknown)
             return if type(stored) == "number" then stored + 1 else nil, nil, nil
@@ -221,7 +221,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the version calls list a key's versions oldest first and read one at a time", function(expect)
         local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
-        local dataStores = createRobloxServices(fake.engine).dataStores
+        local dataStores = createRobloxServices({ engine = fake.engine }).dataStores
         local list, versionAt = dataStores.listVersions, dataStores.versionAt
         if list == nil or versionAt == nil then
             error("the engine port has no version calls")
@@ -234,7 +234,7 @@ return function(spec: SpecTypes.Spec)
 
         local bare = table.clone(fake.engine)
         bare.Enum = nil
-        local bareList = createRobloxServices(bare).dataStores.listVersions
+        local bareList = createRobloxServices({ engine = bare }).dataStores.listVersions
         if bareList ~= nil then
             bareList("mygame.player.prod.v1", "u1234567890", 0, 0)
         end
@@ -243,7 +243,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the server port reads the job, the place and the build, and binds the close", function(expect)
         local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
-        local services = createRobloxServices(fake.engine)
+        local services = createRobloxServices({ engine = fake.engine })
         expect.equal(services.server.jobId, "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20")
         expect.equal(services.server.placeId, 1234567890)
         expect.equal(services.server.build, "318")
@@ -251,14 +251,15 @@ return function(spec: SpecTypes.Spec)
         services.server.bindToClose(function() end)
         expect.equal(#fake.closers, 1)
 
-        local studio = createRobloxServices(createEngine("", true).engine, { build = "dev" })
+        local studio = createRobloxServices({ engine = createEngine("", true).engine, build = "dev" })
         expect.equal(studio.server.jobId, "studio-0f8fad5b-d9cb-469f-a165-70867728950e", "made up in Studio")
         expect.equal(studio.server.isStudio, true)
         expect.equal(studio.server.build, "dev")
     end)
 
     spec.test("the json port is HttpService:JSONEncode", function(expect)
-        local services = createRobloxServices(createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false).engine)
+        local services =
+            createRobloxServices({ engine = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false).engine })
         local json = services.json
         if json == nil then
             error("the engine port has no json")
@@ -268,7 +269,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the tasks port wakes a parked thread with task.spawn, the engine's own resume", function(expect)
         local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
-        local services = createRobloxServices(fake.engine)
+        local services = createRobloxServices({ engine = fake.engine })
         local arrived: unknown = nil
         local waiter = coroutine.create(function()
             arrived = coroutine.yield()
@@ -282,7 +283,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a cancelled delay cancels its thread, and a timer that ran is left alone", function(expect)
         local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
-        local services = createRobloxServices(fake.engine)
+        local services = createRobloxServices({ engine = fake.engine })
         local ran = 0
         local cancelEarly = services.tasks.delay(30, function()
             ran += 1
@@ -305,7 +306,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a departure ends the visit of that Player object and no other", function(expect)
         local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
-        local services = createRobloxServices(fake.engine)
+        local services = createRobloxServices({ engine = fake.engine })
         local players = services.players
         if players == nil then
             error("the engine port has no players")
@@ -340,7 +341,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a teleport that did not start and an announced restart reach their listeners", function(expect)
         local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
-        local services = createRobloxServices(fake.engine)
+        local services = createRobloxServices({ engine = fake.engine })
         local players, restartScheduled = services.players, services.server.restartScheduled
         local listen = if players ~= nil then players.teleportFailed else nil
         if listen == nil or restartScheduled == nil then
@@ -380,7 +381,7 @@ return function(spec: SpecTypes.Spec)
         bare.warn = function(message: string)
             table.insert(printed, message)
         end
-        local plain = createRobloxServices(bare)
+        local plain = createRobloxServices({ engine = bare })
         plain.report.fail("a listener raised")
         local log = plain.report.log
         if log ~= nil then
@@ -390,7 +391,8 @@ return function(spec: SpecTypes.Spec)
 
         local failures: { string } = {}
         local events: { ServiceTypes.LogEvent } = {}
-        local sunk = createRobloxServices(bare, {
+        local sunk = createRobloxServices({
+            engine = bare,
             fail = function(message: string)
                 table.insert(failures, message)
             end,

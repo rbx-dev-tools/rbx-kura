@@ -11,7 +11,7 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local services = world.server("a")
         services.server.isStudio = true
-        local playerData = PlayerData.createPlayerData(services, { game = "mygame", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
         declareCoins(playerData)
         expect.truthy(playerData.loadAsync(USER).ok)
         expect.equal(playerData.saveAsync(USER), "Saved")

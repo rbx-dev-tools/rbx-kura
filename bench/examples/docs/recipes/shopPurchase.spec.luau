@@ -9,7 +9,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("the coins go and the item comes, or neither", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local shared = declareCoins(playerData)
         local buy = shopPurchase(playerData, shared.spend)
         expect.truthy(playerData.loadAsync(USER).ok)

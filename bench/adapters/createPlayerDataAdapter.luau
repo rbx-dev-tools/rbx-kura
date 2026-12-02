@@ -102,7 +102,8 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         if freezeValues == false then
             services.server.testWorld = nil
         end
-        local playerData = createPlayerData(services, {
+        local playerData = createPlayerData({
+            services = services,
             game = CoreAdapterFormat.GAME,
             dataVersion = CoreAdapterFormat.DATA_VERSION,
             environment = "test",

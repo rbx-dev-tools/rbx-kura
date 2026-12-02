@@ -111,7 +111,8 @@ return function(spec: SpecTypes.Spec)
                 coroutine.resume(thread)
             end
         end
-        local playerData = createPlayerData(services, { game = "spec", dataVersion = 1, environment = "test" })
+        local playerData =
+            createPlayerData({ services = services, game = "spec", dataVersion = 1, environment = "test" })
         local plugin = createNotesPlugin(playerData)
         playerData.loadAsync(USER)
         local host = playerData.host

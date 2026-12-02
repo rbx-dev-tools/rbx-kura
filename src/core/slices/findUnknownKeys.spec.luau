@@ -115,7 +115,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a refused load writes nothing, and keep loads the record and saves its keys", function(expect)
         local world = createMemoryWorld()
         local function build(jobId: string, unknownSlices: ControlTypes.UnknownKeys?, withExtras: boolean)
-            local playerData = createPlayerData(world.server(jobId), {
+            local playerData = createPlayerData({
+                services = world.server(jobId),
                 game = "spec",
                 dataVersion = 1,
                 environment = "test",

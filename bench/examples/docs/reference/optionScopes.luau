@@ -5,7 +5,8 @@ local PlayerData = require("../../../../src") -- shown: local PlayerData = requi
 
 return function(services: PlayerData.Services)
     -- The instance: for every slice that sets nothing itself.
-    local playerData = PlayerData.createPlayerData(services, {
+    local playerData = PlayerData.createPlayerData({
+        services = services,
         game = "mygame",
         dataVersion = 1,
         maxBytes = 100000,

@@ -10,7 +10,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("the time away is paid once per session, from the service's stamps, and capped", function(expect)
         local world = Testing.createMemoryWorld()
         local function start(job: string)
-            local playerData = PlayerData.createPlayerData(world.server(job), { game = "docs", dataVersion = 1 })
+            local playerData =
+                PlayerData.createPlayerData({ services = world.server(job), game = "docs", dataVersion = 1 })
             local shared = declareCoins(playerData)
             offlineEarnings(playerData, shared.earn)
             return playerData, shared.coins

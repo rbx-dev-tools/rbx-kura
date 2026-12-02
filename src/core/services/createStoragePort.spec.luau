@@ -76,7 +76,7 @@ local function start(
     port: Port,
     storage: ("auto" | "roblox" | "memory")?
 ): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<Coins>)
-    local playerData = createPlayerData(port.services, { game = "spec", dataVersion = 1, storage = storage })
+    local playerData = createPlayerData({ services = port.services, game = "spec", dataVersion = 1, storage = storage })
     return playerData, playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
 end
 

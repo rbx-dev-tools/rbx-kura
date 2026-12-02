@@ -197,10 +197,10 @@ local function run(story: Story, cut: Cut?): Ending
         end
     end)
     local game = createCoinsGame(world, "job-a")
-    local services = world.server("job-a")
+    local services = game.playerData.host.services -- the instance's: what bindPlayers reads
     local players = createPlayersPort(services.tasks.spawn)
     services.players = players.port
-    bindPlayers(game.playerData, services, MESSAGES)
+    bindPlayers(game.playerData, MESSAGES)
     local held, mostHeld = 0, 0
     game.playerData.signals.loaded.connect(function()
         held += 1

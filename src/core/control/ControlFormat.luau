@@ -109,6 +109,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         testers = true,
         acknowledgedReset = true,
         kinds = true,
+        services = true,
     },
     slice = {
         key = true,

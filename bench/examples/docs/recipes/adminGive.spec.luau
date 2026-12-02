@@ -11,7 +11,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("coins are given once to a player offline, here, and on another server", function(expect)
         local world = Testing.createMemoryWorld()
         local function start(job: string)
-            local playerData = PlayerData.createPlayerData(world.server(job), { game = "docs", dataVersion = 1 })
+            local playerData =
+                PlayerData.createPlayerData({ services = world.server(job), game = "docs", dataVersion = 1 })
             local shared = declareCoins(playerData)
             return playerData, shared.coins, adminGive(playerData, shared.coins)
         end

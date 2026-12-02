@@ -11,6 +11,8 @@ One key of a global store holds `{ [name]: boolean }`, written by a tool and nev
 
 ### What a game writes
 
+The module below is given your instance and the services it runs on, `playerData.host.services`.
+
 <!-- example: modules/switches -->
 ```luau
 local PlayerData = require(game:GetService("ServerStorage").PlayerData)
@@ -103,7 +105,7 @@ Every [named operation](../concepts/operations.md) that is applied produces one 
 
 ### What a game writes
 
-In the two blocks below, `PlayerData` is the module, `playerData` your instance, `services` what `createRobloxServices` returned, and `game` and `Enum` the engine's.
+In the two blocks below, `PlayerData` is the module, `playerData` your instance, `services` the services it runs on (`playerData.host.services`), and `game` and `Enum` the engine's.
 
 For a large economy, a **sink** that posts the batches to your own collector (turn on HTTP requests in the game's settings):
 

@@ -45,7 +45,8 @@ local function startViewer(
     jobId: string,
     readsPerMinute: number?
 ): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<Coins>)
-    local playerData = createPlayerData(world.server(jobId), {
+    local playerData = createPlayerData({
+        services = world.server(jobId),
         game = "spec",
         dataVersion = 1,
         environment = "test",

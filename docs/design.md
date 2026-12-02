@@ -118,7 +118,8 @@ src/
   core/
     services/
       ServiceTypes.luau             the ports of section 3
-      createRobloxServices.luau     the ports over the real engine (the only file that touches it)
+      createRobloxServices.luau     the ports over the real engine
+      findRobloxEngine.luau         the engine read from the globals (the only file that names one, 3.1)
     budget/
       BudgetTypes.luau              Class, ThrottleLevel, Budget
       BudgetFormat.luau             rates, the default reserve, shares, pauses
@@ -249,8 +250,9 @@ the protocol as a whole is proved by the bench, not by specs.
 
 ## 3. Injected services
 
-The core never names a Roblox global. `createPlayerData(services, config)` receives every service
-as a port, so the same code runs in Roblox, in Lune specs and in the bench (A8). The data store
+The core receives every service as a port, the option `services` of `createPlayerData(options)`,
+so the same code runs in Roblox, in Lune specs and in the bench (A8). On Roblox the game passes
+none, and the ports are built over the engine one file finds (3.1). The data store
 port is exactly `DataStore` of [`bench/fakes/DataStoreTypes.luau`](../bench/fakes/DataStoreTypes.luau),
 which mirrors `GlobalDataStore`.
 
@@ -306,6 +308,44 @@ export type PlayersPort = {
 
 `MarketplaceService`, `AnalyticsService` and ordered data stores are ports of the modules that need
 them, not of the core.
+
+### 3.1 The engine found by the library
+
+A game writes `createPlayerData({ game = "mygame", dataVersion = 1 })` and nothing else: no line
+hands the library `game`, `task`, `Instance`, `Enum` and `warn`. With no `services` in the options,
+`createPlayerData` calls `createRobloxServices()`, which builds the ports over what
+`findRobloxEngine` answers. That file is the only one of `src/` that names a Roblox global, and
+`entryGraph.spec` fails on any other that reads `game`, `Instance`, `Enum`, `workspace` or
+`script` (a scan of the sources with their comments and strings blanked, `findGlobalReads`).
+`bindPlayers(playerData, messages?)` takes the services of the instance (`host.services`), and
+`sweepOutbox` the engine's unless given others. Injection is kept for everything else: a spec
+passes a memory world's, a game that wants its own sinks passes
+`createRobloxServices({ fail = ..., log = ..., count = ... })`, a spec of the engine port passes a
+fake engine in `options.engine`.
+
+**Why a plain `if game then`.** On Roblox `game` is the DataModel; in Lune a global nobody set
+reads as nil, the branch is skipped, and the call raises
+``no Roblox engine here: pass `services` ``. That is the whole detection, the pattern other
+libraries that run in both places use (`if game and workspace then`). Two details come from the
+Roblox definitions under the old solver: `game ~= nil` is refused there (a DataModel and nil have
+different metatables), so the test is the truth of `game`; and Roblox declares `warn` generic,
+`<T...>(T...) -> ()`, which that solver does not narrow to `(message: string) -> ()`, so the
+engine carries a function that calls it.
+
+**Why a definitions file.** The repository analyses on the standard platform with the Lune
+definitions, where these globals do not exist. `.lune/definitions/robloxGlobals.d.luau` declares
+the five `findRobloxEngine` reads, and only those, `unknown` except `warn`: any other use of them
+in the repository is still an error of the analysis. `lune run analyze` and `lune run completion`
+pass it to luau-lsp under both solvers. A game analysing with the Roblox definitions never loads
+it and analyses the library clean under both solvers (checked on 2026-12-02 with a current
+Roblox definitions file); a game analysing the library on the standard platform adds
+it ([Studio and testing](guides/studio-and-testing.md)).
+
+**What was refused.** `getfenv`, `_G`, `rawget` on an environment, `--!nocheck` and a cast to
+`any` to hide a global: each hides the read from the analysis or depends on how an environment is
+built, where a plain global read is checked by both solvers and behaves the same in every runtime.
+A compatibility overload of the old positional `createPlayerData(services, config)` was not kept:
+no game with players runs on the library yet.
 
 ## 4. The record
 
@@ -1137,7 +1177,7 @@ The game creates its instance once:
 -- PlayerData.luau, in the game
 local RobloxPlayerData = require("@pkg/playerdata")
 
-local playerData = RobloxPlayerData.createPlayerData(RobloxPlayerData.createRobloxServices(), {
+local playerData = RobloxPlayerData.createPlayerData({
     game = "mygame",
     dataVersion = 1,
 })
@@ -1530,7 +1570,7 @@ hook, a plugin or a module. The yield check of these hooks comes with `callGame`
 
 **API.** `receipts.handle(productId, operation, argsOf)` binds a product to a grant operation.
 `receipts.process(receiptInfo)` is what the game gives to `ProcessReceipt`: it answers the name of
-the item of `Enum.ProductPurchaseDecision`, since the library names no Roblox global.
+the item of `Enum.ProductPurchaseDecision`, since the library names no Roblox enum.
 `receipts.handleWith(productId, grant)` binds a product to a grant the game writes itself, which
 is where a purchase for someone else plugs in (below). Both return the function that removes the
 binding; binding a product again replaces its handler with a warning (31.5).
@@ -1928,7 +1968,7 @@ The core becomes the third adapter of
 | `locksInKey` | true |
 | `capabilities` | `transactions`, `transfers`, `schema`, `audit`, `limits`, and those of the tools once they exist |
 | `readStored(value)` | `readRecord`: `data` from the slices, `holder` from the job id in `owner.sessionId`, `epoch`, `lastSession` (its revision as text) |
-| `boot(server)` | `createPlayerData(services, config)`, with ports built from the server: `getDataStore`, `spawn`, `sleep`, its clock, its job id, `BindToClose` from its globals |
+| `boot(server)` | `createPlayerData({ services = services, ... })`, with ports built from the server: `getDataStore`, `spawn`, `sleep`, its clock, its job id, `BindToClose` from its globals |
 | `load(userId, hooks)` | `loadAsync(userId, hooks.cancelled)`; `hooks.onSave` from `signals.saved`; `hooks.onSessionLost` from `sessionLost` and from `released("Requested")` |
 | `session.isActive()` | `canMoveValue(userId)` |
 | `session.save()`, `session.release()` | `saveAsync`, `releaseAsync` |
@@ -2243,7 +2283,8 @@ the requirements; the others make T2 and T3 exact.
 40. **`createRobloxServices` takes the engine as an argument**, `{ game, task, Instance, warn }`,
     instead of naming Roblox globals (section 9.3 calls it with none). The repository is analysed
     on the standard platform, which knows no Roblox global, and the library must load in Lune.
-    Its spec runs it on a fake engine. It has not run in Roblox.
+    Its spec runs it on a fake engine. It has not run in Roblox. Changed on 2026-12-02 (3.1): the
+    library finds the engine itself, and a spec passes a fake one in `options.engine`.
 41. **Not built yet**: the manifest check at start (N5; its transform exists), `createBreaker`
     and the quarantine copy (I4), `createTokenBucket` (E6), the age credit of 7.5 (off by design). The Studio warning above a few
     writes per second (A5) is built: `warnFastWrites`, `ControlFormat.FAST_WRITES`.
@@ -2451,7 +2492,7 @@ is the component that builds write 1 and write 2 (section 6) and decides `canMov
 No option turns one rule of a mode off (the epoch check, the lease, the release in one write).
 A developer who wants fewer guarantees for some data picks another mode for that kind of record.
 
-**As built.** A kind of record is an instance: `createPlayerData(services, { mode = "unlocked",
+**As built.** A kind of record is an instance: `createPlayerData({ mode = "unlocked",
 game = ... })`, with its own `game` prefix so its stores are its own; one sharing `game` with a
 session instance is kept out of the session's records by `isSessionRecord` (an owner, an epoch
 above 0 or a release request: only an acquisition makes them), which `acquireUnlocked` refuses as

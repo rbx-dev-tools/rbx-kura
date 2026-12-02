@@ -186,7 +186,8 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("the module is created before any record is loaded", function(expect)
-        local playerData = createPlayerData(createMemoryWorld().server("a"), {
+        local playerData = createPlayerData({
+            services = createMemoryWorld().server("a"),
             game = "spec",
             dataVersion = 1,
             environment = "test",

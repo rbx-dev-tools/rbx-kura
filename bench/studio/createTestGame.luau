@@ -117,7 +117,8 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
     end
 
     local function build(over: ServiceTypes.Services, freezeValues: boolean?): PlayerDataTypes.PlayerData
-        return createPlayerData(over, {
+        return createPlayerData({
+            services = over,
             game = StudioFormat.GAME,
             dataVersion = StudioFormat.DATA_VERSION,
             testRun = runId,
@@ -148,7 +149,7 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
             engine.publish(id, "Coins", new.balance)
         end
     end)
-    bindPlayers(playerData, services, {
+    bindPlayers(playerData, {
         loadFailed = "Your data could not be loaded.",
         sessionLost = "You joined another server.",
     })

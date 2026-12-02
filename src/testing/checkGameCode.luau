@@ -30,9 +30,8 @@ type Definition = PlayerDataTypes.SliceDefinition<unknown>
 
 local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -> (), samples: { [string]: unknown }?)
     local world = createMemoryWorld()
-    local config: PlayerDataTypes.Config = { game = TestingFormat.CHECK_GAME, dataVersion = 1 }
     local services = world.server(TestingFormat.CHECK_SERVER)
-    local playerData = createPlayerData(services, config)
+    local playerData = createPlayerData({ services = services, game = TestingFormat.CHECK_GAME, dataVersion = 1 })
     local problems: { string } = {}
     local definitions: { Definition } = {}
 
@@ -134,7 +133,11 @@ local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -
         end
         playerData.saveAsync(TestingFormat.CHECK_USER)
         playerData.releaseAsync(loaded.value)
-        local again = createPlayerData(world.server(TestingFormat.CHECK_OTHER_SERVER), config)
+        local again = createPlayerData({
+            services = world.server(TestingFormat.CHECK_OTHER_SERVER),
+            game = TestingFormat.CHECK_GAME,
+            dataVersion = 1,
+        })
         declare(again)
         again.loadAsync(TestingFormat.CHECK_USER)
     end

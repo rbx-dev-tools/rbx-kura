@@ -22,7 +22,8 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
     local balances: { [number]: number } = {}
     local listeners = 0
 
-    local made = createPlayerData(createMemoryWorld().server("job"), {
+    local made = createPlayerData({
+        services = createMemoryWorld().server("job"),
         game = "mygame",
         dataVersion = 1,
         environment = "test",

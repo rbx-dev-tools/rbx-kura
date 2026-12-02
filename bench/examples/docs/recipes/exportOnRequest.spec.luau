@@ -9,8 +9,10 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("a player's records are exported while the player plays on another server", function(expect)
         local world = Testing.createMemoryWorld()
-        local config: PlayerData.Config = { game = "docs", dataVersion = 1, kinds = { slot = { maxSlots = 2 } } }
-        local playing = PlayerData.createPlayerData(world.server("a"), config)
+        local function config(services: PlayerData.Services): PlayerData.Config
+            return { services = services, game = "docs", dataVersion = 1, kinds = { slot = { maxSlots = 2 } } }
+        end
+        local playing = PlayerData.createPlayerData(config(world.server("a")))
         local game = declareCoins(playing)
         playing.slice({ key = "world", default = { blocks = 0 }, kind = "slot" })
         expect.truthy(playing.loadAsync(USER).ok, "loaded")
@@ -19,7 +21,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(playing.createRecordAsync(slot).ok, "a slot")
         expect.equal(playing.saveAsync(USER), "Saved")
 
-        local admin = PlayerData.createPlayerData(world.server("b"), config)
+        local admin = PlayerData.createPlayerData(config(world.server("b")))
         declareCoins(admin)
         admin.slice({ key = "world", default = { blocks = 0 }, kind = "slot" })
         local encoded: { unknown } = {}

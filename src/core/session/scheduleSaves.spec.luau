@@ -60,7 +60,8 @@ local function createServer(reserve: number?, players: number): Server
             return server.players
         end,
     }
-    local playerData = createPlayerData(services, {
+    local playerData = createPlayerData({
+        services = services,
         game = "spec",
         dataVersion = 1,
         environment = "test",

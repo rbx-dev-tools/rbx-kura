@@ -11,7 +11,8 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local welcomed: { number } = {}
         local function visit(jobId: string): PlayerData.PlayerData
-            local playerData = PlayerData.createPlayerData(world.server(jobId), { game = "docs", dataVersion = 1 })
+            local playerData =
+                PlayerData.createPlayerData({ services = world.server(jobId), game = "docs", dataVersion = 1 })
             declareCoins(playerData)
             firstVisit(playerData, function(userId: number, _visits: number)
                 table.insert(welcomed, userId)

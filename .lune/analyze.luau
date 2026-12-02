@@ -16,8 +16,9 @@ local stdio = require("@lune/stdio")
 
 -- The library, its plugins, the tools over Open Cloud, the bench and these scripts.
 local SOURCES = { "src", "plugins", "tools", "bench", ".lune" }
--- Third-party code, kept byte for byte (THIRD-PARTY.md).
-local IGNORED = { "bench/reference/**" }
+-- Third-party code, kept byte for byte (THIRD-PARTY.md), and the declarations of the Roblox
+-- globals the analysis loads (LIMITS), which are not a script.
+local IGNORED = { "bench/reference/**", ".lune/definitions/**" }
 local SOLVERS = {
     { name = "old", flag = "--flag:LuauSolverV2=false" },
     { name = "new", flag = "--flag:LuauSolverV2=true" },
@@ -25,6 +26,9 @@ local SOLVERS = {
 local LIMITS = {
     "--flag:LuauTypeInferIterationLimit=1000000",
     "--flag:LuauTypeInferRecursionLimit=1000000",
+    -- The Roblox globals `src/core/services/findRobloxEngine.luau` reads, the only ones the
+    -- library names: the standard platform knows none of them (design 3.1).
+    "--definitions=@robloxGlobals=.lune/definitions/robloxGlobals.d.luau",
 }
 -- Fixtures whose every copy with one branch removed must fail (requirement A13), and the folder
 -- the copies are written to: at the same depth as `bench/fixtures`, so their requires resolve.

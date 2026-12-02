@@ -33,13 +33,16 @@ loses nothing, a new player's record included.
 
 `twoStep` needs the switches module: without it the first load raises in Studio, and on a live
 server every load is refused. `asTable` is a helper of your game that narrows an `unknown` value
-to a table, or nil.
+to a table, or nil. The switches need the services before the instance exists, so the game makes
+them itself, `services = PlayerData.createRobloxServices()` on a server (a memory world's in a
+spec), and hands the same ones to the instance.
 
 <!-- example: rollout/twoStepGame -->
 ```luau
 local isStudio = services.server.isStudio
 local environment: "studio" | "production" = if isStudio then "studio" else "production"
-local playerData = PlayerData.createPlayerData(services, {
+local playerData = PlayerData.createPlayerData({
+    services = services,
     game = "mygame",
     dataVersion = 1,
     rollout = "twoStep",

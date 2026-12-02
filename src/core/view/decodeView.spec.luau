@@ -41,7 +41,8 @@ local function startViewer(
     world: TestingTypes.MemoryWorld,
     mode: ControlTypes.Mode?
 ): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<Coins>)
-    local playerData = createPlayerData(world.server("job-view"), {
+    local playerData = createPlayerData({
+        services = world.server("job-view"),
         game = "spec",
         dataVersion = 1,
         environment = "test",
@@ -105,8 +106,12 @@ return function(spec: SpecTypes.Spec)
         expect.equal(reasonOf(viewer.viewAsync(1)), "NewerData", "a step this build does not declare")
         world.put(STORE, "u2", storedRecord({ balance = 1 }, 1, nil, 2))
         expect.equal(reasonOf(viewer.viewAsync(2)), "NewerData", "a codec this build does not declare")
-        local loader =
-            createPlayerData(world.server("job-load"), { game = "spec", dataVersion = 1, environment = "test" })
+        local loader = createPlayerData({
+            services = world.server("job-load"),
+            game = "spec",
+            dataVersion = 1,
+            environment = "test",
+        })
         loader.slice<<Coins>>({ key = "coins", default = { balance = 0 }, migrations = { { up = double } } })
         local loaded = loader.loadAsync(1)
         expect.equal(if loaded.ok then "ok" else loaded.reason, "NewerData", "the load answers the same")
@@ -114,8 +119,12 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a view decodes each slice with the codec entry its record names", function(expect)
         local world = createMemoryWorld()
-        local viewer =
-            createPlayerData(world.server("job-view"), { game = "spec", dataVersion = 1, environment = "test" })
+        local viewer = createPlayerData({
+            services = world.server("job-view"),
+            game = "spec",
+            dataVersion = 1,
+            environment = "test",
+        })
         local first: PlayerDataTypes.AnyCodec = {
             encode = function(value: Coins): unknown
                 return value.balance
@@ -142,8 +151,12 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the declarations are sealed before the first view, as before the first load", function(expect)
         local world = createMemoryWorld()
-        local viewer =
-            createPlayerData(world.server("job-view"), { game = "spec", dataVersion = 1, environment = "test" })
+        local viewer = createPlayerData({
+            services = world.server("job-view"),
+            game = "spec",
+            dataVersion = 1,
+            environment = "test",
+        })
         viewer.slice<<Coins>>({
             key = "coins",
             default = { balance = 0 },
@@ -196,7 +209,8 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         world.put(STORE, KEY, storedRecord({ balance = 2 }, 1, nil))
         local viewer = startViewer(world)
-        local other = createPlayerData(createMemoryWorld().server("job-other"), { game = "spec", dataVersion = 1 })
+        local other =
+            createPlayerData({ services = createMemoryWorld().server("job-other"), game = "spec", dataVersion = 1 })
         local gems = other.slice<<{ count: number }>>({ key = "gems", default = { count = 0 } })
         local viewed = viewer.viewAsync(USER)
         expect.truthy(viewed.ok)

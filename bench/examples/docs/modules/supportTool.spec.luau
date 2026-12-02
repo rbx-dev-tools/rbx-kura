@@ -9,7 +9,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a hold, its lift, and a refund of a purchase the record never granted", function(expect)
         local world = Testing.createMemoryWorld()
         local function start(job: string)
-            local playerData = PlayerData.createPlayerData(world.server(job), { game = "docs", dataVersion = 1 })
+            local playerData =
+                PlayerData.createPlayerData({ services = world.server(job), game = "docs", dataVersion = 1 })
             local coins = playerData.slice<<{ balance: number }>>({ key = "coins", default = { balance = 0 } })
             return playerData, createTool(playerData, coins)
         end

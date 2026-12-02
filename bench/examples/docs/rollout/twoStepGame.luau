@@ -7,7 +7,8 @@ return function(services: PlayerData.Services)
     --- page
     local isStudio = services.server.isStudio
     local environment: "studio" | "production" = if isStudio then "studio" else "production"
-    local playerData = PlayerData.createPlayerData(services, {
+    local playerData = PlayerData.createPlayerData({
+        services = services,
         game = "mygame",
         dataVersion = 1,
         rollout = "twoStep",

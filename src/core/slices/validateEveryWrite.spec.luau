@@ -23,10 +23,13 @@ local function instance(
     services.server.isStudio = studio
     -- Left unmarked when not Studio: a live server, where the option is taken as set (C4).
     services.server.testWorld = nil
-    local playerData = createPlayerData(
-        services,
-        { game = "spec", dataVersion = 1, environment = "test", validateEveryWrite = option }
-    )
+    local playerData = createPlayerData({
+        services = services,
+        game = "spec",
+        dataVersion = 1,
+        environment = "test",
+        validateEveryWrite = option,
+    })
     local start: Level = { depth = 1 }
     local slice = playerData.slice({
         key = "level",

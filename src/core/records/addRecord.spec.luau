@@ -110,10 +110,16 @@ return function(spec: SpecTypes.Spec)
         end, "a slice of a kind the instance does not declare")
         expect.truthy(string.find(message, "member", 1, true) ~= nil, message)
         expect.fails(function()
-            createPlayerData(world.server("job-c"), { game = "spec", dataVersion = 1, kinds = { guild = {} } })
+            createPlayerData({
+                services = world.server("job-c"),
+                game = "spec",
+                dataVersion = 1,
+                kinds = { guild = {} },
+            })
         end, "a kind the core does not know")
 
-        local playerData = createPlayerData(world.server("job-a"), {
+        local playerData = createPlayerData({
+            services = world.server("job-a"),
             game = "spec",
             dataVersion = 1,
             environment = "test",

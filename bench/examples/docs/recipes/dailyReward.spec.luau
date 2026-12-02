@@ -10,7 +10,7 @@ local DAY = 86400
 return function(spec: SpecTypes.Spec)
     spec.test("the reward is claimed once a day, on the service's clock", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local shared = declareCoins(playerData)
         local claim = dailyReward(playerData, shared.earn)
         expect.equal(claim(USER).ok, false, "nothing is claimed before the load")

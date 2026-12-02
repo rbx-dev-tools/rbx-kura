@@ -15,8 +15,10 @@ local SWORD_PRICE = 100
 local COINS_PRODUCT = 1234567890
 local COINS_PER_PURCHASE = 500
 
-local function createExampleGame(services: PlayerData.Services)
-    local playerData = PlayerData.createPlayerData(services, {
+-- `services`: nil on Roblox, where the library finds the engine; a memory world's in a spec.
+local function createExampleGame(services: PlayerData.Services?)
+    local playerData = PlayerData.createPlayerData({
+        services = services,
         game = "example", -- a short prefix for the store names
         dataVersion = 1, -- change it to start from empty data, before release
     })
@@ -153,7 +155,7 @@ local function createExampleGame(services: PlayerData.Services)
         processReceipt = receipts.process,
         -- Loads each player who arrives and releases each player who leaves.
         start = function(): PlayerData.Cleanup
-            return PlayerData.bindPlayers(playerData, services, {
+            return PlayerData.bindPlayers(playerData, {
                 loadFailed = "Your data could not be loaded. Please rejoin.",
                 sessionLost = "You joined another server.",
             })

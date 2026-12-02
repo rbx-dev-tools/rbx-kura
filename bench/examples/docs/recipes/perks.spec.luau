@@ -8,7 +8,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("a perk is granted once, taken back, and saved either way", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local vip = perks(playerData)
         local loaded = playerData.loadAsync(USER)
         expect.truthy(loaded.ok)
@@ -21,7 +21,7 @@ return function(spec: SpecTypes.Spec)
             playerData.releaseAsync(loaded.value)
         end
 
-        local other = PlayerData.createPlayerData(world.server("b"), { game = "docs", dataVersion = 1 })
+        local other = PlayerData.createPlayerData({ services = world.server("b"), game = "docs", dataVersion = 1 })
         local there = perks(other)
         expect.truthy(other.loadAsync(USER).ok)
         expect.equal(there.has(USER, "vip"), true, "the grant was saved")

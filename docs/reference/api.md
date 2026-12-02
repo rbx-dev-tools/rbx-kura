@@ -6,9 +6,9 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 
 | Export | What it is |
 |---|---|
-| `createPlayerData(services, config)` | Builds an instance: the registry of slices and operations, the sessions of this server, the plug-ins. A game makes one. |
-| `createRobloxServices(engine, options?)` | The services over the real engine. The game passes `{ game, task, Instance, warn }`; the library names no Roblox global, so the same code runs in Lune. |
-| `bindPlayers(playerData, services, messages)` | The default link between players and sessions: load on arrival, release on departure, send away on a failed load or a lost session. |
+| `createPlayerData(options)` | Builds an instance: the registry of slices and operations, the sessions of this server, the plug-ins. A game makes one. On Roblox the library finds the engine itself; [`services`](options.md#what-is-not-an-option) in the options gives it other services (a memory world's in a spec). |
+| `createRobloxServices(options?)` | The services over the engine the script runs on, which `createPlayerData` builds itself when given none. A game calls it only to hand over its own sinks, and gives the result as `services`. In Lune, where there is no engine, it raises. |
+| `bindPlayers(playerData, messages?)` | The default link between players and sessions, over the services of the instance: load on arrival, release on departure, send away on a failed load or a lost session, with `messages.loadFailed` and `messages.sessionLost` (a default text each when absent). |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
 | `perItem(items, count)` | The measure of a total summed over the items of a list, for `slice.total`: each frozen item keeps what it adds, so an operation counts only the items it made. |
 | `exhaustiveMatch(reason)` | Ends a match on `result.reason`: a reason the match does not handle is an error of the analysis, under both solvers. |
@@ -26,7 +26,15 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | `generateErasureTemplates(manifest, testers?)` | Every template to declare for Roblox's automatic erasure (N6): the key templates of `erasurePatterns`, and one data store template per store of players, `<game>.own.<env>.v<n>.u{UserId}` (and `.t<tester>` before the user id for each tester name), which names the store of every slot and member record of a player. Raises past the 100 templates an experience may declare. |
 | `reconcileRecords(index, keys)` | The repair tool of N8: the keys a listing of a player's own store found (`readPages` over `ListKeysAsync`) against the index of the profile as stored. Answers `{ unlisted, missing }`: keys no entry names, and `ready` entries with no key. Writes nothing. |
 
-`createRobloxServices(engine, options?)` takes in `options`: `build`, what the game calls its build (the place version when absent); `count(name, amount)`, the counters of X3; and the game's own sinks, `fail(message)`, which receives every error the library catches (a listener, a collector or a resumed thread that raised, with its stack), and `log(event)`, which receives the structured events of the log (`setDebug`, [`debug`](options.md#debug)). A sink given replaces the output for what it receives; absent, errors go to `warn` prefixed `[playerdata] error: ` and events are printed one line each.
+`createRobloxServices(options?)` takes in `options`: `engine`, the engine to run over (`{ game, task, Instance, Enum?, warn? }`, for a spec with a fake one; the globals of the script when absent); `build`, what the game calls its build (the place version when absent); `count(name, amount)`, the counters of X3; and the game's own sinks, `fail(message)`, which receives every error the library catches (a listener, a collector or a resumed thread that raised, with its stack), and `log(event)`, which receives the structured events of the log (`setDebug`, [`debug`](options.md#debug)). A sink given replaces the output for what it receives; absent, errors go to `warn` prefixed `[playerdata] error: ` and events are printed one line each. With sinks:
+
+```luau
+local playerData = PlayerData.createPlayerData({
+    services = PlayerData.createRobloxServices({ log = sendToMyLogger }),
+    game = "mygame",
+    dataVersion = 1,
+})
+```
 
 Types are exported with it: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `Result<R>`, `ApplyResult<R, T>`, `StepsResult`, `StepRefusal`, `StepCause`, `PlayerHandle`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, `View`, `StorageState`, `StorageOption`, `LoadMode`, the definitions, and what each module returns (`Receipts`, `ReceiptInfo`, `Inbox`, `Transfer`, `Orders`, `OrderRequest`, `SupportOrder`, `OrdersView`, `Refund`, `Transactions`, `Switches`, `Drops`, `PlayerText`, `Audit`). The ports of `Services` are exported too, so a game that writes its own stores or services for its specs never requires a file under `core/`: `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`, `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, `LogEvent`, `LogLevel`, `LogStep`, `RobloxEngine` and `RobloxOptions`.
 

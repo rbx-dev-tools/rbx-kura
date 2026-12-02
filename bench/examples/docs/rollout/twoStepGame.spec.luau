@@ -61,7 +61,8 @@ return function(spec: SpecTypes.Spec)
         -- The build before the rename: the same instance and switches, the slice without its step.
         local previousServices = world.server("previous")
         previousServices.server.isStudio = true
-        local previous = PlayerData.createPlayerData(previousServices, {
+        local previous = PlayerData.createPlayerData({
+            services = previousServices,
             game = "mygame",
             dataVersion = 1,
             rollout = "twoStep",

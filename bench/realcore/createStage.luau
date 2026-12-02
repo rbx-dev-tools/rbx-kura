@@ -82,7 +82,8 @@ local function createStage(
         budget = if CoreRunFormat.BUDGET_ROLES[options.role] then services.budget else nil,
     }
     local wire = createWire(reporting)
-    local playerData = createPlayerData(wire.services, {
+    local playerData = createPlayerData({
+        services = wire.services,
         game = CoreRunFormat.GAME,
         dataVersion = CoreRunFormat.DATA_VERSION,
         environment = "test",

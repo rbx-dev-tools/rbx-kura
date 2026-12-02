@@ -14,7 +14,8 @@ type Gear = { equipped: string?, slots: number }
 local NO_COINS: Coins = { balance = 0, history = {} }
 
 return function(services: PlayerData.Services, userId: number)
-    local playerData = PlayerData.createPlayerData(services, {
+    local playerData = PlayerData.createPlayerData({
+        services = services,
         game = "mygame",
         dataVersion = 1,
         --[[@config.options]]strictUpdates = true,

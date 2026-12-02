@@ -9,10 +9,12 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("a player is reset by an admin, then erased with every record of theirs", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(
-            world.server("a"),
-            { game = "docs", dataVersion = 1, kinds = { slot = { maxSlots = 2 } } }
-        )
+        local playerData = PlayerData.createPlayerData({
+            services = world.server("a"),
+            game = "docs",
+            dataVersion = 1,
+            kinds = { slot = { maxSlots = 2 } },
+        })
         local game = declareCoins(playerData)
         playerData.slice({ key = "world", default = { blocks = 0 }, kind = "slot" })
         local loaded = playerData.loadAsync(USER)

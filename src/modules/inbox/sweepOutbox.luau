@@ -3,12 +3,16 @@
 -- deposit is confirmed, stopping a target on the first that is not. Yields. It is what a tool
 -- runs over a list of keys for the transfers whose source server crashed after the debit.
 --
+-- The services are the engine's (`createRobloxServices`) unless `given`: a tool outside Roblox, or
+-- a spec, hands its own.
+--
 -- It cannot acknowledge and does not need to: the entries stay in the outbox, and the deposit the
 -- next owner makes answers "already applied". A record a server holds is left to that server.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local NamingTypes = require("../../core/naming/NamingTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
+local createRobloxServices = require("../../core/services/createRobloxServices")
 local deposit = require("./deposit")
 local readDeliveries = require("./readDeliveries")
 local readRecord = require("../../core/record/readRecord")
@@ -18,11 +22,12 @@ local sortedEntries = require("./sortedEntries")
 type Swept = InboxTypes.Swept
 
 local function sweepOutbox(
-    services: ServiceTypes.Services,
     locate: (record: string) -> NamingTypes.Name?,
     limits: InboxTypes.Limits,
-    place: NamingTypes.Name
+    place: NamingTypes.Name,
+    given: ServiceTypes.Services?
 ): Swept
+    local services: ServiceTypes.Services = given or createRobloxServices()
     local value: unknown = nil
     local unread = safeRun(function()
         value = services.dataStores.getFresh(place.store, place.key)

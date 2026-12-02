@@ -21,7 +21,7 @@ A game requires one entry, `PlayerData`, and turns a module on by calling its `c
 ```luau
 local PlayerData = require(ServerStorage.PlayerData)
 
-local playerData = PlayerData.createPlayerData(services, config)
+local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
 local receipts = PlayerData.createReceipts(playerData)
 ```
 

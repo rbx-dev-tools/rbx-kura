@@ -66,10 +66,10 @@ local scenario: TransferTypes.Scenario = {
         for _ = 1, 2 do
             c.server.spawn(function()
                 sweepOutbox(
-                    c.core.services,
                     c.core.host.locate,
                     LIMITS,
-                    { store = TransferFormat.PLAYER_STORE, key = "u1001" }
+                    { store = TransferFormat.PLAYER_STORE, key = "u1001" },
+                    c.core.services
                 )
                 swept += 1
             end)
