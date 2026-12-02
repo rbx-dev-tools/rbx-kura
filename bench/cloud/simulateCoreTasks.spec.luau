@@ -1,5 +1,5 @@
 -- Runs what the tasks of the core suite run, on simulated servers, and judges it the way the
--- runner judges a real run: the five scenarios must pass there before they are taken to Roblox.
+-- runner judges a real run: every scenario must pass there before they are taken to Roblox.
 local CoreRunFormat = require("../realcore/CoreRunFormat")
 local CoreRunTypes = require("../realcore/CoreRunTypes")
 local SpecTypes = require("../spec/SpecTypes")
@@ -32,7 +32,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(unreadable, 0, `seed {seed}`)
             expect.equal(judgement.defects, {}, `seed {seed}: the library reported no defect`)
             table.sort(judgement.done)
-            expect.equal(judgement.done, { "A", "B", "C", "D" }, `seed {seed}: every role reached its end`)
+            expect.equal(judgement.done, { "A", "B", "C", "D", "E" }, `seed {seed}: every role reached its end`)
             expect.equal(#judgement.reports, #CoreRunFormat.SCENARIOS)
             for _, report in judgement.reports do
                 local why = table.concat(report.failures, "; ") .. table.concat(report.doubts, "; ")
@@ -43,7 +43,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the core that reads the budget and keeps a large reserve stretches every renewal", function(expect)
         local judgement = judgeRun((run(1, CoreRunFormat.TASK_ROLES)))
-        local held = judgement.reports[#judgement.reports]
+        local held = judgement.reports[table.find(CoreRunFormat.SCENARIOS, "budgetHold") or 0]
         expect.equal(held.scenario, "budgetHold")
         expect.equal(held.verdict, "pass", table.concat(held.failures, "; "))
         expect.truthy(held.measures.savesThatWaited > 0, "the saves waited for the budget")
@@ -54,7 +54,7 @@ return function(spec: SpecTypes.Spec)
 
         -- Without the role, the measurement is in doubt and the other scenarios are judged alike.
         local without = judgeRun((run(1, CoreRunFormat.ROLES)))
-        expect.equal(without.reports[#without.reports].verdict, "inconclusive")
+        expect.equal(without.reports[table.find(CoreRunFormat.SCENARIOS, "budgetHold") or 0].verdict, "inconclusive")
     end)
 
     spec.test("the takers wait the whole lease and its margin, and the first hands over to the second", function(expect)

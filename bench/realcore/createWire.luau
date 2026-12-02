@@ -24,6 +24,7 @@ local function createWire(services: ServiceTypes.Services): CoreRunTypes.Wire
             return known
         end
         local inner = services.dataStores.get(name)
+        local remove = inner.RemoveAsync
         local port: ServiceTypes.DataStore = {
             UpdateAsync = function(_, key: string, transform: ServiceTypes.Transform): (unknown, ServiceTypes.KeyInfo?)
                 local path = `{name}/{key}`
@@ -48,6 +49,12 @@ local function createWire(services: ServiceTypes.Services): CoreRunTypes.Wire
             SetAsync = function(_, key: string, value: unknown): string
                 return inner:SetAsync(key, value)
             end,
+            -- The removal of an erasure (requirement X5), when the port of the server has one.
+            RemoveAsync = if remove ~= nil
+                then function(_, key: string): (unknown, ServiceTypes.KeyInfo?)
+                    return remove(inner, key)
+                end
+                else nil,
         }
         ports[name] = port
         return port
@@ -63,6 +70,9 @@ local function createWire(services: ServiceTypes.Services): CoreRunTypes.Wire
                     end
                     return services.dataStores.getFresh(name, key)
                 end,
+                -- The versions of a key, for the restore of the support tools (requirement X2).
+                listVersions = services.dataStores.listVersions,
+                versionAt = services.dataStores.versionAt,
             },
             clocks = services.clocks,
             tasks = services.tasks,

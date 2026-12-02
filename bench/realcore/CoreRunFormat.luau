@@ -10,6 +10,7 @@ local PLAYERS: { [string]: number } = {
     crashTakeover = 1234567894,
     taskEnd = 1234567895,
     view = 1234567896,
+    support = 1234567897,
 }
 table.freeze(PLAYERS)
 
@@ -44,8 +45,9 @@ return table.freeze({
     -- The store of the marks the tasks leave for each other.
     SYNC_KIND = "sync",
     ROLES = table.freeze({ "A", "B", "C" }),
-    -- Every task of a run: the roles of the scenarios, then the one of the budget measurement.
-    TASK_ROLES = table.freeze({ "A", "B", "C", "D" }),
+    -- Every task of a run: the roles of the scenarios, the one of the budget measurement, then the
+    -- one of the support tools (`support`), on records of its own.
+    TASK_ROLES = table.freeze({ "A", "B", "C", "D", "E" }),
     BUDGET_ROLES = BUDGET_ROLES,
     BARRIER = BARRIER,
     DIRECT_ROLES = DIRECT_ROLES,
@@ -58,6 +60,7 @@ return table.freeze({
         "crashTakeover",
         "renewals",
         "budgetHold",
+        "support",
     }),
     -- Events that belong to no scenario: the start, the end, what the library reported.
     RUN = "run",
@@ -138,6 +141,8 @@ return table.freeze({
     -- A view answered from what a server kept does not yield; a read of the service takes tens of
     -- milliseconds at least.
     KEPT_VIEW_SECONDS = 0.01,
+    -- Saved by the holder of `support`, and what the restore to now must bring back.
+    SUPPORT_COINS = 17,
 
     -- The judge. The wall clocks of two servers may disagree by this much: an order of events
     -- closer than that is not decided.
