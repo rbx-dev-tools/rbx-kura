@@ -2846,8 +2846,7 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
   The list with what each means is in `docs/reference/api.md`. `Moved.reason`, `Tried.reason`, the
   plug-ins' `allow`, `moveBlocked` and `changeBlocked`, and every internal refusal are typed
   with it, so a reason cannot be added anywhere without being added here. One union, so a game
-  matching on `result.reason` ends with `exhaustiveMatch(result.reason)`, a helper of its own
-  (35.5), and both solvers report a missing branch. The old solver narrows the tag and not the table, so the match is on
+  matching on `result.reason` can end with a helper taking `never` (35.5; `Kura.advice` does), and both solvers report a missing branch. The old solver narrows the tag and not the table, so the match is on
   `result.reason`, never on `result`. `bench/fixtures/matchEveryReason.luau` is that match;
   `lune run analyze` writes it again once per branch with that branch removed and requires each
   copy to be reported, under both solvers.
@@ -6277,6 +6276,9 @@ The entry exports what a game cannot write itself. `exhaustiveMatch` is three li
 the entry: the library keeps it in `src/libraries` for its own matches, and the page
 [Reasons](reference/reasons.md#handling-a-reason) shows the helper a game copies where it matches
 on `result.reason`.
+
+Since 2026-12-02 `exhaustiveMatch` stays internal and the sorting of the reasons is public:
+`Kura.advice(reason)` (`src/advice.luau`), so that page shows the call and no helper to copy.
 
 ### 35.6 Serializers
 

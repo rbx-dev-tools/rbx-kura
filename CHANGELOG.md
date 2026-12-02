@@ -3,6 +3,14 @@
 What changes for a game that uses the library. The requirements have their own changelog in
 [`docs/requirements.md`](docs/requirements.md#changelog).
 
+## 0.1.x (unreleased)
+
+### Added
+
+- `Kura.advice(reason)` and the type `Kura.Advice` (`"retry"`, `"tell"`, `"ignore"`, `"fix"` or
+  `"operator"`): what a game does about a refusal, so a game no longer copies the function of
+  [Reasons](docs/reference/reasons.md).
+
 ## 0.1.0 (2026-12-02)
 
 The first API a game writes against. Nothing is published to a registry, and nothing will be: the

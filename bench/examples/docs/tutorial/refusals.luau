@@ -136,12 +136,15 @@ return function(
         })
         if result.ok then
             ShopMessage:FireClient(player, "You bought a sword!")
-        elseif result.reason == "Refused" and result.step and result.step.operation == "Coins.spend" then
-            ShopMessage:FireClient(player, `You need {SWORD_PRICE} coins.`)
         elseif result.reason == "Refused" then
-            ShopMessage:FireClient(player, "You have a sword already.")
-        elseif result.reason == "NotConfirmed" then
-            ShopMessage:FireClient(player, "The shop is closed for a moment. Try again.")
+            -- `detail` is the string your operation refused with.
+            local why = result.detail
+            ShopMessage:FireClient(
+                player,
+                if why == "NotEnough" then `You need {SWORD_PRICE} coins.` else "You have a sword already."
+            )
+        elseif Kura.advice(result.reason) == "retry" then
+            ShopMessage:FireClient(player, "The shop is busy for a moment. Try again.")
         else
             ShopMessage:FireClient(player, "You cannot buy right now.")
         end

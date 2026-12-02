@@ -6,10 +6,10 @@ local ControlFormat = require("../../../src/core/control/ControlFormat")
 local DocsFormat = require("./DocsFormat")
 local Kura = require("../../../src")
 local SpecTypes = require("../../spec/SpecTypes")
-local adviceFor = require("./reference/adviceFor")
 local fs = require("@lune/fs")
 local listFixtures = require("./listFixtures")
 local readExample = require("./readExample")
+local readReasons = require("../../libraries/readReasons")
 local syncPage = require("./syncPage")
 
 local REASONS = "docs/reference/reasons.md"
@@ -23,20 +23,6 @@ end
 
 local function holds(text: string, piece: string): boolean
     return string.find(text, piece, 1, true) ~= nil
-end
-
--- The literals of the union `Reason`, read from the source that declares it.
-local function reasons(): { string }
-    local source = read("src/ResultTypes.luau")
-    local block = string.match(source, "export type Reason =\n(.-)\n\n") or ""
-    local found: { string } = {}
-    for _, line in string.split(block, "\n") do
-        local code = string.match(line, "^(.-)%-%-") or line
-        for reason in string.gmatch(code, '"(%a+)"') do
-            table.insert(found, reason)
-        end
-    end
-    return found
 end
 
 -- A default as the table of the options page writes it.
@@ -88,15 +74,15 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
-    spec.test("the reasons page explains every reason, with the advice of its example", function(expect)
+    spec.test("the reasons page explains every reason, with the advice of Kura.advice", function(expect)
         local page = read(REASONS)
-        local all = reasons()
+        local all = readReasons()
         expect.truthy(#all > 30, "the union is read")
         for _, reason in all do
             local cell = string.match(page, `\n| \`{reason}\` | [^|]* | (%a+)`)
             expect.truthy(cell, `{REASONS} has no row for {reason}`)
             -- Luau cannot tell that a text read from the union's own source is one of its members.
-            local advice = adviceFor((reason :: unknown) :: Kura.Reason)
+            local advice = Kura.advice((reason :: unknown) :: Kura.Reason)
             expect.equal(cell and string.lower(cell), advice, `the advice for {reason}`)
         end
     end)
