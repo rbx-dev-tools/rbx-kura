@@ -5261,3 +5261,57 @@ bought good back (a refund goes through T6). The first call runs in the caller's
 error there reaches the game; the later ones run as the core's signals do, and an error goes to
 the report port. A listener may be connected before the player arrives, and hears `Unknown`,
 false first.
+
+### 32.6 Gifts bought for another player (A33)
+
+Scribe sells a gift with `PromptGift`, `OnGiftReceived` and `GiftCooldown`; the owner's game
+template with `promptGiftAsync` and `deliverGiftClaimsAsync`. Here the parts existed: a grant of
+the receipts module (`handleWith`) that calls `inbox.send` leaves the outbox entry and the
+purchase id in one write (11.2), and the inbox delivers it once (T3). What was missing is the
+receiver: a receipt names the buyer and the product, never the player the buyer chose.
+
+**The module `gifts`** (`createGifts(playerData, receipts, inbox)`) is that composition, packaged.
+`prepareAsync(giver, receiver, product)` puts the receiver in the zone `giftIntents` of the
+giver's record (product id as text, then `{ to = receiver }`) and saves it with `saveAsync`, the
+game's forced save, so the limit per record of E6 bounds a player who clicks the gift button
+again and again. The game opens the purchase prompt only when it answers ok. `product(productId,
+transfer, argsOf)` binds the product with `receipts.handleWith`; its grant (`grantGift`) reads
+the intent, calls `inbox.send(buyer, receiver, transfer, argsOf(receipt, receiver))` and removes
+the intent, all inside the receipts module's `host.within`: the purchase id, the outbox entry and
+the removal are one change of memory and leave in one write. The zone is the plug-in's, and
+only the session that holds the record writes it (P1), so its merge keeps memory.
+
+**Why it holds.** The giver's purchase is granted once by its purchase id (T5), whatever the
+handler does. The receiver is credited once by the inbox (T1, T3), online here, on another
+server, or at its next load. An intent saved before the prompt survives a crash of the giver's
+server: the platform replays the receipt where the giver plays next, which loads the intent with
+the record.
+
+**Choices left open by the row, and the smallest one taken.**
+
+- *No intent when the receipt comes* (a prompt the module did not prepare): the grant answers
+  false, the receipt `NotProcessedYet`, counted as `gifts.refused.noIntent` with a warning. The
+  gift is never granted to the buyer instead: the game may not sell that good to the buyer.
+- *One intent per product per giver*: a newer `prepareAsync` replaces the older. A receipt still
+  in flight when the giver prepares another gift of the same product goes to the newer receiver.
+  The purchase is still granted once and reaches one receiver the giver chose; a queue of intents
+  would instead send a purchase to the receiver of a prompt the giver cancelled.
+- *A send the inbox refuses* (a closed switch, a full outbox, a target erased) changes nothing:
+  the grant answers false and the platform asks again later.
+- *No cooldown in the module*: the forced-save limit bounds the writes, and a game that wants a
+  wait between gifts writes the cooldown of the recipes page with its `allow` refusal.
+- *The debit moves nothing*: the buyer paid Robux. The game declares the transfer, as for any
+  gift, so the credit is its own operation, checked and audited like the others.
+
+**Two recipes of the same wave.** Two more rows of the parity table needed no call, only a page:
+perks granted and revoked (a slice and two operations, the recipe `perks`), and cooldowns (the
+recipe `cooldowns`). Both are on the recipes page with a fixture its specs run.
+
+**The clock of a cooldown.** The row asked for service time, never `os.time` compared between
+servers. The library answers no time of the service yet (`timesOf`, A20, is not built), so the
+recipe takes `now` from the game and states which clock it needs. What it can guarantee with any
+clock is kept in `peek`: the wait left is clamped to the full length of the cooldown, so a server
+whose clock is behind the one that started a wait never makes it longer, and one ahead shortens
+it by its offset at most. The refusal is an `allow` hook answering `Limited`, the reason of a rate
+limit, so the guarded operation is refused before it runs and changes nothing; the operation and
+the start of its wait are one `applyAll`, so neither lands without the other.

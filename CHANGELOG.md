@@ -166,6 +166,13 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   key (store `quarantine`) and fires `signals.corrupt(id, detail)`; the record's key is never
   written. `readQuarantineAsync(id)` reads the copy, `restoreAsync(id, record)` puts a fixed record
   back, and `eraseAsync` now removes the copy too. Type `QuarantineCopy`.
+- **Gifts bought for another player** (A33): `createGifts(playerData, receipts, inbox)`. `gifts.prepareAsync(giver,
+  receiver, product)` saves the receiver in the giver's record before the prompt, and
+  `gifts.product(productId, transfer, argsOf)` sends the gift through the inbox when the receipt
+  comes, once. Type `Gifts`.
+- **Recipes**: perks granted and taken back, with a checked example.
+- **Recipes**: cooldowns kept in the record, refused with `Limited` by an `allow` hook, with `peek`
+  and `clear`, and a checked example.
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.

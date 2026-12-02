@@ -382,6 +382,21 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = { "active", "observe", "onOwned", "owns", "refresh", "status" }, exact = true },
             },
             {
+                marker = "gifts",
+                what = "the calls of the gifts module",
+                expect = { items = { "intended", "prepareAsync", "product" }, exact = true },
+            },
+            {
+                marker = "gifts.wrong",
+                what = "a product id that is not a number is a type error in `gifts.prepareAsync`",
+                expect = { error = "string" },
+            },
+            {
+                marker = "gifts.refused",
+                what = "`result.` of a refused `gifts.prepareAsync`",
+                expect = { items = { "detail", "ok", "reason" }, exact = true },
+            },
+            {
                 marker = "update.data",
                 what = "`data` in `update`, not annotated",
                 expect = { items = COINS, exact = true, hover = COINS_TYPE },

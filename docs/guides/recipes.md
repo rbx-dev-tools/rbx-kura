@@ -114,6 +114,116 @@ end
 
 `isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `playerData.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation with a `marker` (A26), since a welcome can fail half way.
 
+## Cooldowns
+
+An action a player may repeat only after a wait: a chest once an hour, an emote every ten seconds. The slice holds, per action, the time it is allowed again; an `allow` hook refuses the action with `"Limited"` before it runs, and the action and the start of its wait are one `applyAll`:
+
+<!-- example: recipes/cooldowns -->
+```luau
+type Cooldowns = { nextAt: { [string]: number } }
+type Start = { name: string, at: number }
+
+-- The wait after each guarded operation, in seconds, by its name.
+local SECONDS: { [string]: number } = { ["Emotes.wave"] = 10, ["Chests.open"] = 3600 }
+
+-- Call it before any player is loaded. `now` answers seconds on one clock every server shares.
+return function(playerData: PlayerData.PlayerData, now: () -> number)
+    local cooldowns = playerData.slice<<Cooldowns>>({ key = "cooldowns", default = { nextAt = {} } })
+    -- Pure: the time is an argument, never read by the operation.
+    local start = cooldowns.operation({
+        name = "Cooldowns.start",
+        run = function(data, began: Start)
+            data.nextAt[began.name] = began.at + (SECONDS[began.name] or 0)
+            return data, nil
+        end,
+    })
+    local clear = cooldowns.operation({
+        name = "Cooldowns.clear",
+        run = function(data, name: string)
+            data.nextAt[name] = nil
+            return data, nil
+        end,
+    })
+
+    -- Seconds left before `name` is allowed again, 0 when it is. Never more than the full wait:
+    -- a time set by a server whose clock was ahead cannot make a wait longer.
+    local function peek(userId: PlayerData.Id, name: string): number
+        local held = playerData.read(userId, cooldowns)
+        local nextAt = held and held.nextAt[name]
+        return if nextAt ~= nil then math.clamp(nextAt - now(), 0, SECONDS[name] or 0) else 0
+    end
+
+    -- A guarded operation still waiting is refused with "Limited" before it runs.
+    playerData.allow(function(request)
+        local name = request.operation
+        if name ~= nil and SECONDS[name] ~= nil and peek(request.id, name) > 0 then
+            return "Limited"
+        end
+        return nil
+    end)
+
+    -- Applies a guarded operation and starts its wait, all or nothing.
+    local function use<A, R>(userId: number, operation: PlayerData.Operation<A, R>, args: A): PlayerData.StepsResult
+        return playerData.applyAll({
+            playerData.step(userId, operation, args),
+            playerData.step(userId, start, { name = operation.name, at = now() }),
+        })
+    end
+
+    return { peek = peek, use = use, clear = clear }
+end
+```
+
+`waits.use(userId, openChest, 50)` answers `{ ok = false, reason = "Limited" }` while the chest waits, and changes nothing. `waits.peek(userId, "Chests.open")` gives the seconds left, for a timer on screen. `playerData.apply(userId, waits.clear, "Chests.open")` ends a wait: an admin command, a product that skips it.
+
+**The clock.** The wait is kept in the record, so a player who leaves and joins another server finds it there, and that server compares the stored time with its own `now`. `os.time` differs from one server to another (requirements, section 0), and only the data store service's stamps are one clock for every server. Pass `now` a clock every server shares; with `os.time`, `peek` clamps the wait to its full length, so a server whose clock is behind never makes a wait longer, and one whose clock is ahead shortens it by that offset at most.
+
+## Perks granted and taken back
+
+A perk is a flag a player owns: a faster walk, a title, a lobby room. Granting it and taking it back are both operations, so the [audit](../modules/audit-and-switches.md#audit-events) and `changed` see each one:
+
+<!-- example: recipes/perks -->
+```luau
+type Perks = { owned: { [string]: boolean } }
+
+-- Call it before any player is loaded.
+return function(playerData: PlayerData.PlayerData)
+    local perks = playerData.slice<<Perks>>({ key = "perks", default = { owned = {} } })
+    -- `data` is a private copy an operation may change in place and return.
+    local grant = perks.operation({
+        name = "Perks.grant",
+        category = "Perks",
+        run = function(data, perk: string): (Perks?, string?)
+            if data.owned[perk] then
+                return nil, "AlreadyOwned"
+            end
+            data.owned[perk] = true
+            return data, nil
+        end,
+    })
+    -- Taken back by an admin, a refund or the end of an event: an operation too, so the audit
+    -- and `changed` see it.
+    local revoke = perks.operation({
+        name = "Perks.revoke",
+        category = "Perks",
+        run = function(data, perk: string): (Perks?, string?)
+            if not data.owned[perk] then
+                return nil, "NotOwned"
+            end
+            data.owned[perk] = nil
+            return data, nil
+        end,
+    })
+    local function has(userId: number, perk: string): boolean
+        local held = playerData.read(userId, perks)
+        return held ~= nil and held.owned[perk] == true
+    end
+    return { grant = grant, revoke = revoke, has = has }
+end
+```
+
+`playerData.apply(userId, perks.grant, "vip")` refuses a perk the player owns with the detail `"AlreadyOwned"`, and `revoke` one they do not own with `"NotOwned"`; nothing changes then. A perk that comes with a game pass belongs to the [game-pass module](../modules/game-passes.md), which never stores what a free trial unlocks. A perk sold as a developer product is a grant of the [receipts module](../modules/receipts.md), which must never refuse for good: give a player who owns the perk already something else instead.
+
 ## A purchase in a shop
 
 <!-- example: recipes/shopPurchase -->

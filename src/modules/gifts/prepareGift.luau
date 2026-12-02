@@ -1,0 +1,61 @@
+-- Keeps the receiver a giver chose for a gift product in the giver's record, and saves it, before
+-- the game prompts the purchase (design 32.6, requirement A33). Yields while the save runs.
+--
+-- Every check comes before the change, so a refusal changes nothing: "NotLoaded" (the giver has no
+-- session here), "SameRecord", "NoTarget", "NotConfirmed" (value may not leave the record now),
+-- what `allow` answers for the transfer's channel (a closed switch). The intent is then one change
+-- of a zone, and the save is the game's forced save (`saveAsync`), with its limit per record (E6):
+-- "SaveFailed" when it did not land or was refused by that limit, "SaveUnknown", "NotOwned". The
+-- intent stays in memory whatever the save answered, and the next save carries it.
+local GiftFormat = require("./GiftFormat")
+local GiftTypes = require("./GiftTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
+local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local readIntents = require("./readIntents")
+
+local function prepareGift(
+    context: GiftTypes.Context,
+    giverId: PlayerDataTypes.Id,
+    receiverId: PlayerDataTypes.Id,
+    productId: number
+): PlayerDataTypes.Result<nil>
+    local host = context.host
+    local product = context.products[productId]
+    if product == nil then
+        error(`gifts: the product {productId} is not sold as a gift: call gifts.product first`, 3)
+    end
+    local from, to = host.recordOf(giverId), host.recordOf(receiverId)
+    local session = host.sessionOf(from)
+    if session == nil then
+        return { ok = false, reason = "NotLoaded" }
+    elseif from == to then
+        return { ok = false, reason = "SameRecord" }
+    elseif host.locate(to) == nil then
+        return { ok = false, reason = "NoTarget" }
+    elseif not host.canMoveValue(session) then
+        return { ok = false, reason = "NotConfirmed" }
+    end
+    local closed: PlayerDataTypes.Reason? = host.allow(session, product.transfer.channel)
+    if closed ~= nil then
+        return { ok = false, reason = closed }
+    end
+    -- A new table: a zone is replaced, never changed in place.
+    local intents = readIntents(host.zone(session, GiftFormat.ZONE))
+    intents[tostring(productId)] = { to = receiverId }
+    host.setZone(session, GiftFormat.ZONE, intents)
+    host.services.report.count(GiftFormat.COUNT_PREPARED, 1)
+
+    local outcome: PlayerDataTypes.SaveOutcome = context.playerData.saveAsync(giverId)
+    if outcome == "Saved" then
+        return { ok = true, value = nil }
+    elseif outcome == "Unknown" then
+        return { ok = false, reason = "SaveUnknown" }
+    elseif outcome == "NotOwned" then
+        return { ok = false, reason = "NotOwned" }
+    elseif outcome == "Failed" then
+        return { ok = false, reason = "SaveFailed" }
+    end
+    return exhaustiveMatch(outcome)
+end
+
+return prepareGift

@@ -223,6 +223,13 @@ return function(services: PlayerData.Services, userId: number)
         local _unlocked = active and status == "Owned"
     end)
     stopPasses()
+    -- A product bought for another player, over the receipts and the inbox (A33).
+    local gifts = PlayerData.createGifts(playerData, receipts, inbox)
+    local _intended = gifts.--[[@gifts]]intended
+    local ready = gifts.prepareAsync(userId, 1234567892, --[[@gifts.wrong="ten")]]1234567893)
+    if not ready.ok then
+        local _why = ready.--[[@gifts.refused]]reason
+    end
 
     local stopListening = coinsSlice.changed(function(_, new, old, operation)
         local _moved = new.--[[@changed.new]]balance - old.balance
