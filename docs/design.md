@@ -3688,6 +3688,8 @@ sends the player away with its message for a failed load; the breaker of I4 coun
   slice's own wins over): an old sample with a field the build dropped fails as a refused load
   `(UnknownKeys)`, naming the file, the sample, the slice and the path.
 
+- A slice may name the fields its default cannot hold, `optional = { "lastDaily", "pet.nickname" }` (paths with dots for nested records), because a typed field `lastDaily: number?` is absent from a default (`DeclarationTypes.SliceDefinition.optional`, `Entry.optional`). `checkOptional` raises at declaration for a name the default holds or whose parent record it lacks; `findUnknownKeys` skips a listed path. Types are erased at run time, so `Testing.checkDeclarations` and `checkMigrations` cannot tell that a typed slice has optional fields: the documentation says to list them before turning the option on.
+
 **Existing records**: untouched; `keep` is today's behaviour. A game that turns `refuse` on while
 its records hold fields from an old build must first drop them by a migration, and the page of
 the option says it. **Bench**: specs only.

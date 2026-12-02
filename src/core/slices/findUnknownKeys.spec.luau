@@ -154,4 +154,51 @@ return function(spec: SpecTypes.Spec)
         local record = readRecord(world.stored(name.store, name.key))
         expect.truthy(record ~= nil and record.data.extras ~= nil, "the unknown slice is kept through the save")
     end)
+
+    -- A typed slice with `lastDaily: number?` and a nested `pet.nickname`, which the default leaves out.
+    local function optionalRegistry(names: { string }?): SliceTypes.Registry
+        local built: SliceTypes.Registry = { slices = {}, order = {}, unknownSlices = "keep" }
+        declareSlice(built, {
+            key = "coins",
+            default = { balance = 0, pet = { name = "" } },
+            unknownFields = "refuse",
+            optional = names,
+        })
+        return built
+    end
+
+    spec.test("an optional field the slice lists loads, and the same field unlisted refuses", function(expect)
+        local data: { [string]: unknown } = { coins = { balance = 3, lastDaily = 7, pet = { name = "a" } } }
+        expect.equal(load(optionalRegistry({ "lastDaily" }), data).ok, true)
+        local refused = load(optionalRegistry(nil), data)
+        expect.equal(refused.ok, false)
+        expect.equal(refused.detail, 'slice "coins" holds the field "lastDaily", which this build does not declare')
+        expect.equal(load(optionalRegistry({ "other" }), data).ok, false, "only the listed name is skipped")
+    end)
+
+    spec.test("an optional path with dots skips a nested field only", function(expect)
+        local listed = optionalRegistry({ "pet.nickname" })
+        local nested: { [string]: unknown } = { coins = { balance = 3, pet = { name = "a", nickname = "b" } } }
+        expect.equal(load(listed, nested).ok, true)
+        local top: { [string]: unknown } = { coins = { balance = 3, nickname = "b", pet = { name = "a" } } }
+        expect.equal(load(listed, top).ok, false, "the same name at the top is not the nested path")
+        expect.equal(load(optionalRegistry(nil), nested).ok, false)
+    end)
+
+    spec.test("an optional name the default holds, or whose record it lacks, fails at declaration", function(expect)
+        local held = expect.fails(function()
+            optionalRegistry({ "balance" })
+        end)
+        expect.truthy(
+            string.find(held, 'lists "balance" as optional, but its default already holds it', 1, true) ~= nil
+        )
+        local nested = expect.fails(function()
+            optionalRegistry({ "pet.name" })
+        end)
+        expect.truthy(string.find(nested, 'lists "pet.name"', 1, true) ~= nil)
+        local orphan = expect.fails(function()
+            optionalRegistry({ "bag.size" })
+        end)
+        expect.truthy(string.find(orphan, 'has no record "bag"', 1, true) ~= nil)
+    end)
 end

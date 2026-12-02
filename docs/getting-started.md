@@ -136,6 +136,8 @@ local addItem = inventory.operation({
 
 An operation can say no: it returns `nil` instead of new data, and a second value that says why. Such an operation states what it returns, as in `: ({ balance: number }?, string?)`. `Inventory` names the type of the inventory, so the default `{ items = {} }` is not read as an empty table.
 
+A field of a type that may be absent (`lastDaily: number?`) is left out of the default, and the slice lists it in `optional = { "lastDaily" }` (a field of a nested record is a path, `"pet.nickname"`) so that `unknownFields = "refuse"` does not turn away a record that holds it. A name the default already holds is an error at declaration.
+
 The `run` of `addItem` changes `data` in place and returns it. That is allowed: `run` gets a copy of the data, never the saved value.
 
 Last, the shop itself. Put a Part named `Shop` in Workspace with a ProximityPrompt inside, and a RemoteEvent named `ShopMessage` in ReplicatedStorage (a LocalScript of yours shows its text). Add `local ReplicatedStorage = game:GetService("ReplicatedStorage")` at the top of the script, and these lines after the leaderboard code:

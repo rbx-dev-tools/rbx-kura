@@ -36,7 +36,7 @@ end
 
 -- The path of the first field of `value` its template lacks, looking into the fields that are
 -- records on both sides.
-local function findField(value: unknown, template: unknown, path: string): string?
+local function findField(value: unknown, template: unknown, path: string, optional: { [string]: boolean }): string?
     local shape, fields = asTable(template), asTable(value)
     if shape == nil or fields == nil or next(shape) == nil or shape[1] ~= nil then
         return nil
@@ -44,9 +44,12 @@ local function findField(value: unknown, template: unknown, path: string): strin
     for _, name in sortedNames(fields) do
         local here = if path == "" then name else `{path}.{name}`
         if shape[name] == nil then
-            return here
+            if not optional[here] then
+                return here
+            end
+            continue
         end
-        local inner = findField(fields[name], shape[name], here)
+        local inner = findField(fields[name], shape[name], here, optional)
         if inner ~= nil then
             return inner
         end
@@ -71,7 +74,7 @@ local function findUnknownKeys(
         local entry = registry.slices[key]
         local value = options.values[key]
         if entry.unknownFields == "refuse" and entry.explain ~= nil and value ~= nil and record.data[key] ~= nil then
-            local path = findField(value, entry.default, "")
+            local path = findField(value, entry.default, "", entry.optional)
             if path ~= nil then
                 return { slice = key, path = path }
             end

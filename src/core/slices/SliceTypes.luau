@@ -27,6 +27,8 @@ export type Definition = {
     replayCheck: boolean?,
     validateEveryWrite: boolean?,
     unknownFields: ControlTypes.UnknownKeys?,
+    -- Fields the default cannot hold because their type is optional (A21), as paths: "lastDaily", "pet.nickname".
+    optional: { string }?,
     -- The kind of record that holds the slice (N7); nil for a profile and a world record.
     kind: NamingTypes.RecordKind?,
 }
@@ -70,6 +72,8 @@ export type Entry = {
     validateEveryWrite: boolean,
     -- Whether a field of the stored value the default does not declare refuses the load (A21).
     unknownFields: ControlTypes.UnknownKeys,
+    -- The paths `unknownFields = "refuse"` does not search: the optional fields of the slice (A21).
+    optional: { [string]: boolean },
     -- The frozen tables of this slice's values already checked, with their estimated size in
     -- bytes (design 19.4): weak, so a table no value holds any more is forgotten.
     checked: { [unknown]: number },

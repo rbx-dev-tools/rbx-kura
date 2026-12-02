@@ -112,6 +112,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
     },
     slice = {
         key = true,
+        optional = true,
         default = true,
         studio = true,
         validate = true,

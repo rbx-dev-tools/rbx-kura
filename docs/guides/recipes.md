@@ -56,18 +56,23 @@ return function(playerData: PlayerData.PlayerData, earn: PlayerData.Operation<nu
             return { lastDay = today }, nil
         end,
     })
-    -- In a game, `unixSeconds` is `os.time()`.
-    return function(userId: number, unixSeconds: number): PlayerData.Result<{ unknown }>
+    return function(userId: number): PlayerData.Result<{ unknown }>
+        -- "Now" is a stamp of the data store service, never `os.time()`: the stamp of this load.
+        local info = playerData.info(userId)
+        local now = if info ~= nil then info.loaded or info.updated else nil
+        if now == nil then
+            return { ok = false, reason = "NotLoaded", detail = "the record has no stamp yet" }
+        end
         -- All or nothing: the day is marked and the coins arrive, or neither happens.
         return playerData.applyAll({
-            playerData.step(userId, claim, unixSeconds // 86400),
+            playerData.step(userId, claim, now // 86400),
             playerData.step(userId, earn, 100),
         })
     end
 end
 ```
 
-The function it returns refuses a second claim on the same day with `Refused`. The day is that of the server's clock, so the reward changes at midnight UTC.
+The function it returns refuses a second claim on the same day with `Refused`. A server's clock is never used here: a calendar day needs a date, and the service gives only stamps, so "now" is `info.loaded` (the service's stamp of the write that took the record), or `info.updated` on a first session, and the reward changes at midnight UTC of that stamp. A session that crosses midnight claims again at its next load.
 
 ## Offline earnings
 

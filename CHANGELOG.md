@@ -256,6 +256,12 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   branch.
 - `Testing.checkMigrations` takes the same two options: an old sample that holds a field the
   build dropped without a migration fails there, with the slice and the path.
+- A slice lists the fields its default cannot hold (a typed `lastDaily: number?`) in
+  `optional = { "lastDaily", "pet.nickname" }`, paths with dots for nested records: `unknownFields`
+  skips them. A listed name the default already holds raises at declaration. Nothing can warn a
+  game that turns the option on and forgets the list (types are erased at run time).
+- The "Daily reward" recipe takes its day from the stamp of the data store service
+  (`info.loaded`), not from `os.time()`.
 
 ### Fixed
 
