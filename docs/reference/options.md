@@ -73,6 +73,7 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`maxBytes`](#maxbytes) | instance, slice | 262,144 | as set |
 | [`refuseBuffers`](#refusebuffers) | instance, slice | off | as set |
 | [`budgetReserve`](#budgetreserve) | instance | 0.5 | as set |
+| [`renewSeconds`](#renewseconds) | instance | 10 | as set |
 | [`debug`](#debug) | instance | off | as set |
 | [`freshReadBeforeWrite`](#freshreadbeforewrite) | instance | off | as set |
 | [`rollout`](#rollout) | instance | `"atOnce"` | as set |
@@ -123,7 +124,21 @@ Refuses a buffer in the stored value of a slice. A data store keeps the bytes of
 
 ### `budgetReserve`
 
-The share of each request budget (the server's and the experience's) left to your game's own data store requests. The library keeps its writes within the rest: saves with changes may use up to 95 % of a budget, pure renewals 85 %, and when the room is short the renewals stretch, up to 20 seconds apart. 0.5 leaves your game half of what each player brings and the whole base of the experience; raise it when your game makes many requests of its own.
+The share of each request budget (the server's and the experience's) left to your game's own data store requests. The library keeps its writes within the rest: saves with changes may use up to 95 % of a budget, pure renewals 85 %, and when the room is short the renewals stretch, up to two [renewal periods](#renewseconds) apart. 0.5 leaves your game half of what each player brings and the whole base of the experience; raise it when your game makes many requests of its own.
+
+### `renewSeconds`
+
+The renewal period, in seconds: how often a session saves its records and renews its hold on them. **10 by default**, accepted **from 10 to 30**; `createPlayerData` raises on any other value. The rest of the session follows from it: the lease is three periods (a server whose saves fail stops letting value leave five seconds before its end), a save waiting for the request budget waits two periods at most, the second save before an announced restart comes one period ahead, and a load gives up 60 seconds after the lease of the server it waits for.
+
+| Renewal every | Writes per player per minute | Share of the experience's writes on a full server ([bench](../bench.md#the-renewal-period)) | Lost at worst by a crash | A crashed server's players load again after |
+|---|---|---|---|---|
+| **10 s** (default) | 6 | 26.3 % | about 10 s | about 35 s |
+| 20 s | 3 | RENEW20 | about 20 s | about 65 s |
+| 30 s | 2 | RENEW30 | about 30 s | about 95 s |
+
+A longer period writes less and leaves more of the budget to your game, and loses more on a crash and makes the players of a crashed server wait longer to load. A normal handover (a teleport, a server change, a shutdown) waits for none of this: the holder is asked for the record and gives it, in 1.2 to 1.6 seconds as measured between live servers. **Leave it** at 10 unless your game makes many data store requests of its own (then raise [`budgetReserve`](#budgetreserve) first) or a player's progress between two saves is cheap to lose.
+
+Under 10 seconds the renewals of a full server would take more than the 35 % of the writes a player brings that the library allows itself (E10); over 30 seconds no bench run proves it yet. Servers of two periods may run side by side, during an update that changes it: each writes its lease in the record, and a server that waits for a record waits the longer of its own lease and the holder's (scenario `renewalPeriodMixed`).
 
 ### `debug`
 
@@ -186,18 +201,6 @@ memory stores in use (Studio API access is off): nothing is saved to Roblox's da
 ```
 
 Memory stores start empty at every server start, and two instances of one server share them. **Leave it** at `"auto"`, and turn Studio access on (Game Settings, Security) when a test must keep data between sessions.
-
-## The renewal period
-
-A session renews its hold on a record with its periodic save, **every 10 seconds** in version 0.1.0. It is a constant today, not an option (`SessionFormat.RENEW_PERIOD_SECONDS`, with a lease of three periods). The trade-off it sets, for the day it becomes one:
-
-| Renewal every | Requests per player per minute | Lost at worst by a crash | A dead server's record is taken after |
-|---|---|---|---|
-| **10 s** (today) | 6 | about 10 s | about 35 s |
-| 30 s | 2 | about 30 s | about 1 min 45 |
-| 60 s | 1 | about 1 min | about 3 min 30 |
-
-A player brings 20 writes a minute to the budget of the experience. A normal handover (a teleport, a server change) waits for none of this: the holder is asked for the record and gives it, in 1.2 to 1.6 seconds as measured between live servers.
 
 ## What is not an option
 

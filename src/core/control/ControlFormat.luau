@@ -60,6 +60,15 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
         default = BudgetFormat.RESERVE,
         development = "asSet",
     },
+    -- The renewal period, in seconds (E3, E10): the periodic save, the most a crash loses; the
+    -- lease, the stretch of a save waiting for the budget and the load timeout follow from it
+    -- (`sessionTimes`). Refused outside the range the bench proved.
+    renewSeconds = {
+        scopes = { "instance" },
+        kind = "period",
+        default = SessionFormat.RENEW_PERIOD_SECONDS,
+        development = "asSet",
+    },
     -- The events of every protocol step, at the level `debug` (X7). Also switched live.
     debug = { scopes = { "instance" }, kind = "boolean", default = false, development = "asSet" },
     -- How long a view is answered from the memory of this server, in seconds (A17, design 29.1).
@@ -146,10 +155,11 @@ local ROWS: { ControlTypes.Row } = {
         where = "the fields `game`, `environment`, `place` and `testRun` of the instance",
     },
     {
-        row = "Lease, renewal period, margins, wait on join, load timeout (P2 to P4, E3)",
-        kind = "elsewhere",
-        where = "SessionFormat",
+        row = "Renewal period, `renewSeconds`, and the lease, the wait of a save for the budget and the load timeout that follow from it (P2 to P4, E3, E10)",
+        kind = "options",
+        options = { "renewSeconds" },
     },
+    { row = "Margins, wait on join (P2 to P4)", kind = "elsewhere", where = "SessionFormat" },
     {
         row = "Retries and back-off after a throttle code (E3)",
         kind = "elsewhere",

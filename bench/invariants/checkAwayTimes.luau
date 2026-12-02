@@ -121,7 +121,7 @@ local checkAwayTimes: InvariantTypes.Check = function(facts, report)
         local gap = loaded - stampOf(lastOwner)
         if away < gap - tolerance then
             breach(event, "a time away under the gap between the service's stamps", `{away} s for {gap} s`)
-        elseif away > gap + InvariantFormat.AWAY_OVER_SECONDS + tolerance then
+        elseif away > gap + (facts.adapter.renewSeconds or InvariantFormat.AWAY_OVER_SECONDS) + tolerance then
             breach(event, "a time away over the gap by more than a renewal period", `{away} s for {gap} s`)
         end
     end

@@ -15,6 +15,7 @@ local function createBuild(changes: Changes?): GameTypes.Build
         rollout = given.rollout or "atOnce",
         brokenValidate = given.brokenValidate == true,
         leak = given.leak or 0,
+        renewSeconds = given.renewSeconds,
     }
 end
 

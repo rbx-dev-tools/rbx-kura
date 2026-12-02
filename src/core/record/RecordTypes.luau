@@ -8,6 +8,10 @@ export type Owner = {
     epoch: number,
     -- Goes up by one at every write of the owner. The sign of life a taker watches.
     renewCount: number,
+    -- The lease of the owner, in seconds: a taker waits at least this long plus its margin (P3),
+    -- whatever its own period. Absent in a record written before it was stored, and when nobody
+    -- holds the record.
+    lease: number?,
 }
 
 -- The last write of an owner, so an owner can recognise its own write after an error (E1).

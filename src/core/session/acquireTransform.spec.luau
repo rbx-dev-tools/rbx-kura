@@ -19,6 +19,7 @@ local function input(
     return {
         sessionId = MINE,
         observed = observed,
+        lease = 30,
         due = due,
         request = quiet ~= true,
         written = WRITTEN,
@@ -53,7 +54,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("an absent key gives a new record at epoch 1, with no data", function(expect)
         local record, seen = acquireTransform(input(nil, false, nil), nil)
         expect.equal(seen.outcome, "Acquired")
-        expect.equal(if record then record.meta.owner else nil, { sessionId = MINE, epoch = 1, renewCount = 0 })
+        expect.equal(
+            if record then record.meta.owner else nil,
+            { sessionId = MINE, epoch = 1, renewCount = 0, lease = 30 }
+        )
         expect.equal(if record then record.data else nil, {})
     end)
 
@@ -61,7 +65,10 @@ return function(spec: SpecTypes.Spec)
         local record, seen = acquireTransform(input(nil, false, nil), stored(nil, nil))
         expect.equal(seen.outcome, "Acquired")
         expect.equal(seen.adopted, false)
-        expect.equal(if record then record.meta.owner else nil, { sessionId = MINE, epoch = 4, renewCount = 0 })
+        expect.equal(
+            if record then record.meta.owner else nil,
+            { sessionId = MINE, epoch = 4, renewCount = 0, lease = 30 }
+        )
         expect.equal(if record then record.data else nil, { coins = { balance = 12 } }, "write 1 never writes data")
     end)
 
@@ -83,7 +90,10 @@ return function(spec: SpecTypes.Spec)
         expect.equal((acquireTransform(input(renewed, true, nil), value)), nil, "the counter moved: nothing")
         local record, seen = acquireTransform(input(HOLDER, true, nil), value)
         expect.equal(seen.outcome, "Acquired")
-        expect.equal(if record then record.meta.owner else nil, { sessionId = MINE, epoch = 4, renewCount = 0 })
+        expect.equal(
+            if record then record.meta.owner else nil,
+            { sessionId = MINE, epoch = 4, renewCount = 0, lease = 30 }
+        )
         expect.equal(if record then record.meta.release else "kept", nil, "the request is cleared")
     end)
 
@@ -99,7 +109,10 @@ return function(spec: SpecTypes.Spec)
         expect.equal(saw.outcome, "Waiting")
         local taken, took = acquireTransform(input(HOLDER, true, nil, true), stored(THEIRS, nil))
         expect.equal(took.outcome, "Acquired")
-        expect.equal(if taken then taken.meta.owner else nil, { sessionId = MINE, epoch = 4, renewCount = 0 })
+        expect.equal(
+            if taken then taken.meta.owner else nil,
+            { sessionId = MINE, epoch = 4, renewCount = 0, lease = 30 }
+        )
         local free, got = acquireTransform(input(nil, false, nil, true), stored(nil, nil))
         expect.equal(got.outcome, "Acquired", "a record nobody holds is taken as by any load")
         expect.equal(if free then free.meta.owner.sessionId else nil, MINE)

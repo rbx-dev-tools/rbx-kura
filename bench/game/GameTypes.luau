@@ -85,6 +85,9 @@ export type Build = {
     brokenValidate: boolean,
     -- A bug of the build: every earn gives this many coins that nothing accounts for.
     leak: number,
+    -- The renewal period the build sets, for a library that has the option (`renewSeconds`): nil
+    -- keeps the adapter's. Only the core reads it.
+    renewSeconds: number?,
 }
 
 -- What becomes of a teleport once the game calls TeleportService: the player arrives at the other
@@ -185,6 +188,7 @@ export type BuildChanges = {
     rollout: Rollout?,
     brokenValidate: boolean?,
     leak: number?,
+    renewSeconds: number?,
 }
 
 export type Inspection = {

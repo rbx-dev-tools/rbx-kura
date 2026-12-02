@@ -35,6 +35,7 @@ local refusedString = require("./stories/refusedString")
 local rejoinOldPlayerReferenced = require("./stories/rejoinOldPlayerReferenced")
 local releaseWrittenButErrored = require("./stories/releaseWrittenButErrored")
 local renewalFailing = require("./stories/renewalFailing")
+local renewalPeriodMixed = require("./stories/renewalPeriodMixed")
 local repeatedSaveFailures = require("./stories/repeatedSaveFailures")
 local replayedDelivery = require("./stories/replayedDelivery")
 local reserveKept100 = require("./stories/reserveKept100")
@@ -81,6 +82,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     lostReleaseMessage,
     clockSkew,
     renewalFailing,
+    renewalPeriodMixed,
     stolenReleasedThenOldWrites,
     massDepartures,
     repeatedSaveFailures,

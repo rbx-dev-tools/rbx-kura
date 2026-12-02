@@ -18,7 +18,9 @@ local function readOwner(value: unknown): RecordTypes.Owner?
         return nil
     end
     local holder: string? = if type(sessionId) == "string" then sessionId else nil
-    return { sessionId = holder, epoch = epoch, renewCount = renewCount }
+    -- A lease that is not a positive number is no lease: the taker then waits its own.
+    local lease: number? = if type(fields.lease) == "number" and fields.lease > 0 then fields.lease else nil
+    return { sessionId = holder, epoch = epoch, renewCount = renewCount, lease = if holder ~= nil then lease else nil }
 end
 
 local function readLastSession(value: unknown): RecordTypes.LastSession?

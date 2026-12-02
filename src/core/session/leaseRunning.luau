@@ -17,7 +17,7 @@ local function leaseRunning(context: SessionTypes.Context, session: SessionTypes
         return false
     end
     local elapsed = elapsedSince(leaseStart, context.services.clocks)
-    return elapsed < SessionFormat.LEASE_SECONDS - SessionFormat.MOVE_MARGIN_SECONDS
+    return elapsed < context.times.lease - SessionFormat.MOVE_MARGIN_SECONDS
 end
 
 return leaseRunning

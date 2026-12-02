@@ -96,7 +96,8 @@ The developer keeps control of everything that is a trade-off. The library picks
 | Compact stored form | slice | off: plain JSON (S4) | as set |
 | Buffers in a slice, refused with `refuseBuffers` | instance, slice | off: buffers are accepted | as set |
 | Store and key naming (N3) | instance | the naming function | Studio never names a production store |
-| Lease, renewal period, margins, wait on join, load timeout (P2 to P4, E3) | instance | measured by the bench (section 8) | as set |
+| Renewal period, `renewSeconds`, and the lease, the wait of a save for the budget and the load timeout that follow from it (P2 to P4, E3, E10) | instance | 10: seconds, from 10 to 30, the range the bench proved; the lease is three periods, a save waits for the budget two at most, a load gives up 60 s after a lease | as set |
+| Margins, wait on join (P2 to P4) | instance | measured by the bench (section 8) | as set |
 | Retries and back-off after a throttle code (E3) | instance | measured | as set |
 | Share of the request budget left to the game, `budgetReserve` (E3) | instance | 0.5: half of what the players of a server bring | as set |
 | Fresh read before a write that may commit (P7) | instance | off | as set |

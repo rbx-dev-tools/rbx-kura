@@ -3,7 +3,7 @@
 --
 --   1. Every held record is saved at once, each through its lane: whatever happens next, the most
 --      a player loses is what they did since the announcement.
---   2. `RESTART_SAVE_LEAD_SECONDS` before the announced time, every held record is saved again.
+--   2. One renewal period (`context.times.restartLead`) before the announced time, every held record is saved again.
 --
 -- Nothing is closed and nothing is released: a restart may come well after the time announced
 -- (requirements, section 0), and a server closed early would leave the players who stayed with
@@ -17,7 +17,6 @@
 -- The time left is read on the wall clock of this server, the only clock that shares its origin
 -- with the announced time. It is no safety rule: a clock that is off moves the second save, and
 -- the periodic saves and BindToClose do not depend on it.
-local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local saveHeldSessions = require("./saveHeldSessions")
 
@@ -41,7 +40,7 @@ local function restartSessions(context: SessionTypes.Context, restartAt: number)
         context.cancelRestart = nil
         cancel()
     end
-    local left = restartAt - services.clocks.time() - SessionFormat.RESTART_SAVE_LEAD_SECONDS
+    local left = restartAt - services.clocks.time() - context.times.restartLead
     if left <= 0 then
         return
     end

@@ -58,6 +58,7 @@ local restartSessions = require("../session/restartSessions")
 local saveInfoOf = require("../session/saveInfoOf")
 local schemaOf = require("../slices/schemaOf")
 local sessionInfo = require("../session/sessionInfo")
+local sessionTimes = require("../session/sessionTimes")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
 local userIdOf = require("./userIdOf")
@@ -119,6 +120,7 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
         averageWarned = false,
         cancelRestart = nil,
         restartAt = nil,
+        times = sessionTimes(settings.renewSeconds),
         mode = settings.mode,
         environment = environment,
         settings = settings,

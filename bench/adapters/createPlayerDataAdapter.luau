@@ -87,7 +87,12 @@ type Held = {
 -- default, which freezes every value handed out; false turns it off (docs/values.md compares the
 -- two). The bench marks its servers as the test world, which forces the freeze (C4): with false,
 -- the servers are left unmarked so the option is taken as set, as on a live server.
-local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: boolean?): AdapterTypes.Adapter
+-- `renewSeconds` is the option of the core: nil keeps its default period.
+local function createPlayerDataAdapter(
+    mode: ControlTypes.Mode,
+    freezeValues: boolean?,
+    renewSeconds: number?
+): AdapterTypes.Adapter
     local unlocked = mode == "unlocked"
     local naming: NamingTypes.Context = {
         game = CoreAdapterFormat.GAME,
@@ -111,6 +116,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             freezeValues = freezeValues,
             rollout = options.build.rollout,
             budgetReserve = options.budgetReserve,
+            renewSeconds = options.build.renewSeconds or renewSeconds,
             viewReadsPerMinute = options.viewReadsPerMinute,
             -- Slots and member records (N7, N8): an unlocked instance holds no value and no lease,
             -- so it keeps to profiles.
@@ -465,6 +471,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             return if subject ~= nil and subject.kind == "player" then subject.userId else nil
         end,
         locksInKey = not unlocked,
+        renewSeconds = renewSeconds,
         readStored = readCoreStored,
         tamper = tamperCoreRecord,
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },

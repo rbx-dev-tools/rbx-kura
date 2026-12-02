@@ -3,12 +3,13 @@
 local RecordFormat = require("./RecordFormat")
 local RecordTypes = require("./RecordTypes")
 
-local function createRecord(sessionId: string, written: RecordTypes.Written): RecordTypes.Record
+-- `lease` is the lease of the session that takes it (`owner.lease`), nil for a record nobody owns.
+local function createRecord(sessionId: string, written: RecordTypes.Written, lease: number?): RecordTypes.Record
     return {
         format = RecordFormat.FORMAT,
         data = {},
         meta = {
-            owner = { sessionId = sessionId, epoch = 1, renewCount = 0 },
+            owner = { sessionId = sessionId, epoch = 1, renewCount = 0, lease = lease },
             written = written,
         },
         zones = {},

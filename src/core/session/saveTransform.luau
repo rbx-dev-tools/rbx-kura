@@ -97,7 +97,12 @@ local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?
         format = record.format,
         data = data,
         meta = {
-            owner = { sessionId = holder, epoch = owner.epoch, renewCount = owner.renewCount + 1 },
+            owner = {
+                sessionId = holder,
+                epoch = owner.epoch,
+                renewCount = owner.renewCount + 1,
+                lease = if holder ~= nil then input.lease else nil,
+            },
             lastSession = { session = input.sessionId, revision = input.revision },
             -- A request for another session is dropped; one for this session stays until the release.
             release = if seen.requested then release else nil,

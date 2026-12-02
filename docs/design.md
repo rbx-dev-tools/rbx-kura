@@ -363,6 +363,9 @@ export type Owner = {
     epoch: number,
     -- Goes up by one at every write of the owner. The sign of life a taker watches.
     renewCount: number,
+    -- The lease of the owner, in seconds (the option `renewSeconds` times three): a taker waits at
+    -- least this plus its margin (7.5). Absent in a record of an earlier version, and once released.
+    lease: number?,
 }
 
 -- The last write of an owner, so an owner can recognise its own write after an error (E1).
@@ -474,7 +477,7 @@ not yet applied, held by a server.
         seasonPass = { tier = 3 }, -- declared by another place of the universe: kept as it is
     },
     meta = {
-        owner = { sessionId = "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20#12", epoch = 41, renewCount = 7 },
+        owner = { sessionId = "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20#12", epoch = 41, renewCount = 7, lease = 30 },
         lastSession = { session = "8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20#12", revision = 7 },
         migrations = { "coins/balance-table" },
         written = {
@@ -522,7 +525,8 @@ them before version 1 (requirements, section 8). The values below are where the 
 
 | Name | Start | Why this value |
 |---|---|---|
-| `LEASE_SECONDS` | 30 | Long enough to survive two failed renewals. Short enough that taking a dead holder's record (35 s) beats the baseline's 46.7 s. |
+| `RENEW_PERIOD_MIN_SECONDS`, `RENEW_PERIOD_MAX_SECONDS` | 10, 30 | The range of the option `renewSeconds` (18.1), which the bench proved (docs/bench.md, "The renewal period"). Every duration below that follows from the period is that of the default, 10 s; an instance uses those of its own period, `sessionTimes`: the lease three periods, the stretch two, the restart lead one, the load timeout the lease plus 60 s. |
+| `LEASE_SECONDS` | 30 | Long enough to survive two failed renewals. Short enough that taking a dead holder's record (35 s) beats the baseline's 46.7 s. | The lease is written in the record (`owner.lease`, 4.1), and a taker waits the longer of its own and that one, up to `LEASE_MAX_SECONDS` (90): servers of two periods, during an update, never take from each other early (`renewalPeriodMixed`). |
 | `RENEW_PERIOD_SECONDS` | 10 | The renewal is the periodic save (E3), so this is also the most a crash loses (baseline: 270 s, or 62 s with a 60 s auto-save) and the longest a holder takes to see a release request. 6 commits a minute per player. Measured on the real service: a commit draws one `UpdateAsync` and one write and no read, a cancelled call draws nothing, and a server with no player starts with 120 of each type. |
 | `RENEW_JITTER` | 0.2 | Spreads the renewals of players who joined together. |
 | `RENEW_STRETCH_SECONDS` | 20 | While the request budget is low, a periodic save waits for it at most until this long after the last one (23.4): one retry fits before the exits close at 25 s, and a taker still sees a live holder. |
@@ -535,7 +539,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `LOAD_POLL_SECONDS` | 0.5, 1, 1, 2, 2, then 4 | A released record is seen within a second; a wait of 35 s costs about 12 fresh reads, which draw on the read budget the saves leave untouched. |
 | `CACHE_WINDOW_SECONDS` | 5 | How long a value this server read may be served again to `GetAsync` and to a transform (6.5). About 4 s observed by qvyra; our run saw a stale value 2 s after a read. One second of margin. |
 | `FRESH_READ_BEFORE_WRITE` | false | A fresh read before every write that may commit. Off since run 2 on the real service showed a commit from a cached read to be refused and rerun (Q8, atomic in 3 of 3 rounds); kept as a named option (6.5). |
-| `LOAD_TIMEOUT_SECONDS` | 90 | More than the 30 s of `BindToClose` plus a takeover (35 s) plus retries (P4). |
+| `LOAD_TIMEOUT_SECONDS` | 90 | More than the 30 s of `BindToClose` plus a takeover (35 s) plus retries (P4). A load that waits for a holder with a longer stored lease waits that lease plus 60 s. |
 | `REJOIN_WAIT_SECONDS` | 30 | How long a load waits for this server's own release in flight. |
 | `RESTART_SAVE_LEAD_SECONDS` | 10 | How long before the time of an announced restart every record is saved a second time (E8, 23.6): one renewal period, so the save lands before that time on a slow data store and with a wall clock that disagrees with the platform's. Nothing is released then. Not measured on the platform. |
 | `RELEASE_GIVE_UP_SECONDS` | 25 | A release that cannot land is abandoned; the lease then ends by itself. |
@@ -885,7 +889,7 @@ The load loop, `loadSession`:
    read shows a free record, a missing request or a takeover that is due. A holder that is alive reads the request at its next renewal, at most `RENEW_PERIOD_SECONDS`
    later, stops value moving and sends its release; the next poll after that finds no owner and
    acquires.
-4. When `takeoverDue` says the holder stayed the same for `LEASE_SECONDS + TAKEOVER_MARGIN_SECONDS`
+4. When `takeoverDue` says the holder stayed the same for its lease plus `TAKEOVER_MARGIN_SECONDS`, the lease being the longer of the taker's own and the holder's `owner.lease` (`observedLease`),
    since `observedAt`, the next call of write 1 carries `due = true`, and the transform takes the
    record **only if the stored owner is still exactly the one observed**.
 5. Give up at `LOAD_TIMEOUT_SECONDS`: the player is sent away with a message, nothing was written
