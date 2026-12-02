@@ -41,11 +41,9 @@ export type CheckMigrationsOptions = {
     folder: string,
     files: SnapshotFiles,
     json: Json,
-    -- The options of A21, as the game sets them on its instance: a sample that holds a slice or a
-    -- field the build does not declare then fails. A slice's own `unknownFields` is read from its
-    -- declaration. "keep" when absent.
+    -- The option of A21, as the game sets it on its instance: a sample that holds a slice the
+    -- build does not declare then fails. "keep" when absent.
     unknownSlices: ControlTypes.UnknownKeys?,
-    unknownFields: ControlTypes.UnknownKeys?,
 }
 
 -- The numbers of one other slice in a `v<m>.json` file: where it stood when the file was written.
@@ -99,8 +97,9 @@ export type FailOp =
     | "ListVersionsAsync"
     | "GetVersionAtTimeAsync"
 
--- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`).
-export type ModuleName = "receipts" | "inbox" | "drops" | "gamePasses"
+-- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`, and
+-- `MODULE_ZONE_PREFIXES` for a zone per kind).
+export type ModuleName = "receipts" | "inbox" | "orders" | "transactions" | "gifts" | "drops" | "gamePasses" | "shared"
 
 -- What a seeded story does to the next write of a key: nothing special, or one of the faults above.
 export type StoryFault = FailWhen | "none"

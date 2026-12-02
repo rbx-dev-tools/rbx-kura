@@ -81,7 +81,6 @@ export type Settings = {
     viewReadsPerMinute: number,
     storage: StorageOption,
     unknownSlices: UnknownKeys,
-    unknownFields: UnknownKeys,
 }
 
 return nil

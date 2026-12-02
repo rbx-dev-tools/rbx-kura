@@ -48,6 +48,17 @@ local function createWire(services: ServiceTypes.Services): CoreRunTypes.Wire
             SetAsync = function(_, key: string, value: unknown): string
                 return inner:SetAsync(key, value)
             end,
+            -- The decision key of a trade, removed by its coordinator (design 11.4).
+            RemoveAsync = function(_, key: string): (unknown, ServiceTypes.KeyInfo?)
+                if cut[`{name}/{key}`] then
+                    error(CoreRunFormat.CUT_ERROR, 0)
+                end
+                local remove = inner.RemoveAsync
+                if remove == nil then
+                    error("the data store port of this server has no RemoveAsync", 0)
+                end
+                return remove(inner, key)
+            end,
         }
         ports[name] = port
         return port
@@ -63,6 +74,9 @@ local function createWire(services: ServiceTypes.Services): CoreRunTypes.Wire
                     end
                     return services.dataStores.getFresh(name, key)
                 end,
+                -- The versions of a key, for the restore of the support tools (requirement X2).
+                listVersions = services.dataStores.listVersions,
+                versionAt = services.dataStores.versionAt,
             },
             clocks = services.clocks,
             tasks = services.tasks,

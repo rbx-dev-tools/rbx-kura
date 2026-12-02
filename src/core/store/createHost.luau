@@ -114,6 +114,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         nameStore = function(storeKind: string, subject: NamingTypes.Subject?): NamingTypes.Name
             return buildName(context.naming, storeKind, subject, isStudio)
         end,
+        storeName = function(kind: string): string
+            return buildName(context.naming, kind, nil, isStudio).store
+        end,
         sessionOf = sessionOf,
         reloading = function(id: PlayerDataTypes.Id): boolean
             return context.reloads[id] ~= nil

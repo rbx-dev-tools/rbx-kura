@@ -87,7 +87,6 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`viewReadsPerMinute`](#viewreadsperminute) | instance | 60 | as set |
 | [`storage`](#storage) | instance | `"auto"` | as set |
 | [`unknownSlices`](#unknownslices) | instance | `"keep"` | as set |
-| [`unknownFields`](#unknownfields) | instance, slice | `"keep"` | as set |
 
 ### `mode`
 
@@ -230,16 +229,7 @@ What a load does with a record that holds a slice this build does not declare, l
 
 **Turn it on** to find a slice removed by mistake, or a record another build wrote, in Studio and in your specs first. With places published apart, or a deployment in two steps, a refusing build turns away the records a newer build wrote: that is what the option asks for ([Deploying a format change](../guides/deploying-a-format-change.md#refusing-what-the-build-does-not-declare)).
 
-### `unknownFields`
-
-What a load does with a field of a slice that its default does not declare: a field renamed without a migration, or one a newer build added. Set on the instance, or on one slice, which wins.
-
-- `"keep"`: the field stays in the value, and the next save writes it again.
-- `"refuse"`: the load answers `UnknownKeys` with the slice and the path of the field (`settings.volume`), before the lock, and writes nothing.
-
-The search runs after the migrations, on the copy, in the tables the default describes as records (named fields), at any depth. It skips a map (an empty default), an array, and a slice whose `validate` you wrote, since there the keys are data or the shape is yours. **Turn it on** once the records hold no field of an old build: a game that turns it on with old fields still in its records first drops them by a migration. `Testing.checkMigrations` takes the same two options, so an old sample that holds a field the build dropped fails there, naming the slice and the path, not on a player.
-
-**Optional fields.** A default cannot hold a field whose type is optional (`Coins = { balance: number, lastDaily: number? }` has the default `{ balance = 0 }`), so a record that holds `lastDaily` would be refused as unknown. The slice lists such fields in `optional`, as paths with dots for nested records (`optional = { "lastDaily", "pet.nickname" }` beside `key` and `default`). A listed field is skipped by the search at its path. A name the default already holds, or whose parent record the default lacks, raises at declaration. Types are erased at run time, so nothing warns a game that turns the option on while a typed slice has optional fields and no list: list them before turning it on, and a spec that loads a record with each of them catches the rest.
+**A closed shape for one slice** is not an option: the type says which fields a slice has, but types are erased at run time, so a game that wants to refuse a stored value with a field it does not know gives that slice a strict `validate` ([A strict shape for a slice](../guides/recipes.md#a-strict-shape-for-a-slice)). A load whose slice fails its `validate` is refused as `Corrupt` or `MigrationFailed`, never reset.
 
 ## Options of a shared kind
 

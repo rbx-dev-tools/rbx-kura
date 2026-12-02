@@ -1,0 +1,68 @@
+-- `support`: restore and erasure on a real server (requirements X2, X5). A restore is refused
+-- with `Held` while the instance holds the record; the versions of the key list at least one; a
+-- restore of the released record to now lands, and the key then holds the coins saved, with no
+-- owner; the erasure answers ok and leaves the key empty; a restore of the erased key is refused
+-- with `Erased`. What restore offers on the service, one version per UTC hour, is in section 0.
+local CoreRunFormat = require("../CoreRunFormat")
+local CoreRunTypes = require("../CoreRunTypes")
+local checkScripts = require("./checkScripts")
+local numberOf = require("./numberOf")
+local pickEvents = require("./pickEvents")
+local textOf = require("./textOf")
+
+local SCENARIO = "support"
+
+local function checkSupport(events: { CoreRunTypes.Event }, findings: CoreRunTypes.Findings)
+    local complete = checkScripts(events, SCENARIO, { "E" }, findings)
+    local function step(name: string): CoreRunTypes.Fields?
+        local event = pickEvents(events, SCENARIO, "E", name, nil)[1]
+        if event == nil then
+            if complete then
+                findings.fail(`the tool never reached "{name}"`)
+            end
+            return nil
+        end
+        findings.measure(`{name}Seconds`, numberOf(event.fields, "seconds") or 0)
+        return event.fields
+    end
+    local function refused(name: string, reason: string)
+        local fields = step(name)
+        if fields ~= nil and (fields.ok == true or fields.reason ~= reason) then
+            findings.fail(`{name} answered {textOf(fields, "reason")}, not {reason}`)
+        end
+    end
+
+    refused("restoreHeld", "Held")
+    local listed = step("listed")
+    if listed ~= nil and (listed.ok ~= true or (numberOf(listed, "count") or 0) < 1) then
+        findings.fail(`the versions were not listed: {textOf(listed, "reason")}, {textOf(listed, "count")} versions`)
+    end
+    local restored = step("restored")
+    if restored ~= nil and restored.ok ~= true then
+        findings.fail(`the restore of the released record was refused: {textOf(restored, "reason")}`)
+    end
+    local erased = step("erased")
+    if erased ~= nil and erased.ok ~= true then
+        findings.fail(`the erasure was refused: {textOf(erased, "reason")}`)
+    end
+    refused("restoreErased", "Erased")
+
+    for _, snapshot in pickEvents(events, SCENARIO, "E", "snapshot", nil) do
+        local fields = snapshot.fields
+        local label = textOf(fields, "label")
+        if label == "restored" and restored ~= nil and restored.ok == true then
+            if fields.readable ~= true then
+                findings.doubt("the key could not be read after the restore")
+            elseif numberOf(fields, "coins") ~= CoreRunFormat.SUPPORT_COINS or fields.owner ~= nil then
+                findings.fail(
+                    `after the restore the key holds {textOf(fields, "coins")} coins and the owner`
+                        .. ` {textOf(fields, "owner")}: expected {CoreRunFormat.SUPPORT_COINS} and none`
+                )
+            end
+        elseif label == "erased" and erased ~= nil and erased.ok == true and fields.present == true then
+            findings.fail("the key still holds a value after the erasure")
+        end
+    end
+end
+
+return checkSupport

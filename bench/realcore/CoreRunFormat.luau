@@ -10,6 +10,8 @@ local PLAYERS: { [string]: number } = {
     crashTakeover = 1234567894,
     taskEnd = 1234567895,
     view = 1234567896,
+    trade = 1234567897,
+    support = 1234567898,
 }
 table.freeze(PLAYERS)
 
@@ -44,8 +46,9 @@ return table.freeze({
     -- The store of the marks the tasks leave for each other.
     SYNC_KIND = "sync",
     ROLES = table.freeze({ "A", "B", "C" }),
-    -- Every task of a run: the roles of the scenarios, then the one of the budget measurement.
-    TASK_ROLES = table.freeze({ "A", "B", "C", "D" }),
+    -- Every task of a run: the roles of the scenarios, the one of the budget measurement, then the
+    -- one of the support tools (`support`), on records of its own.
+    TASK_ROLES = table.freeze({ "A", "B", "C", "D", "E" }),
     BUDGET_ROLES = BUDGET_ROLES,
     BARRIER = BARRIER,
     DIRECT_ROLES = DIRECT_ROLES,
@@ -56,9 +59,11 @@ return table.freeze({
         "view",
         "leaseUnconfirmed",
         "crashTakeover",
+        "trade",
         "renewals",
         "budgetHold",
         "shared",
+        "support",
     }),
     -- Events that belong to no scenario: the start, the end, what the library reported.
     RUN = "run",
@@ -87,6 +92,14 @@ return table.freeze({
     PLAYERS = PLAYERS,
     -- The second record of the hand-over: a record of the world, named by a string.
     WORLD_ID = "chest",
+    -- The trade: the role that plays it, the world record that sells, what the player is given
+    -- first and what it pays, and how long the coordinator is given to remove the decision key
+    -- once the trade settled.
+    TRADE_ROLE = "C",
+    TRADE_WORLD_ID = "stall",
+    TRADE_COINS = 30,
+    TRADE_PRICE = 12,
+    DECISION_WAIT_SECONDS = 15,
     SLICE_KEY = "progress",
 
     -- A role stops starting scenarios when less than their need is left of this. Open Cloud stops
@@ -151,6 +164,8 @@ return table.freeze({
     SHARED_FLUSH_SECONDS = 1,
     SHARED_READ_SECONDS = 1,
     SHARED_WAIT_SECONDS = 120,
+    -- Saved by the holder of `support`, and what the restore to now must bring back.
+    SUPPORT_COINS = 17,
 
     -- The judge. The wall clocks of two servers may disagree by this much: an order of events
     -- closer than that is not decided.

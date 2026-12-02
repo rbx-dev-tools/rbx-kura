@@ -12,7 +12,7 @@ type Coins = { balance: number }
 
 return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins>)
     -- Takes back what a refunded pack gave, down to zero: the coins may be spent already.
-    coins.operation({
+    local refundPack = coins.operation({
         name = "Shop.refundPack",
         category = "Refund",
         run = function(data, amount: number)
@@ -23,18 +23,14 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins
 
     -- Each call yields, and answers a Result.
     local function refund(userId: number, purchaseId: string, coinsGiven: number)
-        return orders.refund(userId, {
-            purchase = purchaseId, -- the PurchaseId the receipts module granted
-            operation = "Shop.refundPack",
-            args = coinsGiven,
-            by = "refunds",
-        })
+        -- `purchaseId`: the PurchaseId the receipts module granted. `args` is checked against the operation.
+        return orders.refund(userId, purchaseId, refundPack, coinsGiven, { by = "refunds" })
     end
     local function hold(userId: number, ticket: string, note: string)
-        return orders.place(userId, { kind = "hold", by = "support", note = note }, ticket)
+        return orders.hold(userId, ticket, { by = "support", note = note })
     end
     local function lift(userId: number, ticket: string)
-        return orders.place(userId, { kind = "lift", by = "support" }, ticket)
+        return orders.lift(userId, ticket, { by = "support" })
     end
     -- What the key holds: what waits, what the owner refused and why, and the hold.
     local function review(userId: number): { string }
@@ -64,11 +60,13 @@ Every server that may hold a player's record must create the module, since the o
 
 ## The three kinds
 
-| Kind | What the owner does |
+| Call, kind | What the owner does |
 |---|---|
-| `apply` | Runs the operation named by `operation` with `args`, on its own memory, all or nothing, like any operation. `applied` fires with `origin = "order"`. The game's `allow` hooks are not asked: support decided. |
-| `hold` | Value stops moving out of the record: `canMoveValue` answers false and a move of value is refused with `OnHold`, until a `lift`. |
-| `lift` | Ends the hold. |
+| `orders.apply(id, orderId, operation, args, from)`, `apply` | Runs `operation` with `args`, on its own memory, all or nothing, like any operation. `applied` fires with `origin = "order"`. The game's `allow` hooks are not asked: support decided. |
+| `orders.hold(id, orderId, from)`, `hold` | Value stops moving out of the record: `canMoveValue` answers false and a move of value is refused with `OnHold`, until a `lift`. |
+| `orders.lift(id, orderId, from)`, `lift` | Ends the hold. |
+
+`from` says who sends the order and why: `{ by = "support", note = "ticket 4521" }`. The quota of a sender counts on `by`. An order keeps the name of its operation, not the handle: the server that applies it finds the operation among those its build declares, so `args` must be a value a data store keeps. The arguments are checked against the operation's type where the call is written.
 
 **A hold blocks moves of value only.** The player keeps playing, earning and saving: a hold is for the time an investigation takes (a chargeback, a suspected duplication), and freezing every change would lose the progress of a player who may well be innocent, and the saves a renewal carries. What it stops is what could hide value from the investigation: gifts, trades, drops, spending. Support's own orders go through a hold, since support is who holds: a refund on a held record still lands.
 
@@ -82,7 +80,7 @@ The change and the removal of the order go out in the same write, with the order
 
 ## What the calls answer
 
-`orders.place(id, request, orderId)` yields and answers a `Result`. The `orderId` is yours: a ticket number, an event and a user id, a code. **Send a retry with the same id**: if the first call landed, the retry answers `Duplicate`, which counts as placed.
+Each call yields and answers a `Result`. The `orderId` is yours: a ticket number, an event and a user id, a code. **Send a retry with the same id**: if the first call landed, the retry answers `Duplicate`, which counts as placed.
 
 | Reason | When |
 |---|---|
@@ -99,7 +97,7 @@ The bounds are options of `createOrders(playerData, { maxPending, maxPerSender, 
 
 ## Refunds
 
-A refund comes from the refund webhook, outside the game. The endpoint hands it to a tool that calls `orders.refund(id, { purchase, operation, args, by })`. The order's id is `refund/<purchase>`, so a refund delivered twice is one order. The owner first looks for the purchase id among the purchases the receipts module granted: a refund of a purchase the record never granted is refused with `NotGranted`, recorded and does nothing.
+A refund comes from the refund webhook, outside the game. The endpoint hands it to a tool that calls `orders.refund(id, purchase, operation, args, from)`, where `purchase` is the `PurchaseId` the webhook names. The order's id is `refund/<purchase>`, so a refund delivered twice is one order. The owner first looks for the purchase id among the purchases the receipts module granted: a refund of a purchase the record never granted is refused with `NotGranted`, recorded and does nothing.
 
 ## Placing an order from outside the game
 
@@ -116,6 +114,11 @@ lune run order -- 1234567890 mygame.players.production.v1 1234567890 hold null t
 
 A game's own Lune tool calls the functions behind it: `placeCloudOrder(call, request, orderId)` and `refundCloudOrder(call, refund)` (`tools/orders`), where `call` holds the transport (`liveTransport()` of `bench/cloud`), the API key, the target (`universeId`, `store`, `key`), the stamp of the write (`cloudStamp(os.time())`) and, when the game changed them, the limits given to `createOrders`.
 
-**The record is the one a server would have written.** The tool runs the transform `orders.place` runs, `orderTransform`, on the value it reads, and answers with the same reasons. What changes is the write: Open Cloud has no `UpdateAsync`, so the tool reads the entry with its etag, runs the transform, and writes back only if the entry is still the one it read (an update conditioned on the etag, or a creation that fails when the key exists). Never a blind set. When a server saved the record in between, the write is refused and the tool reads again, up to 5 times. The user ids and attributes of the key are sent back with the value, since an update clears those it does not carry. A record that cannot be read (`Corrupt`, `NewerData`) or is erased is never written. Its writes carry `meta.written = { build = "order-tool", server = "open-cloud", place = 0 }`, so a reader sees where the last write came from.
+**The record is the one a server would have written.** The tool runs the transform the calls of a server run, `orderTransform`, on the value it reads, and answers with the same reasons. What changes is the write: Open Cloud has no `UpdateAsync`, so the tool reads the entry with its etag, runs the transform, and writes back only if the entry is still the one it read (an update conditioned on the etag, or a creation that fails when the key exists). Never a blind set. When a server saved the record in between, the write is refused and the tool reads again, up to 5 times. The user ids and attributes of the key are sent back with the value, since an update clears those it does not carry. A record that cannot be read (`Corrupt`, `NewerData`) or is erased is never written. Its writes carry `meta.written = { build = "order-tool", server = "open-cloud", place = 0 }`, so a reader sees where the last write came from.
 
 Every request of the tool is taken from the budget the game's servers share with Open Cloud (requirements, section 0): an order is two to four requests.
+
+## How it is proved
+
+- Specs next to each file of `src/modules/orders` and `tools/orders`, and the fixture of this page, run against the memory world.
+- The bench scenarios `ordersWhilePlaying` and `refund` (`lune run bench -- sweep --scenario ordersWhilePlaying --adapter playerdata`): orders placed from a server and over Open Cloud on the simulated service while the player plays, moves and their server crashes, with one write in twelve landing and then raising; an order for a player who never played; a hold and its lift; a refund delivered twice. The invariants judge T3 (each order credited exactly once at rest), X4 (nothing leaves a record whose stored state is on hold) and T6 (a refund takes back once). 10 seeds each, no violation.

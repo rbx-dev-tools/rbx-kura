@@ -16,16 +16,13 @@ local function readClock(zones: { [string]: unknown }): RecordTypes.Clock?
     if fields == nil then
         return nil
     end
-    local sessions, ownerWrite, epoch = fields.sessions, fields.ownerWrite, fields.epoch
+    local sessions, ownerWrite = fields.sessions, fields.ownerWrite
     if type(sessions) ~= "number" or not isCount(sessions) then
         return nil
     end
-    local clock: RecordTypes.Clock = { sessions = sessions, holder = nil, ownerWrite = nil, epoch = nil }
+    local clock: RecordTypes.Clock = { sessions = sessions, holder = nil, ownerWrite = nil }
     if type(ownerWrite) == "number" and isFiniteNumber(ownerWrite) and ownerWrite >= 0 then
         clock.ownerWrite = ownerWrite
-    end
-    if type(epoch) == "number" and isCount(epoch) then
-        clock.epoch = epoch
     end
     local holder = asTable(fields.holder)
     local session = if holder then holder.session else nil

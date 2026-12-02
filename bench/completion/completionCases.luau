@@ -410,17 +410,22 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "orders",
                 what = "the calls of the orders module (design 33.1)",
-                expect = { items = { "list", "place", "refund" }, exact = true },
+                expect = { items = { "apply", "hold", "lift", "list", "refund" }, exact = true },
             },
             {
                 marker = "orders.refused",
-                what = "`result.` of a refused `orders.place`",
+                what = "`result.` of a refused `orders.apply`",
                 expect = { items = { "detail", "ok", "reason" }, exact = true },
             },
             {
-                marker = "orders.kind",
-                what = "a kind of order that does not exist is a type error",
-                expect = { error = "freeze" },
+                marker = "orders.args",
+                what = "arguments of the wrong type to `orders.apply` are a type error",
+                expect = { error = "Expected this to be 'number', but got 'string'" },
+            },
+            {
+                marker = "orders.from",
+                what = "a sender with no `by` is a type error",
+                expect = { error = "by" },
             },
             {
                 marker = "orders.view",
@@ -561,6 +566,36 @@ local cases: { CompletionTypes.Fixture } = {
                 what = "a phase of a load compared with a text that is no phase is a type error (A29)",
                 expect = { error = "Wait" },
                 new = { noError = true },
+            },
+        },
+    },
+    {
+        path = "bench/completion/fixtures/tradeFeature.luau",
+        cases = {
+            {
+                marker = "transactions",
+                what = "the calls of the transactions module",
+                expect = { items = { "busy", "outcome", "step", "transact" }, exact = true },
+            },
+            {
+                marker = "step.wrong",
+                what = "a step given what its operation does not take is a type error",
+                expect = { error = "string" },
+            },
+            {
+                marker = "trade.result",
+                what = "`result.` in `settled` of a trade: `ok` until it is checked",
+                expect = { items = { "ok" } },
+            },
+            {
+                marker = "drops",
+                what = "the calls of the dropped items",
+                expect = { items = { "drop", "kind", "onGround", "pickUp", "takeBack" }, exact = true },
+            },
+            {
+                marker = "drop.wrong",
+                what = "a drop given what the operations of its kind do not take is a type error",
+                expect = { error = "number" },
             },
         },
     },

@@ -110,7 +110,6 @@ local function resolveOptions(
         elseif values.storage == "memory" then "memory"
         else "auto"
     local unknownSlices: ControlTypes.UnknownKeys = if values.unknownSlices == "refuse" then "refuse" else "keep"
-    local unknownFields: ControlTypes.UnknownKeys = if values.unknownFields == "refuse" then "refuse" else "keep"
     local rollout: ControlTypes.Rollout = if values.rollout == "twoStep" then "twoStep" else "atOnce"
     return {
         mode = mode,
@@ -132,7 +131,6 @@ local function resolveOptions(
         viewReadsPerMinute = amount("viewReadsPerMinute"),
         storage = storage,
         unknownSlices = unknownSlices,
-        unknownFields = unknownFields,
     }
 end
 

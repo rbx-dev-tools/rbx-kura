@@ -3,8 +3,8 @@
 -- server or by nobody: an operation applied once by the owner, a hold on value, a refund.
 --
 --   local orders = createOrders(playerData)
---   orders.place(userId, { kind = "apply", by = "support", operation = "Admin.giveCoins", args = 100 }, "ticket-4521")
---   orders.place(userId, { kind = "hold", by = "support", note = "chargeback" }, "ticket-4522")
+--   orders.apply(userId, "ticket-4521", giveCoins, 100, { by = "support" })
+--   orders.hold(userId, "ticket-4522", { by = "support", note = "chargeback" })
 --
 -- A game without orders never calls this, and its records carry none of the zones.
 local OrdersFormat = require("./OrdersFormat")
@@ -83,23 +83,39 @@ local function createOrders(playerData: PlayerDataTypes.PlayerData, config: Orde
         return placeOrder(host.services, where, orderId, order, state.limits)
     end
 
+    -- An order of a kind with no operation.
+    local function plain(kind: OrdersTypes.OrderKind, from: OrdersTypes.Sender): OrdersTypes.OrderRequest
+        return { kind = kind, by = from.by, note = from.note }
+    end
+
     return {
-        place = function(
+        apply = function<A, R>(
             id: PlayerDataTypes.Id,
-            request: OrdersTypes.OrderRequest,
-            orderId: string
+            orderId: string,
+            operation: PlayerDataTypes.Operation<A, R>,
+            args: A,
+            from: OrdersTypes.Sender
         ): PlayerDataTypes.Result<nil>
+            local request: OrdersTypes.OrderRequest =
+                { kind = "apply", by = from.by, operation = operation.name, args = args, note = from.note }
             return place(id, buildOrder(request, nil, 1), orderId)
         end,
-        refund = function(id: PlayerDataTypes.Id, refund: OrdersTypes.Refund): PlayerDataTypes.Result<nil>
-            local request: OrdersTypes.OrderRequest = {
-                kind = "apply",
-                by = refund.by,
-                operation = refund.operation,
-                args = refund.args,
-                note = refund.note,
-            }
-            return place(id, buildOrder(request, refund.purchase, 1), OrdersFormat.REFUND_PREFIX .. refund.purchase)
+        hold = function(id: PlayerDataTypes.Id, orderId: string, from: OrdersTypes.Sender): PlayerDataTypes.Result<nil>
+            return place(id, buildOrder(plain("hold", from), nil, 1), orderId)
+        end,
+        lift = function(id: PlayerDataTypes.Id, orderId: string, from: OrdersTypes.Sender): PlayerDataTypes.Result<nil>
+            return place(id, buildOrder(plain("lift", from), nil, 1), orderId)
+        end,
+        refund = function<A, R>(
+            id: PlayerDataTypes.Id,
+            purchase: string,
+            operation: PlayerDataTypes.Operation<A, R>,
+            args: A,
+            from: OrdersTypes.Sender
+        ): PlayerDataTypes.Result<nil>
+            local request: OrdersTypes.OrderRequest =
+                { kind = "apply", by = from.by, operation = operation.name, args = args, note = from.note }
+            return place(id, buildOrder(request, purchase, 1), OrdersFormat.REFUND_PREFIX .. purchase)
         end,
         list = function(id: PlayerDataTypes.Id): PlayerDataTypes.Result<OrdersTypes.OrdersView>
             local where = host.locate(host.recordOf(id))

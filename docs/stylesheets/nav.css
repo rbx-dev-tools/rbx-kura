@@ -1,0 +1,80 @@
+/* The sidebar and the table of contents, lighter as on a VitePress site: the sidebar on a soft
+ * column, section titles in the text colour, entries in the secondary one, the active entry in
+ * the brand. Colours are the variables of extra.css. */
+
+.md-main__inner.md-grid {
+  max-width: none;
+  margin-top: 0;
+}
+@media screen and (min-width: 76.25em) {
+  /* The column of the sidebar is painted on the page behind it, so it runs the full height. */
+  .md-main__inner:has(> .md-sidebar--primary:not([hidden])) {
+    background: linear-gradient(to right, var(--pd-sidebar-bg) 13.6rem, transparent 13.6rem);
+  }
+  .md-sidebar--primary {
+    width: 13.6rem;
+    padding: 0.6rem 0 0 0.4rem;
+  }
+  .md-sidebar--primary .md-nav__title[for="__drawer"] {
+    display: none;
+  }
+  .md-sidebar--primary .md-nav,
+  .md-sidebar--primary .md-nav--primary .md-nav__list {
+    background: none;
+    box-shadow: none;
+  }
+  .md-sidebar--secondary {
+    width: 12.8rem;
+    padding-top: 2.4rem;
+  }
+}
+.md-nav {
+  font-size: 0.7rem;
+  line-height: 1.2rem;
+}
+.md-sidebar--primary .md-nav__link {
+  margin-top: 0.4rem;
+  color: var(--pd-text-2);
+  font-weight: 500;
+}
+.md-sidebar--primary .md-nav__item--section {
+  margin: 0.8rem 0 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--pd-divider);
+}
+.md-sidebar--primary .md-nav__item--section:first-child,
+.md-sidebar--primary .md-nav__list > .md-nav__item:first-child + .md-nav__item--section {
+  border-top: none;
+}
+.md-sidebar--primary .md-nav__item--section > .md-nav__link {
+  color: var(--pd-text);
+  font-weight: 700;
+}
+.md-nav__link--active,
+.md-nav__link:is(:focus, :hover),
+.md-sidebar--primary .md-nav__link--active {
+  color: var(--pd-brand);
+}
+.md-nav--secondary .md-nav__title {
+  padding-top: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pd-text);
+  font-weight: 600;
+}
+.md-nav--secondary .md-nav__link {
+  margin-top: 0.4rem;
+  color: var(--pd-text-2);
+  font-weight: 500;
+}
+.md-nav--secondary .md-nav__link--active {
+  color: var(--pd-brand);
+}
+.md-nav--secondary > .md-nav__list {
+  padding-left: 0.8rem;
+  border-left: 1px solid var(--pd-divider);
+}
+/* The home page has an entry of its own in the header, the logo. */
+.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item:first-child {
+  display: none;
+}

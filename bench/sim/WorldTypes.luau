@@ -51,6 +51,9 @@ export type Server = {
     getDataStore: (name: string) -> DataStoreTypes.DataStore,
     -- GetAsync with `UseCache = false`: what the service holds now, not what this server cached.
     getFresh: (name: string, key: string) -> (unknown, DataStoreTypes.KeyInfo?),
+    -- The versions the service keeps of a key, oldest first (ListVersionsAsync with their values):
+    -- one per UTC hour, and the current one.
+    versions: (name: string, key: string) -> { DataStoreTypes.VersionInfo },
     -- How many data store requests have left this server so far (a read served from the cache
     -- and a cancelled UpdateAsync send none).
     requests: () -> number,

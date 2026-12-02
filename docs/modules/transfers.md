@@ -149,10 +149,7 @@ If the sender's server crashes after the debit, the entry is in the sender's key
 
 ## Dropped items
 
-!!! warning "Still hardening"
-    Dropped items are written and proved on the bench's stand-in for the core and specified on the core; their signatures may still move.
-
-A dropped item **stays in the dropper's record**, marked as on the ground, until someone picks it up. The pick-up is a transfer from the dropper to the picker. The item thus belongs to a key at every instant, and goes back to its owner if nobody takes it.
+A dropped item **stays in the dropper's record**, marked as on the ground, until someone picks it up. The pick-up is a transfer from the dropper to the picker. The item thus belongs to a key at every instant, and goes back to its owner if nobody takes it. Ready to use: proved on the core in the drop scenarios of the bench ([the proof](../transfers.md)), under every fault the bench injects.
 
 <!-- example: modules/drops -->
 ```luau
@@ -231,8 +228,8 @@ end
 
 | Call | Yields | What it does |
 |---|---|---|
-| `kind(definition)` | no | Declares a kind of item: `name`, the operations `drop` and `restore`, and the `transfer` of a pick-up. Keep the name: it is stored with each item on the ground. |
-| `drop(userId, kind, item, args)` | no | Marks the item and puts it on the ground of this server. `args` goes to the four operations. |
+| `kind(definition)` | no | Declares a kind of item: `name`, the operations `drop` and `restore`, which take the same arguments, and the `transfer` of a pick-up. Keep the name: it is stored with each item on the ground. |
+| `drop(userId, kind, item, args)` | no | Marks the item and puts it on the ground of this server. `args` goes to the four operations, and is checked against what `drop` and `restore` take, under both type solvers. |
 | `pickUp(pickerId, item)` | no | Sends it to the picker, as a transfer. The dropper picking up their own item takes it back. |
 | `takeBack(item)` | no | Gives it back to the dropper. |
 | `onGround()` | no | Item id to dropper, for everything on the ground of this server. |

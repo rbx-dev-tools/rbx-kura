@@ -17,14 +17,15 @@ local readGround = require("./readGround")
 local setGrounded = require("./setGrounded")
 local takeBack = require("./takeBack")
 
-local function drop(
+local function drop<A>(
     state: DropTypes.State,
     id: PlayerDataTypes.Id,
-    kind: DropTypes.Kind,
+    declared: DropTypes.Kind<A>,
     item: string,
-    args: unknown
+    args: A
 ): PlayerDataTypes.Result<nil>
     local host = state.host
+    local kind = declared.stored
     if state.kinds[kind.name] ~= kind then
         error(`the kind of dropped item "{kind.name}" was not declared by these drops`, 0)
     end

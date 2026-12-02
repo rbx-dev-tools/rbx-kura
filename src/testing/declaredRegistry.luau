@@ -15,7 +15,7 @@ local declareSlice = require("../core/slices/declareSlice")
 
 local function declaredRegistry(
     declare: (playerData: PlayerDataTypes.PlayerData) -> (),
-    unknown: { slices: ControlTypes.UnknownKeys?, fields: ControlTypes.UnknownKeys? }?
+    unknownSlices: ControlTypes.UnknownKeys?
 ): SliceTypes.Registry
     local world = createMemoryWorld()
     local playerData = createPlayerData({
@@ -27,17 +27,13 @@ local function declaredRegistry(
     local registry: SliceTypes.Registry = {
         slices = {},
         order = {},
-        unknownSlices = if unknown ~= nil then unknown.slices else nil,
+        unknownSlices = unknownSlices,
     }
     local declared = table.clone(playerData)
     declared.slice = function<T>(definition: PlayerDataTypes.SliceDefinition<T>): PlayerDataTypes.Slice<T>
         local handle = playerData.slice(definition)
         -- T is erased for the registry, as `createPlayerData` erases it.
         local erased = table.clone((definition :: unknown) :: SliceTypes.Definition)
-        -- The instance's option stands for a slice that sets none (A21).
-        if erased.unknownFields == nil and unknown ~= nil then
-            erased.unknownFields = unknown.fields
-        end
         local entry = declareSlice(registry, erased)
         -- Its totals too: the seal refuses a move with no totals into a slice that declares some.
         local watched = table.clone(handle)

@@ -58,14 +58,14 @@ local function createDrops(
     end)
 
     return {
-        kind = function(definition: DropTypes.KindDefinition): DropTypes.Kind
+        kind = function<A, D, R>(definition: DropTypes.KindDefinition<A, D, R>): DropTypes.Kind<A>
             return kind(state, definition)
         end,
-        drop = function(
+        drop = function<A>(
             id: PlayerDataTypes.Id,
-            declared: DropTypes.Kind,
+            declared: DropTypes.Kind<A>,
             item: string,
-            args: unknown
+            args: A
         ): PlayerDataTypes.Result<nil>
             return drop(state, id, declared, item, args)
         end,

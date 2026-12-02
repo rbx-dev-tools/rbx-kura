@@ -134,21 +134,19 @@ wrote last, so a stale store never moves a slice to a newer pair.
 
 ## Refusing what the build does not declare
 
-By default a build keeps what it does not know: a field a newer build added, or one an old build
+By default a build keeps what it does not know: a slice a newer build added, or one an old build
 left, stays in the record and is saved again (A21, `keep`). A game that wants a closed schema
-sets `unknownSlices = "refuse"` on the instance, and `unknownFields = "refuse"` on the instance
-or on one slice. A load whose record holds a slice, or a field, the build does not declare then
-answers `UnknownKeys` before the lock, with the slice and the path, and writes nothing. It finds a
-field renamed without a migration, and a slice removed by mistake.
+sets `unknownSlices = "refuse"` on the instance. A load whose record holds a slice the build does
+not declare then answers `UnknownKeys` before the lock, with the slice, and writes nothing. It
+finds a slice removed by mistake or renamed without a `retiredSlice`. The fields of a slice are
+not searched: a game that wants them closed gives the slice a strict `validate` ([A strict shape
+for a slice](recipes.md#a-strict-shape-for-a-slice)).
 
-- **Turn it on in Studio and in your specs first**: `Testing.checkMigrations` takes the same two
-  options, and an old sample that holds a field the build dropped fails there with the slice and the
-  path, never on a player.
-- **Drop old fields by a migration first**: a game that turns it on while its records still hold
-  fields of an old build refuses those players. A step that removes the field, shipped one version
-  before, clears them.
+- **Turn it on in Studio and in your specs first**: `Testing.checkMigrations` takes the same
+  option, and an old sample that holds a slice the build dropped fails there with the slice, never
+  on a player.
 - **With two builds live, or `twoStep`**, a refusing build turns away the records a newer build
-  wrote, since they hold a field it does not declare. That is what the option asks for; leave it
+  wrote, since they hold a slice it does not declare. That is what the option asks for; leave it
   `keep` while a deployment runs two builds.
 
 ## Testing it

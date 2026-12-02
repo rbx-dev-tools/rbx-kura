@@ -9,19 +9,30 @@
 local InboxTypes = require("../inbox/InboxTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 
-export type KindDefinition = {
+-- `A` is what the two operations take, and what `drop` is then given for an item of the kind.
+export type KindDefinition<A, D, R> = {
     -- Unique in the game, "Feature.noun".
     name: string,
     -- Marks the item as on the ground in its slice. It must move no total and no unique item.
-    drop: InboxTypes.OperationRef,
+    drop: PlayerDataTypes.Operation<A, D>,
     -- The inverse of `drop`: the item is the owner's again.
-    restore: InboxTypes.OperationRef,
+    restore: PlayerDataTypes.Operation<A, R>,
     -- Whose debit takes an item that is on the ground out of the dropper's slice, and whose
     -- credit gives it to the picker.
     transfer: InboxTypes.Transfer,
 }
 
-export type Kind = { name: string, drop: string, restore: string, transfer: InboxTypes.Transfer }
+-- A kind as the module keeps it: the names of its operations.
+export type Stored = { name: string, drop: string, restore: string, transfer: InboxTypes.Transfer }
+
+-- A kind as the game holds it, for `drop`.
+export type Kind<A> = {
+    name: string,
+    stored: Stored,
+    -- Never called: it carries the type of the arguments of the kind's operations, so that `drop`
+    -- checks what it is given against them.
+    accepts: (args: A) -> (),
+}
 
 -- The stored shape of an entry of `meta.ground`, by item id: enough to give the item back.
 export type Grounded = { kind: string, args: unknown }
@@ -32,7 +43,7 @@ export type Dropped = {
     -- Who dropped it, and the session that held their record then.
     id: PlayerDataTypes.Id,
     session: PlayerDataTypes.Session,
-    kind: Kind,
+    kind: Stored,
     args: unknown,
     -- Cancels the timer that gives it back.
     cancel: () -> (),
@@ -41,7 +52,7 @@ export type Dropped = {
 export type State = {
     host: PlayerDataTypes.Host,
     inbox: InboxTypes.Inbox,
-    kinds: { [string]: Kind },
+    kinds: { [string]: Stored },
     -- By item id. Server memory only: what it holds is also in the dropper's record.
     ground: { [string]: Dropped },
     returnSeconds: number,
@@ -50,10 +61,10 @@ export type State = {
 export type Config = { returnSeconds: number? }
 
 export type Drops = {
-    kind: (definition: KindDefinition) -> Kind,
+    kind: <A, D, R>(definition: KindDefinition<A, D, R>) -> Kind<A>,
     -- Puts an item of a held record on the ground of this server. `args` is what the three
     -- operations and the transfer of the kind are given. Never yields.
-    drop: (id: PlayerDataTypes.Id, kind: Kind, item: string, args: unknown) -> PlayerDataTypes.Result<nil>,
+    drop: <A>(id: PlayerDataTypes.Id, kind: Kind<A>, item: string, args: A) -> PlayerDataTypes.Result<nil>,
     -- A transfer from the dropper to the picker. The debit is in memory at once.
     pickUp: (pickerId: PlayerDataTypes.Id, item: string) -> PlayerDataTypes.Pending<nil>,
     -- Gives an item back to whoever dropped it. Never yields.

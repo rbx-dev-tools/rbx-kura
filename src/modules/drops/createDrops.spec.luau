@@ -4,6 +4,8 @@ local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local bufferOf = require("../../../bench/spec/bufferOf")
 local findStored = require("../../../bench/transfers/findStored")
+local operationNamed = require("../../../bench/libraries/operationNamed")
+local pairNumber = require("../../../bench/transfers/pairNumber")
 local readGround = require("./readGround")
 local runOnStage = require("../../../bench/transfers/runOnStage")
 local shaped = require("../../../bench/transfers/shaped")
@@ -88,7 +90,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(dropper.record.zones.ground, nil, "no zone when nothing is on the ground")
         expect.equal(dropper.outbox, {})
         expect.equal(shaped(BAG, picker.record.data.bag).items, { [sword] = "held" })
-        expect.equal(picker.applied, { ["player/u1001"] = 1 })
+        expect.equal(picker.applied, { ["player/u1001"] = pairNumber(world, "player/u1001", 1) })
     end)
 
     spec.test("an item nobody takes goes back to its owner: taken back, or after the delay", function(expect)
@@ -173,8 +175,8 @@ return function(spec: SpecTypes.Spec)
                 local sword = start(stage, a)
                 local losing = a.drops.kind({
                     name = "Bag.lost",
-                    drop = { name = "Bag.give" },
-                    restore = { name = "Bag.restore" },
+                    drop = operationNamed("Bag.give", "bag"),
+                    restore = operationNamed("Bag.restore", "bag"),
                     transfer = a.hand,
                 })
                 a.drops.drop(1001, losing, sword, { id = sword })

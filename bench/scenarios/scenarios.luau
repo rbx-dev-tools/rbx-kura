@@ -8,6 +8,7 @@ local corruptSlice = require("./stories/corruptSlice")
 local dataStoreOutage1Hour = require("./stories/dataStoreOutage1Hour")
 local dataStoreOutage5Min = require("./stories/dataStoreOutage5Min")
 local erasureWhileConnected = require("./stories/erasureWhileConnected")
+local erasureWhileHeld = require("./stories/erasureWhileHeld")
 local failedRead = require("./stories/failedRead")
 local failedSaveThenTransfer = require("./stories/failedSaveThenTransfer")
 local failingMigration = require("./stories/failingMigration")
@@ -23,8 +24,10 @@ local lateRedelivery = require("./stories/lateRedelivery")
 local lostReleaseMessage = require("./stories/lostReleaseMessage")
 local massDepartures = require("./stories/massDepartures")
 local nameVersionChanged = require("./stories/nameVersionChanged")
+local ordersWhilePlaying = require("./stories/ordersWhilePlaying")
 local ordinaryActionSpam = require("./stories/ordinaryActionSpam")
 local orphanTransaction = require("./stories/orphanTransaction")
+local passTrials = require("./stories/passTrials")
 local placesPublishedApart = require("./stories/placesPublishedApart")
 local quickRejoinEveryStep = require("./stories/quickRejoinEveryStep")
 local rapidRejoinSameServer = require("./stories/rapidRejoinSameServer")
@@ -35,12 +38,14 @@ local refusedString = require("./stories/refusedString")
 local rejoinOldPlayerReferenced = require("./stories/rejoinOldPlayerReferenced")
 local releaseWrittenButErrored = require("./stories/releaseWrittenButErrored")
 local renewalFailing = require("./stories/renewalFailing")
+local repairWhileLoading = require("./stories/repairWhileLoading")
 local repeatedSaveFailures = require("./stories/repeatedSaveFailures")
 local replayedDelivery = require("./stories/replayedDelivery")
 local reserveKept100 = require("./stories/reserveKept100")
 local reserveKept50 = require("./stories/reserveKept50")
 local restartAnnounced = require("./stories/restartAnnounced")
 local restartAnnouncedSlowStore = require("./stories/restartAnnouncedSlowStore")
+local restoreWhileHeld = require("./stories/restoreWhileHeld")
 local rollbackAfterPartialMigration = require("./stories/rollbackAfterPartialMigration")
 local sameItemTwoTrades = require("./stories/sameItemTwoTrades")
 local scopedIdPlayer = require("./stories/scopedIdPlayer")
@@ -120,6 +125,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     receiptGrantImpossible,
     shutdownDuringPurchase,
     refund,
+    ordersWhilePlaying,
     transactionInterleaved,
     sameItemTwoTrades,
     orphanTransaction,
@@ -127,6 +133,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     conservationAudit,
     valueCreatingBug,
     corruptSlice,
+    repairWhileLoading,
     validateBrokenForAll,
     unknownSliceKept,
     failingMigration,
@@ -135,6 +142,9 @@ local scenarios: { ScenarioTypes.Scenario } = {
     placesPublishedApart,
     twoStepRollout,
     erasureWhileConnected,
+    erasureWhileHeld,
+    restoreWhileHeld,
+    passTrials,
     scopedIdPlayer,
     isolatedTester,
     nameVersionChanged,

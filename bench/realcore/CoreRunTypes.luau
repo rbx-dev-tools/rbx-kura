@@ -112,6 +112,16 @@ export type Stage = {
     counter: SharedTypes.Shared<Counter>,
     hatch: SharedTypes.Operation<nil, nil, Counter>,
     counterName: NamingTypes.Name,
+    -- The trade, on the role that plays it only.
+    trade: StageTrade?,
+}
+
+-- The trade of the run, on the role that plays it (`createStageTrade`): coins from one record to
+-- another through the transactions module, and whether its built-in store still holds the
+-- decision key of a transaction (nil when the read failed).
+export type StageTrade = {
+    trade: (from: Id, to: Id, coins: number) -> PlayerDataTypes.Pending<nil>,
+    decision: (transaction: string) -> boolean?,
 }
 
 -- One scenario as one role plays it.

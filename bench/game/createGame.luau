@@ -59,6 +59,7 @@ local function createGame(
     server.spawn(function()
         context.library = adapter.boot(server, {
             build = build,
+            passCheck = if adapter.capabilities.passes then platform.passOf else nil,
             audit = if adapter.capabilities.audit
                 then function(event: AdapterTypes.AuditEvent)
                     history.record({
@@ -262,6 +263,15 @@ local function createGame(
                 return "NotProcessedYet"
             end
             return library.processReceipt(session, purchaseId, "grantPurchase", { id = purchaseId })
+        end,
+        passPrompted = function(userId: number)
+            local library = context.library
+            local refreshPasses = if library ~= nil then library.refreshPasses else nil
+            local slot = slots[userId]
+            if refreshPasses ~= nil and slot ~= nil and slot.session ~= nil then
+                context.record(userId, { kind = "passPrompted" })
+                refreshPasses(userId)
+            end
         end,
         act = function(userId: number, action: string, args: GameTypes.ActionArgs?)
             local slot = slots[userId]

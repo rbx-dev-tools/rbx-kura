@@ -13,7 +13,8 @@ local RecordTypes = require("../../core/record/RecordTypes")
 -- hold.
 export type OrderKind = "apply" | "hold" | "lift"
 
--- What a caller asks for.
+-- What an order asks for, by the name of its operation: the stored form a server and the order
+-- tool over Open Cloud both build (`buildOrder`). A game calls the typed functions of `Orders`.
 export type OrderRequest = {
     kind: OrderKind,
     -- Who sends it: an admin, a tool, a system ("refunds", "eventRewards"). The per-sender quota
@@ -62,7 +63,8 @@ export type OrdersView = {
     hold: Hold?,
 }
 
--- A refund of a purchase (T6): what the refund webhook hands to the tool that sends it.
+-- A refund of a purchase (T6), by the name of its operation: what the refund webhook hands to
+-- the order tool over Open Cloud (`refundCloudOrder`).
 export type Refund = {
     -- The purchase id the receipts module recorded at the grant.
     purchase: string,
@@ -106,16 +108,38 @@ export type State = {
     applying: { [PlayerDataTypes.Session]: boolean },
 }
 
+-- Who sends an order, and why: `by` is an admin, a tool or a system ("support", "refunds",
+-- "eventRewards"), which the per-sender quota counts on; `note` is text for people.
+export type Sender = { by: string, note: string? }
+
 export type Orders = {
-    -- Adds an order to the record of `id`, held here, on another server or by nobody, by one
-    -- conditional write that touches nothing else. Yields. "Duplicate" when the id is in the
-    -- record already, pending or done: a retry of a call that failed lands here, so it counts as
-    -- placed. "TooMany" at the quota, "TooLarge", "Invalid", "Erased", "Corrupt", "WrongKind",
-    -- "SaveFailed" when the write failed or could not be confirmed (try again with the same id).
-    place: (id: PlayerDataTypes.Id, order: OrderRequest, orderId: string) -> PlayerDataTypes.Result<nil>,
+    -- Each call adds an order to the record of `id`, held here, on another server or by nobody,
+    -- by one conditional write that touches nothing else, and yields. `orderId` is the caller's
+    -- (a ticket, a code): "Duplicate" when the id is in the record already, pending or done, so
+    -- a retry of a call that failed counts as placed. "TooMany" at the quota, "TooLarge",
+    -- "Invalid", "Erased", "Corrupt", "NewerData", "WrongKind", "SaveFailed" when the write
+    -- failed or could not be confirmed (try again with the same id).
+    --
+    -- `apply`: the owner runs `operation` with `args`, once, all or nothing.
+    apply: <A, R>(
+        id: PlayerDataTypes.Id,
+        orderId: string,
+        operation: PlayerDataTypes.Operation<A, R>,
+        args: A,
+        from: Sender
+    ) -> PlayerDataTypes.Result<nil>,
+    -- `hold`: value stops moving out of the record until a `lift`; the player plays on.
+    hold: (id: PlayerDataTypes.Id, orderId: string, from: Sender) -> PlayerDataTypes.Result<nil>,
+    lift: (id: PlayerDataTypes.Id, orderId: string, from: Sender) -> PlayerDataTypes.Result<nil>,
     -- The order a refund ends as (T6), with the id "refund/<purchase>": a refund delivered twice
-    -- is one order. Yields, and answers as `place`.
-    refund: (id: PlayerDataTypes.Id, refund: Refund) -> PlayerDataTypes.Result<nil>,
+    -- is one order, and one of a purchase the record never granted is refused with "NotGranted".
+    refund: <A, R>(
+        id: PlayerDataTypes.Id,
+        purchase: string,
+        operation: PlayerDataTypes.Operation<A, R>,
+        args: A,
+        from: Sender
+    ) -> PlayerDataTypes.Result<nil>,
     -- What the key holds of the record's orders, from a fresh read. Yields. "ReadFailed",
     -- "Corrupt", "WrongKind". A record that does not exist has no order.
     list: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Result<OrdersView>,

@@ -35,6 +35,15 @@ local function checkDeclarations(declare: (playerData: PlayerDataTypes.PlayerDat
                 )
             end
         end
+        for _, owned in TestingFormat.MODULE_ZONE_PREFIXES do
+            if string.sub(definition.key, 1, #owned.prefix) == owned.prefix then
+                error(
+                    `the slice "{definition.key}" at {callerSite()} is named like the zones "{owned.prefix}<kind>" `
+                        .. `of the module {owned.module} (src/modules/{owned.module})`,
+                    0
+                )
+            end
+        end
         return realSlice(definition)
     end
     declare(checked)

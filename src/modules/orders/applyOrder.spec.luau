@@ -6,6 +6,8 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local awaitOn = require("../../../bench/transfers/awaitOn")
+local namedOperation = require("../../../bench/transfers/namedOperation")
+local placeRequest = require("../../../bench/transfers/placeRequest")
 local readBalance = require("../../../bench/transfers/readBalance")
 local runOnStage = require("../../../bench/transfers/runOnStage")
 local startPair = require("../../../bench/transfers/startPair")
@@ -17,7 +19,7 @@ local function place(
     orderId: string
 ): PlayerDataTypes.Result<nil>?
     return awaitOn(stage, node, 10, function(): PlayerDataTypes.Result<nil>
-        return node.orders.place(1001, request, orderId)
+        return placeRequest(node.orders, 1001, request, orderId)
     end)
 end
 
@@ -73,12 +75,13 @@ return function(spec: SpecTypes.Spec)
             a.core.host.setZone(a.sessions[1001], "receipts", { ["purchase-1"] = 1 })
             local function refund(purchase: string): PlayerDataTypes.Result<nil>?
                 return awaitOn(stage, b, 10, function(): PlayerDataTypes.Result<nil>
-                    return b.orders.refund(1001, {
-                        purchase = purchase,
-                        operation = "Coins.giveGift",
-                        args = { id = purchase, amount = 30 },
-                        by = "refunds",
-                    })
+                    return b.orders.refund(
+                        1001,
+                        purchase,
+                        namedOperation("Coins.giveGift"),
+                        { id = purchase, amount = 30 },
+                        { by = "refunds" }
+                    )
                 end)
             end
             expect.equal(refund("purchase-1"), { ok = true, value = nil })

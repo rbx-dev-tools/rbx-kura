@@ -285,43 +285,25 @@ return function(spec: SpecTypes.Spec)
         )
     end)
 
-    spec.test("with the A21 options on, an old field the build dropped without a migration fails", function(expect)
+    spec.test("with unknownSlices on, a slice the build dropped without a retired entry fails", function(expect)
         local memory = createMemoryFiles()
         both(memory, function(playerData)
-            playerData.slice({ key = "settings", default = { volume = 1, mute = false } })
-        end, { settings = { { volume = 1, mute = false } } })
-        -- Build 2 drops `mute` from the default, with a step that forgets to drop it from the data.
-        local function second(refuse: boolean?): Declare
+            playerData.slice({ key = "settings", default = { volume = 1 } })
+            playerData.slice({ key = "gems", default = { n = 0 } })
+        end, { settings = { { volume = 1 } }, gems = { { n = 2 } } })
+        -- Build 2 forgets `gems`: no slice, no retired entry.
+        local function second(): Declare
             return function(playerData)
-                playerData.slice({
-                    key = "settings",
-                    default = { volume = 1 },
-                    migrations = {
-                        {
-                            up = function(old: unknown): unknown
-                                return old
-                            end,
-                        },
-                    },
-                    unknownFields = if refuse then "refuse" else nil,
-                })
+                playerData.slice({ key = "settings", default = { volume = 1 } })
             end
         end
-        snapshot({
-            declare = second(),
-            folder = "snapshots",
-            files = memory.files,
-            json = json,
-            samples = { settings = { { volume = 1 } } },
-            writeMissing = true,
-        })
-        local function check(fields: "keep" | "refuse"?)
+        local function check(unknownSlices: "keep" | "refuse"?)
             checkMigrations({
                 declare = second(),
                 folder = "snapshots",
                 files = memory.files,
                 json = json,
-                unknownFields = fields,
+                unknownSlices = unknownSlices,
             })
         end
         check()
@@ -330,22 +312,8 @@ return function(spec: SpecTypes.Spec)
             check("refuse")
         end)
         expect.truthy(
-            string.find(
-                message,
-                'snapshots/settings/v0.json, sample 1: the load is refused (UnknownKeys): slice "settings" holds the field "mute"',
-                1,
-                true
-            ),
+            string.find(message, 'the load is refused (UnknownKeys): the record holds the slice "gems"', 1, true),
             message
         )
-        local own = expect.fails(function()
-            checkMigrations({
-                declare = second(true),
-                folder = "snapshots",
-                files = memory.files,
-                json = json,
-            })
-        end)
-        expect.truthy(string.find(own, 'holds the field "mute"', 1, true), "the slice's own option works too")
     end)
 end

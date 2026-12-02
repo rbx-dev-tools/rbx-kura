@@ -7,6 +7,7 @@ local atWrite = require("../../../bench/transactions/atWrite")
 local balance = require("../../../bench/transactions/heldCoins")
 local decision = require("../../../bench/transactions/storedDecision")
 local holds = require("../../../bench/transactions/heldItem")
+local operationNamed = require("../../../bench/libraries/operationNamed")
 local runOnTradeStage = require("../../../bench/transactions/runOnTradeStage")
 local start = require("../../../bench/transactions/startPair")
 local stored = require("../../../bench/transactions/storedPlayer")
@@ -114,7 +115,7 @@ return function(spec: SpecTypes.Spec)
             local transactions = a.transactions
             assert(transactions ~= nil, "no module")
             local alone = transactions.transact({
-                transactions.step(BUYER, { name = "Coins.giveGift" }, { id = "burn", amount = 5 }),
+                transactions.step(BUYER, operationNamed("Coins.giveGift", "coins"), { id = "burn", amount = 5 }),
             })
             stage.sleep(3)
             expect.equal(alone.status(), "done", "one record is within the limit")

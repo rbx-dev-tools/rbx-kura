@@ -1,6 +1,7 @@
 -- Proves that the judge bites: the events of a good run on simulated servers, changed in one
 -- place the way a broken protocol would have sent them, must fail the scenario they belong to, or
 -- leave it undecided when the evidence is only a matter of clocks.
+local CoreRunFormat = require("./CoreRunFormat")
 local CoreRunTypes = require("./CoreRunTypes")
 local SpecTypes = require("../spec/SpecTypes")
 local judgeRun = require("./judgeRun")
@@ -15,7 +16,7 @@ local function encode(value: unknown): string
 end
 
 local lines: { string } = {}
-local printedByRole = simulateCoreTasks(1, "local-0a1b2c3d", { "A", "B", "C", "D" }, encode)
+local printedByRole = simulateCoreTasks(1, "local-0a1b2c3d", CoreRunFormat.TASK_ROLES, encode)
 for _, printed in printedByRole do
     table.move(printed, 1, #printed, #lines + 1, lines)
 end
@@ -303,4 +304,40 @@ return function(spec: SpecTypes.Spec)
         end)
         expect.equal(cut.erroredSave.verdict, "inconclusive")
     end)
+
+    spec.test(
+        "a restore that takes a held or an erased record, or an erasure that leaves the key, fails",
+        function(expect)
+            local function changed(name: string, fields: { [string]: unknown }): string
+                return judged(function(event)
+                    if is(event, "support", "E", name) then
+                        for field, value in fields do
+                            event.fields[field] = value
+                        end
+                    end
+                end).support.verdict
+            end
+            expect.equal(changed("restoreHeld", { ok = true, reason = "nil" }), "fail", "a held record restored")
+            expect.equal(changed("restoreErased", { ok = true, reason = "nil" }), "fail", "an erased key restored")
+            expect.equal(changed("listed", { count = 0 }), "fail", "no version listed")
+            expect.equal(
+                judged(function(event)
+                    if is(event, "support", "E", "snapshot") and event.fields.label == "erased" then
+                        event.fields.present = true
+                    end
+                end).support.verdict,
+                "fail",
+                "the key kept after the erasure"
+            )
+            expect.equal(
+                judged(function(event)
+                    if is(event, "support", "E", "snapshot") and event.fields.label == "restored" then
+                        event.fields.coins = 0
+                    end
+                end).support.verdict,
+                "fail",
+                "the restore brought back other coins"
+            )
+        end
+    )
 end

@@ -1,5 +1,10 @@
 -- Constants of the records of a player (N7, N8, design 29.3).
 
+-- The fields a zone of `IN_FLIGHT_ZONES` keeps for good beside the value on its way, by zone: the
+-- outcomes the transactions zone resolved (`resolved`, `count`). Any other field of that zone (its
+-- `pending` transaction, or one a newer build adds) is on its way.
+local KEPT_FIELDS: { [string]: { [string]: boolean } } = { tx = { resolved = true, count = true } }
+
 return table.freeze({
     -- The owner zones of the core: the index in a profile, the members in a world record.
     INDEX_ZONE = "index",
@@ -21,7 +26,8 @@ return table.freeze({
     COMPLETE_RETRY_SECONDS = 15,
     COMPLETE_TRIES = 4,
     -- The zones of the modules that hold value on its way (design 11.3, 11.4): the outbox, the
-    -- deposits not applied yet, the parked ones, and a transaction. A record with any of them not
-    -- empty refuses its deletion ("Busy"): removing it would lose that value.
+    -- deposits not applied yet, the parked ones, and a transaction. A record with an entry in any
+    -- of them refuses its deletion ("Busy"): removing it would lose that value.
     IN_FLIGHT_ZONES = table.freeze({ "outbox", "inbox", "parked", "tx" }),
+    KEPT_FIELDS = table.freeze(KEPT_FIELDS),
 })

@@ -12,6 +12,7 @@ local SharedFormat = require("../../src/modules/shared/SharedFormat")
 local buildName = require("../../src/core/naming/buildName")
 local createPlayerData = require("../../src/core/store/createPlayerData")
 local createShared = require("../../src/modules/shared/createShared")
+local createStageTrade = require("./createStageTrade")
 local createSync = require("./createSync")
 local createWire = require("./createWire")
 local describeRecord = require("./describeRecord")
@@ -108,6 +109,9 @@ local function createStage(
             return data, nil
         end,
     })
+    local trade = if options.role == CoreRunFormat.TRADE_ROLE
+        then createStageTrade(playerData, progress, services)
+        else nil
 
     local naming: NamingTypes.Context = {
         game = CoreRunFormat.GAME,
@@ -123,7 +127,8 @@ local function createStage(
         false
     )
 
-    local scenarios: { [Id]: string } = { [CoreRunFormat.WORLD_ID] = "handoff" }
+    local scenarios: { [Id]: string } =
+        { [CoreRunFormat.WORLD_ID] = "handoff", [CoreRunFormat.TRADE_WORLD_ID] = "trade" }
     for scenario, userId in CoreRunFormat.PLAYERS do
         scenarios[userId] = scenario
     end
@@ -300,6 +305,7 @@ local function createStage(
         counter = counter,
         hatch = hatch,
         counterName = counterName,
+        trade = trade,
     }
 end
 

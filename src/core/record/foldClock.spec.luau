@@ -34,6 +34,7 @@ local CALLS: { [string]: string | false } = {
     ["src/modules/receipts/createReceiptBench.luau"] = false, -- a port of the bench: passes it on
     ["src/modules/shared/eraseShared.luau"] = false, -- a shared key (design 34.3), not a record
     ["src/modules/shared/pumpQueue.luau"] = false, -- a shared key (design 34.3), not a record
+    ["src/modules/transactions/createDecisionStore.luau"] = false, -- a decision key, not a record
     ["src/testing/interceptCalls.luau"] = false, -- a port of the specs: passes it on
 }
 
@@ -75,14 +76,13 @@ local function count(source: string, pattern: string): number
 end
 
 return function(spec: SpecTypes.Spec)
-    spec.test("an owner write is folded: its stamp and its epoch, and the count kept", function(expect)
+    spec.test("an owner write is folded: its stamp, and the count kept", function(expect)
         local value = stored(true, { sessions = 6, holder = { session = "job-a#1", place = 1, since = 2 } })
         local folded = foldClock(value, keyInfo(1800000123500))
         expect.equal(clockOf(folded), {
             sessions = 6,
             holder = { session = "job-a#1", place = 1, since = 2 },
             ownerWrite = 1800000123.5,
-            epoch = 4,
         })
         expect.equal(
             clockOf(value),
@@ -94,7 +94,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a write that is not an owner's is carried, and so is a value with no stamp", function(expect)
-        local carried = { sessions = 6, ownerWrite = 1700000000, epoch = 3 }
+        local carried = { sessions = 6, ownerWrite = 1700000000 }
         local other = stored(false, carried)
         expect.equal(foldClock(other, keyInfo(1800000123000)), other, "the same value")
         local older = stored(nil, carried)
@@ -107,7 +107,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a zone with no count starts from the epoch", function(expect)
-        expect.equal(clockOf(foldClock(stored(true, nil), keyInfo(5000))), { sessions = 4, ownerWrite = 5, epoch = 4 })
+        expect.equal(clockOf(foldClock(stored(true, nil), keyInfo(5000))), { sessions = 4, ownerWrite = 5 })
     end)
 
     spec.test("the deposit and the order fold before they decide, and are no owner writes", function(expect)
@@ -128,7 +128,7 @@ return function(spec: SpecTypes.Spec)
         }
         for _, transform in transforms do
             local written = transform(stored(true, { sessions = 6 }), keyInfo(1800000060000))
-            expect.equal(clockOf(written), { sessions = 6, ownerWrite = 1800000060, epoch = 4 })
+            expect.equal(clockOf(written), { sessions = 6, ownerWrite = 1800000060 })
             local record = readRecord(written)
             expect.truthy(
                 record ~= nil and record.meta.written ~= nil and record.meta.written.owner ~= true,

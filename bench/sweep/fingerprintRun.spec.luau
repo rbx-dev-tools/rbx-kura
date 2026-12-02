@@ -35,7 +35,7 @@ local CASES: { string } = {
     "naive-modules floodedInbox 2 cache 5b985a0624503ae4 14e1094073526ac8",
     "naive-modules refusedString 1 cache 4e4289c32a3e3957 2f1380dcdda65ad3",
     "naive-modules conservationAudit 1 cache c153c15095a2c400 5d95070b2d34e162",
-    "naive-modules erasureWhileConnected 2 cache 944af1a75564939a 443c4970e072572d",
+    "naive-modules erasureWhileConnected 2 cache add36bf74e284620 e4a53c4dd9f90205",
     "naive frozenServer 4 cache a1325a04f3c92369 2386e99fd92d2da2",
     "naive giftThenCrash 1 cache d5ab23e4dcce1844 99cabe65913d417c",
     "naive-transact sameItemTwoTrades 5 cache d0dff4edab91c7e5 8778691186d3dead",

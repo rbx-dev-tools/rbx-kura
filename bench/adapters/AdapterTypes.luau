@@ -131,6 +131,9 @@ export type BootOptions = {
     -- Capability `view`: how many reads the views of this instance may send in a minute, for a
     -- library that has such a setting (requirement A17). The library's default when absent.
     viewReadsPerMinute: number?,
+    -- Capability `passes`: what the platform says of the game pass of the test game for a player
+    -- (`GameFormat.PASS_ID`), as `GetPassOwnershipAsync` answers it: may raise.
+    passCheck: ((userId: number) -> GameTypes.PassOwnership)?,
 }
 
 -- Capability `view`: what a read of a record with no session gave (requirement A17). `reason` is
@@ -173,6 +176,9 @@ export type Library = {
     records: GameTypes.RecordsPort?,
     -- Capability `shared`: the shared values of the test game (P6).
     shared: SharedPort?,
+    -- Capability `passes` (T7): checks the game pass of a player held here again, as a game does
+    -- on PromptGamePassPurchaseFinished, which fires for a trial as for a purchase. Yields.
+    refreshPasses: ((userId: number) -> ())?,
 }
 
 -- What the library last wrote, when it records it in the key (requirement E1).
@@ -195,6 +201,9 @@ export type StoredProfile = {
     inTransit: { [string]: boolean }?,
     -- The id of a transaction this record is prepared for and that is not resolved yet.
     pending: string?,
+    -- Capability `orders`: the record is on hold and no lift waits in it, so its owner lets no
+    -- value out of it (X4). A lift that waits may already be applied in the owner's memory.
+    held: boolean?,
     -- The migrations that ran on the record, by name.
     migrations: { string }?,
     -- The slices the record holds that the test game does not declare, by name.
@@ -211,6 +220,13 @@ export type StoredWorld = {
     inTransit: { [string]: boolean }?,
 }
 
+-- What an order of the tools asks of a record (capability `orders`): coins given (`grant`, the
+-- credit `order/<id>` of `amount`), a hold on the value of the record, or its lift; placed from a
+-- game server's instance or by the order tool over Open Cloud.
+export type OrderKind = "grant" | "hold" | "lift"
+export type OrderPath = "server" | "cloud"
+export type ToolOrder = { id: string, kind: OrderKind, amount: number, via: OrderPath }
+
 -- The tools of a library: what support, a webhook or an operator runs from outside the game
 -- servers. Each is called in a thread of `server`, a machine that is not a game server, yields
 -- until it is done and returns whether it did what was asked. All are optional.
@@ -219,6 +235,18 @@ export type Tools = {
     erase: ((server: WorldTypes.Server, userId: number) -> boolean)?,
     -- Capability `refunds`: withdraws what a purchase granted, once (requirement T6).
     refund: ((server: WorldTypes.Server, userId: number, purchaseId: string) -> boolean)?,
+    -- Capability `orders`: leaves an order in the player's record, which its owner applies once
+    -- (requirements T3, X4), from a game server's instance or through the order tool over Open
+    -- Cloud (`order.via`). True once the record holds it: placed, or already there. `build` is the
+    -- build the tool declares, as for the sweep.
+    order: ((server: WorldTypes.Server, userId: number, order: ToolOrder, build: GameTypes.Build) -> boolean)?,
+    -- Capability `restore`: restores the player's record to the version its key held at `atMs`,
+    -- in milliseconds on the service's clock (X2). False when the library refused, for a record
+    -- a server holds above all.
+    restore: ((server: WorldTypes.Server, userId: number, atMs: number, build: GameTypes.Build) -> boolean)?,
+    -- Capability `repair`: puts a fixed record in place of one a load refused as corrupt, from the
+    -- copy the library kept of it, its coins made to add up again (I4).
+    repair: ((server: WorldTypes.Server, userId: number, build: GameTypes.Build) -> boolean)?,
     -- Capability `switches`: turns a channel (`gifts`, `trades`, `deposits`) on or off for the
     -- whole experience (requirement X1).
     setSwitch: ((server: WorldTypes.Server, channel: string, on: boolean) -> boolean)?,

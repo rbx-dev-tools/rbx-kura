@@ -236,11 +236,11 @@ return function(services: PlayerData.Services, userId: number)
     end
     -- Support orders on a record held anywhere or by nobody, applied once by its owner (design 33.1).
     local orders = PlayerData.createOrders(playerData)
-    local placed = orders.--[[@orders]]place(userId, { kind = "apply", by = "support", operation = "Admin.giveCoins", args = 100 }, "ticket-1")
+    local placed = orders.--[[@orders]]apply(userId, "ticket-1", earn, --[[@orders.args="ten", { by = "support" })]]100, { by = "support" })
     if not placed.ok then
         local _refused = placed.--[[@orders.refused]]reason
     end
-    local _held = orders.place(userId, { kind = --[[@orders.kind="freeze", by = "support" }, "ticket-2")]]"hold", by = "support" }, "ticket-2")
+    local _held = orders.hold(userId, "ticket-2", { --[[@orders.from=bye = "support" })]]by = "support", note = "chargeback" })
     local function _show(view: PlayerData.OrdersView)
         local _pending = view.--[[@orders.view]]pending
     end

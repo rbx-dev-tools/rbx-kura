@@ -1625,7 +1625,10 @@ of applied ids, so what a record remembers is one number per partner.
 1. **Debit, in memory.** `send` checks `canMoveValue`, the switch for the transfer's channel, the
    player's rate limit (E6) and `OUTBOX_MAX_ENTRIES`. It runs the debit; the totals' differences
    become `amounts`. In the same change of memory: `sent[target] + 1` gives `seq`, and the entry
-   `outbox["<target>#<seq>"]` is added. A refusal settles the `Pending` at once.
+   `outbox["<target>#<seq>"]` is added, with `after`, the `seq` it follows (0 for the first). The
+   first `seq` of a pair is the creation time of the source key in milliseconds, plus one: a
+   record erased and created again never reuses a number a target applied from the old record.
+   A refusal settles the `Pending` at once.
 2. **Debit durable (T1).** A save is asked for at once. Nothing leaves the source until that save
    is `Saved`: the debit and the outgoing entry are then in the key, in one write.
 3. **Deposit, strictly in sequence.** An entry is sent to its target only when **every entry
@@ -1710,7 +1713,8 @@ once it is decided (11.1). Every error it catches goes through `safeRun`, and it
 events of the log (26).
 
 **Zones and keys.** `meta.tx` in each participant, at most one (one transaction at a time per
-profile). One **decision record** per transaction, in the store `tx`, under the transaction id:
+profile). One **decision record** per transaction, in the decision store (below, "The built-in
+decision store"), under the transaction id:
 
 ```luau
 export type Decision = {
@@ -1833,6 +1837,41 @@ concurrent writer and a contender.
 
 Cost for two players: two prepares, one decision, two resolve writes, one removal. The prepares and
 the resolve writes are full saves, so they also renew the lease.
+
+**The built-in decision store** (2026-12-02). A game no longer builds the store of the decision
+keys: `createTransactions(playerData)` makes one, and `config.decisions` still takes a store of the
+game's own (`DecisionStore`: `update`, `remove`, `read`).
+
+- *Where.* A data store of the instance, named by the naming function like the stores of the
+  records (N3): `<game>.decisions.<env>.v<n>`, then the place and the test run. The plug-in
+  interface gives a module that name (`host.storeName(kind)`), and the module reaches it through
+  `host.services.dataStores`, the port of the storage the instance chose (A18): a Studio with no
+  access to the data stores keeps its decisions in memory with its records, and Studio never
+  writes a production decision. The store is opened at the first call, so a game that never
+  trades opens nothing.
+- *The calls.* `update` is an `UpdateAsync` whose transform keeps no user id and no metadata (a
+  decision holds no game data, N6); `remove` is `RemoveAsync`; `read` is `getFresh`, a read past
+  the cache of the server (6.5). They are the calls the protocol was proved with on the bench,
+  where the store of the scenarios was already a data store of the fake. A port with no
+  `RemoveAsync` (services a game made itself) warns once and leaves every key for the sweep. Each
+  call is counted (`transactions.decisionWrites`, `decisionRemovals`, `decisionReads`).
+- *Why a data store and not a MemoryStore.* The one invariant of the marker asks that a
+  `committed` decision outlive every participant that still holds the future state, and a
+  participant can stay away for as long as its player does. A MemoryStore item expires after 45
+  days at most, the service calls its data not durable, and it had real outages (requirements,
+  section 0); a decision lost while a participant is prepared lets the next load write the abort
+  over a transaction the other participant applied: one side alone, the very failure T2 forbids.
+  The data store is durable, has the compare and set the decision needs, and keeps the whole
+  protocol on the one service P5 already depends on. MemoryStore would save requests from the
+  data store budget, which is not the limit here: what a trade costs is below.
+- *What it costs.* One `UpdateAsync` (the decision) and one `RemoveAsync` per trade on the
+  coordinator, plus one acknowledgement per participant resolved by another server, against
+  four record writes for two players. Measured on the bench, `tradeSoup` at ten seeds: see
+  [`transactions.md`](transactions.md), "Results". The writes of an experience are 300 + 20 per
+  connected player a minute (requirements, section 0), and the decision and its removal take one
+  each: a trade a second in an experience of 200 players takes 120 of its 4,300 writes a minute,
+  beside the four record writes of the trade, which renew the leases anyway.
+  The per-key limits do not bite: each decision key is written two or three times in its life.
 
 ### 11.5 Audit events (A4, I2, I5)
 
@@ -3639,7 +3678,6 @@ says what the build changed: no `timesOf`, the times in `info`, and the quiet lo
 export type Clock = {
     created: number?, -- seconds; read from CreatedTime
     ownerWrite: number?, -- seconds; the service's stamp of the last owner write folded
-    epoch: number, -- the epoch of the session that made that write
     sessions: number,
 }
 export type Written = { build: string, server: string, place: number, at: number, owner: boolean? }
@@ -3659,8 +3697,8 @@ timesOf: (id: Id) -> Times? -- no yield; nil when no session is held
 - **The fold.** A transform is given the key info of the value it works on: `UpdatedTime` is the
   service's stamp of the write that produced that value. Every transform of the library (the
   three writes of section 6, and the tools) starts with `foldClock`: when the stored
-  `written.owner` is true, `clock.ownerWrite = info.UpdatedTime / 1000` and `clock.epoch =
-  owner.epoch`; otherwise the clock is carried. Write 2 then stamps `written.owner = true`,
+  `written.owner` is true, `clock.ownerWrite = info.UpdatedTime / 1000`; otherwise the clock is
+  carried. Write 2 then stamps `written.owner = true`,
   every other write `false`. The stamp of an owner write thus enters the record at the next
   write, whoever makes it, and a write of a third party (a deposit while the player is away)
   never passes for the owner's.
@@ -3670,14 +3708,10 @@ timesOf: (id: Id) -> Times? -- no yield; nil when no session is held
 - **The time away.** After write 1, the session has two numbers of the service: `ownerWrite`
   as its own transform folded it, and the `UpdatedTime` of the key info write 1 returned.
   `awaySeconds` is their difference, floored at 0, and nil when `clock` is absent, when
-  `ownerWrite` is nil, or when `clock.epoch` is not the epoch the record had before this
-  acquisition: the last session was then made by a build that does not fold, and its stamp is
-  missing.
-- **How wrong it can be.** A build older than version 8 carries `meta.clock` unchanged as an
-  unknown zone (4.1) and stamps `written` with no `owner`: its third-party write hides the
-  stamp of the release before it, and `ownerWrite` stays at the owner write before that one,
-  at most one renewal period earlier. A crash does the same by itself: the last renewal that
-  landed is the last owner write. The time away is therefore over by one renewal period at
+  `ownerWrite` is nil: a first session, or a record no owner write was ever folded into.
+- **How wrong it can be.** A write of a third party made by an outside tool that stamps no
+  `owner` hides nothing, and the stamp of the release before it stays; a crash leaves the last
+  renewal that landed as the last owner write, at most one renewal period early. The time away is therefore over by one renewal period at
   most, and never under, except where a foreign tool stamps `written.owner = true`, which only
   shortens it.
 - **Never a server's clock.** `written.at` stays what it was, a date for people. The bench
@@ -3693,48 +3727,45 @@ last owner write and the acquisition, and over it by one renewal period at most.
 the case `keyInfoInTransform`, three rounds as `staleCacheCommit`; a round where the key info
 does not match the value closes the feature until 6.5 has an answer for it.
 
-### 29.6 Refusing unknown keys (A21)
+### 29.6 Refusing unknown slices (A21)
 
-`findUnknownKeys(record, registry, options) -> { slice: string, path: string }?` is pure. It
-runs in `prepareLoad` after `runRecordMigrations` and `runMigrations`, on the copy:
-
-- with `unknownSlices = "refuse"`, a key of `record.data` that no declared slice of the record's
-  kind has;
-- with `unknownFields = "refuse"` (the instance's, or the slice's own), a field of a stored table
-  that the default lacks, wherever `inferValidator` treats the default's table as a record (it
-  has named fields); a map (an empty default, or one whose keys the validator takes as data)
-  and an array are skipped, since their keys are the data.
+`findUnknownKeys(record, registry, kind) -> { slice: string }?` is pure. It runs in `prepareLoad`
+after the migrations, on the copy, and only with `unknownSlices = "refuse"`: it answers the first
+key of `record.data` that no declared slice of the record's kind has, in the order of the sorted
+keys.
 
 `prepareLoad` already runs before write 1 on the value read by `refuseAcquire`, which is where an
-unknown migration refuses (10): the new refusal sits beside it, with the reason `UnknownKeys`
-and `detail = { slice, path }`. Nothing is written, not even a release request. `bindPlayers`
+unknown migration refuses (10): the new refusal sits beside it, with the reason `UnknownKeys` and
+a `detail` that names the slice. Nothing is written, not even a release request. `bindPlayers`
 sends the player away with its message for a failed load; the breaker of I4 counts it. A view
 (29.1) runs the same check.
 
 **Built** (2026-12-02, item 32). The choices made:
 
-- The two options are `unknownSlices` (instance) and `unknownFields` (instance or slice), each
-  `"keep" | "refuse"` (`ControlTypes.UnknownKeys`). `resolveOptions` resolves the slice's over the
-  instance's, so the registry carries `unknownSlices` and each entry its own `unknownFields`.
-- `findUnknownKeys(record, registry, { kind, values })` takes the values of the live slices once
-  the steps ran (the decoded, migrated and filled copy), so a field a migration dropped is gone and
-  a field the fill added is in the default. It looks at fields only where the default has named
-  fields, and at any depth of such records; a map, an array, and a slice whose `validate` the game
-  wrote (the shape is the game's) are skipped. A slice not held by the kind of the record counts as
-  unknown for that record. It answers the first in the order of the sorted names.
-- `detail` of the refusal is a message naming the slice and the path, like every other reason; the
-  pair `{ slice, path }` is what `findUnknownKeys` returns.
+- The option is `unknownSlices` (instance), `"keep" | "refuse"` (`ControlTypes.UnknownKeys`); the
+  registry carries it.
+- A slice not held by the kind of the record counts as unknown for that record. A retired slice,
+  which a move reads, is declared: not unknown. The zones of the modules are not in `record.data`.
 - The reason `UnknownKeys` is in `ResultTypes.Reason`, and the reasons page and the example
   `adviceFor` class it as `operator`. A view answers it too: `decodeView` runs `prepareLoad`.
-- `Testing.checkMigrations` takes `unknownSlices` and `unknownFields` (the instance's, which a
-  slice's own wins over): an old sample with a field the build dropped fails as a refused load
-  `(UnknownKeys)`, naming the file, the sample, the slice and the path.
+- `Testing.checkMigrations` takes `unknownSlices`: an old sample that holds a slice the build no
+  longer declares fails as a refused load `(UnknownKeys)`, naming the file, the sample and the
+  slice.
 
-- A slice may name the fields its default cannot hold, `optional = { "lastDaily", "pet.nickname" }` (paths with dots for nested records), because a typed field `lastDaily: number?` is absent from a default (`DeclarationTypes.SliceDefinition.optional`, `Entry.optional`). `checkOptional` raises at declaration for a name the default holds or whose parent record it lacks; `findUnknownKeys` skips a listed path. Types are erased at run time, so `Testing.checkDeclarations` and `checkMigrations` cannot tell that a typed slice has optional fields: the documentation says to list them before turning the option on.
+**The field part was removed by the owner on 2026-12-02.** The first build also had
+`unknownFields = "refuse"` (instance or slice) and a slice field `optional = { "lastDaily",
+"pet.nickname" }` that told it which fields the default cannot hold. Both restated, in strings no
+tool checks, what the Luau type already says; types are erased at run time, so nothing could warn a
+game that forgot a name, and a nested record became a dotted path. The validator does it typed: a
+game that wants one slice closed gives it a strict `validate`, which already refuses a load as
+`Corrupt` or `MigrationFailed` and never resets (`finishSlice`). The recipe "A strict shape for a
+slice" (`docs/guides/recipes.md`, fixture `recipes/strictShape`) writes one by hand for a slice
+with an optional field and a nested record; a game may use `t.strictInterface` from the `t`
+library instead, which the repository does not run. Removed with it: `checkOptional`, the field
+search of `findUnknownKeys`, the `fields` option of `Testing.checkMigrations`. This keeps the core
+and the options minimal, and nothing stored changes.
 
-**Existing records**: untouched; `keep` is today's behaviour. A game that turns `refuse` on while
-its records hold fields from an old build must first drop them by a migration, and the page of
-the option says it. **Bench**: specs only.
+**Existing records**: untouched; `keep` is today's behaviour. **Bench**: specs only.
 
 ### 29.7 The `shared` mode after version 8 (P6)
 
@@ -5462,10 +5493,14 @@ it does not hold: the player may be on this server, on another one, or offline.
 
 **API.** `createOrders(playerData, config?)` registers the plug-in and returns:
 
-- `place(id, { kind, by, operation?, args?, note? }, orderId) -> Result<nil>`, yields. The
-  caller chooses `orderId` (a ticket, an event and a user id, a code); a retry sends the same id.
-- `refund(id, { purchase, operation, args?, by, note? }) -> Result<nil>`, yields: `place` with
-  `kind = "apply"`, the purchase in the order and the id `refund/<purchase>`.
+- `apply<A, R>(id, orderId, operation: Operation<A, R>, args: A, from) -> Result<nil>`,
+  `hold(id, orderId, from)` and `lift(id, orderId, from)`, each yields. `from` is
+  `{ by, note? }`. The caller chooses `orderId` (a ticket, an event and a user id, a code); a
+  retry sends the same id. The order keeps the operation's name, and the arguments are typed
+  against the operation where the call is written (since 2026-12-02; until then one `place` took
+  a request table whose literal kind one solver widened, so a game had to annotate it).
+- `refund<A, R>(id, purchase, operation, args: A, from) -> Result<nil>`, yields: an `apply`
+  order with the purchase in it and the id `refund/<purchase>`.
 - `list(id) -> Result<OrdersView>`, yields: one fresh read of the key, the orders pending (those
   not counted done), the refused ones with their reason, and the hold.
 
@@ -5476,7 +5511,7 @@ id -> `{ order, reason, number }`, the last 50; `hold`, `{ order, by, note? }` o
 
 **Write 3** (`orderTransform`, `decideOrder`, 6.3). Pure, run again at every retry of the service:
 
-| Stored value | Decision | Answer of `place` |
+| Stored value | Decision | Answer of the call |
 |---|---|---|
 | absent | a record with no owner (epoch 0) and the order | ok |
 | not a record, or of a newer format | nothing | `Corrupt`, `NewerData` |
@@ -5656,12 +5691,13 @@ Points section 30 left open, each settled by the smallest choice consistent with
 
 Built on 2026-12-02 (branch `feat/times`): item 31 of [27.1](#271-work-for-version-8), the time
 away of A20 as 29.5 wrote it, on top of the zone `meta.clock` that A31 built (32.2). Nothing is
-stored twice: the zone keeps the count of sessions of A31, and gains `ownerWrite` and `epoch`.
+stored twice: the zone keeps the count of sessions of A31, and gains `ownerWrite`. A first build also kept the epoch of the session that made the owner write
+(`clock.epoch`); the owner dropped it on 2026-12-02, see the end of this section.
 
 ```luau
 -- RecordTypes
 export type Written = { build: string, server: string, place: number, at: number, owner: boolean? }
-export type Clock = { sessions: number, holder: ClockHolder?, ownerWrite: number?, epoch: number? }
+export type Clock = { sessions: number, holder: ClockHolder?, ownerWrite: number? }
 
 -- RecordInfo (A31) gains
 loaded: number?, -- the service's stamp of this session's acquiring write, in seconds
@@ -5670,8 +5706,8 @@ awaySeconds: number?, -- loaded - lastOwnerWrite, floored at 0
 ```
 
 - **The fold is a step on the stored value** (`foldClock`, pure). It reads the value the service
-  gives a transform and its key info, and returns a copy whose `meta.clock` holds the stamp and
-  the epoch when `meta.written.owner` is true; anything else comes back as it is. Each call of
+  gives a transform and its key info, and returns a copy whose `meta.clock` holds the stamp
+  when `meta.written.owner` is true; anything else comes back as it is. Each call of
   `UpdateAsync` on a record runs it first and hands the folded value to the transform: write 1
   (`acquireRecord`), write 2 (`sendSave`), the deposit and the order (`depositTransform`,
   `orderTransform`), the fence of a deletion (`fenceRecord`) and the repair (`repairCorruptRecord`).
@@ -5688,14 +5724,9 @@ awaySeconds: number?, -- loaded - lastOwnerWrite, floored at 0
 - **Only write 2 of a player's session is an owner write.** `stampWritten` stamps `owner = false`;
   `saveTransform` stamps `input.owner`, which is true for a player's load and false for a quiet
   one. The fence and the repair, which copy a stamp of the stored value, set it to false.
-- **A quiet load moves the epoch of the fold on.** 29.5 checks `clock.epoch` against the epoch the
-  record had before the acquisition, to tell a session of a build that does not fold. A tool's
-  quiet session (a reset, a restore, an erasure) also takes an epoch, and its saves are not the
-  player's: with the rule as written, the next player load would find the epochs apart and say
-  nothing. So write 1 of a quiet load sets `clock.epoch` to its own epoch when the fold was up to
-  date (`countSession`): the last owner write stays the player's, and the next player load tells
-  the time away from it. A build that does not fold never does this, and its session still
-  breaks the chain, as 29.5 wants.
+- **A quiet load changes nothing of the fold.** A tool's quiet session (a reset, a restore, an
+  erasure) takes an epoch, but its saves are not the player's: `clock.ownerWrite` stays the
+  player's last owner write, and the next player load tells the time away from it.
 - **No `timesOf`, no module.** 29.5 proposed `timesOf(id) -> Times?`, and the owner had set the
   times aside as "a module for later". A module would cost something here: the fold must run in
   every transform of the core, and the stamp of the acquiring write and the folded clock exist only
@@ -5703,12 +5734,11 @@ awaySeconds: number?, -- loaded - lastOwnerWrite, floored at 0
   repeat `created` and `sessions`, which `info(id)` (A31) already gives. So the three new facts are
   fields of `RecordInfo`, read with no yield from the session, and a game that does not use them
   pays one table field per session.
-- **When it is nil.** A first session (no owner write folded), a last session of a build older
-  than this one (epochs apart), a quiet load, the `unlocked` mode (it makes no acquiring write
+- **When it is nil.** A first session (no owner write folded), a quiet load, the `unlocked` mode (it makes no acquiring write
   and no owner write; its saves stamp `owner = false`), and a view: a view acquires nothing, and
   the time away is a session's.
 - **An adopted acquisition** (write 1 landed and raised, E2) is found on the next fresh read: its
-  `ownerWrite` is the one its own write 1 folded, checked against the epoch before it, and
+  `ownerWrite` is the one its own write 1 folded, and
   `loaded` is the `UpdatedTime` of that read, which is the stamp of write 1 unless a deposit
   landed since; it is then later, so the time away can only grow, by the time of the retry.
 - **The bound.** Over the true time away by one renewal period at most after a crash, never under.
@@ -5721,8 +5751,7 @@ awaySeconds: number?, -- loaded - lastOwnerWrite, floored at 0
 
 **Proofs.** `timeAway.spec`: a release and a load on servers an hour ahead and an hour behind tell
 the service's gap; a deposit while away does not shorten it; a crash leaves it over by at most one
-renewal period, never under; a record of an older build and a record an older build took last
-answer none; a tool's quiet session neither counts nor shortens it; an acquisition that landed and
+renewal period, never under; a first session answers none; a tool's quiet session neither counts nor shortens it; an acquisition that landed and
 raised counts once and tells its time away. `foldClock.spec`: the fold, the carry, the deposit and
 the order fold and are no owner writes, and the list of every `UpdateAsync`. A fold that copies the
 stamp of a third-party write fails four of the six specs of `timeAway.spec` and the scenario. The
@@ -5737,6 +5766,17 @@ transform and of a fresh read must agree with the counts (one `Version`, one cou
 a later `UpdatedTime`), and `CreatedTime` must survive a write that returns no key info. It runs
 with the suite on the next push to main; a run where the key info belongs to another value closes
 the feature until 6.5 has an answer.
+
+**The epoch of the clock was dropped** (owner, 2026-12-02). 29.5 stored `clock.epoch`, the epoch of
+the session that made the last owner write, to detect a build older than A20 writing between two
+sessions, whose missing stamp would make the time away wrong. That never happens: no game is in
+production, every game starts from empty data stores, and a stored field needs a real case. Removed:
+the field, its fold in `foldClock`, its read in `readClock`, the move of the epoch by a quiet load
+(`countSession`), the comparison in the acquire path (`lastOwnerWrite` now answers the stamp of the
+last folded owner write, nil on a first session or when `ownerWrite` is nil), and the older-build
+case of `timeAway.spec`. Kept: `meta.clock.ownerWrite` and `written.owner`, since a third-party write
+while the player is away must not shorten the time away. A record written with the field still
+reads: the unknown field of a zone is ignored.
 
 **Left.** 40 seeds of the scenario; the measurement on the real service (`keyInfoInTransform`).
 The field `revisionCreateTime` of an Open Cloud entry was measured on 2026-12-02 (section 0 of
