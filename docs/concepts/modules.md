@@ -46,7 +46,7 @@ Every module follows one rule: the package is `kura/<name>` in the folder `modul
 | player text | `kura/player_text`, `modules/playerText` | `create` | |
 | rate limit | `kura/rate_limit`, `modules/rateLimit` | `create` | |
 
-Every module depends on the core; pesde installs what a module depends on with it, so a game that installs gifts gets the inbox and the receipts too. The core itself keeps what is not a module: the serializers (`Kura.serializers`: the combinators of a serializer, `record`, `array`, `map`, `bytes` and the compact form; the serializers of Roblox types are a [recipe page](../guides/roblox-serializers.md)), and `Kura.createRobloxTextFilter`, the text filter of the engine.
+Every module depends on the core; pesde installs what a module depends on with it. A game lists every module it creates: gifts take the handles of the inbox and the receipts, so a game with gifts lists all three. The core itself keeps what is not a module: the serializers (`Kura.serializers`: the combinators of a serializer, `record`, `array`, `map`, `bytes` and the compact form; the serializers of Roblox types are a [recipe page](../guides/roblox-serializers.md)), and `Kura.createRobloxTextFilter`, the text filter of the engine.
 
 Each module entry exports the types of its module (`Receipts.Receipts`, `Receipts.ReceiptInfo`, `GamePasses.Ownership`...). What a game's specs use, `createMemoryWorld`, `checkDeclarations` and `checkGameCode`, is the entry `testing`, which `Kura.loadTesting()` loads on demand, and whose types the core names (`Kura.MemoryWorld`, `Kura.SnapshotFiles`). A file inside a package other than its entry is not an entry: its path may change from one version to the next.
 

@@ -271,6 +271,7 @@ Checked against the official documentation on 2026-11-30: [error codes and limit
 | **Wally packages install from git too**: a folder with a `wally.toml` and a `default.project.json` installs as `wally#<scope>/<name>`. | a throwaway Wally package beside the pesde ones in the same game |
 | **Rojo builds the installed tree** as is, `roblox_packages` mapped to a folder: the `.pesde` folder and its versioned names are kept, a `pesde.toml` becomes a ModuleScript, a `pesde.lock` is left out. Not yet run in a Roblox server. | `rojo build` of the throwaway game |
 | **`build_files = ["."]`** (the folder of the package) is accepted for a package of the roblox target. Not measured with a sync tool script. | `pesde install` of the throwaway workspace and game |
+| **The repository installs from GitHub as documented**: the core (`path = "src"`) and the gifts, inbox, receipts and switches packages at one commit of this repository (`fa769cf`), each by its `path`, gave five packages with one copy of the core; under Lune, `Kura.loadTesting()`, an instance over the memory world, the four modules created on it, a load and a save (`Saved`). A module a game creates itself is listed by the game even when another depends on it: the game requires it through its own link file. | a throwaway game, `pesde install` from `rbx-dev-tools/rbx-playerdata`, then a Lune script and `rojo build` (422 ModuleScripts) |
 
 ## 1. What the developer sees (core)
 

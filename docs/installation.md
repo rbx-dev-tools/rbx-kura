@@ -22,7 +22,7 @@ Receipts = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modu
 Inbox = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/inbox" }
 ```
 
-Then run `pesde install`. Pesde writes the folder `roblox_packages`, with one file per alias you chose (`Kura.luau`, `Receipts.luau`, `Inbox.luau`) and the packages themselves under `roblox_packages/.pesde`. A module brings what it depends on (gifts bring the inbox and the receipts), and every package of one tag shares one copy of the core. Keep `rev` the same tag on every line, commit your `pesde.lock`, and change the tag on every line at once to update.
+Then run `pesde install`. Pesde writes the folder `roblox_packages`, with one file per alias you chose (`Kura.luau`, `Receipts.luau`, `Inbox.luau`) and the packages themselves under `roblox_packages/.pesde`. A module brings what it depends on, and every package of one tag shares one copy of the core. A game still lists a module it creates itself: gifts depend on the inbox and the receipts, and `Gifts.create(store, receipts, inbox)` takes their handles, so a game with gifts lists all three. Keep `rev` the same tag on every line, commit your `pesde.lock`, and change the tag on every line at once to update.
 
 Put the folder in ServerStorage under the name `Packages` in your Rojo project file:
 

@@ -8,8 +8,9 @@ The module is a package of its own ([Installation](../installation.md)). Add it 
 
 ```toml
 Receipts = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/receipts" }
-# Only for gifts bought for another player, below: they bring the inbox with them.
+# Only for gifts bought for another player, below, with the inbox they are sent through.
 Gifts = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/gifts" }
+Inbox = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/inbox" }
 ```
 
 and require it beside the core: `local Receipts = require(ServerStorage.Packages.Receipts)`.
