@@ -1,6 +1,6 @@
 -- Requirement A18, `storage = "roblox"` in Studio with no access to the data stores: the load
--- ends at once with "ReadFailed" and the cause, the player is sent away, nothing is written, the
--- manifest check gives up, one warning says how to fix it. An outage is retried as before.
+-- ends at once with "ReadFailed" and the cause, the player is sent away, nothing is written, and
+-- one warning says how to fix it. An outage is retried as before.
 local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("./ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
@@ -112,7 +112,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(calls.writes, 1)
     end)
 
-    spec.test("bindPlayers sends the player away, the manifest check gives up at once", function(expect)
+    spec.test("bindPlayers sends the player away at once", function(expect)
         local world = createMemoryWorld()
         local store, calls = studio(world, READ, WRITE)
         local services = store.host.services
@@ -122,8 +122,8 @@ return function(spec: SpecTypes.Spec)
         players.join(USER)
         world.advance(0.5)
         expect.equal(players.kicks, { `{USER} no data` })
-        expect.equal(calls.writes, 1, "the one try of the manifest, and no write of a record")
-        expect.equal(fixWarnings(world), 1, "one warning for the manifest and the load")
+        expect.equal(calls.writes, 0, "no write of a record")
+        expect.equal(fixWarnings(world), 1, "one warning")
         local name = store.nameOf(USER)
         expect.equal(world.stored(name.store, name.key), nil)
     end)

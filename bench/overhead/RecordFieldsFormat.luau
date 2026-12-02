@@ -86,14 +86,6 @@ local FIELDS: { OverheadTypes.Field } = {
         empty = "unless erased",
     },
     {
-        path = "meta.markers",
-        owner = "markers",
-        holds = "the markers of grants a record gets once, with the time each was set",
-        bound = "200 markers (`MAX_MARKERS`, a new one past it refused with `TooMany`), names of 100 characters at most",
-        requirement = "A26: a once-only grant refused the second time",
-        empty = "while no operation declares a marker, or none applied",
-    },
-    {
         path = "meta.index",
         owner = "records",
         holds = "the slots of a profile, with their state and order",

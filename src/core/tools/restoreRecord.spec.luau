@@ -31,9 +31,6 @@ return function(spec: SpecTypes.Spec)
         local game = createCoinsGame(world, "job-a")
         local starter = game.coins.action({
             name = "Coins.starter",
-            marker = function(): string
-                return "Starter"
-            end,
             run = function(data)
                 return { balance = data.balance + 100 }, nil
             end,
@@ -66,8 +63,6 @@ return function(spec: SpecTypes.Spec)
         local info = game.store.info(USER_ID)
         expect.equal(info and info.sessions, 3, "the quiet load of the restore counts no session (A31)")
         expect.equal(info and info.isNew, false)
-        local again = game.store.apply(USER_ID, starter)
-        expect.equal(again, { ok = false, reason = "Duplicate", detail = "Starter" }, "the markers of now stay")
         expect.equal(world.failures, {})
     end)
 

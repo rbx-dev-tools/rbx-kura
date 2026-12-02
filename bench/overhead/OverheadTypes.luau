@@ -10,7 +10,6 @@ local TestingTypes = require("../../src/testing/TestingTypes")
 -- Who writes a field of the record: the core, or the module a game turns on.
 export type Owner =
     "core"
-    | "markers"
     | "records"
     | "receipts"
     | "inbox"

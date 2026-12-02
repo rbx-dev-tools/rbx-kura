@@ -5,7 +5,7 @@
 local LibraryTypes = require("./libraries/LibraryTypes")
 
 -- Every reason a call of the core or of a module can fail with (requirement A13): one closed
--- union, so a match on `result.reason` can end with a helper taking `never` (`advice.luau` does)
+-- union, so a match on `result.reason` can end with a helper taking `never`
 -- and both solvers report a missing case. A reason is added here, never as a plain string
 -- elsewhere.
 export type Reason =
@@ -20,7 +20,7 @@ export type Reason =
     | "Limited" -- a rate limit (E6)
     | "Invalid" -- the value is not one the slice or the store accepts
     | "TooLarge" -- the value passes its size limit (E7)
-    | "Duplicate" -- the `once` id was applied already, or the record holds the marker (A26)
+    | "Duplicate" -- the `once` id was applied already
     | "SeveralRecords" -- the steps of `applyAll` name more than one record
     | "Raised" -- game code raised; `detail` is the `Failure` with its traceback
     | "Yielded" -- game code yielded where it must not (A12)
@@ -45,7 +45,7 @@ export type Reason =
     | "WrongKind" -- the slice belongs to another kind of record, or the kind is not declared
     | "NotListed" -- the index of the player's profile has no ready entry for the record
     | "TooMany" -- the player has as many records of that kind as the game allows; also a record
-    -- that holds as many markers (A26) or items on the ground as it keeps, `detail` saying which
+    -- that holds as many items on the ground as it keeps (drops), `detail` saying which
     -- The core, on a teleport (E9); `TeleportRefusal` says which reasons `teleportAsync` answers.
     | "SaveFailed" -- the write that saves and releases did not land: the session goes on
     | "SaveUnknown" -- that write may have landed: read-only until the next write tells
@@ -68,11 +68,6 @@ export type Reason =
     | "NotGranted" -- a refund names a purchase the record never granted: recorded, nothing done
     -- The transactions module.
     | "Aborted" -- the transaction was aborted and nothing changed; `detail` says why
-
--- What a game does about a reason (`Kura.advice`): "retry" try again in a moment, "tell" tell the
--- player, "ignore" nothing to do, "fix" a bug of the game, "operator" a person must look, and the
--- data stays as it is.
-export type Advice = "retry" | "tell" | "ignore" | "fix" | "operator"
 
 -- The answer of every call that can be refused, for the core and for every module (A6). The
 -- match is on `reason`, never on the table: the old solver narrows a tag and not a table.

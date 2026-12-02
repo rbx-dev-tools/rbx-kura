@@ -39,38 +39,31 @@ local function userOf(part: string): number?
     return userId
 end
 
-local function parseKey(key: string): (boolean, NamingTypes.Subject?, string?)
+local function parseKey(key: string): (boolean, NamingTypes.Subject?)
     if key == "" then
-        return true, nil, nil
+        return true, nil
     end
     local parts = string.split(key, NamingFormat.SEPARATOR)
     local userId = userOf(parts[1])
-    if userId ~= nil and #parts <= 2 then
-        local tester: string? = nil
-        if #parts == 2 then
-            tester = textAfter(parts[2], NamingFormat.TESTER_PREFIX)
-            if tester == nil then
-                return false, nil, nil
-            end
-        end
-        return true, { kind = "player", userId = userId }, tester
+    if userId ~= nil and #parts == 1 then
+        return true, { kind = "player", userId = userId }
     end
     local worldId = textAfter(parts[1], NamingFormat.WORLD_PREFIX)
     if worldId ~= nil and #parts == 1 then
-        return true, { kind = "world", id = worldId }, nil
+        return true, { kind = "world", id = worldId }
     end
-    return false, nil, nil
+    return false, nil
 end
 
--- The store name, the store kind, and the parts written after the store of that kind (the tester
--- and the user id of a player's own store), or nil for a store this naming could not have made.
+-- The store name, the store kind, and the parts written after the store of that kind (the user id
+-- of a player's own store), or nil for a store this naming could not have made.
 -- Without a context the store name is the first part and the kind the second, as `buildName`
 -- names them by default; with one, the kind is read from the names of the context (`storeOf`).
 local function splitStore(store: string, context: NamingTypes.Context?): (string?, string?, { string })
     local separator = NamingFormat.SEPARATOR
     if context == nil then
         local parts = string.split(store, separator)
-        if #parts > 4 then
+        if #parts > 3 then
             return nil, nil, {}
         end
         -- The store name alone is the main kind, players; any other kind follows it.
@@ -119,18 +112,9 @@ local function parseName(
     then
         return nil, nil, nil
     end
-    local tester: string? = nil
     local owner: number? = nil
     local index = 1
     if storeKind == NamingFormat.OWN_KIND then
-        local part = rest[index]
-        if part ~= nil and #rest == 2 then
-            tester = textAfter(part, NamingFormat.TESTER_PREFIX)
-            if tester == nil then
-                return nil, nil, nil
-            end
-            index += 1
-        end
         owner = if rest[index] ~= nil then userOf(rest[index]) else nil
         if owner == nil then
             return nil, nil, nil
@@ -147,14 +131,14 @@ local function parseName(
             return nil, nil, nil
         end
     else
-        local ok, read, keyTester = parseKey(name.key)
+        local ok, read = parseKey(name.key)
         if not ok then
             return nil, nil, nil
         end
-        subject, tester = read, keyTester
+        subject = read
     end
     local names = if context ~= nil then context.names else nil
-    local parsed: NamingTypes.Context = { storeName = storeName, names = names, tester = tester }
+    local parsed: NamingTypes.Context = { storeName = storeName, names = names }
     return parsed, storeKind, subject
 end
 

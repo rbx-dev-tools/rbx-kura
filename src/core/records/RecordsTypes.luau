@@ -42,10 +42,6 @@ export type Member = { userId: number, state: MemberState }
 -- player's own store, and the world of a member record.
 export type Owned = { subject: NamingTypes.Subject, userId: number, key: string, world: string? }
 
--- What a listing of a player's own store and the index of the profile disagree on (N8,
--- `reconcileRecords`): keys no entry names, and "ready" entries with no key. Sorted.
-export type Reconciled = { unlisted: { string }, missing: { string } }
-
 -- What the fence of a deletion found in the key (`fenceRecord`).
 export type Fenced = "Fenced" | "Absent" | "Held" | "Busy" | "Failed"
 

@@ -23,12 +23,6 @@ export type Config = {
     -- `<storeName>.<kind>`. Same characters as `storeName`; no two stores may share a name. When
     -- `storeName` changes (Studio, a reset), the chosen names must change with it.
     storeNames: NamingTypes.StoreNames?,
-    -- Players isolated by configuration (N4), by user id: another profile under the same id, on a
-    -- live server as in Studio, with no code change. `{ [1234567890] = { tester = "qa" } }`.
-    testers: { [number]: NamingTypes.Override }?,
-    -- States a reset of the data on a live server (N5): the new store name the manifest may list
-    -- while it already lists others. Without it, the start fails there.
-    acknowledgedReset: string?,
     -- The kinds of records beyond the profile and the world a game uses (N7, N8), with their
     -- bounds: `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`. Absent: none, and no
     -- index nor members zone exists. Every record of a kind renews at the period of the instance
@@ -52,8 +46,6 @@ export type Config = {
     -- follows the profile this server holds. The game decides where, for a test place:
     -- `freshOnJoin = game.PlaceId == DEV_PLACE_ID`. Off by default; refused with "unlocked".
     freshOnJoin: boolean?,
-    -- A fresh read before every write that may commit (design 6.5). Off by default.
-    freshReadBeforeWrite: boolean?,
     -- How new serializer entries and migration steps reach the stored data (S3, design 30.5): "atOnce",
     -- the default, writes every slice with its last serializer entry and at its last migration version,
     -- and an older server refuses those records before the lock. "twoStep" writes each slice in the
@@ -99,10 +91,7 @@ export type Config = {
     -- data store refuses is found at the edit that caused it. Off by default; forced; a slice may
     -- set its own.
     validateEveryWrite: boolean?,
-    -- The views of this server (A17): how long one is answered from memory (30 seconds), how
-    -- many records are kept (200), and how many reads they send in a minute at most (60).
-    viewSeconds: number?,
-    viewEntries: number?,
+    -- How many reads the views of this server (A17) send in a minute at most (60).
     viewReadsPerMinute: number?,
     -- What a load does with a record that holds a slice this build does not declare (A21, design
     -- 29.6): "keep" by default, today's behaviour; "refuse" answers `UnknownKeys` before the lock

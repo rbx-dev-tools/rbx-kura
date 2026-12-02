@@ -46,7 +46,7 @@ local store = Kura.createStore({
 | Start from the defaults at every Play | `storage = "memory"` |
 | Start from the defaults at every join of a test place | `freshOnJoin` |
 
-After release, a store name is never changed again: the library refuses to start on a live server with a new store name unless you state the reset with `acknowledgedReset` ([Options](../reference/options.md)).
+After release, a store name is never changed again: a new name starts every player from the defaults, and the old records stay where they were. Change the shape of the data with a [migration](migrations.md) instead.
 
 ## Studio setup
 

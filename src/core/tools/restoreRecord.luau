@@ -20,7 +20,7 @@
 --      debit of a transfer whose credit is still to come. A slice a plug-in reserves refuses it
 --      with that plug-in's reason (a transaction being decided).
 --   5. The old data in every slice (`replaceSlices`), the zones of now kept: the purchase ids,
---      the markers, the index, so a restore grants no purchase or marked grant a second time.
+--      the index, so a restore grants no purchase a second time.
 --      The epoch went up with the load. Then the release, whose save is the answer.
 local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../naming/NamingTypes")

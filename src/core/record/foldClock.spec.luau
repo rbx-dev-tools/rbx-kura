@@ -22,7 +22,6 @@ local STAMP: RecordTypes.Written = { build = "1", server = "job-a", place = 1234
 -- new call fails the last test until it is listed here, so a new transform cannot forget the fold.
 -- The order tool over Open Cloud has no `UpdateAsync`: it runs `orderTransform`, which folds.
 local CALLS: { [string]: string | false } = {
-    ["src/core/naming/checkManifest.luau"] = false, -- the manifest key, not a record
     ["src/core/records/fenceRecord.luau"] = "src/core/records/fenceRecord.luau",
     ["src/core/records/repairCorruptRecord.luau"] = "src/core/records/repairCorruptRecord.luau",
     ["src/core/services/createRobloxServices.luau"] = false, -- the port: sends the caller's transform

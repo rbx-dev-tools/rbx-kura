@@ -255,8 +255,6 @@ export type Tools = {
     -- 30.5). With `back`, rolls `build` back to that build: the switches of `build` that are not
     -- switches of `back` are turned off, those of `back` on. The other switches stay as they are.
     rollOut: ((server: WorldTypes.Server, build: GameTypes.Build, back: GameTypes.Build?) -> boolean)?,
-    -- Capability `naming`: gives the player a fresh, separate profile, or takes it away (N4).
-    isolate: ((server: WorldTypes.Server, userId: number, on: boolean) -> boolean)?,
     -- Capability `sweep`: finishes what records nobody holds left hanging, undelivered transfers
     -- and undecided transactions (requirements T3, T6). `ids` are the keys of the store
     -- `decisions` of the adapter, what the tool would list there; none for a library without it.

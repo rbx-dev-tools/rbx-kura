@@ -1,14 +1,15 @@
 -- The views of one instance (requirement A17, design 29.1): `viewAsync`. A record this server
 -- holds is answered from memory first, with no request (`viewHeld`). Otherwise a view this server
--- read less than `viewSeconds` ago is answered again, the calls for one record that come while its
+-- read less than `ViewFormat.SECONDS` ago is answered again, the calls for one record that come while its
 -- read is in flight wait on that one read (`createGate`, woken through the tasks port, E12), and
 -- only then is the key read (`readView`). The answer of a read that answered is kept, a refusal of
--- the record included; the oldest leaves once `viewEntries` are kept. A read that failed and a
+-- the record included; the oldest leaves once `ViewFormat.ENTRIES` are kept. A read that failed and a
 -- view refused before its read are not kept. The declarations are sealed before the first view, as
 -- before the first load (`sealOrRefuse`).
 local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local SessionTypes = require("../session/SessionTypes")
+local ViewFormat = require("./ViewFormat")
 local ViewTypes = require("./ViewTypes")
 local createGate = require("../../libraries/createGate")
 local elapsedSince = require("../../libraries/elapsedSince")
@@ -33,7 +34,7 @@ local function createViews(context: SessionTypes.Context): (id: KuraTypes.Id) ->
         end
         views.ranks += 1
         views.entries[path] = { result = result, at = at, rank = views.ranks }
-        while views.count > context.settings.viewEntries do
+        while views.count > ViewFormat.ENTRIES do
             local oldest: string? = nil
             local oldestRank = math.huge
             for kept, entry in views.entries do
@@ -66,7 +67,7 @@ local function createViews(context: SessionTypes.Context): (id: KuraTypes.Id) ->
         local name = nameRecord(context.naming, id, services.server.isStudio)
         local path = name.store .. "/" .. name.key
         local entry = views.entries[path]
-        if entry ~= nil and elapsedSince(entry.at, clocks) < context.settings.viewSeconds then
+        if entry ~= nil and elapsedSince(entry.at, clocks) < ViewFormat.SECONDS then
             return entry.result
         end
         local flight = views.inFlight[path]

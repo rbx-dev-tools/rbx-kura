@@ -68,8 +68,6 @@ export type Ran = {
     refusal: SliceTypes.CheckRefusal?,
     detail: string?,
     once: string?,
-    -- The marker the operation sets (A26), when it declares one and applied.
-    marker: string?,
 }
 
 -- What an update gave inside `callGame` (`runEdit`), before the core decides what to keep.

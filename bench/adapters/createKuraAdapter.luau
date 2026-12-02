@@ -30,7 +30,7 @@
 -- `passes`). The tools (`createCoreTools`) are the erasure, the refunds and the orders, the
 -- restore, the repair of a corrupt record, the sweep of orphan transactions, and the switches of a
 -- two-step deployment (a build with `rollout = "twoStep"` runs the switches module,
--- `createCoreSwitches`). Not mapped yet (design 12): the audit, the isolation of a tester, the
+-- `createCoreSwitches`). Not mapped yet (design 12): the audit, the
 -- limits, and the data version of the build in the naming context.
 local AdapterTypes = require("./AdapterTypes")
 local ControlTypes = require("../../src/core/control/ControlTypes")

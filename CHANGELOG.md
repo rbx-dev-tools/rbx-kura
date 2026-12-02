@@ -16,9 +16,6 @@ What changes for a game that uses the library. The requirements have their own c
   refused; the slice kept its value and the save went on.
 - `lune run release -- <version>` sets the version of every package at once, and the pages show
   the current one without being edited ([Releasing](CONTRIBUTING.md#releasing)).
-- `Kura.advice(reason)` and the type `Kura.Advice` (`"retry"`, `"tell"`, `"ignore"`, `"fix"` or
-  `"operator"`): what a game does about a refusal, so a game no longer copies the function of
-  [Reasons](docs/reference/reasons.md).
 - **Store names you choose.** `createStore` takes `storeNames = { world = ..., quarantine = ...,
   own = ... }`: the full names of the stores Kura derives from `storeName` (the records of
   worlds, the copies of records a load refused as corrupt, and a player's slots and member
@@ -26,7 +23,7 @@ What changes for a game that uses the library. The requirements have their own c
   store left out keeps `<storeName>.<kind>`. The switches, the transactions and a shared kind take
   `storeName` in their own settings for their store. Two stores of an instance may not share a
   name. The type is `Kura.StoreNames`; `parseName(name, context)` reads a chosen name back, and
-  `generateErasureTemplates(manifest, testers, storeNames)` takes the chosen names by store name.
+  `generateErasureTemplates(storeNames, chosen)` takes the chosen names by store name.
 
 ### Changed
 
@@ -40,8 +37,7 @@ What changes for a game that uses the library. The requirements have their own c
   of in production), the shape and the size. Before, only the shape and the size were checked.
 - **Every store name is checked at `createStore`.** Each name derived from `storeName` is checked
   in its longest form, and one too long fails there with the name and the option to shorten. The
-  store of a player's slots and member records is now checked with the longest tester name of
-  `testers`: before, a long tester name made the first slot fail instead.
+  store of a player's slots and member records is checked with a twelve-digit user id.
 - **Studio with no API access fails at once** with `storage = "roblox"`: the load is refused
   with `ReadFailed`, its `detail` `Studio API access is off`, instead of `Timeout` after about
   96 s of retries, and one warning says how to turn access on.
@@ -68,6 +64,26 @@ What changes for a game that uses the library. The requirements have their own c
   an unannotated step still works. Under the old type solver, declare a list whose steps take
   different types as `local steps: { Kura.Migration } = { ... }`. The `fieldsOf` helper of the
   migrations guide is gone, and the guide is rewritten.
+
+### Removed
+
+No alias and no compatibility path: no game ships yet.
+
+- **Markers** (`marker` on an operation or an action, the zone `meta.markers`, `Duplicate` and
+  `TooMany` for markers). A grant a player gets once keeps a field of its slice, checked in `run`
+  ([Once per player](docs/concepts/operations.md#once-per-player)).
+- **The manifest** (`kura.manifest`, `acknowledgedReset`, `store.checkManifestAsync`):
+  `bindPlayersAsync` no longer writes a fixed store at each start. A rename is a line of your code.
+  `erasurePatterns(storeNames)` and `generateErasureTemplates(storeNames, chosen?)` take the store
+  names of players you used, instead of the manifest and the tester names.
+- **`testers`**, the per-player profile override, and the `.t<tester>` part of keys and stores.
+  Start a test place fresh with `freshOnJoin`, or give Studio another `storeName`.
+- **The options `freshReadBeforeWrite`, `viewSeconds` and `viewEntries`**: a view is kept 30
+  seconds, for 200 records at most, constants of the core.
+- **`Kura.advice` and `Kura.Advice`**: the [Reasons](docs/reference/reasons.md) page says what to
+  do about each reason.
+- **`Kura.noYield` and `Kura.reconcileRecords`**: `Kura.callGame(true, fn, ...)` answers a yield as a
+  failure.
 
 ## 0.1.0 (2026-12-02)
 

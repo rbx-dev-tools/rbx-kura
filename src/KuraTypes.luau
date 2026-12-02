@@ -35,7 +35,6 @@ export type Signal<T...> = LibraryTypes.Signal<T...>
 -- The answers of the library, defined in `ResultTypes.luau` and named from here: every reason a
 -- call can fail with (A13), the one `Result`, what crosses a key (`Pending`), and what a save did.
 export type Reason = ResultTypes.Reason
-export type Advice = ResultTypes.Advice
 export type Result<R> = ResultTypes.Result<R>
 export type ApplyResult<R, T> = ResultTypes.ApplyResult<R, T>
 export type StepsResult = ResultTypes.StepsResult
@@ -84,10 +83,6 @@ export type OperationDefinition<T, A, R> = {
     -- `applied`; remembering it across saves is the work of the module that needs it (receipts,
     -- inbox), so the core alone refuses no duplicate.
     once: ((args: A) -> string)?,
-    -- The name of a marker the record keeps for good once the operation applied (A26): "Starter",
-    -- "Code.SUMMER". An application whose marker the record holds, across servers and visits, is
-    -- refused with "Duplicate", its `detail` the name. For what a record gets once, ever.
-    marker: ((args: A) -> string)?,
 }
 
 -- An operation that takes no arguments (A25), on the handle of its slice (`slice.action`): its
@@ -101,7 +96,6 @@ export type ActionDefinition<T, R> = {
     writes: ControlTypes.Writes?,
     category: string?,
     once: (() -> string)?,
-    marker: (() -> string)?,
 }
 
 -- The typed handle of a declared slice (requirement A16). Every call that takes a function of the
@@ -300,7 +294,7 @@ export type Store = {
     -- "Left" for a player who left (as `bindPlayersAsync` does).
     releaseAsync: (session: Session, reason: GameReleaseReason?) -> SaveOutcome,
     -- Reads a record without taking it (A17): one read of the key, never a write, kept
-    -- `viewSeconds` for every caller of this server. Yields, unless this server holds the record,
+    -- 30 seconds (`ViewFormat.SECONDS`) for every caller of this server. Yields, unless this server holds the record,
     -- which is answered from memory, or the view is kept. `Limited` when the read budget is low:
     -- a view never delays a load. A load's refusals (`NewerData`, `Corrupt`, `Erased`, ...) and
     -- `ReadFailed`, which is not kept.
@@ -339,7 +333,7 @@ export type Store = {
     -- For an admin, a test or the right to erasure (A28, X5). Both yield. `resetAsync` sets every
     -- slice of one record back to what a new record starts with, through its session when this
     -- server holds it, else by a quiet load and a release; "Held" while another server holds it.
-    -- The zones stay (purchase ids, markers, transfers). Answers the outcome of the save.
+    -- The zones stay (purchase ids, transfers). Answers the outcome of the save.
     -- `eraseAsync` releases the record here, writes the erasure mark and removes the key; "Held"
     -- while another server holds it, "Busy" while value is on its way. One record: a player's
     -- slots and member records are erased before the profile.
@@ -388,9 +382,6 @@ export type Store = {
     signals: StoreSignals,
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,
-    -- Lists the store names of this instance in the manifest of the game, and says whether they
-    -- changed (N5). Yields. `bindPlayersAsync` calls it first and fails the start on `Refused`.
-    checkManifestAsync: () -> NamingTypes.ManifestSeen,
     -- What a module is built on (design 11.1). A game that loads no module never reads it.
     host: Host,
     -- Where the records of this instance live (A18): "roblox", "memory" or "readOnly", chosen once when the

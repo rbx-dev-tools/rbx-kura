@@ -23,11 +23,11 @@ local CASES: { Case } = {
     },
     {
         -- A scoped user id is a number too, and a larger one.
-        context = { storeName = "PlayerData-studio", tester = "fresh2" },
+        context = { storeName = "PlayerData-studio" },
         kind = "player",
         subject = { kind = "player", userId = 9007199254740991 },
         store = "PlayerData-studio",
-        key = "u9007199254740991.tfresh2",
+        key = "u9007199254740991",
     },
     {
         context = { storeName = "Plots_1234567890" },
@@ -45,10 +45,10 @@ local CASES: { Case } = {
         key = "",
     },
     {
-        context = { storeName = "mygame", tester = "qa" },
+        context = { storeName = "mygame" },
         kind = "own",
         subject = { kind = "slot", userId = 1234567890, slot = "main" },
-        store = "mygame.own.tqa.u1234567890",
+        store = "mygame.own.u1234567890",
         key = "smain",
     },
 }
@@ -65,13 +65,6 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
-    spec.test("the manifest is one fixed store, whatever the store name", function(expect)
-        local fixed = { store = "kura.manifest", key = "manifest" }
-        expect.equal(buildName({ storeName = "PlayerData" }, "manifest", nil, false), fixed)
-        expect.equal(buildName({ storeName = "PlayerData-studio" }, "manifest", nil, true), fixed)
-        expect.equal(buildName({ storeName = "Settings" }, "manifest", nil, false), fixed)
-    end)
-
     spec.test("an id is a player when a number and a world record when a string", function(expect)
         local context: NamingTypes.Context = { storeName = "mygame" }
         expect.equal(nameRecord(context, 1234567890, false), { store = "mygame", key = "u1234567890" })
@@ -79,38 +72,27 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("the store name is used as is, required, with no environment of its own", function(expect)
-        expect.equal(resolveContext("PlayerData", nil, nil), { storeName = "PlayerData", testers = nil })
-        expect.equal(resolveContext("PlayerData-studio", nil, nil).storeName, "PlayerData-studio")
+        expect.equal(resolveContext("PlayerData", nil), { storeName = "PlayerData", names = nil })
+        expect.equal(resolveContext("PlayerData-studio", nil).storeName, "PlayerData-studio")
         expect.fails(function()
-            resolveContext(nil, nil, nil)
+            resolveContext(nil, nil)
         end, "no store name")
         expect.fails(function()
-            resolveContext("my.game", nil, nil)
+            resolveContext("my.game", nil)
         end, "a separator in the store name")
-        expect.fails(function()
-            resolveContext("mygame", nil, 2)
-        end, "acknowledgedReset names a store name")
     end)
 
     spec.test("a store name too long for its longest derived name is refused at creation", function(expect)
         -- `<storeName>.quarantine` is the longest store the core derives without kinds: 39
         -- characters fit (`checkDerivedNames.spec` covers the own store and chosen names).
         local fits = string.rep("g", 39)
-        checkDerivedNames(resolveContext(fits, nil, nil), false)
+        checkDerivedNames(resolveContext(fits, nil), false)
         expect.fails(function()
-            checkDerivedNames(resolveContext(string.rep("g", 40), nil, nil), false)
+            checkDerivedNames(resolveContext(string.rep("g", 40), nil), false)
         end, "40 characters and .quarantine pass 50")
         expect.fails(function()
             buildName({ storeName = string.rep("g", 51) }, "player", nil, false)
         end, "over 50 characters")
-    end)
-
-    spec.test("the testers override keeps only the tester name", function(expect)
-        local context = resolveContext("mygame", { [1234567890] = { tester = "qa" } }, nil)
-        expect.equal(nameRecord(context, 1234567890, false), { store = "mygame", key = "u1234567890.tqa" })
-        expect.fails(function()
-            resolveContext("mygame", { [1234567890] = { dataVersion = 2 } }, nil)
-        end, "a data version is no override")
     end)
 
     spec.test("a Studio test player has a negative user id, in Studio only", function(expect)

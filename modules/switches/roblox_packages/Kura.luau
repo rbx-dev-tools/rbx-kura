@@ -11,7 +11,6 @@ export type StepRefusal = module.StepRefusal
 export type StepCause = module.StepCause
 export type PlayerHandle = module.PlayerHandle
 export type Reason = module.Reason
-export type Advice = module.Advice
 export type Failure = module.Failure
 export type SaveOutcome = module.SaveOutcome
 export type Health = module.Health

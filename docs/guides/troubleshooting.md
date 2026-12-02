@@ -98,7 +98,7 @@ settings step 1 reads "settng", which is not a declared slice
 ## 4. An unknown option or field
 
 ```text
-createStore: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, debug, detectYields, doubleRun, freezeValues, freshOnJoin, freshReadBeforeWrite, kinds, maxBytes, mode, refuseBuffers, renewSeconds, replayCheck, rollout, services, storage, storeName, storeNames, strictUpdates, testers, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
+createStore: "freezeValue" is not an option; known here: budgetReserve, debug, detectYields, doubleRun, freezeValues, freshOnJoin, kinds, maxBytes, mode, refuseBuffers, renewSeconds, replayCheck, rollout, services, storage, storeName, storeNames, strictUpdates, unknownSlices, validateEveryWrite, viewReadsPerMinute, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:

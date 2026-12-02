@@ -11,13 +11,6 @@ local ViewFormat = require("../view/ViewFormat")
 local OPTIONS: { [string]: ControlTypes.Option } = {
     -- The rules of the kind of record this instance holds (C3).
     mode = { scopes = { "instance" }, kind = "mode", default = "session", development = "asSet" },
-    -- A fresh read before every write that may commit (design 6.5).
-    freshReadBeforeWrite = {
-        scopes = { "instance" },
-        kind = "boolean",
-        default = SessionFormat.FRESH_READ_BEFORE_WRITE,
-        development = "asSet",
-    },
     -- Every value handed out is deep-frozen (A10). On everywhere by default: it costs under 2% of the
     -- check every edit already pays (docs/values.md), and a change in place would otherwise escape
     -- the totals of A3. A slice may turn it off in production only.
@@ -71,10 +64,6 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
     },
     -- The events of every protocol step, at the level `debug` (X7). Also switched live.
     debug = { scopes = { "instance" }, kind = "boolean", default = false, development = "asSet" },
-    -- How long a view is answered from the memory of this server, in seconds (A17, design 29.1).
-    viewSeconds = { scopes = { "instance" }, kind = "number", default = ViewFormat.SECONDS, development = "asSet" },
-    -- How many records the views of this server keep at most (A17).
-    viewEntries = { scopes = { "instance" }, kind = "number", default = ViewFormat.ENTRIES, development = "asSet" },
     -- How many reads the views of this server send in a minute at most (A17).
     viewReadsPerMinute = {
         scopes = { "instance" },
@@ -109,8 +98,6 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
     instance = {
         storeName = true,
         storeNames = true,
-        testers = true,
-        acknowledgedReset = true,
         kinds = true,
         services = true,
     },
@@ -125,7 +112,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         valuables = true,
         reconcile = true,
     },
-    operation = { name = true, run = true, category = true, once = true, marker = true },
+    operation = { name = true, run = true, category = true, once = true },
 }
 for _, fields in FIELDS do
     table.freeze(fields)
@@ -170,7 +157,6 @@ local ROWS: { ControlTypes.Row } = {
         kind = "options",
         options = { "budgetReserve" },
     },
-    { row = "Fresh read before a write that may commit (P7)", kind = "options", options = { "freshReadBeforeWrite" } },
     { row = "Size limit, `maxBytes` (E7)", kind = "options", options = { "maxBytes" } },
     {
         row = "Modules (receipts, inbox, orders, transactions, audit, switches)",
@@ -193,9 +179,9 @@ local ROWS: { ControlTypes.Row } = {
         where = "the config of `createInbox(store, config)`",
     },
     {
-        row = "Markers of a record, `MAX_MARKERS`, and items on the ground, `maxItems` (A16, T1)",
+        row = "Items on the ground, `maxItems` (T1)",
         kind = "elsewhere",
-        where = "a constant of the core for markers, the config of `createDrops(store, config)` for items",
+        where = "the config of `createDrops(store, config)`",
     },
     {
         row = "Storage port (the injected services, A8)",
@@ -215,8 +201,6 @@ local ROWS: { ControlTypes.Row } = {
         options = { "validateEveryWrite" },
     },
     { row = "Debug events of the log (X7)", kind = "options", options = { "debug" } },
-    { row = "How long a view is kept, `viewSeconds` (A17)", kind = "options", options = { "viewSeconds" } },
-    { row = "How many records the views keep, `viewEntries` (A17)", kind = "options", options = { "viewEntries" } },
     {
         row = "Reads of the views per minute, `viewReadsPerMinute` (A17)",
         kind = "options",

@@ -290,7 +290,7 @@ record, earns that create coins nothing accounts for). `stage.server(name, optio
 a server on one, so a scenario can deploy, roll back or run two places apart.
 
 **The tools machine.** What a library runs from outside the game servers (erasure, a refund, a
-switch, a tester override, a sweep) runs on a machine named `Tools`: it has its own handles on the
+switch, a sweep) runs on a machine named `Tools`: it has its own handles on the
 data stores, no game and no player. A scenario also uses it to leave in a key what another build or
 a bug would (`stage.tamper`). Its writes are not held to P1; `checkTools` judges what they promise.
 
@@ -319,7 +319,7 @@ run records it when it happens (`takenFromLive`, `bench/scenarios/watchTakeovers
 | `processReceipt(session, id, operation, args)` | Grants a purchase by a named operation, the way the library documents, and answers the platform |
 | `transact(steps)` | Optional (`transactions`): named operations on several profiles as one, all or nothing |
 | `send(session, target, transfer, args)` | Optional (`transfers`): a transfer of `gameTransfers` to another player's record or to a world record; true when accepted, the delivery being the library's business |
-| `tools` | Optional, each with its capability: `erase`, `refund`, `order`, `restore`, `repair`, `setSwitch`, `isolate`, `sweep`, run on the tools machine |
+| `tools` | Optional, each with its capability: `erase`, `refund`, `order`, `restore`, `repair`, `setSwitch`, `sweep`, run on the tools machine |
 | `readStored(value)` | For the checker: the player data, the lock holder, the session counter and the `lastSession` of a stored value; the ids in transit in it (outbox, inbox, orders), a transaction it is prepared for, the migrations that ran on it, the slices the game does not declare, and whether the game can read its data |
 | `world` | Optional: the store of the world records and how to read one, for a library that writes them itself |
 | `tamper(value, change)` | For scenarios: the stored value with its player data changed |
@@ -340,8 +340,7 @@ Adapters today:
   fails. With `naive-transact` its two-write "transaction" is offered as a transaction. With
   `naive-modules` it also has transfers with no sequence number (the credit is written straight
   into the target's key and tried again when the call raises), an audit, and tools that write a
-  key with no regard for its holder while the servers never read the switches or the tester
-  list. Its only purpose is to show that the invariants of the modules bite.
+  key with no regard for its holder while the servers never read the switches. Its only purpose is to show that the invariants of the modules bite.
 - `createKuraAdapter` (`--adapter kura`): the core of this repository, session mode,
   through its public API; `docs/design.md`, section 12, says how each member maps. The game reads
   through the library's `read` and acts through `apply`: each operation of `gameOperations` is
@@ -586,7 +585,7 @@ it resolved stay counted (`preparedAtRest`).
 | X1 | A switch takes effect | No value moves through a channel more than 60 seconds after its switch was turned off (twice the poll period of the design) |
 | X5 | Erased means erased | A session opened before an erasure never writes the player's data again. What an erased player owned is neither lost data nor a broken transfer |
 | A34 | A player who joins a server with `freshOnJoin` starts from the defaults | The first load after a join on a server whose build has the option, a teleport arrival excepted, shows no earn. What the player had is then gone on purpose, as after an erasure: the loss measure starts again there, and the transfers of that player are not judged; what a teleport keeps is judged by the loss measure (`checkFreshJoins`) |
-| N1, N4, N5 | Names | A player's key reads back as that player. While a player is an isolated tester, the first load is a fresh profile and the production profile is not written. No session is opened under a new data version without a stated reset |
+| N1, N5 | Names | A player's key reads back as that player. No session is opened under a new data version without a stated reset |
 | N8 | The list of a player's records is right | For a library with the capability `records`, at rest: every key of a player's own store has an entry in the index of the profile, whatever its state (`creating` and `deleting` stand for a step under way that the next load finishes); every `ready` entry has its key; every member record is listed in the members of its world (`checkRecords`) |
 | - | Data lost | Progress the real player saw and that the next load, or the final state, does not have, in actions and in seconds of play |
 | CHECK | The run itself | No thread threw; every stored profile adds up from its own records |
@@ -684,7 +683,6 @@ capabilities without which it is not run.
 | `restoreWhileHeld` | X2, P1 | restore, teleport | An admin restores three players to the version their key kept an hour earlier while they play, move, join again at the instant of the restore or were on a server that crashed, then once nobody plays: a record a live session holds is never taken, a session older than the restore never writes over it, nothing is granted twice. |
 | `passTrials` | T7 | passes, teleport | Players try a game pass for free and the trial ends while they are away, convert a trial to a purchase then their server crashes, or buy on another server, with a quarter of the ownership checks failing. The permanent good of the pass is granted only to buyers, and to every buyer who loaded after the purchase. |
 | `scopedIdPlayer` | N1, N2 |  | A player with a ten digit id and one with a thirteen digit id, as a scoped id may be, hop between three servers: each key reads back as its player, and nothing is lost. |
-| `isolatedTester` | N4 | naming | A player is made an isolated tester by configuration, plays, and is put back: the tester starts from a fresh profile and the production profile is not touched meanwhile. |
 | `nameVersionChanged` | N5 | naming | A server starts on a build whose data version changed, with no stated reset, and a player joins it: it must not hand out an empty profile as if nothing had happened. |
 | `slotLifecycle` | N7, N8 | records | Players create, switch, edit and delete save slots, join two worlds and leave them, hop between servers, and the server of a world crashes in the middle of a creation; another server takes the world over. At rest, index, members and keys agree. |
 | `soup` | P1, P2, T1, I1, E1, E5 |  | Twenty minutes of everything at once on three servers and ten players: joins, leaves noticed or not, crashes, freezes, short outages and lost messages. |
@@ -1455,7 +1453,7 @@ global updates have none.
   half way is saved (S2) because the game migrated in place.
 - **Most scenarios of the modules run on the naive adapter only, for now.** The transfer
   scenarios run on the core too (`--adapter kura`, through `inbox.send`). Refunds, switches,
-  the audit, the tester override and the sweep have no real library behind them yet:
+  the audit and the sweep have no real library behind them yet:
   `naive-modules` shows that their stories run and that their invariants bite, nothing more. Two
   bounds are the bench's own and wait for the library's parameters: 60 seconds for a switch to
   take effect, a day for the audit to show a bug.

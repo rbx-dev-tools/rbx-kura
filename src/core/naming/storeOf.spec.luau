@@ -35,7 +35,6 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("every record is named with the chosen stores and read back with them", function(expect)
         local context = chosen()
-        local tester: NamingTypes.Context = { storeName = "mygame", names = context.names, tester = "qa" }
         local cases: { { context: NamingTypes.Context, kind: string, subject: NamingTypes.Subject, store: string } } = {
             { context = context, kind = "player", subject = { kind = "player", userId = USER }, store = "mygame" },
             { context = context, kind = "world", subject = { kind = "world", id = "plot-17" }, store = "w" },
@@ -46,10 +45,10 @@ return function(spec: SpecTypes.Spec)
                 store = "o.u1234567890",
             },
             {
-                context = tester,
+                context = context,
                 kind = "own",
                 subject = { kind = "member", userId = USER, world = "plot-17" },
-                store = "o.tqa.u1234567890",
+                store = "o.u1234567890",
             },
             { context = context, kind = "quarantine", subject = { kind = "world", id = "plot-17" }, store = "q" },
         }
@@ -59,7 +58,6 @@ return function(spec: SpecTypes.Spec)
             local read, kind, subject = parseName(name, context)
             expect.equal(kind, case.kind, case.store)
             expect.equal(subject, case.subject, case.store)
-            expect.equal(read and read.tester, case.context.tester, case.store)
             expect.equal(read and read.names, context.names, case.store)
         end
     end)

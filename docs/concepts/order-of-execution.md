@@ -496,4 +496,4 @@ Every function of yours the library calls runs to its end in one go. Each runs i
 | listener, binder, plug-in hook | the change already happened: it is reported, and the other listeners run |
 | grant of a receipt | the purchase is not acknowledged; if the grant changed the data before it yielded, its purchase id is kept with what it changed, so it is never granted twice |
 
-Your own handlers that must not yield can use the same check: `Kura.noYield(fn, ...)` returns what `fn` returned, and raises "Yielding is not allowed" with the stack of the place it yielded. In a Lune spec of the game, `Testing.checkGameCode(declare)` calls each of these functions once, on the defaults or on samples you give, and fails on a yield or an error ([API](../reference/api.md)).
+Your own handlers that must not yield can use the same check: `Kura.callGame(true, fn, ...)` answers the failure first (a raise or a yield, with its stack), then what `fn` returned. In a Lune spec of the game, `Testing.checkGameCode(declare)` calls each of these functions once, on the defaults or on samples you give, and fails on a yield or an error ([API](../reference/api.md)).

@@ -25,7 +25,6 @@ local cases: { CompletionTypes.Fixture } = {
                         "applyAll",
                         "beforeSave",
                         "canMoveValue",
-                        "checkManifestAsync",
                         "closing",
                         "edit",
                         "eraseAsync",
@@ -314,11 +313,6 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "action.result",
                 what = "the value an operation with no arguments left, from `apply(id, action)`",
                 expect = { items = COINS, exact = true, hover = "balance: number" },
-            },
-            {
-                marker = "marker.type",
-                what = "a marker that is not a name is a type error (A26)",
-                expect = { error = "Expected this to be 'string', but got 'number'" },
             },
             {
                 marker = "action.args",

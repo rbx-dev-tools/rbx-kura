@@ -20,7 +20,6 @@ local NamingTypes = require("@self/core/naming/NamingTypes")
 local RecordTypes = require("@self/core/record/RecordTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
 local TestingTypes = require("@self/testing/TestingTypes")
-local advice = require("@self/advice")
 local bindPlayersAsync = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
 local callGame = require("@self/libraries/callGame")
@@ -31,12 +30,10 @@ local erasurePatterns = require("@self/core/naming/erasurePatterns")
 local generateErasureTemplates = require("@self/core/naming/generateErasureTemplates")
 local idOf = require("@self/core/naming/idOf")
 local loadTesting = require("@self/core/store/loadTesting")
-local noYield = require("@self/libraries/noYield")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 local pluginSurface = require("@self/core/plugin/pluginSurface")
 local readPagesAsync = require("@self/libraries/readPages")
-local reconcileRecords = require("@self/core/records/reconcileRecords")
 local serializers = require("@self/serializers/serializers")
 local subjectOf = require("@self/core/naming/subjectOf")
 
@@ -51,7 +48,6 @@ export type StepRefusal = KuraTypes.StepRefusal
 export type StepCause = KuraTypes.StepCause
 export type PlayerHandle = KuraTypes.PlayerHandle
 export type Reason = KuraTypes.Reason
-export type Advice = KuraTypes.Advice
 export type Failure = KuraTypes.Failure
 export type SaveOutcome = KuraTypes.SaveOutcome
 export type Health = KuraTypes.Health
@@ -159,10 +155,9 @@ return {
     createRobloxServices = createRobloxServices,
     bindPlayersAsync = bindPlayersAsync,
     -- What a game does about a reason: retry, tell, ignore, fix or operator (A13).
-    advice = advice,
     buildName = buildName,
     parseName = parseName,
-    -- The key patterns to declare for Roblox's automatic erasure, from the manifest (N6).
+    -- The key patterns to declare for Roblox's automatic erasure, from the store names used (N6).
     erasurePatterns = erasurePatterns,
     -- Every template to declare for Roblox's automatic erasure: the key templates of the profiles
     -- and one data store template per store of players, for their slots and member records (N6, N7).
@@ -170,16 +165,13 @@ return {
     -- Between a subject (a profile, a world, a slot, a member record) and the id the calls take (N7).
     idOf = idOf,
     subjectOf = subjectOf,
-    -- What a listing of a player's own store finds that the index does not say, and the reverse (N8).
-    reconcileRecords = reconcileRecords,
     -- An amount summed over the items of a list, cached per frozen item (A10, design 19.3, 35.7).
     perItem = perItem,
     -- Serializers of Roblox datatypes and their combinators, for the `serializer` of a slice (S4).
     serializers = serializers,
-    -- Runs a function that must not yield (A12): `noYield` raises "Yielding is not allowed"
-    -- with the stack when it yields, and its rest never runs; `callGame(true, fn, ...)` answers
-    -- the failure first instead, as the library does for every function of the game it calls.
-    noYield = noYield,
+    -- Runs a function that must not yield (A12): `callGame(true, fn, ...)` answers the failure
+    -- (a raise or a yield, with its stack) first, as the library does for every function of the
+    -- game it calls.
     callGame = callGame,
     -- Every page of a data store listing, with a retry per page (ListKeysAsync, ListVersionsAsync).
     readPagesAsync = readPagesAsync,

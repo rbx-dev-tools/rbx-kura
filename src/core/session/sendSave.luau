@@ -34,16 +34,6 @@ local function sendSave(
     seconds: number
 ): Sent
     local services = context.services
-    if context.freshReadBeforeWrite then
-        local fresh = readFresh(context, session.name, seconds)
-        if fresh ~= nil then
-            local record, seen = context.transforms.save(input, fresh.value)
-            if record == nil then
-                -- Decided on the value the service holds: nothing to send.
-                return { seen = seen, committed = false, outcome = seen.outcome }
-            end
-        end
-    end
     local last: { seen: SessionTypes.SaveSeen?, bytes: number?, tooLarge: boolean, info: ServiceTypes.KeyInfo? } =
         { tooLarge = false }
     local encodeJson = if services.json then services.json.encode else nil

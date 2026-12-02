@@ -19,7 +19,6 @@ local fullServerRenewals = require("./stories/fullServerRenewals")
 local fullServerSlotRenewals = require("./stories/fullServerSlotRenewals")
 local gameUpdate = require("./stories/gameUpdate")
 local giftThenCrash = require("./stories/giftThenCrash")
-local isolatedTester = require("./stories/isolatedTester")
 local lateRedelivery = require("./stories/lateRedelivery")
 local lostReleaseMessage = require("./stories/lostReleaseMessage")
 local massDepartures = require("./stories/massDepartures")
@@ -152,7 +151,6 @@ local scenarios: { ScenarioTypes.Scenario } = {
     restoreWhileHeld,
     passTrials,
     scopedIdPlayer,
-    isolatedTester,
     nameVersionChanged,
     slotLifecycle,
     soup,

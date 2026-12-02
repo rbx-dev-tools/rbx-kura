@@ -73,9 +73,6 @@ return table.freeze({
     LOAD_RETRY_JITTER = 0.25,
     -- How long a value this server read may be served again to a transform (design 6.5).
     CACHE_WINDOW_SECONDS = 5,
-    -- A fresh read before every write that may commit. Off since run 2 on the real service showed
-    -- a commit from a cached read to be refused and run again; an instance can turn it on.
-    FRESH_READ_BEFORE_WRITE = false,
     -- More than the 30 s of BindToClose plus a takeover plus retries (P4), at the default period.
     LOAD_TIMEOUT_SECONDS = RENEW_PERIOD_SECONDS * LEASE_PERIODS + LOAD_TIMEOUT_BEYOND_LEASE_SECONDS,
     -- How long a load waits for this server's own release of the same record.

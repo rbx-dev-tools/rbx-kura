@@ -32,7 +32,6 @@ return function(spec: SpecTypes.Spec)
     spec.test("each option is taken at each of its scopes, the narrowest scope winning", function(expect)
         local settings = resolve({
             mode = "unlocked",
-            freshReadBeforeWrite = true,
             freezeValues = false,
             strictUpdates = true,
             maxBytes = 1000,
@@ -44,8 +43,6 @@ return function(spec: SpecTypes.Spec)
             doubleRun = true,
             replayCheck = true,
             detectYields = false,
-            viewSeconds = 10,
-            viewEntries = 50,
             viewReadsPerMinute = 20,
             storage = "roblox",
             rollout = "atOnce",
@@ -53,7 +50,6 @@ return function(spec: SpecTypes.Spec)
         }, nil, "live")
         expect.equal(settings, {
             mode = "unlocked",
-            freshReadBeforeWrite = true,
             freezeValues = false,
             strictUpdates = true,
             maxBytes = 1000,
@@ -67,8 +63,6 @@ return function(spec: SpecTypes.Spec)
             detectYields = false,
             rollout = "atOnce",
             validateEveryWrite = false,
-            viewSeconds = 10,
-            viewEntries = 50,
             viewReadsPerMinute = 20,
             storage = "roblox",
             unknownSlices = "refuse",
@@ -155,7 +149,7 @@ return function(spec: SpecTypes.Spec)
             end)
         end
         expect.equal(count, 1, "once per name and instance")
-        local live = resolve({ freezeValues = false, freshReadBeforeWrite = true }, nil, "studio")
-        expect.equal(live.freshReadBeforeWrite, true, "an option that is not a check is taken as set")
+        local live = resolve({ freezeValues = false, renewSeconds = 20 }, nil, "studio")
+        expect.equal(live.renewSeconds, 20, "an option that is not a check is taken as set")
     end)
 end

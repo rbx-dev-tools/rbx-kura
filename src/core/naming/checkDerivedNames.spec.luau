@@ -1,6 +1,5 @@
 -- Requirement N3 and N7: every store name an instance derives is checked at `createStore` with its
--- longest form, the store of a player's own records with the longest tester and user id
--- included, so a name too long fails there with the name and the option to shorten, never at the
+-- longest form, the store of a player's own records with the longest user id included, so a name too long fails there with the name and the option to shorten, never at the
 -- first quarantine or the first slot. Short chosen names let a long `storeName` fit.
 local Kura = require("../..")
 local NamingTypes = require("./NamingTypes")
@@ -11,7 +10,6 @@ local Testing = require("../../testing")
 type Extra = {
     storeNames: NamingTypes.StoreNames?,
     kinds: RecordsTypes.KindsConfig?,
-    testers: { [number]: NamingTypes.Override }?,
 }
 
 local function create(storeName: string, extra: Extra?): Kura.Store
@@ -22,7 +20,6 @@ local function create(storeName: string, extra: Extra?): Kura.Store
         storeName = storeName,
         storeNames = given.storeNames,
         kinds = given.kinds,
-        testers = given.testers,
     })
 end
 
@@ -47,22 +44,18 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(string.find(message, "storeNames.quarantine", 1, true) ~= nil, message)
     end)
 
-    spec.test("the own store is checked with the longest tester and user id", function(expect)
-        local name = string.rep("g", 30)
+    spec.test("the own store is checked with the longest user id", function(expect)
         local kinds: RecordsTypes.KindsConfig = { slot = { maxSlots = 2 } }
-        -- 30 + ".own" + ".u999999999999" is 48: it fits without a tester.
-        create(name, { kinds = kinds })
-        -- With the tester ".tqa-long" it is 57: refused here, where it once failed at the first slot.
+        -- 34 + ".own" + ".u999999999999" is 52: refused here, never at the first slot.
+        local name = string.rep("g", 34)
         local message = expect.fails(function()
-            create(name, { kinds = kinds, testers = { [1234567890] = { tester = "qa-long" } } })
+            create(name, { kinds = kinds })
         end)
-        expect.truthy(string.find(message, `{name}.own.tqa-long.u999999999999`, 1, true) ~= nil, message)
+        expect.truthy(string.find(message, `{name}.own.u999999999999`, 1, true) ~= nil, message)
         expect.truthy(string.find(message, "storeNames.own", 1, true) ~= nil, message)
-        create(
-            name,
-            { kinds = kinds, testers = { [1234567890] = { tester = "qa-long" } }, storeNames = { own = "g-o" } }
-        )
-        -- Without kinds there is no own store to check.
-        create(string.rep("g", 39), { testers = { [1234567890] = { tester = "qa-long" } } })
+        create(name, { kinds = kinds, storeNames = { own = "g-o" } })
+        -- 32 characters fit; without kinds there is no own store to check.
+        create(string.rep("g", 32), { kinds = kinds })
+        create(string.rep("g", 39))
     end)
 end

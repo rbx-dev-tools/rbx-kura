@@ -6,7 +6,6 @@ return table.freeze({
     MAX_STORE_LENGTH = 50,
     MAX_KEY_LENGTH = 50,
     PLAYER_PREFIX = "u",
-    TESTER_PREFIX = "t",
     WORLD_PREFIX = "w",
     -- What a part of a name may hold: letters, digits, underscores and dashes, never a separator.
     PART_PATTERN = "^[%w_%-]+$",
@@ -34,16 +33,6 @@ return table.freeze({
     MAX_ERASURE_TEMPLATES = 100,
     -- Between the kind and the key in the name of a record, "player/u1234567890".
     RECORD_SEPARATOR = "/",
-    -- The manifest lives in one fixed store, whatever the store names of the game (N5): a reset is
-    -- a new store name, and the manifest is what remembers the old one.
-    MANIFEST_KIND = "manifest",
-    MANIFEST_STORE = "kura.manifest",
-    MANIFEST_KEY = "manifest",
-    MANIFEST_FORMAT = 1,
-    -- Between two tries of the manifest check when the store cannot be reached, in seconds.
-    MANIFEST_RETRY_SECONDS = table.freeze({ 2, 4, 8, 16 }),
-    MANIFEST_RETRY_LAST_SECONDS = 30,
-    MANIFEST_RETRY_JITTER = 0.25,
     -- What separates the job id from the load count in a session id.
     SESSION_SEPARATOR = "#",
 })

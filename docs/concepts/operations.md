@@ -17,7 +17,7 @@ local result = store.apply(userId, earnCoins, 25) -- `apply(userId, earnCoins, "
 
 `run` takes the current value and the arguments, and returns the new value and a result. Returning `nil` as the new value refuses the operation: nothing changes, and the call answers `{ ok = false, reason = "Refused", detail = <the result> }`. An operation that can refuse states its results, `run = function(data, amount: number): (Coins?, number)`: under LuauSolverV2 the results of a function are taken from its first `return`, and `nil` there is not a `Coins`. `run` must be pure and must not yield; a yield refuses the call with `Yielded`. What it is given depends on the writing mode of its slice (`writes`). In `"copy"`, the default, it gets a private copy it may change in place and return: the library then gives every table it did not change back its old identity, so the copy costs nothing downstream, but the copy itself costs about 60 µs on ordinary slices and milliseconds on an inventory of thousands of items. In `"clone"`, for such a big slice, it gets the frozen value and clones along the path it changes (`table.clone`); a forgotten clone raises. In Studio, a copy over about 1 ms warns, naming the slice. In Studio and in tests each operation also runs twice and must give the same result twice, and each save replays what was applied since the last one (`doubleRun`, `replayCheck`): a clock, a random number or outside state read by `run` is reported.
 
-A refusal of yours is `reason == "Refused"`, and your result (a string such as `"NotEnough"`) is in `detail`, after `apply` as after `applyAll`, whose `step` also says which step refused. `reason` is never one of your strings: it is one of [the library's reasons](../reference/reasons.md), and `Kura.advice(result.reason)` says what to do about it.
+A refusal of yours is `reason == "Refused"`, and your result (a string such as `"NotEnough"`) is in `detail`, after `apply` as after `applyAll`, whose `step` also says which step refused. `reason` is never one of your strings: it is one of [the library's reasons](../reference/reasons.md), whose table says what to do about each.
 
 ## Operations with no arguments
 
@@ -42,30 +42,23 @@ It is an operation in every other way: the same `once`, `category` and `writes`,
 
 ## Once per player
 
-A starter pack, a code, the gains of the first visit: a player gets them once, ever. Give the operation a `marker`, the name the player's data keeps once it applied. An application whose marker the player's data holds is refused with `Duplicate`, and its `detail` is the name: on this server, on another, at the next visit.
+A starter pack, a code, the gains of the first visit: a player gets them once, ever. Keep what was claimed in a field of your own slice, and check it in `run`:
 
 ```luau
 local redeemCode = CoinsSlice.operation({
     name = "Coins.redeemCode",
-    marker = function(code: string)
-        return `Code.{code}` -- one marker per code
-    end,
     run = function(data, code: string)
         local gift = CODES[code] -- the game's table of codes, read-only
-        if gift == nil then
-            return nil, 0
+        if gift == nil or data.claimed[code] then
+            return nil, "claimed" -- refused: `Refused`, its `detail` "claimed"
         end
-        return { balance = data.balance + gift }, gift
+        data.claimed[code] = true -- `copy` mode: `data` is yours to change
+        return { balance = data.balance + gift, claimed = data.claimed }, gift
     end,
 })
-
-local result = store.apply(userId, redeemCode, "SUMMER")
-if not result.ok and result.reason == "Duplicate" then
-    -- already redeemed: result.detail is "Code.SUMMER"
-end
 ```
 
-The marker is set in the same change as the grant, and saved by the same write: a crash loses both or neither. A marker is never removed, so keep it for what happens once in the life of a player's data; what comes back (a daily reward) keeps its own stamp in the slice. Declare every operation with a marker before the first load.
+The field and the grant are one change of the slice, saved by the same write: a crash loses both or neither, and a session holds the record alone, so no other server grants it meanwhile. Give the field an empty table in the default (`claimed = {}`), and never `reconcile` it. What comes back (a daily reward) keeps a stamp in the slice the same way.
 
 
 ## Why name them

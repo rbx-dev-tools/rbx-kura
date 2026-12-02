@@ -30,7 +30,6 @@ Every field the library writes beside the slices of a game, who writes it, and t
 | `meta.versions` | core | the migration version of each slice | one number per slice | S2, S3 | while no slice has a migration |
 | `meta.serializers` | core | the serializer version of each slice | one number per slice | S4 | while no slice has a serializer |
 | `meta.erased` | core | when the record was erased | one number | X5 | unless erased |
-| `meta.markers` | core, on the first marker declared | once-only grants and when each was set | 200, names of 100 characters at most; one more is refused with `TooMany` | A26 | while no marker applied |
 | `meta.index` | core, with `kinds` | the player's slots, with state and order | `maxSlots`, 5 by default | N7, N8 | while no slot |
 | `meta.members` | core, with `kinds` | in a world record only: its members | `maxRecords`, 50 by default | N7, N8 | always in a profile |
 | `meta.receipts` | receipts | purchase ids granted, with their order of arrival | 500, about 39 bytes each | T5, T6 | before the first purchase |

@@ -122,7 +122,7 @@ return function(store: Kura.Store, welcome: (userId: number, visits: number) -> 
 end
 ```
 
-`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `store.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation with a `marker`, since a welcome can fail half way.
+`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `store.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation that checks a field of its slice ([Once per player](../concepts/operations.md#once-per-player)), since a welcome can fail half way.
 
 ## Cooldowns
 
@@ -507,7 +507,7 @@ The next load finds no record and starts from the `studio` value of each slice. 
 
 ## Reset or erase a player
 
-An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a tool's load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids and the markers (`marker`), so it never grants a purchase or a starter pack twice.
+An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a tool's load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids, so it never grants a purchase twice; a field of a slice that says a starter pack was claimed goes back to its default with the slice.
 
 <!-- example: recipes/eraseOnRequest -->
 ```luau
@@ -660,7 +660,7 @@ end
 
 ## Restore a player
 
-When a bug or an exploit spoiled a player's data, an admin brings back the version their record held before it. `listVersionsAsync` gives the times Roblox kept, one per hour; `restoreAsync` reads the version current at the chosen time, migrates it as a load would, and puts it in the record through a session, so no server ever writes over it. The purchase ids and the markers of now stay, so nothing paid or granted once is granted again. A restore never takes a record a server holds: the player leaves first.
+When a bug or an exploit spoiled a player's data, an admin brings back the version their record held before it. `listVersionsAsync` gives the times Roblox kept, one per hour; `restoreAsync` reads the version current at the chosen time, migrates it as a load would, and puts it in the record through a session, so no server ever writes over it. The purchase ids of now stay, so nothing paid is granted again. A restore never takes a record a server holds: the player leaves first.
 
 <!-- example: recipes/restoreFromVersion -->
 ```luau

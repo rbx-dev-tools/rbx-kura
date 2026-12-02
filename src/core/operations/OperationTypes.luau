@@ -13,9 +13,6 @@ export type Definition = {
     run: Run,
     category: string?,
     once: Once?,
-    -- The name of the marker the record keeps once the operation applied (A26): a second
-    -- application with a name the record holds is refused with "Duplicate".
-    marker: Once?,
     -- Where the game declared it, "source:line" (A15).
     site: string?,
     -- What `run` gets, when the operation overrides its slice (design 19.2).

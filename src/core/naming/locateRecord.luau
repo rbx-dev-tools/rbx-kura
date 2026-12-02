@@ -1,7 +1,6 @@
 -- Where the record named "<kind>/<key>" is stored, in the stores of this server's context: the
 -- inverse of `recordName`. Nil for a name this game cannot place: a kind the naming does not
--- know, or a key `buildName` could not have made. A tester's record (N4) is found in the store of
--- its override; a slot or a member record (N7) in its player's own store.
+-- know, or a key `buildName` could not have made. A slot or a member record (N7) in its player's own store.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 local buildName = require("./buildName")

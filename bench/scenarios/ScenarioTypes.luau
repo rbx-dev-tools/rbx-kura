@@ -25,7 +25,6 @@ export type StageTools = {
     -- with `back`, rolls `build` back to that build. Recorded as the tool `rollOut` or `rollBack`,
     -- with the pair `serializer<c>.v<m>` that `build` writes newest.
     rollOut: (build: GameTypes.Build, back: GameTypes.Build?) -> boolean,
-    isolate: (userId: number, on: boolean) -> boolean,
     sweep: () -> boolean,
 }
 
