@@ -124,7 +124,7 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
 end
 ```
 
-Each kind is created once per server, before the first load, like every module: `Shared.create(store, { kind, default })`. Its operations are declared on the handle it returns, where the type of the value is known, so `run` needs no annotation but its arguments.
+Each kind is created once per server, before the first load, like every module: `Shared.create(store, { kind, default })`. Its values live in the store `<storeName>.shared-<kind>`, or in the one you name with `storeName` in the definition. Its operations are declared on the handle it returns, where the type of the value is known, so `run` needs no annotation but its arguments.
 
 ## Two paths
 

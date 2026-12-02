@@ -15,6 +15,7 @@ local StoreFormat = require("./StoreFormat")
 local applyNamed = require("./applyNamed")
 local askHook = require("../session/askHook")
 local buildName = require("../naming/buildName")
+local claimStoreName = require("../naming/claimStoreName")
 local locateRecord = require("../naming/locateRecord")
 local logStep = require("../report/logStep")
 local markMoved = require("./markMoved")
@@ -29,6 +30,8 @@ type Handle = KuraTypes.Session
 local function createHost(context: SessionTypes.Context): KuraTypes.Host
     local services = context.services
     local isStudio = services.server.isStudio
+    -- The stores the modules named on this instance, name to kind (`claimStoreName`).
+    local claimed: { [string]: string } = {}
 
     local function sessionBy(handle: Handle): SessionTypes.Session?
         local session = context.acquired[handle.sessionId]
@@ -116,8 +119,8 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
         nameStore = function(storeKind: string, subject: NamingTypes.Subject?): NamingTypes.Name
             return buildName(context.naming, storeKind, subject, isStudio)
         end,
-        storeName = function(kind: string): string
-            return buildName(context.naming, kind, nil, isStudio).store
+        storeName = function(kind: string, chosen: string?): string
+            return claimStoreName(context.naming, claimed, kind, chosen, isStudio)
         end,
         sessionOf = sessionOf,
         reloading = function(id: KuraTypes.Id): boolean

@@ -58,7 +58,7 @@ local function createShared<T>(store: Kura.Store, definition: SharedTypes.Defini
     local default = deepCopy(definition.default)
     local services = host.services
     local storeKind = SharedFormat.STORE_PREFIX .. kind
-    local sharedStore = host.nameStore(storeKind, nil).store
+    local sharedStore = host.storeName(storeKind, definition.storeName)
     local validate = inferValidator(default)
     local encode = services.json
     local state: SharedTypes.State = {

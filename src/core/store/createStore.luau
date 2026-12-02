@@ -21,6 +21,7 @@ local answerLoadRefused = require("../session/answerLoadRefused")
 local applyAll = require("./applyAll")
 local buildName = require("../naming/buildName")
 local callerSite = require("../../libraries/callerSite")
+local checkDerivedNames = require("../naming/checkDerivedNames")
 local checkManifest = require("../naming/checkManifest")
 local checkNames = require("../control/checkNames")
 local checkSliceKind = require("./checkSliceKind")
@@ -78,7 +79,11 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
     if settings.freshOnJoin and settings.mode == "unlocked" then
         error("freshOnJoin needs the session mode: an unlocked instance has no load that takes a record (C3)", 0)
     end
-    local naming = resolveContext(config.storeName, config.testers, config.acknowledgedReset)
+    local naming = resolveContext(config.storeName, config.testers, config.acknowledgedReset, config.storeNames)
+    local kinds = resolveKinds(config.kinds)
+    -- Every store name the instance derives, checked at once with its longest form (N3), before
+    -- any request: a name too long fails here, never at the first quarantine or the first slot.
+    checkDerivedNames(naming, kinds ~= nil)
     -- The storage is chosen once, before any load (A18): every call of the instance, and of the
     -- modules built on its host, goes through this port. The services the game gave are left as
     -- they are; the budget they share between instances (`writes`) is the same table.
@@ -142,7 +147,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
     }
     -- The kinds of records beyond the profile and the world (N7): their plug-in owns the index
     -- and the members zones, and registers before any slice so a slice cannot take their names.
-    context.kinds = resolveKinds(config.kinds, context.naming)
+    context.kinds = kinds
     -- The health of the data stores (A32): held while the budget keeps the saves that carry
     -- changes back, and counted at each move for the alerts (X3).
     context.health = createHealth(services.clocks.clock, services.tasks.delay, function(): boolean

@@ -45,7 +45,7 @@ local function registerTransactions(
     if supplied ~= nil then
         decisions = supplied
     else
-        decisions, decisionStore = createDecisionStore(host)
+        decisions, decisionStore = createDecisionStore(host, given.storeName)
     end
     -- The plug-in and the state name each other: the hooks read the state, and the state keeps
     -- the plug-in, which is how the core knows whose decided steps it is asked to run.

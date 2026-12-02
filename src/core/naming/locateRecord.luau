@@ -29,7 +29,7 @@ local function locateRecord(context: NamingTypes.Context, record: string, isStud
         return nil
     end
     local name: NamingTypes.Name = { store = buildName(context, kind, nil, isStudio).store, key = key }
-    local _, _, subject = parseName(name)
+    local _, _, subject = parseName(name, context)
     if subject == nil or subject.kind ~= kind then
         return nil
     end

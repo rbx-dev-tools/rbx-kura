@@ -14,10 +14,15 @@ export type Config = {
     -- The name of the data store of this instance, required and used as is (N3, design 11.7):
     -- the main store has this name, and every other store of the instance derives from it
     -- (`<storeName>.world`, `<storeName>.quarantine`...). Letters, digits, underscores and dashes;
-    -- short enough for `<storeName>.quarantine` to fit in 50 characters. A reset is a new store
-    -- name. Studio safety is the game's choice: `if RunService:IsStudio() then "PlayerData-studio"
-    -- else "PlayerData"`.
+    -- short enough for every derived name to fit in 50 characters, checked here. A reset is a new
+    -- store name. Studio safety is the game's choice: `if RunService:IsStudio() then
+    -- "PlayerData-studio" else "PlayerData"`.
     storeName: string,
+    -- The names of the stores derived from `storeName`, chosen by the game, each used as is:
+    -- `{ world = "PD-w", quarantine = "PD-q", own = "PD-o" }`. A store left out keeps
+    -- `<storeName>.<kind>`. Same characters as `storeName`; no two stores may share a name. When
+    -- `storeName` changes (Studio, a reset), the chosen names must change with it.
+    storeNames: NamingTypes.StoreNames?,
     -- Players isolated by configuration (N4), by user id: another profile under the same id, on a
     -- live server as in Studio, with no code change. `{ [1234567890] = { tester = "qa" } }`.
     testers: { [number]: NamingTypes.Override }?,

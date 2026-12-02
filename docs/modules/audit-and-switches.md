@@ -59,7 +59,7 @@ game:GetService("DataStoreService"):GetDataStore(name.store):SetAsync("switches"
 })
 ```
 
-The key is `switches` in the store `<storeName>.switches`, for example `mygame.switches`. For live servers, write it with your own tool (Open Cloud).
+The key is `switches` in the store `<storeName>.switches`, for example `mygame.switches`, or in the store you name with `config.storeName`. For live servers, write it with your own tool (Open Cloud).
 
 ### The switches the library knows
 
@@ -77,7 +77,7 @@ The key is `switches` in the store `<storeName>.switches`, for example `mygame.s
 
 ### The calls
 
-`Switches.create(store, config?)`, on the services of the instance: the key `switches` of the store its naming gives the kind `switches`, read without the cache. `config.defaults` is what a switch is while the key does not name it; `config.blockMovesWhenUnreadable` (true by default) refuses moves of value while the key cannot be read.
+`Switches.create(store, config?)`, on the services of the instance: the key `switches` of the store `config.storeName`, or `<storeName>.switches` when absent, read without the cache. `config.defaults` is what a switch is while the key does not name it; `config.blockMovesWhenUnreadable` (true by default) refuses moves of value while the key cannot be read.
 
 | Call | Yields | What it does |
 |---|---|---|

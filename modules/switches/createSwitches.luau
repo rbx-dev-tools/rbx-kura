@@ -4,9 +4,9 @@
 --   local switches = Switches.create(store, { defaults = { shop = true } })
 --
 -- It runs on the services of the instance (`store.host.services`), and reads the key
--- `switches` of the store its naming gives the kind `switches` (`mygame.switches`) without
--- the read cache, every SWITCH_POLL_SECONDS. In Studio the naming gives the Studio store, never
--- the production one (N3).
+-- `switches` of the store `config.storeName`, or `<storeName>.switches` (`mygame.switches`) from
+-- its naming, without the read cache, every SWITCH_POLL_SECONDS. In Studio the naming gives the
+-- Studio store, never the production one (N3).
 local Kura = require("./roblox_packages/Kura")
 local SwitchFormat = require("./SwitchFormat")
 local SwitchTypes = require("./SwitchTypes")
@@ -15,7 +15,7 @@ local runSwitches = require("./runSwitches")
 local function createSwitches(store: Kura.Store, config: SwitchTypes.Config?): SwitchTypes.Switches
     local host = store.host
     local services = host.services
-    local switchStore = host.storeName(SwitchFormat.STORE_KIND)
+    local switchStore = host.storeName(SwitchFormat.STORE_KIND, if config ~= nil then config.storeName else nil)
     return runSwitches(store, {
         read = function(): unknown
             return (services.dataStores.getFresh(switchStore, SwitchFormat.KEY))

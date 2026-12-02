@@ -25,6 +25,9 @@ export type Config = {
     -- Whether moves of value are refused while the switches cannot be read. True when absent:
     -- blocked by default (X1).
     blockMovesWhenUnreadable: boolean?,
+    -- The data store of the switches key, chosen by the game and used as is (N3), with the
+    -- characters of `storeName`. Absent: `<storeName>.switches`.
+    storeName: string?,
 }
 
 export type Switches = {

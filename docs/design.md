@@ -6221,6 +6221,24 @@ game's concern, which it states in the name (`storeName = if RunService:IsStudio
 "PlayerData-studio" else "PlayerData"`). The realcore suite builds its own store name with its
 run id (`coreStoreName`), and the Studio layer with its run and scenario.
 
+**Names the game chooses** (decided 2026-12-02). `.quarantine` alone took eleven of the fifty
+characters. `createStore` takes `storeNames = { world, quarantine, own }`, each the full name of
+that store used as is, with the characters of `storeName` (so never a separator); a kind left out
+keeps `<storeName>.<kind>`. `storeOf` is the one place that picks the chosen or the default name,
+for `buildName` and for `parseName`, which reads a chosen name back only when it is given the
+context (`parseName(name, context)`): the kind comes from the names of the context, never from a
+suffix. The own store keeps its tester and user id after the chosen start (`o.tqa.u<id>`), so one
+data store template still names every store of a player, and `generateErasureTemplates` takes
+the chosen names by store name, since the manifest lists only the main stores. A module's store
+takes a `storeName` in the module's configuration (switches, transactions, a shared kind),
+through `host.storeName(kind, chosen)` (`claimStoreName`), which refuses a name another store of
+the instance has. `resolveContext` refuses two equal names and a name equal to `storeName`;
+`checkDerivedNames` checks every derived name at `createStore` in its longest form, the own store
+with the longest tester name of `testers` and a twelve-digit user id when kinds are declared, and
+lists every name too long with the option that shortens it. A chosen name does not follow a
+change of `storeName`: a game that names its Studio store apart names its derived stores apart
+too, which the docs say.
+
 - **`testers` is kept**, with its `tester` field only: it isolates one account under its own
   user id on a live server, which neither a new store name (every player) nor `freshOnJoin`
   (every player who joins) does. Its `dataVersion` field went with the data version.

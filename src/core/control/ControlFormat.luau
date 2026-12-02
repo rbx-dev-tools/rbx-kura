@@ -108,6 +108,7 @@ table.freeze(OPTIONS)
 local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
     instance = {
         storeName = true,
+        storeNames = true,
         testers = true,
         acknowledgedReset = true,
         kinds = true,

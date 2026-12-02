@@ -5,6 +5,7 @@ local NamingTypes = require("./NamingTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local buildName = require("./buildName")
 local buildSessionId = require("./buildSessionId")
+local checkDerivedNames = require("./checkDerivedNames")
 local nameRecord = require("./nameRecord")
 local parseName = require("./parseName")
 local parseSessionId = require("./parseSessionId")
@@ -92,11 +93,12 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a store name too long for its longest derived name is refused at creation", function(expect)
-        -- `<storeName>.quarantine` is the longest store the core derives: 39 characters fit.
+        -- `<storeName>.quarantine` is the longest store the core derives without kinds: 39
+        -- characters fit (`checkDerivedNames.spec` covers the own store and chosen names).
         local fits = string.rep("g", 39)
-        expect.equal(resolveContext(fits, nil, nil).storeName, fits)
+        checkDerivedNames(resolveContext(fits, nil, nil), false)
         expect.fails(function()
-            resolveContext(string.rep("g", 40), nil, nil)
+            checkDerivedNames(resolveContext(string.rep("g", 40), nil, nil), false)
         end, "40 characters and .quarantine pass 50")
         expect.fails(function()
             buildName({ storeName = string.rep("g", 51) }, "player", nil, false)

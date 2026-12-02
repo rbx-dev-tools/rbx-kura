@@ -1,9 +1,10 @@
 -- Every template a game declares for Roblox's automatic erasure (N6, X5, design 29.3): the key
 -- templates of the profiles (`erasurePatterns`), and one data store template per store of players
--- the manifest lists and per tester name, `<game>.own.<env>.v<n>[.t<tester>].u{UserId}`, which
--- names the store of every slot and member record of a player whatever their names (N7). Raises
--- past the 100 templates an experience may declare (requirements, section 0). Pure: `manifest`
--- is the value of the manifest key as stored.
+-- the manifest lists and per tester name, `<storeName>.own[.t<tester>].u{UserId}`, which names the
+-- store of every slot and member record of a player whatever their names (N7). A store name the
+-- game gave chosen names (`storeNames`) is passed with them in `storeNames`, by store name: its
+-- template starts with the chosen `own`. Raises past the 100 templates an experience may declare
+-- (requirements, section 0). Pure: `manifest` is the value of the manifest key as stored.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 local buildName = require("./buildName")
@@ -13,7 +14,11 @@ local parseName = require("./parseName")
 -- A user id `buildName` writes as one digit, replaced by the token of the erasure settings.
 local MARKER_USER_ID = 0
 
-local function generateErasureTemplates(manifest: unknown, testers: { string }?): NamingTypes.ErasureTemplates
+local function generateErasureTemplates(
+    manifest: unknown,
+    testers: { string }?,
+    storeNames: { [string]: NamingTypes.StoreNames }?
+): NamingTypes.ErasureTemplates
     local keys = erasurePatterns(manifest, testers)
     -- The empty name stands for no tester.
     local variants: { string } = { "" }
@@ -28,6 +33,9 @@ local function generateErasureTemplates(manifest: unknown, testers: { string }?)
         if context == nil then
             continue
         end
+        -- The names the game chose with that store name (`storeNames`): its own store may not be
+        -- `<storeName>.own`.
+        context.names = if storeNames ~= nil then storeNames[pattern.store] else nil
         for _, tester in variants do
             context.tester = if tester ~= "" then tester else nil
             local slot: NamingTypes.Subject = { kind = "slot", userId = MARKER_USER_ID, slot = "x" }

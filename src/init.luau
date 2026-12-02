@@ -121,6 +121,7 @@ export type RecordVersion = KuraTypes.RecordVersion
 export type RestoreOptions = KuraTypes.RestoreOptions
 export type Member = KuraTypes.Member
 export type ErasureTemplates = NamingTypes.ErasureTemplates
+export type StoreNames = NamingTypes.StoreNames
 -- What a module builds on beyond the types above (design 11.1): a module is a package of its own
 -- that names the core's types through this entry, as a third-party plug-in would.
 export type NamedStep = KuraTypes.NamedStep

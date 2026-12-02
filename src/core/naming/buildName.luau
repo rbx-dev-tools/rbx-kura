@@ -12,11 +12,13 @@
 --   any other kind  <storeName>.<kind>: a module's store (decisions, switches, shared-<kind>)
 --   manifest  kura.manifest, key "manifest", whatever the store name (N5)
 --
--- It raises on a part that holds a separator, and on a name over the 50 characters a data store
+-- A game may name the world, quarantine and own stores itself (`storeNames`, `storeOf`): the
+-- chosen name then takes the place of `<storeName>.<kind>`. It raises on a part that holds a separator, and on a name over the 50 characters a data store
 -- accepts. A negative user id, the test players of a local Studio playtest, is accepted only when
 -- `isStudio` is true.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
+local storeOf = require("./storeOf")
 
 local function checkPart(what: string, part: string)
     if string.match(part, NamingFormat.PART_PATTERN) == nil then
@@ -64,9 +66,13 @@ local function buildName(
     local separator = NamingFormat.SEPARATOR
     checkPart("store name", context.storeName)
     checkPart("store kind", storeKind)
-    local store = if storeKind == NamingFormat.PLAYER_KIND
-        then context.storeName
-        else context.storeName .. separator .. storeKind
+    local store = storeOf(context, storeKind)
+    if store ~= context.storeName then
+        -- A chosen name holds no separator; `<storeName>.<kind>` is two checked parts.
+        for _, part in string.split(store, separator) do
+            checkPart("store name", part)
+        end
+    end
 
     local key = ""
     if storeKind == NamingFormat.OWN_KIND then
@@ -106,7 +112,11 @@ local function buildName(
         error(`a {subject.kind} record lives in the store of its player's own records`, 0)
     end
     if #store > NamingFormat.MAX_STORE_LENGTH then
-        error(`the store name "{store}" is over {NamingFormat.MAX_STORE_LENGTH} characters`, 0)
+        error(
+            `the store name "{store}" is over {NamingFormat.MAX_STORE_LENGTH} characters: shorten storeName,`
+                .. ` or choose a shorter name for the store "{storeKind}"`,
+            0
+        )
     end
     if #key > NamingFormat.MAX_KEY_LENGTH then
         error(`the key "{key}" is over {NamingFormat.MAX_KEY_LENGTH} characters`, 0)
