@@ -5,11 +5,7 @@ local Switches = require("../../../../modules/switches")
 
 return function(services: Kura.Services)
     --- page
-    local store = Kura.createStore({
-        services = services,
-        storeName = "mygame",
-        rollout = "twoStep",
-    })
+    local store = Kura.createStore({ services = services, storeName = "mygame", rollout = "twoStep" }) -- shown: local store = Kura.createStore({ storeName = "mygame", rollout = "twoStep" })
     -- Before any player is loaded: the switches say which pair of versions each slice is saved in.
     Switches.create(store)
 

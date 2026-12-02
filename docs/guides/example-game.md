@@ -1,6 +1,6 @@
 # The example game
 
-[Getting started](../getting-started.md) builds a game in one server Script. That is the quickest way to learn, but a Script cannot be tested outside Roblox. This page shows how to structure the same game so your own specs can run it: coins, an inventory of unique items, a shop, a developer product and a gift.
+[Getting started](../getting-started.md) builds a game in one server Script. That is the quickest way to learn, but a Script cannot be tested outside Roblox. Read this page when your game outgrows that Script: it shows the same game as a ModuleScript your own specs can run, with coins, an inventory of unique items, a shop, a developer product and a gift.
 
 The game lives in a ModuleScript that returns one function. That function takes the services the library runs on, and returns what the rest of the game uses. On a server it is given none: the library finds Roblox's by itself. In a test, they come from a simulated world, where the test can move the clock, crash a server or make a data store call fail.
 
@@ -178,6 +178,7 @@ What is new compared with the tutorial:
 - **Types.** `Coins`, `Item` and `Inventory` are named and exported, so other modules of the game can use them. `store.slice<<Coins>>(...)` gives the slice that type.
 - **Unique items.** Each item of the inventory has an id of its own, and the valuable `items` of the inventory gives those ids. The library then makes sure an item can never be in two players' data at once, even through a trade or a gift.
 - **`explain`** turns a reason into a message for the player, as step 6 of the tutorial does.
+- **What the shop answers.** For a player with 250 coins, `buySword(userId, "sword-1")` answers `{ ok = true, value = { 150, "sword-1" }, data = { ... } }`: the result of each step, in order. For a player with no coins it answers `{ ok = false, reason = "Refused", detail = 0, step = { index = 1, operation = "Coins.spend", slice = "coins", cause = { kind = "refused", result = 0 } } }`, and nothing changed.
 
 ## The server Script
 

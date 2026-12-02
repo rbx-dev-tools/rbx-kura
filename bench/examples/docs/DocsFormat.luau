@@ -15,6 +15,7 @@ local PAGES: { string } = {
     "docs/guides/example-game.md",
     "docs/reference/options.md",
     "docs/reference/reasons.md",
+    "docs/reference/api.md",
     "docs/modules/receipts.md",
     "docs/modules/transfers.md",
     "docs/modules/orders.md",

@@ -24,13 +24,20 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.balanceOf(ALICE), 0)
 
         local poor = game.buySword(ALICE, "sword-1")
-        expect.equal(poor.ok, false)
+        expect.equal(poor, {
+            ok = false,
+            reason = "Refused",
+            detail = 0,
+            step = { index = 1, operation = "Coins.spend", slice = "coins", cause = { kind = "refused", result = 0 } },
+        }, "the refusal the page shows")
         expect.equal(if poor.ok then nil else game.explain(poor.reason), "You cannot afford this.")
         local held = game.store.read(ALICE, game.inventory)
         expect.equal(held and held.items, {}, "no item without the coins")
 
         expect.equal(game.store.apply(ALICE, game.earn, 250).ok, true)
-        expect.equal(game.buySword(ALICE, "sword-1").ok, true)
+        local bought = game.buySword(ALICE, "sword-1")
+        local shown: { unknown } = { 150, "sword-1" }
+        expect.equal(if bought.ok then bought.value else nil, shown, "the answer the page shows")
         expect.equal(game.balanceOf(ALICE), 150)
         local twice = game.buySword(ALICE, "sword-1")
         expect.equal(twice.ok, false, "the same item id is refused")

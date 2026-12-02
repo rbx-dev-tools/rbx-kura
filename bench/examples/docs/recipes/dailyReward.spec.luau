@@ -15,9 +15,23 @@ return function(spec: SpecTypes.Spec)
         local claim = dailyReward(store, shared.earn)
         expect.equal(claim(USER).ok, false, "nothing is claimed before the load")
         expect.truthy(store.loadAsync(USER).ok)
-        expect.truthy(claim(USER).ok, "a first session has a stamp too")
+        local first = claim(USER)
+        expect.truthy(first.ok, "a first session has a stamp too")
+        local values = if first.ok then first.value else {}
+        expect.equal(values[1], nil, "the claim returns no value")
+        expect.equal(values[2], 100, "the answer the page shows")
         local again = claim(USER)
-        expect.equal(if again.ok then nil else again.reason, "Refused")
+        expect.equal(again, {
+            ok = false,
+            reason = "Refused",
+            detail = "AlreadyClaimed",
+            step = {
+                index = 1,
+                operation = "Daily.claim",
+                slice = "daily",
+                cause = { kind = "refused", result = "AlreadyClaimed" },
+            },
+        }, "the refusal the page shows")
         expect.equal(store.read(USER, shared.coins), { balance = 100 })
         expect.equal(world.failures, {})
     end)

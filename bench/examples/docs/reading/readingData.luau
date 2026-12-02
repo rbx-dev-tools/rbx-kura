@@ -32,9 +32,9 @@ return function(
 
     --- piece changed
     -- Every change, with the value before it and the name of the operation that made it.
-    coins.changed(function(userId, new, old, operation)
+    coins.changed(function(id, new, old, operation)
         if new.balance < old.balance then
-            log(`{userId} spent {old.balance - new.balance} coins ({operation or "update"})`)
+            log(`{id} spent {old.balance - new.balance} coins ({operation or "update"})`)
         end
     end)
     --- end piece

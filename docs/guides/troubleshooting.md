@@ -64,32 +64,7 @@ end
 
 **No message.** A key the library does not know yet is a new slice: every player starts from its default. The data under the old key is not lost, since slices a build does not declare are kept untouched. Put the key back as it was.
 
-To rename a slice on purpose, retire the old key and give the new slice a move, a first migration step that reads the old one ([Migrations](migrations.md#retiring-or-renaming-a-slice) explains moves and the other changes of shape):
-
-<!-- example: troubleshooting/renameSlice -->
-```luau
-return function(store: Kura.Store)
-    -- The slice was declared with `key = "setting"` before: it is now retired.
-    store.retiredSlice({ key = "setting" })
-    -- The first step of the new slice moves the old data in, for every player who has it.
-    return store.slice({
-        key = "settings",
-        default = { music = true },
-        migrations = {
-            {
-                reads = { setting = "retired" },
-                move = function(_, sources)
-                    return sources.setting
-                end,
-            },
-        },
-    })
-end
-```
-
-The save that stores the result removes `setting` from the player's data and marks it retired, so a server still running the old build refuses that data (`NewerData`) instead of writing it back under the old key. A new player runs no move. A slice whose [`valuables`](../reference/api.md#the-instance) give an amount needs its move to declare `totals` too, so the load can check that no value appears or vanishes.
-
-A move that cannot work is refused before any player's data is read, at the first load (an error in Studio and in `checkDeclarations`):
+To rename a slice on purpose, retire the old key and give the new slice a move that reads it: [Retiring or renaming a slice](migrations.md#retiring-or-renaming-a-slice) shows how. A move that cannot work is refused before any player's data is read, at the first load (an error in Studio and in `checkDeclarations`):
 
 ```text
 settings step 1 reads "settng", which is not a declared slice

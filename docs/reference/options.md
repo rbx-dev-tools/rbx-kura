@@ -92,7 +92,7 @@ The rules the records of this instance follow.
 - `"session"`: one server owns a record at a time, and value is protected. **Keep it** for anything a player owns.
 - `"unlocked"`: no owner, for data with no value, such as settings. A save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. `canMoveValue` is always false, and a slice with `valuables` or a module that moves value is refused.
 
-An `unlocked` instance never takes a record a `session` instance wrote (the load answers `OtherMode`): a game that uses both gives each instance its own `game` prefix.
+An `unlocked` instance never takes a record a `session` instance wrote (the load answers `OtherMode`): a game that uses both gives each instance its own `storeName`.
 
 ### `writes`
 
@@ -223,7 +223,7 @@ What a load does with a record that holds a slice this build does not declare, l
 
 ### `freshOnJoin`
 
-A player who joins starts from the defaults of every slice, and keeps what they do across teleports between the game's servers. For a test place that shares the store of the live places: `freshOnJoin = game.PlaceId == DEV_PLACE_ID`.
+A player who joins starts from the defaults of every slice, and keeps what they do across teleports between the game's servers. For a test place that shares the store of the live places: `freshOnJoin = game.PlaceId == DEV_PLACE_ID`. What the record holds before and after: [Testing and resetting](../guides/studio-and-testing.md#where-your-test-data-lives).
 
 - **A clearing is never silent**: the load that clears answers `info(id).cleared = true`, counts `load.cleared`, and writes an event of the log at the level `info` (step `fresh`), with `debug` off too.
 

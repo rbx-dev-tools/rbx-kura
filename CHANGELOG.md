@@ -101,6 +101,12 @@ What changes for a game that uses the library. The requirements have their own c
   an unannotated step still works. Under the old type solver, declare a list whose steps take
   different types as `local steps: { Kura.Migration } = { ... }`. The `fieldsOf` helper of the
   migrations guide is gone, and the guide is rewritten.
+- **The guides show what each call answers and what it stores.** The API reference opens with a
+  cheat sheet of the calls a game uses most, each with its answer, checked by a spec. Reading
+  data, migrations, recipes, testing, the example game and the reasons show the answer of a call
+  and the stored record before and after, from real runs. Deploying a format change shows what
+  the player sees with each way, with a timeline. The recipes are grouped by topic, and the two
+  Studio recipes moved to Testing and resetting.
 
 ### Removed
 
