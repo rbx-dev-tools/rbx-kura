@@ -4899,3 +4899,52 @@ the first arrival.
 **Why on the host.** `bindPlayers` is built on the instance's public calls and its host, as a
 module is; a seal on the instance would be one more public call that only the loader needs.
 Totals and uniques declared late keep their own message, which already names the slice.
+
+## 32. Parity with other libraries
+
+The rows of the API parity table that no call covered yet, built in one wave. Each subsection is
+one gap: what another library offers, the call that answers it here, and the choices it made.
+
+### 32.5 Small module gaps: withdrawing a transfer (T3), watching a pass (T7)
+
+**Withdrawing a transfer (T3).** DataKeep lets a sender change or remove an update the receiver
+has not taken yet (`ChangeActiveUpdate`, `RemoveActiveUpdate`). Here `inbox.outgoing(id)` showed
+the entries on their way and nothing could take one back. `inbox.withdraw(id, key)` now does,
+for one entry of `outgoing`, and answers a `Result` at once, without yielding.
+
+The rule that keeps exactly once: an entry can be withdrawn **only while no deposit of it was
+ever tried**. A deposit is made by the owner of the source while it holds the record, or by a
+sweeper on a key nobody holds (11.3). The session that sent the entry holds the key from the
+send on, so while its own loop has not started a deposit, no target holds the entry and none
+can take it. The source keeps the keys of the entries it sent and has not started to deliver
+(`unsent`); the delivery loop removes a key just before the deposit that may yield, and checks
+that the entry is still in memory, since one withdrawn while an earlier deposit of the same pass
+yielded is in the list the pass read first. Once a deposit started it may have landed, so the
+answer is `TooLate`, and the entry arrives once as before. An entry the load found in the outbox
+is never withdrawable: the session before may have deposited it.
+
+**The give-back.** The transfer's credit, applied to the sender with the entry's arguments
+(origin `restore`, so an `allow` hook is asked), and the removal of the entry from the outbox
+are one change of memory, so they reach the key in the same write. The credit raises what the
+debit lowered (11.3), so it gives the debit back without a third operation to declare. A credit
+that refuses on the sender (another kind of record, a refusal of the game) refuses the
+withdrawal, and nothing changes. A withdrawal needs value free to move (`NotConfirmed`
+otherwise): during a release or an unknown save, the release write may carry the entry while
+the memory that withdrew it is dropped, and the sender would be told `Withdrawn` of a transfer
+that is delivered. The `Pending` of the send settles as `failed`, with the new reason
+`Withdrawn`.
+
+**The sequence.** `sent` keeps its number: a sequence number never goes down (the merge and
+`raiseCounters` would raise it again, and a reused number could meet a deposit of the old one).
+The withdrawn number is a gap, which the target already crosses: it credits every entry above
+`applied`, in order, and never waits for a missing one. Deliveries of a pair stay strictly in
+order, since the next entry is deposited only once every earlier one still in the outbox is
+confirmed.
+
+**Choices.** No `change`: the amounts of an entry are what its debit took, so changing its
+arguments in place could credit more than was taken. A game changes a gift by withdrawing it
+and sending a new one. A withdrawal is durable at the next save like any change: if the session
+is lost before, the record goes on from its last save, where the entry is still on its way, and
+is delivered once. Withdrawing an entry after its deposit started (DataKeep can, since its
+receiver reads a shared list) would need the receiver's owner to agree, a second protocol across
+keys: not built, and listed as left.

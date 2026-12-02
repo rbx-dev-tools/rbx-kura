@@ -114,6 +114,7 @@ A deposit into a world record is a transfer to a string id. Give it the channel 
 | `send(fromId, toId, transfer, args)` | no | Runs the debit on the sender and sends the entry. Answers a `Pending`. |
 | `outgoing(id)` | no | The transfers of a held record not yet acknowledged, by key. |
 | `parked(id)` | no | The entries of a held record whose credit could not be applied, by key. |
+| `withdraw(id, key)` | no | Takes back a transfer of `outgoing(id)` that has not left the sender, and gives back what its debit took. Answers a `Result`. |
 
 ### What a `Pending` says
 
@@ -125,6 +126,8 @@ A deposit into a world record is a transfer to a string id. Give it the channel 
 | `"unresolved"` | The sender's session ended first (`SessionEnded`), or the receiver's record was erased (`Erased`). | **Never give the value back**: it left with the debit. |
 
 `send` is refused with `SameRecord`, `NotLoaded` (the sender is not held here), `NoTarget`, `NotConfirmed`, `Closed` or `Limited` (a switch, a plug-in, an `allow` hook), `OutboxFull`, `Invalid` (arguments a data store would refuse, or that hold a buffer), or what the debit answered.
+
+`withdraw` gives the debit back through the transfer's credit, applied to the sender, in the same change that removes the entry; the send's `Pending` then settles as `"failed"` with `Withdrawn`. It works only while no deposit of the entry was ever tried: an entry this session sent, still waiting for its first save or its turn. Once its delivery started, the answer is `TooLate` and the entry arrives once. It also answers `NotLoaded`, `NotConfirmed`, or what the credit answered on the sender. To change a gift, withdraw it and send a new one.
 
 ## What is guaranteed
 

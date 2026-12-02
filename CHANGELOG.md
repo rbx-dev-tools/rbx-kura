@@ -163,6 +163,10 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Environments** (N3): the set `production`, `staging`, `test`, `studio` stays closed, since
   each name is a class the library acts on. [Options](docs/reference/options.md#what-is-not-an-option)
   shows how a game with several deployments names them, in `game` or in separate experiences.
+- **Withdrawing a transfer** (T3): `inbox.withdraw(id, key)` takes back a transfer of
+  `outgoing` that has not left its sender and gives back its debit; the send settles as
+  `"failed"` with the new reason `Withdrawn`. Refused with the new reason `TooLate` once its
+  delivery started, so a transfer is credited once or given back once, never both.
 
 ### Fixed
 
