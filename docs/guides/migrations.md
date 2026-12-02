@@ -1,12 +1,30 @@
 # Migrations: changing your data over time
 
-Your game changes after release: a field is added, renamed or split, coins move from one slice to another, a feature leaves the game. The players' saved data still has the old shape. This page shows how each slice brings old data to the new shape, on its own, the first time each player loads.
+Your game changes after release. Say the first build saved each player's inventory with a field `gold`. In the next build you call it `coins`, and your code reads `data.coins`. But every player who played the first build still has `gold` in their saved data: without help, they would load with no coins at all.
 
-## How it works
+A **migration step** fixes that. It is a small function you write once, which turns the data as the old build saved it into the data as the new build reads it. The library runs it for each player, on their first load with the new build, and saves the result.
 
-Each slice has an optional list of **migration steps**. A step is a function from the data as the previous build saved it to the data as this build wants it. Its position in the list is its **version**: the first step is version 1, the second version 2.
+## What changes in the saved record
 
-The saved data of each player remembers the version each slice is at. When a player loads, the library runs the steps above that version, in order, then saves the result with the new version. So:
+Here is the saved record of a player before and after the new build loads them, shown as JSON (the other fields of `meta`, such as the session lock, are left out):
+
+```json
+{
+  "data": { "inventory": { "gold": 7, "items": ["sword"] } },
+  "meta": {}
+}
+```
+
+```json
+{
+  "data": { "inventory": { "coins": 7, "items": ["sword"] } },
+  "meta": { "versions": { "inventory": 1 } }
+}
+```
+
+**Where the version lives:** one number per slice, in `meta.versions`. It counts how many steps of that slice the saved data has been through. Nothing is added inside the slice's own data, and a slice with no migration has no number at all (absent means 0). Here `inventory` went from 0 (absent) to 1, because the new build has one step for it.
+
+When a player loads, the library compares that number with the steps the build declares, runs the steps above it, in order, then saves the result with the new number. So:
 
 - **each step runs once per player**, at their first load with the build that added it, on whichever server that is;
 - a player who skipped several updates runs every step they missed, in order;
@@ -30,26 +48,15 @@ local coins = store.slice<<Coins>>({
 
 At every load, a field the saved data lacks is filled in from the `default`, inside nested tables too. A list (an array) is left as it is, and a field the default does not name is kept. So you need a step only when the data must **change**: a field renamed, moved, split or given another type, or removed for good.
 
-## Renaming or transforming a field
+## Your first step
 
-A step has an `up` function. It gets the saved data as `unknown`, since it is the shape of an older build that your types no longer describe, and returns the new data. A small helper reads it as a table; write it once and share it between your steps:
-
-<!-- example: migrations/fieldsOf -->
-```luau
--- A step gets the stored value as `unknown`: this reads it as a table of fields.
-local function fieldsOf(value: unknown): { [string]: unknown }
-    if type(value) == "table" then
-        -- The check above proved a table; Luau refines it to `table`, which it will not index.
-        return value :: { [string]: unknown }
-    end
-    return {}
-end
-```
-
-Here the field `gold` becomes `coins`:
+Describe the old format with a type of your own, as it was saved, and give it to the parameter of `up`. Then you get the fields of the old data typed: autocompletion works, and a misspelt field is a type error.
 
 <!-- example: migrations/renameField -->
 ```luau
+-- The format of version 0, as the previous build saved it.
+type InventoryV0 = { gold: number?, items: { string } }
+
 type Inventory = { coins: number, items: { string } }
 local inventory = store.slice<<Inventory>>({
     key = "inventory",
@@ -58,42 +65,66 @@ local inventory = store.slice<<Inventory>>({
         -- 1: the field `gold` is called `coins` from this build on.
         {
             label = "goldIsCoins",
-            up = function(old: unknown): unknown
-                local fields = fieldsOf(old)
-                fields.coins, fields.gold = fields.gold, nil
-                return fields
+            up = function(old: InventoryV0)
+                return { coins = old.gold, items = old.items }
             end,
         },
     },
 })
 ```
 
-`up` gets a copy, so it may change it in place. A player saved without `gold` gets `coins = nil` from the step, then `coins = 0` from the default. The `label` is optional: it names the step in error messages, and a move from another slice can read this slice right after it (below). Giving every step a label costs nothing.
+`up` returns the data in the new shape. It gets a copy, so it may also change `old` in place. A player saved without `gold` gets `coins = nil` from the step, then `coins = 0` from the default. The `label` is optional: it names the step in error messages, and a move from another slice can read this slice right after it (below). Giving every step a label costs nothing.
+
+The type of the old format is a promise you make, like the type of the slice itself: data at version 0 was written by your own code of that build, with that shape. If a player's data does not have that shape after all, the step usually raises (arithmetic on a missing number, a loop over a missing list), and the load is refused with `MigrationFailed`, writing nothing. What does not raise is caught by the slice's `validate`, which checks the final result.
+
+Write the type once per version and keep it: it documents what the old builds saved, and the next step reads the format this one produced.
 
 ## Several steps
 
 The next update turns the list of items into a set. Append a second step after the first one, and leave the first exactly as it was:
 
-<!-- example: migrations/secondStep.step -->
+<!-- example: migrations/secondStep -->
 ```luau
--- 2: the items were a list of names; they are a set, name -> true.
-{
-    label = "itemsAsSet",
-    up = function(old: unknown): unknown
-        local fields = fieldsOf(old)
-        local set: { [string]: boolean } = {}
-        for _, name in fieldsOf(fields.items) do
-            if type(name) == "string" then
+-- The format of version 0, as the build before any step saved it.
+type InventoryV0 = { gold: number?, items: { string } }
+-- The format of version 1, as the build of step 1 saved it.
+type InventoryV1 = { coins: number?, items: { string } }
+
+-- The list is declared with its type: its steps take different types (see below).
+local inventorySteps: { Kura.Migration } = {
+    -- 1: the field `gold` is called `coins` from this build on.
+    {
+        label = "goldIsCoins",
+        up = function(old: InventoryV0)
+            return { coins = old.gold, items = old.items }
+        end,
+    },
+    -- 2: the items were a list of names; they are a set, name -> true.
+    {
+        label = "itemsAsSet",
+        up = function(old: InventoryV1)
+            local set: { [string]: boolean } = {}
+            for _, name in old.items do
                 set[name] = true
             end
-        end
-        fields.items = set
-        return fields
-    end,
-},
+            return { coins = old.coins, items = set }
+        end,
+    },
+}
+
+type Inventory = { coins: number, items: { [string]: boolean } }
+local inventory = store.slice<<Inventory>>({
+    key = "inventory",
+    default = { coins = 0, items = {} },
+    migrations = inventorySteps,
+})
 ```
 
 A player saved before the rename runs both steps; a player saved by the previous build runs only the second.
+
+The list is declared on its own line with its type, `{ Kura.Migration }`, because its two steps take different types. The old type solver of Luau infers a list written inline in the slice from its first entry, and would refuse the second step; the new solver accepts both forms. A list of one step, or of steps without types, can stay inline.
+
+The library does not check that the output of step 1 matches the type step 2 expects: Luau cannot type a chain whose type changes at every step. The test of your steps (below) covers it, on real samples.
 
 ## Moving data between slices
 
@@ -101,27 +132,30 @@ A slice can take data from another one with a **move**: a step with `reads` and 
 
 <!-- example: migrations/moveToWallet.drop -->
 ```luau
--- 3: the coins went to the wallet (its step 1), which read them right after step 2.
-{
-    label = "coinsMoved",
-    up = function(old: unknown): unknown
-        local fields = fieldsOf(old)
-        fields.coins = nil
-        return fields
-    end,
-},
+-- The format of version 2 of the inventory, as the build of its step 2 saved it.
+type InventoryV2 = { coins: number?, items: { [string]: boolean } }
+
+local inventorySteps: { Kura.Migration } = {
+    -- 1 and 2: as before, unchanged.
+    -- 3: the coins went to the wallet (its step 1), which read them right after step 2.
+    {
+        label = "coinsMoved",
+        up = function(old: InventoryV2)
+            return { items = old.items }
+        end,
+    },
+}
 ```
 
 And the wallet's first step reads the inventory as it stands right after its step `"itemsAsSet"`, before the coins are dropped:
 
 <!-- example: migrations/moveToWallet.wallet -->
 ```luau
-local function coinsIn(value: unknown): number
-    local coins = fieldsOf(value).coins
-    return if type(coins) == "number" then coins else 0
-end
-
 type Wallet = { coins: number }
+-- What the totals count: the inventory before or after its step 3, the wallet before or after
+-- the move, or nil for a slice the record does not hold.
+type Counted = { coins: number? }?
+
 local wallet = store.slice<<Wallet>>({
     key = "wallet",
     default = { coins = 0 },
@@ -134,13 +168,16 @@ local wallet = store.slice<<Wallet>>({
         -- 1: the coins of the inventory, as they stand after its step "itemsAsSet".
         {
             reads = { inventory = "itemsAsSet" },
-            move = function(old: unknown, sources: { [string]: unknown }): unknown
-                return { coins = coinsIn(old) + coinsIn(sources.inventory) }
+            move = function(old: Wallet?, sources: { inventory: InventoryV2? })
+                local held = if old then old.coins else 0
+                local moved = if sources.inventory then sources.inventory.coins or 0 else 0
+                return { coins = held + moved }
             end,
             -- Counted before and after the move: the load is refused if a coin is lost.
             totals = {
-                coins = function(slices: { [string]: unknown }): number
-                    return coinsIn(slices.inventory) + coinsIn(slices.wallet)
+                coins = function(slices: { inventory: Counted, wallet: Counted }): number
+                    local items, held = slices.inventory, slices.wallet
+                    return (if items then items.coins or 0 else 0) + (if held then held.coins or 0 else 0)
                 end,
             },
         },
@@ -148,7 +185,7 @@ local wallet = store.slice<<Wallet>>({
 })
 ```
 
-`move` gets the wallet as it was (nil for a player who has no wallet yet) and a copy of each slice it reads. The library orders the steps of all slices so that each move sees its sources at the right step. `totals` counts what the move must not lose, before and after: a slice whose [`valuables`](../getting-started.md) hold an amount must declare them on every move into it, so a mistake in a move cannot create or destroy coins.
+`move` gets the wallet as it was (nil for a player who has no wallet yet) and a copy of each slice it reads, by key (nil when the record does not hold it): give both the types of their old formats, as above. The library orders the steps of all slices so that each move sees its sources at the right step. `totals` counts what the move must not lose, before and after: a slice whose [`valuables`](../getting-started.md) hold an amount must declare them on every move into it, so a mistake in a move cannot create or destroy coins.
 
 Add the move in the **same build** as the step that drops what it reads. A build that drops the coins without the move has lost them for every player it saves.
 
@@ -162,7 +199,7 @@ A slice the game no longer uses is declared as retired, so the next save of each
 store.retiredSlice({ key = "quests" })
 ```
 
-Renaming a slice is a move from a retired slice, which a move reads with the label `"retired"`:
+Renaming a slice is a move from a retired slice, which a move reads with the label `"retired"`. A step without types works too: its parameters are then untyped.
 
 <!-- example: troubleshooting/renameSlice -->
 ```luau
@@ -195,6 +232,9 @@ end
 - **A step can check its result.** Add `validate = function(value) ... end` to a step: a result it refuses stops the load with `MigrationFailed` before the next step runs. The last step is checked by the slice's own `validate`.
 - **Rolling back a build** is safe for the data: an older build refuses to load data saved at a version it does not know (`NewerData`) instead of overwriting it.
 
+!!! info "Compared with Lyra"
+    [Lyra](https://github.com/paradoxum-games/lyra), another Roblox data library and a source of ideas for this one, migrates the whole record: each step has a name, and the record keeps the list of the names already applied. Kura migrates each slice on its own: a step is known by its position in its slice's list, and the record keeps one number per slice. A change that crosses slices is a move, declared by the slice that receives the data.
+
 ## Testing your steps
 
 Steps run on real players' data, which you cannot see before the release. Two functions of the testing entry check them in your Lune specs and in CI: `Testing.snapshot` keeps a few samples of every slice at every version in your repository, and `Testing.checkMigrations` loads every kept sample of every past version in the current build, as a real load would:
@@ -205,7 +245,7 @@ Steps run on real players' data, which you cannot see before the release. Two fu
 Testing.checkMigrations({ declare = declareAll, folder = SNAPSHOTS, files = files, json = json })
 ```
 
-It fails on a step that raises, a result `validate` refuses, a move added too late, and data that would not survive a save, naming the file and the sample. A kept snapshot also catches a published step that was edited or removed. The setup, with the file functions it takes, is in [Testing and resetting](studio-and-testing.md).
+It fails on a step that raises, a result `validate` refuses, a move added too late, and data that would not survive a save, naming the file and the sample. This is also what checks that each step accepts what the step before it produced. A kept snapshot also catches a published step that was edited or removed. The setup, with the file functions it takes, is in [Testing and resetting](studio-and-testing.md).
 
 ## When two builds run at once
 

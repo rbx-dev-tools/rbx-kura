@@ -23,14 +23,22 @@ local NamingTypes = require("./core/naming/NamingTypes")
 -- slice, by key, before the move and after the steps that drop what moved, and must give the same
 -- numbers; `loses` names a total that may go down. A move into a slice that declares an amount
 -- among its valuables must declare its own totals.
+--
+-- The functions that read stored data take `any` (design 30.2): the game annotates the parameter
+-- with its own type of the old format, `up = function(old: InventoryV1)`, and gets typed fields.
+-- Each returns `unknown`, which the library narrows; `validate` takes `unknown`, since it checks.
 export type Migration = {
     label: string?,
-    up: ((old: unknown) -> unknown)?,
+    -- any: the stored shape of an older build, which the game describes with its own type.
+    up: ((old: any) -> unknown)?,
     reads: { [string]: string }?,
-    move: ((old: unknown, sources: { [string]: unknown }) -> unknown)?,
-    down: ((new: unknown) -> unknown)?,
+    -- any: the stored shape of an older build, which the game describes with its own type.
+    move: ((old: any, sources: { [string]: any }) -> unknown)?,
+    -- any: the stored shape of this step's version, which the game describes with its own type.
+    down: ((new: any) -> unknown)?,
     validate: ((value: unknown) -> boolean)?,
-    totals: { [string]: (slices: { [string]: unknown }) -> number }?,
+    -- any: the stored shape of an older build, which the game describes with its own type.
+    totals: { [string]: (slices: { [string]: any }) -> number }?,
     loses: { [string]: boolean }?,
 }
 
