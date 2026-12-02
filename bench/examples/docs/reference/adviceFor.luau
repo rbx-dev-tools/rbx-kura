@@ -45,7 +45,7 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "fix"
     elseif reason == "NotGranted" then
         return "operator"
-    elseif reason == "Corrupt" or reason == "MigrationFailed" then
+    elseif reason == "Corrupt" or reason == "MigrationFailed" or reason == "UnknownKeys" then
         return "operator"
     end
     return PlayerData.exhaustiveMatch(reason)

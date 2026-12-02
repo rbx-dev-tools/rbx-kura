@@ -1,6 +1,7 @@
 -- Types of the simulated mode that ships to games (requirement A8): synchronous services with a
 -- clock the test moves, and failures on demand.
 local AuditTypes = require("../modules/audit/AuditTypes")
+local ControlTypes = require("../core/control/ControlTypes")
 local PlayerDataTypes = require("../PlayerDataTypes")
 local ReceiptTypes = require("../modules/receipts/ReceiptTypes")
 local ServiceTypes = require("../core/services/ServiceTypes")
@@ -40,6 +41,11 @@ export type CheckMigrationsOptions = {
     folder: string,
     files: SnapshotFiles,
     json: Json,
+    -- The options of A21, as the game sets them on its instance: a sample that holds a slice or a
+    -- field the build does not declare then fails. A slice's own `unknownFields` is read from its
+    -- declaration. "keep" when absent.
+    unknownSlices: ControlTypes.UnknownKeys?,
+    unknownFields: ControlTypes.UnknownKeys?,
 }
 
 -- The numbers of one other slice in a `v<m>.json` file: where it stood when the file was written.

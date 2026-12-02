@@ -34,16 +34,21 @@ export type StorageOption = "auto" | "roblox" | "memory"
 -- module.
 export type Rollout = "atOnce" | "twoStep"
 
+-- What a load does with a slice or a field its build does not declare (A21, design 29.6): `keep`,
+-- the default, loads the record as it is and keeps the key through a save; `refuse` answers
+-- `UnknownKeys` before the lock and writes nothing.
+export type UnknownKeys = "keep" | "refuse"
+
 -- The kind of value an option takes.
 -- A `share` is a number from 0 to under 1.
-export type Kind = "boolean" | "number" | "share" | "mode" | "writes" | "storage" | "rollout"
+export type Kind = "boolean" | "number" | "share" | "mode" | "writes" | "storage" | "rollout" | "unknownKeys"
 
 -- One option, declared once in `ControlFormat`.
 export type Option = {
     scopes: { Scope },
     kind: Kind,
     -- What a game that sets nothing gets (C1).
-    default: boolean | number | Mode | Writes | StorageOption | Rollout,
+    default: boolean | number | Mode | Writes | StorageOption | Rollout | UnknownKeys,
     development: Development,
 }
 
@@ -75,6 +80,8 @@ export type Settings = {
     viewEntries: number,
     viewReadsPerMinute: number,
     storage: StorageOption,
+    unknownSlices: UnknownKeys,
+    unknownFields: UnknownKeys,
 }
 
 return nil

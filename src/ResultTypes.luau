@@ -32,6 +32,7 @@ export type Reason =
     | "Corrupt"
     | "NewerData"
     | "MigrationFailed"
+    | "UnknownKeys" -- opt-in (A21): the record holds a slice or a field this build does not declare
     | "Erased"
     | "Unresolved" -- a plug-in could not settle what the record held
     | "OtherMode" -- the record belongs to an instance of another mode (C3)
