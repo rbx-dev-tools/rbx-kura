@@ -72,8 +72,6 @@ export type Config = {
     strictUpdates: boolean?,
     -- The largest encoded size of a slice, in bytes, for the slices that set none (E7).
     maxBytes: number?,
-    -- Refuses a buffer in the stored value of every slice that sets nothing itself.
-    refuseBuffers: boolean?,
     -- Emits the `debug` events of every protocol step to `report.log` (X7). Off by default.
     debug: boolean?,
     -- What `run` and `edit` get (A10): "copy" by default, or "clone"; a slice or an operation may

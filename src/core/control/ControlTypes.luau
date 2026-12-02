@@ -70,7 +70,6 @@ export type Settings = {
     maxBytes: number,
     budgetReserve: number,
     renewSeconds: number,
-    refuseBuffers: boolean,
     debug: boolean,
     writes: Writes,
     rollout: Rollout,

@@ -103,7 +103,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("the second of three steps produces a wrong shape: refused at that step", function(expect)
         local ran: { string } = {}
         local stored = recordWith({ coins = 12 })
-        local prepared = prepareLoad(registry(true, true, ran), stored, false)
+        local prepared = prepareLoad(registry(true, true, ran), stored)
         expect.equal(prepared.ok, false)
         expect.equal(prepared.reason, "MigrationFailed")
         local detail = prepared.detail or ""
@@ -121,7 +121,7 @@ return function(spec: SpecTypes.Spec)
         -- The third step copies the text balance and adds `spent`, which its own validator checks:
         -- the broken balance passes it, so the slice's validator is the one that refuses, at load.
         expect.equal(problem, nil)
-        local prepared = prepareLoad(registry(true, false, {}), recordWith({ coins = 12 }), false)
+        local prepared = prepareLoad(registry(true, false, {}), recordWith({ coins = 12 }))
         expect.equal(prepared.reason, "MigrationFailed")
         expect.truthy(string.find(prepared.detail or "", 'slice "coins" step 3 ("addSpent")', 1, true) ~= nil)
     end)

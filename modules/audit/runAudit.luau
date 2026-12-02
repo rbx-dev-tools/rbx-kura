@@ -26,6 +26,8 @@ local function runAudit(
     local flushSeconds = settings.flushSeconds or AuditFormat.AUDIT_FLUSH_SECONDS
     local batchEvents = settings.batchEvents or AuditFormat.AUDIT_BATCH_EVENTS
     local bufferEvents = settings.bufferEvents or AuditFormat.AUDIT_BUFFER_EVENTS
+    local categories = settings.category or {}
+    local onces = settings.once or {}
 
     local buffer: { AuditTypes.OperationEvent } = {}
     -- Events dropped since the last batch was made.
@@ -115,7 +117,24 @@ local function runAudit(
     end
 
     local disconnect = store.signals.applied.connect(function(applied: AuditTypes.Applied)
-        emit(buildEvent(applied, { build = ports.build, server = ports.server, at = ports.time() }))
+        local name = applied.operation
+        local onceOf = onces[name]
+        local once: string? = nil
+        if onceOf ~= nil then
+            local named, id = pcall(onceOf, applied.args)
+            if named and type(id) == "string" then
+                once = id
+            else
+                ports.count(AuditFormat.COUNT_ONCE_FAILED, 1)
+            end
+        end
+        emit(buildEvent(applied, {
+            build = ports.build,
+            server = ports.server,
+            at = ports.time(),
+            category = categories[name],
+            once = once,
+        }))
     end)
 
     ports.spawn(function()

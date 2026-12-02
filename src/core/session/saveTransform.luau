@@ -38,9 +38,7 @@ local function saw(outcome: "Saved" | "NotOwned", owned: boolean, stored: number
 end
 
 local function ownerStamp(input: Input): RecordTypes.Written
-    local written = table.clone(input.written)
-    written.owner = input.owner
-    return written
+    return { owner = input.owner }
 end
 
 local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?, Seen)

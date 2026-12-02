@@ -19,6 +19,7 @@ local estimateBytes = require("../../libraries/estimateBytes")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local failureVerb = require("../../libraries/failureVerb")
 local fillFromDefault = require("../slices/fillFromDefault")
+local findRobloxEngine = require("../services/findRobloxEngine")
 local foldClock = require("../record/foldClock")
 local inferValidator = require("../slices/inferValidator")
 local isStorable = require("../../libraries/isStorable")
@@ -50,6 +51,9 @@ return table.freeze({
     -- How a slice turns its default into a value and a validator (the shared mode, design 34).
     fillFromDefault = fillFromDefault,
     inferValidator = inferValidator,
+    -- The Roblox engine the script runs on, nil in Lune: for a module that builds its own adapter
+    -- over an engine service (TextService for player text, AnalyticsService for the audit).
+    findRobloxEngine = findRobloxEngine,
     -- What the core keeps of the request budget before a background write gives way.
     BUDGET_FLOOR = ViewFormat.BUDGET_FLOOR,
     -- Generic helpers of the core, so a module does not carry copies of its own.

@@ -92,8 +92,8 @@ Binary data still reaches the data store as a buffer. In the live value it is a 
 is immutable and holds any bytes; `serializers.bytes` stores it as a buffer, so `JSONEncode` compresses
 it when that pays, and bytes that are not UTF-8, which a data store refuses in a string, are kept
 whole. The compact serializer (section 3) packs a whole slice into a buffer the same way: in the stored
-form only. `refuseBuffers = true` on a slice also refuses buffers in the stored form, for a slice
-whose stored JSON must stay readable by tools that do not decode base64 and zstd.
+form only. A slice whose stored JSON must stay readable by tools that do not decode base64 and zstd
+refuses buffers in its validator: `validate = function(value) return not Kura.containsBuffer(value) end`.
 
 The walk visits each table once, so a value that contains itself ends it and `isStorable` then
 refuses the cycle as `Invalid`; it no longer overflows the stack at the edit.

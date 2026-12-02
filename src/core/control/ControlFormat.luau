@@ -40,9 +40,6 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
         default = SliceFormat.SLICE_MAX_BYTES,
         development = "asSet",
     },
-    -- Refuses a buffer in the stored value of a slice (docs/values.md): for a slice whose stored
-    -- JSON must stay readable by tools that do not decode buffers.
-    refuseBuffers = { scopes = { "instance", "slice" }, kind = "boolean", default = false, development = "asSet" },
     -- How new serializer entries and migration steps reach the stored data (S3, design 30.5).
     rollout = { scopes = { "instance" }, kind = "rollout", default = "atOnce", development = "asSet" },
     -- The share of the request budgets left to the game's own requests (E3, design 23.4): the
@@ -104,7 +101,6 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
     slice = {
         key = true,
         default = true,
-        studio = true,
         validate = true,
         migrations = true,
         serializer = true,
@@ -112,7 +108,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         valuables = true,
         reconcile = true,
     },
-    operation = { name = true, run = true, category = true, once = true },
+    operation = { name = true, run = true },
 }
 for _, fields in FIELDS do
     table.freeze(fields)
@@ -130,7 +126,6 @@ local ROWS: { ControlTypes.Row } = {
         kind = "elsewhere",
         where = "the serializer `serializers.compact` given as the `serializer` field of a slice",
     },
-    { row = "Buffers in a slice, refused with `refuseBuffers`", kind = "options", options = { "refuseBuffers" } },
     {
         row = "Deep fill from the default, `reconcile` (A2)",
         kind = "elsewhere",

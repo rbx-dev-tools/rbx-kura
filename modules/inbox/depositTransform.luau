@@ -16,13 +16,13 @@ type Seen = InboxTypes.DepositSeen
 local function depositTransform(
     entry: InboxTypes.Delivery,
     limits: InboxTypes.Limits,
-    written: Kura.RecordWritten,
+    now: number,
     seen: Seen
 ): Kura.Transform
     return function(value: unknown, info: Kura.KeyInfo?): (unknown, { number }?, { [string]: unknown }?)
         local decision: InboxTypes.DepositDecision, record: Kura.StoredRecord? = "Corrupt", nil
         local failure = safeRun(function()
-            decision, record = decideDeposit(foldClock(value, info), entry, limits, written)
+            decision, record = decideDeposit(foldClock(value, info), entry, limits, now)
         end)
         seen.problem = if failure ~= nil then failure.traceback else nil
         seen.decision = decision

@@ -9,7 +9,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("the fields and options of a scope pass", function(expect)
         checkNames("instance", { storeName = "g", freezeValues = true, maxBytes = 10 }, "instance")
         checkNames("slice", { key = "coins", default = {}, maxBytes = 10, serializer = nil }, "slice")
-        checkNames("operation", { name = "Coins.earn", run = print, category = "Shop", writes = "clone" }, "operation")
+        checkNames("operation", { name = "Coins.earn", run = print, writes = "clone" }, "operation")
         -- What left the declarations for the slice handle (A16) is refused like any unknown name.
         local slice = expect.fails(function()
             checkNames("operation", { name = "Coins.earn", slice = {}, run = print }, "operation")
@@ -19,11 +19,18 @@ return function(spec: SpecTypes.Spec)
             checkNames("slice", { key = "coins", default = {}, totals = {} }, "slice")
         end)
         expect.truthy(string.find(totals, '"totals" is not an option', 1, true) ~= nil, totals)
+        -- A line of the game now (A2): the default picked in Studio, the buffers refused by `validate`.
+        for _, name in { "studio", "refuseBuffers" } do
+            local removed = expect.fails(function()
+                checkNames("slice", { key = "coins", default = {}, [name] = true }, "slice")
+            end)
+            expect.truthy(string.find(removed, `"{name}" is not an option`, 1, true) ~= nil, removed)
+        end
     end)
 
     spec.test("every field of the public declarations is a name its scope knows", function(expect)
         -- A field added to a declaration type without its entry in ControlFormat would refuse every
-        -- declaration that sets it (seen with `refuseBuffers` of a slice).
+        -- declaration that sets it (seen with a slice option once).
         local function checkType(file: string, typeName: string, scope: ControlTypes.Scope)
             local source = fs.readFile(`src/{file}.luau`)
             local body = string.match(source, "\nexport type " .. typeName .. "[^\n]*(\n.-)\n}")
@@ -35,7 +42,7 @@ return function(spec: SpecTypes.Spec)
                 local known = ControlFormat.FIELDS[scope][field] == true or ControlFormat.OPTIONS[field] ~= nil
                 expect.truthy(known, `{typeName}.{field} is known to the {scope} scope`)
             end
-            expect.truthy(count >= 4, `the fields of {typeName} are read`)
+            expect.truthy(count >= 3, `the fields of {typeName} are read`)
         end
         checkType("ConfigTypes", "Config", "instance")
         checkType("DeclarationTypes", "SliceDefinition", "slice")

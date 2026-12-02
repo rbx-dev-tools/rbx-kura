@@ -9,7 +9,6 @@ local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local RecordFormat = require("../../src/core/record/RecordFormat")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local asTable = require("../../src/libraries/asTable")
-local cloudStamp = require("./cloudStamp")
 local createFakeCloud = require("./createFakeCloud")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local decodeJson = require("../../bench/cloud/decodeJson")
@@ -62,7 +61,6 @@ local function call(cloud: CloudOrderTypes.FakeCloud): CloudOrderTypes.CloudCall
         transport = cloud.transport,
         apiKey = API_KEY,
         target = { universeId = "1234567890", store = STORE, key = KEY },
-        written = cloudStamp(1_800_000_000),
     }
 end
 
@@ -125,10 +123,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(entry.users, { "users/1234567890" }, "user ids kept")
         expect.equal(entry.attributes, { source = "game" }, "attributes kept")
         local written = dig(entry.value, "meta", "written")
-        expect.equal(
-            written,
-            { build = "order-tool", server = "open-cloud", place = 0, at = 1_800_000_000, owner = false }
-        )
+        expect.equal(written, { owner = false })
         local patch = decodeJson(cloud.requests[2].body or "")
         expect.equal(cloud.requests[2].method, "PATCH")
         expect.equal(patch and patch.etag, "etag-1", "conditioned on the version read")
@@ -139,7 +134,7 @@ return function(spec: SpecTypes.Spec)
         local released = heldRecord()
         local meta: { [unknown]: unknown } = asTable(released.meta) or {}
         meta.owner = { epoch = 3, renewCount = 8 }
-        meta.written = { build = "1", server = "job-a", place = 1234567890, at = 1_800_000_000, owner = true }
+        meta.written = { owner = true }
         cloud.put(KEY, released, { "users/1234567890" }, nil)
         expect.equal(placeCloudOrderAsync(call(cloud), give(5, "support"), "ticket-3"), { ok = true, value = nil })
         local clock = dig(cloud.entries[KEY].value, "meta", RecordFormat.CLOCK_ZONE)

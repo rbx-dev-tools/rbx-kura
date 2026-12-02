@@ -23,8 +23,6 @@ local function declareOperation(
         name = name,
         slice = definition.slice,
         run = definition.run,
-        category = definition.category,
-        once = definition.once,
         site = definition.site,
         writes = definition.writes,
     }

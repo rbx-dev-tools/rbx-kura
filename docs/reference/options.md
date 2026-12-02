@@ -70,7 +70,6 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`mode`](#mode) | instance | `"session"` | as set |
 | [`writes`](#writes) | instance, slice, operation | `"copy"` | as set |
 | [`maxBytes`](#maxbytes) | instance, slice | 262,144 | as set |
-| [`refuseBuffers`](#refusebuffers) | instance, slice | off | as set |
 | [`budgetReserve`](#budgetreserve) | instance | 0.5 | as set |
 | [`renewSeconds`](#renewseconds) | instance | 10 | as set |
 | [`debug`](#debug) | instance | off | as set |
@@ -113,10 +112,6 @@ A plain `update` follows its slice's setting; an operation may set its own.
 ### `maxBytes`
 
 The largest encoded size of one slice, in bytes of JSON. A change that passes it is refused with `TooLarge` and nothing changes. **Raise it** for a slice that holds a build or a long list. A key holds 4 MiB for all the slices together, and this version checks each slice, not their sum.
-
-### `refuseBuffers`
-
-Refuses a buffer in the stored value of a slice. A data store keeps the bytes of a buffer, but a tool that reads the stored JSON sees base64. **Turn it on** for a slice your tools must read.
 
 ### `budgetReserve`
 
@@ -195,8 +190,8 @@ These fields describe a declaration; they are not trade-offs.
 | Where | Fields |
 |---|---|
 | instance | `storeName` (required), `storeNames`, `kinds`, `services` |
-| slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `serializer`, `kind`, `valuables`, `reconcile` |
-| operation, action | `name` and `run` (required), `category`, `once` |
+| slice | `key` and `default` (required), `validate`, `migrations`, `serializer`, `kind`, `valuables`, `reconcile` |
+| operation, action | `name` and `run` (required) |
 
 - `storeName` is the name of the data store of the instance, used as is: its records live in the store of that name, and every other store of the instance derives from it, `<storeName>.world`, `<storeName>.quarantine`, `<storeName>.own.u<userId>` for slots and member records, `<storeName>.decisions` for trades. It holds letters, digits, underscores and dashes, and `createStore` refuses it when any name derived from it would not fit in the 50 characters of a data store name, and says which name and which option to shorten (see `storeNames`). A new name starts every record from its default: that is how a game resets its data before release.
   **Studio is the game's choice.** The library adds no suffix and refuses nothing in Studio: a game that keeps Studio apart from its live data says so in the name, `storeName = if RunService:IsStudio() then "PlayerData-studio" else "PlayerData"`. Deployments in separate experiences never share a store; deployments that share one experience give each its own name.

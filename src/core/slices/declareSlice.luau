@@ -32,7 +32,6 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         kind = definition.kind,
         site = definition.site,
         default = definition.default,
-        studio = definition.studio,
         validate = validate,
         explain = if definition.validate == nil then explain else nil,
         valuables = {},
@@ -40,7 +39,6 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         serializers = serializers,
         serialize = if last ~= nil then last.serialize else nil,
         maxBytes = definition.maxBytes or SliceFormat.SLICE_MAX_BYTES,
-        refuseBuffers = definition.refuseBuffers == true,
         reconcile = definition.reconcile == true,
         encodeJson = registry.encodeJson,
         freezeValues = definition.freezeValues ~= false,
@@ -58,21 +56,19 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
     setmetatable(entry.heights, LibraryFormat.WEAK_KEYS)
     -- A default is checked whole, stored form included, whatever the option says (I6). The check
     -- runs the game's validator and serializer: through the yield check, as everywhere else (A12).
-    for _, value in { entry.default, entry.studio } do
-        -- Kept through annotated upvalues: the old solver widens a literal union a generic returns.
-        local reason: SliceTypes.CheckRefusal? = nil
-        local detail: string? = nil
-        local failure = callGame(true, function()
-            reason, detail = checkSlice(entry, value, true)
-        end)
-        if failure ~= nil then
-            error(
-                `a default of slice "{key}" could not be checked: its code {failureVerb(failure.kind)}: {failure.traceback}`,
-                0
-            )
-        elseif reason ~= nil then
-            error(`a default of slice "{key}" is refused ({reason}): {detail or ""}`, 0)
-        end
+    -- Kept through annotated upvalues: the old solver widens a literal union a generic returns.
+    local reason: SliceTypes.CheckRefusal? = nil
+    local detail: string? = nil
+    local failure = callGame(true, function()
+        reason, detail = checkSlice(entry, entry.default, true)
+    end)
+    if failure ~= nil then
+        error(
+            `a default of slice "{key}" could not be checked: its code {failureVerb(failure.kind)}: {failure.traceback}`,
+            0
+        )
+    elseif reason ~= nil then
+        error(`a default of slice "{key}" is refused ({reason}): {detail or ""}`, 0)
     end
     declareValuables(registry, entry, definition.valuables)
     registry.slices[key] = entry

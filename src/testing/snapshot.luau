@@ -50,7 +50,7 @@ local function snapshot(options: TestingTypes.SnapshotOptions)
         if #file.stored ~= #stored then
             table.insert(
                 problems,
-                `{key}: serializer{number}.json keeps {#file.stored} samples and the slice gives {#stored}: the samples, the default or the studio value changed`
+                `{key}: serializer{number}.json keeps {#file.stored} samples and the slice gives {#stored}: the samples or the default changed`
             )
             return
         end

@@ -203,7 +203,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         -- T is erased for the registry; the copy carries the settings in force for the slice.
         local erased: SliceTypes.Definition = table.clone((definition :: unknown) :: SliceTypes.Definition)
         erased.maxBytes = own.maxBytes
-        erased.refuseBuffers = own.refuseBuffers
         erased.freezeValues = own.freezeValues
         erased.writes = own.writes
         erased.doubleRun = own.doubleRun

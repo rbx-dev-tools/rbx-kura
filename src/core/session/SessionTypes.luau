@@ -323,6 +323,9 @@ export type AcquireInput = {
     -- write 1 then never leaves a release request in the key.
     request: boolean,
     written: RecordTypes.Written,
+    -- The place of this server and the time of the call, in the holder that write 1 names (A31).
+    place: number,
+    at: number,
     prepare: (record: RecordTypes.Record) -> SliceTypes.Prepared,
     -- Under `freshOnJoin`, how the record this load takes is cleared to the defaults of its
     -- slices (design 35.4); nil for no clearing: the option off, a quiet load, a world record.

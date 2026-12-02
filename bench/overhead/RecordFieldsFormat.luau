@@ -32,9 +32,9 @@ local FIELDS: { OverheadTypes.Field } = {
     {
         path = "meta.written",
         owner = "core",
-        holds = "who made the last write: build, server, place, time, whether it was the owner's",
-        bound = "one entry, about 125 bytes",
-        requirement = "I5 (who wrote a record), A20 (`owner` tells which writes the clock folds)",
+        holds = "whether the last write was the owner's",
+        bound = "one entry, about 25 bytes",
+        requirement = "A20 (`owner` tells which writes the clock folds)",
         empty = "never",
     },
     {

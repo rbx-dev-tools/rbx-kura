@@ -15,7 +15,7 @@ local orderTransform = require("../../../modules/orders/orderTransform")
 local readRecord = require("./readRecord")
 local writeRecord = require("./writeRecord")
 
-local STAMP: RecordTypes.Written = { build = "1", server = "job-a", place = 1234567890, at = 1800000000 }
+local STAMP: RecordTypes.Written = { owner = false }
 
 -- Every file under `src` and `tools` that calls `UpdateAsync`, and where the transform it sends
 -- folds: the file that holds the transform, or `false` with the reason the key is not a record. A
@@ -56,7 +56,7 @@ end
 -- A record of epoch 4 that nobody holds, last written by an owner or not.
 local function stored(owner: boolean?, clock: unknown?): { [string]: unknown }
     local written = table.clone(STAMP)
-    written.owner = owner
+    written.owner = owner == true
     return writeRecord({
         format = 2,
         data = { coins = { balance = 9 } },
@@ -124,7 +124,7 @@ return function(spec: SpecTypes.Spec)
         local order: OrdersTypes.SupportOrder = { kind = "apply", by = "support", operation = "Coins.mint", seq = 1 }
         local orderLimits: OrdersTypes.Limits = { maxPending = 3, maxPerSender = 2, maxBytes = 2000 }
         local transforms: { ServiceTypes.Transform } = {
-            depositTransform(entry, limits, STAMP, {}),
+            depositTransform(entry, limits, 1800000000, {}),
             orderTransform("t1", order, orderLimits, STAMP, {}),
         }
         for _, transform in transforms do

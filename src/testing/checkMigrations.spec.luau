@@ -211,7 +211,7 @@ return function(spec: SpecTypes.Spec)
         )
     end)
 
-    spec.test("a new player whose studio value does not survive a save and a load fails", function(expect)
+    spec.test("a new player whose default does not survive a save and a load fails", function(expect)
         local whole: KuraTypes.AnySerializer = {
             serialize = function(value: unknown): unknown
                 return math.floor(coinsOf(value))
@@ -223,18 +223,14 @@ return function(spec: SpecTypes.Spec)
         local message = expect.fails(function()
             checkMigrations({
                 declare = function(store: KuraTypes.Store)
-                    store.slice({ key = "coins", default = { coins = 0 }, studio = { coins = 2.5 }, serializer = whole })
+                    store.slice({ key = "coins", default = { coins = 2.5 }, serializer = whole })
                 end,
                 folder = "snapshots",
                 files = createMemoryFiles().files,
                 json = json,
             })
         end)
-        expect.truthy(
-            string.find(message, "a new player record with the studio values: slice coins does not survive", 1, true),
-            message
-        )
-        expect.equal(string.find(message, "a new player record:", 1, true), nil)
+        expect.truthy(string.find(message, "a new player record: slice coins does not survive", 1, true), message)
     end)
 
     spec.test("the slices of a slot are loaded as a slot record", function(expect)

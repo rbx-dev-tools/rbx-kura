@@ -13,7 +13,6 @@ local Kura = require("./roblox_packages/Kura")
 local decideDeposit = require("./decideDeposit")
 local depositTransform = require("./depositTransform")
 local safeRun = Kura.plugin.safeRun
-local stampWritten = Kura.plugin.stampWritten
 
 local function settled(decision: InboxTypes.DepositDecision): InboxTypes.DepositOutcome
     if decision == "AlreadyApplied" or decision == "AlreadyThere" then
@@ -34,11 +33,11 @@ local function deposit(
     entry: InboxTypes.Delivery,
     limits: InboxTypes.Limits
 ): InboxTypes.DepositOutcome
-    local written = stampWritten(services)
+    local now = services.clocks.time()
     local store = services.dataStores.get(place.store)
     for _ = 1, InboxFormat.DEPOSIT_CONFIRM_TRIES do
         local seen: InboxTypes.DepositSeen = {}
-        local transform = depositTransform(entry, limits, written, seen)
+        local transform = depositTransform(entry, limits, now, seen)
         local returned: unknown = nil
         local raised = safeRun(function()
             returned = store:UpdateAsync(place.key, transform)
@@ -61,7 +60,7 @@ local function deposit(
         local confirmed: InboxTypes.DepositDecision = "Corrupt"
         local unread = safeRun(function()
             local fresh = services.dataStores.getFresh(place.store, place.key)
-            confirmed = decideDeposit(fresh, entry, limits, written)
+            confirmed = decideDeposit(fresh, entry, limits, now)
         end)
         if unread ~= nil then
             return "Failed"

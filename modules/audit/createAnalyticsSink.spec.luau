@@ -91,7 +91,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#bench.warnings, 1)
     end)
 
-    spec.test("with no AnalyticsService in the services and none given, it raises", function(expect)
+    spec.test("with no engine and no analytics given, it raises", function(expect)
         local store = createStore({ services = createMemoryWorld().server("job"), storeName = "mygame" })
         local message = expect.fails(function()
             createAnalyticsSink(store, nil)

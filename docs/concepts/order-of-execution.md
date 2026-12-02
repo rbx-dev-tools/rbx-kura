@@ -233,7 +233,7 @@ sequenceDiagram
 
 **What happens.** The library reads the key without the cache, then sends write 1. Write 1 only changes the header of the record (who owns it, and since which session); the migrated, filled and validated data stays in memory and reaches the key with the first save, so a load can never put a default over existing data. When another server holds the record, write 1 writes a release request instead, and the library polls the key until the record is free, or until the holder stayed still long enough to be taken over ([Changing server](sessions.md#changing-server)). A load gives up after 90 seconds.
 
-The migrations and the validators run inside the transform, and the transform may run more than once for one load: that is why they must be pure. A slice the record never had starts from its `default` (its `studio` value in Studio), already at the last version of its lists. A slice the record never had but that receives a move starts just before that move instead, so it still gets what moves into it. A slice that does not decode, does not validate, or whose migration fails refuses the whole load (`Corrupt`, `MigrationFailed`, `NewerData`, `Erased`, `Yielded`): nothing is reset, and `bindPlayersAsync` sends the player away with your `loadFailed` message.
+The migrations and the validators run inside the transform, and the transform may run more than once for one load: that is why they must be pure. A slice the record never had starts from its `default`, already at the last version of its lists. A slice the record never had but that receives a move starts just before that move instead, so it still gets what moves into it. A slice that does not decode, does not validate, or whose migration fails refuses the whole load (`Corrupt`, `MigrationFailed`, `NewerData`, `Erased`, `Yielded`): nothing is reset, and `bindPlayersAsync` sends the player away with your `loadFailed` message.
 
 Then the values are deep-frozen, the session's periodic save is armed, and each module resolves the load (a gift waiting in the inbox, a trade left undecided). Only after all of that does your game see the session: `read` answers, `loaded` fires, `canMoveValueChanged` says value can move, and your `observe` binders run, in that order.
 
@@ -466,13 +466,12 @@ Every function you give the library, when it runs, and its rule. **No yield** me
 
 | What you give | Given to | When it runs | Rule |
 |---|---|---|---|
-| `default`, `studio` | `slice` | at a load, for a slice the record never had (copied) | a plain value |
+| `default` | `slice` | at a load, for a slice the record never had (copied) | a plain value |
 | `validate` | `slice` | at a load, and at every write of the slice (also on a collector's value) | pure, no yield, returns `true` to accept |
 | `serializer` (`serialize`, `deserialize`), or each entry of a serializer list | `slice` | `deserialize` of the entry that wrote the stored form at a load, `serialize` of the last entry at every write check and every save | pure, no yield |
 | `migrations` of a slice (each step's `up` or `move`, its `validate` and `totals`) | `slice`, `retiredSlice` | at a load, the steps above the stored version, inside the transform of write 1, possibly more than once | pure, no yield |
 | each function of `valuables` | `slice` | on the default when declared, then before and after every write of the slice | pure, no yield |
 | `run` | `slice.operation` | at each `apply`, `applyAll` step and module transfer; twice in Studio and tests | pure, no yield; returns the new value (or `nil`) and a result |
-| `once` | `slice.operation` | after `run`, when the step passed its checks | pure, no yield; returns the id of the step |
 | `edit` | `slice.update` | at the call, twice in Studio and tests | no yield; returns the new value or `nil` |
 | allow hook | `allow`, `slice.allow` | before every operation and plain update of the game, and the debits of the modules; never before a credit or a purchase grant | no yield; returns a reason or `nil` |
 | listener | `slice.changed` | after a change is kept, synchronously | no yield; may write again |

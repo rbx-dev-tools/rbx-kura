@@ -11,7 +11,6 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, game:
     local receipts = Receipts.create(store) -- before any player is loaded
     local purchase = coins.operation({
         name = "Coins.purchase",
-        category = "Purchase",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,

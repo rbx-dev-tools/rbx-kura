@@ -61,8 +61,8 @@ export type Clocks = {
     time: () -> number,
 }
 
--- How strict `isStorable` is. `refuseBuffers` refuses a buffer anywhere in the value, for a slice
--- whose stored form must stay readable as JSON by tools that do not decode buffers.
+-- How strict `isStorable` is. `refuseBuffers` refuses a buffer anywhere in the value, for a value
+-- the modules keep in their zones, whose stored form must stay readable as JSON.
 -- `known` holds frozen tables already checked whole, which the walk skips (design 19.4), and
 -- `heights` how many tables deep each of them is, so a skipped table still counts for the depth.
 -- `maxDepth` refuses a value nested deeper than that many tables, and `located` puts the path of

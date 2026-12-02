@@ -3,7 +3,6 @@
 -- through the data store entries of Open Cloud. It runs in Lune, never in Roblox.
 local CloudTypes = require("../../bench/cloud/CloudTypes")
 local OrdersTypes = require("../../modules/orders/OrdersTypes")
-local RecordTypes = require("../../src/core/record/RecordTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 
 -- The entry of one record: the universe, the store and the key the game's naming function gives
@@ -17,8 +16,6 @@ export type CloudCall = {
     -- goes into a request header and nowhere else: every detail an answer carries is redacted.
     apiKey: string,
     target: Target,
-    -- The stamp the write leaves in `meta.written` (I5): `cloudStamp` builds the tool's.
-    written: RecordTypes.Written,
     -- The quotas and the size bound of the game's `createOrders`, when it changed them.
     limits: OrdersTypes.Limits?,
 }

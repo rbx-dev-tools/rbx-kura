@@ -126,14 +126,12 @@ local function applySteps(
         if old == nil then
             old = session.data[key]
         end
-        -- The game's `run` or edit, totals, uniques, validator, serializer and `once`, in one coroutine:
+        -- The game's `run` or edit, totals, uniques, validator, serializer, in one coroutine:
         -- what they raise or a yield is a refusal with its stack, never an error thrown through the
         -- core (A12).
         local settings: OperationTypes.WriteSettings =
             { writes = planned.writes, doubleRun = entry.doubleRun, clock = context.services.clocks.clock }
-        local once = if operation ~= nil then operation.once else nil
-        local failure, ran =
-            callGame(context.detectYields, runStep, planned.run, once, entry, old, planned.args, settings)
+        local failure, ran = callGame(context.detectYields, runStep, planned.run, entry, old, planned.args, settings)
         if failure ~= nil then
             context.raise(`{planned.what} {failureVerb(failure.kind)}: {failure.traceback}`)
             return refuseStep(failure.kind, failure, index, planned, { kind = "failed", failure = failure }),
@@ -223,12 +221,10 @@ local function applySteps(
         table.insert(events, {
             id = session.id,
             operation = operation.name,
-            category = operation.category,
             slice = key,
             deltas = outcome.deltas,
             uniquesIn = outcome.uniquesIn,
             uniquesOut = outcome.uniquesOut,
-            once = ran.once,
             record = session.handle.record,
             session = session.sessionId,
             counterpart = counterpart,

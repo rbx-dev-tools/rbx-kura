@@ -91,9 +91,11 @@ local function acquireRecord(
             observed = if observation then observation.holder else nil,
             due = observation ~= nil and takeoverDue(observation, clocks, context.times.lease),
             request = mode ~= "quiet",
-            written = stampWritten(services),
+            written = stampWritten(),
+            place = services.server.placeId,
+            at = services.clocks.time(),
             prepare = function(record)
-                return prepareLoad(context.slices, record, services.server.isStudio, kindOf(session.id))
+                return prepareLoad(context.slices, record, kindOf(session.id))
             end,
             fresh = clearing,
         }

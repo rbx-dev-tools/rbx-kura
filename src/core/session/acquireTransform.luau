@@ -62,7 +62,7 @@ end
 
 -- The session that takes the record, as the zone `meta.clock` keeps it (A31).
 local function holderOf(input: Input): RecordTypes.ClockHolder
-    return { session = input.sessionId, place = input.written.place, since = input.written.at }
+    return { session = input.sessionId, place = input.place, since = input.at }
 end
 
 -- The service's stamp of the last owner write before this acquisition (A20, design 29.5), as the

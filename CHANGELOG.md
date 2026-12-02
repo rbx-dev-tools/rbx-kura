@@ -34,6 +34,8 @@ What changes for a game that uses the library. The requirements have their own c
   `storeName` in their own settings for their store. Two stores of an instance may not share a
   name. The type is `Kura.StoreNames`; `parseName(name, context)` reads a chosen name back, and
   `generateErasureTemplates(storeNames, chosen)` takes the chosen names by store name.
+- `Kura.containsBuffer(value)`: whether a value holds a buffer anywhere, for a slice whose stored
+  form must hold none: `validate = function(value) return not Kura.containsBuffer(value) end`.
 
 ### Changed
 
@@ -83,6 +85,23 @@ What changes for a game that uses the library. The requirements have their own c
 
 No alias and no compatibility path: no game ships yet.
 
+- **`category` and `once` of an operation**, and the same fields of the `applied` event. They
+  were read by audit only: give them to `Audit.create(store, sink, { category = { ["Shop.buy"] =
+  "Shop" }, once = { ["Shop.buy"] = function(args) return args.receipt end } })`, by operation
+  name ([Audit](docs/modules/audit-and-switches.md)).
+- **The ports `text` and `analytics` of the services**, and `Kura.createRobloxTextFilter`,
+  `Kura.TextFilter`, `Kura.FilterContext`, `Kura.FilteredText`, `Kura.Analytics`. The player text
+  module and the audit's analytics sink build their adapter over the engine themselves; a test
+  gives a fake in their settings (`filter`, `analytics`).
+- **What `meta.written` stamped besides `owner`**: the build, the server, the place and the time
+  of the last write (100 bytes less in every record). The audit events carry the build and the
+  server of each operation. For a plug-in: `stampWritten()` gives `{ owner = false }`, and the
+  order tool's `cloudStamp` is gone.
+- **The slice field `studio`**: pick the default in Studio,
+  `default = if RunService:IsStudio() then STUDIO_DEFAULT else DEFAULT`. A reset puts back the
+  default.
+- **The option `refuseBuffers`** (instance and slice): a slice refuses buffers in its validator,
+  `validate = function(value) return not Kura.containsBuffer(value) end`.
 - **Markers** (`marker` on an operation or an action, the zone `meta.markers`, `Duplicate` and
   `TooMany` for markers). A grant a player gets once keeps a field of its slice, checked in `run`
   ([Once per player](docs/concepts/operations.md#once-per-player)).

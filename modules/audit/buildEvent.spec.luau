@@ -7,19 +7,20 @@ return function(spec: SpecTypes.Spec)
         local applied: AuditTypes.Applied = {
             id = 1234567890,
             operation = "Coins.spend",
-            category = "Shop",
             slice = "coins",
             deltas = { coins = -100 },
             uniquesIn = { swords = { "sword-00f3" } },
             uniquesOut = {},
-            once = "order-17",
             record = "player/u1234567890",
             session = "job#3",
             counterpart = "world/wshop",
             origin = "game",
             balances = { coins = 400 },
         }
-        local event = buildEvent(applied, { build = "318", server = "job", at = 1796054400 })
+        local event = buildEvent(
+            applied,
+            { build = "318", server = "job", at = 1796054400, category = "Shop", once = "order-17" }
+        )
         expect.equal(event, {
             operation = "Coins.spend",
             category = "Shop",
@@ -51,7 +52,7 @@ return function(spec: SpecTypes.Spec)
             origin = "credit",
             balances = { coins = 5 },
         }
-        local event = buildEvent(applied, { build = "1", server = "job", at = 0 })
+        local event = buildEvent(applied, { build = "1", server = "job", at = 0, category = nil, once = nil })
         applied.deltas.coins = 99
         applied.balances.coins = 99
         applied.uniquesIn.swords = { "late" }

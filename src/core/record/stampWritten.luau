@@ -1,16 +1,13 @@
--- The build and the server of a write, stamped on every record by whoever writes it (I5). Not an
--- owner write: write 2 of a player's session marks its own (`saveTransform`, A20, design 29.5).
+-- The stamp every writer of a record leaves in `meta.written`: whether the write is an owner's
+-- (A20, design 29.5). Only write 2 of a player's session marks its own (`saveTransform`); every
+-- other write, a deposit, an order, a fence, is not one, so the next fold never takes its stamp
+-- for the owner's. The build, the server, the place and the time of a write are no longer stored
+-- (2026-12-03): nothing read them, and an investigation finds them in the audit events, which
+-- carry the session (I5).
 local RecordTypes = require("./RecordTypes")
-local ServiceTypes = require("../services/ServiceTypes")
 
-local function stampWritten(services: ServiceTypes.Services): RecordTypes.Written
-    return {
-        build = services.server.build,
-        server = services.server.jobId,
-        place = services.server.placeId,
-        at = services.clocks.time(),
-        owner = false,
-    }
+local function stampWritten(): RecordTypes.Written
+    return { owner = false }
 end
 
 return stampWritten

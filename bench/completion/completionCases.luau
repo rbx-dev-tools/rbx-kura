@@ -138,7 +138,7 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "operation.options",
                 what = "the options of `operation({ ... })` not written yet",
-                expect = { items = { "category", "once", "writes" } },
+                expect = { items = { "writes" } },
                 -- As for `slice.options`.
                 old = {},
             },

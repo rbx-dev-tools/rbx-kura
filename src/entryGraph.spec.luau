@@ -85,7 +85,7 @@ return function(spec: SpecTypes.Spec)
             createRobloxServices = Kura.createRobloxServices,
             bindPlayersAsync = Kura.bindPlayersAsync,
             perItem = Kura.perItem,
-            createRobloxTextFilter = Kura.createRobloxTextFilter,
+            containsBuffer = Kura.containsBuffer,
             erasurePatterns = Kura.erasurePatterns,
             readPagesAsync = Kura.readPagesAsync,
             loadTesting = Kura.loadTesting,

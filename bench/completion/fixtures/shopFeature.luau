@@ -104,7 +104,7 @@ return function(services: Kura.Services, userId: number)
     -- Operations: only the arguments are annotated, since nothing else says what they are.
     local earn = coinsSlice.operation({
         name = "Coins.earn",
-        --[[@operation.options]]category = "Gameplay",
+        --[[@operation.options]]writes = "copy",
         run = function(data, amount: number)
             local history = table.clone(data.--[[@earn.data]]history)
             table.insert(history, amount)
@@ -115,7 +115,6 @@ return function(services: Kura.Services, userId: number)
     -- function from its first `return`, and `nil` there is not a `Coins` (design 9.4).
     local spend = coinsSlice.operation({
         name = "Coins.spend",
-        category = "Shop",
         run = function(data, amount: number)--[[@spend.bare=]]: (Coins?, number)
             local _first = data.history--[[@history]][1]
             local _typo = data.--[[@typo.data=balanse]]balance

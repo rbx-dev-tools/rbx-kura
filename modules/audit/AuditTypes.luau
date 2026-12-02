@@ -36,6 +36,9 @@ export type OperationEvent = {
 
 -- What the module adds to an applied operation to make its event.
 export type EventContext = {
+    -- From the settings of the audit, by operation name (`Config`).
+    category: string?,
+    once: string?,
     build: string,
     server: string,
     at: number,
@@ -78,6 +81,12 @@ export type Config = {
     flushSeconds: number?,
     batchEvents: number?,
     bufferEvents: number?,
+    -- Operation name -> what the analytics call its transaction: "Gameplay", "Shop". An operation
+    -- not listed has no category (the analytics sink logs it as gameplay).
+    category: { [string]: string }?,
+    -- Operation name -> the id that names one application of it, from its arguments: a receipt,
+    -- an order. Carried by the event, so a collector can tell a replay; one that raises gives none.
+    once: { [string]: (args: any) -> string }?, -- any: the arguments of each operation have their own type, which a map by name cannot carry
 }
 
 export type Stats = {
@@ -105,8 +114,19 @@ export type Audit = {
     stop: () -> (),
 }
 
--- AnalyticsService, as the default sink uses it: defined with the services of the core.
-export type Analytics = Kura.Analytics
+-- AnalyticsService, as the default sink uses it: logs an economy event for a player of this
+-- server, and nothing for one who left (`Enum.AnalyticsEconomyFlowType[flow]`).
+export type Analytics = {
+    logEconomyEvent: (
+        userId: number,
+        flow: "Source" | "Sink",
+        currency: string,
+        amount: number,
+        endingBalance: number,
+        transactionType: string,
+        itemSku: string?
+    ) -> (),
+}
 
 -- One call of `logEconomyEvent`.
 export type EconomyCall = {
@@ -125,8 +145,8 @@ export type AnalyticsConfig = {
     currencies: { [string]: string }?,
     -- The SKU to log an event with. The platform accepts a hundred per experience.
     skuOf: ((event: OperationEvent) -> string?)?,
-    -- AnalyticsService to log to. Absent: the one of the services of the instance
-    -- (`services.analytics`); a spec on the memory world gives a fake.
+    -- AnalyticsService to log to. Absent: the one of the engine the script runs on; a spec in Lune,
+    -- where there is no engine, gives a fake.
     analytics: Analytics?,
 }
 

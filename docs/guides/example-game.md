@@ -38,7 +38,6 @@ local function createExampleGame(services: Kura.Services?)
     local coins = store.slice<<Coins>>({
         key = "coins",
         default = { balance = 0 },
-        studio = { balance = 10000 }, -- what a new profile starts with in Studio
         valuables = {
             coins = function(data)
                 return data.balance
@@ -66,14 +65,12 @@ local function createExampleGame(services: Kura.Services?)
     -- the arguments do, and so do the results of an operation that can refuse (nil refuses).
     local earn = coins.operation({
         name = "Coins.earn",
-        category = "Gameplay",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,
     })
     local spend = coins.operation({
         name = "Coins.spend",
-        category = "Shop",
         run = function(data, amount: number): (Coins?, number)
             if amount <= 0 or data.balance < amount then
                 return nil, data.balance
@@ -83,7 +80,6 @@ local function createExampleGame(services: Kura.Services?)
     })
     local addItem = inventory.operation({
         name = "Inventory.add",
-        category = "Shop",
         run = function(data, item: { id: string, kind: string }): (Inventory?, string)
             if data.items[item.id] ~= nil then
                 return nil, "AlreadyOwned"
@@ -106,7 +102,6 @@ local function createExampleGame(services: Kura.Services?)
     -- the same write. `processReceipt` is what the game gives to MarketplaceService.ProcessReceipt.
     local purchase = coins.operation({
         name = "Coins.purchase",
-        category = "Purchase",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,
@@ -119,7 +114,6 @@ local function createExampleGame(services: Kura.Services?)
     -- another one, or offline. Both operations are given the same arguments.
     local give = coins.operation({
         name = "Coins.give",
-        category = "Gift",
         run = function(data, gift: { amount: number }): (Coins?, string?)
             if gift.amount <= 0 or data.balance < gift.amount then
                 return nil, "NotEnough"
@@ -129,7 +123,6 @@ local function createExampleGame(services: Kura.Services?)
     })
     local receive = coins.operation({
         name = "Coins.receive",
-        category = "Gift",
         run = function(data, gift: { amount: number })
             return { balance = data.balance + gift.amount }, nil
         end,
@@ -183,9 +176,7 @@ return createExampleGame
 What is new compared with the tutorial:
 
 - **Types.** `Coins`, `Item` and `Inventory` are named and exported, so other modules of the game can use them. `store.slice<<Coins>>(...)` gives the slice that type.
-- **`studio`** gives a new player 10,000 coins in Studio only, which makes testing a shop easier.
 - **Unique items.** Each item of the inventory has an id of its own, and the valuable `items` of the inventory gives those ids. The library then makes sure an item can never be in two players' data at once, even through a trade or a gift.
-- **Categories.** `category` labels an operation for analytics and the audit.
 - **`explain`** turns a reason into a message for the player, as step 6 of the tutorial does.
 
 ## The server Script

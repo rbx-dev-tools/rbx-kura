@@ -124,7 +124,6 @@ local function resolveOptions(
         maxBytes = amount("maxBytes"),
         budgetReserve = amount("budgetReserve"),
         renewSeconds = amount("renewSeconds"),
-        refuseBuffers = flag("refuseBuffers"),
         debug = flag("debug"),
         writes = writes,
         rollout = rollout,

@@ -31,7 +31,7 @@ local function registry(slices: ControlTypes.UnknownKeys): SliceTypes.Registry
 end
 
 local function load(built: SliceTypes.Registry, data: { [string]: unknown }): SliceTypes.Prepared
-    return prepareLoad(built, recordWith(data), false)
+    return prepareLoad(built, recordWith(data))
 end
 
 return function(spec: SpecTypes.Spec)

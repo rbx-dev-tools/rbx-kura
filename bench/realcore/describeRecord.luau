@@ -6,7 +6,6 @@ local CoreRunFormat = require("./CoreRunFormat")
 local CoreRunTypes = require("./CoreRunTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local asTable = require("../../src/libraries/asTable")
-local digestText = require("./digestText")
 local maskSession = require("./maskSession")
 local readRecord = require("../../src/core/record/readRecord")
 
@@ -16,7 +15,7 @@ local function describeRecord(value: unknown, info: ServiceTypes.KeyInfo?): Core
         return { present = value ~= nil, readable = false }
     end
     local meta = record.meta
-    local owner, last, request, written = meta.owner, meta.lastSession, meta.release, meta.written
+    local owner, last, request = meta.owner, meta.lastSession, meta.release
     local progress = asTable(record.data[CoreRunFormat.SLICE_KEY])
     local fields: CoreRunTypes.Fields = {
         present = true,
@@ -34,9 +33,6 @@ local function describeRecord(value: unknown, info: ServiceTypes.KeyInfo?): Core
     if request ~= nil then
         fields.requestBy = maskSession(request.by)
         fields.requestTarget = maskSession(request.target)
-    end
-    if written ~= nil then
-        fields.writer = digestText(written.server)
     end
     if info ~= nil then
         fields.updatedMs = info.UpdatedTime

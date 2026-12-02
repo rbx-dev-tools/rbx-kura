@@ -5,7 +5,6 @@ An **operation** is a named, pure function that changes one slice. It is declare
 ```luau
 local earnCoins = CoinsSlice.operation({
     name = "Coins.earn", -- unique in the game, "Feature.verb"
-    category = "Gameplay", -- optional, for analytics
     run = function(data, amount: number)
         local balance = data.balance + amount
         return { balance = balance }, balance
@@ -37,7 +36,7 @@ local claimDaily = RewardsSlice.action({
 local result = store.apply(userId, claimDaily) -- `apply(userId, claimDaily, 1)` is a type error
 ```
 
-It is an operation in every other way: the same `once`, `category` and `writes`, the same `step(userId, claimDaily)` in `applyAll`, and the same events. An `operation` whose `run` ignores its arguments still works, but the old type solver then does not know its arguments are nil and asks for one at the call.
+It is an operation in every other way: the same `writes`, the same `step(userId, claimDaily)` in `applyAll`, and the same events. An `operation` whose `run` ignores its arguments still works, but the old type solver then does not know its arguments are nil and asks for one at the call.
 
 
 ## Once per player
@@ -66,8 +65,8 @@ The field and the grant are one change of the slice, saved by the same write: a 
 An `update` is enough for most changes. An operation is what you use when the change matters to the economy, because a name and a pure function let the library do things a free-form edit does not allow:
 
 - **See value leave.** The library runs the `valuables` of the slice before and after. A change that lowers an amount, or drops a unique item, is a move of value: it needs value free to move on this server, or the answer is `"NotConfirmed"`. Amounts are measured, not declared, so an operation cannot claim to move an amount it did not move.
-- **Count and audit.** Every applied operation produces an event with its name, its category and the measured change of each valuable (the `applied` signal, and the audit module). That is what feeds analytics, economy events and a later investigation.
-- **Apply once.** An operation can declare `once`, a function of its arguments that gives an id. Modules that keep ids (receipts, the inbox) use it so a purchase or a delivery is granted at most once.
+- **Count and audit.** Every applied operation produces an event with its name and the measured change of each valuable (the `applied` signal, and the audit module). That is what feeds analytics, economy events and a later investigation.
+- **Label for analytics.** A category ("Shop", "Gameplay") and the id of one application (a receipt) are settings of the [audit module](../modules/audit-and-switches.md#the-calls), by operation name: the core carries neither.
 - **Cross keys.** A gift is two operations paired as a transfer (a debit on the sender, a credit on the receiver), and a trade is a list of operations on several players. The modules carry them; the operations stay the same.
 
 ## Several slices at once

@@ -1,5 +1,5 @@
 -- Yield detection (requirement A12, design 20.3), one case per kind of game function the library
--- calls: a yield in `run`, an edit, a validator, a serializer, an amount, a set of ids, `once` or a
+-- calls: a yield in `run`, an edit, a validator, a serializer, an amount, a set of ids or a
 -- migration refuses the call with `Yielded` and leaves the slice as it was; a yielding collector
 -- leaves its slice as it was and is reported; a yielding listener, `applied` or `allow` hook is
 -- reported and refuses nothing. The game function yields with `coroutine.yield`, which is what
@@ -59,49 +59,40 @@ local function yieldingSlice(armed: { on: boolean, part: string }): KuraTypes.Sl
 end
 
 return function(spec: SpecTypes.Spec)
-    spec.test(
-        "a yield in run, an edit, a validator, a serializer, an amount, a set of ids or once refuses",
-        function(expect)
-            for _, part in { "run", "edit", "validate", "encode", "totals", "uniques", "once" } do
-                local armed = { on = false, part = part }
-                local started = startInstance("live", nil)
-                local store = started.store
-                local slice = store.slice(yieldingSlice(armed))
-                local earn = slice.operation({
-                    name = "Wallet.earn",
-                    run = function(data: Wallet, amount: number): (Wallet?, nil)
-                        if armed.on and part == "run" then
-                            coroutine.yield()
-                        end
-                        return { balance = data.balance + amount }, nil
-                    end,
-                    once = function(amount: number): string
-                        if armed.on and part == "once" then
-                            coroutine.yield()
-                        end
-                        return `earn-{amount}`
-                    end,
-                })
-                store.loadAsync(USER)
-                armed.on = true
-                local reason = if part == "edit"
-                    then reasonOf(slice.update(USER, function(data: Wallet): Wallet?
+    spec.test("a yield in run, an edit, a validator, a serializer, an amount or a set of ids refuses", function(expect)
+        for _, part in { "run", "edit", "validate", "encode", "totals", "uniques" } do
+            local armed = { on = false, part = part }
+            local started = startInstance("live", nil)
+            local store = started.store
+            local slice = store.slice(yieldingSlice(armed))
+            local earn = slice.operation({
+                name = "Wallet.earn",
+                run = function(data: Wallet, amount: number): (Wallet?, nil)
+                    if armed.on and part == "run" then
                         coroutine.yield()
-                        return { balance = data.balance + 1 }
-                    end))
-                    else reasonOf(store.apply(USER, earn, 5))
-                expect.equal(reason, "Yielded", part)
-                expect.equal(store.read(USER, slice), EMPTY, `{part}: the slice is unchanged`)
-                expect.truthy(anyHasText(started.world.failures, "yielded"), `{part}: reported`)
-                if part ~= "run" and part ~= "edit" and part ~= "once" then
-                    local updated = slice.update(USER, function(data: Wallet): Wallet?
-                        return { balance = data.balance + 1 }
-                    end)
-                    expect.equal(reasonOf(updated), "Yielded", `{part}: an update too`)
-                end
+                    end
+                    return { balance = data.balance + amount }, nil
+                end,
+            })
+            store.loadAsync(USER)
+            armed.on = true
+            local reason = if part == "edit"
+                then reasonOf(slice.update(USER, function(data: Wallet): Wallet?
+                    coroutine.yield()
+                    return { balance = data.balance + 1 }
+                end))
+                else reasonOf(store.apply(USER, earn, 5))
+            expect.equal(reason, "Yielded", part)
+            expect.equal(store.read(USER, slice), EMPTY, `{part}: the slice is unchanged`)
+            expect.truthy(anyHasText(started.world.failures, "yielded"), `{part}: reported`)
+            if part ~= "run" and part ~= "edit" then
+                local updated = slice.update(USER, function(data: Wallet): Wallet?
+                    return { balance = data.balance + 1 }
+                end)
+                expect.equal(reasonOf(updated), "Yielded", `{part}: an update too`)
             end
         end
-    )
+    end)
 
     spec.test("a yield in a serializer, a migration or a validator at load refuses the load", function(expect)
         for _, part in { "decode", "migration", "validate" } do

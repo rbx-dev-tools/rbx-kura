@@ -13,8 +13,16 @@ return function(store: Kura.Store, game: any)
             HttpService:PostAsync("https://collector.example.com/economy", HttpService:JSONEncode(batch))
         end,
     }
-    -- Before any player is loaded.
-    local audit = Audit.create(store, collector)
+    -- Before any player is loaded. The category and the id of one application of an operation
+    -- are settings of the audit, by operation name.
+    local audit = Audit.create(store, collector, {
+        category = { ["Coins.earn"] = "Gameplay", ["Shop.buy"] = "Shop" },
+        once = {
+            ["Shop.buy"] = function(args: { receipt: string }): string
+                return args.receipt
+            end,
+        },
+    })
     --- end
     return audit
 end

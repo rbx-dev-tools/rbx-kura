@@ -35,9 +35,6 @@ return function(spec: SpecTypes.Spec)
         local given: { number } = {}
         local claim = game.coins.action({
             name = "Coins.claimDaily",
-            once = function(): string
-                return "daily"
-            end,
             run = function(data, ...): ({ balance: number }?, string)
                 table.insert(given, select("#", ...))
                 if data.balance >= 100 then
@@ -48,9 +45,9 @@ return function(spec: SpecTypes.Spec)
         })
         expect.equal(claim.name, "Coins.claimDaily")
         expect.truthy(game.store.loadAsync(USER_ID).ok, "loaded")
-        local onces: { string? } = {}
+        local applied: { string } = {}
         game.store.signals.applied.connect(function(event)
-            table.insert(onces, event.once)
+            table.insert(applied, event.operation)
         end)
         local steps = game.store.applyAll({
             game.store.step(USER_ID, claim),
@@ -61,11 +58,11 @@ return function(spec: SpecTypes.Spec)
         local again = game.store.apply(USER_ID, claim)
         expect.equal(again, { ok = false, reason = "Refused", detail = "claimed" })
         expect.truthy(game.store.forPlayer({ UserId = USER_ID }).apply(claim).ok == false, "a bound call, refused")
-        -- `run` is given the data and the nil of a missing argument, and `once` names each run.
+        -- `run` is given the data and the nil of a missing argument, and `applied` names each run that applied.
         for _, count in given do
             expect.truthy(count <= 1, "no argument but the nil the core passes")
         end
-        expect.equal(onces, { "daily" }, "the one run that applied")
+        expect.equal(applied, { "Coins.claimDaily", "Coins.earn" }, "the runs that applied")
         expect.equal(world.failures, {})
     end)
 

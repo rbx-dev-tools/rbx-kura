@@ -577,7 +577,7 @@ it resolved stay counted (`preparedAtRest`).
 | E3 | The library never takes the share of the request budget the game keeps | In a span a scenario brackets (`reserveStart` with the players of the server and the reserve, `reserveEnd`), the writes of the server to the profile keys in any minute fit in 20 a minute for each player less the reserve (with the writes of two more seconds: a commit is seen when it lands, a write is counted when it leaves), no request of the server meets a throttle code, and every record is still held at the end (`checkBudgetReserve`). |
 | A17 | A view never writes, never shows a state that was never saved, never delays a load | Around each view the scenario records `viewStart` and `view` (the answer, whether the record exists and is held, the data shown). A record some server viewed and none ever started to load is never written. A view answered `ok` shows a state the key held, with the same data and the same mark (no record, a holder, no holder), at some instant between `VIEW_STALE_SECONDS` (45 s: a renewal period, the cache window and the 30 s a view is kept) before it was asked and its answer. On a server whose library views, no `GetAsync` request waits in the queue of the server's budget (the fake records each wait as `queued`): views stop at the floor the loads need (`checkViews`) |
 | P6 | A shared value applies each operation once, and value moves with a record whole | `checkShared`, on the settled state. The guild keeps a ledger by move id: a deposit holds there what left the record and did not come back (`sent - received`), a withdrawal minus what the record was given; a move whose intent still waits in its record may hold nothing yet. Every ledger entry is a move of some record, the bank is the sum of its ledger and never negative. A record is a member exactly when the guild lists it, unless one of its joins or leaves still waits. The counter holds every addition that settled `done`, and no more than were accepted and not refused. |
-| A20 | A time away comes from the service's stamps, never from a server's clock | On the scenarios that record `awayWatch`, each `loaded` event carries what the library told the session (`awaySeconds`, `loaded`, `lastOwnerWrite`, capability `awayTime`). From the commits alone: the acquiring write is the last commit at or before `loaded`, and the last owner write the last commit before it that changed `lastSession`. A time away is never under the gap between their stamps, never over it by more than `AWAY_OVER_SECONDS` (a renewal period), and absent only when the session before never wrote as owner. The servers of the scenario read clocks an hour apart, so a duration from `written.at` breaks the rules by an hour (`checkAwayTimes`) |
+| A20 | A time away comes from the service's stamps, never from a server's clock | On the scenarios that record `awayWatch`, each `loaded` event carries what the library told the session (`awaySeconds`, `loaded`, `lastOwnerWrite`, capability `awayTime`). From the commits alone: the acquiring write is the last commit at or before `loaded`, and the last owner write the last commit before it that changed `lastSession`. A time away is never under the gap between their stamps, never over it by more than `AWAY_OVER_SECONDS` (a renewal period), and absent only when the session before never wrote as owner. The servers of the scenario read clocks an hour apart, so a duration from a server's clock breaks the rules by an hour (`checkAwayTimes`) |
 | S1 | Unknown slices are kept | Once a key holds a slice the game does not declare, every later write of a game server still holds it |
 | S2, S3, I4 | A refused load changes nothing | After a load refused with `MigrationFailed`, `NewerData` or `Corrupt`, no write of that server changes the player data of the key. No server writes over a record migrated by a build it does not know (S3). No session is opened on data the game cannot read, and such data is never replaced (I4) |
 | S3 | A two-step deployment never makes a record unreadable to the build its switch stands for | From the tools `rollOut` and `rollBack` (capability `twoStep`) and the pair of versions each write stored the game's data in (`StoredProfile.pair`): once a pair is switched on, no load is refused with `NewerData` until a newer pair is; no game server writes a pair above the newest one switched on (a higher serializer version or migration version), except within `SWITCH_BOUND_SECONDS` (60 s, a poll of the switches and more) of a rollback that took the newest pair off (`checkTwoStep`). That a record a build refused stays as it was is the row above |
@@ -1379,7 +1379,7 @@ the value's JSON (requirements, section 0), through the emulation of `HttpServic
   (`buildWorst`): 500 purchase ids, 20 targets in `sent` and 200 sources in `applied` with
   their floors, 20 outgoing and 100 incoming transfers, 50 parked, 100 orders of 500 bytes, 500
   done and 50 refused summaries, a hold, a transaction of four participants and 20 outcomes, 5
-  slots, 200 markers of 100 characters, 50 items on the ground. Sequence numbers have 13 digits
+  slots, 50 items on the ground. Sequence numbers have 13 digits
   (milliseconds). The zones the game's catalogue bounds are taken at stated counts: 10 gift
   products, 20 passes. The arguments of a transfer are those of the hour (`{ amount = 50 }`): the inbox bounds the count of
   its entries, not their size, so a game whose transfers carry more adds that many bytes per entry.
@@ -1396,15 +1396,15 @@ Run on 2026-12-02:
 
 | Library | Case | Record | Game's slices | Library | Share of 4 MiB |
 |---|---|---:|---:|---:|---:|
-| this library | fresh | 477 | 21 | 456 | 0.011 % |
-| this library | typical | 762 | 23 | 739 | 0.018 % |
-| this library | worst | 161424 | 23 | 161401 | 3.848 % |
+| this library | fresh | 379 | 21 | 358 | 0.009 % |
+| this library | typical | 664 | 23 | 641 | 0.015 % |
+| this library | worst | 138519 | 23 | 138496 | 3.302 % |
 | ProfileStore | fresh | 331 | 21 | 310 | 0.007 % |
 | ProfileStore | typical | 458 | 23 | 435 | 0.010 % |
 | ProfileStore | worst | 7617 | 23 | 7594 | 0.181 % |
 
-Where the bytes go. Fresh: `meta.clock` 123, `meta.written` 123, `meta.owner` 99,
-`meta.lastSession` 80, `format` 11, braces 20. The typical hour adds `meta.receipts` 124,
+Where the bytes go. Fresh: `meta.clock` 123, `meta.owner` 99, `meta.lastSession` 80,
+`meta.written` 25, `format` 11, braces 20. The typical hour adds `meta.receipts` 124,
 `meta.applied` 47, `meta.sent` 44, `meta.ordersDone` 40, and the clock grows to 147 once a write
 folded the stamp of the owner's. The worst case, largest first (mission 103 brought it down from
 441396 bytes, 10.5 %: orders capped at 500 bytes, refused orders kept as summaries, `sent`,
@@ -1413,7 +1413,6 @@ folded the stamp of the owner's. The worst case, largest first (mission 103 brou
 | Field | Bytes | Share of 4 MiB | What bounds it |
 |---|---:|---:|---|
 | `meta.orders` | 54011 | 1.288 % | 100 orders of 500 bytes (T3, the tunables of C1) |
-| `meta.markers` | 22812 | 0.544 % | 200 markers of 100 characters (`MAX_MARKERS`) |
 | `meta.ordersDone` | 21407 | 0.510 % | 500 ids (T3) |
 | `meta.receipts` | 19405 | 0.463 % | 500 ids (`RECEIPTS_KEPT`, the refund window of T6) |
 | `meta.inbox` | 12810 | 0.305 % | 100 entries (T3) |
@@ -1422,11 +1421,12 @@ folded the stamp of the owner's. The worst case, largest first (mission 103 brou
 | `meta.parked` | 6411 | 0.153 % | 50 entries (`PARKED_MAX_ENTRIES`) |
 | `meta.ground` | 3561 | 0.085 % | 50 items (`GROUND_MAX_ITEMS`) |
 | `meta.outbox` | 2571 | 0.061 % | 20 entries |
-| everything else | 4242 | 0.101 % | transaction, `sent` and the floors, passes, gift intents, slots, core fields |
+| everything else | 4149 | 0.099 % | transaction, `sent` and the floors, passes, gift intents, slots, core fields |
 
-ProfileStore keeps 146 bytes less than the core in a fresh record. The core's extra bytes are
+ProfileStore keeps 48 bytes less than the core in a fresh record. The core's extra bytes are
 the guarantees ProfileStore does not give: `lastSession` (E1, a save that landed and raised is
-recognised), `written` (I5, who made the last write) and the service's stamp in `clock` (A20);
+recognised), `written` (A20, whether the last write was the owner's) and the service's stamp in
+`clock` (A20);
 the session id itself, a GUID and a counter, appears in `owner`, `lastSession` and `clock`. Its
 worst case is small because it bounds nothing a game builds on it: transfers, orders, refunds
 and once-only grants live in the game's `Data` with whatever bound the game chose, and its

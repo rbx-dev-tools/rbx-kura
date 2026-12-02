@@ -86,8 +86,6 @@ export type SliceDefinition<T> = {
     -- slices. Pure, never yields. `data` is typed when the call names the slice's type,
     -- `slice<<T>>(...)`: with no type named, LuauSolverV2 cannot solve the call.
     valuables: { [string]: Valuable<T> }?,
-    -- What a new profile starts with in Studio, instead of `default`.
-    studio: T?,
     -- Fills inside nested tables at load too, as ProfileStore's `Reconcile`: off by default, when
     -- only a missing top-level field gets a copy of its default (A2). For a record such as
     -- settings, where a field added later must appear in old records; never for owned items.
@@ -102,9 +100,6 @@ export type SliceDefinition<T> = {
     serializer: (Serializer<T> | { AnySerializer })?,
     -- The largest encoded size of the slice, in bytes (E7).
     maxBytes: number?,
-    -- Refuses a buffer in the stored value of the slice. Off by default: a data store keeps the
-    -- bytes of a buffer, but a tool that reads the stored JSON then sees base64.
-    refuseBuffers: boolean?,
     -- The options of the instance this slice sets for itself (`ControlFormat`): the freeze of its
     -- values (production only), its writing mode, the double run, the replay check and the check
     -- of its stored form at every write (A10, A11, I6).

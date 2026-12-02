@@ -16,7 +16,6 @@ local function declareCoins(store: Kura.Store)
     local coins = store.slice<<Coins>>({
         key = "coins",
         default = { balance = 0 },
-        studio = { balance = 10000 },
         -- Coins are value: lowering them is a move of value, which an operation does.
         valuables = {
             coins = function(data)
@@ -26,7 +25,6 @@ local function declareCoins(store: Kura.Store)
     })
     local earn = coins.operation({
         name = "Coins.earn",
-        category = "Gameplay",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,
@@ -34,7 +32,6 @@ local function declareCoins(store: Kura.Store)
     -- An operation that can refuse states its results: nil refuses, the second value says why.
     local spend = coins.operation({
         name = "Coins.spend",
-        category = "Shop",
         run = function(data, amount: number): (Coins?, number)
             if amount <= 0 or data.balance < amount then
                 return nil, data.balance
@@ -202,7 +199,6 @@ return function(store: Kura.Store)
     -- `data` is a private copy an operation may change in place and return.
     local grant = perks.operation({
         name = "Perks.grant",
-        category = "Perks",
         run = function(data, perk: string): (Perks?, string?)
             if data.owned[perk] then
                 return nil, "AlreadyOwned"
@@ -215,7 +211,6 @@ return function(store: Kura.Store)
     -- and `changed` see it.
     local revoke = perks.operation({
         name = "Perks.revoke",
-        category = "Perks",
         run = function(data, perk: string): (Perks?, string?)
             if not data.owned[perk] then
                 return nil, "NotOwned"
@@ -244,7 +239,6 @@ return function(store: Kura.Store, spend: Kura.Operation<number, number>)
     local bag = store.slice({ key = "bag", default = { items = {} :: { [string]: string } } })
     local add = bag.operation({
         name = "Bag.add",
-        category = "Shop",
         run = function(data, item: { id: string, kind: string }): ({ items: { [string]: string } }?, string?)
             if data.items[item.id] ~= nil then
                 return nil, "AlreadyOwned"
@@ -279,7 +273,6 @@ local COINS_500 = 1234567890 -- the id of your developer product
 local receipts = Receipts.create(store) -- before any player is loaded
 local purchase = coins.operation({
     name = "Coins.purchase",
-    category = "Purchase",
     run = function(data, amount: number)
         return { balance = data.balance + amount }, data.balance + amount
     end,
@@ -341,7 +334,6 @@ More in [Transfers](../modules/transfers.md): the friend may be offline or on an
 return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local giveCoins = coins.operation({
         name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
-        category = "Admin",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,
@@ -503,7 +495,7 @@ game:GetService("DataStoreService"):GetDataStore(name.store):RemoveAsync(name.ke
 print("reset", name.store, name.key)
 ```
 
-The next load finds no record and starts from the `studio` value of each slice. To reset everyone at once, change `storeName`.
+The next load finds no record and starts from the default of each slice. To reset everyone at once, change `storeName`.
 
 ## Reset or erase a player
 

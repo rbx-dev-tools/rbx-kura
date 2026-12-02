@@ -23,8 +23,8 @@ local TestingTypes = require("@self/testing/TestingTypes")
 local bindPlayersAsync = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
 local callGame = require("@self/libraries/callGame")
+local containsBuffer = require("@self/libraries/containsBuffer")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
-local createRobloxTextFilter = require("@self/core/services/createRobloxTextFilter")
 local createStore = require("@self/core/store/createStore")
 local erasurePatterns = require("@self/core/naming/erasurePatterns")
 local generateErasureTemplates = require("@self/core/naming/generateErasureTemplates")
@@ -128,10 +128,6 @@ export type Signal<T...> = LibraryTypes.Signal<T...>
 export type Gate<T> = LibraryTypes.Gate<T>
 export type Resume = LibraryTypes.Resume
 export type Stamp = LibraryTypes.Stamp
-export type Analytics = ServiceTypes.Analytics
-export type TextFilter = ServiceTypes.TextFilter
-export type FilterContext = ServiceTypes.FilterContext
-export type FilteredText = ServiceTypes.FilteredText
 -- A record as stored (design 5), what `plugin.readRecord` answers and `plugin.writeRecord` takes.
 export type StoredRecord = RecordTypes.Record
 export type RecordProblem = RecordTypes.Problem
@@ -154,7 +150,6 @@ return {
     -- `createRobloxServices({ count = ..., fail = ..., log = ... })`.
     createRobloxServices = createRobloxServices,
     bindPlayersAsync = bindPlayersAsync,
-    -- What a game does about a reason: retry, tell, ignore, fix or operator (A13).
     buildName = buildName,
     parseName = parseName,
     -- The key patterns to declare for Roblox's automatic erasure, from the store names used (N6).
@@ -175,8 +170,8 @@ return {
     callGame = callGame,
     -- Every page of a data store listing, with a retry per page (ListKeysAsync, ListVersionsAsync).
     readPagesAsync = readPagesAsync,
-    -- The text filter of the engine, for a game that builds its services itself (E11).
-    createRobloxTextFilter = createRobloxTextFilter,
+    -- Whether a value holds a buffer anywhere, for a slice whose `validate` refuses buffers.
+    containsBuffer = containsBuffer,
     -- What a module builds on beyond the store and its host (design 11.1): the stored record and
     -- the generic helpers of the core. A game never needs it.
     plugin = pluginSurface,

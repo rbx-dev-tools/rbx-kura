@@ -26,7 +26,7 @@ local function writtenBy(value: unknown): { [string]: unknown }
         holder = field(field(meta, "owner"), "sessionId"),
         epoch = field(field(meta, "owner"), "epoch"),
         session = field(field(meta, "lastSession"), "session"),
-        server = field(field(meta, "written"), "server"),
+        ownerWrote = field(field(meta, "written"), "owner"),
     }
 end
 

@@ -5,7 +5,7 @@ local asTable = require("../../src/libraries/asTable")
 local decideOrder = require("./decideOrder")
 local writeRecord = require("../../src/core/record/writeRecord")
 
-local WRITTEN: RecordTypes.Written = { build = "1", server = "job", place = 1234567890, at = 0 }
+local WRITTEN: RecordTypes.Written = { owner = false }
 local LIMITS: OrdersTypes.Limits = { maxPending = 3, maxPerSender = 2, maxBytes = 2000 }
 
 local function order(by: string): OrdersTypes.SupportOrder

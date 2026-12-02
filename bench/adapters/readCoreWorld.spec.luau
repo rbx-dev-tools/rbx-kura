@@ -9,7 +9,7 @@ local writeRecord = require("../../src/core/record/writeRecord")
 -- A stored chest of the core: the template in the game's slice once a server credited it, and one
 -- deposit waiting in its inbox.
 local function chest(credited: boolean): { [string]: unknown }
-    local record = createRecord("job-1234567890:1", { build = "bench", server = "A", place = 1234567890, at = 0 })
+    local record = createRecord("job-1234567890:1", { owner = false })
     if credited then
         local data = createTemplate()
         data.deposits.deposit1 = 4

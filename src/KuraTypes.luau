@@ -77,12 +77,6 @@ export type OperationDefinition<T, A, R> = {
     run: (data: T, args: A) -> (T?, R),
     -- The writing mode of this operation, over its slice's.
     writes: ControlTypes.Writes?,
-    -- For analytics: "Gameplay", "Shop"...
-    category: string?,
-    -- An id that names one application of the operation. The core hands it to the listeners of
-    -- `applied`; remembering it across saves is the work of the module that needs it (receipts,
-    -- inbox), so the core alone refuses no duplicate.
-    once: ((args: A) -> string)?,
 }
 
 -- An operation that takes no arguments (A25), on the handle of its slice (`slice.action`): its
@@ -94,8 +88,6 @@ export type ActionDefinition<T, R> = {
     -- Pure, as an operation's `run`; it is given no arguments.
     run: (data: T) -> (T?, R),
     writes: ControlTypes.Writes?,
-    category: string?,
-    once: (() -> string)?,
 }
 
 -- The typed handle of a declared slice (requirement A16). Every call that takes a function of the
@@ -179,14 +171,12 @@ export type AllowHook = (request: Request) -> Reason?
 export type Applied = {
     id: Id,
     operation: string,
-    category: string?,
     slice: string,
     -- Valuable name -> difference, for the amounts that moved (design 35.7).
     deltas: { [string]: number },
     -- Valuable name -> the unique ids that came in, and that went out, sorted (design 35.7).
     uniquesIn: { [string]: { string } },
     uniquesOut: { [string]: { string } },
-    once: string?,
     -- The record and the session the operation was applied in.
     record: string,
     session: string,

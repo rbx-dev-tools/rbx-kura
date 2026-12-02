@@ -2,17 +2,14 @@
 -- a game uses is `KuraTypes.Operation<A, R>`.
 local ControlTypes = require("../control/ControlTypes")
 
--- What an operation runs, and what names its one application, with their types erased.
+-- What an operation runs, with its types erased.
 export type Run = (data: unknown, args: unknown) -> (unknown, unknown)
-export type Once = (args: unknown) -> string
 
 -- An operation declaration as the registry receives it.
 export type Definition = {
     name: string,
     slice: string,
     run: Run,
-    category: string?,
-    once: Once?,
     -- Where the game declared it, "source:line" (A15).
     site: string?,
     -- What `run` gets, when the operation overrides its slice (design 19.2).

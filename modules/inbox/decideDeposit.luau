@@ -25,14 +25,17 @@ local splitKey = require("./splitKey")
 local storedDelivery = require("./storedDelivery")
 local asTable = Kura.plugin.asTable
 local readRecord = Kura.plugin.readRecord
+local stampWritten = Kura.plugin.stampWritten
 
 local function decideDeposit(
     value: unknown,
     entry: InboxTypes.Delivery,
     limits: InboxTypes.Limits,
-    written: Kura.RecordWritten
+    -- The time of the deposit on this server, in seconds: what an old source is measured against.
+    now: number
 ): (InboxTypes.DepositDecision, Kura.StoredRecord?)
     local key = entryKey(entry.from, entry.seq)
+    local written = stampWritten()
     if value == nil then
         -- Nobody holds it and nobody ever did: epoch 0, which the first acquisition raises to 1.
         local created: Kura.StoredRecord = {
@@ -80,7 +83,7 @@ local function decideDeposit(
         end
         -- One more source to remember: refused while the sources remembered and recent, and
         -- those waiting in the inbox, reach the bound. The owner forgets the old ones.
-        local recent = written.at * 1000 - limits.appliedKeepSeconds * 1000
+        local recent = now * 1000 - limits.appliedKeepSeconds * 1000
         local remembered = 0
         for _, seq in applied do
             if seq >= recent then

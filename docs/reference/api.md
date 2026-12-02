@@ -16,7 +16,7 @@ A **record** is what one data store key holds: a player's profile (all their sli
 | `idOf(subject)`, `subjectOf(id)` | The id of a record from its subject, and back: `{ kind = "player", userId }`, `{ kind = "world", id }`, `{ kind = "slot", userId, slot }`, `{ kind = "member", userId, world }`. A number stays a player and a plain string a world. |
 | `serializers` | The combinators of the `serializer` of a slice: `record`, `array`, `map`, `bytes` for binary data, and the opt-in `compact` form with `plain`. No serializer of a Roblox type: a game copies them from [Serializers for Roblox types](../guides/roblox-serializers.md). |
 | `erasurePatterns(storeNames)`, `generateErasureTemplates(storeNames, chosen?)` | Every template to declare for Roblox's automatic erasure, from the store names of players the game ever used in a live place (`{ "PlayerData" }`): the key template `u{UserId}` of each (`erasurePatterns`), and one data store template per store name, `<storeName>.own.u{UserId}`, which names the store of every slot and member record of a player. A store name you gave `storeNames` is passed with them in `chosen`, `{ [storeName] = storeNames }`, so its template starts with your `own`. Raises past the 100 templates an experience may declare. |
-| `createRobloxTextFilter(textService, contexts)` | The text filter of the engine, for the [player text](../modules/player-text.md) module of a game that builds its services itself. |
+| `containsBuffer(value)` | Whether a value holds a buffer anywhere: `validate = function(value) return not Kura.containsBuffer(value) end` keeps buffers out of a slice. |
 | `loadTesting()` | The entry `testing` below, loaded on demand: the main entry never loads it otherwise. |
 | `plugin` | What a module builds on beyond the store and its `host` ([modules as plug-ins](../concepts/modules.md)): `readRecord`, `writeRecord`, `stampWritten`, `foldClock`, `carryKeyInfo` and `RECORD_FORMAT` for a module that writes the record of another server, `fillFromDefault` and `inferValidator`, `BUDGET_FLOOR`, and the generic helpers of the core. A game never needs it. |
 
@@ -69,7 +69,7 @@ Tools that run in Lune over Open Cloud, outside any Roblox server, live in `tool
 
 | Function | What it is |
 |---|---|
-| `placeCloudOrderAsync(call, request, orderId)`, `refundCloudOrderAsync(call, refund)` (`tools/orders`) | [Placing an order from outside the game](../modules/orders.md#placing-an-order-from-outside-the-game): what `orders.applyAsync` and `orders.refundAsync` do, through the data store entries of Open Cloud, with the same transform and the same answers. `call` is `{ transport, apiKey, target = { universeId, store, key }, written, limits? }`; `cloudStamp(os.time())` gives `written`. `lune run order` is their command line. |
+| `placeCloudOrderAsync(call, request, orderId)`, `refundCloudOrderAsync(call, refund)` (`tools/orders`) | [Placing an order from outside the game](../modules/orders.md#placing-an-order-from-outside-the-game): what `orders.applyAsync` and `orders.refundAsync` do, through the data store entries of Open Cloud, with the same transform and the same answers. `call` is `{ transport, apiKey, target = { universeId, store, key }, limits? }`. `lune run order` is their command line. |
 
 ## Configuration
 
@@ -125,9 +125,8 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | Field | What it is |
 |---|---|
 | `key` | The name of the slice in the player's data. Never change it once players have data: a rename is a [migration](../guides/migrations.md). |
-| `default` | What a new player starts with. A top-level field you add to it later is filled in for every player at their next load: adding a field needs no migration. |
-| `studio` | The value a player starts with in Studio, for tests. |
-| `validate` | Checks a value before it is kept; derived from the default when absent. |
+| `default` | What a new player starts with. A top-level field you add to it later is filled in for every player at their next load: adding a field needs no migration. A richer start in Studio, for tests: `default = if RunService:IsStudio() then STUDIO_DEFAULT else DEFAULT`. |
+| `validate` | Checks a value before it is kept; derived from the default when absent. A slice whose stored form must hold no buffer: `validate = function(value) return not Kura.containsBuffer(value) end`. |
 | `reconcile` | `true` fills inside nested tables too at each load, from the default: a field added later inside `settings` reaches old records. Off by default, when a field the record holds is never filled inside, so an item a player sold never comes back ([Adding a field](../guides/migrations.md#adding-a-field-needs-nothing)). |
 | `valuables` | What a player can buy, trade or lose, by name: `valuables = { coins = function(data) return data.balance end }`. A function that gives a number is an amount: lowered only through an operation, refused while value cannot move, counted by audit. One that gives a set of ids `{ [string]: boolean }` holds unique items: none dropped without an operation. What it gives on the default fixes its kind; a name adds up across slices and is what audit and `applied` report. Write `slice<<T>>({ ... })` for a slice with valuables, so `data` is typed under both solvers. Refused by an `unlocked` store. |
 | `migrations` | The steps that change the shape of this slice over time, an append-only list (see [A migration step](#a-migration-step)). |
@@ -154,7 +153,7 @@ What `slice` returns carries every call that takes a function of the slice's dat
 
 | Call | Yields | What it does |
 |---|---|---|
-| `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `category`, `once` and `writes`. Any other field is refused. A grant a player gets once keeps a field in the slice ([Once per player](../concepts/operations.md#once-per-player)). |
+| `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `writes`. Any other field is refused. A grant a player gets once keeps a field in the slice ([Once per player](../concepts/operations.md#once-per-player)). |
 | `action(definition)` | no | Declares an operation with no arguments: the same fields, with `run(data)`. Its handle is an `Operation<nil, R, T>`, applied as `apply(id, action)` and `step(id, action)`. |
 | `update(id, edit)` | no | Replaces the value with what `edit` returns. An edit that returns `nil`, or the value it was given, changes nothing and fires nothing. |
 | `changed(listener)` | no | Every change of the slice, `(id, new, old, operation, args)`: the new and old value, and the name and the arguments of the operation, both nil for a plain update. |

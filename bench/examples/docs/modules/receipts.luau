@@ -22,7 +22,6 @@ return function(store: Kura.Store)
     })
     local grantGems = gems.operation({
         name = "Gems.purchase",
-        category = "IAP",
         run = function(data, bought: number)
             return { amount = data.amount + bought }, data.amount + bought
         end,
