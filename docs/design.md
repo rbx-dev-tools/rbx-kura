@@ -4428,7 +4428,7 @@ A game spec:
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
-local Testing = require("../vendor/rbx-playerdata/src/testing")
+local Testing = require("../vendor/rbx-kura/src/testing")
 local declareAll = require("../src/declareAll")
 
 local files = {

@@ -9,7 +9,7 @@ A shared value lives in one key of its own, written with `UpdateAsync` by whiche
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-Shared = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/shared" }
+Shared = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/shared" }
 ```
 
 and require it beside the core: `local Shared = require(ServerStorage.Packages.Shared)`.

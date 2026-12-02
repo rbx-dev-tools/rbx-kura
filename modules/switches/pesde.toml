@@ -3,7 +3,7 @@ name = "kura/switches"
 version = "0.1.0"
 description = "Features a game turns off live"
 license = "MPL-2.0"
-repository = "https://github.com/rbx-dev-tools/rbx-playerdata"
+repository = "https://github.com/rbx-dev-tools/rbx-kura"
 
 [target]
 environment = "roblox"

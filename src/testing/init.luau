@@ -2,7 +2,7 @@
 -- it from its specs (`require(Kura.testing)`), and the graph of the library a game ships
 -- (`init.luau` one folder up) never loads the memory world.
 --
---   local Testing = require("../vendor/rbx-playerdata/src/testing")
+--   local Testing = require("../vendor/rbx-kura/src/testing")
 --   local world = Testing.createMemoryWorld()
 --   local store = Kura.createStore({ services = world.server("server-a"), storeName = "spec" })
 --   world.failNext("UpdateAsync", key, "after") -- the next write lands, and its call raises

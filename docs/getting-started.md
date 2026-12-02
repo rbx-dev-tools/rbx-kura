@@ -5,7 +5,7 @@ This page builds a small game, one step at a time. Players earn coins, buy a swo
 Every script on this page is run by the tests of the library at every change, so what you copy works.
 
 !!! warning "Before 1.0"
-    No game with real players runs on the library yet. Start with a game in development. The [status table](https://github.com/rbx-dev-tools/rbx-playerdata#status) says what is ready.
+    No game with real players runs on the library yet. Start with a game in development. The [status table](https://github.com/rbx-dev-tools/rbx-kura#status) says what is ready.
 
 ## 1. Install
 
@@ -13,9 +13,9 @@ Kura is one package for the core and one per module, installed from git with [pe
 
 ```toml
 [dependencies]
-Kura = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "src" }
-Receipts = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/receipts" }
-Inbox = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/inbox" }
+Kura = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "src" }
+Receipts = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/receipts" }
+Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/inbox" }
 ```
 
 Run `pesde install`, then put the folder it writes in ServerStorage under the name `Packages` in your Rojo project file:

@@ -8,7 +8,7 @@ Data for Roblox games, players, worlds, regions or indexes, that does not lose o
 > never from a registry, and no game with live players runs on it yet: start with a game in
 > development.
 
-Documentation: <https://rbx-dev-tools.github.io/rbx-playerdata/>
+Documentation: <https://rbx-dev-tools.github.io/rbx-kura/>
 
 ## Why another data library
 
@@ -50,7 +50,7 @@ It has run in Lune (specs and the fault-injection bench), on live Roblox servers
 (the core's protocol, through Open Cloud:
 [requirements, section 0](docs/requirements.md#0-platform-constraints)) and in
 Studio playtests with real clients (the
-[`test/studio` branch](https://github.com/rbx-dev-tools/rbx-playerdata/tree/test/studio),
+[`test/studio` branch](https://github.com/rbx-dev-tools/rbx-kura/tree/test/studio),
 not merged yet). A Studio test with several players works: its players have
 negative ids, accepted in the `studio` environment only
 ([Test players in Studio](docs/guides/studio-and-testing.md#test-players-in-studio)).

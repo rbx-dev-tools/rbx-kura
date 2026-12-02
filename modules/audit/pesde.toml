@@ -3,7 +3,7 @@ name = "kura/audit"
 version = "0.1.0"
 description = "One event per operation applied, handed to a sink in batches"
 license = "MPL-2.0"
-repository = "https://github.com/rbx-dev-tools/rbx-playerdata"
+repository = "https://github.com/rbx-dev-tools/rbx-kura"
 
 [target]
 environment = "roblox"

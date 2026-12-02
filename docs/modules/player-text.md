@@ -10,7 +10,7 @@ For any game that saves text a player wrote: a name, a sign, a message left for 
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-PlayerText = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/playerText" }
+PlayerText = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/playerText" }
 ```
 
 and require it beside the core: `local PlayerText = require(ServerStorage.Packages.PlayerText)`.

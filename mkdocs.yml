@@ -1,12 +1,12 @@
-# The documentation site published at https://rbx-dev-tools.github.io/rbx-playerdata/
+# The documentation site published at https://rbx-dev-tools.github.io/rbx-kura/
 # by .github/workflows/docs.yml. `docs_dir` is `docs/` in place: the site and
 # the repository serve the same files.
 
 site_name: KuraStore
 site_description: Data for Roblox games that does not lose or duplicate what players own.
-site_url: https://rbx-dev-tools.github.io/rbx-playerdata/
-repo_url: https://github.com/rbx-dev-tools/rbx-playerdata
-repo_name: rbx-dev-tools/rbx-playerdata
+site_url: https://rbx-dev-tools.github.io/rbx-kura/
+repo_url: https://github.com/rbx-dev-tools/rbx-kura
+repo_name: rbx-dev-tools/rbx-kura
 edit_uri: edit/main/docs/
 copyright: Released under MPL-2.0. A community library, not affiliated with Roblox Corporation.
 
@@ -127,7 +127,7 @@ plugins:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/rbx-dev-tools/rbx-playerdata
+      link: https://github.com/rbx-dev-tools/rbx-kura
       name: KuraStore on GitHub
 
 # The pages a game developer reads come first; the design and its proofs are

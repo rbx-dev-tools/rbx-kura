@@ -7,7 +7,7 @@ For what must change in several records or not at all: a trade between two playe
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-Transactions = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/transactions" }
+Transactions = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/transactions" }
 ```
 
 and require it beside the core: `local Transactions = require(ServerStorage.Packages.Transactions)`.

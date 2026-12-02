@@ -222,7 +222,7 @@ A game that analyses its code with luau-lsp in Roblox mode (the Roblox definitio
 A game whose specs analyse on the standard platform with the Lune definitions, as this repository does, meets one file that names Roblox globals: `src/core/services/findRobloxEngine.luau` reads `game`, `task`, `Instance`, `Enum` and `warn`, which that platform does not know. Give luau-lsp the small definitions file the library ships for it, next to its other flags:
 
 ```text
-luau-lsp analyze --platform=standard --definitions=@robloxGlobals=vendor/rbx-playerdata/.lune/definitions/robloxGlobals.d.luau ...
+luau-lsp analyze --platform=standard --definitions=@robloxGlobals=vendor/rbx-kura/.lune/definitions/robloxGlobals.d.luau ...
 ```
 
 It declares those five globals only, `unknown` but `warn`, so a script of the game that calls the engine in Lune (`game:GetService(...)`) is still an error of the analysis. Never add it beside the Roblox definitions: it would replace their types of these globals.
