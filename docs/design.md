@@ -10,10 +10,10 @@ interface of 11.1. Receipts, the inbox with the dropped items, the audit and the
 11.3, 11.5, 11.6) are built on it in `src/modules`; transactions (11.4), leaderboards and the
 tools are not. Sections 18 to 26 carry version 7 of the requirements and are not built yet;
 their work is listed in section 27. Section 29 carries version 8 (what games need: views, Studio
-without API access, several records per player, update steps, times, unknown keys, import), with
-its work in 27.1. Where this design departs from the requirements or adds to
-them, the change
-is listed in [Deviations and additions](#15-deviations-and-additions), and it is a proposal for
+without API access, several records per player, update steps, times, unknown keys; its import,
+S7, was dropped by the owner), with its work in 27.1. Where this design departs from the
+requirements or adds to them, the change is listed in
+[Deviations and additions](#15-deviations-and-additions), and it is a proposal for
 `requirements.md`, which stays the source of truth. What the implementation changed or left out
 is at the end of that list.
 
@@ -3160,7 +3160,7 @@ Of item 33 the case `storePerPlayer` is written and not yet run on the real serv
 | 36 | The index: the zone `meta.index`, `createRecordAsync`, `listRecords`, the completion of `creating` entries at the load of the profile | N8 | 29.3 | specs: creation stopped after each step; the bound; scenario `slotLifecycle`, 40 seeds |
 | 37 | `deleteRecordAsync`: the `deleted` mark that fences, the removal, the completion of `deleting` entries; the repair tool over `ListKeysAsync`; erasure of a player with several records, by template and by webhook | N8, X5 | 29.3 | specs: deletion stopped after each step; refused with value in flight; a session that still held the record gets `NotOwned`; the erasure scenario with two slots and a member record |
 | 38 | Transfers and transactions between the records of one player and with a world, by record name | N7, T1 to T4 | 29.3 | the transfer and transaction sweeps run again with a slot and a member record as participants |
-| 39 | The `import` module: the adapter interface, the adapters of ProfileStore, DocumentService and Lapis (each read in its code first, and credited), the import marker, purchase ids and times carried | S7 | 29.8 | specs per adapter on a stored fixture; scenario `importDuringRollout`, 40 seeds |
+| 39 | Dropped on 2026-12-02 by the owner (S7): no import from another library | S7 | 29.8 | none |
 | 40 | `docs/reference/api.md`: the planned calls lose their mark as each lands; a recipe page for offline earnings, for a slot menu and for a visit | A17 to A21, N7, N8 | 29 | the docs build in strict mode |
 
 ## 28. Credits
@@ -3464,9 +3464,9 @@ kinds; `locateRecord` places them. Moving coins from the profile to a slot is a 
 both being held by one server, a transaction (T2).
 
 **Existing records**: none moves. A game that turns a kind on gets an absent index, read as
-empty. A game that already keeps a second record per player under its own key imports it with
-the module of 29.8. **Bench**: the adapter's ids accept the new kinds; `slotLifecycle` with the
-two invariants of N8; the core's scenarios run with a slot and with a member record in place of
+empty. A game that already keeps a second record per player under its own key moves it with its
+own code: the library has no import (29.8, dropped). **Bench**: the adapter's ids accept the new
+kinds; `slotLifecycle` with the two invariants of N8; the core's scenarios run with a slot and with a member record in place of
 the profile; `fullServerRenewals` with two records per player. **Real suite**: the conformance
 cases `storePerPlayer` and `erasureTemplates`, and a role that creates, releases, lists and
 deletes a slot across two servers.
@@ -3576,7 +3576,7 @@ changes as mixed steps.
 ```luau
 -- RecordTypes
 export type Clock = {
-    created: number?, -- seconds; set by an import (29.8), otherwise read from CreatedTime
+    created: number?, -- seconds; read from CreatedTime
     ownerWrite: number?, -- seconds; the service's stamp of the last owner write folded
     epoch: number, -- the epoch of the session that made that write
     sessions: number,
@@ -3672,49 +3672,10 @@ Still deferred. What version 8 settles for it:
 
 ### 29.8 Import from another library (S7)
 
-A module, `modules/import`, a plug-in of the load (11.1):
-
-```luau
-export type Imported = {
-    library: "ProfileStore" | "DocumentService" | "Lapis",
-    data: unknown, -- the old data, as that library stored it
-    fromVersion: number?, -- its schema version; nil when the library stores none
-    created: number?, -- seconds, when the old record says
-    sessions: number?,
-    purchaseIds: { string }, -- granted there already
-}
-export type ImportAdapter = {
-    library: string,
-    locate: (userId: number) -> Name, -- the old store and key
-    read: (stored: unknown, info: KeyInfo?) -> Result<Imported?>, -- pure; nil: nothing to import
-    held: (stored: unknown) -> boolean, -- a live session of the old library
-}
-
-createImport: (playerData, { adapter: ImportAdapter, fromVersion: number?, import: (old: Imported) -> { [string]: unknown } })
-```
-
-- **When.** In `prepareLoad` of a profile whose key is absent, before write 1: one `GetAsync` of
-  the old key. `held` true: the load polls as in 7.5 and gives up at `LOAD_TIMEOUT_SECONDS`; the
-  old lock is never written. A failed read refuses the load (`Unresolved`), so write 1 never
-  creates a record of defaults where old data exists.
-- **The version.** DocumentService stores `dataSchemaVersion` beside its data and Lapis
-  `migrationVersion`; the adapter reads it into `fromVersion`. ProfileStore stores none: the
-  adapter answers nil and the `fromVersion` given to `createImport` is used, which the game sets
-  to the version its old code wrote. The game's `import` function gets it and returns the slices
-  by key; they go through the validators and the size checks of a load, and a refusal is
-  `MigrationFailed` with nothing written.
-- **One write.** Write 1 creates the record with those slices, `meta.imported = { library,
-  fromVersion, key, at }`, `meta.receipts` seeded with the purchase ids (11.2), and `meta.clock`
-  with `created` and `sessions` (29.5). A record that exists is never imported over: the import
-  only runs on an absent key, and a second server that raced loses the conditional write and
-  reads the record the first one made.
-- **The old key stays**, read only, for the shadow mode of 26 and for a way back.
-- Each field name above is read in the code of its library before its adapter is written, and
-  the library is credited in `requirements.md`; none of their code is copied.
-
-**Bench**: stored fixtures of the three formats under `bench/fixtures/`, a spec per adapter, and
-`importDuringRollout` (old and new servers live, players hopping) with the invariants: no record
-imported twice, none imported over data, no purchase id granted again.
+Dropped on 2026-12-02 by the owner: games adopting the library start from empty data stores,
+and nothing imports a record from another library, ever. No module reads another library's
+keys, and no adapter, import marker or rollout scenario is planned. The id S7 stays in the
+requirements so that no later row takes it.
 
 ## 30. Codec and migration lists
 
