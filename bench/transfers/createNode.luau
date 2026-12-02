@@ -5,6 +5,7 @@ local WorldTypes = require("../sim/WorldTypes")
 local createCore = require("./createCore")
 local createDrops = require("../../src/modules/drops/createDrops")
 local createInbox = require("../../src/modules/inbox/createInbox")
+local createOrders = require("../../src/modules/orders/createOrders")
 local declareBag = require("./declareBag")
 local declareCoins = require("./declareCoins")
 local declareMail = require("./declareMail")
@@ -18,6 +19,7 @@ local function createNode(
     local core, playerData = createCore(server, world)
     local inbox = createInbox(playerData, options and options.limits)
     local drops = createDrops(playerData, inbox, { returnSeconds = options and options.returnSeconds })
+    local orders = createOrders(playerData, options and options.orders)
     local knowsBonus = options == nil or options.knowsBonus ~= false
     local coins = declareCoins(core, inbox, knowsBonus)
     local bag = declareBag(core, inbox, drops)
@@ -25,8 +27,10 @@ local function createNode(
         name = name,
         server = server,
         core = core,
+        signals = playerData.signals,
         inbox = inbox,
         drops = drops,
+        orders = orders,
         gift = coins.gift,
         bonus = coins.bonus,
         hand = bag.hand,

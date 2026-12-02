@@ -230,6 +230,16 @@ return function(services: PlayerData.Services, userId: number)
     if not ready.ok then
         local _why = ready.--[[@gifts.refused]]reason
     end
+    -- Support orders on a record held anywhere or by nobody, applied once by its owner (design 33.1).
+    local orders = PlayerData.createOrders(playerData)
+    local placed = orders.--[[@orders]]place(userId, { kind = "apply", by = "support", operation = "Admin.giveCoins", args = 100 }, "ticket-1")
+    if not placed.ok then
+        local _refused = placed.--[[@orders.refused]]reason
+    end
+    local _held = orders.place(userId, { kind = --[[@orders.kind="freeze", by = "support" }, "ticket-2")]]"hold", by = "support" }, "ticket-2")
+    local function _show(view: PlayerData.OrdersView)
+        local _pending = view.--[[@orders.view]]pending
+    end
 
     local stopListening = coinsSlice.changed(function(_, new, old, operation)
         local _moved = new.--[[@changed.new]]balance - old.balance

@@ -5,6 +5,7 @@
 -- (`createCore`), with the transfers and the dropped items built on it as a game builds them.
 local DropTypes = require("../../src/modules/drops/DropTypes")
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
@@ -60,8 +61,11 @@ export type Node = {
     name: string,
     server: WorldTypes.Server,
     core: Core,
+    -- The signals of the instance.
+    signals: PlayerDataTypes.PlayerDataSignals,
     inbox: InboxTypes.Inbox,
     drops: DropTypes.Drops,
+    orders: OrdersTypes.Orders,
     gift: InboxTypes.Transfer,
     -- A gift whose credit only the servers made with `knowsBonus` can apply.
     bonus: InboxTypes.Transfer,
@@ -76,6 +80,8 @@ export type NodeOptions = {
     -- False for a server whose build does not declare the credit of a bonus.
     knowsBonus: boolean?,
     limits: InboxTypes.Config?,
+    -- The bounds of the orders module, when not the defaults.
+    orders: OrdersTypes.Config?,
     -- Seconds before an item nobody picked up goes back to its owner.
     returnSeconds: number?,
 }

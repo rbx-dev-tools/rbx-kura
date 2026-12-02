@@ -16,6 +16,7 @@ local GamePassTypes = require("@self/modules/gamePasses/GamePassTypes")
 local GiftTypes = require("@self/modules/gifts/GiftTypes")
 local InboxTypes = require("@self/modules/inbox/InboxTypes")
 local NamingTypes = require("@self/core/naming/NamingTypes")
+local OrdersTypes = require("@self/modules/orders/OrdersTypes")
 local PlayerDataTypes = require("@self/PlayerDataTypes")
 local PlayerTextTypes = require("@self/modules/playerText/PlayerTextTypes")
 local ReceiptTypes = require("@self/modules/receipts/ReceiptTypes")
@@ -32,6 +33,7 @@ local createDrops = require("@self/modules/drops/createDrops")
 local createGamePasses = require("@self/modules/gamePasses/createGamePasses")
 local createGifts = require("@self/modules/gifts/createGifts")
 local createInbox = require("@self/modules/inbox/createInbox")
+local createOrders = require("@self/modules/orders/createOrders")
 local createPlayerData = require("@self/core/store/createPlayerData")
 local createPlayerText = require("@self/modules/playerText/createPlayerText")
 local createReceipts = require("@self/modules/receipts/createReceipts")
@@ -144,6 +146,11 @@ export type PassStatus = GamePassTypes.Status
 export type Inbox = InboxTypes.Inbox
 export type Transfer = InboxTypes.Transfer
 export type Delivery = InboxTypes.Delivery
+export type Orders = OrdersTypes.Orders
+export type OrderRequest = OrdersTypes.OrderRequest
+export type SupportOrder = OrdersTypes.SupportOrder
+export type OrdersView = OrdersTypes.OrdersView
+export type Refund = OrdersTypes.Refund
 export type Gifts = GiftTypes.Gifts
 export type Transactions = TransactionTypes.Transactions
 export type Switches = SwitchTypes.Switches
@@ -188,6 +195,9 @@ return {
     createInbox = createInbox,
     -- A developer product one player buys for another, sent through the inbox (A33).
     createGifts = createGifts,
+    -- Admin and support orders on a record held anywhere or by nobody, applied once by its owner,
+    -- a hold on value, and refunds (T3, X4, T6).
+    createOrders = createOrders,
     -- For a tool: delivers what an outbox left behind (T3).
     sweepOutbox = sweepOutbox,
     -- Trades between records this server holds, all or nothing (T2).

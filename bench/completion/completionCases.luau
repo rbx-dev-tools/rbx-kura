@@ -400,6 +400,26 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = { "detail", "ok", "reason" }, exact = true },
             },
             {
+                marker = "orders",
+                what = "the calls of the orders module (design 33.1)",
+                expect = { items = { "list", "place", "refund" }, exact = true },
+            },
+            {
+                marker = "orders.refused",
+                what = "`result.` of a refused `orders.place`",
+                expect = { items = { "detail", "ok", "reason" }, exact = true },
+            },
+            {
+                marker = "orders.kind",
+                what = "a kind of order that does not exist is a type error",
+                expect = { error = "freeze" },
+            },
+            {
+                marker = "orders.view",
+                what = "what a tool reads of a record's orders",
+                expect = { items = { "hold", "pending", "refused" }, exact = true },
+            },
+            {
                 marker = "update.data",
                 what = "`data` in `update`, not annotated",
                 expect = { items = COINS, exact = true, hover = COINS_TYPE },
