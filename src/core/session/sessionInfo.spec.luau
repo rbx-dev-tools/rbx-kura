@@ -126,7 +126,8 @@ return function(spec: SpecTypes.Spec)
                 zones = {},
             })
         )
-        local playerData = createPlayerData(world.server("a"), { game = "spec", dataVersion = 1, environment = "test" })
+        local playerData =
+            createPlayerData({ services = world.server("a"), game = "spec", dataVersion = 1, environment = "test" })
         playerData.slice({
             key = "level",
             default = { value = 0 },

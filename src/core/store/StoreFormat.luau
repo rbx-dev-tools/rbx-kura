@@ -19,4 +19,7 @@ return table.freeze({
     -- How often `bindPlayers` looks whether a reload of the library answered, before it loads a
     -- player itself: a reload is one load, a few seconds at most.
     RELOAD_POLL_SECONDS = 1,
+    -- What `bindPlayers` shows a player it sends away, when the game gives no messages.
+    LOAD_FAILED_MESSAGE = "Your data could not be loaded. Please rejoin.",
+    SESSION_LOST_MESSAGE = "You joined another server.",
 })

@@ -24,7 +24,8 @@ local function createCoinsGame(
     freshReadBeforeWrite: boolean?
 ): CoinsGame
     local services = world.server(jobId)
-    local playerData = createPlayerData(services, {
+    local playerData = createPlayerData({
+        services = services,
         game = "spec",
         dataVersion = 1,
         environment = "test",

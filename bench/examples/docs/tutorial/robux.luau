@@ -19,9 +19,7 @@ return function(
     local _storage = game:GetService("ServerStorage") -- shown: local ServerStorage = game:GetService("ServerStorage")
     local PlayerData = library -- shown: local PlayerData = require(ServerStorage.PlayerData)
 
-    local services =
-        PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })
-    local playerData = PlayerData.createPlayerData(services, { game = "mygame", dataVersion = 1 })
+    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
     --- piece receipts
     local receipts = PlayerData.createReceipts(playerData)
     --- end piece
@@ -69,7 +67,7 @@ return function(
     end)
     --- end piece
 
-    PlayerData.bindPlayers(playerData, services, {
+    PlayerData.bindPlayers(playerData, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })

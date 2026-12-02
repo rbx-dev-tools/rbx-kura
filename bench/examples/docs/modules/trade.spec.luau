@@ -8,7 +8,7 @@ local SELLER, BUYER = 1234567890, 1234567891
 return function(spec: SpecTypes.Spec)
     spec.test("a sale happens whole or not at all", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local keys: { [string]: unknown } = {}
         local market = declareTrade(playerData, {
             update = function(id: string, transform: (stored: unknown) -> unknown)

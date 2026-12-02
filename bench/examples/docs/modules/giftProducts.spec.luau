@@ -9,7 +9,7 @@ local GEMS_GIFT = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("the receiver is saved before the prompt and gets the gems once", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local receipts = PlayerData.createReceipts(playerData)
         local prompted: { number } = {}
         local shop = giftProducts(playerData, receipts, function(_, productId: number)

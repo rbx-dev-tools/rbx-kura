@@ -28,8 +28,10 @@ local function startServer(world: Testing.MemoryWorld, job: string, config: Play
         end,
         kick = function(_: number, _: string) end,
     }
+    local given = table.clone(config)
+    given.services = services
     return {
-        playerData = PlayerData.createPlayerData(services, config),
+        playerData = PlayerData.createPlayerData(given),
         services = services,
         joined = function(): boolean
             return observed
@@ -56,14 +58,14 @@ return function(spec: SpecTypes.Spec)
     spec.test("in production a new data version fails the start until the reset is stated", function(expect)
         local world = Testing.createMemoryWorld()
         local first = startServer(world, "a", { game = "mygame", dataVersion = 1, environment = "production" })
-        PlayerData.bindPlayers(first.playerData, first.services, { loadFailed = "x", sessionLost = "y" })
+        PlayerData.bindPlayers(first.playerData, { loadFailed = "x", sessionLost = "y" })
         expect.truthy(first.joined(), "the first start lists its names and binds the players")
         expect.equal(listed(world, "production"), { "mygame.player.prod.v1", "mygame.world.prod.v1" })
         expect.equal(first.playerData.checkManifestAsync(), { outcome = "Known", changed = false })
 
         local renamed = startServer(world, "b", { game = "mygame", dataVersion = 2, environment = "production" })
         expect.fails(function()
-            PlayerData.bindPlayers(renamed.playerData, renamed.services, { loadFailed = "x", sessionLost = "y" })
+            PlayerData.bindPlayers(renamed.playerData, { loadFailed = "x", sessionLost = "y" })
         end)
         expect.equal(renamed.joined(), false, "no player is loaded on a start that failed")
         expect.equal(#listed(world, "production"), 2, "nothing written")
@@ -75,7 +77,7 @@ return function(spec: SpecTypes.Spec)
             environment = "production",
             acknowledgedReset = 2,
         })
-        PlayerData.bindPlayers(stated.playerData, stated.services, { loadFailed = "x", sessionLost = "y" })
+        PlayerData.bindPlayers(stated.playerData, { loadFailed = "x", sessionLost = "y" })
         expect.truthy(stated.joined())
         expect.equal(#listed(world, "production"), 4, "the new names are listed")
     end)
@@ -117,7 +119,7 @@ return function(spec: SpecTypes.Spec)
             environment = "production",
             testers = { [USER_ID] = { dataVersion = 2 } },
         })
-        PlayerData.bindPlayers(tester.playerData, tester.services, { loadFailed = "x", sessionLost = "y" })
+        PlayerData.bindPlayers(tester.playerData, { loadFailed = "x", sessionLost = "y" })
         expect.truthy(tester.joined(), "the start goes on")
         expect.equal(
             listed(world, "production"),

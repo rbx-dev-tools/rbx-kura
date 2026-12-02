@@ -1,5 +1,6 @@
--- The ports of the core (design 3). The core never names a Roblox global: every service comes in
--- through this table, so the same code runs in Roblox, in Lune specs and in the bench (A8).
+-- The ports of the core (design 3). The core names no Roblox global but in `findRobloxEngine`
+-- (design 3.1): every service comes in through this table, so the same code runs in Roblox, in
+-- Lune specs and in the bench (A8).
 
 local LibraryTypes = require("../../libraries/LibraryTypes")
 
@@ -243,7 +244,8 @@ export type Services = {
 }
 
 export type RobloxEngine = {
-    -- The DataModel, the `task` library and `Instance`, as a script of the game sees them.
+    -- The DataModel, the `task` library and `Instance`, as a script of the game sees them
+    -- (`findRobloxEngine` reads them from the globals).
     game: any,
     task: any,
     Instance: any,
@@ -254,6 +256,9 @@ export type RobloxEngine = {
 }
 
 export type RobloxOptions = {
+    -- The engine the services run over: the globals of the script (`findRobloxEngine`) when
+    -- absent. A spec hands a fake one.
+    engine: RobloxEngine?,
     -- What the game calls the build it runs: the place version when absent.
     build: string?,
     -- Where the counters of requirement X3 go. Nowhere when absent.

@@ -18,7 +18,8 @@ local createPlayerData = require("../core/store/createPlayerData")
 
 local function checkDeclarations(declare: (playerData: PlayerDataTypes.PlayerData) -> ())
     local world = createMemoryWorld()
-    local playerData = createPlayerData(world.server(TestingFormat.CHECK_SERVER), {
+    local playerData = createPlayerData({
+        services = world.server(TestingFormat.CHECK_SERVER),
         game = TestingFormat.CHECK_GAME,
         dataVersion = 1,
     })

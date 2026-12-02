@@ -8,7 +8,7 @@ local ALICE, BOB = 1234567890, 1234567891
 return function(spec: SpecTypes.Spec)
     spec.test("a sword is dropped, picked up, taken back, and returned after a while", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local game = declareDrops(playerData, (PlayerData.createInbox(playerData)))
         expect.truthy(playerData.loadAsync(ALICE).ok)
         expect.truthy(playerData.loadAsync(BOB).ok)

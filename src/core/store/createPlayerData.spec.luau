@@ -24,7 +24,8 @@ return function(spec: SpecTypes.Spec)
             local services = world.server(`job-{environment}`)
             services.server.isStudio = environment == "studio"
             services.server.testWorld = if environment == "test" then true else nil
-            local playerData = createPlayerData(services, {
+            local playerData = createPlayerData({
+                services = services,
                 game = "spec",
                 dataVersion = 1,
                 environment = "test",
@@ -62,12 +63,13 @@ return function(spec: SpecTypes.Spec)
     spec.test("an unknown name is refused on the instance, a slice and an operation", function(expect)
         local world = createMemoryWorld()
         local services = world.server("job-a")
-        local config: { [string]: unknown } = { game = "spec", dataVersion = 1, freezeValue = false }
+        local config: { [string]: unknown } =
+            { services = services, game = "spec", dataVersion = 1, freezeValue = false }
         local wrong = expect.fails(function()
-            createPlayerData(services, (config :: unknown) :: any) -- any: a typo the type of Config refuses
+            createPlayerData((config :: unknown) :: any) -- any: a typo the type of Config refuses
         end)
         expect.truthy(string.find(wrong, '"freezeValue"', 1, true) ~= nil, wrong)
-        local playerData = createPlayerData(services, { game = "spec", dataVersion = 1 })
+        local playerData = createPlayerData({ services = services, game = "spec", dataVersion = 1 })
         local slice: { [string]: unknown } = { key = "coins", default = { balance = 0 }, maxbytes = 10 }
         local refused = expect.fails(function()
             playerData.slice((slice :: unknown) :: any) -- any: a typo the type of a slice refuses
@@ -78,7 +80,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("an unlocked instance refuses a total or uniques declared on a slice", function(expect)
         local world = createMemoryWorld()
         local playerData =
-            createPlayerData(world.server("job-a"), { game = "spec", dataVersion = 1, mode = "unlocked" })
+            createPlayerData({ services = world.server("job-a"), game = "spec", dataVersion = 1, mode = "unlocked" })
         local empty: Coins = { balance = 0 }
         local coins = playerData.slice({ key = "coins", default = empty })
         local message = expect.fails(function()
@@ -97,7 +99,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a slice and the zone of a plug-in never share a name, in either order", function(expect)
         local world = createMemoryWorld()
-        local playerData = createPlayerData(world.server("job-a"), { game = "spec", dataVersion = 1 })
+        local playerData = createPlayerData({ services = world.server("job-a"), game = "spec", dataVersion = 1 })
         playerData.host.register({
             name = "spec-mail",
             zones = { "mail" },

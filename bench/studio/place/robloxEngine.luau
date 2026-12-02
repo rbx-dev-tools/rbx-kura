@@ -47,7 +47,7 @@ local function robloxEngine()
     local sink = nil
     return {
         makeServices = function()
-            return createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })
+            return createRobloxServices({ engine = { game = game, task = task, Instance = Instance, warn = warn } })
         end,
         reachDataStores = function()
             local ok, problem = pcall(function()

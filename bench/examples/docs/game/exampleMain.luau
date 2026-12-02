@@ -1,5 +1,7 @@
--- The example game page: the server Script that hands the engine to the game module and starts
--- it. Its spec runs it over a fake of the Roblox globals (`createFakeRoblox`).
+-- The example game page: the server Script that starts the game module. Its spec runs it over a
+-- fake of the Roblox globals (`createFakeRoblox`), whose library answers `createRobloxServices`
+-- with the memory world's services: the page shows `createExampleGame()`, which on Roblox builds
+-- the same services over the engine the library finds itself.
 local TutorialTypes = require("../tutorial/TutorialTypes")
 local createExampleGame = require("./exampleGame")
 
@@ -16,12 +18,9 @@ return function(
     --- page
     local MarketplaceService = game:GetService("MarketplaceService")
     local _storage = game:GetService("ServerStorage") -- shown: local ServerStorage = game:GetService("ServerStorage")
-    local PlayerData = library -- shown: local PlayerData = require(ServerStorage.PlayerData)
     local createGame = createExampleGame -- shown: local createExampleGame = require(ServerStorage.Game.exampleGame)
 
-    local services =
-        PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })
-    local exampleGame = createGame(services) -- shown: local exampleGame = createExampleGame(services)
+    local exampleGame = createGame(library.createRobloxServices()) -- shown: local exampleGame = createExampleGame()
 
     exampleGame.start()
     MarketplaceService.ProcessReceipt = function(receipt)

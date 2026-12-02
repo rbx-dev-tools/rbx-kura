@@ -12,8 +12,8 @@ git submodule ([Getting started](docs/getting-started.md)).
 
 `require(ServerStorage.PlayerData)` gives everything a game uses:
 
-- **Core**: `createPlayerData(services, config)`, `createRobloxServices(engine, options?)`,
-  `bindPlayers(playerData, services, messages)`, `perItem(items, count)`, `exhaustiveMatch(reason)`,
+- **Core**: `createPlayerData(options)`, `createRobloxServices(options?)`,
+  `bindPlayers(playerData, messages?)`, `perItem(items, count)`, `exhaustiveMatch(reason)`,
   `buildName`, `parseName`, `erasurePatterns(manifest, testers?)`, `readPages(list, wait, draw)`,
   `noYield(fn, ...)` and `callGame(detect, fn, ...)`.
 - **Modules**, each created on the instance: `createReceipts`, `createGamePasses`, `createInbox`,
@@ -72,6 +72,22 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 ### Changed from the earlier drafts
 
+- **Breaking: the library finds the Roblox engine itself.** A game no longer writes
+  `createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })`:
+  - `createPlayerData(services, config)` is `createPlayerData(options)`, with the services as the
+    option `services`. Absent, which is what a game on Roblox writes, the library builds them over
+    the engine the script runs on. A spec in Lune passes a memory world's
+    (`services = world.server("server-a")`); without it the call raises
+    ``no Roblox engine here: pass `services` ``.
+  - `bindPlayers(playerData, services, messages)` is `bindPlayers(playerData, messages?)`: it uses
+    the services of the instance, and a default text for each message the game leaves out.
+  - `createRobloxServices(engine, options?)` is `createRobloxServices(options?)`, the engine in
+    `options.engine` when a spec hands a fake one. A game calls it only for its sinks:
+    `services = PlayerData.createRobloxServices({ fail = ..., log = ..., count = ... })`.
+  - `sweepOutbox(services, locate, limits, place)` is `sweepOutbox(locate, limits, place, services?)`,
+    the engine's services when absent.
+  - A game that builds ports from the services (switches, audit) reads the instance's,
+    `playerData.host.services`.
 - `playerData.operation`, `playerData.update`, `playerData.changed` and `playerData.beforeSave`
   are gone: they are methods of the slice handle.
 - `totals` and `uniques` left the slice definition, where they are now refused: declare them with

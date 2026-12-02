@@ -9,7 +9,7 @@ local USER = 1234567890
 local world = Testing.createMemoryWorld()
 
 local function startServer(jobId: string)
-    local playerData = PlayerData.createPlayerData(world.server(jobId), { game = "mygame", dataVersion = 1 })
+    local playerData = PlayerData.createPlayerData({ services = world.server(jobId), game = "mygame", dataVersion = 1 })
     return playerData, declareCoins(playerData)
 end
 

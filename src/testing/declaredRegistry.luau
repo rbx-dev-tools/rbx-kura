@@ -18,7 +18,8 @@ local function declaredRegistry(
     unknown: { slices: ControlTypes.UnknownKeys?, fields: ControlTypes.UnknownKeys? }?
 ): SliceTypes.Registry
     local world = createMemoryWorld()
-    local playerData = createPlayerData(world.server(TestingFormat.CHECK_SERVER), {
+    local playerData = createPlayerData({
+        services = world.server(TestingFormat.CHECK_SERVER),
         game = TestingFormat.CHECK_GAME,
         dataVersion = 1,
         kinds = TestingFormat.SNAPSHOT_KINDS,

@@ -10,7 +10,7 @@ local HOUR = 3600
 return function(spec: SpecTypes.Spec)
     spec.test("a chest opens once an hour, the wait is peeked, cleared and kept across servers", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local shared = declareCoins(playerData)
         local open = shared.coins.operation({
             name = "Chests.open",
@@ -39,7 +39,7 @@ return function(spec: SpecTypes.Spec)
         end
 
         -- Another server whose clock is an hour behind: the wait is never longer than an hour.
-        local other = PlayerData.createPlayerData(world.server("b"), { game = "docs", dataVersion = 1 })
+        local other = PlayerData.createPlayerData({ services = world.server("b"), game = "docs", dataVersion = 1 })
         local otherCoins = declareCoins(other)
         local otherOpen = otherCoins.coins.operation({
             name = "Chests.open",

@@ -12,7 +12,8 @@ local PlayerData = require(game:GetService("ServerStorage").PlayerData)
 
 return function(services: PlayerData.Services)
     -- The instance: for every slice that sets nothing itself.
-    local playerData = PlayerData.createPlayerData(services, {
+    local playerData = PlayerData.createPlayerData({
+        services = services,
         game = "mygame",
         dataVersion = 1,
         maxBytes = 100000,
@@ -204,7 +205,7 @@ These fields describe a declaration; they are not trade-offs.
 
 | Where | Fields |
 |---|---|
-| instance | `game` and `dataVersion` (required), `environment`, `place`, `testRun`, `testers`, `acknowledgedReset`, `kinds` |
+| instance | `game` and `dataVersion` (required), `environment`, `place`, `testRun`, `testers`, `acknowledgedReset`, `kinds`, `services` |
 | slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `codec`, `kind` |
 | operation, action | `name` and `run` (required), `category`, `once`, `marker` |
 
@@ -216,6 +217,7 @@ These fields describe a declaration; they are not trade-offs.
 - `testers` isolates players by configuration (N4), by user id: `{ [1234567890] = { tester = "fresh" } }` gives that player another profile under the same id, `{ dataVersion = 2 }` a fresh data version, both together both. No code change.
 - `acknowledgedReset` states a reset in production (N5): the data version whose new store names the manifest may list while it lists others. Without it, `bindPlayers` fails the start when the names changed.
 - `kinds` declares the records a player has beside the profile (N7): `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. A slice says which kind holds it with `kind = "slot"` or `kind = "member"`; a slice with no `kind` is held by profiles and world records. See [Several records per player](api.md#several-records-per-player).
+- `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createPlayerData` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `PlayerData.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#the-package)). `bindPlayers` and the modules use the services of the instance; a game that needs them itself (the ports of the switches or the audit) reads `playerData.host.services`.
 
 Each module takes its own settings in its `create` call: see [receipts](../modules/receipts.md), [transfers](../modules/transfers.md), [trades](../modules/trades.md), [audit and switches](../modules/audit-and-switches.md) and [player text](../modules/player-text.md).
 

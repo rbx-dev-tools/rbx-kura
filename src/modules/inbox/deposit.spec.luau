@@ -117,20 +117,20 @@ return function(spec: SpecTypes.Spec)
                 ["player/u1003#1"] = to("player/u1003", 1),
                 ["player/u1003#2"] = to("player/u1003", 2),
             }
-            expect.equal(sweepOutbox(services, locate, LIMITS, source).outcome, "Absent")
+            expect.equal(sweepOutbox(locate, LIMITS, source, services).outcome, "Absent")
             world.backend.write(source.store, source.key, released({ outbox = outbox }), nil, "spec", "SetAsync")
 
             world.faults.failNext("UpdateAsync", "u1003", "before")
-            local first = sweepOutbox(services, locate, LIMITS, source)
+            local first = sweepOutbox(locate, LIMITS, source, services)
             expect.equal(first, { outcome = "Swept", delivered = 2, waiting = 2 })
             expect.equal(findStored(world, "player/u1003"), nil, "the second was not sent ahead of the first")
-            local second = sweepOutbox(services, locate, LIMITS, source)
+            local second = sweepOutbox(locate, LIMITS, source, services)
             expect.equal(second, { outcome = "Swept", delivered = 4, waiting = 0 })
 
             local held = released({ outbox = outbox })
             held.meta = { owner = { sessionId = "job#1", epoch = 4, renewCount = 0 }, outbox = outbox }
             world.backend.write(source.store, source.key, held, nil, "spec", "SetAsync")
-            expect.equal(sweepOutbox(services, locate, LIMITS, source).outcome, "Held", "left to its holder")
+            expect.equal(sweepOutbox(locate, LIMITS, source, services).outcome, "Held", "left to its holder")
         end)
         local target = findStored(after, "player/u1003")
         expect.equal(target and target.inbox["player/u1001#2"] ~= nil, true)

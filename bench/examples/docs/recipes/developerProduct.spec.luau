@@ -9,7 +9,7 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("ProcessReceipt grants the product once", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("a"), { game = "docs", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
         local shared = declareCoins(playerData)
         local marketplace: { ProcessReceipt: ((info: PlayerData.ReceiptInfo) -> string)? } = {}
         local game = {

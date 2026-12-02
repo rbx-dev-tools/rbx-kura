@@ -1,25 +1,33 @@
--- The ports of the core over the real engine (design 3): the only file of the library that
--- touches it. The game hands over the globals it runs with:
+-- The ports of the core over the real engine (design 3). `createPlayerData` with no `services`
+-- builds them over the engine of the script (`findRobloxEngine`); a game calls this itself only to
+-- hand over its sinks:
 --
---   local services = createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })
+--   local services = createRobloxServices({ log = sendToMyLogger })
 --
--- The engine comes in as an argument, and is `any` here, for one reason: this repository is
--- analysed on the standard platform, which knows no Roblox global and no Roblox type, and the
--- library must load in Lune. Every value read from the engine below is therefore unchecked by the
+-- A spec hands a fake engine in `options.engine`. The engine is `any` here, for one reason: this
+-- repository is analysed on the standard platform, which knows no Roblox type, and the library
+-- must load in Lune. Every value read from the engine below is therefore unchecked by the
 -- analysis; the spec next to this file runs it on a fake engine. On Roblox it carries the core
 -- suite on real servers (docs/bench.md, "The core on real servers"): three real servers with
 -- real job ids, every call of the core going through these ports.
 local LibraryTypes = require("../../libraries/LibraryTypes")
+local ServiceFormat = require("./ServiceFormat")
 local ServiceTypes = require("./ServiceTypes")
 local cancelThread = require("../../libraries/cancelThread")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
+local findRobloxEngine = require("./findRobloxEngine")
 local readTeleportResult = require("./readTeleportResult")
 
 type Engine = ServiceTypes.RobloxEngine
 
 type Options = ServiceTypes.RobloxOptions
 
-local function createRobloxServices(engine: Engine, options: Options?): ServiceTypes.Services
+local function createRobloxServices(options: Options?): ServiceTypes.Services
+    local found: Engine? = if options and options.engine then options.engine else findRobloxEngine()
+    if found == nil then
+        error(ServiceFormat.NO_ENGINE, 0)
+    end
+    local engine: Engine = found
     local game, task = engine.game, engine.task
     local dataStoreService = game:GetService("DataStoreService")
     local playersService = game:GetService("Players")

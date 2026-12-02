@@ -3,8 +3,14 @@
 local ControlTypes = require("./core/control/ControlTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
 local RecordsTypes = require("./core/records/RecordsTypes")
+local ServiceTypes = require("./core/services/ServiceTypes")
 
 export type Config = {
+    -- The ports the instance runs on (design 3). Absent: the Roblox engine the script runs on
+    -- (`findRobloxEngine`), which is what a game passes. A spec passes a memory world's
+    -- (`world.server("server-a")`), a game that wants its own sinks the result of
+    -- `createRobloxServices({ count = ..., fail = ..., log = ... })`.
+    services: ServiceTypes.Services?,
     -- A short prefix chosen by the game, and the version of its data (design 11.7).
     game: string,
     dataVersion: number,

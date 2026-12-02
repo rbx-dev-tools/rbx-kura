@@ -19,14 +19,14 @@ local function startInstance(
     services.clocks.clock = function(): number
         return worldClock() + time.now
     end
-    local config: { [string]: unknown } = { game = "spec", dataVersion = 1 }
+    local config: { [string]: unknown } = { services = services, game = "spec", dataVersion = 1 }
     if options ~= nil then
         for name, value in options do
             config[name] = value
         end
     end
     -- The names and values of the options are checked by the instance at run time (C2).
-    local playerData = createPlayerData(services, (config :: unknown) :: PlayerDataTypes.Config)
+    local playerData = createPlayerData((config :: unknown) :: PlayerDataTypes.Config)
     return { playerData = playerData, world = world, time = time }
 end
 

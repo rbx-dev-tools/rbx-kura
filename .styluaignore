@@ -1,2 +1,3 @@
 bench/reference/
 bench/completion/fixtures/
+.lune/definitions/

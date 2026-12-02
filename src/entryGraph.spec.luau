@@ -3,8 +3,15 @@
 -- it; they are the entry `testing/init.luau` of their own, for the game's specs.
 local PlayerData = require("../src")
 local SpecTypes = require("../bench/spec/SpecTypes")
+local findGlobalReads = require("../bench/libraries/findGlobalReads")
+local fs = require("@lune/fs")
+local listSources = require("../bench/libraries/listSources")
 local requireGraph = require("../bench/libraries/requireGraph")
 local testing = require("./testing")
+
+-- The Roblox globals only `findRobloxEngine` may name (design 3.1).
+local ROBLOX_GLOBALS = { "game", "Instance", "Enum", "workspace", "script" }
+local ENGINE_FILE = "src/core/services/findRobloxEngine.luau"
 
 local MODULES =
     { "audit", "codecs", "drops", "gamePasses", "inbox", "playerText", "receipts", "switches", "transactions" }
@@ -16,6 +23,18 @@ end
 type Coins = { balance: number }
 
 return function(spec: SpecTypes.Spec)
+    spec.test("only findRobloxEngine names a Roblox global", function(expect)
+        local named = findGlobalReads(fs.readFile(ENGINE_FILE), ROBLOX_GLOBALS)
+        expect.truthy(#named > 0, "the scan finds the globals of findRobloxEngine")
+        for _, file in listSources("src") do
+            if file ~= ENGINE_FILE then
+                for _, read in findGlobalReads(fs.readFile(file), ROBLOX_GLOBALS) do
+                    expect.truthy(false, `{file}:{read.line} names the Roblox global {read.name}`)
+                end
+            end
+        end
+    end)
+
     spec.test("the main entry loads the core and none of testing/", function(expect)
         local graph = graphOf("src/init.luau")
         expect.truthy(graph["src/core/store/createPlayerData.luau"], "the core is read")
@@ -67,7 +86,8 @@ return function(spec: SpecTypes.Spec)
         expect.equal(type(testing.checkDeclarations), "function")
         expect.equal(type(testing.createMemoryWorld), "function")
         local world = testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("server-a"), { game = "spec", dataVersion = 1 })
+        local playerData =
+            PlayerData.createPlayerData({ services = world.server("server-a"), game = "spec", dataVersion = 1 })
         local notes = playerData.slice({ key = "notes", default = { text = "" } })
         expect.truthy(playerData.loadAsync(1234567890).ok, "a game's spec loads a record in the memory world")
         expect.equal(playerData.read(1234567890, notes), { text = "" })
@@ -100,7 +120,7 @@ return function(spec: SpecTypes.Spec)
             getFresh = inner.getFresh,
         }
         services.dataStores = stores
-        local playerData = PlayerData.createPlayerData(services, { game = "spec", dataVersion = 1 })
+        local playerData = PlayerData.createPlayerData({ services = services, game = "spec", dataVersion = 1 })
         playerData.slice({ key = "notes", default = { text = "" } })
         expect.truthy(playerData.loadAsync(1234567890).ok, "loaded through the game's stores")
         expect.equal(playerData.saveAsync(1234567890), "Saved")
@@ -109,7 +129,8 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a game's spec injects a failed write through the entry testing/ alone", function(expect)
         local world = testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("server-a"), {
+        local playerData = PlayerData.createPlayerData({
+            services = world.server("server-a"),
             game = "mygame",
             dataVersion = 1,
             environment = "test",

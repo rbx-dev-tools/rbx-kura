@@ -16,7 +16,8 @@ local USER_ID = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("a game declares its slices and operations and uses them with no cast", function(expect)
         local world = createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20"), {
+        local playerData = PlayerData.createPlayerData({
+            services = world.server("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20"),
             game = "mygame",
             dataVersion = 1,
             environment = "test",

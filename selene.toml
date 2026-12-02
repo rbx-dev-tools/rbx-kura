@@ -2,6 +2,8 @@ std = "roblox"
 
 exclude = [
   "globalTypes.d.luau",
+  # declarations for the analysis of this repository, not Luau a script runs
+  ".lune/definitions/**",
   # third-party code, kept byte for byte (THIRD-PARTY.md)
   "bench/reference/**",
 ]

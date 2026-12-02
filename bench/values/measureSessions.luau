@@ -13,7 +13,8 @@ local FIRST_USER_ID = 1234567890
 
 local function runOnce(profile: ValuesTypes.Profile, players: number, updates: number, freeze: boolean): number
     local world = createMemoryWorld()
-    local playerData = createPlayerData(world.server("5b2c1f0e-3a4d-4e6f-8a9b-0c1d2e3f4a5b"), {
+    local playerData = createPlayerData({
+        services = world.server("5b2c1f0e-3a4d-4e6f-8a9b-0c1d2e3f4a5b"),
         game = "values",
         dataVersion = 1,
         environment = "test",

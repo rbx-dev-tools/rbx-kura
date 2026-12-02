@@ -11,7 +11,7 @@ A Studio session uses real data stores, and needs two things.
 
 Without them every data store call raises. Roblox's errors, as measured in Studio, read `502: API Services rejected request with error. Error code: 7 Reason: Studio access to APIs is not allowed.` for a read and `403: Cannot write to DataStore from studio if API access is not enabled.` for a write. The library meets the first one with **one probing read** when the instance starts in Studio, and then keeps the records of the server in **memory stores** until it stops, with one warning that names the cause (`playerData.storage()` answers `"memory"`). A throttle or an outage is no such cause: those keep the data stores, and a load that cannot reach them answers `Timeout` after 90 seconds, as on a live server. Memory stores keep nothing between two sessions: turn API access on when a test needs data that lasts, or set `storage = "roblox"` to have no fallback at all ([Options](../reference/options.md#storage)).
 
-The server script is the same as in production. It is the one file that touches the engine:
+The server script is the same as in production. It hands the library nothing of the engine: on Roblox the library finds `game`, `task` and the rest itself.
 
 <!-- example: studio/serverScript -->
 ```luau
@@ -19,11 +19,10 @@ local ServerStorage = game:GetService("ServerStorage")
 local PlayerData = require(ServerStorage.PlayerData)
 local declareCoins = require(ServerStorage.Game.declareCoins)
 
-local services = PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, warn = warn })
-local playerData = PlayerData.createPlayerData(services, { game = "mygame", dataVersion = 1 })
+local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
 declareCoins(playerData) -- every slice, operation and module, before any player is loaded
 
-PlayerData.bindPlayers(playerData, services, {
+PlayerData.bindPlayers(playerData, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -58,6 +57,8 @@ In those runs, a solo playtest teleported to another place of the experience, an
 
 The library ships its simulated services in an entry the game's own code never loads. A memory world is one experience: data stores in memory, any number of servers over them, and a clock that moves only when you say so.
 
+Lune has no Roblox engine, so every instance a spec makes is given the services of one server of the world, `services = world.server("server-a")`. An instance made without them raises ``no Roblox engine here: pass `services` ``.
+
 <!-- example: studio/memoryWorld -->
 ```luau
 local PlayerData = require("../vendor/rbx-playerdata/src")
@@ -68,7 +69,7 @@ local USER = 1234567890
 local world = Testing.createMemoryWorld()
 
 local function startServer(jobId: string)
-    local playerData = PlayerData.createPlayerData(world.server(jobId), { game = "mygame", dataVersion = 1 })
+    local playerData = PlayerData.createPlayerData({ services = world.server(jobId), game = "mygame", dataVersion = 1 })
     return playerData, declareCoins(playerData)
 end
 
@@ -132,7 +133,7 @@ What to know when writing them:
 
 ### Test your player loader
 
-Each server of the world has players. Give its services to `bindPlayers`, and make players join and leave: the loads, saves and releases run as on a live server, and `kicks` tells who was sent away and why.
+Each server of the world has players. Give its services to the instance, which `bindPlayers` uses, and make players join and leave: the loads, saves and releases run as on a live server, and `kicks` tells who was sent away and why.
 
 <!-- example: studio/players -->
 ```luau
@@ -143,9 +144,9 @@ local declareCoins = require("../src/server/declareCoins")
 local USER = 1234567890
 local world = Testing.createMemoryWorld()
 local services = world.server("server-a") -- its players port is `world.players("server-a")`
-local playerData = PlayerData.createPlayerData(services, { game = "mygame", dataVersion = 1 })
+local playerData = PlayerData.createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
 local game = declareCoins(playerData)
-PlayerData.bindPlayers(playerData, services, {
+PlayerData.bindPlayers(playerData, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -158,15 +159,27 @@ assert(playerData.sessionOf(USER) == nil, "released")
 
 -- The same player on another server finds what the first one saved.
 local servicesB = world.server("server-b")
-local b = PlayerData.createPlayerData(servicesB, { game = "mygame", dataVersion = 1 })
+local b = PlayerData.createPlayerData({ services = servicesB, game = "mygame", dataVersion = 1 })
 local again = declareCoins(b)
-PlayerData.bindPlayers(b, servicesB, { loadFailed = "Rejoin.", sessionLost = "Moved." })
+PlayerData.bindPlayers(b, { loadFailed = "Rejoin.", sessionLost = "Moved." })
 world.players("server-b").join(USER)
 local held = b.read(USER, again.coins)
 assert(held ~= nil and held.balance == 25, "saved at the departure")
 assert(#players.kicks == 0, table.concat(players.kicks, "\n"))
 assert(#world.failures == 0, table.concat(world.failures, "\n"))
 ```
+
+### Analyse the library in Lune
+
+A game that analyses its code with luau-lsp in Roblox mode (the Roblox definitions) analyses the library as it is, and adds nothing.
+
+A game whose specs analyse on the standard platform with the Lune definitions, as this repository does, meets one file that names Roblox globals: `src/core/services/findRobloxEngine.luau` reads `game`, `task`, `Instance`, `Enum` and `warn`, which that platform does not know. Give luau-lsp the small definitions file the library ships for it, next to its other flags:
+
+```text
+luau-lsp analyze --platform=standard --definitions=@robloxGlobals=vendor/rbx-playerdata/.lune/definitions/robloxGlobals.d.luau ...
+```
+
+It declares those five globals only, `unknown` but `warn`, so a script of the game that calls the engine in Lune (`game:GetService(...)`) is still an error of the analysis. Never add it beside the Roblox definitions: it would replace their types of these globals.
 
 ## Check the declarations
 

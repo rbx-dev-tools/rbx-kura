@@ -1,8 +1,9 @@
 -- One server of the memory world seen as a Roblox server, for the specs of the getting started
 -- page: the few Roblox globals its scripts touch (Players, leaderstats, a ProximityPrompt, two
 -- RemoteEvents, MarketplaceService, `task.wait`), faked over the services of the memory world.
--- The library the script receives is the real one, with `createRobloxServices` answering the
--- memory world's services once it has checked that the script handed over its globals.
+-- The library the script receives is the real one, except where it would find the Roblox engine:
+-- `createRobloxServices` answers the memory world's services, and `createPlayerData` with no
+-- `services` runs on them, so a script calls the library exactly as the page shows it.
 --
 -- The fake engine is `any` on purpose, as the real engine is for this repository: the standard
 -- platform the analysis runs on knows no Roblox type.
@@ -109,11 +110,19 @@ local function createFakeRoblox(world: TestingTypes.MemoryWorld, jobId: string):
         table.insert(world.warnings, message)
     end
 
+    -- Where the real library finds the engine of the script (`findRobloxEngine`), this one finds
+    -- the memory world: the services of the engine are the world's, and an instance made with no
+    -- `services` runs on them, as one made on Roblox runs on the engine's.
     local library = table.clone(PlayerData)
-    library.createRobloxServices = function(engine: ServiceTypes.RobloxEngine, _options: ServiceTypes.RobloxOptions?)
-        assert(engine.game == game and engine.task == task and engine.Instance == Instance, "the globals")
-        assert(engine.Enum == Enum and engine.warn == warn, "Enum and warn")
+    library.createRobloxServices = function(options: ServiceTypes.RobloxOptions?): ServiceTypes.Services
+        assert(options == nil, "the scripts of the pages hand the library nothing")
         return services
+    end
+    library.createPlayerData = function(config: PlayerData.Config): PlayerData.PlayerData
+        assert(config.services == nil, "the scripts of the pages let the library find the engine")
+        local given = table.clone(config)
+        given.services = library.createRobloxServices()
+        return PlayerData.createPlayerData(given)
     end
 
     local function resume()

@@ -26,7 +26,8 @@ return function(spec: SpecTypes.Spec)
             [NEXT_VERSION] = { dataVersion = 2 },
         }
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("server-a"), {
+        local playerData = PlayerData.createPlayerData({
+            services = world.server("server-a"),
             game = "mygame",
             dataVersion = 1,
             environment = "test",
@@ -63,7 +64,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a tester override that is not one is refused at start", function(expect)
         local world = Testing.createMemoryWorld()
         expect.fails(function()
-            PlayerData.createPlayerData(world.server("server-a"), {
+            PlayerData.createPlayerData({
+                services = world.server("server-a"),
                 game = "mygame",
                 dataVersion = 1,
                 environment = "test",
@@ -71,7 +73,8 @@ return function(spec: SpecTypes.Spec)
             })
         end)
         expect.fails(function()
-            PlayerData.createPlayerData(world.server("server-b"), {
+            PlayerData.createPlayerData({
+                services = world.server("server-b"),
                 game = "mygame",
                 dataVersion = 1,
                 environment = "test",

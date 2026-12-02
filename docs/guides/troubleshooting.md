@@ -98,7 +98,7 @@ settings step 1 reads "settng", which is not a declared slice
 ## 4. An unknown option or field
 
 ```text
-createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, replayCheck, rollout, storage, strictUpdates, testRun, testers, unknownFields, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
+createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, replayCheck, rollout, services, storage, strictUpdates, testRun, testers, unknownFields, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:
@@ -137,14 +137,14 @@ Every call answers `{ ok = false, reason = "NotLoaded" }` and `read` answers `ni
 
 <!-- example: troubleshooting/startupOrder -->
 ```luau
-local playerData = PlayerData.createPlayerData(services, { game = "mygame", dataVersion = 1 })
+local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
 -- 1. Every module, then every slice, total and operation: no wait in between.
 local receipts = PlayerData.createReceipts(playerData)
 local inbox = PlayerData.createInbox(playerData)
 local shared = declareCoins(playerData)
 -- 2. Only then load players. Without this line (or your own `loadAsync`), every call answers
 --    "NotLoaded" and `read` answers nil.
-PlayerData.bindPlayers(playerData, services, {
+PlayerData.bindPlayers(playerData, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })

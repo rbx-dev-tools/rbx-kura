@@ -2,7 +2,7 @@
 
 [Getting started](../getting-started.md) builds a game in one server Script. That is the quickest way to learn, but a Script cannot be tested outside Roblox. This page shows how to structure the same game so your own specs can run it: coins, an inventory of unique items, a shop, a developer product and a gift.
 
-The game lives in a ModuleScript that returns one function. That function takes the services the library runs on, and returns what the rest of the game uses. On a server, the services come from Roblox. In a test, they come from a simulated world, where the test can move the clock, crash a server or make a data store call fail.
+The game lives in a ModuleScript that returns one function. That function takes the services the library runs on, and returns what the rest of the game uses. On a server it is given none: the library finds Roblox's by itself. In a test, they come from a simulated world, where the test can move the clock, crash a server or make a data store call fail.
 
 ## The game module
 
@@ -21,8 +21,10 @@ local SWORD_PRICE = 100
 local COINS_PRODUCT = 1234567890
 local COINS_PER_PURCHASE = 500
 
-local function createExampleGame(services: PlayerData.Services)
-    local playerData = PlayerData.createPlayerData(services, {
+-- `services`: nil on Roblox, where the library finds the engine; a memory world's in a spec.
+local function createExampleGame(services: PlayerData.Services?)
+    local playerData = PlayerData.createPlayerData({
+        services = services,
         game = "example", -- a short prefix for the store names
         dataVersion = 1, -- change it to start from empty data, before release
     })
@@ -159,7 +161,7 @@ local function createExampleGame(services: PlayerData.Services)
         processReceipt = receipts.process,
         -- Loads each player who arrives and releases each player who leaves.
         start = function(): PlayerData.Cleanup
-            return PlayerData.bindPlayers(playerData, services, {
+            return PlayerData.bindPlayers(playerData, {
                 loadFailed = "Your data could not be loaded. Please rejoin.",
                 sessionLost = "You joined another server.",
             })
@@ -180,18 +182,15 @@ What is new compared with the tutorial:
 
 ## The server Script
 
-`ServerScriptService/Main`, the only file that names Roblox globals:
+`ServerScriptService/Main`, which starts the game and answers `ProcessReceipt`:
 
 <!-- example: game/exampleMain -->
 ```luau
 local MarketplaceService = game:GetService("MarketplaceService")
 local ServerStorage = game:GetService("ServerStorage")
-local PlayerData = require(ServerStorage.PlayerData)
 local createExampleGame = require(ServerStorage.Game.exampleGame)
 
-local services =
-    PlayerData.createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })
-local exampleGame = createExampleGame(services)
+local exampleGame = createExampleGame()
 
 exampleGame.start()
 MarketplaceService.ProcessReceipt = function(receipt)
@@ -201,6 +200,6 @@ end
 
 ## Testing it
 
-A spec creates a simulated world with `Testing.createMemoryWorld()`, passes `world.server("server-a")` to `createExampleGame` instead of the Roblox services, and checks what happens: for example, that a purchase is granted once even when Roblox asks again, and that the next server finds it. The library runs the spec of this very game at every change.
+A spec creates a simulated world with `Testing.createMemoryWorld()`, passes `world.server("server-a")` to `createExampleGame`, where the server Script passes nothing, and checks what happens: for example, that a purchase is granted once even when Roblox asks again, and that the next server finds it. The library runs the spec of this very game at every change.
 
 [Studio and testing](studio-and-testing.md) shows a complete spec, the members of the simulated world, and the checks Studio runs for you.

@@ -6,6 +6,8 @@
 --
 -- The state is kept by user id and by visit, never by a Player object: the release of a visit
 -- takes the session that visit holds, so the handler of an old visit cannot release a new one.
+-- The services are the instance's own; the messages are the game's, or `StoreFormat`'s.
+--
 -- A visit holds the session it loaded, or the one the library loaded again for it after a
 -- teleport that did not happen (requirement E9), which `loaded` announces.
 --
@@ -36,9 +38,12 @@ type Visit = StoreTypes.Visit
 
 local function bindPlayers(
     playerData: PlayerDataTypes.PlayerData,
-    services: ServiceTypes.Services,
-    messages: StoreTypes.PlayerMessages
+    given: StoreTypes.PlayerMessages?
 ): PlayerDataTypes.Cleanup
+    -- The services the instance was made with (`createPlayerData`).
+    local services: ServiceTypes.Services = playerData.host.services
+    local messages: StoreTypes.PlayerMessages = given
+        or { loadFailed = StoreFormat.LOAD_FAILED_MESSAGE, sessionLost = StoreFormat.SESSION_LOST_MESSAGE }
     local players = services.players
     if players == nil then
         error("bindPlayers needs the players port of the services", 0)

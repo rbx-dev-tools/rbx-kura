@@ -313,7 +313,7 @@ local cases: { CompletionTypes.Fixture } = {
             },
             {
                 marker = "config.options",
-                what = "the options of `createPlayerData(services, { ... })` not written yet",
+                what = "the options of `createPlayerData({ services = services, ... })` not written yet",
                 expect = {
                     items = { "mode", "freezeValues", "strictUpdates", "writes", "maxBytes", "debug", "detectYields" },
                 },

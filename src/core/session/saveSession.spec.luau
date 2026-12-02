@@ -30,7 +30,8 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("a renewal with nothing changed runs no codec and no check, and writes the same data", function(expect)
         local world = createMemoryWorld()
-        local playerData = createPlayerData(world.server("job-a"), {
+        local playerData = createPlayerData({
+            services = world.server("job-a"),
             game = "spec",
             dataVersion = 1,
             environment = "test",
@@ -92,7 +93,8 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("each write is counted as empty, changed or a release", function(expect)
         local world = createMemoryWorld()
-        local playerData = createPlayerData(world.server("job-a"), {
+        local playerData = createPlayerData({
+            services = world.server("job-a"),
             game = "spec",
             dataVersion = 1,
             environment = "test",
@@ -141,7 +143,8 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the stored form of a write that was not confirmed is not kept", function(expect)
         local world = createMemoryWorld()
-        local playerData = createPlayerData(world.server("job-a"), {
+        local playerData = createPlayerData({
+            services = world.server("job-a"),
             game = "spec",
             dataVersion = 1,
             environment = "test",

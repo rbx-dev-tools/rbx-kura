@@ -31,7 +31,8 @@ local function createBench(config: SwitchTypes.Config?, first: unknown, down: bo
     local ports = createManualPorts()
     local value: unknown = first
     local failing, latency, reads = down == true, slow or 0.25, 0
-    local playerData, plugins = watchPlugins(createPlayerData(createMemoryWorld().server("job"), {
+    local playerData, plugins = watchPlugins(createPlayerData({
+        services = createMemoryWorld().server("job"),
         game = "mygame",
         dataVersion = 1,
         environment = "test",

@@ -17,7 +17,8 @@ type Game = {
 }
 
 local function createGame(world: TestingTypes.MemoryWorld, jobId: string): Game
-    local playerData = createPlayerData(world.server(jobId), {
+    local playerData = createPlayerData({
+        services = world.server(jobId),
         game = "spec",
         dataVersion = 1,
         environment = "test",

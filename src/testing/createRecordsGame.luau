@@ -12,7 +12,8 @@ local function createRecordsGame(
     kinds: TestingTypes.RecordsKinds?
 ): TestingTypes.RecordsGame
     local services = world.server(jobId)
-    local playerData = createPlayerData(services, {
+    local playerData = createPlayerData({
+        services = services,
         game = "spec",
         dataVersion = 1,
         environment = "test",

@@ -58,7 +58,7 @@ local function watch(world: TestingTypes.MemoryWorld, jobId: string): Watched
         random = inner.random,
         report = inner.report,
     }
-    local playerData = createPlayerData(services, { game = "spec", dataVersion = 1, environment = "test" })
+    local playerData = createPlayerData({ services = services, game = "spec", dataVersion = 1, environment = "test" })
     return {
         playerData = playerData,
         services = services,

@@ -41,7 +41,8 @@ local function startBuild(
     failingDown: boolean?
 ): Build
     local services = world.server(jobId)
-    local playerData = PlayerData.createPlayerData(services, {
+    local playerData = PlayerData.createPlayerData({
+        services = services,
         game = "mygame",
         dataVersion = 1,
         environment = "test",
@@ -258,7 +259,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a slice that holds a move writes its newest pair", function(expect)
         local world = Testing.createMemoryWorld()
         -- An older build kept the pets in their own slice.
-        local older = PlayerData.createPlayerData(world.server("older"), {
+        local older = PlayerData.createPlayerData({
+            services = world.server("older"),
             game = "mygame",
             dataVersion = 1,
             environment = "test",
@@ -272,7 +274,8 @@ return function(spec: SpecTypes.Spec)
             expect.equal(older.releaseAsync(loaded.value), "Saved")
         end
         local services = world.server("newer")
-        local playerData = PlayerData.createPlayerData(services, {
+        local playerData = PlayerData.createPlayerData({
+            services = services,
             game = "mygame",
             dataVersion = 1,
             environment = "test",
@@ -309,7 +312,8 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("twoStep without the switches module is refused at the seal", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData(world.server("job"), {
+        local playerData = PlayerData.createPlayerData({
+            services = world.server("job"),
             game = "mygame",
             dataVersion = 1,
             environment = "test",

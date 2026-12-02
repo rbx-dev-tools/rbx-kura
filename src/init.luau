@@ -1,9 +1,10 @@
 -- rbx-playerdata: the one entry a game requires, re-exports only. A game builds one instance with
--- `createPlayerData(services, config)`, declares its slices and operations on it, and turns on the
--- modules it needs with their `create<Module>` function, each given that instance:
+-- `createPlayerData(options)`, declares its slices and operations on it, and turns on the modules
+-- it needs with their `create<Module>` function, each given that instance. On Roblox the library
+-- finds the engine itself; a spec passes `services` in the options:
 --
 --   local PlayerData = require(ServerStorage.PlayerData)
---   local playerData = PlayerData.createPlayerData(PlayerData.createRobloxServices({ ... }), { ... })
+--   local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
 --   local receipts = PlayerData.createReceipts(playerData)
 --
 -- A module a game never creates costs nothing: it registers no plug-in and its zone never appears
@@ -169,6 +170,8 @@ export type DecisionStore = TransactionTypes.DecisionStore
 return {
     -- The core.
     createPlayerData = createPlayerData,
+    -- The services over the engine with the game's own sinks, for `services` in the options:
+    -- `createRobloxServices({ count = ..., fail = ..., log = ... })`.
     createRobloxServices = createRobloxServices,
     bindPlayers = bindPlayers,
     buildName = buildName,
