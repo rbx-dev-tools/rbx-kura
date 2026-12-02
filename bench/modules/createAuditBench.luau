@@ -2,6 +2,7 @@
 -- the spec fires, and a sink whose answers the spec decides. The instance loads no record: the
 -- audit only listens, so what it is told is what the core tells of an applied operation.
 local AuditTypes = require("../../modules/audit/AuditTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local ModuleBenchTypes = require("./ModuleBenchTypes")
 local createManualPorts = require("./createManualPorts")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
