@@ -11,25 +11,11 @@ local OrdersFormat = require("./OrdersFormat")
 local OrdersTypes = require("./OrdersTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
+local answerPlacement = require("./answerPlacement")
 local decideOrder = require("./decideOrder")
 local orderTransform = require("./orderTransform")
 local safeRun = require("../../libraries/safeRun")
 local stampWritten = require("../../core/record/stampWritten")
-
-local function answer(decision: OrdersTypes.PlaceDecision, detail: string?): PlayerDataTypes.Result<nil>
-    if decision == "Added" then
-        return { ok = true, value = nil }
-    elseif decision == "AlreadyThere" or decision == "AlreadyDone" then
-        return { ok = false, reason = "Duplicate", detail = decision }
-    elseif decision == "Full" then
-        return { ok = false, reason = "TooMany", detail = detail }
-    elseif decision == "Erased" then
-        return { ok = false, reason = "Erased" }
-    elseif decision == "NewerData" then
-        return { ok = false, reason = "NewerData" }
-    end
-    return { ok = false, reason = "Corrupt", detail = detail }
-end
 
 local function failed(detail: string): PlayerDataTypes.Result<nil>
     return { ok = false, reason = "SaveFailed", detail = detail }
@@ -59,7 +45,7 @@ local function placeOrder(
             return failed("the transform never ran")
         elseif decision == "Added" then
             -- The call returns what the key now holds: nil would mean the write was dropped.
-            return if returned ~= nil then answer("Added", nil) else failed("the write was dropped")
+            return if returned ~= nil then answerPlacement("Added", limits) else failed("the write was dropped")
         elseif seen.problem ~= nil then
             services.report.warn(`orders: the placing transform threw: {seen.problem}`)
             return failed(seen.problem)
@@ -73,7 +59,7 @@ local function placeOrder(
         if unread ~= nil then
             return failed(unread.message)
         elseif confirmed ~= "Added" then
-            return answer(confirmed, `{limits.maxPending} pending, {limits.maxPerSender} per sender`)
+            return answerPlacement(confirmed, limits)
         end
         -- The cached value said no and the key says yes: send the call again.
     end

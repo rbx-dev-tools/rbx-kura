@@ -14,8 +14,8 @@ local process = require("@lune/process")
 local removeBranches = require("../bench/analysis/removeBranches")
 local stdio = require("@lune/stdio")
 
--- The library, its plugins, the bench and these scripts.
-local SOURCES = { "src", "plugins", "bench", ".lune" }
+-- The library, its plugins, the tools over Open Cloud, the bench and these scripts.
+local SOURCES = { "src", "plugins", "tools", "bench", ".lune" }
 -- Third-party code, kept byte for byte (THIRD-PARTY.md).
 local IGNORED = { "bench/reference/**" }
 local SOLVERS = {

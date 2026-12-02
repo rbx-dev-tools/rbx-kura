@@ -92,8 +92,8 @@ Type analysis, formatting, lints and commit messages, as the specs do not run th
 lune setup                                      once: the Lune type definitions, in the home directory
 lune run analyze                                strict analysis under the old solver, then the new one
 lune run analyze -- new                         one solver only: old or new
-stylua --check src bench .lune
-selene src bench .lune
+stylua --check src tools bench .lune
+selene src tools bench .lune
 lune run commits                                the messages of the commits origin/main does not have
 lune run commits -- <base> <head>               the messages of the commits of <head> not in <base>
 ```
