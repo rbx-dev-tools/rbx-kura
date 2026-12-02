@@ -7,7 +7,7 @@ numbers to beat are in [`bench-baseline.md`](bench-baseline.md).
 
 Version 1 of the core, session mode, is built in `src/` from sections 3 to 10, with the plug-in
 interface of 11.1. Receipts, the inbox with the dropped items, the audit and the switches (11.2,
-11.3, 11.5, 11.6) are built on it in `src/modules`; transactions (11.4), leaderboards and the
+11.3, 11.5, 11.6) are built on it in `modules/`; transactions (11.4), leaderboards and the
 tools are not. Sections 18 to 26 carry version 7 of the requirements and are not built yet;
 their work is listed in section 27. Section 29 carries version 8 (what games need: views, Studio
 without API access, several records per player, update steps, times, unknown keys; its import,
@@ -1405,6 +1405,22 @@ A module is a function `create<Module>(store, config)` that registers a plug-in 
 of the instance and returns its own API. The core calls a plug-in at seven points and knows
 nothing else about it. The types are in `KuraTypes.luau`, with the public types they are made of.
 
+Each official module is a package of its own (row 41 of the decisions): the folder
+`modules/<name>`, whose entry `init.luau` gives that function as `create`, with the tools of the
+module and its types. A game installs it from git with pesde only if it wants it
+(`docs/installation.md`); the core, `src/`, loads no module. A module reaches the core the way a
+third-party plug-in does, through the entry of `Kura` alone: the store, `store.host` below, the
+types the entry exports, and `Kura.plugin` (`src/core/plugin/pluginSurface.luau`), the parts of
+the core a module builds on and a game never needs: `readRecord`, `writeRecord`, `stampWritten`,
+`foldClock`, `carryKeyInfo` and `RECORD_FORMAT` for a module that writes the record of another
+server (the inbox deposit, an order), `fillFromDefault`, `inferValidator` and `BUDGET_FLOOR` for
+the shared mode, and the generic helpers of `src/libraries` a module uses. A module requires the
+core as `roblox_packages/Kura` and another module as `roblox_packages/<Alias>`: the files pesde
+writes on install, which the repository also holds, pointing at the folders of the workspace
+(`lune run links` writes them), so the bench runs the modules with no install. The zones each
+module owns stay named in the core's `testing/` (`TestingFormat.MODULE_ZONES`), written there as
+strings since the core requires no module, and checked against the modules by the bench.
+
 ```luau
 export type Plugin = {
     name: string,
@@ -1565,8 +1581,8 @@ on `request.slice`, in the same list: every allow hook, of the instance or of a 
 in the order it was added and the first reason wins; a plug-in's `changeBlocked` comes before
 them in an `update`, and after the `run` of an operation, so the first to refuse names the reason.
 `signals.applied` is the hook after: the
-`Applied` event of an operation. A plugin is a folder of `plugins/` built on these two and
-nothing else (`plugins/rateLimit`, E6); `docs/guides/writing-a-plugin.md` says when a rule is a
+`Applied` event of an operation. A plugin is a package of its own built on these two and
+nothing else (`modules/rateLimit`, E6); `docs/guides/writing-a-plugin.md` says when a rule is a
 hook, a plugin or a module. The yield check of these hooks comes with `callGame` (20.3).
 
 ### 11.2 Receipts (T5, T6)
@@ -3206,7 +3222,7 @@ and must be a key of `writes`.
 
 ## 25. Player text (E11)
 
-A module, `playerText` (`src/modules/playerText`), since filtering yields. It registers no
+A module, `playerText` (`modules/playerText`), since filtering yields. It registers no
 plug-in: it reads no zone and moves no value.
 
 - The stored value is `{ text: string, author: number }`, made by `playerText.entry(text, author)`
@@ -3295,7 +3311,7 @@ service; "layer" a test layer of requirements section 8.
 | 23 | `allow` and `applied` public, through `safeCall` and the yield check; a page on writing a small module | A14 | 11.1 | spec: a refusing hook leaves the slice unchanged; `applied` carries what moved |
 | 24 | `testing.checkDeclarations`: every slice and operation of a game on a test instance; slice keys refused when they name a module's zone | A15 | 9 | spec: each collision named with both declarations |
 | 25 | `report.log(event)` with levels and fields, `debug` switched on live, every protocol step logged | X7 | 26 | spec: each step's event and fields; nothing at `debug` when off |
-| 26 | A `plugins/` folder for small game plugins on the public hooks, each publishable as its own package; the official modules stay beside the core, tested and released with it | A14 | 11.1 | layout and one plugin (rate limit) with its spec |
+| 26 | Small game plugins on the public hooks, each a package of its own like the modules (row 41); the first, `rateLimit`, moved from `plugins/` to `modules/rateLimit` on 2026-12-02 | A14 | 11.1 | layout and one plugin (rate limit) with its spec |
 | 27 | A Claude skill `kura` for the owner's games: declare a slice, write a named operation, turn a module on, add the declaration check | 8 | 26 | written at adoption in the first game |
 
 ### 27.1 Work for version 8
@@ -3323,6 +3339,7 @@ Of item 33 the case `storePerPlayer` is written and not yet run on the real serv
 | 38 | Transfers and transactions between the records of one player and with a world, by record name | N7, T1 to T4 | 29.3 | the transfer and transaction sweeps run again with a slot and a member record as participants |
 | 39 | Dropped on 2026-12-02 by the owner (S7): no import from another library | S7 | 29.8 | none |
 | 40 | `docs/reference/api.md`: the planned calls lose their mark as each lands; a recipe page for offline earnings, for a slot menu and for a visit | A17 to A21, N7, N8 | 29 | the docs build in strict mode |
+| 41 | One package per module, installed from git with pesde (owner decision of 2026-12-02): `src/` is the core package `kura/kura`, which exports no module; each `modules/<name>/` is the package `kura/<name>` whose entry gives `create(store, ...)`, with its own `pesde.toml` and its declared dependencies (gifts on the inbox and the receipts, drops on the inbox); the root `pesde.toml` makes a workspace of them. A module reaches the core only through the entry of `Kura`, the store, `store.host` and `Kura.plugin` (the stored record and the generic helpers, public on purpose), through the link files `roblox_packages/<alias>.luau` that pesde writes on install and the repository holds for development | A7, A14 | 11.1 | `bench/packages/expectedLinks.spec`: the link files, no require leaves a package but through a declared link, the core requires no module; `src/entryGraph.spec`; an install from git of the core and two modules (requirements, section 0) |
 
 ## 28. Credits
 
@@ -5651,7 +5668,7 @@ with the transform a server runs. The choices:
 - **Where it lives.** In `tools/` at the root, the place section 2 gives the Lune tools over Open
   Cloud (read, hold, order, restore, erase, sweep), the first of them built: it runs in Lune, never
   in a place, so not under `src`, and neither entry loads it. What it shares with a server stays
-  in `src/modules/orders`: `checkOrder`, `buildOrder`, `orderTransform`, and `answerPlacement`,
+  in `modules/orders`: `checkOrder`, `buildOrder`, `orderTransform`, and `answerPlacement`,
   the table of answers `placeOrder` now uses too. The transport, `send`, `redact` and
   `decodeJson` are those of the Open Cloud runner (`bench/cloud`). `tools` is a root of the
   specs, of the analysis under both solvers and of the lints.

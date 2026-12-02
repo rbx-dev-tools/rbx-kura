@@ -1,7 +1,7 @@
 local TradeFormat = require("../TradeFormat")
 local TradeTypes = require("../TradeTypes")
 local openMarket = require("../openMarket")
-local readDecision = require("../../../src/modules/transactions/readDecision")
+local readDecision = require("../../../modules/transactions/readDecision")
 local readTrades = require("../readTrades")
 
 local scenario: TradeTypes.Scenario = {

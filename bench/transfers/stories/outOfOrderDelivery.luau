@@ -1,7 +1,7 @@
 local TransferFormat = require("../TransferFormat")
 local TransferTypes = require("../TransferTypes")
-local limitsOf = require("../../../src/modules/inbox/limitsOf")
-local sweepOutbox = require("../../../src/modules/inbox/sweepOutbox")
+local limitsOf = require("../../../modules/inbox/limitsOf")
+local sweepOutbox = require("../../../modules/inbox/sweepOutbox")
 
 local LIMITS = limitsOf(nil)
 

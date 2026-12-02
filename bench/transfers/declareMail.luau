@@ -1,6 +1,6 @@
 -- The messages of the test game: a transfer whose debit moves no value. What must hold for it is
 -- delivery exactly once and, for one pair, in the order written.
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local TransferGameTypes = require("./TransferGameTypes")
 local TransferTypes = require("./TransferTypes")
 local shaped = require("./shaped")

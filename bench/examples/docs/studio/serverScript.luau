@@ -6,7 +6,7 @@ local declare = require("../recipes/coins")
 return function(game: any)
     --- page
     local _storage = game -- shown: local ServerStorage = game:GetService("ServerStorage")
-    local Kura = require("../../../../src") -- shown: local Kura = require(ServerStorage.Kura)
+    local Kura = require("../../../../src") -- shown: local Kura = require(ServerStorage.Packages.Kura)
     local declareCoins = declare -- shown: local declareCoins = require(ServerStorage.Game.declareCoins)
 
     local store = Kura.createStore({ storeName = "mygame" })

@@ -8,6 +8,7 @@
 -- The fake engine is `any` on purpose, as the real engine is for this repository: the standard
 -- platform the analysis runs on knows no Roblox type.
 local Kura = require("../../../src")
+local Receipts = require("../../../modules/receipts")
 local ServiceTypes = require("../../../src/core/services/ServiceTypes")
 local TestingTypes = require("../../../src/testing/TestingTypes")
 local TutorialTypes = require("./tutorial/TutorialTypes")
@@ -173,7 +174,7 @@ local function createFakeRoblox(world: TestingTypes.MemoryWorld, jobId: string):
         invoke = function(userId: number, name: string, ...: unknown): unknown
             return remotes[name].OnServerInvoke(playerOf(userId), ...)
         end,
-        purchase = function(receipt: Kura.ReceiptInfo): unknown
+        purchase = function(receipt: Receipts.ReceiptInfo): unknown
             return MarketplaceService.ProcessReceipt(receipt)
         end,
         told = function(userId: number): { string }

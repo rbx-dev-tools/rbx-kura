@@ -1,10 +1,10 @@
 # API reference
 
-The public API of version 0.1.0, as a game uses it from the one entry `require(ServerStorage.Kura)`. The types in `src/KuraTypes.luau` and `src/ResultTypes.luau` are the authority; [Getting started](../getting-started.md) builds a game with them step by step, and [the example game](../guides/example-game.md) puts the same game in one module the specs run.
+The public API of version 0.1.0, as a game uses it from the entry of the core, `require(ServerStorage.Packages.Kura)`, and the entry of each module it installed ([Installation](../installation.md)). The types in `src/KuraTypes.luau` and `src/ResultTypes.luau` are the authority; [Getting started](../getting-started.md) builds a game with them step by step, and [the example game](../guides/example-game.md) puts the same game in one module the specs run.
 
 A **record** is what one data store key holds: a player's profile (all their slices), and, for games that use them, a save slot, a player's record inside a world, or a world record. Most calls take the `id` of a record: for a player's profile it is just their `UserId`. A **session** is this server's hold on a record ([Sessions](../concepts/sessions.md)).
 
-## The package
+## The core
 
 | Export | What it is |
 |---|---|
@@ -13,20 +13,13 @@ A **record** is what one data store key holds: a player's profile (all their sli
 | `bindPlayers(store, messages?)` | The default link between players and sessions, over the services of the instance: load on arrival, release on departure, send away on a failed load or a lost session, with `messages.loadFailed` and `messages.sessionLost` (a default text each when absent). |
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
 | `perItem(items, count)` | An amount summed over the items of a list, for the `valuables` of a slice: each frozen item keeps what it adds, so an operation counts only the items it made. Kept for its cost: on 2,000 items a full count takes 235 µs on a live server, the cached one 36 µs. |
-| `createReceipts(store, config?)` | [Receipts](../modules/receipts.md): developer products, the purchase id and the grant in one write. |
-| `createInbox(store, config?)` | [Transfers](../modules/transfers.md): gifts and every other move of value from one record to another. |
-| `createGifts(store, receipts, inbox)` | [Gifts bought for another player](../modules/receipts.md#gifts-bought-for-another-player): the receiver saved before the prompt, the gift sent once through the inbox. |
-| `createDrops(store, inbox, config?)` | [Dropped items](../modules/transfers.md#dropped-items), built on the inbox. |
-| `createOrders(store, config?)` | [Orders](../modules/orders.md): what an admin, a tool or a system asks of a record held anywhere or by nobody, applied once by its owner. `apply(id, orderId, operation, args, from)` adds an order that runs an operation, `hold(id, orderId, from)` and `lift(id, orderId, from)` stop value moving out and end that, `refund(id, purchase, operation, args, from)` the order a refund ends as, `list(id)` what the key holds of them. Each yields and answers a `Result`. |
-| `createShared(store, definition)` | [Shared data](../modules/shared.md): a value several servers write at once with no owner, a guild or a counter, in a key of its own. Its handle declares `operation({ name, run })`, `withPlayer(operation, { take, give, giveBack })` and `forget(fn)`; `applyFor(userId, sharedId, operation, args)` applies an operation exactly once through the player's record, `apply(sharedId, operation, args)` at most once from the server, both answering a `Pending` without yielding; `read(sharedId)` answers what this server last saw, `readAsync`, `forgetAsync` and `eraseAsync` yield. |
-| `createTransactions(store, config?)` | [Trades](../modules/trades.md) between records this server holds, all or nothing, decided in a store the library keeps. |
-| `createSwitches(store, config?)` | [Switches](../modules/audit-and-switches.md#switches): features turned off live. |
-| `createAudit(store, sink, config?)`, `createAnalyticsSink(store, config?)` | [Audit events](../modules/audit-and-switches.md#audit-events): one event per operation applied, handed to a sink in batches. |
-| `createPlayerText(store, config?)`, `createRobloxTextFilter(textService, contexts)` | [Player text](../modules/player-text.md): stored raw, filtered at display. |
 | `idOf(subject)`, `subjectOf(id)` | The id of a record from its subject, and back: `{ kind = "player", userId }`, `{ kind = "world", id }`, `{ kind = "slot", userId, slot }`, `{ kind = "member", userId, world }`. A number stays a player and a plain string a world. |
 | `serializers` | The combinators of the `serializer` of a slice: `record`, `array`, `map`, `bytes` for binary data, and the opt-in `compact` form with `plain`. No serializer of a Roblox type: a game copies them from [Serializers for Roblox types](../guides/roblox-serializers.md). |
 | `generateErasureTemplates(manifest, testers?)` | Every template to declare for Roblox's automatic erasure: the key templates of `erasurePatterns`, and one data store template per store of players, `<game>.own.<env>.v<n>.u{UserId}` (and `.t<tester>` before the user id for each tester name), which names the store of every slot and member record of a player. Raises past the 100 templates an experience may declare. |
 | `reconcileRecords(index, keys)` | The repair tool for the index of a player's save slots: the keys a listing of a player's own store found (`readPages` over `ListKeysAsync`) against the index of the profile as stored. Answers `{ unlisted, missing }`: keys no entry names, and `ready` entries with no key. Writes nothing. |
+| `createRobloxTextFilter(textService, contexts)` | The text filter of the engine, for the [player text](../modules/player-text.md) module of a game that builds its services itself. |
+| `loadTesting()` | The entry `testing` below, loaded on demand: the main entry never loads it otherwise. |
+| `plugin` | What a module builds on beyond the store and its `host` ([modules as plug-ins](../concepts/modules.md)): `readRecord`, `writeRecord`, `stampWritten`, `foldClock`, `carryKeyInfo` and `RECORD_FORMAT` for a module that writes the record of another server, `fillFromDefault` and `inferValidator`, `BUDGET_FLOOR`, and the generic helpers of the core. A game never needs it. |
 
 `createRobloxServices(options?)` takes in `options`: `engine`, the engine to run over (`{ game, task, Instance, Enum?, warn? }`, for a spec with a fake one; the globals of the script when absent); `build`, what the game calls its build (the place version when absent); `count(name, amount)`, which receives the library's counters (saves, retries, refusals); and the game's own sinks, `fail(message)`, which receives every error the library catches (a listener, a collector or a resumed thread that raised, with its stack), and `log(event)`, which receives the structured events of the log (`setDebug`, [`debug`](options.md#debug)). A sink given replaces the output for what it receives; absent, errors go to `warn` prefixed `[kura] error: ` and events are printed one line each. With sinks:
 
@@ -37,9 +30,31 @@ local store = Kura.createStore({
 })
 ```
 
-Types are exported with it: `Store`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `Result<R>`, `ApplyResult<R, T>`, `StepsResult`, `StepRefusal`, `StepCause`, `PlayerHandle`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, `View`, `StorageState`, `StorageOption`, `LoadMode`, the definitions, and what each module returns (`Receipts`, `ReceiptInfo`, `Inbox`, `Transfer`, `Orders`, `OrderSender`, `SupportOrder`, `OrdersView`, `Shared<T>`, `SharedDefinition<T>`, `SharedOperation<A, R, T>`, `SharedOperationDefinition<T, A, R>`, `Transactions`, `Switches`, `Drops`, `PlayerText`, `Audit`). The ports of `Services` are exported too, so a game that writes its own stores or services for its specs never requires a file under `core/`: `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`, `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, `LogEvent`, `LogLevel`, `LogStep`, `RobloxEngine` and `RobloxOptions`.
+Types are exported with it: `Store`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `Result<R>`, `ApplyResult<R, T>`, `StepsResult`, `StepRefusal`, `StepCause`, `PlayerHandle`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, `View`, `StorageState`, `StorageOption`, `LoadMode`, the definitions, the types of the entry `testing` (`MemoryWorld`, `PlayersStage`, `FailWhen`, `FailOp`, `SnapshotFiles`, `SnapshotJson`, `SnapshotOptions`, `CheckMigrationsOptions`) and what a module builds on (`Plugin`, `Host`, `SaveContext`, `Moved`, `StoredRecord`...). The ports of `Services` are exported too, so a game that writes its own stores or services for its specs never requires a file under `core/`: `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`, `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, `LogEvent`, `LogLevel`, `LogStep`, `RobloxEngine` and `RobloxOptions`.
 
-A second entry, `testing` (`require(Kura.testing)` in a game, `src/testing` in Lune), is never loaded by the main one:
+
+## The modules
+
+Each module is a package of its own ([modules as plug-ins](../concepts/modules.md)), required by the alias the game gives it, `require(ServerStorage.Packages.Receipts)`. Its entry gives `create`, which turns it on for an instance, and exports the types of the module.
+
+| Entry | What it is |
+|---|---|
+| `Receipts.create(store, config?)` | [Receipts](../modules/receipts.md): developer products, the purchase id and the grant in one write. |
+| `GamePasses.create(store, config)` | [Game passes](../modules/game-passes.md): a permanent good granted once, only on a pass that was bought. |
+| `Inbox.create(store, config?)`, `Inbox.sweepOutbox(...)` | [Transfers](../modules/transfers.md): gifts and every other move of value from one record to another; `sweepOutbox` for a tool. |
+| `Gifts.create(store, receipts, inbox)` | [Gifts bought for another player](../modules/receipts.md#gifts-bought-for-another-player): the receiver saved before the prompt, the gift sent once through the inbox. |
+| `Drops.create(store, inbox, config?)` | [Dropped items](../modules/transfers.md#dropped-items), built on the inbox. |
+| `Orders.create(store, config?)` | [Orders](../modules/orders.md): what an admin, a tool or a system asks of a record held anywhere or by nobody, applied once by its owner. `apply(id, orderId, operation, args, from)` adds an order that runs an operation, `hold(id, orderId, from)` and `lift(id, orderId, from)` stop value moving out and end that, `refund(id, purchase, operation, args, from)` the order a refund ends as, `list(id)` what the key holds of them. Each yields and answers a `Result`. |
+| `Shared.create(store, definition)` | [Shared data](../modules/shared.md): a value several servers write at once with no owner, a guild or a counter, in a key of its own. Its handle declares `operation({ name, run })`, `withPlayer(operation, { take, give, giveBack })` and `forget(fn)`; `applyFor(userId, sharedId, operation, args)` applies an operation exactly once through the player's record, `apply(sharedId, operation, args)` at most once from the server, both answering a `Pending` without yielding; `read(sharedId)` answers what this server last saw, `readAsync`, `forgetAsync` and `eraseAsync` yield. |
+| `Transactions.create(store, config?)`, `Transactions.sweepTransactions(...)` | [Trades](../modules/trades.md) between records this server holds, all or nothing, decided in a store the library keeps; `sweepTransactions` for a tool. |
+| `Switches.create(store, config?)` | [Switches](../modules/audit-and-switches.md#switches): features turned off live. |
+| `Audit.create(store, sink, config?)`, `Audit.createAnalyticsSink(store, config?)`, `Audit.mapEconomyEvents(event, config)` | [Audit events](../modules/audit-and-switches.md#audit-events): one event per operation applied, handed to a sink in batches. |
+| `PlayerText.create(store, config?)` | [Player text](../modules/player-text.md): stored raw, filtered at display. |
+| `RateLimit.create(store, config)` | [Rate limit](../modules/rate-limit.md): a token bucket per player on the operations a game names. |
+
+The types of a module are named through its entry: `Receipts.Receipts`, `Receipts.ReceiptInfo`, `Inbox.Inbox`, `Inbox.Transfer`, `Orders.Orders`, `Orders.Sender`, `Orders.SupportOrder`, `Orders.OrdersView`, `Shared.Shared<T>`, `Shared.Definition<T>`, `Shared.Operation<A, R, T>`, `Shared.OperationDefinition<T, A, R>`, `Transactions.Transactions`, `Switches.Switches`, `Drops.Drops`, `PlayerText.PlayerText`, `Audit.Audit`.
+
+A second entry, `testing` (`Kura.loadTesting()`), is loaded only when a game's spec asks for it:
 
 | Export | What it is |
 |---|---|
@@ -49,7 +64,7 @@ A second entry, `testing` (`require(Kura.testing)` in a game, `src/testing` in L
 | `snapshot(options)` | The snapshot test: keeps `<folder>/<slice>/serializer<n>.json` for each serializer entry and `v<m>.json` for each migration version, written when missing if `writeMissing`, never again; fails on an entry edited, removed or swapped, or a step removed. `options` is `{ declare, folder, files, json, samples?, writeMissing }`. |
 | `checkMigrations(options)` | Loads every kept sample of every version through the current build, and a new player from the defaults and the studio values; fails on a refused load, a result that does not survive a save and a load, or a move added too late, naming the file and the sample. `options` is `{ declare, folder, files, json }`. |
 
-The game hands in its files and its JSON (`SnapshotFiles`: `read(path)`, nil when missing, `write(path, contents)`, `list(folder)`; `Json`: `encode`, `decode`), so the entry loads nothing of Lune. A buffer in a stored form is kept as `{ "$buffer": "<base64>" }`. [Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records) shows the spec of a game.
+The game hands in its files and its JSON (`Kura.SnapshotFiles`: `read(path)`, nil when missing, `write(path, contents)`, `list(folder)`; `Kura.SnapshotJson`: `encode`, `decode`), so the entry loads nothing of Lune. A buffer in a stored form is kept as `{ "$buffer": "<base64>" }`. [Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records) shows the spec of a game.
 
 Tools that run in Lune over Open Cloud, outside any Roblox server, live in `tools/` of the repository and in neither entry:
 
@@ -151,7 +166,7 @@ A game that sells save slots, or whose worlds keep something per player, declare
 | Call | Yields | What it does |
 |---|---|---|
 | `listMembers(worldId)` | no | Every player with a record in a world held here, from its members: `{ userId, state }`, sorted by user id. A member is written before the record exists, so a player with a record is never missing; a `creating` member whose record never came leaves at a later load of the world. |
-| `idOf(subject)`, `subjectOf(id)` | no | Between a subject and its id (see [the package](#the-package)). |
+| `idOf(subject)`, `subjectOf(id)` | no | Between a subject and its id (see [the core](#the-core)). |
 
 A crash at any step leaves an entry that says what was under way: the next load of the profile finishes it (a `creating` entry whose key exists becomes `ready`, one whose key does not leaves; a `deleting` entry is deleted again), and the next load of the world does the same for its members. Each record held renews at the period of the profile, 10 seconds: how long a server may wait before taking a record over is not written in the record, so a longer period for one kind would need every server to agree on it. With a profile and a slot per player, the renewals of a full server take 36.6 % of the write budget of the experience instead of 26 %, and the budget port lengthens each period to about 12.6 seconds to keep within it (scenario `fullServerSlotRenewals`).
 

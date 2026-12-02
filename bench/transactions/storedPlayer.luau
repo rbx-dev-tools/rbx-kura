@@ -1,12 +1,12 @@
 -- What the key of a player holds, read from the service itself, for specs: its coins, whether it
 -- has the item, and its zone `tx`.
-local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
-local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
+local TransactionFormat = require("../../modules/transactions/TransactionFormat")
+local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local TransferFormat = require("../transfers/TransferFormat")
 local TransferGameTypes = require("../transfers/TransferGameTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local readRecord = require("../../src/core/record/readRecord")
-local readZone = require("../../src/modules/transactions/readZone")
+local readZone = require("../../modules/transactions/readZone")
 local shaped = require("../transfers/shaped")
 
 local COINS: TransferGameTypes.Coins = { balance = 0, minted = 0, sent = {}, received = {} }

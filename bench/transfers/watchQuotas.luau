@@ -1,12 +1,12 @@
 -- Holds every committed write of the player store to the quotas of T3: entries in an inbox,
 -- entries of one sender among them, entries in an outbox. Checked at the commit, on the service,
 -- so a quota passed for an instant is seen. Returns the list it fills.
-local InboxFormat = require("../../src/modules/inbox/InboxFormat")
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local InboxFormat = require("../../modules/inbox/InboxFormat")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local TransferFormat = require("./TransferFormat")
 local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
-local readDeliveries = require("../../src/modules/inbox/readDeliveries")
+local readDeliveries = require("../../modules/inbox/readDeliveries")
 local readRecord = require("../../src/core/record/readRecord")
 
 local function count(entries: { [string]: InboxTypes.Delivery }): (number, number)

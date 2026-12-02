@@ -1,13 +1,14 @@
 -- Transfers page: gifts of coins and of a unique item.
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Inbox = require("../../../../modules/inbox") -- shown: local Inbox = require(game:GetService("ServerStorage").Packages.Inbox)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } } -- sword id -> true
 
 return function(store: Kura.Store)
-    local inbox = Kura.createInbox(store) -- before any player is loaded
+    local inbox = Inbox.create(store) -- before any player is loaded
 
     local coins = store.slice<<Coins>>({
         key = "coins",

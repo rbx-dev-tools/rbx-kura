@@ -4,6 +4,7 @@
 -- its own.
 local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
+local Switches = require("../../../../modules/switches")
 local Testing = require("../../../../src/testing")
 local asTable = require("../../../../src/libraries/asTable")
 local switchOnBuild = require("./switchOnBuild")
@@ -66,7 +67,7 @@ return function(spec: SpecTypes.Spec)
             storeName = "mygame",
             rollout = "twoStep",
         })
-        Kura.createSwitches(previous)
+        Switches.create(previous)
         local gold = previous.slice<<Gold>>({ key = "inventory", default = { gold = 0 } })
 
         -- 1. The previous build is live: its pairs are switched on before the new build is published.

@@ -8,7 +8,9 @@ sourcemap.json
 Packages/
 ServerPackages/
 DevPackages/
-roblox_packages/
+/roblox_packages/
+src/roblox_packages/
+**/roblox_packages/.pesde/
 lune_packages/
 
 # Local scratch and bench output

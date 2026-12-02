@@ -1,4 +1,4 @@
--- The mutants of the transactions module: each one changes one place of `src/modules/transactions`
+-- The mutants of the transactions module: each one changes one place of `modules/transactions`
 -- and must make a spec fail. `lune run mutate` applies one at a time (see `.lune/mutate.luau`).
 -- `old` is found as plain text and must be there exactly once, so a mutant that no longer matches
 -- the code is an error, not a silent pass. `model` names the broken variant of spec/broken the

@@ -2,7 +2,7 @@
 -- scenarios, then stops every server so the world can end, also when the body threw: a server
 -- left running saves for ever, and the world would never end. A failed expectation or a thread
 -- that threw fails the caller. Returns the world, for what the keys hold afterwards.
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createTransferStage = require("./createTransferStage")

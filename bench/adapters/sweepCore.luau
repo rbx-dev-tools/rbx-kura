@@ -8,9 +8,9 @@ local KuraTypes = require("../../src/KuraTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local TradeTypes = require("../transactions/TradeTypes")
 local WorldTypes = require("../sim/WorldTypes")
-local registerTransactions = require("../../src/modules/transactions/registerTransactions")
+local registerTransactions = require("../../modules/transactions/registerTransactions")
 local sweepPortsOf = require("../transactions/sweepPortsOf")
-local sweepTransactions = require("../../src/modules/transactions/sweepTransactions")
+local sweepTransactions = require("../../modules/transactions/sweepTransactions")
 
 local function sweepCore(
     server: WorldTypes.Server,

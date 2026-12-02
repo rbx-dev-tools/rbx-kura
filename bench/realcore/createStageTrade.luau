@@ -8,8 +8,8 @@
 local CoreRunTypes = require("./CoreRunTypes")
 local KuraTypes = require("../../src/KuraTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
-local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
-local createTransactions = require("../../src/modules/transactions/createTransactions")
+local TransactionFormat = require("../../modules/transactions/TransactionFormat")
+local createTransactions = require("../../modules/transactions/createTransactions")
 
 type Id = KuraTypes.Id
 type Progress = CoreRunTypes.Progress

@@ -15,17 +15,44 @@ The core keeps a player's data: slices, operations, sessions and saves, and noth
 | [Player text](../modules/player-text.md) | Games where players write text others see | Text kept as written, shown only through the filter of the moment |
 | [Rate limit](../modules/rate-limit.md) | Games whose players can repeat a gesture that writes or moves value | A cap per player on the operations you name |
 
-Each module page says how to add the module to your game and what it gives.
+Every module is a **package of its own**, beside the core package `Kura`: a game installs the core and only the modules it wants, from the same git tag ([Installation](../installation.md)). Each module page says how to add the module to your game and what it gives.
 
 ## Turning a module on
 
-A module is turned on by creating it on your store, before any player is loaded, as the [getting started](../getting-started.md) page does with receipts:
+A module is turned on by requiring its package and creating it on your store, before any player is loaded, as the [getting started](../getting-started.md) page does with receipts:
 
 ```luau
-local receipts = Kura.createReceipts(store)
+local Kura = require(ServerStorage.Packages.Kura)
+local Receipts = require(ServerStorage.Packages.Receipts)
+
+local store = Kura.createStore({ storeName = "mygame" })
+local receipts = Receipts.create(store)
 ```
 
-A module you never create costs nothing: it registers nothing with the core, and its data never appears in a record. What a game's own specs use (the memory world, `checkDeclarations`, `checkGameCode`, the snapshot test) is the separate `testing` entry, which a game server never loads.
+Every module follows one rule: the package is `kura/<name>` in the folder `modules/<name>` of the repository, its entry is required under the alias the game gives it in its `pesde.toml` (the pages use the name below), and `create(store, ...)` turns it on.
+
+| Module | Package and folder | What its entry gives | Depends on |
+|---|---|---|---|
+| receipts | `kura/receipts`, `modules/receipts` | `create` | |
+| game passes | `kura/game_passes`, `modules/gamePasses` | `create` | |
+| inbox | `kura/inbox`, `modules/inbox` | `create`, and `sweepOutbox` for a tool | |
+| gifts | `kura/gifts`, `modules/gifts` | `create` | inbox, receipts |
+| drops | `kura/drops`, `modules/drops` | `create` | inbox |
+| orders | `kura/orders`, `modules/orders` | `create` | |
+| transactions | `kura/transactions`, `modules/transactions` | `create`, and `sweepTransactions` for a tool | |
+| shared | `kura/shared`, `modules/shared` | `create` | |
+| audit | `kura/audit`, `modules/audit` | `create`, `createAnalyticsSink`, `mapEconomyEvents` | |
+| switches | `kura/switches`, `modules/switches` | `create` | |
+| player text | `kura/player_text`, `modules/playerText` | `create` | |
+| rate limit | `kura/rate_limit`, `modules/rateLimit` | `create` | |
+
+Every module depends on the core; pesde installs what a module depends on with it. A game lists every module it creates: gifts take the handles of the inbox and the receipts, so a game with gifts lists all three. The core itself keeps what is not a module: the serializers (`Kura.serializers`: the combinators of a serializer, `record`, `array`, `map`, `bytes` and the compact form; the serializers of Roblox types are a [recipe page](../guides/roblox-serializers.md)), and `Kura.createRobloxTextFilter`, the text filter of the engine.
+
+Each module entry exports the types of its module (`Receipts.Receipts`, `Receipts.ReceiptInfo`, `GamePasses.Ownership`...). What a game's specs use, `createMemoryWorld`, `checkDeclarations` and `checkGameCode`, is the entry `testing`, which `Kura.loadTesting()` loads on demand, and whose types the core names (`Kura.MemoryWorld`, `Kura.SnapshotFiles`). A file inside a package other than its entry is not an entry: its path may change from one version to the next.
+
+A module reaches the core only the way a third-party plug-in would: through the entry of `Kura`, its store, the store's `host` (below), and `Kura.plugin`, the parts of the core a module builds on (the stored record, `readRecord` and `writeRecord`, and the generic helpers of the core). A game never needs `Kura.plugin`; a change of it is a change of the public surface, listed in the changelog.
+
+A module you never create costs nothing: it registers nothing with the core, and its data never appears in a record.
 
 ## How a module plugs in
 

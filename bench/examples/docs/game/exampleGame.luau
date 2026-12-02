@@ -4,7 +4,9 @@
 -- `lune run completion` analyses it under both type solvers.
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Inbox = require("../../../../modules/inbox") -- shown: local Inbox = require(game:GetService("ServerStorage").Packages.Inbox)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Receipts = require("../../../../modules/receipts") -- shown: local Receipts = require(game:GetService("ServerStorage").Packages.Receipts)
 
 export type Coins = { balance: number }
 export type Item = { kind: string, level: number }
@@ -22,8 +24,8 @@ local function createExampleGame(services: Kura.Services?)
         storeName = "example", -- a new name starts every player from empty data, before release
     })
     -- The modules this game uses, created before any player is loaded.
-    local receipts = Kura.createReceipts(store)
-    local inbox = Kura.createInbox(store)
+    local receipts = Receipts.create(store)
+    local inbox = Inbox.create(store)
 
     -- Coins: a slice is a key and a default, and `<<Coins>>` gives it a named type. The balance is
     -- value, so it is one of its valuables: the library then knows when coins leave a record.

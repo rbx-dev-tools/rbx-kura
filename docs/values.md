@@ -158,7 +158,7 @@ not:
 ## 2. Serializers: the mechanism
 
 The library ships the mechanism of serializers and no format of a Roblox datatype (S4). Until version 9
-of the requirements `src/modules/serializers/` built a serializer for ten datatypes (`vector2`, `vector3`,
+of the requirements `src/serializers/` built a serializer for ten datatypes (`vector2`, `vector3`,
 `cframe`, `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange`, `brickColor`); they are now
 the page [Serializers for Roblox types](guides/roblox-serializers.md), code a game copies, with an adapter for
 an outside serializer. A stored format the library shipped would bind every game that used it for
@@ -199,7 +199,7 @@ The typing, from Luau without type functions:
 ## 3. The compact form
 
 `serializers.compact(inner)` packs the stored form of a slice into one buffer of its own format
-(`src/modules/serializers/compact/`): a version byte, a tag per value, integers below 246 in the tag
+(`src/serializers/compact/`): a version byte, a tag per value, integers below 246 in the tag
 itself, other integers as varints, a number in 4 bytes when a 32-bit float holds it exactly, and
 every string of 3 bytes or more written once and then referred to by its number, so the keys of a
 list of records cost one byte each. `inner` is `serializers.plain(DEFAULT)` for a slice of plain

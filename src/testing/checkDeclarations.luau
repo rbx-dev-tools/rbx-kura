@@ -29,7 +29,7 @@ local function checkDeclarations(declare: (store: KuraTypes.Store) -> ())
             if owned.zone == definition.key then
                 error(
                     `the slice "{definition.key}" at {callerSite()} is named like the zone "{owned.zone}" `
-                        .. `of the module {owned.module} (src/modules/{owned.module})`,
+                        .. `of the module {owned.module} (modules/{owned.module})`,
                     0
                 )
             end
@@ -38,7 +38,7 @@ local function checkDeclarations(declare: (store: KuraTypes.Store) -> ())
             if string.sub(definition.key, 1, #owned.prefix) == owned.prefix then
                 error(
                     `the slice "{definition.key}" at {callerSite()} is named like the zones "{owned.prefix}<kind>" `
-                        .. `of the module {owned.module} (src/modules/{owned.module})`,
+                        .. `of the module {owned.module} (modules/{owned.module})`,
                     0
                 )
             end

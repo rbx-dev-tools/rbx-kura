@@ -2,20 +2,31 @@
 
 For what must change in several records or not at all: a trade between two players, or between a player and a world record. Its promise: **a trade is all or nothing.** Ready to use: it is tested on the simulation under every failure it injects ([the proof](../transactions.md)), and the decisions go to a store the library keeps for you.
 
+## Installing it
+
+The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+
+```toml
+Transactions = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/transactions" }
+```
+
+and require it beside the core: `local Transactions = require(ServerStorage.Packages.Transactions)`.
+
 ## What a game writes
 
 A trade is a list of steps, each a [named operation](../concepts/operations.md) on one participant's record. The module runs them as one transaction and answers a `Pending`:
 
 <!-- example: modules/trade -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Transactions = require(game:GetService("ServerStorage").Packages.Transactions)
 
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } }
 
 return function(store: Kura.Store)
     -- Before any player is loaded. The decisions go to the built-in store.
-    local transactions = Kura.createTransactions(store)
+    local transactions = Transactions.create(store)
 
     local coins = store.slice<<Coins>>({
         key = "coins",
@@ -118,7 +129,8 @@ Two players of one server open a window, each puts swords and coins in it, and t
 
 <!-- example: modules/tradeWindow -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Transactions = require(game:GetService("ServerStorage").Packages.Transactions)
 
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } }
@@ -133,7 +145,7 @@ type Window = {
 }
 
 return function(store: Kura.Store)
-    local transactions = Kura.createTransactions(store)
+    local transactions = Transactions.create(store)
     local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
     local swords = store.slice<<Swords>>({ key = "swords", default = { owned = {} } })
     local pay = coins.operation({
@@ -272,7 +284,7 @@ end
 
 ## The calls
 
-`createTransactions(store, config?)` registers the module, **before any player is loaded**. Every member of `config` is optional: `decisions` (the built-in store), `channel` (`"trades"`), `abortSeconds` (20), `outcomesKept` (20) and `maxParticipants` (4) have defaults.
+`Transactions.create(store, config?)` registers the module, **before any player is loaded**. Every member of `config` is optional: `decisions` (the built-in store), `channel` (`"trades"`), `abortSeconds` (20), `outcomesKept` (20) and `maxParticipants` (4) have defaults.
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -300,4 +312,4 @@ The result is reported from what the participants hold, never from the decision 
 - One trade at a time per record, up to four participants.
 - While a trade is pending, every change of a slice it reserves is refused with `Busy`, a gain included: game code that earns coins into a reserved slice must take that answer and try again a second later. A gift that arrives meanwhile waits in the inbox and is credited afterwards.
 - A `beforeSave` collector of a reserved slice is not called until the trade is resolved.
-- The decision key of a trade whose server died is removed by the next load of each of its records; one whose records never load again stays until `sweepTransactions`, a function for a tool, is given it. Nothing runs the sweep unattended yet.
+- The decision key of a trade whose server died is removed by the next load of each of its records; one whose records never load again stays until `Transactions.sweepTransactions`, a function for a tool, is given it. Nothing runs the sweep unattended yet.

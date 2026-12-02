@@ -1,6 +1,7 @@
 -- Deploying a format change page: an instance with the two-step rollout and its switches, and a
 -- slice whose new build renames a field, with the way back.
 local Kura = require("../../../../src")
+local Switches = require("../../../../modules/switches")
 local asTable = require("../../../../src/libraries/asTable")
 
 return function(services: Kura.Services)
@@ -11,7 +12,7 @@ return function(services: Kura.Services)
         rollout = "twoStep",
     })
     -- Before any player is loaded: the switches say which pair of versions each slice is saved in.
-    Kura.createSwitches(store)
+    Switches.create(store)
 
     type Inventory = { coins: number }
     local inventory = store.slice<<Inventory>>({

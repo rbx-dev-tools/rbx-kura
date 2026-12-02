@@ -5,10 +5,10 @@
 -- world's clock one second.
 local OverheadFormat = require("./OverheadFormat")
 local OverheadTypes = require("./OverheadTypes")
-local createInbox = require("../../src/modules/inbox/createInbox")
+local createInbox = require("../../modules/inbox/createInbox")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
-local createOrders = require("../../src/modules/orders/createOrders")
-local createReceipts = require("../../src/modules/receipts/createReceipts")
+local createOrders = require("../../modules/orders/createOrders")
+local createReceipts = require("../../modules/receipts/createReceipts")
 local createStore = require("../../src/core/store/createStore")
 local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 

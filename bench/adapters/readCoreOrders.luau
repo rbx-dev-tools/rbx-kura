@@ -2,10 +2,10 @@
 -- the owner has not counted done yet. A credit or a refund among them is value in transit
 -- (`readCoreTransit`), and a lift among them may already be applied in the owner's memory
 -- (`readCoreStored`).
-local OrdersFormat = require("../../src/modules/orders/OrdersFormat")
-local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
+local OrdersFormat = require("../../modules/orders/OrdersFormat")
+local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local readNumbers = require("../../src/libraries/readNumbers")
-local readOrders = require("../../src/modules/orders/readOrders")
+local readOrders = require("../../modules/orders/readOrders")
 
 local function readCoreOrders(zones: { [string]: unknown }): { [string]: OrdersTypes.SupportOrder }
     local done = readNumbers(zones[OrdersFormat.ZONE_DONE])

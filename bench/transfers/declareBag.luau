@@ -1,8 +1,8 @@
 -- The unique items of the test game: the slice, its valuable `items`, and the operations of a
 -- hand-over and of a drop. An item on the ground is still in `items`, so it stays among the unique
 -- items of the record: dropping moves nothing, picking up is the transfer.
-local DropTypes = require("../../src/modules/drops/DropTypes")
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local DropTypes = require("../../modules/drops/DropTypes")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local TransferGameTypes = require("./TransferGameTypes")
 local TransferTypes = require("./TransferTypes")
 local shaped = require("./shaped")

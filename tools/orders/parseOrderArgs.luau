@@ -11,7 +11,7 @@
 local CloudOrderFormat = require("./CloudOrderFormat")
 local CloudOrderTypes = require("./CloudOrderTypes")
 local NamingFormat = require("../../src/core/naming/NamingFormat")
-local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
+local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local serde = require("@lune/serde")
 
 local OPTIONS: { [string]: boolean } = { ["--by"] = true, ["--note"] = true, ["--key"] = true, ["--api-key"] = true }

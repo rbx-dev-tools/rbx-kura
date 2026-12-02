@@ -1,7 +1,7 @@
 -- The coins of the test game: the slice, its total, and the operations of a gift.
 -- `Coins.receiveBonus` is declared only when `withBonus` is true: a server without it stands for
 -- a build that does not know the credit of an entry it receives, which must then be parked.
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local TransferGameTypes = require("./TransferGameTypes")
 local TransferTypes = require("./TransferTypes")
 local shaped = require("./shaped")

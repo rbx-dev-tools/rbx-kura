@@ -1,25 +1,25 @@
 -- The list of what the library stores in a record is exhaustive: a zone added to the code without
 -- its entry fails here, and so does an entry for a zone the code no longer has.
-local GamePassTypes = require("../../src/modules/gamePasses/GamePassTypes")
+local GamePassTypes = require("../../modules/gamePasses/GamePassTypes")
 local RecordFieldsFormat = require("./RecordFieldsFormat")
 local RecordFormat = require("../../src/core/record/RecordFormat")
 local RecordsFormat = require("../../src/core/records/RecordsFormat")
-local SharedFormat = require("../../src/modules/shared/SharedFormat")
+local SharedFormat = require("../../modules/shared/SharedFormat")
 local SpecTypes = require("../spec/SpecTypes")
 local TestingFormat = require("../../src/testing/TestingFormat")
 local asTable = require("../../src/libraries/asTable")
 local buildWorst = require("./buildWorst")
-local createDrops = require("../../src/modules/drops/createDrops")
-local createGamePasses = require("../../src/modules/gamePasses/createGamePasses")
-local createGifts = require("../../src/modules/gifts/createGifts")
-local createInbox = require("../../src/modules/inbox/createInbox")
+local createDrops = require("../../modules/drops/createDrops")
+local createGamePasses = require("../../modules/gamePasses/createGamePasses")
+local createGifts = require("../../modules/gifts/createGifts")
+local createInbox = require("../../modules/inbox/createInbox")
 local createMarkersPlugin = require("../../src/core/operations/createMarkersPlugin")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
-local createOrders = require("../../src/modules/orders/createOrders")
-local createReceipts = require("../../src/modules/receipts/createReceipts")
-local createShared = require("../../src/modules/shared/createShared")
+local createOrders = require("../../modules/orders/createOrders")
+local createReceipts = require("../../modules/receipts/createReceipts")
+local createShared = require("../../modules/shared/createShared")
 local createStore = require("../../src/core/store/createStore")
-local createTransactions = require("../../src/modules/transactions/createTransactions")
+local createTransactions = require("../../modules/transactions/createTransactions")
 local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 local fs = require("@lune/fs")
 local listSources = require("../libraries/listSources")
@@ -45,10 +45,12 @@ end
 -- Every zone name a `*Format.luau` of the library declares: a constant whose name says ZONE.
 local function declaredZones(): { string }
     local zones: { string } = {}
-    for _, path in listSources("src") do
-        if string.sub(path, -11) == "Format.luau" then
-            for zone in string.gmatch(fs.readFile(path), '[%w_]*ZONE[%w_]*%s*=%s*"([^"]+)"') do
-                table.insert(zones, asListed(zone))
+    for _, root in { "src", "modules" } do
+        for _, path in listSources(root) do
+            if string.sub(path, -11) == "Format.luau" then
+                for zone in string.gmatch(fs.readFile(path), '[%w_]*ZONE[%w_]*%s*=%s*"([^"]+)"') do
+                    table.insert(zones, asListed(zone))
+                end
             end
         end
     end

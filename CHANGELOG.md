@@ -5,25 +5,35 @@ What changes for a game that uses the library. The requirements have their own c
 
 ## 0.1.0 (unreleased)
 
-The first API a game writes against. Nothing is published to Wally or pesde yet: install it as a
-git submodule ([Getting started](docs/getting-started.md)).
+The first API a game writes against. Nothing is published to a registry, and nothing will be: the
+core and each module are packages a game installs from git with pesde, at one tag
+([Installation](docs/installation.md)), or from a git submodule.
+
+### The packages
+
+`Kura`, the core (`src`), exports no module. Each module is a package of its own (`modules/<name>`),
+installed only by a game that wants it, whose entry gives `create(store, ...)`:
+`Receipts.create`, `GamePasses.create`, `Inbox.create` (with `Inbox.sweepOutbox` for a tool),
+`Gifts.create`, `Drops.create`, `Orders.create`, `Transactions.create` (with
+`Transactions.sweepTransactions`), `Shared.create`, `Switches.create`, `Audit.create` (with
+`Audit.createAnalyticsSink` and `Audit.mapEconomyEvents`), `PlayerText.create` and
+`RateLimit.create`. The types of a module are named through its entry (`Receipts.ReceiptInfo`).
 
 ### The entry
 
-`require(ServerStorage.Kura)` gives everything a game uses:
+`require(ServerStorage.Packages.Kura)` gives the core:
 
 - **Core**: `createStore(options)`, `createRobloxServices(options?)`,
   `bindPlayers(store, messages?)`, `perItem(items, count)`, `buildName`,
   `parseName`, `erasurePatterns(manifest, testers?)`, `readPages(list, wait, draw)`,
-  `noYield(fn, ...)` and `callGame(detect, fn, ...)`.
-- **Modules**, each created on the instance: `createReceipts`, `createGamePasses`, `createInbox`,
-  `createDrops`, `createTransactions`, `createSwitches`, `createAudit` with `createAnalyticsSink`
-  and `mapEconomyEvents`, `createPlayerText` with `createRobloxTextFilter`, and `serializers`. For
-  tools: `sweepOutbox` and `sweepTransactions`. The entry is the only way to load a module.
+  `noYield(fn, ...)`, `callGame(detect, fn, ...)`, `serializers` and `createRobloxTextFilter`.
+- **For modules**: `plugin`, what a module builds on beyond the store and its host (the stored
+  record, `readRecord` and `writeRecord`, and the generic helpers of the core). A game never needs it.
 - **Types**: `Store`, `Config`, `Slice<T>`, `Valuable<T>`, `Operation<A, R, T>`, `Result<R>`, `Reason`,
-  `Pending<R>`, `SaveOutcome`, `Session`, the definitions, and what each module returns.
+  `Pending<R>`, `SaveOutcome`, `Session`, the definitions, the types of the entry `testing`, and
+  what a module is built on.
 
-`require(Kura.testing)` is a second entry, for a game's own Lune specs:
+`Kura.loadTesting()` loads a second entry, for a game's own Lune specs:
 `createMemoryWorld()` (several servers, one clock, `failNext`, `stop`, `freeze`,
 `announceRestart`), `checkDeclarations(declare)`, `checkGameCode(declare, samples?)`, which
 calls every function of the game once and fails on a yield or an error, and `snapshot(options)`

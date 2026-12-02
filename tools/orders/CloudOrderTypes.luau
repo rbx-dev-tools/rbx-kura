@@ -2,7 +2,7 @@
 -- bot places an order in a record's key from outside the game, with the transform a server runs,
 -- through the data store entries of Open Cloud. It runs in Lune, never in Roblox.
 local CloudTypes = require("../../bench/cloud/CloudTypes")
-local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
+local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 

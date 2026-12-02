@@ -1,7 +1,7 @@
 -- Recipes page: settings a player changes on any server, in an instance of the `unlocked` mode.
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 type Settings = { music: number, language: string }
 

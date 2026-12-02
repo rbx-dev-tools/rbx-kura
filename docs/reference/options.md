@@ -8,7 +8,7 @@ An option is written next to the other fields, at one of three **scopes**: the i
 
 <!-- example: reference/optionScopes -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 return function(services: Kura.Services)
     -- The instance: for every slice that sets nothing itself.
@@ -218,7 +218,7 @@ These fields describe a declaration; they are not trade-offs.
 - `testers` isolates players by configuration, by user id: `{ [1234567890] = { tester = "qa" } }` gives that player another profile under the same id, in the same store, on a live server as in Studio. No code change.
 - `acknowledgedReset` states a reset on a live server: a string, the new `storeName`. The library keeps the store names a game has used in a manifest (the fixed store `kura.manifest`), for live servers, Studio and tests apart; on a live server, a `storeName` the manifest does not list while it lists others fails the start in `bindPlayers` until `acknowledgedReset` names it. Studio and tests report the new name and go on. A second store of the same game (a settings store beside the players' one, a store per place) is a new name too: its first live start names it in `acknowledgedReset`, and `acknowledgedReset = storeName` states that every name the expression gives is wanted.
 - `kinds` declares the records a player has beside the profile: `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. A slice says which kind holds it with `kind = "slot"` or `kind = "member"`; a slice with no `kind` is held by profiles and world records. See [Several records per player](api.md#several-records-per-player).
-- `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createStore` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `Kura.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#the-package)). `bindPlayers` and the modules use the services of the instance; a game that needs them itself (the ports of the switches or the audit) reads `store.host.services`.
+- `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createStore` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `Kura.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#the-core)). `bindPlayers` and the modules use the services of the instance; a game that needs them itself (the ports of the switches or the audit) reads `store.host.services`.
 
 Each module takes its own settings in its `create` call: see [receipts](../modules/receipts.md), [transfers](../modules/transfers.md), [trades](../modules/trades.md), [audit and switches](../modules/audit-and-switches.md) and [player text](../modules/player-text.md).
 
@@ -244,7 +244,7 @@ A player who joins starts from the defaults of every slice, and keeps what they 
 
 ## Options of a shared kind
 
-`createShared(store, definition)` ([shared data](../modules/shared.md)) takes its own options, next to `kind` and `default`. An unknown field raises at the call.
+`Shared.create(store, definition)` ([shared data](../modules/shared.md)) takes its own options, next to `kind` and `default`. An unknown field raises at the call.
 
 | Option | Default | What it bounds |
 |---|---|---|

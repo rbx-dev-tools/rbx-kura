@@ -1,5 +1,6 @@
 -- Orders page: what a support tool does with the orders module, on any server.
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Orders = require("../../../../modules/orders") -- shown: local Orders = require(game:GetService("ServerStorage").Packages.Orders)
 
 --- page
 type Coins = { balance: number }
@@ -13,7 +14,7 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
             return { balance = math.max(data.balance - amount, 0) }, nil
         end,
     })
-    local orders = Kura.createOrders(store) -- before the first load
+    local orders = Orders.create(store) -- before the first load
 
     -- Each call yields, and answers a Result.
     local function refund(userId: number, purchaseId: string, coinsGiven: number)

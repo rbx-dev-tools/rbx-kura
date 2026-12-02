@@ -1,6 +1,7 @@
 -- Makes each mistake of the troubleshooting page and checks that the page quotes what the library
 -- says: a message that changes fails here.
 local Kura = require("../../../src")
+local Receipts = require("../../../modules/receipts")
 local SpecTypes = require("../../spec/SpecTypes")
 local Testing = require("../../../src/testing")
 local fs = require("@lune/fs")
@@ -164,7 +165,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(if big.ok then nil else big.reason, "TooLarge")
         expectQuoted(expect, tostring(if big.ok then nil else big.detail))
         local late = expect.fails(function()
-            Kura.createReceipts(store)
+            Receipts.create(store)
         end)
         expectQuoted(expect, quoted(late))
     end)

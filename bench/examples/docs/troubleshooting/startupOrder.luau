@@ -1,13 +1,15 @@
 -- Troubleshooting page: the order of a server's start.
+local Inbox = require("../../../../modules/inbox")
 local Kura = require("../../../../src")
+local Receipts = require("../../../../modules/receipts")
 local declareCoins = require("../recipes/coins")
 
 return function(services: Kura.Services)
     --- page
     local store = Kura.createStore({ services = services, storeName = "mygame" }) -- shown: local store = Kura.createStore({ storeName = "mygame" })
     -- 1. Every module, then every slice and operation: no wait in between.
-    local receipts = Kura.createReceipts(store)
-    local inbox = Kura.createInbox(store)
+    local receipts = Receipts.create(store)
+    local inbox = Inbox.create(store)
     local shared = declareCoins(store)
     -- 2. Only then load players. Without this line (or your own `loadAsync`), every call answers
     --    "NotLoaded" and `read` answers nil.

@@ -1,5 +1,6 @@
 -- Recipes page: a developer product that gives coins.
 local Kura = require("../../../../src")
+local Receipts = require("../../../../modules/receipts")
 
 -- `game` and `Enum` are `any` here: the standard platform the analysis runs on knows no Roblox
 -- global.
@@ -7,7 +8,7 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, game:
     --- page
     local COINS_500 = 1234567890 -- the id of your developer product
 
-    local receipts = Kura.createReceipts(store) -- before any player is loaded
+    local receipts = Receipts.create(store) -- before any player is loaded
     local purchase = coins.operation({
         name = "Coins.purchase",
         category = "Purchase",

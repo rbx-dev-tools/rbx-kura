@@ -1,4 +1,5 @@
 local Kura = require("../../../../src")
+local Receipts = require("../../../../modules/receipts")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local giftProducts = require("./giftProducts")
@@ -10,7 +11,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("the receiver is saved before the prompt and gets the gems once", function(expect)
         local world = Testing.createMemoryWorld()
         local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
-        local receipts = Kura.createReceipts(store)
+        local receipts = Receipts.create(store)
         local prompted: { number } = {}
         local shop = giftProducts(store, receipts, function(_, productId: number)
             table.insert(prompted, productId)
@@ -21,7 +22,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(store.loadAsync(GIVER).ok)
         expect.truthy(shop.promptGift(GIVER, FRIEND).ok)
         expect.equal(prompted, { GEMS_GIFT })
-        local receipt: Kura.ReceiptInfo = { PurchaseId = "p1", PlayerId = GIVER, ProductId = GEMS_GIFT }
+        local receipt: Receipts.ReceiptInfo = { PurchaseId = "p1", PlayerId = GIVER, ProductId = GEMS_GIFT }
         expect.equal(receipts.process(receipt), "PurchaseGranted")
         expect.equal(receipts.process(receipt), "PurchaseGranted")
         world.advance(60)

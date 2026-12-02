@@ -7,9 +7,9 @@ local ServiceTypes = require("../services/ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
-local createInbox = require("../../modules/inbox/createInbox")
+local createInbox = require("../../../modules/inbox/createInbox")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createReceipts = require("../../modules/receipts/createReceipts")
+local createReceipts = require("../../../modules/receipts/createReceipts")
 local createStore = require("../store/createStore")
 
 type Settings = { music: boolean, volume: number }

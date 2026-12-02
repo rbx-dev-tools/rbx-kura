@@ -5,9 +5,9 @@
 --   lune run mutate -- show <n>
 --   lune run mutate -- apply <n>
 --
--- `apply` changes one line of one file of `src/modules/transactions` in place. The caller then
+-- `apply` changes one line of one file of `modules/transactions` in place. The caller then
 -- runs the specs (`lune run spec transactions`), which must fail, and puts the file back
--- (`git checkout -- src/modules/transactions`). A mutant may loop for ever: run the specs under a
+-- (`git checkout -- modules/transactions`). A mutant may loop for ever: run the specs under a
 -- time limit and a memory limit, and count a killed run as a caught mutant. The list is
 -- `bench/transactions/mutants.luau`.
 local fs = require("@lune/fs")
@@ -15,7 +15,7 @@ local mutants = require("../bench/transactions/mutants")
 local process = require("@lune/process")
 local stdio = require("@lune/stdio")
 
-local FOLDER = "src/modules/transactions"
+local FOLDER = "modules/transactions"
 
 local function fail(message: string): never
     stdio.ewrite(message .. "\n")

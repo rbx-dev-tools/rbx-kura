@@ -9,21 +9,26 @@ Every script on this page is run by the tests of the library at every change, so
 
 ## 1. Install
 
-The library is not on Wally or pesde yet. Add the repository as a git submodule:
+Kura is one package for the core and one per module, installed from git with [pesde](https://pesde.dev): nothing is published to a registry. This page uses the core, the receipts and the inbox. In the `pesde.toml` of your game:
 
-```sh
-git submodule add https://github.com/rbx-dev-tools/rbx-playerdata vendor/rbx-playerdata
+```toml
+[dependencies]
+Kura = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "src" }
+Receipts = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/receipts" }
+Inbox = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/inbox" }
 ```
 
-Then, in your Rojo project file, put its `src` folder in ServerStorage under the name `Kura`:
+Run `pesde install`, then put the folder it writes in ServerStorage under the name `Packages` in your Rojo project file:
 
 ```json
 {
   "ServerStorage": {
-    "Kura": { "$path": "vendor/rbx-playerdata/src" }
+    "Packages": { "$path": "roblox_packages" }
   }
 }
 ```
+
+[Installation](installation.md) lists every package, and the git submodule for a game without pesde.
 
 The library runs on the server only. A client never writes its own data.
 
@@ -35,7 +40,7 @@ Create a Script in ServerScriptService and paste this into it:
 ```luau
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
-local Kura = require(ServerStorage.Kura)
+local Kura = require(ServerStorage.Packages.Kura)
 
 local store = Kura.createStore({ storeName = "mygame" })
 
@@ -148,7 +153,7 @@ Create a developer product in the Creator Hub and note its id. The **receipts** 
 
 <!-- example: tutorial/robux.receipts -->
 ```luau
-local receipts = Kura.createReceipts(store)
+local receipts = Receipts.create(store)
 ```
 
 Tell it which operation a product runs, and with what. With the other declarations, before `bindPlayers`:
@@ -208,7 +213,7 @@ The **inbox** module carries the gift. Create it next to `receipts`:
 
 <!-- example: tutorial/gifts.inbox -->
 ```luau
-local inbox = Kura.createInbox(store)
+local inbox = Inbox.create(store)
 ```
 
 A gift is two operations: one takes the coins from the sender, the other gives them to the receiver. Both get the same arguments. Add them before `bindPlayers`:
@@ -320,11 +325,13 @@ Every step put together, as the tests of the library run it:
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local ServerStorage = game:GetService("ServerStorage")
-    local Kura = require(ServerStorage.Kura)
+    local Kura = require(ServerStorage.Packages.Kura)
+    local Inbox = require(ServerStorage.Packages.Inbox)
+    local Receipts = require(ServerStorage.Packages.Receipts)
 
     local store = Kura.createStore({ storeName = "mygame" })
-    local receipts = Kura.createReceipts(store)
-    local inbox = Kura.createInbox(store)
+    local receipts = Receipts.create(store)
+    local inbox = Inbox.create(store)
 
     type Coins = { balance: number }
     local coins = store.slice<<Coins>>({

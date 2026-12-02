@@ -5,10 +5,10 @@
 --   T1  an item is in a bag while no record created it, or the list of what a record has on the
 --       ground disagrees with the marks in its bag, or (at rest) an item is still on the ground
 --   T3  an item was received more or fewer times than it was given
-local DropFormat = require("../../src/modules/drops/DropFormat")
+local DropFormat = require("../../modules/drops/DropFormat")
 local TransferGameTypes = require("./TransferGameTypes")
 local TransferTypes = require("./TransferTypes")
-local readGround = require("../../src/modules/drops/readGround")
+local readGround = require("../../modules/drops/readGround")
 local shaped = require("./shaped")
 
 local SAMPLE: TransferGameTypes.Bag = { items = {}, minted = {}, gave = {}, got = {} }

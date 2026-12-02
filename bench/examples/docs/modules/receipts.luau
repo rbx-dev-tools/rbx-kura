@@ -1,7 +1,8 @@
 -- Receipts page: a ModuleScript that declares everything a shop of developer products needs.
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Receipts = require("../../../../modules/receipts") -- shown: local Receipts = require(game:GetService("ServerStorage").Packages.Receipts)
 
 type Gems = { amount: number }
 
@@ -9,7 +10,7 @@ type Gems = { amount: number }
 local GEMS_100, GEMS_550, STARTER_PACK = 1234567890, 1234567891, 1234567892
 
 return function(store: Kura.Store)
-    local receipts = Kura.createReceipts(store) -- before any player is loaded
+    local receipts = Receipts.create(store) -- before any player is loaded
     local gems = store.slice<<Gems>>({
         key = "gems",
         default = { amount = 0 },

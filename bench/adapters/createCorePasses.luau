@@ -4,10 +4,10 @@
 -- game calls on PromptGamePassPurchaseFinished.
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameFormat = require("../game/GameFormat")
-local GamePassTypes = require("../../src/modules/gamePasses/GamePassTypes")
+local GamePassTypes = require("../../modules/gamePasses/GamePassTypes")
 local GameTypes = require("../game/GameTypes")
 local KuraTypes = require("../../src/KuraTypes")
-local createGamePasses = require("../../src/modules/gamePasses/createGamePasses")
+local createGamePasses = require("../../modules/gamePasses/createGamePasses")
 
 local PASS_NAME = "pass"
 

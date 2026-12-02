@@ -1,3 +1,4 @@
+local GamePasses = require("../../../../modules/gamePasses")
 local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
@@ -11,7 +12,7 @@ return function(spec: SpecTypes.Spec)
         local owned = false
         local store = Kura.createStore({ services = world.server("game"), storeName = "docs" })
         local armory = store.slice<<{ swords: { string } }>>({ key = "armory", default = { swords = {} } })
-        local game = createPasses(store, armory, function(_: number, _: number): Kura.PassOwnership
+        local game = createPasses(store, armory, function(_: number, _: number): GamePasses.Ownership
             return { owned = owned, active = true }
         end)
         expect.truthy(store.loadAsync(USER).ok)

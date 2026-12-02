@@ -1,9 +1,9 @@
 -- Studio and testing page: a game's own test in Lune, with failures. Requiring this file runs it;
 -- its spec requires it.
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require("../vendor/rbx-playerdata/src")
-local Testing = require("../../../../src/testing") -- shown: local Testing = require("../vendor/rbx-playerdata/src/testing")
+local Kura = require("../../../../src") -- shown: local Kura = require("../roblox_packages/Kura")
 local declareCoins = require("../recipes/coins") -- shown: local declareCoins = require("../src/server/declareCoins")
+local Testing = Kura.loadTesting()
 
 local USER = 1234567890
 local world = Testing.createMemoryWorld()

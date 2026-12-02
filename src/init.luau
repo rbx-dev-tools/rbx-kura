@@ -1,61 +1,43 @@
--- Kura: the one entry a game requires, re-exports only. A game builds one instance with
--- `createStore(options)`, declares its slices and operations on it, and turns on the modules
--- it needs with their `create<Module>` function, each given that instance. On Roblox the library
--- finds the engine itself; a spec passes `services` in the options:
+-- Kura: the core, the one entry a game requires, re-exports only. A game builds one instance with
+-- `createStore(options)` and declares its slices and operations on it. Each module (receipts, the
+-- inbox, trades...) is a package of its own the game installs only if it wants it, and turns on
+-- with its `create` function, given that instance (docs/installation.md):
 --
---   local Kura = require(ServerStorage.Kura)
+--   local Kura = require(ServerStorage.Packages.Kura)
+--   local Receipts = require(ServerStorage.Packages.Receipts)
 --   local store = Kura.createStore({ storeName = "mygame" })
---   local receipts = Kura.createReceipts(store)
+--   local receipts = Receipts.create(store)
 --
--- A module a game never creates costs nothing: it registers no plug-in and its zone never appears
--- in a record. What a game's specs use (the memory world with failure injection, the check of
--- the declarations) is the entry `testing/` (`init.luau` there), which this file does not load.
-local AuditTypes = require("@self/modules/audit/AuditTypes")
+-- This entry loads no module. A module reaches the core through this entry alone: the store, its
+-- `host` (design 11.1) and `plugin`, the parts of the core a module builds on. On Roblox the
+-- library finds the engine itself; a spec passes `services` in the options. What a game's specs
+-- use (the memory world with failure injection, the check of the declarations) is the entry
+-- `testing/`, which `loadTesting()` loads on demand and this file never does at load time.
 local ControlTypes = require("@self/core/control/ControlTypes")
-local DropTypes = require("@self/modules/drops/DropTypes")
-local GamePassTypes = require("@self/modules/gamePasses/GamePassTypes")
-local GiftTypes = require("@self/modules/gifts/GiftTypes")
-local InboxTypes = require("@self/modules/inbox/InboxTypes")
 local KuraTypes = require("@self/KuraTypes")
+local LibraryTypes = require("@self/libraries/LibraryTypes")
 local NamingTypes = require("@self/core/naming/NamingTypes")
-local OrdersTypes = require("@self/modules/orders/OrdersTypes")
-local PlayerTextTypes = require("@self/modules/playerText/PlayerTextTypes")
-local ReceiptTypes = require("@self/modules/receipts/ReceiptTypes")
+local RecordTypes = require("@self/core/record/RecordTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
-local SharedTypes = require("@self/modules/shared/SharedTypes")
-local SwitchTypes = require("@self/modules/switches/SwitchTypes")
-local TransactionTypes = require("@self/modules/transactions/TransactionTypes")
+local TestingTypes = require("@self/testing/TestingTypes")
 local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
 local callGame = require("@self/libraries/callGame")
-local createAnalyticsSink = require("@self/modules/audit/createAnalyticsSink")
-local createAudit = require("@self/modules/audit/createAudit")
-local createDrops = require("@self/modules/drops/createDrops")
-local createGamePasses = require("@self/modules/gamePasses/createGamePasses")
-local createGifts = require("@self/modules/gifts/createGifts")
-local createInbox = require("@self/modules/inbox/createInbox")
-local createOrders = require("@self/modules/orders/createOrders")
-local createPlayerText = require("@self/modules/playerText/createPlayerText")
-local createReceipts = require("@self/modules/receipts/createReceipts")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
 local createRobloxTextFilter = require("@self/core/services/createRobloxTextFilter")
-local createShared = require("@self/modules/shared/createShared")
 local createStore = require("@self/core/store/createStore")
-local createSwitches = require("@self/modules/switches/createSwitches")
-local createTransactions = require("@self/modules/transactions/createTransactions")
 local erasurePatterns = require("@self/core/naming/erasurePatterns")
 local generateErasureTemplates = require("@self/core/naming/generateErasureTemplates")
 local idOf = require("@self/core/naming/idOf")
-local mapEconomyEvents = require("@self/modules/audit/mapEconomyEvents")
+local loadTesting = require("@self/core/store/loadTesting")
 local noYield = require("@self/libraries/noYield")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
+local pluginSurface = require("@self/core/plugin/pluginSurface")
 local readPages = require("@self/libraries/readPages")
 local reconcileRecords = require("@self/core/records/reconcileRecords")
-local serializers = require("@self/modules/serializers/serializers")
+local serializers = require("@self/serializers/serializers")
 local subjectOf = require("@self/core/naming/subjectOf")
-local sweepOutbox = require("@self/modules/inbox/sweepOutbox")
-local sweepTransactions = require("@self/modules/transactions/sweepTransactions")
 
 export type Store = KuraTypes.Store
 export type Config = KuraTypes.Config
@@ -137,40 +119,34 @@ export type RecordVersion = KuraTypes.RecordVersion
 export type RestoreOptions = KuraTypes.RestoreOptions
 export type Member = KuraTypes.Member
 export type ErasureTemplates = NamingTypes.ErasureTemplates
--- The modules: what each `create<Module>` returns, and what the game hands to it or gets from it.
-export type Receipts = ReceiptTypes.Receipts
-export type ReceiptInfo = ReceiptTypes.ReceiptInfo
-export type ReceiptAnswer = ReceiptTypes.Answer
-export type ReceiptDecision = ReceiptTypes.Decision
-export type GamePasses = GamePassTypes.GamePasses
-export type PassOwnership = GamePassTypes.Ownership
-export type PassStatus = GamePassTypes.Status
-export type Inbox = InboxTypes.Inbox
-export type Transfer = InboxTypes.Transfer
-export type Delivery = InboxTypes.Delivery
-export type Orders = OrdersTypes.Orders
-export type SupportOrder = OrdersTypes.SupportOrder
-export type OrdersView = OrdersTypes.OrdersView
-export type OrderSender = OrdersTypes.Sender
-export type Gifts = GiftTypes.Gifts
-export type Transactions = TransactionTypes.Transactions
-export type Switches = SwitchTypes.Switches
-export type Drops = DropTypes.Drops
-export type PlayerText = PlayerTextTypes.PlayerText
-export type TextEntry = PlayerTextTypes.Entry
-export type Audit = AuditTypes.Audit
--- Data several servers write at once (P6, design 34): a guild, a counter.
-export type Shared<T> = SharedTypes.Shared<T>
-export type SharedDefinition<T> = SharedTypes.Definition<T>
-export type SharedOperation<A, R, T> = SharedTypes.Operation<A, R, T>
-export type SharedOperationDefinition<T, A, R> = SharedTypes.OperationDefinition<T, A, R>
-export type AuditSink = AuditTypes.Sink
--- What the tools of the package take and answer (`sweepOutbox`, `sweepTransactions`).
-export type InboxLimits = InboxTypes.Limits
-export type Swept = InboxTypes.Swept
-export type SweepPorts = TransactionTypes.SweepPorts
-export type SweepReport = TransactionTypes.SweepReport
-export type DecisionStore = TransactionTypes.DecisionStore
+-- What a module builds on beyond the types above (design 11.1): a module is a package of its own
+-- that names the core's types through this entry, as a third-party plug-in would.
+export type NamedStep = KuraTypes.NamedStep
+export type StepsMode = KuraTypes.StepsMode
+export type Tried = KuraTypes.Tried
+export type PendingControl<R> = KuraTypes.PendingControl<R>
+export type Signal<T...> = LibraryTypes.Signal<T...>
+export type Gate<T> = LibraryTypes.Gate<T>
+export type Resume = LibraryTypes.Resume
+export type Stamp = LibraryTypes.Stamp
+export type Analytics = ServiceTypes.Analytics
+export type TextFilter = ServiceTypes.TextFilter
+export type FilterContext = ServiceTypes.FilterContext
+export type FilteredText = ServiceTypes.FilteredText
+-- A record as stored (design 5), what `plugin.readRecord` answers and `plugin.writeRecord` takes.
+export type StoredRecord = RecordTypes.Record
+export type RecordProblem = RecordTypes.Problem
+export type RecordWritten = RecordTypes.Written
+-- What the entry `testing/` takes and answers (`loadTesting()`), named here since a function call
+-- names no type: its types file is the one file of `testing/` this entry requires, and it loads nothing.
+export type MemoryWorld = TestingTypes.MemoryWorld
+export type PlayersStage = TestingTypes.PlayersStage
+export type FailWhen = TestingTypes.FailWhen
+export type FailOp = TestingTypes.FailOp
+export type SnapshotFiles = TestingTypes.SnapshotFiles
+export type SnapshotJson = TestingTypes.Json
+export type SnapshotOptions = TestingTypes.SnapshotOptions
+export type CheckMigrationsOptions = TestingTypes.CheckMigrationsOptions
 
 return {
     -- The core.
@@ -193,37 +169,6 @@ return {
     reconcileRecords = reconcileRecords,
     -- An amount summed over the items of a list, cached per frozen item (A10, design 19.3, 35.7).
     perItem = perItem,
-    -- Developer products: the purchase id and the grant in one write (T5).
-    createReceipts = createReceipts,
-    -- Game passes: a permanent good granted once, only on a pass that was bought (T7).
-    createGamePasses = createGamePasses,
-    -- Gifts and every other transfer from one record to another, through the inbox (T3).
-    createInbox = createInbox,
-    -- A developer product one player buys for another, sent through the inbox (A33).
-    createGifts = createGifts,
-    -- Admin and support orders on a record held anywhere or by nobody, applied once by its owner,
-    -- a hold on value, and refunds (T3, X4, T6).
-    createOrders = createOrders,
-    -- For a tool: delivers what an outbox left behind (T3).
-    sweepOutbox = sweepOutbox,
-    -- Trades between records this server holds, all or nothing (T2).
-    createTransactions = createTransactions,
-    -- For a tool: clears orphan transactions (T6).
-    sweepTransactions = sweepTransactions,
-    -- Data several servers write at once with no owner: a guild, a global counter (P6, design 34).
-    createShared = createShared,
-    -- Features a game turns off live (X1).
-    createSwitches = createSwitches,
-    -- Items dropped on the ground and picked up by someone else (T1); built on the inbox.
-    createDrops = createDrops,
-    -- Text a player wrote, stored raw and filtered at display (E11).
-    createPlayerText = createPlayerText,
-    createRobloxTextFilter = createRobloxTextFilter,
-    -- One event per operation applied, handed to a sink in batches (I2, I5).
-    createAudit = createAudit,
-    createAnalyticsSink = createAnalyticsSink,
-    -- The economy events of AnalyticsService one audit event stands for (I5); pure.
-    mapEconomyEvents = mapEconomyEvents,
     -- Serializers of Roblox datatypes and their combinators, for the `serializer` of a slice (S4).
     serializers = serializers,
     -- Runs a function that must not yield (A12): `noYield` raises "Yielding is not allowed"
@@ -233,4 +178,11 @@ return {
     callGame = callGame,
     -- Every page of a data store listing, with a retry per page (ListKeysAsync, ListVersionsAsync).
     readPages = readPages,
+    -- The text filter of the engine, for a game that builds its services itself (E11).
+    createRobloxTextFilter = createRobloxTextFilter,
+    -- What a module builds on beyond the store and its host (design 11.1): the stored record and
+    -- the generic helpers of the core. A game never needs it.
+    plugin = pluginSurface,
+    -- The entry `testing/` for a game's Lune specs, loaded on demand (A8, A15).
+    loadTesting = loadTesting,
 }

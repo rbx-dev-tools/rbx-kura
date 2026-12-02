@@ -8,7 +8,7 @@ local CoreAdapterFormat = require("./CoreAdapterFormat")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameTypes = require("../game/GameTypes")
 local KuraTypes = require("../../src/KuraTypes")
-local createShared = require("../../src/modules/shared/createShared")
+local createShared = require("../../modules/shared/createShared")
 
 export type Guild = { bank: number, ledger: { [string]: number }, members: { [string]: boolean } }
 export type Eggs = { count: number }

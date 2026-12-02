@@ -2,7 +2,7 @@
 -- `game` is `any` here: the standard platform the analysis runs on knows no Roblox global.
 return function(game: any)
     --- page
-    local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+    local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
     -- The same `storeName` as your `createStore` in Studio. The last argument says "this is
     -- Studio", which lets the negative ids of a local playtest name a key.

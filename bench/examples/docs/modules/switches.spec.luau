@@ -1,4 +1,5 @@
 local Kura = require("../../../../src")
+local Receipts = require("../../../../modules/receipts")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local declareSwitches = require("./switches")
@@ -13,7 +14,7 @@ return function(spec: SpecTypes.Spec)
         services.server.isStudio = true
         local store = Kura.createStore({ services = services, storeName = "mygame" })
         local game = declareSwitches(store)
-        local receipts = Kura.createReceipts(store)
+        local receipts = Receipts.create(store)
         receipts.handleWith(501, function(_): boolean
             return true
         end)

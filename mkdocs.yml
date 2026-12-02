@@ -130,55 +130,12 @@ extra:
       link: https://github.com/rbx-dev-tools/rbx-playerdata
       name: KuraStore on GitHub
 
-# The pages a game developer reads come first; Internals, the design and its proofs, last.
-nav:
-  - Home: index.md
-  - Getting started:
-      - Build a small game: getting-started.md
-  - Guides:
-      - The example game: guides/example-game.md
-      - Recipes: guides/recipes.md
-      - Studio and testing: guides/studio-and-testing.md
-      - Serializers for Roblox types: guides/roblox-serializers.md
-      - Deploying a format change: guides/deploying-a-format-change.md
-      - Troubleshooting: guides/troubleshooting.md
-  - Concepts:
-      - Order of execution: concepts/order-of-execution.md
-      - Sessions and the lease: concepts/sessions.md
-      - When value can move: concepts/moving-value.md
-      - Named operations: concepts/operations.md
-      - Modules as plug-ins: concepts/modules.md
-      - Writing a small module: concepts/writing-a-module.md
-      - What is promised: guarantees.md
-      - Compared with ProfileStore: comparison.md
-  - Modules:
-      - Receipts: modules/receipts.md
-      - Game passes: modules/game-passes.md
-      - Transfers and dropped items: modules/transfers.md
-      - Orders, holds and refunds: modules/orders.md
-      - Shared data (guilds, counters): modules/shared.md
-      - Trades (hardening): modules/trades.md
-      - Audit and switches: modules/audit-and-switches.md
-      - Player text: modules/player-text.md
-      - Rate limit: modules/rate-limit.md
-  - Reference:
-      - API: reference/api.md
-      - Options: reference/options.md
-      - Reasons: reference/reasons.md
-  - Internals:
-      - Requirements: requirements.md
-      - Design of the core: design.md
-      - The bench: bench.md
-      - Baseline, ProfileStore: bench-baseline.md
-      - Transfers, proof: transfers.md
-      - Immutability, a study: immutability.md
-      - Values, buffers and serializers: values.md
-      - Studio tests: studio.md
-      - Transactions, proof: transactions.md# The pages a game developer reads come first; the design and its proofs are
+# The pages a game developer reads come first; the design and its proofs are
 # left out of the sidebar and listed on the Internals page, the last entry.
 nav:
   - Home: index.md
   - Getting started: getting-started.md
+  - Installation: installation.md
   - Guides:
       - "Migrations: changing your data": guides/migrations.md
       - Reading data: guides/reading-data.md

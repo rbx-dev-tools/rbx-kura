@@ -4,6 +4,16 @@ For any game that sells game passes. Its promise: **a free trial never becomes a
 
 Since 2026-12-02 a player may try a pass for free, for a whole session and at least an hour. During the trial `UserOwnsGamePassAsync` answers true, and nothing fires when the trial ends. A game that grants something permanent when that call says yes (a sword, coins, a title kept in the record) gives it to every player who tried the pass. The platform's answer is `MarketplaceService:GetPassOwnershipAsync(player, passId)`: `Owned` when the pass was bought, `Active` when the player may use it now, bought or in a trial.
 
+## Installing it
+
+The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+
+```toml
+GamePasses = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/gamePasses" }
+```
+
+and require it beside the core: `local GamePasses = require(ServerStorage.Packages.GamePasses)`.
+
 ## What a game writes
 
 <!-- example: modules/gamePasses -->
@@ -18,9 +28,9 @@ local DOUBLE_COINS_PASS_ID = 7654321
 return function(
     store: Kura.Store,
     armory: Kura.Slice<Armory>,
-    check: (userId: number, passId: number) -> Kura.PassOwnership
+    check: (userId: number, passId: number) -> GamePasses.Ownership
 )
-    local passes = Kura.createGamePasses(store, {
+    local passes = GamePasses.create(store, {
         passes = { vip = VIP_PASS_ID, doubleCoins = DOUBLE_COINS_PASS_ID },
         check = check,
     })
@@ -80,6 +90,6 @@ The announcement of trials names `GetPassOwnershipAsync` as the replacement of `
 
 ## How it is proved
 
-- Specs of `createGamePasses`: a trial ends with the player away, a trial converted to a purchase, a check that fails, a revoked pass, `observe`.
+- Specs of `GamePasses.create`: a trial ends with the player away, a trial converted to a purchase, a check that fails, a revoked pass, `observe`.
 - The bench scenario `passTrials` (`lune run bench -- sweep --scenario passTrials --adapter kura`): trials that end away, a trial bought then a crash, a pass bought on another server, a quarter of the checks failing. The check at the end of each run: the good of the pass is there only for a player who bought it, and for every one who bought it and loaded after. 10 seeds, no violation.
 - Not on the real service: `GetPassOwnershipAsync` takes a `Player`, and a Luau Execution task has none. `UserOwnsGamePassAsync` takes a user id but cannot tell a trial from a purchase, which is the very fact this module guards against.

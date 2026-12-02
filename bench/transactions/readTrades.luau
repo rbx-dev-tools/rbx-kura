@@ -1,11 +1,11 @@
 -- Every record the player store holds, read from the service itself (no server, no cache), with
 -- its zone `tx` narrowed. A stored value that is not a record is reported.
 local TradeTypes = require("./TradeTypes")
-local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
+local TransactionFormat = require("../../modules/transactions/TransactionFormat")
 local TransferFormat = require("../transfers/TransferFormat")
 local WorldTypes = require("../sim/WorldTypes")
 local readRecord = require("../../src/core/record/readRecord")
-local readZone = require("../../src/modules/transactions/readZone")
+local readZone = require("../../modules/transactions/readZone")
 
 local function readTrades(world: WorldTypes.World, violations: { TradeTypes.Violation }): { TradeTypes.Stored }
     local stored: { TradeTypes.Stored } = {}

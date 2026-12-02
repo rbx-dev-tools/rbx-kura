@@ -1,7 +1,8 @@
 -- Trades page: a trade window between two players of one server.
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Transactions = require("../../../../modules/transactions") -- shown: local Transactions = require(game:GetService("ServerStorage").Packages.Transactions)
 
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } }
@@ -16,7 +17,7 @@ type Window = {
 }
 
 return function(store: Kura.Store)
-    local transactions = Kura.createTransactions(store)
+    local transactions = Transactions.create(store)
     local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
     local swords = store.slice<<Swords>>({ key = "swords", default = { owned = {} } })
     local pay = coins.operation({

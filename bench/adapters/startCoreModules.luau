@@ -7,7 +7,7 @@ local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local KuraTypes = require("../../src/KuraTypes")
 local createCoreAudit = require("./createCoreAudit")
-local createRateLimit = require("../../plugins/rateLimit/createRateLimit")
+local createRateLimit = require("../../modules/rateLimit/createRateLimit")
 
 local function startCoreModules(store: KuraTypes.Store, auditSink: ((event: AdapterTypes.AuditEvent) -> ())?)
     if auditSink ~= nil then

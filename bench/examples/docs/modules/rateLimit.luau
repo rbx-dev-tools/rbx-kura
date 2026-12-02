@@ -2,7 +2,7 @@
 local Kura = require("../../../../src")
 
 --- page
-local createRateLimit = require("../../../../plugins/rateLimit/createRateLimit") -- shown: local createRateLimit = require(game:GetService("ServerStorage").RateLimit.createRateLimit)
+local RateLimit = require("../../../../modules/rateLimit") -- shown: local RateLimit = require(game:GetService("ServerStorage").Packages.RateLimit)
 
 type Sign = { text: string }
 
@@ -18,7 +18,7 @@ return function(store: Kura.Store)
     --- piece use
     -- Three writes at once, then one every ten seconds: a fourth in a burst is refused with
     -- "Limited" before it runs, and changes nothing.
-    local limit = createRateLimit(store, { operations = { "Signs.write" }, perMinute = 6, burst = 3 })
+    local limit = RateLimit.create(store, { operations = { "Signs.write" }, perMinute = 6, burst = 3 })
     --- end piece
 
     -- Never yields. Answers why the write was refused, or nil.

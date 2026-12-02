@@ -2,7 +2,7 @@
 -- "<source>><target>#<seq>". An entry is on its way when it is parked, when it waits in an inbox
 -- above `applied`, or when it is in an outbox and its target neither applied it nor holds it. An
 -- outbox entry whose target applied it is only waiting for its acknowledgement: it is delivered.
-local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local TransferTypes = require("./TransferTypes")
 
 local function transferId(entry: InboxTypes.Delivery): string

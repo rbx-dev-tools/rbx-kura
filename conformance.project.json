@@ -22,6 +22,9 @@
           "$path": "bench/spec"
         }
       },
+      "modules": {
+        "$path": "modules"
+      },
       "src": {
         "$path": "src"
       }

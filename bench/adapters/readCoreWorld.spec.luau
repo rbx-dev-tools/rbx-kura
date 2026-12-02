@@ -1,5 +1,5 @@
 local CoreAdapterFormat = require("./CoreAdapterFormat")
-local InboxFormat = require("../../src/modules/inbox/InboxFormat")
+local InboxFormat = require("../../modules/inbox/InboxFormat")
 local SpecTypes = require("../spec/SpecTypes")
 local createRecord = require("../../src/core/record/createRecord")
 local createTemplate = require("../game/createTemplate")

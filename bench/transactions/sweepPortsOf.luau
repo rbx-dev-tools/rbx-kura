@@ -4,7 +4,7 @@
 -- the core's adapter (`createCoreSweep`) both build their sweep on.
 local KuraTypes = require("../../src/KuraTypes")
 local TradeTypes = require("./TradeTypes")
-local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
+local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local openSweepSession = require("./openSweepSession")
 
 local function sweepPortsOf(

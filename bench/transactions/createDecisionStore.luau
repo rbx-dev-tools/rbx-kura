@@ -5,7 +5,7 @@
 local DataStoreFormat = require("../fakes/DataStoreFormat")
 local SimFormat = require("../sim/SimFormat")
 local TradeFormat = require("./TradeFormat")
-local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
+local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local WorldTypes = require("../sim/WorldTypes")
 
 local function createDecisionStore(server: WorldTypes.Server, world: WorldTypes.World): TransactionTypes.DecisionStore

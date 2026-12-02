@@ -24,6 +24,7 @@ local WITHOUT_SIM = [[{
         "realcore": { "$path": "bench/realcore" },
         "spec": { "$path": "bench/spec" }
       },
+      "modules": { "$path": "modules" },
       "src": { "$path": "src" }
     }
   }
@@ -36,7 +37,8 @@ return function(spec: SpecTypes.Spec)
             return a.instance < b.instance
         end)
         expect.equal(place.mounts[1], { instance = "ServerStorage.bench.conformance", path = "bench/conformance" })
-        expect.equal(place.mounts[5], { instance = "ServerStorage.src", path = "src" })
+        expect.equal(place.mounts[5], { instance = "ServerStorage.modules", path = "modules" })
+        expect.equal(place.mounts[6], { instance = "ServerStorage.src", path = "src" })
         expect.equal(place.ignoredSuffixes, { ".spec.luau" })
         expect.fails(function()
             readPlaceMounts("not a project")

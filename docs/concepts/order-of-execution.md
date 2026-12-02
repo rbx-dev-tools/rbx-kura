@@ -143,7 +143,7 @@ flowchart LR
     P --> C
 ```
 
-- **A rule** refuses or watches a change, and saves nothing. `allow` is asked before a change and may refuse it; `applied` hears every change after it happened. You write a rule in your game in a few lines. A rule you want in several games can be put in a folder of its own with its tests, a **plug-in**, like `plugins/rateLimit`: that is only where the code lives, it works the same way.
+- **A rule** refuses or watches a change, and saves nothing. `allow` is asked before a change and may refuse it; `applied` hears every change after it happened. You write a rule in your game in a few lines. A rule you want in several games can be put in a folder of its own with its tests, a **plug-in**, like the package `rateLimit` (`modules/rateLimit`): that is only where the code lives, it works the same way.
 - **A module** is needed when something must be saved **in the same write** as the change: the purchase id beside the coins it granted, so a crash between two writes can never grant a purchase twice. The module owns a zone of the record and the core calls it at fixed points. The official modules cover purchases, game passes, gifts and trades; a module your game never turns on costs nothing and leaves no field in the record.
 
 | | A rule | A module |

@@ -20,7 +20,7 @@ Match on `result.reason`, never on `result`: the old type solver narrows a tag o
 
 <!-- example: reference/adviceFor -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 -- "retry": try again in a moment. "tell": tell the player. "ignore": nothing to do.
 -- "fix": a bug of the game. "operator": a person must look, and the data stays as it is.
@@ -117,7 +117,7 @@ The last column starts with the advice of `adviceFor` above:
 | `NotLoaded` | This server holds no session for the id. | Retry once the player is loaded (`observe`, `signals.loaded`); show nothing meanwhile. |
 | `Releasing` | The session is being released, or a teleport of it is under way. From a teleport: a release was asked for meanwhile (the player left), and the player was not sent. | Ignore: the player is leaving. |
 | `Closing` | The server is shutting down. An announced restart closes nothing: every record is saved at the announcement and again shortly before the time, and the sessions go on until the real shutdown. | Ignore: the next server loads the record. |
-| `Refused` | The operation or the edit returned `nil`; `detail` is the second result of the operation. From a shared operation (`createShared`): its `run` refused inside the write, and `detail` is what it returned. | Tell the player why (not enough coins). |
+| `Refused` | The operation or the edit returned `nil`; `detail` is the second result of the operation. From a shared operation (`Shared.create`): its `run` refused inside the write, and `detail` is what it returned. | Tell the player why (not enough coins). |
 | `NotConfirmed` | Value would move and this server's ownership is not confirmed ([When value can move](../concepts/moving-value.md)). | Retry shortly; grey out the button with `canMoveValue`. |
 | `Busy` | A trade reserves the slice until it is decided. From a teleport: a reserved slice still had something to collect after a few seconds, so nothing was written and the session goes on. | Retry in a second. |
 | `Closed` | A switch is off or cannot be read, or a plug-in or an `allow` hook of yours says the feature is closed. | Tell the player it is closed for now. |

@@ -2,13 +2,27 @@
 
 For any game that sells developer products. Its promise: **a purchase is never lost and never granted twice.**
 
+## Installing it
+
+The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+
+```toml
+Receipts = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/receipts" }
+# Only for gifts bought for another player, below, with the inbox they are sent through.
+Gifts = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/gifts" }
+Inbox = { repo = "rbx-dev-tools/rbx-playerdata", rev = "v0.1.0", path = "modules/inbox" }
+```
+
+and require it beside the core: `local Receipts = require(ServerStorage.Packages.Receipts)`.
+
 ## What a game writes
 
 A ModuleScript declares the products. Each is bound to a grant, and a grant is a [named operation](../concepts/operations.md):
 
 <!-- example: modules/receipts -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Receipts = require(game:GetService("ServerStorage").Packages.Receipts)
 
 type Gems = { amount: number }
 
@@ -16,7 +30,7 @@ type Gems = { amount: number }
 local GEMS_100, GEMS_550, STARTER_PACK = 1234567890, 1234567891, 1234567892
 
 return function(store: Kura.Store)
-    local receipts = Kura.createReceipts(store) -- before any player is loaded
+    local receipts = Receipts.create(store) -- before any player is loaded
     local gems = store.slice<<Gems>>({
         key = "gems",
         default = { amount = 0 },
@@ -68,7 +82,7 @@ One server Script wires it to the engine:
 <!-- example: modules/receiptsServer -->
 ```luau
 local ServerStorage = game:GetService("ServerStorage")
-local Kura = require(ServerStorage.Kura)
+local Kura = require(ServerStorage.Packages.Kura)
 local declareShop = require(ServerStorage.Game.shop) -- the module above
 
 local store = Kura.createStore({ storeName = "mygame" })
@@ -85,7 +99,7 @@ end
 
 ## The calls
 
-`createReceipts(store, config?)` registers the module, **before any player is loaded**. `config.kept` is how many purchase ids a record remembers (500 by default). `config.retrySaves` (0 by default) is how many times the same call saves again, 10 seconds apart, when the save of a granted purchase fails, while this server holds the record and is not closing; 0 answers `NotProcessedYet` at once and leaves the retry to the platform. A retry only saves: the grant is already in memory with its purchase id, so it never grants twice.
+`Receipts.create(store, config?)` registers the module, **before any player is loaded**. `config.kept` is how many purchase ids a record remembers (500 by default). `config.retrySaves` (0 by default) is how many times the same call saves again, 10 seconds apart, when the save of a granted purchase fails, while this server holds the record and is not closing; 0 answers `NotProcessedYet` at once and leaves the retry to the platform. A retry only saves: the grant is already in memory with its purchase id, so it never grants twice.
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -110,7 +124,7 @@ A product has one handler at a time. Binding it again replaces its handler, with
 
 ## Gifts bought for another player
 
-`createGifts(store, receipts, inbox)` packages that grant. The receipt names the buyer and the product, never the player the buyer chose, so the receiver is saved in the giver's record **before** the purchase prompt opens:
+`Gifts.create(store, receipts, inbox)` packages that grant. The receipt names the buyer and the product, never the player the buyer chose, so the receiver is saved in the giver's record **before** the purchase prompt opens:
 
 <!-- example: modules/giftProducts -->
 ```luau
@@ -118,8 +132,8 @@ type Gems = { count: number }
 -- `prompt(userId, productId)` opens `MarketplaceService:PromptProductPurchase` for that player.
 local GEMS_GIFT = 1234567890 -- a developer product of your game
 
-local inbox = Kura.createInbox(store)
-local gifts = Kura.createGifts(store, receipts, inbox)
+local inbox = Inbox.create(store)
+local gifts = Gifts.create(store, receipts, inbox)
 local gems = store.slice<<Gems>>({ key = "gems", default = { count = 0 } })
 -- The giver paid Robux: the debit moves nothing.
 local give = gems.operation({

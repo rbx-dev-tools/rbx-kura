@@ -1,35 +1,28 @@
 -- Constants of the testing helpers.
-local DropFormat = require("../modules/drops/DropFormat")
-local GamePassFormat = require("../modules/gamePasses/GamePassFormat")
-local GiftFormat = require("../modules/gifts/GiftFormat")
-local InboxFormat = require("../modules/inbox/InboxFormat")
-local OrdersFormat = require("../modules/orders/OrdersFormat")
-local ReceiptFormat = require("../modules/receipts/ReceiptFormat")
 local RecordsTypes = require("../core/records/RecordsTypes")
-local SharedFormat = require("../modules/shared/SharedFormat")
 local TestingTypes = require("./TestingTypes")
-local TransactionFormat = require("../modules/transactions/TransactionFormat")
 
 -- The zones of the record each official module owns (A15): a slice may not take one of these
--- names, whether the game turns the module on or not. The spec of the record overhead
+-- names, whether the game turns the module on or not, installed or not: the names are written here,
+-- since the core requires no module (docs/installation.md). The spec of the record overhead
 -- (`bench/overhead/RecordFieldsFormat.spec`) checks the list against the zones the modules register.
 local MODULE_ZONES: { { module: TestingTypes.ModuleName, zone: string } } = {
-    { module = "receipts", zone = ReceiptFormat.ZONE },
-    { module = "inbox", zone = InboxFormat.ZONE_SENT },
-    { module = "inbox", zone = InboxFormat.ZONE_APPLIED },
-    { module = "inbox", zone = InboxFormat.ZONE_OUTBOX },
-    { module = "inbox", zone = InboxFormat.ZONE_PARKED },
-    { module = "inbox", zone = InboxFormat.ZONE_INBOX },
-    { module = "inbox", zone = InboxFormat.ZONE_SENT_FLOOR },
-    { module = "inbox", zone = InboxFormat.ZONE_APPLIED_FLOOR },
-    { module = "orders", zone = OrdersFormat.ZONE_ORDERS },
-    { module = "orders", zone = OrdersFormat.ZONE_DONE },
-    { module = "orders", zone = OrdersFormat.ZONE_REFUSED },
-    { module = "orders", zone = OrdersFormat.ZONE_HOLD },
-    { module = "transactions", zone = TransactionFormat.ZONE },
-    { module = "gifts", zone = GiftFormat.ZONE },
-    { module = "drops", zone = DropFormat.ZONE_GROUND },
-    { module = "gamePasses", zone = GamePassFormat.ZONE },
+    { module = "receipts", zone = "receipts" },
+    { module = "inbox", zone = "sent" },
+    { module = "inbox", zone = "applied" },
+    { module = "inbox", zone = "outbox" },
+    { module = "inbox", zone = "parked" },
+    { module = "inbox", zone = "inbox" },
+    { module = "inbox", zone = "sentFloor" },
+    { module = "inbox", zone = "appliedFloor" },
+    { module = "orders", zone = "orders" },
+    { module = "orders", zone = "ordersDone" },
+    { module = "orders", zone = "ordersRefused" },
+    { module = "orders", zone = "hold" },
+    { module = "transactions", zone = "tx" },
+    { module = "gifts", zone = "giftIntents" },
+    { module = "drops", zone = "ground" },
+    { module = "gamePasses", zone = "passes" },
 }
 for _, entry in MODULE_ZONES do
     table.freeze(entry)
@@ -38,7 +31,7 @@ table.freeze(MODULE_ZONES)
 
 -- The zones a module names per kind the game declares (A15): `shared.<kind>` for the shared mode.
 local MODULE_ZONE_PREFIXES: { { module: TestingTypes.ModuleName, prefix: string } } = {
-    { module = "shared", prefix = SharedFormat.ZONE_PREFIX },
+    { module = "shared", prefix = "shared." },
 }
 for _, entry in MODULE_ZONE_PREFIXES do
     table.freeze(entry)

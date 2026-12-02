@@ -1,15 +1,15 @@
 -- The time away of requirement A20 (design 29.5, 33.3): two stamps of the data store service on
 -- one key, the acquiring write of this session and the last owner write before it, folded into
 -- `meta.clock` by whichever write came next. Never a server's clock.
-local InboxTypes = require("../../modules/inbox/InboxTypes")
+local InboxTypes = require("../../../modules/inbox/InboxTypes")
 local KuraTypes = require("../../KuraTypes")
 local SessionFormat = require("./SessionFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local deposit = require("../../modules/inbox/deposit")
-local limitsOf = require("../../modules/inbox/limitsOf")
+local deposit = require("../../../modules/inbox/deposit")
+local limitsOf = require("../../../modules/inbox/limitsOf")
 
 local USER = 1234567890
 local STORE, KEY = "spec", "u1234567890"

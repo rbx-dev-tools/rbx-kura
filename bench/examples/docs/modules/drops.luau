@@ -1,12 +1,14 @@
 -- Transfers page: items a player drops and another picks up.
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Drops = require("../../../../modules/drops") -- shown: local Drops = require(game:GetService("ServerStorage").Packages.Drops)
+local Inbox = require("../../../../modules/inbox") -- shown: local Inbox = require(game:GetService("ServerStorage").Packages.Inbox)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
 type Bag = { swords: { [string]: { dropped: boolean } } }
 
-return function(store: Kura.Store, inbox: Kura.Inbox)
-    local drops = Kura.createDrops(store, inbox) -- before any player is loaded
+return function(store: Kura.Store, inbox: Inbox.Inbox)
+    local drops = Drops.create(store, inbox) -- before any player is loaded
     local bag = store.slice<<Bag>>({
         key = "bag",
         default = { swords = {} },

@@ -73,13 +73,13 @@ The request a hook sees:
 
 A rule you want in several games becomes a plug-in: a function that takes the store and its options, adds its hooks, and returns what the game needs to control it. It works exactly like a rule written in the game; only the place of the code changes.
 
-The library comes with one, [Rate limit](../modules/rate-limit.md): a bucket of tokens per player on the operations a game names. A game turns it on with one call, before any player is loaded:
+The library comes with one, [Rate limit](../modules/rate-limit.md): a bucket of tokens per player on the operations a game names. It is a package of its own, installed like the modules ([Installation](../installation.md)), and a game turns it on with one call, before any player is loaded:
 
 <!-- example: modules/rateLimit.use -->
 ```luau
 -- Three writes at once, then one every ten seconds: a fourth in a burst is refused with
 -- "Limited" before it runs, and changes nothing.
-local limit = createRateLimit(store, { operations = { "Signs.write" }, perMinute = 6, burst = 3 })
+local limit = RateLimit.create(store, { operations = { "Signs.write" }, perMinute = 6, burst = 3 })
 ```
 
 Writing your own takes a few dozen lines. This one makes a player wait between two of the operations a game names, and forgets the player when their session ends:
@@ -143,7 +143,7 @@ What makes a good plug-in:
 - **It is built on the public hooks and nothing else**: `allow`, `signals`, `observe`. It keeps nothing in the record and takes no part in the save.
 - **It reads time from `store.host.services.clocks.clock`**, the clock the library runs on: the server's own clock in a game, the clock a test moves in a spec. That clock only measures durations, which is all a cooldown or a bucket needs.
 - **It cleans up**: what it keeps per player is dropped when the session ends (`observe` returns the cleanup), and a `stop` removes its hooks.
-- **It lives in a folder of its own**, publishable as a package: one function per file, its types in a `*Types.luau`, its constants in a `*Format.luau`, a spec next to each file, run on the memory world of the library's `testing` entry. The folder `plugins/rateLimit` of the repository is the model to copy.
+- **It lives in a folder of its own**, publishable as a package: one function per file, its types in a `*Types.luau`, its constants in a `*Format.luau`, a spec next to each file, run on the memory world of the library's `testing` entry. The package `modules/rateLimit` of the repository is the model to copy, installed like the modules ([Installation](../installation.md)).
 
 ## 3. A module with its own data
 
@@ -205,4 +205,4 @@ The rules of a module:
 - **A server that does not load the module keeps its zones as they are.** A place of your game without the module never destroys its data.
 - **A module that moves value says so** (`movesValue = true`): a store created with `mode = "unlocked"`, which keeps settings with no session, refuses it.
 
-The other points a module can answer (after a save, at load, before the server closes, to block moves of value) are in the type `Plugin` of `HostTypes.luau`, and the modules of `src/modules/` use each of them.
+The other points a module can answer (after a save, at load, before the server closes, to block moves of value) are in the type `Plugin` of `HostTypes.luau`, and the modules of `modules/` use each of them.

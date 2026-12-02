@@ -1,6 +1,6 @@
 -- The example game page: the game run on the memory world through the two public entries only
 -- (the main one and `testing`), and its server Script run over a fake of the Roblox globals.
-local Kura = require("../../../../src")
+local Receipts = require("../../../../modules/receipts")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local createExampleGame = require("./exampleGame")
@@ -11,7 +11,7 @@ local ALICE = 1234567890
 local BOB = 1234567891
 local COINS_PRODUCT = 1234567890
 
-local function receipt(purchaseId: string, userId: number): Kura.ReceiptInfo
+local function receipt(purchaseId: string, userId: number): Receipts.ReceiptInfo
     return { PurchaseId = purchaseId, PlayerId = userId, ProductId = COINS_PRODUCT }
 end
 

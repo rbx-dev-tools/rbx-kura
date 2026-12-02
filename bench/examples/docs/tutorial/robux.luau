@@ -17,11 +17,12 @@ return function(
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local _storage = game:GetService("ServerStorage") -- shown: local ServerStorage = game:GetService("ServerStorage")
-    local Kura = library -- shown: local Kura = require(ServerStorage.Kura)
+    local Kura = library -- shown: local Kura = require(ServerStorage.Packages.Kura)
+    local Receipts = require("../../../../modules/receipts") -- shown: local Receipts = require(ServerStorage.Packages.Receipts)
 
     local store = Kura.createStore({ storeName = "mygame" })
     --- piece receipts
-    local receipts = Kura.createReceipts(store)
+    local receipts = Receipts.create(store)
     --- end piece
 
     local coins = store.slice({ key = "coins", default = { balance = 0 } })

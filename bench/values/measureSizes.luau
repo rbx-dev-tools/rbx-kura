@@ -6,9 +6,9 @@
 local ValuesTypes = require("./ValuesTypes")
 local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 local measureBytes = require("../../src/libraries/measureBytes")
-local packValue = require("../../src/modules/serializers/compact/packValue")
+local packValue = require("../../src/serializers/compact/packValue")
 local stableEncode = require("../fakes/stableEncode")
-local unpackValue = require("../../src/modules/serializers/compact/unpackValue")
+local unpackValue = require("../../src/serializers/compact/unpackValue")
 
 local function measureSizes(profiles: { ValuesTypes.Profile }): { ValuesTypes.SizeRow }
     local rows: { ValuesTypes.SizeRow } = {}

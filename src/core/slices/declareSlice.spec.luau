@@ -1,19 +1,19 @@
 -- Declaring a slice (requirement A2), the validator inferred from its default, and the checks a
 -- new value goes through (E7).
 local KuraTypes = require("../../KuraTypes")
-local SerializerTypes = require("../../modules/serializers/SerializerTypes")
+local SerializerTypes = require("../../serializers/SerializerTypes")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
-local bytesSerializer = require("../../modules/serializers/bytesSerializer")
+local bytesSerializer = require("../../serializers/bytesSerializer")
 local checkSlice = require("./checkSlice")
-local compactSerializer = require("../../modules/serializers/compact/compactSerializer")
+local compactSerializer = require("../../serializers/compact/compactSerializer")
 local declareSlice = require("./declareSlice")
 local encodeSlices = require("./encodeSlices")
 local fillFromDefault = require("./fillFromDefault")
 local inferValidator = require("./inferValidator")
-local plainSerializer = require("../../modules/serializers/compact/plainSerializer")
-local recordSerializer = require("../../modules/serializers/recordSerializer")
+local plainSerializer = require("../../serializers/compact/plainSerializer")
+local recordSerializer = require("../../serializers/recordSerializer")
 
 -- One step, typed where it is written: the old solver takes the shape of the first entry for a
 -- whole list written inline.

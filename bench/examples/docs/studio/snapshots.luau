@@ -5,12 +5,12 @@
 local WRITTEN_IN_CI = true
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require("../vendor/rbx-playerdata/src")
-local Testing = require("../../../../src/testing") -- shown: local Testing = require("../vendor/rbx-playerdata/src/testing")
+local Kura = require("../../../../src") -- shown: local Kura = require("../roblox_packages/Kura")
 local declareCoins = require("../recipes/coins") -- shown: local declareCoins = require("../src/server/declareCoins")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
+local Testing = Kura.loadTesting()
 
 local SNAPSHOTS = ".scratch/docs-snapshots" -- shown: local SNAPSHOTS = "snapshots"
 
@@ -20,7 +20,7 @@ local function declareAll(store: Kura.Store)
 end
 
 -- The library touches no file itself: it is handed these.
-local files: Testing.SnapshotFiles = {
+local files: Kura.SnapshotFiles = {
     read = function(path: string): string?
         return if fs.isFile(path) then fs.readFile(path) else nil
     end,
@@ -35,7 +35,7 @@ local files: Testing.SnapshotFiles = {
         return if fs.isDir(folder) then fs.readDir(folder) else {}
     end,
 }
-local json: Testing.Json = {
+local json: Kura.SnapshotJson = {
     encode = function(value: unknown): string
         return serde.encode("json", value, true)
     end,

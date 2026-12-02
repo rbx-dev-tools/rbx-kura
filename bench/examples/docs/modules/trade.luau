@@ -1,14 +1,15 @@
 -- Trades page: a sword sold for coins, all or nothing.
 
 --- page
-local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+local Transactions = require("../../../../modules/transactions") -- shown: local Transactions = require(game:GetService("ServerStorage").Packages.Transactions)
 
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } }
 
 return function(store: Kura.Store)
     -- Before any player is loaded. The decisions go to the built-in store.
-    local transactions = Kura.createTransactions(store)
+    local transactions = Transactions.create(store)
 
     local coins = store.slice<<Coins>>({
         key = "coins",

@@ -2,7 +2,7 @@
 -- `game` is `any` here: the standard platform the analysis runs on knows no Roblox global.
 return function(game: any)
     --- page
-    local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
+    local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 
     local name = Kura.buildName({ storeName = "mygame" }, "switches", nil, true)
     -- The whole value is replaced: write every switch that must not take its default.
