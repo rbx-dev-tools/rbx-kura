@@ -1,7 +1,7 @@
 -- The codecs of the Codecs for Roblox types page (S4): every datatype goes to a storable form and
 -- back equal, and each decoder refuses a malformed stored form, so a load of a corrupt record is
 -- refused. The datatypes are Lune's (`@lune/roblox`); DateTime, which Lune lacks, is a stand-in.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local isStorable = require("../../../../src/libraries/isStorable")
 local robloxCodecs = require("./robloxCodecs")
@@ -19,14 +19,14 @@ local function fromUnixTimestampMillis(millis: number): { UnixTimestampMillis: n
     return { UnixTimestampMillis = millis }
 end
 
-type Stores = { codec: PlayerData.AnyCodec, value: unknown, form: unknown }
-type Refuses = { codec: PlayerData.AnyCodec, malformed: { unknown } }
+type Stores = { codec: Kura.AnyCodec, value: unknown, form: unknown }
+type Refuses = { codec: Kura.AnyCodec, malformed: { unknown } }
 
-local function stores(codec: PlayerData.AnyCodec, value: unknown, form: unknown): Stores
+local function stores(codec: Kura.AnyCodec, value: unknown, form: unknown): Stores
     return { codec = codec, value = value, form = form }
 end
 
-local function refuses(codec: PlayerData.AnyCodec, malformed: { unknown }): Refuses
+local function refuses(codec: Kura.AnyCodec, malformed: { unknown }): Refuses
     return { codec = codec, malformed = malformed }
 end
 

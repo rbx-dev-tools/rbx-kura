@@ -16,7 +16,7 @@
 -- the pair of versions of an older one with `rollout = "twoStep"` (design 30.5).
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local GameTypes = require("../game/GameTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local asTable = require("../../src/libraries/asTable")
 local coreCodecs = require("./coreCodecs")
 local createTemplate = require("../game/createTemplate")
@@ -79,7 +79,7 @@ local function runOn(kind: string, name: string): ((value: unknown) -> unknown)?
     end
 end
 
-local function step(name: string): PlayerDataTypes.Migration
+local function step(name: string): KuraTypes.Migration
     return {
         label = name,
         up = runOn("migration", name) or function(): unknown
@@ -90,11 +90,8 @@ local function step(name: string): PlayerDataTypes.Migration
     }
 end
 
-local function declareCoreSlice(
-    playerData: PlayerDataTypes.PlayerData,
-    build: GameTypes.Build
-): PlayerDataTypes.Slice<GameTypes.GameData>
-    local migrations: { PlayerDataTypes.Migration } = {}
+local function declareCoreSlice(store: KuraTypes.Store, build: GameTypes.Build): KuraTypes.Slice<GameTypes.GameData>
+    local migrations: { KuraTypes.Migration } = {}
     local renames = false
     for _, name in build.migrations do
         if name ~= CoreAdapterFormat.RENAME_MIGRATION then
@@ -102,8 +99,8 @@ local function declareCoreSlice(
             continue
         end
         renames = true
-        playerData.retiredSlice({ key = CoreAdapterFormat.SLICE_KEY, migrations = migrations })
-        local rename: PlayerDataTypes.Migration = {
+        store.retiredSlice({ key = CoreAdapterFormat.SLICE_KEY, migrations = migrations })
+        local rename: KuraTypes.Migration = {
             label = name,
             reads = { [CoreAdapterFormat.SLICE_KEY] = "retired" },
             move = renameGame,
@@ -118,12 +115,12 @@ local function declareCoreSlice(
         migrations = { rename }
     end
     -- The first `build.codecs` entries of the codec list (S4), none when 0: the slice as it is.
-    local codecs: { PlayerDataTypes.AnyCodec } = {}
+    local codecs: { KuraTypes.AnyCodec } = {}
     for version = 1, build.codecs do
         table.insert(codecs, coreCodecs[version])
     end
     local default = createTemplate()
-    return playerData.slice({
+    return store.slice({
         key = if renames then CoreAdapterFormat.RENAMED_SLICE_KEY else CoreAdapterFormat.SLICE_KEY,
         default = default,
         validate = function(value: unknown): boolean

@@ -1,5 +1,5 @@
 -- The public types are defined once (requirement A13): `Result` and `Reason` are defined in
--- `ResultTypes.luau`, a module imports them through `PlayerDataTypes`, and no other file declares
+-- `ResultTypes.luau`, a module imports them through `KuraTypes`, and no other file declares
 -- a result shape of its own.
 local SpecTypes = require("../bench/spec/SpecTypes")
 local fs = require("@lune/fs")

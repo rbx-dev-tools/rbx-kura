@@ -19,9 +19,9 @@ local CloudOrderTypes = require("../../tools/orders/CloudOrderTypes")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameFormat = require("../game/GameFormat")
 local GameTypes = require("../game/GameTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
 local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildOrder = require("../../src/modules/orders/buildOrder")
 local cloudStamp = require("../../tools/orders/cloudStamp")
@@ -46,12 +46,12 @@ local CLOUD_UNIVERSE = "1234567890"
 
 local function createCoreTools(naming: NamingTypes.Context, start: CoreAdapterTypes.Start): AdapterTypes.Tools
     local function instance(server: WorldTypes.Server, build: GameTypes.Build?)
-        local _, playerData, _, operations = start(server, { build = build or createBuild() })
-        return playerData, operations
+        local _, store, _, operations = start(server, { build = build or createBuild() })
+        return store, operations
     end
 
     -- Places one order, again with the same id after a failure that may have landed.
-    local function placed(server: WorldTypes.Server, place: () -> PlayerDataTypes.Result<nil>): boolean
+    local function placed(server: WorldTypes.Server, place: () -> KuraTypes.Result<nil>): boolean
         for try = 1, PLACE_TRIES do
             local result = place()
             if result.ok or result.reason == "Duplicate" then
@@ -79,14 +79,14 @@ local function createCoreTools(naming: NamingTypes.Context, start: CoreAdapterTy
 
     return {
         erase = function(server: WorldTypes.Server, userId: number): boolean
-            local playerData = instance(server, nil)
-            return playerData.eraseAsync(userId).ok
+            local store = instance(server, nil)
+            return store.eraseAsync(userId).ok
         end,
         refund = function(server: WorldTypes.Server, userId: number, purchaseId: string): boolean
-            local playerData, operations = instance(server, nil)
-            local orders = createOrders(playerData)
+            local store, operations = instance(server, nil)
+            local orders = createOrders(store)
             local args: GameTypes.OperationArgs = { id = purchaseId }
-            return placed(server, function(): PlayerDataTypes.Result<nil>
+            return placed(server, function(): KuraTypes.Result<nil>
                 return orders.refund(userId, purchaseId, operations.refundPurchase, args, { by = "refunds" })
             end)
         end,
@@ -105,15 +105,15 @@ local function createCoreTools(naming: NamingTypes.Context, start: CoreAdapterTy
                     written = cloudStamp(server.clock.time()),
                 }
                 local stored = buildOrder(cloudRequest(order), nil, 1)
-                return placed(server, function(): PlayerDataTypes.Result<nil>
+                return placed(server, function(): KuraTypes.Result<nil>
                     return sendCloudOrder(call, order.id, stored)
                 end)
             end
-            local playerData, operations = instance(server, build)
-            local orders = createOrders(playerData)
+            local store, operations = instance(server, build)
+            local orders = createOrders(store)
             local from: OrdersTypes.Sender = { by = "support", note = order.kind }
             local args: GameTypes.OperationArgs = { id = GameFormat.ORDER_PREFIX .. order.id, amount = order.amount }
-            return placed(server, function(): PlayerDataTypes.Result<nil>
+            return placed(server, function(): KuraTypes.Result<nil>
                 if order.kind == "hold" then
                     return orders.hold(userId, order.id, from)
                 elseif order.kind == "lift" then
@@ -123,29 +123,29 @@ local function createCoreTools(naming: NamingTypes.Context, start: CoreAdapterTy
             end)
         end,
         restore = function(server: WorldTypes.Server, userId: number, atMs: number, build: GameTypes.Build): boolean
-            local playerData = instance(server, build)
-            return playerData.restoreAsync(userId, atMs).ok
+            local store = instance(server, build)
+            return store.restoreAsync(userId, atMs).ok
         end,
         repair = function(server: WorldTypes.Server, userId: number, build: GameTypes.Build): boolean
-            local playerData = instance(server, build)
-            local read = playerData.readQuarantineAsync(userId)
+            local store = instance(server, build)
+            local read = store.readQuarantineAsync(userId)
             if not read.ok or read.value == nil then
                 return false
             end
             local fixed = tamperCoreRecord(deepCopy(read.value.raw), fixCoins)
-            return playerData.repairCorruptAsync(userId, fixed).ok
+            return store.repairCorruptAsync(userId, fixed).ok
         end,
         sweep = function(server: WorldTypes.Server, ids: { string }, build: GameTypes.Build): boolean
-            local services, playerData = start(server, { build = build })
-            return sweepCore(server, playerData, services, ids)
+            local services, store = start(server, { build = build })
+            return sweepCore(server, store, services, ids)
         end,
         rollOut = function(server: WorldTypes.Server, build: GameTypes.Build, back: GameTypes.Build?): boolean
             -- The tool reads the pairs of each build and writes the key: it saves nothing.
-            local function declared(declaring: GameTypes.Build): PlayerDataTypes.PlayerData
+            local function declared(declaring: GameTypes.Build): KuraTypes.Store
                 local tool = table.clone(declaring)
                 tool.rollout = "atOnce"
-                local _, playerData = start(server, { build = tool })
-                return playerData
+                local _, store = start(server, { build = tool })
+                return store
             end
             return rollOutCore(server, naming, declared(build), if back then declared(back) else nil)
         end,

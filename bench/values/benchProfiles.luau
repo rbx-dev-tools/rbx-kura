@@ -19,7 +19,7 @@ local function benchProfiles(seed: number): { ValuesTypes.Profile }
         end
     end
     assert(soup ~= nil, "the bench has no soup scenario")
-    local result = runScenario(soup, adapterFactories.playerdata(), seed)
+    local result = runScenario(soup, adapterFactories.kura(), seed)
     local store =
         buildName({ game = "bench", environment = "test", dataVersion = 1 }, NamingFormat.PLAYER_KIND, nil, false).store
     local profiles: { ValuesTypes.Profile } = {}

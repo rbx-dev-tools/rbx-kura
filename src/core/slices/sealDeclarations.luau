@@ -20,7 +20,7 @@
 -- label "retired" (or after one of its own labels); the removal of its data plays the part of the
 -- step that drops what moved. What the caller does with a failure is its own: a raise in Studio
 -- and in tests, a refusal of every load on a live server.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local listsOf = require("./listsOf")
@@ -86,7 +86,7 @@ local function sealDeclarations(registry: SliceTypes.Registry, by: string): stri
     for _, key in keys do
         local lists = listsOf(registry, key)
         local live = registry.slices[key]
-        local steps: { PlayerDataTypes.Migration } = if lists ~= nil then lists.migrations else {}
+        local steps: { KuraTypes.Migration } = if lists ~= nil then lists.migrations else {}
         for version, step in steps do
             local named = step.reads
             if named == nil or problem ~= nil then

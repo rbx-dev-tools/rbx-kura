@@ -10,7 +10,7 @@ An **order** is a request left in the player's record. Whoever holds the record 
 ```luau
 type Coins = { balance: number }
 
-return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins>)
+return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     -- Takes back what a refunded pack gave, down to zero: the coins may be spent already.
     local refundPack = coins.operation({
         name = "Shop.refundPack",
@@ -19,7 +19,7 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins
             return { balance = math.max(data.balance - amount, 0) }, nil
         end,
     })
-    local orders = PlayerData.createOrders(playerData) -- before the first load
+    local orders = Kura.createOrders(store) -- before the first load
 
     -- Each call yields, and answers a Result.
     local function refund(userId: number, purchaseId: string, coinsGiven: number)
@@ -91,7 +91,7 @@ Each call yields and answers a `Result`. The `orderId` is yours: a ticket number
 | `Erased`, `Corrupt`, `NewerData` | The record cannot take an order. |
 | `SaveFailed` | The write failed or could not be confirmed. Try again with the same id. |
 
-The bounds are options of `createOrders(playerData, { maxPending, maxPerSender, maxBytes })`.
+The bounds are options of `createOrders(store, { maxPending, maxPerSender, maxBytes })`.
 
 `orders.list(id)` reads the key itself, never the cache: the orders pending, the orders the owner refused with their reason, and the hold. An order the owner cannot apply (its operation is unknown to the build, returns nil or raises) is **refused**: kept with its reason for this list, and never tried again. One refused for a reason that passes (the lease is not confirmed, a transaction holds the slice) waits for the next save, and the orders after it wait too, so a hold and its lift keep their order.
 
@@ -121,4 +121,4 @@ Every request of the tool is taken from the budget the game's servers share with
 ## How it is proved
 
 - Specs next to each file of `src/modules/orders` and `tools/orders`, and the fixture of this page, run against the memory world.
-- The bench scenarios `ordersWhilePlaying` and `refund` (`lune run bench -- sweep --scenario ordersWhilePlaying --adapter playerdata`): orders placed from a server and over Open Cloud on the simulated service while the player plays, moves and their server crashes, with one write in twelve landing and then raising; an order for a player who never played; a hold and its lift; a refund delivered twice. The invariants judge T3 (each order credited exactly once at rest), X4 (nothing leaves a record whose stored state is on hold) and T6 (a refund takes back once). 10 seeds each, no violation.
+- The bench scenarios `ordersWhilePlaying` and `refund` (`lune run bench -- sweep --scenario ordersWhilePlaying --adapter kura`): orders placed from a server and over Open Cloud on the simulated service while the player plays, moves and their server crashes, with one write in twelve landing and then raising; an order for a player who never played; a hold and its lift; a refund delivered twice. The invariants judge T3 (each order credited exactly once at rest), X4 (nothing leaves a record whose stored state is on hold) and T6 (a refund takes back once). 10 seeds each, no violation.

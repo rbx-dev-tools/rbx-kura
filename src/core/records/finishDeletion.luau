@@ -8,7 +8,7 @@
 --
 -- A record with value on its way refuses all of it ("Busy"). Nil when the record is gone, or the
 -- reason the deletion stops, its entry still "deleting". Yields.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordsTypes = require("./RecordsTypes")
 local SessionTypes = require("../session/SessionTypes")
 local eraseRecord = require("./eraseRecord")
@@ -20,9 +20,9 @@ local function finishDeletion(
     context: SessionTypes.Context,
     profile: SessionTypes.Session,
     owned: RecordsTypes.Owned,
-    id: PlayerDataTypes.Id
-): PlayerDataTypes.Reason?
-    local stopped: PlayerDataTypes.Reason? = eraseRecord(context, id, owned.userId)
+    id: KuraTypes.Id
+): KuraTypes.Reason?
+    local stopped: KuraTypes.Reason? = eraseRecord(context, id, owned.userId)
     if stopped ~= nil then
         return stopped
     end

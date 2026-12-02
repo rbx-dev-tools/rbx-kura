@@ -4,13 +4,13 @@
 -- format 2 exactly as a load does (design 30.3): `NewerData` from the stored numbers, the codec
 -- entry the record names, the steps above the stored version, the seal before the first view.
 local ControlTypes = require("../control/ControlTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordFormat = require("../record/RecordFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../store/createPlayerData")
+local createStore = require("../store/createStore")
 
 type Coins = { balance: number }
 
@@ -40,23 +40,23 @@ end
 local function startViewer(
     world: TestingTypes.MemoryWorld,
     mode: ControlTypes.Mode?
-): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<Coins>)
-    local playerData = createPlayerData({
+): (KuraTypes.Store, KuraTypes.Slice<Coins>)
+    local store = createStore({
         services = world.server("job-view"),
         game = "spec",
         dataVersion = 1,
         environment = "test",
         mode = mode,
     })
-    local coins = playerData.slice<<Coins>>({
+    local coins = store.slice<<Coins>>({
         key = "coins",
         default = { balance = 0 },
         migrations = { { label = "double", up = double } },
     })
-    return playerData, coins
+    return store, coins
 end
 
-local function reasonOf(result: PlayerDataTypes.Result<PlayerDataTypes.View>): string
+local function reasonOf(result: KuraTypes.Result<KuraTypes.View>): string
     return if result.ok then "ok" else result.reason
 end
 
@@ -106,7 +106,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(reasonOf(viewer.viewAsync(1)), "NewerData", "a step this build does not declare")
         world.put(STORE, "u2", storedRecord({ balance = 1 }, 1, nil, 2))
         expect.equal(reasonOf(viewer.viewAsync(2)), "NewerData", "a codec this build does not declare")
-        local loader = createPlayerData({
+        local loader = createStore({
             services = world.server("job-load"),
             game = "spec",
             dataVersion = 1,
@@ -119,13 +119,13 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a view decodes each slice with the codec entry its record names", function(expect)
         local world = createMemoryWorld()
-        local viewer = createPlayerData({
+        local viewer = createStore({
             services = world.server("job-view"),
             game = "spec",
             dataVersion = 1,
             environment = "test",
         })
-        local first: PlayerDataTypes.AnyCodec = {
+        local first: KuraTypes.AnyCodec = {
             encode = function(value: Coins): unknown
                 return value.balance
             end,
@@ -133,7 +133,7 @@ return function(spec: SpecTypes.Spec)
                 return { balance = if type(stored) == "number" then stored else -1 }
             end,
         }
-        local second: PlayerDataTypes.AnyCodec = {
+        local second: KuraTypes.AnyCodec = {
             encode = function(value: Coins): unknown
                 return tostring(value.balance)
             end,
@@ -151,7 +151,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the declarations are sealed before the first view, as before the first load", function(expect)
         local world = createMemoryWorld()
-        local viewer = createPlayerData({
+        local viewer = createStore({
             services = world.server("job-view"),
             game = "spec",
             dataVersion = 1,
@@ -210,7 +210,7 @@ return function(spec: SpecTypes.Spec)
         world.put(STORE, KEY, storedRecord({ balance = 2 }, 1, nil))
         local viewer = startViewer(world)
         local other =
-            createPlayerData({ services = createMemoryWorld().server("job-other"), game = "spec", dataVersion = 1 })
+            createStore({ services = createMemoryWorld().server("job-other"), game = "spec", dataVersion = 1 })
         local gems = other.slice<<{ count: number }>>({ key = "gems", default = { count = 0 } })
         local viewed = viewer.viewAsync(USER)
         expect.truthy(viewed.ok)

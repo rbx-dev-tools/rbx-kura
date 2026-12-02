@@ -13,17 +13,17 @@ The core knows ownership, conditional writes, slices and operations, and nothing
 | [Audit events](../modules/audit-and-switches.md#audit-events) | Every game in production, to see its economy | A4, I2, I5 |
 | [Switches](../modules/audit-and-switches.md#switches) | Every game in production, to turn a feature off live | X1 |
 
-Every module is created from the one entry of the library, on the instance: `PlayerData.createReceipts(playerData)`, `PlayerData.createInbox(playerData)`. Receipts and transfers are ready to use; trades, dropped items, audit, switches and player text are written, tested on the core, and still hardening.
+Every module is created from the one entry of the library, on the instance: `Kura.createReceipts(store)`, `Kura.createInbox(store)`. Receipts and transfers are ready to use; trades, dropped items, audit, switches and player text are written, tested on the core, and still hardening.
 
 ## Turning a module on
 
-A game requires one entry, `PlayerData`, and turns a module on by calling its `create<Module>` function on the instance. There is no other way to load a module. A module a game never creates costs nothing at run time: it registers no plug-in, and its zone never appears in a record.
+A game requires one entry, `Kura`, and turns a module on by calling its `create<Module>` function on the instance. There is no other way to load a module. A module a game never creates costs nothing at run time: it registers no plug-in, and its zone never appears in a record.
 
 ```luau
-local PlayerData = require(ServerStorage.PlayerData)
+local Kura = require(ServerStorage.Kura)
 
-local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
-local receipts = PlayerData.createReceipts(playerData)
+local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+local receipts = Kura.createReceipts(store)
 ```
 
 | Module | What the entry gives |
@@ -39,14 +39,14 @@ local receipts = PlayerData.createReceipts(playerData)
 | player text | `createPlayerText`, `createRobloxTextFilter` |
 | codecs | `codecs`: the combinators of a codec (`record`, `array`, `map`), `bytes` and the compact form; the codecs of Roblox types are a [recipe page](../guides/roblox-codecs.md) |
 
-The entry also exports the types of the modules (`PlayerData.Receipts`, `PlayerData.GamePasses`...). What a game's specs use, `createMemoryWorld`, `checkDeclarations` and `checkGameCode`, is the separate entry `testing`, which the main entry does not load. A file inside a module folder is not an entry: its path may change from one version to the next. The plug-in `rateLimit` is a package of its own, outside the library (`plugins/`).
+The entry also exports the types of the modules (`Kura.Receipts`, `Kura.GamePasses`...). What a game's specs use, `createMemoryWorld`, `checkDeclarations` and `checkGameCode`, is the separate entry `testing`, which the main entry does not load. A file inside a module folder is not an entry: its path may change from one version to the next. The plug-in `rateLimit` is a package of its own, outside the library (`plugins/`).
 
 ## How a module plugs in
 
 A module is built on an instance:
 
 ```luau
-local receipts = PlayerData.createReceipts(playerData)
+local receipts = Kura.createReceipts(store)
 ```
 
 It registers a **plug-in** with the core and returns its own API. The core calls a plug-in at a few fixed points and knows nothing else about it:

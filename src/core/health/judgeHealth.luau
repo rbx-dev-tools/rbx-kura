@@ -2,9 +2,9 @@
 -- Pure.
 local HealthFormat = require("./HealthFormat")
 local HealthTypes = require("./HealthTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 
-local function judgeHealth(window: HealthTypes.Window): PlayerDataTypes.Health
+local function judgeHealth(window: HealthTypes.Window): KuraTypes.Health
     local incidents = window.incidents
     if
         incidents >= HealthFormat.OUTAGE_INCIDENTS

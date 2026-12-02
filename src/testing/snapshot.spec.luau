@@ -1,6 +1,6 @@
 -- The snapshot test (S8, design 30.8): the files it writes, and an edited, removed or swapped
 -- codec entry, a removed step and a missing file in CI, each with its message.
-local PlayerDataTypes = require("../PlayerDataTypes")
+local KuraTypes = require("../KuraTypes")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local TestingTypes = require("./TestingTypes")
 local asTable = require("../libraries/asTable")
@@ -33,7 +33,7 @@ local function spawnOf(stored: unknown, first: unknown, second: unknown): Home
 end
 
 -- 1: the spawn as a map; 2: the spawn as an array.
-local MAP: PlayerDataTypes.AnyCodec = {
+local MAP: KuraTypes.AnyCodec = {
     encode = function(home: Home): unknown
         return { x = home.spawn.x, y = home.spawn.y }
     end,
@@ -41,7 +41,7 @@ local MAP: PlayerDataTypes.AnyCodec = {
         return spawnOf(stored, "x", "y")
     end,
 }
-local ARRAY: PlayerDataTypes.AnyCodec = {
+local ARRAY: KuraTypes.AnyCodec = {
     encode = function(home: Home): unknown
         return { home.spawn.x, home.spawn.y }
     end,
@@ -50,19 +50,16 @@ local ARRAY: PlayerDataTypes.AnyCodec = {
     end,
 }
 -- Entry 2 edited: it swaps the two numbers in its encode.
-local ARRAY_EDITED: PlayerDataTypes.AnyCodec = {
+local ARRAY_EDITED: KuraTypes.AnyCodec = {
     encode = function(home: Home): unknown
         return { home.spawn.y, home.spawn.x }
     end,
     decode = ARRAY.decode,
 }
 
-local function homeGame(
-    codecs: { PlayerDataTypes.AnyCodec },
-    steps: number?
-): (playerData: PlayerDataTypes.PlayerData) -> ()
-    return function(playerData)
-        local migrations: { PlayerDataTypes.Migration } = {}
+local function homeGame(codecs: { KuraTypes.AnyCodec }, steps: number?): (store: KuraTypes.Store) -> ()
+    return function(store)
+        local migrations: { KuraTypes.Migration } = {}
         for _ = 1, steps or 0 do
             table.insert(migrations, {
                 up = function(old: unknown): unknown
@@ -70,7 +67,7 @@ local function homeGame(
                 end,
             })
         end
-        playerData.slice<<Home>>({
+        store.slice<<Home>>({
             key = "home",
             default = { spawn = { x = 0, y = 0 } },
             codec = codecs,
@@ -81,11 +78,7 @@ end
 
 local SAMPLES: { [string]: { unknown } } = { home = { { spawn = { x = 10, y = 5 } } } }
 
-local function run(
-    memory: TestingTypes.MemoryFiles,
-    declare: (playerData: PlayerDataTypes.PlayerData) -> (),
-    ci: boolean?
-)
+local function run(memory: TestingTypes.MemoryFiles, declare: (store: KuraTypes.Store) -> (), ci: boolean?)
     snapshot({
         declare = declare,
         folder = "snapshots",
@@ -149,7 +142,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("an edited decode fails", function(expect)
         local memory = createMemoryFiles()
         run(memory, homeGame({ MAP, ARRAY }))
-        local edited: PlayerDataTypes.AnyCodec = {
+        local edited: KuraTypes.AnyCodec = {
             encode = ARRAY.encode,
             decode = function(stored: unknown): Home
                 return spawnOf(stored, 2, 1)
@@ -239,8 +232,8 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a buffer is kept in base64 and compared byte for byte", function(expect)
         local memory = createMemoryFiles()
-        local function declare(playerData: PlayerDataTypes.PlayerData)
-            playerData.slice({ key = "blob", default = "\0\1\2", codec = bytesCodec })
+        local function declare(store: KuraTypes.Store)
+            store.slice({ key = "blob", default = "\0\1\2", codec = bytesCodec })
         end
         run(memory, declare)
         expect.equal(

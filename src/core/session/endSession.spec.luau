@@ -1,6 +1,6 @@
 -- Why a session ends (requirement A30, design 32.1): `released` gives how its release ended and
 -- why it ended, and the last call of the `beforeSave` hooks gets the same reason.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local StoreTypes = require("../store/StoreTypes")
 local TestingTypes = require("../../testing/TestingTypes")
@@ -18,10 +18,10 @@ type Heard = { released: { string }, lasts: { string } }
 
 local function listen(game: Game): Heard
     local heard: Heard = { released = {}, lasts = {} }
-    game.playerData.signals.released.connect(function(_id, how, reason)
+    game.store.signals.released.connect(function(_id, how, reason)
         table.insert(heard.released, `{how} {reason}`)
     end)
-    game.playerData.beforeSave(function(_id, last, reason)
+    game.store.beforeSave(function(_id, last, reason)
         if last then
             table.insert(heard.lasts, `last {reason or "nil"}`)
         elseif reason ~= nil then
@@ -34,12 +34,12 @@ end
 local function held(world: TestingTypes.MemoryWorld, jobId: string): (Game, Heard)
     local game = createCoinsGame(world, jobId)
     local heard = listen(game)
-    assert(game.playerData.loadAsync(USER_ID).ok, "loaded")
+    assert(game.store.loadAsync(USER_ID).ok, "loaded")
     return game, heard
 end
 
-local function sessionOf(game: Game): PlayerDataTypes.Session
-    local session = game.playerData.sessionOf(USER_ID)
+local function sessionOf(game: Game): KuraTypes.Session
+    local session = game.store.sessionOf(USER_ID)
     assert(session ~= nil, "held")
     return session
 end
@@ -48,34 +48,34 @@ return function(spec: SpecTypes.Spec)
     spec.test("a release of the game is Released, or Left when it says so, and nothing else", function(expect)
         local world = createMemoryWorld()
         local game, heard = held(world, "job-a")
-        expect.equal(game.playerData.saveAsync(USER_ID), "Saved")
-        expect.equal(game.playerData.releaseAsync(sessionOf(game)), "Saved")
+        expect.equal(game.store.saveAsync(USER_ID), "Saved")
+        expect.equal(game.store.releaseAsync(sessionOf(game)), "Saved")
         expect.equal(heard.released, { "Saved Released" })
         expect.equal(heard.lasts, { "last Released" }, "the hooks of the last save get the same reason")
 
-        expect.truthy(game.playerData.loadAsync(USER_ID).ok, "loaded again")
-        expect.equal(game.playerData.releaseAsync(sessionOf(game), "Left"), "Saved")
+        expect.truthy(game.store.loadAsync(USER_ID).ok, "loaded again")
+        expect.equal(game.store.releaseAsync(sessionOf(game), "Left"), "Saved")
         expect.equal(heard.released[2], "Saved Left")
 
-        expect.truthy(game.playerData.loadAsync(USER_ID).ok, "loaded again")
+        expect.truthy(game.store.loadAsync(USER_ID).ok, "loaded again")
         local session = sessionOf(game)
         local wrong = expect.fails(function()
             -- any: a reason the type refuses, given anyway to reach the check made at run time.
             local untyped: any = "Shutdown"
-            game.playerData.releaseAsync(session, untyped)
+            game.store.releaseAsync(session, untyped)
         end, "a reason of the library's own")
         expect.truthy(string.find(wrong, 'must be "Left" or "Released"', 1, true) ~= nil, wrong)
-        expect.equal(game.playerData.state(USER_ID), "Held", "nothing was released")
+        expect.equal(game.store.state(USER_ID), "Held", "nothing was released")
     end)
 
     spec.test("bindPlayers releases a player who leaves as Left", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
         local heard = listen(game)
-        bindPlayers(game.playerData, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
         local players = world.players("job-a")
         players.join(USER_ID)
-        expect.equal(game.playerData.state(USER_ID), "Held")
+        expect.equal(game.store.state(USER_ID), "Held")
         players.leave(USER_ID)
         world.advance(1)
         expect.equal(heard.released, { "Saved Left" })
@@ -87,26 +87,26 @@ return function(spec: SpecTypes.Spec)
         local closed, closedHeard = held(world, "job-a")
         world.close("job-a")
         world.advance(5)
-        expect.equal(closed.playerData.state(USER_ID), "None")
+        expect.equal(closed.store.state(USER_ID), "None")
         expect.equal(closedHeard.released, { "Saved Shutdown" })
         expect.equal(closedHeard.lasts, { "last Shutdown" })
 
         local sender, sent = held(world, "job-b")
-        local result = sender.playerData.teleportAsync(USER_ID, function() end)
+        local result = sender.store.teleportAsync(USER_ID, function() end)
         expect.truthy(result.ok, "sent")
         expect.equal(sent.released, { "Saved Teleported" })
         expect.equal(sent.lasts, { "last Teleported" })
 
         local replaced, replacedHeard = held(world, "job-c")
-        expect.truthy(replaced.playerData.loadAsync(USER_ID).ok, "a newer load on the same server")
+        expect.truthy(replaced.store.loadAsync(USER_ID).ok, "a newer load on the same server")
         expect.equal(replacedHeard.released, { "Saved Replaced" })
         expect.equal(replacedHeard.lasts, { "last Replaced" })
 
         local services = world.server("job-d")
         local taker = createCoinsGame(world, "job-d")
-        local taken: PlayerDataTypes.Result<PlayerDataTypes.Session>? = nil
+        local taken: KuraTypes.Result<KuraTypes.Session>? = nil
         services.tasks.spawn(function()
-            taken = taker.playerData.loadAsync(USER_ID)
+            taken = taker.store.loadAsync(USER_ID)
         end)
         world.advance(30)
         local answer = taken
@@ -118,7 +118,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("an erasure releases the record here as Erased", function(expect)
         local world = createMemoryWorld()
         local game, heard = held(world, "job-a")
-        local erased = game.playerData.eraseAsync(USER_ID)
+        local erased = game.store.eraseAsync(USER_ID)
         expect.truthy(erased.ok, "erased")
         expect.equal(heard.released, { "Saved Erased" })
         expect.equal(heard.lasts, { "last Erased" })

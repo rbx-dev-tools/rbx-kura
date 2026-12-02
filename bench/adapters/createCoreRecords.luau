@@ -2,24 +2,24 @@
 -- capability `records` drive them: each record holds one counter in a slice of its kind, which
 -- `edit` raises, and the calls answer "ok" or the core's reason.
 local GameTypes = require("../game/GameTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 
 -- The one slice of a slot and of a member record.
 type Counter = { count: number }
 
 local function createCoreRecords(
-    playerData: PlayerDataTypes.PlayerData,
-    slotSlice: PlayerDataTypes.Slice<Counter>,
-    memberSlice: PlayerDataTypes.Slice<Counter>
+    store: KuraTypes.Store,
+    slotSlice: KuraTypes.Slice<Counter>,
+    memberSlice: KuraTypes.Slice<Counter>
 ): GameTypes.RecordsPort
-    local function idOf(userId: number, kind: GameTypes.RecordKindName, name: string): PlayerDataTypes.Id
+    local function idOf(userId: number, kind: GameTypes.RecordKindName, name: string): KuraTypes.Id
         if kind == "slot" then
-            return playerData.idOf({ kind = "slot", userId = userId, slot = name })
+            return store.idOf({ kind = "slot", userId = userId, slot = name })
         end
-        return playerData.idOf({ kind = "member", userId = userId, world = name })
+        return store.idOf({ kind = "member", userId = userId, world = name })
     end
 
-    local function answer<R>(result: PlayerDataTypes.Result<R>): string
+    local function answer<R>(result: KuraTypes.Result<R>): string
         if result.ok then
             return "ok"
         end
@@ -28,24 +28,24 @@ local function createCoreRecords(
 
     return {
         create = function(userId: number, kind: GameTypes.RecordKindName, name: string): string
-            return answer(playerData.createRecordAsync(idOf(userId, kind, name)))
+            return answer(store.createRecordAsync(idOf(userId, kind, name)))
         end,
         delete = function(userId: number, kind: GameTypes.RecordKindName, name: string): string
-            return answer(playerData.deleteRecordAsync(idOf(userId, kind, name)))
+            return answer(store.deleteRecordAsync(idOf(userId, kind, name)))
         end,
         open = function(userId: number, kind: GameTypes.RecordKindName, name: string): string
             local id = idOf(userId, kind, name)
-            if playerData.sessionOf(id) ~= nil then
+            if store.sessionOf(id) ~= nil then
                 return "ok"
             end
-            return answer(playerData.loadAsync(id))
+            return answer(store.loadAsync(id))
         end,
         close = function(userId: number, kind: GameTypes.RecordKindName, name: string): string
-            local session = playerData.sessionOf(idOf(userId, kind, name))
+            local session = store.sessionOf(idOf(userId, kind, name))
             if session == nil then
                 return "NotLoaded"
             end
-            return playerData.releaseAsync(session)
+            return store.releaseAsync(session)
         end,
         edit = function(userId: number, kind: GameTypes.RecordKindName, name: string): string
             local id = idOf(userId, kind, name)
@@ -59,7 +59,7 @@ local function createCoreRecords(
         end,
         list = function(userId: number, kind: GameTypes.RecordKindName): { string }
             local names: { string } = {}
-            for _, listed in playerData.listRecords(userId) do
+            for _, listed in store.listRecords(userId) do
                 local subject = listed.subject
                 if listed.state ~= "ready" then
                     continue
@@ -72,10 +72,10 @@ local function createCoreRecords(
             return names
         end,
         openWorld = function(worldId: string): string
-            if playerData.sessionOf(worldId) ~= nil then
+            if store.sessionOf(worldId) ~= nil then
                 return "ok"
             end
-            return answer(playerData.loadAsync(worldId))
+            return answer(store.loadAsync(worldId))
         end,
     }
 end

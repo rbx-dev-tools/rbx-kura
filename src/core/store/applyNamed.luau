@@ -5,13 +5,13 @@
 -- Nothing here raises, where `apply` does: a name this build does not declare answers
 -- "UnknownOperation" and an operation that throws answers "Raised", because the name and the
 -- arguments may come from a record another build wrote, and the module must be able to park them.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local applySteps = require("./applySteps")
 local safeRun = require("../../libraries/safeRun")
 
-local function refused(reason: PlayerDataTypes.Reason, detail: unknown?): PlayerDataTypes.Moved
+local function refused(reason: KuraTypes.Reason, detail: unknown?): KuraTypes.Moved
     return {
         ok = false,
         reason = reason,
@@ -30,15 +30,15 @@ local function applyNamed(
     operation: string,
     args: unknown,
     counterpart: string?,
-    origin: PlayerDataTypes.Origin
-): PlayerDataTypes.Moved
+    origin: KuraTypes.Origin
+): KuraTypes.Moved
     if context.operations[operation] == nil then
         return refused("UnknownOperation")
     end
-    local step: PlayerDataTypes.Step = { kind = "operation", id = session.id, operation = operation, args = args }
+    local step: KuraTypes.Step = { kind = "operation", id = session.id, operation = operation, args = args }
     local outcome: StoreTypes.Outcome? = nil
     local results: { unknown } = {}
-    local events: { PlayerDataTypes.Applied } = {}
+    local events: { KuraTypes.Applied } = {}
     local failure = safeRun(function()
         outcome, results, events = applySteps(context, session, { step }, counterpart, origin, "keep", nil)
     end)

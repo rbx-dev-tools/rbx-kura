@@ -1,10 +1,10 @@
 -- Recipes page: coins from one player to another, who may be on another server or offline.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
 -- Call it before any player is loaded.
-return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ balance: number }>)
-    local inbox = PlayerData.createInbox(playerData)
+return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
+    local inbox = Kura.createInbox(store)
     local give = coins.operation({
         name = "Coins.give",
         run = function(data, gift: { amount: number }): ({ balance: number }?, nil)

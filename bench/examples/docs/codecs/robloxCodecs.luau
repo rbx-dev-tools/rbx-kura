@@ -1,12 +1,12 @@
 -- Codecs for Roblox types page: the module a game copies. Each builder takes the constructor of
 -- its datatype, so the module names no Roblox type and its specs run in Lune.
 --- page
--- robloxCodecs.luau: codecs for ten Roblox datatypes, copied from the rbx-playerdata docs. Once
+-- robloxCodecs.luau: codecs for ten Roblox datatypes, copied from the Kura docs. Once
 -- an entry of a slice's codec list uses one of them, its stored form must never change: edit a
 -- copy under a new name instead, and append a new entry.
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(path.to.PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(path.to.Kura)
 
-type Codec<V> = PlayerData.Codec<V>
+type Codec<V> = Kura.Codec<V>
 
 local function isFinite(value: unknown): boolean
     return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge

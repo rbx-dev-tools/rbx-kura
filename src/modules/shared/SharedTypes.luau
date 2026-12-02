@@ -1,14 +1,14 @@
 -- Types of the shared mode (requirement P6, design 34): a value one key holds that every server
 -- writes through operations run inside the transform, applied once per writer and sequence number.
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 
-type Id = PlayerDataTypes.Id
-type Reason = PlayerDataTypes.Reason
-type Pending<R> = PlayerDataTypes.Pending<R>
-type PendingControl<R> = PlayerDataTypes.PendingControl<R>
-type Result<R> = PlayerDataTypes.Result<R>
-type Session = PlayerDataTypes.Session
+type Id = KuraTypes.Id
+type Reason = KuraTypes.Reason
+type Pending<R> = KuraTypes.Pending<R>
+type PendingControl<R> = KuraTypes.PendingControl<R>
+type Result<R> = KuraTypes.Result<R>
+type Session = KuraTypes.Session
 
 -- What `createShared` is given. Every limit has a default (`SharedFormat`); an unknown field is
 -- refused (C2).
@@ -50,13 +50,13 @@ export type OperationDefinition<T, A, R> = {
 export type PlayerSide<A> = {
     -- any: an operation of the player instance whatever its result and its slice, which a field
     -- cannot name with a generic of its own.
-    take: PlayerDataTypes.Operation<A, any>?,
-    give: PlayerDataTypes.Operation<A, any>?, -- any: as `take`
-    giveBack: PlayerDataTypes.Operation<A, any>?, -- any: as `take`
+    take: KuraTypes.Operation<A, any>?,
+    give: KuraTypes.Operation<A, any>?, -- any: as `take`
+    giveBack: KuraTypes.Operation<A, any>?, -- any: as `take`
 }
 
 -- The typed handle of a shared operation. `sample` and `dataSample` are never called: they carry
--- the types, as those of `PlayerDataTypes.Operation`.
+-- the types, as those of `KuraTypes.Operation`.
 export type Operation<A, R, T> = {
     name: string,
     kind: string,
@@ -179,7 +179,7 @@ export type Queue = {
 export type Seen = { data: unknown, version: number, at: number, erased: boolean }
 
 export type State = {
-    host: PlayerDataTypes.Host,
+    host: KuraTypes.Host,
     kind: string,
     zone: string,
     store: string,

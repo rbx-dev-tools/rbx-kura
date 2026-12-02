@@ -2,10 +2,10 @@
 -- compensation, a code, a refund) asks of a record it does not hold, and the owner applies once
 -- (requirements T3, X4, T6).
 --
--- The module is a plug-in of the core and knows it only through `PlayerDataTypes.Host` (design
+-- The module is a plug-in of the core and knows it only through `KuraTypes.Host` (design
 -- 11.1). Sessions, results and reasons are the core's types; what is declared here is the
 -- module's own.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordTypes = require("../../core/record/RecordTypes")
 
 -- What an order does. "apply": runs a named operation on the record, all or nothing. "hold":
@@ -46,7 +46,7 @@ export type SupportOrder = {
 -- never tried again.
 export type RefusedOrder = {
     order: SupportOrder,
-    reason: PlayerDataTypes.Reason,
+    reason: KuraTypes.Reason,
     -- The order of arrival among the orders done, for the bound of the zone.
     number: number,
 }
@@ -101,11 +101,11 @@ export type PlaceSeen = {
 export type ApplyOutcome = "Applied" | "Refused" | "Later"
 
 export type State = {
-    host: PlayerDataTypes.Host,
+    host: KuraTypes.Host,
     limits: Limits,
     -- The sessions an order is being applied to now: the hold of the module lets support's own
     -- orders through (design 33.1).
-    applying: { [PlayerDataTypes.Session]: boolean },
+    applying: { [KuraTypes.Session]: boolean },
 }
 
 -- Who sends an order, and why: `by` is an admin, a tool or a system ("support", "refunds",
@@ -122,27 +122,27 @@ export type Orders = {
     --
     -- `apply`: the owner runs `operation` with `args`, once, all or nothing.
     apply: <A, R>(
-        id: PlayerDataTypes.Id,
+        id: KuraTypes.Id,
         orderId: string,
-        operation: PlayerDataTypes.Operation<A, R>,
+        operation: KuraTypes.Operation<A, R>,
         args: A,
         from: Sender
-    ) -> PlayerDataTypes.Result<nil>,
+    ) -> KuraTypes.Result<nil>,
     -- `hold`: value stops moving out of the record until a `lift`; the player plays on.
-    hold: (id: PlayerDataTypes.Id, orderId: string, from: Sender) -> PlayerDataTypes.Result<nil>,
-    lift: (id: PlayerDataTypes.Id, orderId: string, from: Sender) -> PlayerDataTypes.Result<nil>,
+    hold: (id: KuraTypes.Id, orderId: string, from: Sender) -> KuraTypes.Result<nil>,
+    lift: (id: KuraTypes.Id, orderId: string, from: Sender) -> KuraTypes.Result<nil>,
     -- The order a refund ends as (T6), with the id "refund/<purchase>": a refund delivered twice
     -- is one order, and one of a purchase the record never granted is refused with "NotGranted".
     refund: <A, R>(
-        id: PlayerDataTypes.Id,
+        id: KuraTypes.Id,
         purchase: string,
-        operation: PlayerDataTypes.Operation<A, R>,
+        operation: KuraTypes.Operation<A, R>,
         args: A,
         from: Sender
-    ) -> PlayerDataTypes.Result<nil>,
+    ) -> KuraTypes.Result<nil>,
     -- What the key holds of the record's orders, from a fresh read. Yields. "ReadFailed",
     -- "Corrupt", "WrongKind". A record that does not exist has no order.
-    list: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Result<OrdersView>,
+    list: (id: KuraTypes.Id) -> KuraTypes.Result<OrdersView>,
 }
 
 return nil

@@ -2,7 +2,7 @@
 -- registers its plug-in and returns its API. A game calls `createTransactions`, which passes the
 -- host of its instance; specs and the bench pass a host with members replaced.
 --
---   local transactions = registerTransactions(playerData.host)
+--   local transactions = registerTransactions(store.host)
 --   local trade = transactions.transact({
 --       transactions.step(sellerId, giveSword, { id = swordId }),
 --       transactions.step(buyerId, receiveSword, { id = swordId }),
@@ -17,7 +17,7 @@
 -- The module refuses a core that does not ask `changeBlocked`: without the refusal of every
 -- change of a reserved slice, ordinary game code can make a committed step refuse, which leaves
 -- one side of a trade applied alone and its record unable to load.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local createDecisionStore = require("./createDecisionStore")
@@ -29,7 +29,7 @@ local settleSave = require("./settleSave")
 local startTransaction = require("./startTransaction")
 
 local function registerTransactions(
-    host: PlayerDataTypes.Host,
+    host: KuraTypes.Host,
     config: TransactionTypes.Config?
 ): (TransactionTypes.Transactions, TransactionTypes.State)
     local given: TransactionTypes.Config = config or {}
@@ -50,26 +50,26 @@ local function registerTransactions(
     -- The plug-in and the state name each other: the hooks read the state, and the state keeps
     -- the plug-in, which is how the core knows whose decided steps it is asked to run.
     local state: TransactionTypes.State
-    local plugin: PlayerDataTypes.Plugin = {
+    local plugin: KuraTypes.Plugin = {
         name = TransactionFormat.PLUGIN_NAME,
         zones = { TransactionFormat.ZONE },
         -- A transaction moves value between records: the unlocked mode refuses the module (C3).
         movesValue = true,
-        merge = function(_: string, stored: unknown, memory: unknown, _: PlayerDataTypes.SaveContext): unknown
+        merge = function(_: string, stored: unknown, memory: unknown, _: KuraTypes.SaveContext): unknown
             return mergeTransaction(stored, memory, state.limits.outcomesKept)
         end,
         afterSave = function(
-            session: PlayerDataTypes.Session,
-            outcome: PlayerDataTypes.SaveOutcome,
+            session: KuraTypes.Session,
+            outcome: KuraTypes.SaveOutcome,
             seen: { [string]: unknown },
-            save: PlayerDataTypes.SaveContext
+            save: KuraTypes.SaveContext
         )
             settleSave(state, session, outcome, seen, save)
         end,
-        resolveOnLoad = function(session: PlayerDataTypes.Session, seen: { [string]: unknown }): boolean
+        resolveOnLoad = function(session: KuraTypes.Session, seen: { [string]: unknown }): boolean
             return resolveLoad(state, session, seen)
         end,
-        changeBlocked = function(session: PlayerDataTypes.Session, slice: string): PlayerDataTypes.Reason?
+        changeBlocked = function(session: KuraTypes.Session, slice: string): KuraTypes.Reason?
             -- The slices a transaction touches are reserved until its steps are in memory or it
             -- is aborted (`reserves`): nothing else changes them meanwhile. Value cannot leave a
             -- slice nothing may change, so the module needs no `moveBlocked`. The record as a
@@ -105,26 +105,22 @@ local function registerTransactions(
     }
 
     host.register(plugin)
-    host.ended(function(session: PlayerDataTypes.Session)
+    host.ended(function(session: KuraTypes.Session)
         -- The reservation ends with the session. The key keeps what it holds.
         state.holds[session.sessionId] = nil
     end)
 
     local transactions: TransactionTypes.Transactions = {
-        step = function<A, R, T>(
-            id: PlayerDataTypes.Id,
-            operation: PlayerDataTypes.Operation<A, R, T>,
-            args: A
-        ): PlayerDataTypes.OperationStep
+        step = function<A, R, T>(id: KuraTypes.Id, operation: KuraTypes.Operation<A, R, T>, args: A): KuraTypes.OperationStep
             return { kind = "operation", id = id, operation = operation.name, args = args }
         end,
-        transact = function(steps: { PlayerDataTypes.OperationStep }): PlayerDataTypes.Pending<nil>
+        transact = function(steps: { KuraTypes.OperationStep }): KuraTypes.Pending<nil>
             return startTransaction(state, steps)
         end,
-        outcome = function(id: string, ids: { PlayerDataTypes.Id }): TransactionTypes.Outcome?
+        outcome = function(id: string, ids: { KuraTypes.Id }): TransactionTypes.Outcome?
             return outcomeOf(state, id, ids)
         end,
-        busy = function(id: PlayerDataTypes.Id, slice: string?): boolean
+        busy = function(id: KuraTypes.Id, slice: string?): boolean
             local session = host.sessionOf(host.recordOf(id))
             return session ~= nil and reserves(state.holds[session.sessionId], slice)
         end,

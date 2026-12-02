@@ -1,7 +1,7 @@
 -- The health of the data stores (requirement A32, design 32.3): counted over a window, back to
 -- healthy on its own, and fed by the calls of the core.
 local HealthFormat = require("./HealthFormat")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createHealth = require("./createHealth")
@@ -14,10 +14,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("incidents degrade, then put out, and leave the window on their own", function(expect)
         local world = createMemoryWorld()
         local services = world.server("job-a")
-        local moves: { PlayerDataTypes.Health } = {}
+        local moves: { KuraTypes.Health } = {}
         local health = createHealth(services.clocks.clock, services.tasks.delay, function(): boolean
             return false
-        end, function(state: PlayerDataTypes.Health)
+        end, function(state: KuraTypes.Health)
             table.insert(moves, state)
         end)
         health.called("answered")
@@ -42,7 +42,7 @@ return function(spec: SpecTypes.Spec)
         local held = false
         local health = createHealth(services.clocks.clock, services.tasks.delay, function(): boolean
             return held
-        end, function(_: PlayerDataTypes.Health) end)
+        end, function(_: KuraTypes.Health) end)
         expect.equal(health.state(), "Healthy")
         held = true
         expect.equal(health.state(), "Degraded")
@@ -51,21 +51,21 @@ return function(spec: SpecTypes.Spec)
     spec.test("the saves of an instance that fail move its health, and the signal tells it", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local playerData = game.playerData
-        local moves: { PlayerDataTypes.Health } = {}
-        playerData.signals.healthChanged.connect(function(state: PlayerDataTypes.Health)
+        local store = game.store
+        local moves: { KuraTypes.Health } = {}
+        store.signals.healthChanged.connect(function(state: KuraTypes.Health)
             table.insert(moves, state)
         end)
-        expect.truthy(playerData.loadAsync(USER_ID).ok)
-        expect.equal(playerData.health(), "Healthy")
+        expect.truthy(store.loadAsync(USER_ID).ok)
+        expect.equal(store.health(), "Healthy")
         world.failNext("UpdateAsync", KEY, "before")
-        playerData.saveAsync(USER_ID)
+        store.saveAsync(USER_ID)
         world.failNext("UpdateAsync", KEY, "before")
-        playerData.saveAsync(USER_ID)
-        expect.equal(playerData.health(), "Degraded")
+        store.saveAsync(USER_ID)
+        expect.equal(store.health(), "Degraded")
         expect.equal(moves, { "Degraded" })
         world.advance(HealthFormat.WINDOW_SECONDS + 2)
-        expect.equal(playerData.health(), "Healthy")
+        expect.equal(store.health(), "Healthy")
         expect.equal(moves, { "Degraded", "Healthy" })
     end)
 end

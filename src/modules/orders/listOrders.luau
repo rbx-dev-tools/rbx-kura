@@ -2,10 +2,10 @@
 -- refused ones with their reason, and the hold. Yields: one fresh read, never the cache of this
 -- server, so a tool sees what the owner wrote last. An order whose id is done is not pending,
 -- even while it waits in the zone for the owner's next write.
+local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../../core/naming/NamingTypes")
 local OrdersFormat = require("./OrdersFormat")
 local OrdersTypes = require("./OrdersTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
 local readHold = require("./readHold")
 local readNumbers = require("../../libraries/readNumbers")
@@ -17,7 +17,7 @@ local safeRun = require("../../libraries/safeRun")
 local function listOrders(
     services: ServiceTypes.Services,
     place: NamingTypes.Name
-): PlayerDataTypes.Result<OrdersTypes.OrdersView>
+): KuraTypes.Result<OrdersTypes.OrdersView>
     local value: unknown = nil
     local failure = safeRun(function()
         value = services.dataStores.getFresh(place.store, place.key)

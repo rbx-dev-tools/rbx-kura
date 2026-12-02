@@ -1,12 +1,12 @@
 -- Recipes page, the setup every recipe starts from: a slice of coins that are value, an
 -- operation that earns and one that spends.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
 type Coins = { balance: number }
 
-local function declareCoins(playerData: PlayerData.PlayerData)
-    local coins = playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 }, studio = { balance = 10000 } })
+local function declareCoins(store: Kura.Store)
+    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 }, studio = { balance = 10000 } })
     -- Coins are value: lowering this total is a move of value, which an operation does.
     coins.total("coins", function(data)
         return data.balance

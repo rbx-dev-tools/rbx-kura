@@ -2,7 +2,7 @@
 
 What a game does every day, each in a few lines. Every block on this page is analysed under both Luau type solvers and run by the specs of the library.
 
-A recipe is a function that takes what it needs, or a few lines of your server script. In both, `playerData` is your instance, `PlayerData` the module, `coins`, `earn` and `spend` the slice and the operations of [the setup](#the-setup), and `game` and `task` the engine's. Call each once, with your other declarations, **before any player is loaded**.
+A recipe is a function that takes what it needs, or a few lines of your server script. In both, `store` is your instance, `Kura` the module, `coins`, `earn` and `spend` the slice and the operations of [the setup](#the-setup), and `game` and `task` the engine's. Call each once, with your other declarations, **before any player is loaded**.
 
 ## The setup
 
@@ -12,8 +12,8 @@ The recipes start from a slice of coins that are value, with an operation that e
 ```luau
 type Coins = { balance: number }
 
-local function declareCoins(playerData: PlayerData.PlayerData)
-    local coins = playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 }, studio = { balance = 10000 } })
+local function declareCoins(store: Kura.Store)
+    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 }, studio = { balance = 10000 } })
     -- Coins are value: lowering this total is a move of value, which an operation does.
     coins.total("coins", function(data)
         return data.balance
@@ -44,8 +44,8 @@ end
 
 <!-- example: recipes/dailyReward -->
 ```luau
-return function(playerData: PlayerData.PlayerData, earn: PlayerData.Operation<number, number>)
-    local daily = playerData.slice({ key = "daily", default = { lastDay = 0 } })
+return function(store: Kura.Store, earn: Kura.Operation<number, number>)
+    local daily = store.slice({ key = "daily", default = { lastDay = 0 } })
     -- The day is an argument: an operation never reads a clock.
     local claim = daily.operation({
         name = "Daily.claim",
@@ -56,17 +56,17 @@ return function(playerData: PlayerData.PlayerData, earn: PlayerData.Operation<nu
             return { lastDay = today }, nil
         end,
     })
-    return function(userId: number): PlayerData.Result<{ unknown }>
+    return function(userId: number): Kura.Result<{ unknown }>
         -- "Now" is a stamp of the data store service, never `os.time()`: the stamp of this load.
-        local info = playerData.info(userId)
+        local info = store.info(userId)
         local now = if info ~= nil then info.loaded or info.updated else nil
         if now == nil then
             return { ok = false, reason = "NotLoaded", detail = "the record has no stamp yet" }
         end
         -- All or nothing: the day is marked and the coins arrive, or neither happens.
-        return playerData.applyAll({
-            playerData.step(userId, claim, now // 86400),
-            playerData.step(userId, earn, 100),
+        return store.applyAll({
+            store.step(userId, claim, now // 86400),
+            store.step(userId, earn, 100),
         })
     end
 end
@@ -81,14 +81,14 @@ The function it returns refuses a second claim on the same day with `Refused`. A
 local PER_SECOND, MAX_AWAY_SECONDS = 1, 8 * 3600
 
 -- Call it before any player is loaded.
-return function(playerData: PlayerData.PlayerData, earn: PlayerData.Operation<number, number>)
+return function(store: Kura.Store, earn: Kura.Operation<number, number>)
     -- At each load, the time away the data store service measured is paid, once per session.
-    return playerData.observe(function(userId)
-        local info = playerData.info(userId)
+    return store.observe(function(userId)
+        local info = store.info(userId)
         local away = if info ~= nil then info.awaySeconds else nil
         -- Nil on a first visit, or when the record cannot say: nothing is guessed.
         if away ~= nil then
-            playerData.apply(userId, earn, math.floor(math.min(away, MAX_AWAY_SECONDS) * PER_SECOND))
+            store.apply(userId, earn, math.floor(math.min(away, MAX_AWAY_SECONDS) * PER_SECOND))
         end
         return nil
     end)
@@ -102,8 +102,8 @@ end
 <!-- example: recipes/firstVisit -->
 ```luau
 -- Call it before any player is loaded. `welcome` is the game's: a tutorial, a starter screen.
-return function(playerData: PlayerData.PlayerData, welcome: (userId: number, visits: number) -> ())
-    return playerData.signals.loaded.connect(function(id, isNew, sessions)
+return function(store: Kura.Store, welcome: (userId: number, visits: number) -> ())
+    return store.signals.loaded.connect(function(id, isNew, sessions)
         -- `isNew` is true for the load that created the record, and for no other load.
         if isNew and type(id) == "number" then
             welcome(id, sessions)
@@ -112,7 +112,7 @@ return function(playerData: PlayerData.PlayerData, welcome: (userId: number, vis
 end
 ```
 
-`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `playerData.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation with a `marker` (A26), since a welcome can fail half way.
+`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `store.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation with a `marker` (A26), since a welcome can fail half way.
 
 ## Cooldowns
 
@@ -127,8 +127,8 @@ type Start = { name: string, at: number }
 local SECONDS: { [string]: number } = { ["Emotes.wave"] = 10, ["Chests.open"] = 3600 }
 
 -- Call it before any player is loaded. `now` answers seconds on one clock every server shares.
-return function(playerData: PlayerData.PlayerData, now: () -> number)
-    local cooldowns = playerData.slice<<Cooldowns>>({ key = "cooldowns", default = { nextAt = {} } })
+return function(store: Kura.Store, now: () -> number)
+    local cooldowns = store.slice<<Cooldowns>>({ key = "cooldowns", default = { nextAt = {} } })
     -- Pure: the time is an argument, never read by the operation.
     local start = cooldowns.operation({
         name = "Cooldowns.start",
@@ -147,14 +147,14 @@ return function(playerData: PlayerData.PlayerData, now: () -> number)
 
     -- Seconds left before `name` is allowed again, 0 when it is. Never more than the full wait:
     -- a time set by a server whose clock was ahead cannot make a wait longer.
-    local function peek(userId: PlayerData.Id, name: string): number
-        local held = playerData.read(userId, cooldowns)
+    local function peek(userId: Kura.Id, name: string): number
+        local held = store.read(userId, cooldowns)
         local nextAt = held and held.nextAt[name]
         return if nextAt ~= nil then math.clamp(nextAt - now(), 0, SECONDS[name] or 0) else 0
     end
 
     -- A guarded operation still waiting is refused with "Limited" before it runs.
-    playerData.allow(function(request)
+    store.allow(function(request)
         local name = request.operation
         if name ~= nil and SECONDS[name] ~= nil and peek(request.id, name) > 0 then
             return "Limited"
@@ -163,10 +163,10 @@ return function(playerData: PlayerData.PlayerData, now: () -> number)
     end)
 
     -- Applies a guarded operation and starts its wait, all or nothing.
-    local function use<A, R>(userId: number, operation: PlayerData.Operation<A, R>, args: A): PlayerData.StepsResult
-        return playerData.applyAll({
-            playerData.step(userId, operation, args),
-            playerData.step(userId, start, { name = operation.name, at = now() }),
+    local function use<A, R>(userId: number, operation: Kura.Operation<A, R>, args: A): Kura.StepsResult
+        return store.applyAll({
+            store.step(userId, operation, args),
+            store.step(userId, start, { name = operation.name, at = now() }),
         })
     end
 
@@ -174,7 +174,7 @@ return function(playerData: PlayerData.PlayerData, now: () -> number)
 end
 ```
 
-`waits.use(userId, openChest, 50)` answers `{ ok = false, reason = "Limited" }` while the chest waits, and changes nothing. `waits.peek(userId, "Chests.open")` gives the seconds left, for a timer on screen. `playerData.apply(userId, waits.clear, "Chests.open")` ends a wait: an admin command, a product that skips it.
+`waits.use(userId, openChest, 50)` answers `{ ok = false, reason = "Limited" }` while the chest waits, and changes nothing. `waits.peek(userId, "Chests.open")` gives the seconds left, for a timer on screen. `store.apply(userId, waits.clear, "Chests.open")` ends a wait: an admin command, a product that skips it.
 
 **The clock.** The wait is kept in the record, so a player who leaves and joins another server finds it there, and that server compares the stored time with its own `now`. `os.time` differs from one server to another (requirements, section 0), and only the data store service's stamps are one clock for every server. Pass `now` a clock every server shares; with `os.time`, `peek` clamps the wait to its full length, so a server whose clock is behind never makes a wait longer, and one whose clock is ahead shortens it by that offset at most.
 
@@ -187,8 +187,8 @@ A perk is a flag a player owns: a faster walk, a title, a lobby room. Granting i
 type Perks = { owned: { [string]: boolean } }
 
 -- Call it before any player is loaded.
-return function(playerData: PlayerData.PlayerData)
-    local perks = playerData.slice<<Perks>>({ key = "perks", default = { owned = {} } })
+return function(store: Kura.Store)
+    local perks = store.slice<<Perks>>({ key = "perks", default = { owned = {} } })
     -- `data` is a private copy an operation may change in place and return.
     local grant = perks.operation({
         name = "Perks.grant",
@@ -215,14 +215,14 @@ return function(playerData: PlayerData.PlayerData)
         end,
     })
     local function has(userId: number, perk: string): boolean
-        local held = playerData.read(userId, perks)
+        local held = store.read(userId, perks)
         return held ~= nil and held.owned[perk] == true
     end
     return { grant = grant, revoke = revoke, has = has }
 end
 ```
 
-`playerData.apply(userId, perks.grant, "vip")` refuses a perk the player owns with the detail `"AlreadyOwned"`, and `revoke` one they do not own with `"NotOwned"`; nothing changes then. A perk that comes with a game pass belongs to the [game-pass module](../modules/game-passes.md), which never stores what a free trial unlocks. A perk sold as a developer product is a grant of the [receipts module](../modules/receipts.md), which must never refuse for good: give a player who owns the perk already something else instead.
+`store.apply(userId, perks.grant, "vip")` refuses a perk the player owns with the detail `"AlreadyOwned"`, and `revoke` one they do not own with `"NotOwned"`; nothing changes then. A perk that comes with a game pass belongs to the [game-pass module](../modules/game-passes.md), which never stores what a free trial unlocks. A perk sold as a developer product is a grant of the [receipts module](../modules/receipts.md), which must never refuse for good: give a player who owns the perk already something else instead.
 
 ## A purchase in a shop
 
@@ -230,8 +230,8 @@ end
 ```luau
 local PRICES: { [string]: number } = { sword = 100, shield = 80 }
 
-return function(playerData: PlayerData.PlayerData, spend: PlayerData.Operation<number, number>)
-    local bag = playerData.slice({ key = "bag", default = { items = {} :: { [string]: string } } })
+return function(store: Kura.Store, spend: Kura.Operation<number, number>)
+    local bag = store.slice({ key = "bag", default = { items = {} :: { [string]: string } } })
     local add = bag.operation({
         name = "Bag.add",
         category = "Shop",
@@ -248,9 +248,9 @@ return function(playerData: PlayerData.PlayerData, spend: PlayerData.Operation<n
         if price == nil then
             return "No such item."
         end
-        local bought = playerData.applyAll({
-            playerData.step(userId, spend, price),
-            playerData.step(userId, add, { id = itemId, kind = kind }),
+        local bought = store.applyAll({
+            store.step(userId, spend, price),
+            store.step(userId, add, { id = itemId, kind = kind }),
         })
         local refused = if not bought.ok and bought.reason == "Refused" then "You cannot buy this." else "Try again."
         return if bought.ok then "Bought." else refused
@@ -266,7 +266,7 @@ end
 ```luau
 local COINS_500 = 1234567890 -- the id of your developer product
 
-local receipts = PlayerData.createReceipts(playerData) -- before any player is loaded
+local receipts = Kura.createReceipts(store) -- before any player is loaded
 local purchase = coins.operation({
     name = "Coins.purchase",
     category = "Purchase",
@@ -292,8 +292,8 @@ More in [Receipts](../modules/receipts.md).
 <!-- example: recipes/giftToFriend -->
 ```luau
 -- Call it before any player is loaded.
-return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ balance: number }>)
-    local inbox = PlayerData.createInbox(playerData)
+return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
+    local inbox = Kura.createInbox(store)
     local give = coins.operation({
         name = "Coins.give",
         run = function(data, gift: { amount: number }): ({ balance: number }?, nil)
@@ -326,7 +326,7 @@ More in [Transfers](../modules/transfers.md): the friend may be offline or on an
 
 <!-- example: recipes/adminGive -->
 ```luau
-return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ balance: number }>)
+return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local giveCoins = coins.operation({
         name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
         category = "Admin",
@@ -334,7 +334,7 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ bal
             return { balance = data.balance + amount }, data.balance + amount
         end,
     })
-    local orders = PlayerData.createOrders(playerData) -- before the first load
+    local orders = Kura.createOrders(store) -- before the first load
     -- Yields. Check who asks before calling it. The ticket id makes a retry safe.
     return function(userId: number, amount: number, ticket: string): string
         local placed = orders.apply(userId, ticket, giveCoins, amount, { by = "support" })
@@ -360,7 +360,7 @@ local board = game:GetService("DataStoreService"):GetOrderedDataStore("coinsBoar
 local waiting: { [number]: number } = {}
 
 -- Fires after every operation that changed something. A plain `update` does not fire it.
-playerData.signals.applied.connect(function(event)
+store.signals.applied.connect(function(event)
     local userId, balance = event.id, event.balances.coins -- the total named "coins"
     if type(userId) == "number" and balance ~= nil then
         waiting[userId] = balance
@@ -390,7 +390,7 @@ The server sends the value at the load, at each change, and when the client asks
 local Players = game:GetService("Players")
 local remote = game:GetService("ReplicatedStorage").CoinsChanged -- a RemoteEvent
 
-local function show(userId: PlayerData.Id, balance: number)
+local function show(userId: Kura.Id, balance: number)
     local player = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
     if player ~= nil then
         remote:FireClient(player, balance)
@@ -402,8 +402,8 @@ coins.changed(function(userId, new)
     show(userId, new.balance)
 end)
 -- The value at the load, which fires no `changed`.
-playerData.observe(function(userId)
-    local held = playerData.read(userId, coins)
+store.observe(function(userId)
+    local held = store.read(userId, coins)
     if held ~= nil then
         show(userId, held.balance)
     end
@@ -411,7 +411,7 @@ playerData.observe(function(userId)
 end)
 -- A client whose scripts started after the load asks for the value once.
 remote.OnServerEvent:Connect(function(player)
-    local held = playerData.read(player.UserId, coins)
+    local held = store.read(player.UserId, coins)
     if held ~= nil then
         show(player.UserId, held.balance)
     end
@@ -439,15 +439,15 @@ Data with no value (a volume, a language, a key binding) needs no lock: an insta
 
 <!-- example: recipes/settings -->
 ```luau
-local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require(game:GetService("ServerStorage").Kura)
 
 type Settings = { music: number, language: string }
 
-return function(services: PlayerData.Services)
+return function(services: Kura.Services)
     -- A second instance beside the game's, for data with no value: no owner and no lease, so a
     -- player who changes server never waits for it. Its own `game` prefix: an unlocked instance
     -- never takes a record of the session mode.
-    local settingsData = PlayerData.createPlayerData({
+    local settingsData = Kura.createStore({
         services = services,
         game = "mysettings",
         dataVersion = 1,
@@ -459,14 +459,14 @@ return function(services: PlayerData.Services)
     })
 
     -- Never yields. The last server to save a change of this slice wins.
-    local function setMusic(userId: number, volume: number): PlayerData.Reason?
+    local function setMusic(userId: number, volume: number): Kura.Reason?
         local changed = settings.update(userId, function(data)
             return { music = math.clamp(volume, 0, 1), language = data.language }
         end)
         return if changed.ok then nil else changed.reason
     end
 
-    return { playerData = settingsData, settings = settings, setMusic = setMusic }
+    return { store = settingsData, settings = settings, setMusic = setMusic }
 end
 ```
 
@@ -478,11 +478,11 @@ Stop the playtest, then in the command bar (the session needs [a universe](studi
 
 <!-- example: recipes/resetStudioPlayer -->
 ```luau
-local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require(game:GetService("ServerStorage").Kura)
 
--- The same `game` and `dataVersion` as your `createPlayerData`. The last argument says "this
+-- The same `game` and `dataVersion` as your `createStore`. The last argument says "this
 -- is Studio", so a name of the production stores raises instead of being used.
-local name = PlayerData.buildName(
+local name = Kura.buildName(
     { game = "mygame", environment = "studio", dataVersion = 1 },
     "player",
     { kind = "player", userId = 1234567890 },
@@ -501,26 +501,26 @@ An admin resets a player to the defaults with `resetAsync`, and a request to era
 <!-- example: recipes/eraseOnRequest -->
 ```luau
 -- Yields. Call it from the tool or the webhook handler that receives the request.
-local function erasePlayer(playerData: PlayerData.PlayerData, userId: number): string
+local function erasePlayer(store: Kura.Store, userId: number): string
     -- A player's slots and member records go first, while the profile still lists them.
-    local loaded = playerData.loadAsync(userId, nil, "quiet")
+    local loaded = store.loadAsync(userId, nil, "quiet")
     if loaded.ok then
-        for _, listed in playerData.listRecords(userId) do
-            local erased = playerData.eraseAsync(listed.id)
+        for _, listed in store.listRecords(userId) do
+            local erased = store.eraseAsync(listed.id)
             if not erased.ok then
                 return `Not erased: {erased.reason}, try again later.`
             end
         end
     end
-    local erased = playerData.eraseAsync(userId)
+    local erased = store.eraseAsync(userId)
     if not erased.ok then
         return `Not erased: {erased.reason}, try again later.` -- "Held": playing on another server
     end
     return "Erased."
 end
 
-local function resetPlayer(playerData: PlayerData.PlayerData, userId: number): string
-    local reset = playerData.resetAsync(userId)
+local function resetPlayer(store: Kura.Store, userId: number): string
+    local reset = store.resetAsync(userId)
     return if reset.ok then `Reset (save: {reset.value}).` else `Not reset: {reset.reason}.`
 end
 ```
@@ -576,8 +576,8 @@ local function isProfile(value: unknown): boolean
         and isPet(profile.pet)
 end
 
-return function(playerData: PlayerData.PlayerData)
-    return playerData.slice<<Profile>>({
+return function(store: Kura.Store)
+    return store.slice<<Profile>>({
         key = "profile",
         default = { balance = 0, pet = { name = "" } },
         validate = isProfile,
@@ -594,20 +594,16 @@ A load refused as `Corrupt` copied the raw value of the record to a quarantine k
 <!-- example: recipes/repairCorrupt -->
 ```luau
 -- At startup: every refused load is reported to the game's monitoring.
-local function watchCorrupt(playerData: PlayerData.PlayerData, report: (message: string) -> ())
-    return playerData.signals.corrupt.connect(function(id, detail)
+local function watchCorrupt(store: Kura.Store, report: (message: string) -> ())
+    return store.signals.corrupt.connect(function(id, detail)
         report(`corrupt record {id}: {detail}`)
     end)
 end
 
 -- Yields. From an admin tool: `fix` gets the raw value the load refused and returns the repaired
 -- record, or nil to erase the record instead.
-local function repairPlayer(
-    playerData: PlayerData.PlayerData,
-    userId: number,
-    fix: (raw: unknown, detail: string) -> unknown?
-): string
-    local read = playerData.readQuarantineAsync(userId)
+local function repairPlayer(store: Kura.Store, userId: number, fix: (raw: unknown, detail: string) -> unknown?): string
+    local read = store.readQuarantineAsync(userId)
     if not read.ok then
         return `Not read: {read.reason}, try again later.`
     elseif read.value == nil then
@@ -615,10 +611,10 @@ local function repairPlayer(
     end
     local fixed = fix(read.value.raw, read.value.detail)
     if fixed == nil then
-        local erased = playerData.eraseAsync(userId)
+        local erased = store.eraseAsync(userId)
         return if erased.ok then "Erased." else `Not erased: {erased.reason}.`
     end
-    local restored = playerData.repairCorruptAsync(userId, fixed)
+    local restored = store.repairCorruptAsync(userId, fixed)
     if not restored.ok then
         return `Not restored: {restored.reason} {tostring(restored.detail)}`
     end
@@ -636,8 +632,8 @@ A request to see one's data is answered with `exportAsync`: every record of the 
 ```luau
 -- Yields. `encode` is `HttpService:JSONEncode` in a game: every slice comes in its stored form,
 -- plain tables that JSON holds, whatever its codec decodes to.
-local function exportPlayer(playerData: PlayerData.PlayerData, userId: number, encode: (unknown) -> string): string
-    local exported = playerData.exportAsync(userId)
+local function exportPlayer(store: Kura.Store, userId: number, encode: (unknown) -> string): string
+    local exported = store.exportAsync(userId)
     if not exported.ok then
         return `Not exported: {exported.reason}, try again later.` -- "Closing": the server is stopping
     end
@@ -658,8 +654,8 @@ When a bug or an exploit spoiled a player's data, an admin brings back the versi
 <!-- example: recipes/restoreFromVersion -->
 ```luau
 -- Yields. The admin picks a time from the list, then restores the version current then.
-local function listTimes(playerData: PlayerData.PlayerData, userId: number): { number }
-    local listed = playerData.listVersionsAsync(userId)
+local function listTimes(store: Kura.Store, userId: number): { number }
+    local listed = store.listVersionsAsync(userId)
     local times: { number } = {}
     if listed.ok then
         for _, version in listed.value do
@@ -671,9 +667,9 @@ local function listTimes(playerData: PlayerData.PlayerData, userId: number): { n
     return times
 end
 
-local function restorePlayer(playerData: PlayerData.PlayerData, userId: number, atMs: number): string
+local function restorePlayer(store: Kura.Store, userId: number, atMs: number): string
     -- A restore replaces what the player plays with: the record must be free on every server.
-    local restored = playerData.restoreAsync(userId, atMs)
+    local restored = store.restoreAsync(userId, atMs)
     if restored.ok then
         return `Restored (save: {restored.value}).`
     elseif restored.reason == "Held" then
@@ -691,13 +687,13 @@ A restore is also refused with `Busy` while value is on its way in the record: a
 
 <!-- example: recipes/readStudioRecord -->
 ```luau
-local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require(game:GetService("ServerStorage").Kura)
 
 -- A place file opened from disk has no universe: give the session the ids of your experience.
 game:SetUniverseId(1234567890)
 game:SetPlaceId(1234567890)
 
-local name = PlayerData.buildName(
+local name = Kura.buildName(
     { game = "mygame", environment = "studio", dataVersion = 1 },
     "player",
     { kind = "player", userId = 1234567890 },
@@ -716,7 +712,7 @@ Teleport through the library, so a player is never sent while their data is unsa
 
 <!-- example: recipes/teleport -->
 ```luau
-local result = playerData.teleportAsync(player.UserId, function()
+local result = store.teleportAsync(player.UserId, function()
     TeleportService:TeleportAsync(placeId, { player })
 end, function()
     return player.Parent == nil -- the player left meanwhile

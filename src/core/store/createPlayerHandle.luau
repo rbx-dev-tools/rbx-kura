@@ -6,37 +6,37 @@
 --
 -- `applyAll` refuses with `SeveralRecords` a step built for another id, so a step made with the
 -- instance's own `step(otherId, ...)` cannot change another player's record through this handle.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 
-type Slice<T> = PlayerDataTypes.Slice<T>
-type Operation<A, R> = PlayerDataTypes.Operation<A, R>
-type Step = PlayerDataTypes.Step
+type Slice<T> = KuraTypes.Slice<T>
+type Operation<A, R> = KuraTypes.Operation<A, R>
+type Step = KuraTypes.Step
 
-local function createPlayerHandle(playerData: PlayerDataTypes.PlayerData, userId: number): PlayerDataTypes.PlayerHandle
+local function createPlayerHandle(store: KuraTypes.Store, userId: number): KuraTypes.PlayerHandle
     return {
         userId = userId,
         read = function<T>(slice: Slice<T>): T?
-            return playerData.read(userId, slice)
+            return store.read(userId, slice)
         end,
-        apply = function<A, R, T>(operation: PlayerDataTypes.Operation<A, R, T>, args: A): PlayerDataTypes.ApplyResult<R, T>
-            return playerData.apply(userId, operation, args)
+        apply = function<A, R, T>(operation: KuraTypes.Operation<A, R, T>, args: A): KuraTypes.ApplyResult<R, T>
+            return store.apply(userId, operation, args)
         end,
         step = function<A, R>(operation: Operation<A, R>, args: A): Step
-            return playerData.step(userId, operation, args)
+            return store.step(userId, operation, args)
         end,
         edit = function<T>(slice: Slice<T>, change: (data: T) -> T?): Step
-            return playerData.edit(userId, slice, change)
+            return store.edit(userId, slice, change)
         end,
-        applyAll = function(steps: { Step }): PlayerDataTypes.StepsResult
+        applyAll = function(steps: { Step }): KuraTypes.StepsResult
             for _, step in steps do
                 if step.id ~= userId then
                     return { ok = false, reason = "SeveralRecords" }
                 end
             end
-            return playerData.applyAll(steps)
+            return store.applyAll(steps)
         end,
-        waitForLoad = function(maxSeconds: number?): PlayerDataTypes.Result<PlayerDataTypes.Session>
-            return playerData.waitForLoad(userId, maxSeconds)
+        waitForLoad = function(maxSeconds: number?): KuraTypes.Result<KuraTypes.Session>
+            return store.waitForLoad(userId, maxSeconds)
         end,
     }
 end

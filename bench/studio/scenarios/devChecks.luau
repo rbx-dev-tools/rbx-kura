@@ -43,14 +43,14 @@ local function catchBugs(stage: StudioTypes.Stage): StudioTypes.Verdict
     end
     local game = stage.game
     local id = ids[1]
-    local before = game.playerData.read(id, game.coins)
+    local before = game.store.read(id, game.coins)
     local inPlace = catch(function()
         grantInPlace(game, id, 50)
     end)
     local spent = catch(function()
         spendByUpdate(game, id, 50)
     end)
-    local after = game.playerData.read(id, game.coins)
+    local after = game.store.read(id, game.coins)
     local facts: { [string]: StudioTypes.Fact } = {
         inPlace = firstLine(inPlace.text),
         spent = firstLine(spent.text),

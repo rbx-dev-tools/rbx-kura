@@ -1,20 +1,20 @@
 -- What a game writes to tell a player why a call failed (requirement A13): one branch per reason
--- of `PlayerDataTypes.Reason`, ended by `exhaustiveMatch`. It analyses clean under both solvers,
+-- of `KuraTypes.Reason`, ended by `exhaustiveMatch`. It analyses clean under both solvers,
 -- and `lune run analyze` checks that the same file with any one branch removed does not: a
 -- reason added to the union and to no match is an error of the game's analysis, not a blank
 -- message in production.
 --
 -- Each branch is one line `if reason == "..." then` or `elseif reason == "..." then` followed by
 -- its one line of body: the analysis script removes them two lines at a time.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local exhaustiveMatch = require("../../src/libraries/exhaustiveMatch")
 
-local function explain(result: PlayerDataTypes.Result<number>): string
+local function explain(result: KuraTypes.Result<number>): string
     if result.ok then
         return `done: {result.value}`
     end
     -- The match is on the reason, never on the table: the old solver narrows a tag only.
-    local reason: PlayerDataTypes.Reason = result.reason
+    local reason: KuraTypes.Reason = result.reason
     if reason == "NotLoaded" then
         return "your data is not loaded yet"
     elseif reason == "Releasing" then

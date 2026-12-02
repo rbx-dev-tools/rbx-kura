@@ -1,7 +1,7 @@
 -- The refused orders of a stored `ordersRefused` zone, by id, in a new table. Anything this build
 -- cannot read is left out.
+local KuraTypes = require("../../KuraTypes")
 local OrdersTypes = require("./OrdersTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local asTable = require("../../libraries/asTable")
 local readOrder = require("./readOrder")
 
@@ -16,7 +16,7 @@ local function readRefused(zone: unknown): { [string]: OrdersTypes.RefusedOrder 
                 -- The reason was written by a build of this library from its own union. One a
                 -- newer build added is still a reason, shown as it is: Luau cannot check a
                 -- stored string against the union.
-                refused[id] = { order = order, reason = reason :: PlayerDataTypes.Reason, number = number }
+                refused[id] = { order = order, reason = reason :: KuraTypes.Reason, number = number }
             end
         end
     end

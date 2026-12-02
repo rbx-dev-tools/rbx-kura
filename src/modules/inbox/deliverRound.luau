@@ -9,7 +9,7 @@
 -- and the seconds until the next try is due.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local acknowledge = require("./acknowledge")
 local asTable = require("../../libraries/asTable")
 local deliverEntry = require("./deliverEntry")
@@ -32,7 +32,7 @@ end
 
 -- Whether the entry is still in the outbox in memory: one withdrawn while an earlier deposit of
 -- this pass yielded is in the list read before it, and must not leave.
-local function isWaiting(host: PlayerDataTypes.Host, source: InboxTypes.Source, key: string): boolean
+local function isWaiting(host: KuraTypes.Host, source: InboxTypes.Source, key: string): boolean
     local current: { [unknown]: unknown }? = asTable(host.zone(source.session, InboxFormat.ZONE_OUTBOX))
     return current ~= nil and current[key] ~= nil
 end

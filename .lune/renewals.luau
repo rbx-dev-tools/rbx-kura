@@ -3,7 +3,7 @@
 --
 --   lune run renewals -- <seeds> <scenario> [<scenario> ...]
 --
--- Runs the seeds 1 to <seeds> of each scenario on the `playerdata` adapter, in this process, and
+-- Runs the seeds 1 to <seeds> of each scenario on the `kura` adapter, in this process, and
 -- prints for each run and each scenario: the writes of the sessions by what they carried, per
 -- player and per minute of held session, and the share that change no slice (`saves.empty`). A
 -- heartbeat that renews the lease elsewhere would save the empty writes and no other.
@@ -60,7 +60,7 @@ for index = 2, #arguments do
     end
     local all: SweepTypes.SaveTally = { empty = 0, changed = 0, asked = 0, release = 0, sessionMinutes = 0 }
     for seed = 1, seeds or 0 do
-        local result = runScenario(scenario, adapterFactories.playerdata(), seed)
+        local result = runScenario(scenario, adapterFactories.kura(), seed)
         if not result.applicable then
             stdio.write(`{scenario.name}: not applicable, the core has no {result.missing or "?"}\n`)
             break

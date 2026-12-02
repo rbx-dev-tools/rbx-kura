@@ -2,24 +2,24 @@
 -- kind: `notes` is an owner zone, written as memory has it, and `mail` is a third-party zone,
 -- kept as the key holds it less the entries memory lists as read in the zone `read`. It records
 -- what the core called it with.
-local PlayerDataTypes = require("../PlayerDataTypes")
+local KuraTypes = require("../KuraTypes")
 local TestingTypes = require("./TestingTypes")
 local asTable = require("../libraries/asTable")
 
-type Session = PlayerDataTypes.Session
-type SaveContext = PlayerDataTypes.SaveContext
+type Session = KuraTypes.Session
+type SaveContext = KuraTypes.SaveContext
 
 type Saved = TestingTypes.NotesSaved
 
 type NotesPlugin = TestingTypes.NotesPlugin
 
 local function createNotesPlugin(
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     resolve: ((session: Session, seen: { [string]: unknown }) -> boolean)?
 ): NotesPlugin
     local saves: { Saved } = {}
     local ended: { string } = {}
-    playerData.host.register({
+    store.host.register({
         name = "notes",
         zones = { "notes", "mail", "read" },
         merge = function(zone: string, stored: unknown, memory: unknown, save: SaveContext): unknown
@@ -38,7 +38,7 @@ local function createNotesPlugin(
         end,
         afterSave = function(
             _: Session,
-            outcome: PlayerDataTypes.SaveOutcome,
+            outcome: KuraTypes.SaveOutcome,
             seen: { [string]: unknown },
             save: SaveContext
         )
@@ -48,7 +48,7 @@ local function createNotesPlugin(
             return resolve == nil or resolve(session, seen)
         end,
     })
-    playerData.host.ended(function(session: Session)
+    store.host.ended(function(session: Session)
         table.insert(ended, session.sessionId)
     end)
     return { saves = saves, ended = ended }

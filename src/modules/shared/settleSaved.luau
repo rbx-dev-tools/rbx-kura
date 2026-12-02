@@ -3,7 +3,7 @@
 -- the key now: those still waiting in memory join the queues, and the `ack` of the writer moves
 -- to what the snapshot holds. After a release, the intents of the snapshot not sent yet leave
 -- too, with no session: their answer is for the record's next load.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedTypes = require("./SharedTypes")
 local ackOf = require("./ackOf")
 local queueIntents = require("./queueIntents")
@@ -11,9 +11,9 @@ local readZone = require("./readZone")
 
 local function settleSaved(
     state: SharedTypes.State,
-    session: PlayerDataTypes.Session,
-    outcome: PlayerDataTypes.SaveOutcome,
-    save: PlayerDataTypes.SaveContext
+    session: KuraTypes.Session,
+    outcome: KuraTypes.SaveOutcome,
+    save: KuraTypes.SaveContext
 )
     if outcome ~= "Saved" then
         return

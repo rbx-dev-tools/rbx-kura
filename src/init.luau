@@ -1,11 +1,11 @@
--- rbx-playerdata: the one entry a game requires, re-exports only. A game builds one instance with
--- `createPlayerData(options)`, declares its slices and operations on it, and turns on the modules
+-- Kura: the one entry a game requires, re-exports only. A game builds one instance with
+-- `createStore(options)`, declares its slices and operations on it, and turns on the modules
 -- it needs with their `create<Module>` function, each given that instance. On Roblox the library
 -- finds the engine itself; a spec passes `services` in the options:
 --
---   local PlayerData = require(ServerStorage.PlayerData)
---   local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
---   local receipts = PlayerData.createReceipts(playerData)
+--   local Kura = require(ServerStorage.Kura)
+--   local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+--   local receipts = Kura.createReceipts(store)
 --
 -- A module a game never creates costs nothing: it registers no plug-in and its zone never appears
 -- in a record. What a game's specs use (the memory world with failure injection, the check of
@@ -16,9 +16,9 @@ local DropTypes = require("@self/modules/drops/DropTypes")
 local GamePassTypes = require("@self/modules/gamePasses/GamePassTypes")
 local GiftTypes = require("@self/modules/gifts/GiftTypes")
 local InboxTypes = require("@self/modules/inbox/InboxTypes")
+local KuraTypes = require("@self/KuraTypes")
 local NamingTypes = require("@self/core/naming/NamingTypes")
 local OrdersTypes = require("@self/modules/orders/OrdersTypes")
-local PlayerDataTypes = require("@self/PlayerDataTypes")
 local PlayerTextTypes = require("@self/modules/playerText/PlayerTextTypes")
 local ReceiptTypes = require("@self/modules/receipts/ReceiptTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
@@ -36,12 +36,12 @@ local createGamePasses = require("@self/modules/gamePasses/createGamePasses")
 local createGifts = require("@self/modules/gifts/createGifts")
 local createInbox = require("@self/modules/inbox/createInbox")
 local createOrders = require("@self/modules/orders/createOrders")
-local createPlayerData = require("@self/core/store/createPlayerData")
 local createPlayerText = require("@self/modules/playerText/createPlayerText")
 local createReceipts = require("@self/modules/receipts/createReceipts")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
 local createRobloxTextFilter = require("@self/core/services/createRobloxTextFilter")
 local createShared = require("@self/modules/shared/createShared")
+local createStore = require("@self/core/store/createStore")
 local createSwitches = require("@self/modules/switches/createSwitches")
 local createTransactions = require("@self/modules/transactions/createTransactions")
 local erasurePatterns = require("@self/core/naming/erasurePatterns")
@@ -58,54 +58,54 @@ local subjectOf = require("@self/core/naming/subjectOf")
 local sweepOutbox = require("@self/modules/inbox/sweepOutbox")
 local sweepTransactions = require("@self/modules/transactions/sweepTransactions")
 
-export type PlayerData = PlayerDataTypes.PlayerData
-export type Config = PlayerDataTypes.Config
-export type Id = PlayerDataTypes.Id
-export type Cleanup = PlayerDataTypes.Cleanup
-export type Result<R> = PlayerDataTypes.Result<R>
-export type ApplyResult<R, T> = PlayerDataTypes.ApplyResult<R, T>
-export type StepsResult = PlayerDataTypes.StepsResult
-export type StepRefusal = PlayerDataTypes.StepRefusal
-export type StepCause = PlayerDataTypes.StepCause
-export type PlayerHandle = PlayerDataTypes.PlayerHandle
-export type Reason = PlayerDataTypes.Reason
-export type Failure = PlayerDataTypes.Failure
-export type SaveOutcome = PlayerDataTypes.SaveOutcome
-export type Health = PlayerDataTypes.Health
-export type SaveInfo = PlayerDataTypes.SaveInfo
-export type TeleportRefusal = PlayerDataTypes.TeleportRefusal
-export type Slice<T> = PlayerDataTypes.Slice<T>
-export type SliceDefinition<T> = PlayerDataTypes.SliceDefinition<T>
+export type Store = KuraTypes.Store
+export type Config = KuraTypes.Config
+export type Id = KuraTypes.Id
+export type Cleanup = KuraTypes.Cleanup
+export type Result<R> = KuraTypes.Result<R>
+export type ApplyResult<R, T> = KuraTypes.ApplyResult<R, T>
+export type StepsResult = KuraTypes.StepsResult
+export type StepRefusal = KuraTypes.StepRefusal
+export type StepCause = KuraTypes.StepCause
+export type PlayerHandle = KuraTypes.PlayerHandle
+export type Reason = KuraTypes.Reason
+export type Failure = KuraTypes.Failure
+export type SaveOutcome = KuraTypes.SaveOutcome
+export type Health = KuraTypes.Health
+export type SaveInfo = KuraTypes.SaveInfo
+export type TeleportRefusal = KuraTypes.TeleportRefusal
+export type Slice<T> = KuraTypes.Slice<T>
+export type SliceDefinition<T> = KuraTypes.SliceDefinition<T>
 -- any: an `Operation<A, R>` named without its slice's data takes every operation (design 31.1).
-export type Operation<A, R, T = any> = PlayerDataTypes.Operation<A, R, T>
-export type OperationDefinition<T, A, R> = PlayerDataTypes.OperationDefinition<T, A, R>
-export type Migration = PlayerDataTypes.Migration
-export type Codec<T> = PlayerDataTypes.Codec<T>
-export type AnyCodec = PlayerDataTypes.AnyCodec
-export type Step = PlayerDataTypes.Step
-export type OperationStep = PlayerDataTypes.OperationStep
-export type UpdateStep = PlayerDataTypes.UpdateStep
-export type Session = PlayerDataTypes.Session
-export type RecordState = PlayerDataTypes.RecordState
-export type LoadPhase = PlayerDataTypes.LoadPhase
-export type EndReason = PlayerDataTypes.EndReason
-export type GameReleaseReason = PlayerDataTypes.GameReleaseReason
-export type View = PlayerDataTypes.View
-export type RecordInfo = PlayerDataTypes.RecordInfo
-export type RecordHolder = PlayerDataTypes.RecordHolder
+export type Operation<A, R, T = any> = KuraTypes.Operation<A, R, T>
+export type OperationDefinition<T, A, R> = KuraTypes.OperationDefinition<T, A, R>
+export type Migration = KuraTypes.Migration
+export type Codec<T> = KuraTypes.Codec<T>
+export type AnyCodec = KuraTypes.AnyCodec
+export type Step = KuraTypes.Step
+export type OperationStep = KuraTypes.OperationStep
+export type UpdateStep = KuraTypes.UpdateStep
+export type Session = KuraTypes.Session
+export type RecordState = KuraTypes.RecordState
+export type LoadPhase = KuraTypes.LoadPhase
+export type EndReason = KuraTypes.EndReason
+export type GameReleaseReason = KuraTypes.GameReleaseReason
+export type View = KuraTypes.View
+export type RecordInfo = KuraTypes.RecordInfo
+export type RecordHolder = KuraTypes.RecordHolder
 export type StorageState = ServiceTypes.StorageState
 export type StorageOption = ControlTypes.StorageOption
-export type Applied = PlayerDataTypes.Applied
-export type QuarantineCopy = PlayerDataTypes.QuarantineCopy
-export type Request = PlayerDataTypes.Request
-export type AllowHook = PlayerDataTypes.AllowHook
-export type Pending<R> = PlayerDataTypes.Pending<R>
-export type PendingStatus = PlayerDataTypes.PendingStatus
+export type Applied = KuraTypes.Applied
+export type QuarantineCopy = KuraTypes.QuarantineCopy
+export type Request = KuraTypes.Request
+export type AllowHook = KuraTypes.AllowHook
+export type Pending<R> = KuraTypes.Pending<R>
+export type PendingStatus = KuraTypes.PendingStatus
 -- What a module is built on (design 11.1).
-export type Plugin = PlayerDataTypes.Plugin
-export type Host = PlayerDataTypes.Host
-export type SaveContext = PlayerDataTypes.SaveContext
-export type Moved = PlayerDataTypes.Moved
+export type Plugin = KuraTypes.Plugin
+export type Host = KuraTypes.Host
+export type SaveContext = KuraTypes.SaveContext
+export type Moved = KuraTypes.Moved
 export type Services = ServiceTypes.Services
 -- The ports `Services` is made of (design 3), for a game that writes its own stores or services
 -- for its tests: nothing needs to require a file under `core/`.
@@ -126,17 +126,17 @@ export type LogLevel = ServiceTypes.LogLevel
 export type LogStep = ServiceTypes.LogStep
 export type RobloxEngine = ServiceTypes.RobloxEngine
 export type RobloxOptions = ServiceTypes.RobloxOptions
-export type LoadMode = PlayerDataTypes.LoadMode
+export type LoadMode = KuraTypes.LoadMode
 export type Name = NamingTypes.Name
-export type Subject = PlayerDataTypes.Subject
-export type RecordKind = PlayerDataTypes.RecordKind
-export type ListedRecord = PlayerDataTypes.ListedRecord
-export type PlayerExport = PlayerDataTypes.PlayerExport
-export type ExportedRecord = PlayerDataTypes.ExportedRecord
-export type ExportStatus = PlayerDataTypes.ExportStatus
-export type RecordVersion = PlayerDataTypes.RecordVersion
-export type RestoreOptions = PlayerDataTypes.RestoreOptions
-export type Member = PlayerDataTypes.Member
+export type Subject = KuraTypes.Subject
+export type RecordKind = KuraTypes.RecordKind
+export type ListedRecord = KuraTypes.ListedRecord
+export type PlayerExport = KuraTypes.PlayerExport
+export type ExportedRecord = KuraTypes.ExportedRecord
+export type ExportStatus = KuraTypes.ExportStatus
+export type RecordVersion = KuraTypes.RecordVersion
+export type RestoreOptions = KuraTypes.RestoreOptions
+export type Member = KuraTypes.Member
 export type ErasureTemplates = NamingTypes.ErasureTemplates
 -- The modules: what each `create<Module>` returns, and what the game hands to it or gets from it.
 export type Receipts = ReceiptTypes.Receipts
@@ -175,7 +175,7 @@ export type DecisionStore = TransactionTypes.DecisionStore
 
 return {
     -- The core.
-    createPlayerData = createPlayerData,
+    createStore = createStore,
     -- The services over the engine with the game's own sinks, for `services` in the options:
     -- `createRobloxServices({ count = ..., fail = ..., log = ... })`.
     createRobloxServices = createRobloxServices,

@@ -5,7 +5,7 @@
 -- touched: the purchase ids, the markers, what is on its way. Each slice that changed fires
 -- `changed`, with no operation, and is logged for the replay check. It is not an update: no value
 -- check refuses it. Never yields.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 local changeRefusal = require("../session/changeRefusal")
 local keepSlice = require("./keepSlice")
@@ -18,10 +18,10 @@ local function replaceSlices(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     valueOf: (key: string) -> unknown
-): PlayerDataTypes.Reason?
+): KuraTypes.Reason?
     for _, key in context.slices.order do
         if session.data[key] ~= nil then
-            local reserved: PlayerDataTypes.Reason? = changeRefusal(context, session, key, nil)
+            local reserved: KuraTypes.Reason? = changeRefusal(context, session, key, nil)
             if reserved ~= nil then
                 return reserved
             end

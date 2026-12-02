@@ -1,8 +1,8 @@
 -- Why an order cannot be placed whatever the record holds, or nil (design 33.1): an id or a sender
 -- that is empty, an "apply" with no operation, arguments a data store does not take back unchanged
 -- ("Invalid"), or an order over its size bound ("TooLarge"). Pure, checked before any request.
+local KuraTypes = require("../../KuraTypes")
 local OrdersTypes = require("./OrdersTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local isStorable = require("../../libraries/isStorable")
 local measureBytes = require("../../libraries/measureBytes")
 
@@ -11,7 +11,7 @@ local function checkOrder(
     orderId: string,
     limits: OrdersTypes.Limits,
     encodeJson: ((value: unknown) -> string)?
-): (PlayerDataTypes.Reason?, string?)
+): (KuraTypes.Reason?, string?)
     if orderId == "" then
         return "Invalid", "the order id is empty"
     elseif order.by == "" then

@@ -1,7 +1,7 @@
 -- What a view knows of a record (requirement A31, design 32.2): its holder when another server
 -- holds it, the numbers of each slice as stored, its count of sessions and the key's times; and
 -- that none of it can be written.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordTypes = require("../record/RecordTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
@@ -20,8 +20,8 @@ local function record(sessionId: string?, clock: unknown, versions: { [string]: 
     }
 end
 
-local function viewInfo(playerData: PlayerDataTypes.PlayerData): PlayerDataTypes.View
-    local viewed = playerData.viewAsync(USER)
+local function viewInfo(store: KuraTypes.Store): KuraTypes.View
+    local viewed = store.viewAsync(USER)
     if not viewed.ok then
         error(`the view was refused: {viewed.reason}`)
     end
@@ -33,10 +33,10 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         world.advance(30)
         local holder = createCoinsGame(world, "job-a")
-        expect.truthy(holder.playerData.loadAsync(USER).ok)
+        expect.truthy(holder.store.loadAsync(USER).ok)
         world.advance(60)
         local viewer = createCoinsGame(world, "job-b")
-        local view = viewInfo(viewer.playerData)
+        local view = viewInfo(viewer.store)
         expect.equal(view.held, true)
         local info = view.info
         if info == nil then
@@ -60,15 +60,15 @@ return function(spec: SpecTypes.Spec)
     spec.test("a view of a free record names no holder, and an absent key has no info", function(expect)
         local world = createMemoryWorld()
         local viewer = createCoinsGame(world, "job-b")
-        local absent = viewInfo(viewer.playerData)
+        local absent = viewInfo(viewer.store)
         expect.equal(absent.exists, false)
         expect.equal(absent.info, nil)
         local game = createCoinsGame(world, "job-a")
-        expect.truthy(game.playerData.loadAsync(USER).ok)
-        local session = game.playerData.sessionOf(USER)
-        expect.truthy(session ~= nil and game.playerData.releaseAsync(session) == "Saved")
+        expect.truthy(game.store.loadAsync(USER).ok)
+        local session = game.store.sessionOf(USER)
+        expect.truthy(session ~= nil and game.store.releaseAsync(session) == "Saved")
         world.advance(60)
-        local free = viewInfo(createCoinsGame(world, "job-c").playerData).info
+        local free = viewInfo(createCoinsGame(world, "job-c").store).info
         expect.equal(if free then free.holder else "no info", nil)
         expect.equal(if free then free.sessions else nil, 1)
     end)
@@ -76,8 +76,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a view of a record held here answers the session's info, with no holder", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        expect.truthy(game.playerData.loadAsync(USER).ok)
-        local info = viewInfo(game.playerData).info
+        expect.truthy(game.store.loadAsync(USER).ok)
+        local info = viewInfo(game.store).info
         expect.equal(if info then info.isNew else nil, true)
         expect.equal(if info then info.holder else "no info", nil)
     end)

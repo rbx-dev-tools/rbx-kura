@@ -1,7 +1,7 @@
 -- Trades page: a trade window between two players of one server.
 
 --- page
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } }
@@ -12,13 +12,13 @@ type Window = {
     offers: { [number]: Offer },
     accepted: { [number]: boolean },
     -- Set once both accepted: the window no longer changes.
-    trade: PlayerData.Pending<nil>?,
+    trade: Kura.Pending<nil>?,
 }
 
-return function(playerData: PlayerData.PlayerData)
-    local transactions = PlayerData.createTransactions(playerData)
-    local coins = playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
-    local swords = playerData.slice<<Swords>>({ key = "swords", default = { owned = {} } })
+return function(store: Kura.Store)
+    local transactions = Kura.createTransactions(store)
+    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
+    local swords = store.slice<<Swords>>({ key = "swords", default = { owned = {} } })
     local pay = coins.operation({
         name = "Coins.pay",
         run = function(data, amount: number): (Coins?, string?)
@@ -86,7 +86,7 @@ return function(playerData: PlayerData.PlayerData)
     end
 
     -- The second acceptance starts the trade. Never yields.
-    local function accept(userId: number): PlayerData.Pending<nil>?
+    local function accept(userId: number): Kura.Pending<nil>?
         local window = windows[userId]
         if window == nil or window.trade ~= nil then
             return nil
@@ -96,7 +96,7 @@ return function(playerData: PlayerData.PlayerData)
         if not (window.accepted[a] and window.accepted[b]) then
             return nil
         end
-        local steps: { PlayerData.OperationStep } = {}
+        local steps: { Kura.OperationStep } = {}
         for _, side in { { a, b }, { b, a } } do
             local from, to = side[1], side[2]
             local given = window.offers[from]
@@ -126,7 +126,7 @@ return function(playerData: PlayerData.PlayerData)
         end
     end
     -- A player who leaves cancels the window; a trade already started finishes without them.
-    playerData.signals.released.connect(function(id)
+    store.signals.released.connect(function(id)
         if type(id) == "number" then
             cancel(id)
         end

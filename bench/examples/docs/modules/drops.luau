@@ -1,13 +1,13 @@
 -- Transfers page: items a player drops and another picks up.
 
 --- page
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
 type Bag = { swords: { [string]: { dropped: boolean } } }
 
-return function(playerData: PlayerData.PlayerData, inbox: PlayerData.Inbox)
-    local drops = PlayerData.createDrops(playerData, inbox) -- before any player is loaded
-    local bag = playerData.slice<<Bag>>({ key = "bag", default = { swords = {} } })
+return function(store: Kura.Store, inbox: Kura.Inbox)
+    local drops = Kura.createDrops(store, inbox) -- before any player is loaded
+    local bag = store.slice<<Bag>>({ key = "bag", default = { swords = {} } })
     -- A dropped sword stays in the record, so it stays listed here.
     bag.uniques(function(data)
         local held: { [string]: boolean } = {}
@@ -60,10 +60,10 @@ return function(playerData: PlayerData.PlayerData, inbox: PlayerData.Inbox)
         bag = bag,
         add = add,
         -- The item id first, then the arguments the four operations are given.
-        drop = function(userId: number, swordId: string): PlayerData.Result<nil>
+        drop = function(userId: number, swordId: string): Kura.Result<nil>
             return drops.drop(userId, sword, swordId, { id = swordId })
         end,
-        pickUp = function(pickerId: number, swordId: string): PlayerData.Pending<nil>
+        pickUp = function(pickerId: number, swordId: string): Kura.Pending<nil>
             return drops.pickUp(pickerId, swordId)
         end,
         takeBack = drops.takeBack,

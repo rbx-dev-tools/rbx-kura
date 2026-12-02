@@ -34,9 +34,9 @@
 --
 -- `counterpart` is the other record of a transfer, when a module applies the steps: it goes to
 -- the listeners of `applied` with the session, the record and the totals after each step.
+local KuraTypes = require("../../KuraTypes")
 local MarkerFormat = require("../operations/MarkerFormat")
 local OperationTypes = require("../operations/OperationTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local askAllow = require("./askAllow")
@@ -64,21 +64,21 @@ local runStep = require("./runStep")
 local tellChanged = require("./tellChanged")
 local warnSlowCopy = require("./warnSlowCopy")
 
-local function refuse(reason: PlayerDataTypes.Reason, detail: unknown?): StoreTypes.Outcome
+local function refuse(reason: KuraTypes.Reason, detail: unknown?): StoreTypes.Outcome
     return { ok = false, reason = reason, detail = detail, value = nil }
 end
 
 local function applySteps(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
-    steps: { PlayerDataTypes.Step },
+    steps: { KuraTypes.Step },
     counterpart: string?,
-    given: PlayerDataTypes.Origin,
+    given: KuraTypes.Origin,
     mode: StoreTypes.StepsMode,
-    owner: PlayerDataTypes.Plugin?
-): (StoreTypes.Outcome, { unknown }, { PlayerDataTypes.Applied })
+    owner: KuraTypes.Plugin?
+): (StoreTypes.Outcome, { unknown }, { KuraTypes.Applied })
     local results: { unknown } = {}
-    local applied: { PlayerDataTypes.Applied } = {}
+    local applied: { KuraTypes.Applied } = {}
     local decided: boolean = mode == "decided"
     if session.state == "Ended" or session.state == "Loading" then
         return refuse("NotLoaded"), results, applied
@@ -90,11 +90,11 @@ local function applySteps(
         return refuse("Releasing"), results, applied
     end
 
-    local origin: PlayerDataTypes.Origin = originOf(context, given)
+    local origin: KuraTypes.Origin = originOf(context, given)
     local working: { [string]: unknown } = {}
     local changes: { StoreTypes.Change } = {}
     local changeOf: { [string]: StoreTypes.Change } = {}
-    local events: { PlayerDataTypes.Applied } = {}
+    local events: { KuraTypes.Applied } = {}
     local net: { [string]: number } = {}
     local arrived: { [string]: boolean } = {}
     local left: { [string]: boolean } = {}
@@ -108,12 +108,12 @@ local function applySteps(
         local planned = planStep(context, step)
         local operation = planned.operation
         local key = planned.slice
-        local wrongKind: PlayerDataTypes.Reason? = kindRefusal(context, session, key)
+        local wrongKind: KuraTypes.Reason? = kindRefusal(context, session, key)
         if wrongKind ~= nil then
             return refuseStep(wrongKind, nil, index, planned, { kind = "rule" }), results, applied
         end
         if #context.allowHooks > 0 and mode ~= "decided" then
-            local refused: PlayerDataTypes.Reason? = askAllow(context, {
+            local refused: KuraTypes.Reason? = askAllow(context, {
                 id = session.id,
                 record = session.handle.record,
                 slice = key,
@@ -158,7 +158,7 @@ local function applySteps(
                 results,
                 applied
         end
-        local reason: PlayerDataTypes.Reason? = ran.refusal
+        local reason: KuraTypes.Reason? = ran.refusal
         if reason ~= nil then
             local message: string = ran.detail or reason
             return refuseStep(reason, ran.detail, index, planned, { kind = "invalid", message = message }),
@@ -166,7 +166,7 @@ local function applySteps(
                 applied
         end
         if outcome.changed then
-            local tooLarge: PlayerDataTypes.Reason?, why = recordRefusal(context, session, key, outcome.data, working)
+            local tooLarge: KuraTypes.Reason?, why = recordRefusal(context, session, key, outcome.data, working)
             if tooLarge ~= nil then
                 local message: string = why or tooLarge
                 return refuseStep(tooLarge, why, index, planned, { kind = "invalid", message = message }),
@@ -265,14 +265,14 @@ local function applySteps(
         end
     end
     -- Only decided steps are made for a plug-in, and only on what that plug-in reserves.
-    local reserver: PlayerDataTypes.Plugin? = if mode == "decided" then owner else nil
+    local reserver: KuraTypes.Plugin? = if mode == "decided" then owner else nil
     for _, change in changes do
         if
             mode == "decided" and (reserver == nil or reservationOf(context, session, reserver, change.slice) == nil)
         then
             return refuse("NotReserved", change.slice), results, applied
         end
-        local reserved: PlayerDataTypes.Reason? = changeRefusal(context, session, change.slice, reserver)
+        local reserved: KuraTypes.Reason? = changeRefusal(context, session, change.slice, reserver)
         if reserved ~= nil then
             return refuse(reserved), results, applied
         end
@@ -282,9 +282,9 @@ local function applySteps(
         -- server that closes, still puts them in memory, since its release is the last write
         -- that can carry them with their outcome (design 11.4). Nothing lets value out of the
         -- record meanwhile: every other move is refused there.
-        local closed: PlayerDataTypes.Reason? = leaseRefusal(context, session)
+        local closed: KuraTypes.Reason? = leaseRefusal(context, session)
         if decided then
-            local running: PlayerDataTypes.Reason? = if leaseRunning(context, session) then nil else "NotConfirmed"
+            local running: KuraTypes.Reason? = if leaseRunning(context, session) then nil else "NotConfirmed"
             closed = running
         else
             if closed == nil then

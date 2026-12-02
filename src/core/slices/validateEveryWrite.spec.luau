@@ -1,12 +1,12 @@
 -- Validation of the stored form at every write (requirement I6, C4, design 20.4): in Studio and in
 -- the test world a codec that writes a form the service refuses is caught at the edit that caused
 -- it; on a live server the edit passes and the save refuses to send it.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SliceFormat = require("./SliceFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../store/createPlayerData")
+local createStore = require("../store/createStore")
 
 local USER_ID = 1234567890
 
@@ -18,12 +18,12 @@ local function instance(
     world: TestingTypes.MemoryWorld,
     studio: boolean,
     option: boolean?
-): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<Level>)
+): (KuraTypes.Store, KuraTypes.Slice<Level>)
     local services = world.server("job-a")
     services.server.isStudio = studio
     -- Left unmarked when not Studio: a live server, where the option is taken as set (C4).
     services.server.testWorld = nil
-    local playerData = createPlayerData({
+    local store = createStore({
         services = services,
         game = "spec",
         dataVersion = 1,
@@ -31,7 +31,7 @@ local function instance(
         validateEveryWrite = option,
     })
     local start: Level = { depth = 1 }
-    local slice = playerData.slice({
+    local slice = store.slice({
         key = "level",
         default = start,
         codec = {
@@ -47,7 +47,7 @@ local function instance(
             end,
         },
     })
-    return playerData, slice
+    return store, slice
 end
 
 local function deeper(): Level
@@ -57,21 +57,21 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("in Studio a codec that writes a refused form is caught at the edit", function(expect)
         local world = createMemoryWorld()
-        local playerData, slice = instance(world, true, nil)
-        expect.truthy(playerData.loadAsync(USER_ID).ok)
+        local store, slice = instance(world, true, nil)
+        expect.truthy(store.loadAsync(USER_ID).ok)
         local result = slice.update(USER_ID, deeper)
         expect.equal(result.ok, false)
         if not result.ok then
             expect.equal(result.reason, "Invalid")
             expect.truthy(string.find(tostring(result.detail), "nested deeper than", 1, true) ~= nil)
         end
-        expect.equal(playerData.read(USER_ID, slice), { depth = 1 }, "the slice is unchanged")
+        expect.equal(store.read(USER_ID, slice), { depth = 1 }, "the slice is unchanged")
     end)
 
     spec.test("turning it off in Studio is ignored, with a warning", function(expect)
         local world = createMemoryWorld()
-        local playerData, slice = instance(world, true, false)
-        expect.truthy(playerData.loadAsync(USER_ID).ok)
+        local store, slice = instance(world, true, false)
+        expect.truthy(store.loadAsync(USER_ID).ok)
         expect.equal(slice.update(USER_ID, deeper).ok, false)
         local warned = false
         for _, message in world.warnings do
@@ -84,19 +84,19 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("in production the depth is still refused at the edit, so the save is never broken", function(expect)
         local world = createMemoryWorld()
-        local playerData, slice = instance(world, false, nil)
-        expect.truthy(playerData.loadAsync(USER_ID).ok)
+        local store, slice = instance(world, false, nil)
+        expect.truthy(store.loadAsync(USER_ID).ok)
         -- The other rules of the stored form wait for the save there; a value nested too deep would
         -- fail every later save of the record, so its rule runs at every edit (E7).
         expect.equal(slice.update(USER_ID, deeper).ok, false)
-        expect.equal(playerData.saveAsync(USER_ID), "Saved")
+        expect.equal(store.saveAsync(USER_ID), "Saved")
         expect.equal(world.warnings, {})
     end)
 
     spec.test("the option turns it on in production", function(expect)
         local world = createMemoryWorld()
-        local playerData, slice = instance(world, false, true)
-        expect.truthy(playerData.loadAsync(USER_ID).ok)
+        local store, slice = instance(world, false, true)
+        expect.truthy(store.loadAsync(USER_ID).ok)
         expect.equal(slice.update(USER_ID, deeper).ok, false)
     end)
 end

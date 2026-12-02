@@ -1,7 +1,7 @@
 -- The checks that need every slice (requirements S6, A15, design 30.6), run once when the
 -- declarations are sealed: each refused declaration with its message, the retired label, the
 -- order of the steps across slices, and no declaration after the seal.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local declareRetired = require("./declareRetired")
@@ -9,7 +9,7 @@ local declareSlice = require("./declareSlice")
 local declareTotal = require("./declareTotal")
 local sealDeclarations = require("./sealDeclarations")
 
-type Migration = PlayerDataTypes.Migration
+type Migration = KuraTypes.Migration
 
 local function same(value: unknown): unknown
     return value
@@ -77,7 +77,7 @@ return function(spec: SpecTypes.Spec)
             message
         )
         -- The cast hands over a field the type refuses: the declaration checks it at run time.
-        local withDefault = ({ key = "pets", default = {} } :: unknown) :: PlayerDataTypes.RetiredSliceDefinition
+        local withDefault = ({ key = "pets", default = {} } :: unknown) :: KuraTypes.RetiredSliceDefinition
         expect.fails(function()
             declareRetired(empty(), withDefault, nil)
         end, "a retired slice with a field it does not take")

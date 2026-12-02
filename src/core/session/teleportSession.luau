@@ -22,7 +22,7 @@
 -- Nothing of value travels with the player: the destination loads the record, which it finds
 -- free. `cancelled` says that the player left this server meanwhile; a record is not loaded again
 -- for a player who is gone.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local announceCanMoveValue = require("./announceCanMoveValue")
@@ -37,7 +37,7 @@ local safeRun = require("../../libraries/safeRun")
 local scheduleSaves = require("./scheduleSaves")
 local stateOf = require("./stateOf")
 
-local function refuse(reason: PlayerDataTypes.TeleportRefusal, detail: string?): PlayerDataTypes.Result<nil>
+local function refuse(reason: KuraTypes.TeleportRefusal, detail: string?): KuraTypes.Result<nil>
     return { ok = false, reason = reason, detail = detail }
 end
 
@@ -51,7 +51,7 @@ local function teleportSession(
     id: SessionTypes.Id,
     send: () -> (),
     cancelled: (() -> boolean)?
-): PlayerDataTypes.Result<nil>
+): KuraTypes.Result<nil>
     local session = context.held[id]
     local lane = if session ~= nil then session.lane else nil
     if session == nil or lane == nil then

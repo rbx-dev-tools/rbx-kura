@@ -1,10 +1,10 @@
 -- Recipes page: a player's record restored to an earlier version by an admin.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
 -- Yields. The admin picks a time from the list, then restores the version current then.
-local function listTimes(playerData: PlayerData.PlayerData, userId: number): { number }
-    local listed = playerData.listVersionsAsync(userId)
+local function listTimes(store: Kura.Store, userId: number): { number }
+    local listed = store.listVersionsAsync(userId)
     local times: { number } = {}
     if listed.ok then
         for _, version in listed.value do
@@ -16,9 +16,9 @@ local function listTimes(playerData: PlayerData.PlayerData, userId: number): { n
     return times
 end
 
-local function restorePlayer(playerData: PlayerData.PlayerData, userId: number, atMs: number): string
+local function restorePlayer(store: Kura.Store, userId: number, atMs: number): string
     -- A restore replaces what the player plays with: the record must be free on every server.
-    local restored = playerData.restoreAsync(userId, atMs)
+    local restored = store.restoreAsync(userId, atMs)
     if restored.ok then
         return `Restored (save: {restored.value}).`
     elseif restored.reason == "Held" then

@@ -18,8 +18,8 @@
 --
 -- With `rollout = "twoStep"`, the switches `schema.<slice>.codec<c>.v<m>` say which pair of versions
 -- each slice is saved in (design 30.5): the core asks them through `switchOn`.
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SwitchFormat = require("./SwitchFormat")
 local SwitchTypes = require("./SwitchTypes")
 local createSignal = require("../../libraries/createSignal")
@@ -28,7 +28,7 @@ local readSwitches = require("./readSwitches")
 type Stamp = LibraryTypes.Stamp
 
 local function runSwitches(
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     ports: SwitchTypes.Ports,
     config: SwitchTypes.Config?
 ): SwitchTypes.Switches
@@ -136,11 +136,11 @@ local function runSwitches(
         end
     end)
 
-    playerData.host.register({
+    store.host.register({
         name = SwitchFormat.PLUGIN_NAME,
         zones = {},
         -- `readOnly` blocks every move of value; saves continue.
-        moveBlocked = function(_: PlayerDataTypes.Session, _: string?): PlayerDataTypes.Reason?
+        moveBlocked = function(_: KuraTypes.Session, _: string?): KuraTypes.Reason?
             if get(SwitchFormat.READ_ONLY) or (blockWhenUnreadable and not readable()) then
                 return SwitchFormat.CLOSED_REASON
             end
@@ -148,7 +148,7 @@ local function runSwitches(
         end,
         -- A channel is the switch of its name: the shop, gifts, trades, deposits. Closed while
         -- the switch is off or the switches cannot be read.
-        allow = function(_: PlayerDataTypes.Session, channel: string): PlayerDataTypes.Reason?
+        allow = function(_: KuraTypes.Session, channel: string): KuraTypes.Reason?
             return if get(channel) then nil else SwitchFormat.CLOSED_REASON
         end,
         -- The switches of the pairs of versions a save writes with `rollout = "twoStep"` (design

@@ -9,8 +9,8 @@
 --   hold            the snapshot's: an owner zone
 --
 -- A zone with nothing in it is removed from the record.
+local KuraTypes = require("../../KuraTypes")
 local OrdersFormat = require("./OrdersFormat")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local asTable = require("../../libraries/asTable")
 local keepNewest = require("../../libraries/keepNewest")
 local readNumbers = require("../../libraries/readNumbers")
@@ -22,7 +22,7 @@ local function orAbsent(zone: { [unknown]: unknown }): unknown
     return zone
 end
 
-local function mergeOrders(zone: string, stored: unknown, memory: unknown, save: PlayerDataTypes.SaveContext): unknown
+local function mergeOrders(zone: string, stored: unknown, memory: unknown, save: KuraTypes.SaveContext): unknown
     if zone == OrdersFormat.ZONE_DONE then
         local done = readNumbers(stored)
         for id, number in readNumbers(memory) do

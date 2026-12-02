@@ -1,11 +1,11 @@
 -- Types of the transfers module (design 11.3): gifts, messages and anything else that passes from
 -- one record to another, delivered exactly once (requirements T1, T3, E2, I1).
 --
--- The module is a plug-in of the core and knows it only through `PlayerDataTypes.Host`, the
+-- The module is a plug-in of the core and knows it only through `KuraTypes.Host`, the
 -- interface every module is built on (design 11.1). Sessions, results, pendings and what an
 -- operation moved are the core's types; what is declared here is the module's own.
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../../core/record/RecordTypes")
 
 -- One transfer on its way: the stored shape of an entry of `outbox`, `inbox` and `parked`.
@@ -76,13 +76,13 @@ export type CreditOutcome = "Applied" | "Parked" | "Later"
 
 -- The deliveries of one held source record.
 export type Source = {
-    session: PlayerDataTypes.Session,
+    session: KuraTypes.Session,
     -- Keys of the outbox entries a saved write of this session carried, or the load found.
     durable: { [string]: boolean },
     -- Keys of the outbox entries this session sent and has not started to deliver: the only ones
     -- `withdraw` may take back (design 32.5).
     unsent: { [string]: boolean },
-    pendings: { [string]: PlayerDataTypes.PendingControl<nil> },
+    pendings: { [string]: KuraTypes.PendingControl<nil> },
     -- Per target: failed tries in a row, and the local clock before which it is not tried again.
     attempts: { [string]: number },
     retryAt: { [string]: number },
@@ -98,7 +98,7 @@ export type Source = {
 }
 
 export type State = {
-    host: PlayerDataTypes.Host,
+    host: KuraTypes.Host,
     -- Where an error of a listener or of a resumed thread goes: `report.fail` of the services, the
     -- port for a defect of the game or of the library.
     raise: (message: string) -> (),
@@ -111,24 +111,24 @@ export type State = {
     savedApplied: { [string]: { [string]: number } },
     -- The number before the first transfer of a new pair from the record `id` held here: the
     -- creation time of its key in milliseconds, 0 when no key info told it.
-    firstSeq: (id: PlayerDataTypes.Id) -> number,
+    firstSeq: (id: KuraTypes.Id) -> number,
 }
 
 export type Inbox = {
     transfer: (definition: TransferDefinition) -> Transfer,
     send: (
-        fromId: PlayerDataTypes.Id,
-        toId: PlayerDataTypes.Id,
+        fromId: KuraTypes.Id,
+        toId: KuraTypes.Id,
         transfer: Transfer,
         args: unknown
-    ) -> PlayerDataTypes.Pending<nil>,
+    ) -> KuraTypes.Pending<nil>,
     -- Entries of a held record that could not be applied, by key. Empty when there are none.
-    parked: (id: PlayerDataTypes.Id) -> { [string]: Delivery },
+    parked: (id: KuraTypes.Id) -> { [string]: Delivery },
     -- Transfers of a held record not yet acknowledged, by key.
-    outgoing: (id: PlayerDataTypes.Id) -> { [string]: Delivery },
+    outgoing: (id: KuraTypes.Id) -> { [string]: Delivery },
     -- Takes back a transfer of `outgoing` that has not left the sender, and gives back what its
     -- debit took. Never yields. "TooLate" once its delivery started (design 32.5).
-    withdraw: (id: PlayerDataTypes.Id, key: string) -> PlayerDataTypes.Result<nil>,
+    withdraw: (id: KuraTypes.Id, key: string) -> KuraTypes.Result<nil>,
 }
 
 export type DepositSeen = {

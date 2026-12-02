@@ -7,12 +7,12 @@
 --               which the polls of a waiting load need (design 7.5)
 --
 -- A view refused for the budget gives way to the loads, and never the reverse.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 local ViewFormat = require("./ViewFormat")
 local ViewTypes = require("./ViewTypes")
 
-local function viewRefusal(context: SessionTypes.Context, views: ViewTypes.Views): PlayerDataTypes.Reason?
+local function viewRefusal(context: SessionTypes.Context, views: ViewTypes.Views): KuraTypes.Reason?
     if context.closing then
         return "Closing"
     end

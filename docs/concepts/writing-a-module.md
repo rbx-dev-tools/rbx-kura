@@ -6,13 +6,13 @@ A game adds its own rules, logs and analytics around operations without a second
 
 Every instance has two hooks around its operations and updates:
 
-- **`playerData.allow(hook)`** is asked before every operation and every plain update. It returns nil to let the call through, or a reason of the `Reason` union to refuse it: the slice is left as it was and the caller gets `{ ok = false, reason = ... }`. It is the place for a per-player rate limit (`"Limited"`), an anti-cheat rule (`"Refused"`) or a feature closed for now (`"Closed"`). The value it returns removes the hook. A rule about one slice goes on its handle: `coins.allow(hook)` takes the same hook and is asked only about requests on the coins, as `coins.changed` hears only the coins. Every allow hook, of the instance or of a slice, is asked in the order it was added; the first reason refuses and the hooks after it are not asked.
-- **`playerData.signals.applied`** fires after every operation that changed something, with its name, the record, the player, the other record of a transfer, the totals that moved (`deltas`) and the totals after (`balances`). It is the place for logs and analytics.
+- **`store.allow(hook)`** is asked before every operation and every plain update. It returns nil to let the call through, or a reason of the `Reason` union to refuse it: the slice is left as it was and the caller gets `{ ok = false, reason = ... }`. It is the place for a per-player rate limit (`"Limited"`), an anti-cheat rule (`"Refused"`) or a feature closed for now (`"Closed"`). The value it returns removes the hook. A rule about one slice goes on its handle: `coins.allow(hook)` takes the same hook and is asked only about requests on the coins, as `coins.changed` hears only the coins. Every allow hook, of the instance or of a slice, is asked in the order it was added; the first reason refuses and the hooks after it are not asked.
+- **`store.signals.applied`** fires after every operation that changed something, with its name, the record, the player, the other record of a transfer, the totals that moved (`deltas`) and the totals after (`balances`). It is the place for logs and analytics.
 
 ```luau
 -- No more than one trade request every five seconds per player, and no trade while a
 -- moderator froze the account.
-playerData.allow(function(request)
+store.allow(function(request)
     if request.operation ~= "Trades.offer" then
         return nil
     end
@@ -27,7 +27,7 @@ playerData.allow(function(request)
     return nil
 end)
 
-playerData.signals.applied.connect(function(event)
+store.signals.applied.connect(function(event)
     if event.deltas.coins ~= nil then
         analytics.coins(event.id, event.operation, event.deltas.coins, event.balances.coins)
     end
@@ -55,7 +55,7 @@ A rule used by several games can live in a folder of its own, a plug-in. It work
 ```luau
 local createRateLimit = require(path.to.plugins.rateLimit.createRateLimit)
 
-local limit = createRateLimit(playerData, {
+local limit = createRateLimit(store, {
     operations = { "Trades.offer", "Gifts.send" },
     perMinute = 6,
     burst = 3,
@@ -66,13 +66,13 @@ A plugin keeps no data in the record and takes no part in the save. It follows t
 
 ## A module, when something must be in the same write
 
-A plugin cannot put anything in the record. When a rule must be saved **in the same write** as the change it guards (the purchase id beside the grant, the outbox entry beside the debit), it is a module: it registers a plug-in on `playerData.host`, owns a **zone** of the record, and merges it inside every save. The official modules (receipts, inbox, transactions, audit, switches) stay beside the core, tested and released with it; [Modules as plug-ins](modules.md) explains the points the core calls a plug-in at, and section 11.1 of the [design](../design.md) has the whole interface.
+A plugin cannot put anything in the record. When a rule must be saved **in the same write** as the change it guards (the purchase id beside the grant, the outbox entry beside the debit), it is a module: it registers a plug-in on `store.host`, owns a **zone** of the record, and merges it inside every save. The official modules (receipts, inbox, transactions, audit, switches) stay beside the core, tested and released with it; [Modules as plug-ins](modules.md) explains the points the core calls a plug-in at, and section 11.1 of the [design](../design.md) has the whole interface.
 
 A minimal module:
 
 ```luau
-local function createVisits(playerData)
-    local host = playerData.host
+local function createVisits(store)
+    local host = store.host
     host.register({
         name = "visits",
         zones = { "visits" },
@@ -83,7 +83,7 @@ local function createVisits(playerData)
             return math.max(kept, now)
         end,
     })
-    playerData.observe(function(id)
+    store.observe(function(id)
         local session = host.sessionOf(host.recordOf(id))
         if session ~= nil then
             local visits = host.zone(session, "visits")

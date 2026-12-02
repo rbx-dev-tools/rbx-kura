@@ -2,13 +2,13 @@
 -- branch here, is an error of the analysis.
 
 --- page
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
 -- "retry": try again in a moment. "tell": tell the player. "ignore": nothing to do.
 -- "fix": a bug of the game. "operator": a person must look, and the data stays as it is.
 type Advice = "retry" | "tell" | "ignore" | "fix" | "operator"
 
-local function adviceFor(reason: PlayerData.Reason): Advice
+local function adviceFor(reason: Kura.Reason): Advice
     if reason == "NotLoaded" or reason == "NotConfirmed" or reason == "Busy" then
         return "retry"
     elseif reason == "SaveFailed" or reason == "Held" or reason == "Unresolved" then
@@ -48,7 +48,7 @@ local function adviceFor(reason: PlayerData.Reason): Advice
     elseif reason == "Corrupt" or reason == "MigrationFailed" or reason == "UnknownKeys" then
         return "operator"
     end
-    return PlayerData.exhaustiveMatch(reason)
+    return Kura.exhaustiveMatch(reason)
 end
 --- end
 

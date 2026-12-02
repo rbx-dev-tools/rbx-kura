@@ -3,7 +3,7 @@
 -- the giver's record; the receipt then sends the gift through the inbox. Create it before any
 -- record is loaded, over the receipts and the transfers modules of the same instance.
 --
---   local gifts = PlayerData.createGifts(playerData, receipts, inbox)
+--   local gifts = Kura.createGifts(store, receipts, inbox)
 --   gifts.product(GEMS_GIFT, gemsGift, function(_receipt, _receiverId) return { amount = 100 } end)
 --   -- on the giver's request:
 --   if gifts.prepareAsync(giver.UserId, receiverId, GEMS_GIFT).ok then
@@ -15,25 +15,25 @@
 local GiftFormat = require("./GiftFormat")
 local GiftTypes = require("./GiftTypes")
 local InboxTypes = require("../inbox/InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ReceiptTypes = require("../receipts/ReceiptTypes")
 local grantGift = require("./grantGift")
 local prepareGift = require("./prepareGift")
 local readIntents = require("./readIntents")
 
 local function createGifts(
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     receipts: ReceiptTypes.Receipts,
     inbox: InboxTypes.Inbox
 ): GiftTypes.Gifts
-    local host = playerData.host
-    local context: GiftTypes.Context = { host = host, playerData = playerData, inbox = inbox, products = {} }
+    local host = store.host
+    local context: GiftTypes.Context = { host = host, store = store, inbox = inbox, products = {} }
 
     host.register({
         name = GiftFormat.PLUGIN_NAME,
         zones = { GiftFormat.ZONE },
         -- Only the session that holds the record writes its intents (P1): memory is the zone.
-        merge = function(_: string, _stored: unknown, memory: unknown, _: PlayerDataTypes.SaveContext): unknown
+        merge = function(_: string, _stored: unknown, memory: unknown, _: KuraTypes.SaveContext): unknown
             return memory
         end,
     })
@@ -42,7 +42,7 @@ local function createGifts(
         product = function(
             productId: number,
             transfer: InboxTypes.Transfer,
-            argsOf: (receipt: ReceiptTypes.ReceiptInfo, receiverId: PlayerDataTypes.Id) -> unknown
+            argsOf: (receipt: ReceiptTypes.ReceiptInfo, receiverId: KuraTypes.Id) -> unknown
         ): () -> ()
             local product: GiftTypes.GiftProduct = { transfer = transfer, argsOf = argsOf }
             context.products[productId] = product
@@ -57,13 +57,13 @@ local function createGifts(
             end
         end,
         prepareAsync = function(
-            giverId: PlayerDataTypes.Id,
-            receiverId: PlayerDataTypes.Id,
+            giverId: KuraTypes.Id,
+            receiverId: KuraTypes.Id,
             productId: number
-        ): PlayerDataTypes.Result<nil>
+        ): KuraTypes.Result<nil>
             return prepareGift(context, giverId, receiverId, productId)
         end,
-        intended = function(giverId: PlayerDataTypes.Id, productId: number): PlayerDataTypes.Id?
+        intended = function(giverId: KuraTypes.Id, productId: number): KuraTypes.Id?
             local session = host.sessionOf(host.recordOf(giverId))
             if session == nil then
                 return nil

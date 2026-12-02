@@ -33,15 +33,15 @@ local function teleportArrival(stage: StudioTypes.Stage): StudioTypes.Verdict
     facts.loadSeconds = loadSeconds
     facts.waitSeconds = round((loadedAt - note.askedAt) / 1000)
     facts.afterSendSeconds = round((loadedAt - note.sentAt) / 1000)
-    local coins = game.playerData.read(id, game.coins)
+    local coins = game.store.read(id, game.coins)
     facts.balance = if coins ~= nil then coins.balance else "none"
 
-    local session = game.playerData.sessionOf(id)
+    local session = game.store.sessionOf(id)
     if session == nil then
         return { ok = false, detail = "the arrival holds no session", facts = facts }
     end
     local releasing = clock()
-    local released = game.playerData.releaseAsync(session)
+    local released = game.store.releaseAsync(session)
     facts.release = released
     facts.releaseSeconds = round(clock() - releasing)
     local stored = readStored(game, id)

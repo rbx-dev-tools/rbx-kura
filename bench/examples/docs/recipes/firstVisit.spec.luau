@@ -1,4 +1,4 @@
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local declareCoins = require("./coins")
@@ -10,15 +10,14 @@ return function(spec: SpecTypes.Spec)
     spec.test("the welcome comes on the first visit only, and info counts the visits", function(expect)
         local world = Testing.createMemoryWorld()
         local welcomed: { number } = {}
-        local function visit(jobId: string): PlayerData.PlayerData
-            local playerData =
-                PlayerData.createPlayerData({ services = world.server(jobId), game = "docs", dataVersion = 1 })
-            declareCoins(playerData)
-            firstVisit(playerData, function(userId: number, _visits: number)
+        local function visit(jobId: string): Kura.Store
+            local store = Kura.createStore({ services = world.server(jobId), game = "docs", dataVersion = 1 })
+            declareCoins(store)
+            firstVisit(store, function(userId: number, _visits: number)
                 table.insert(welcomed, userId)
             end)
-            expect.truthy(playerData.loadAsync(USER).ok)
-            return playerData
+            expect.truthy(store.loadAsync(USER).ok)
+            return store
         end
         local first = visit("a")
         local session = first.sessionOf(USER)

@@ -3,9 +3,9 @@
 -- a conflict, and every refusal of the transform is the server's, with nothing written.
 local CloudOrderTypes = require("./CloudOrderTypes")
 local CloudTypes = require("../../bench/cloud/CloudTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local OrdersFormat = require("../../src/modules/orders/OrdersFormat")
 local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local RecordFormat = require("../../src/core/record/RecordFormat")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local asTable = require("../../src/libraries/asTable")
@@ -237,7 +237,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a record that cannot be read or is erased is never written over", function(expect)
         local cloud = createFakeCloud(API_KEY)
-        local cases: { { value: unknown, reason: PlayerDataTypes.Reason } } = {
+        local cases: { { value: unknown, reason: KuraTypes.Reason } } = {
             { value = "not a record", reason = "Corrupt" },
             { value = { format = RecordFormat.FORMAT, data = {} }, reason = "Corrupt" },
             { value = { format = RecordFormat.FORMAT + 1, data = {}, meta = {} }, reason = "NewerData" },

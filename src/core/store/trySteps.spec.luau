@@ -1,18 +1,18 @@
 -- Named steps on the memory of a session, as a module runs them through the host (design 11.1):
 -- a trial that keeps nothing, and steps decided earlier that no plug-in may stop.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 
-type Session = PlayerDataTypes.Session
+type Session = KuraTypes.Session
 
 local USER = 1234567890
 local KEY = "u1234567890"
 
-local function sessionOf(playerData: PlayerDataTypes.PlayerData): Session
-    local session = playerData.host.sessionOf(playerData.host.recordOf(USER))
+local function sessionOf(store: KuraTypes.Store): Session
+    local session = store.host.sessionOf(store.host.recordOf(USER))
     if session == nil then
         error("no session is held")
     end
@@ -24,14 +24,14 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
         local events = 0
-        game.playerData.signals.applied.connect(function(_: PlayerDataTypes.Applied)
+        game.store.signals.applied.connect(function(_: KuraTypes.Applied)
             events += 1
         end)
-        game.playerData.loadAsync(USER)
-        local host = game.playerData.host
-        local session = sessionOf(game.playerData)
-        game.playerData.apply(USER, game.earn, 10)
-        local steps: { PlayerDataTypes.NamedStep } = {
+        game.store.loadAsync(USER)
+        local host = game.store.host
+        local session = sessionOf(game.store)
+        game.store.apply(USER, game.earn, 10)
+        local steps: { KuraTypes.NamedStep } = {
             { operation = "Coins.spend", args = 4 },
             { operation = "Coins.spend", args = 6 },
         }
@@ -50,9 +50,9 @@ return function(spec: SpecTypes.Spec)
     spec.test("steps never raise: an unknown name and an operation that throws are answers", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        game.playerData.loadAsync(USER)
-        local host = game.playerData.host
-        local session = sessionOf(game.playerData)
+        game.store.loadAsync(USER)
+        local host = game.store.host
+        local session = sessionOf(game.store)
         local unknown = host.steps(session, { { operation = "Coins.gone", args = 1 } }, "decided", nil)
         expect.equal(unknown, { ok = false, reason = "UnknownOperation", detail = "Coins.gone", slices = {} })
         local raised = host.steps(session, {
@@ -67,8 +67,8 @@ return function(spec: SpecTypes.Spec)
             "with the stack of the error"
         )
         expect.equal(game.balance(USER), 0, "all or nothing")
-        if game.playerData.loadAsync(USER).ok then
-            game.playerData.releaseAsync(session)
+        if game.store.loadAsync(USER).ok then
+            game.store.releaseAsync(session)
         end
         expect.equal(host.steps(session, {}, "trial", nil).reason, "NotLoaded")
     end)
@@ -79,31 +79,31 @@ return function(spec: SpecTypes.Spec)
             local world = createMemoryWorld()
             local game = createCoinsGame(world, "a")
             local readOnly = false
-            game.playerData.host.register({
+            game.store.host.register({
                 name = "spec-switches",
                 zones = {},
-                moveBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
+                moveBlocked = function(_: Session, _: string?): KuraTypes.Reason?
                     return if readOnly then "Closed" else nil
                 end,
             })
-            local owner: PlayerDataTypes.Plugin = {
+            local owner: KuraTypes.Plugin = {
                 name = "spec-owner",
                 zones = {},
-                changeBlocked = function(_: Session, slice: string): PlayerDataTypes.Reason?
+                changeBlocked = function(_: Session, slice: string): KuraTypes.Reason?
                     return if readOnly and slice == "coins" then "Busy" else nil
                 end,
             }
-            game.playerData.host.register(owner)
+            game.store.host.register(owner)
             local counterparts: { string? } = {}
-            game.playerData.signals.applied.connect(function(event: PlayerDataTypes.Applied)
+            game.store.signals.applied.connect(function(event: KuraTypes.Applied)
                 table.insert(counterparts, event.counterpart)
             end)
-            game.playerData.loadAsync(USER)
-            local host = game.playerData.host
-            local session = sessionOf(game.playerData)
-            game.playerData.apply(USER, game.earn, 10)
+            game.store.loadAsync(USER)
+            local host = game.store.host
+            local session = sessionOf(game.store)
+            game.store.apply(USER, game.earn, 10)
             readOnly = true
-            local spend: { PlayerDataTypes.NamedStep } = { { operation = "Coins.spend", args = 4 } }
+            local spend: { KuraTypes.NamedStep } = { { operation = "Coins.spend", args = 4 } }
             expect.equal(host.steps(session, spend, "trial", nil).reason, "Busy", "a trial asks the plug-ins")
             expect.equal(host.steps(session, spend, "decided", "player/u2345678901", owner).ok, true)
             expect.equal(game.balance(USER), 6)
@@ -112,7 +112,7 @@ return function(spec: SpecTypes.Spec)
             -- The lease of the core is another matter: a save that fails closes it for everybody.
             readOnly = false
             world.failNext("UpdateAsync", KEY, "before")
-            game.playerData.saveAsync(USER)
+            game.store.saveAsync(USER)
             readOnly = true
             expect.equal(host.steps(session, spend, "decided", nil, owner).reason, "NotConfirmed")
             expect.equal(game.balance(USER), 6)
@@ -122,53 +122,52 @@ return function(spec: SpecTypes.Spec)
     spec.test("decided steps are run for the plug-in that reserves their slices, and for nobody else", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        local host = game.playerData.host
+        local host = game.store.host
         local closed = true
-        local switches: PlayerDataTypes.Plugin = {
+        local switches: KuraTypes.Plugin = {
             name = "spec-switches",
             zones = {},
-            moveBlocked = function(_: Session, _: string?): PlayerDataTypes.Reason?
+            moveBlocked = function(_: Session, _: string?): KuraTypes.Reason?
                 return if closed then "Closed" else nil
             end,
         }
         local mine, theirs = false, false
-        local owner: PlayerDataTypes.Plugin = {
+        local owner: KuraTypes.Plugin = {
             name = "spec-owner",
             zones = {},
-            changeBlocked = function(_: Session, slice: string): PlayerDataTypes.Reason?
+            changeBlocked = function(_: Session, slice: string): KuraTypes.Reason?
                 return if mine and slice == "coins" then "Busy" else nil
             end,
         }
-        local other: PlayerDataTypes.Plugin = {
+        local other: KuraTypes.Plugin = {
             name = "spec-other",
             zones = {},
-            changeBlocked = function(_: Session, _: string): PlayerDataTypes.Reason?
+            changeBlocked = function(_: Session, _: string): KuraTypes.Reason?
                 return if theirs then "Held" else nil
             end,
         }
         host.register(switches)
         host.register(owner)
         host.register(other)
-        game.playerData.loadAsync(USER)
-        local session = sessionOf(game.playerData)
-        game.playerData.apply(USER, game.earn, 10)
-        local spend: { PlayerDataTypes.NamedStep } = { { operation = "Coins.spend", args = 4 } }
-        local function decided(by: PlayerDataTypes.Plugin?): PlayerDataTypes.Tried
+        game.store.loadAsync(USER)
+        local session = sessionOf(game.store)
+        game.store.apply(USER, game.earn, 10)
+        local spend: { KuraTypes.NamedStep } = { { operation = "Coins.spend", args = 4 } }
+        local function decided(by: KuraTypes.Plugin?): KuraTypes.Tried
             return host.steps(session, spend, "decided", nil, by)
         end
 
         -- Game code that asks for decided steps moves nothing past the closed switch.
-        local refused: PlayerDataTypes.Tried =
-            { ok = false, reason = "NotReserved", detail = "coins", slices = { "coins" } }
+        local refused: KuraTypes.Tried = { ok = false, reason = "NotReserved", detail = "coins", slices = { "coins" } }
         expect.equal(decided(nil), refused, "nobody is named")
         expect.equal(decided(owner), refused, "the plug-in reserves nothing now")
         mine = true
         expect.equal(decided(nil), refused, "a reservation of somebody else is not one of the caller")
         expect.equal(decided(switches), refused, "a registered plug-in that does not reserve the slice")
-        local stranger: PlayerDataTypes.Plugin = {
+        local stranger: KuraTypes.Plugin = {
             name = "spec-owner",
             zones = {},
-            changeBlocked = function(_: Session, _: string): PlayerDataTypes.Reason?
+            changeBlocked = function(_: Session, _: string): KuraTypes.Reason?
                 return "Busy"
             end,
         }
@@ -181,7 +180,7 @@ return function(spec: SpecTypes.Spec)
         theirs = false
         expect.equal(decided(owner).ok, true, "the plug-in's own reservation lets its steps through")
         expect.equal(game.balance(USER), 6)
-        local earned = game.playerData.apply(USER, game.earn, 1)
+        local earned = game.store.apply(USER, game.earn, 1)
         expect.equal(if earned.ok then "ok" else earned.reason, "Busy", "and nothing else")
     end)
 
@@ -191,25 +190,25 @@ return function(spec: SpecTypes.Spec)
             local world = createMemoryWorld()
             local game = createCoinsGame(world, "a")
             local reserved = false
-            local owner: PlayerDataTypes.Plugin = {
+            local owner: KuraTypes.Plugin = {
                 name = "spec-owner",
                 zones = {},
-                changeBlocked = function(_: Session, _: string): PlayerDataTypes.Reason?
+                changeBlocked = function(_: Session, _: string): KuraTypes.Reason?
                     return if reserved then "Busy" else nil
                 end,
             }
-            local host = game.playerData.host
+            local host = game.store.host
             host.register(owner)
-            local origins: { PlayerDataTypes.Origin } = {}
+            local origins: { KuraTypes.Origin } = {}
             local refuses = false
-            game.playerData.allow(function(request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
+            game.store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
                 table.insert(origins, request.origin)
                 return if refuses then "Limited" else nil
             end)
-            game.playerData.loadAsync(USER)
-            local session = sessionOf(game.playerData)
-            game.playerData.apply(USER, game.earn, 10)
-            local spend: { PlayerDataTypes.NamedStep } = { { operation = "Coins.spend", args = 4 } }
+            game.store.loadAsync(USER)
+            local session = sessionOf(game.store)
+            game.store.apply(USER, game.earn, 10)
+            local spend: { KuraTypes.NamedStep } = { { operation = "Coins.spend", args = 4 } }
 
             refuses = true
             local tried = host.steps(session, spend, "trial", nil)

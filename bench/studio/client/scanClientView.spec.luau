@@ -104,7 +104,7 @@ return function(spec: SpecTypes.Spec)
         local leaked = node("Settings", "Configuration")
         leaked.attributes.note = "secret-run1-2"
         expect.equal(scanClientView(wrap(clientTree(10000, leaked)), "secret-run1", 10000).ok, false, "attribute")
-        local module = node("createPlayerData", "ModuleScript")
+        local module = node("createStore", "ModuleScript")
         expect.equal(scanClientView(wrap(clientTree(10000, module)), "secret-run1", 10000).ok, false, "module")
         expect.equal(scanClientView(wrap(clientTree(0)), "secret-run1", 10000).ok, false, "no coins")
     end)

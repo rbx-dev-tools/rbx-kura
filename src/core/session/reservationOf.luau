@@ -11,16 +11,16 @@
 -- (`askHook`), and the failure is counted. It is not "NotConfirmed": a lease is confirmed again
 -- by the next saved write, a broken plug-in is not, so whoever is refused must not wait for it as
 -- for something that passes.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local askHook = require("./askHook")
 
 local function reservationOf(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
-    plugin: PlayerDataTypes.Plugin,
+    plugin: KuraTypes.Plugin,
     slice: string
-): PlayerDataTypes.Reason?
+): KuraTypes.Reason?
     local blocked = plugin.changeBlocked
     if blocked == nil then
         return nil
@@ -35,7 +35,7 @@ local function reservationOf(
             context.detectYields,
             context.raise,
             `changeBlocked of the plug-in "{plugin.name}"`,
-            function(): PlayerDataTypes.Reason?
+            function(): KuraTypes.Reason?
                 return blocked(session.handle, name)
             end
         )

@@ -14,7 +14,7 @@
 -- hold a buffer), or what the debit itself answered.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local asTable = require("../../libraries/asTable")
 local createPending = require("../../libraries/createPending")
 local deepCopy = require("../../libraries/deepCopy")
@@ -29,19 +29,19 @@ local sourceOf = require("./sourceOf")
 local function refused(
     state: InboxTypes.State,
     id: string,
-    reason: PlayerDataTypes.Reason,
+    reason: KuraTypes.Reason,
     detail: unknown?
-): PlayerDataTypes.Pending<nil>
+): KuraTypes.Pending<nil>
     return refusedPending(id, state.host.services.tasks.resume, state.raise, reason, detail)
 end
 
 local function send(
     state: InboxTypes.State,
-    fromId: PlayerDataTypes.Id,
-    toId: PlayerDataTypes.Id,
+    fromId: KuraTypes.Id,
+    toId: KuraTypes.Id,
     transfer: InboxTypes.Transfer,
     args: unknown
-): PlayerDataTypes.Pending<nil>
+): KuraTypes.Pending<nil>
     local host = state.host
     if state.transfers[transfer.name] ~= transfer then
         error(`the transfer "{transfer.name}" was not declared by this inbox`, 0)
@@ -58,7 +58,7 @@ local function send(
     elseif not host.canMoveValue(session) then
         return refused(state, label, "NotConfirmed")
     end
-    local closed: PlayerDataTypes.Reason? = host.allow(session, transfer.channel)
+    local closed: KuraTypes.Reason? = host.allow(session, transfer.channel)
     if closed ~= nil then
         return refused(state, label, closed)
     end

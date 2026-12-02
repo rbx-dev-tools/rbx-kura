@@ -1,4 +1,4 @@
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TradeFormat = require("../../../bench/transactions/TradeFormat")
 local TransactionFormat = require("./TransactionFormat")
@@ -222,8 +222,8 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a pending state this build cannot read fails the load and stays in the key", function(expect)
         local bench = createTransactionBench()
-        local name = bench.playerData.nameOf(USER)
-        bench.playerData.releaseAsync(bench.load(USER))
+        local name = bench.store.nameOf(USER)
+        bench.store.releaseAsync(bench.load(USER))
         -- Another build stored a future state in a shape this one does not know.
         local foreign = { id = "t9", steps = "later", participants = { "player/u1" } }
         local record = readRecord(bench.world.stored(name.store, name.key))
@@ -231,7 +231,7 @@ return function(spec: SpecTypes.Spec)
         record.zones[TransactionFormat.ZONE] = { pending = foreign, resolved = {}, count = 0 }
         bench.world.put(name.store, name.key, writeRecord(record))
 
-        local loaded = bench.playerData.loadAsync(USER)
+        local loaded = bench.store.loadAsync(USER)
         expect.equal(loaded.ok, false, "the record is not served")
         expect.equal(bench.world.counts["transactions.loadUnreadable"], 1)
         expect.equal(#bench.world.warnings, 1)
@@ -248,18 +248,18 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a session that ended during the save of a load is asked nothing more", function(expect)
         local held, tried, saves = true, 0, 0
-        local bench = createTransactionBench(function(host: PlayerDataTypes.Host)
-            host.steps = function(_: PlayerDataTypes.Session, _: { PlayerDataTypes.NamedStep }): PlayerDataTypes.Tried
+        local bench = createTransactionBench(function(host: KuraTypes.Host)
+            host.steps = function(_: KuraTypes.Session, _: { KuraTypes.NamedStep }): KuraTypes.Tried
                 tried += 1
                 return { ok = false, reason = "NotConfirmed", slices = {} }
             end
             -- The save answers, and the session no longer holds its record when it does.
-            host.save = function(_: PlayerDataTypes.Session): PlayerDataTypes.SaveOutcome
+            host.save = function(_: KuraTypes.Session): KuraTypes.SaveOutcome
                 saves += 1
                 held = false
                 return "Saved"
             end
-            host.isHeld = function(_: PlayerDataTypes.Session): boolean
+            host.isHeld = function(_: KuraTypes.Session): boolean
                 return held
             end
         end)

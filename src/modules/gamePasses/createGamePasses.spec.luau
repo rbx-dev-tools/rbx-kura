@@ -27,7 +27,7 @@ type Server = {
 local function startServer(world: TestingTypes.MemoryWorld, job: string, answers: { Answer }): Server
     local game = createCoinsGame(world, job)
     local checks = 0
-    local passes = createGamePasses(game.playerData, {
+    local passes = createGamePasses(game.store, {
         passes = { vip = VIP },
         check = function(_: number, _: number): GamePassTypes.Ownership
             checks += 1
@@ -63,15 +63,15 @@ local function load(world: TestingTypes.MemoryWorld, server: Server): boolean
 end
 
 local function leave(server: Server)
-    local session = server.game.playerData.sessionOf(USER)
+    local session = server.game.store.sessionOf(USER)
     if session == nil then
         error("the record is not held", 0)
     end
-    server.game.playerData.releaseAsync(session)
+    server.game.store.releaseAsync(session)
 end
 
 local function storedCoins(world: TestingTypes.MemoryWorld, server: Server): (number?, unknown)
-    local name = server.game.playerData.nameOf(USER)
+    local name = server.game.store.nameOf(USER)
     local record = readRecord(world.stored(name.store, name.key))
     if record == nil then
         return nil, nil
@@ -91,7 +91,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(a.passes.active(USER, "vip"), "the trial unlocks now")
         expect.equal(a.passes.owns(USER, "vip"), false, "a trial is not a purchase")
         expect.equal(a.game.balance(USER), 0, "no permanent good on a trial")
-        expect.equal(a.game.playerData.saveAsync(USER), "Saved")
+        expect.equal(a.game.store.saveAsync(USER), "Saved")
         local coins, zone = storedCoins(world, a)
         expect.equal(coins, 0)
         expect.equal(zone, nil, "nothing of the trial is stored")
@@ -118,7 +118,7 @@ return function(spec: SpecTypes.Spec)
         a.passes.refresh(USER)
         expect.equal(a.game.balance(USER), GOOD, "a second check grants nothing")
         expect.equal(world.counts[GamePassFormat.COUNT_GRANTED], 1)
-        expect.equal(a.game.playerData.saveAsync(USER), "Saved")
+        expect.equal(a.game.store.saveAsync(USER), "Saved")
         local coins, zone = storedCoins(world, a)
         expect.equal(coins, GOOD)
         expect.equal(zone, { [tostring(VIP)] = true })
@@ -135,7 +135,7 @@ return function(spec: SpecTypes.Spec)
         local answers: { Answer } = { "owned" }
         local a = startServer(world, "a", answers)
         expect.truthy(load(world, a))
-        expect.equal(a.game.playerData.saveAsync(USER), "Saved")
+        expect.equal(a.game.store.saveAsync(USER), "Saved")
         leave(a)
 
         answers[1] = "raise"
@@ -203,7 +203,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
         local owned = true
-        local passes = createGamePasses(game.playerData, {
+        local passes = createGamePasses(game.store, {
             passes = { badge = VIP },
             check = function(_: number, _: number): GamePassTypes.Ownership
                 return { owned = owned, active = owned }
@@ -229,9 +229,9 @@ return function(spec: SpecTypes.Spec)
             return { owned = false, active = false }
         end
         expect.fails(function()
-            createGamePasses(game.playerData, { passes = { vip = 1.5 }, check = check })
+            createGamePasses(game.store, { passes = { vip = 1.5 }, check = check })
         end)
-        local passes = createGamePasses(game.playerData, { passes = { vip = VIP }, check = check })
+        local passes = createGamePasses(game.store, { passes = { vip = VIP }, check = check })
         expect.fails(function()
             passes.onOwned("other", game.earn, function(_: number): number
                 return 1
@@ -242,7 +242,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a good whose arguments raise is refused, checked apart, and granted on a retry", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        local passes = createGamePasses(game.playerData, {
+        local passes = createGamePasses(game.store, {
             passes = { vip = VIP, gold = VIP + 1 },
             check = function(_: number, _: number): GamePassTypes.Ownership
                 return { owned = true, active = true }

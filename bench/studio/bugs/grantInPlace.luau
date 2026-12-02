@@ -4,7 +4,7 @@
 local StudioTypes = require("../StudioTypes")
 
 local function grantInPlace(game: StudioTypes.TestGame, id: number, amount: number)
-    local coins = game.playerData.read(id, game.coins)
+    local coins = game.store.read(id, game.coins)
     if coins ~= nil then
         coins.balance += amount
     end

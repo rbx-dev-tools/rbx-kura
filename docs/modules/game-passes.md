@@ -16,11 +16,11 @@ local DOUBLE_COINS_PASS_ID = 7654321
 -- `check` asks the platform: on a server, `MarketplaceService:GetPassOwnershipAsync(player, passId)`
 -- with `{ owned = ownership.Owned, active = ownership.Active }`.
 return function(
-    playerData: PlayerData.PlayerData,
-    armory: PlayerData.Slice<Armory>,
-    check: (userId: number, passId: number) -> PlayerData.PassOwnership
+    store: Kura.Store,
+    armory: Kura.Slice<Armory>,
+    check: (userId: number, passId: number) -> Kura.PassOwnership
 )
-    local passes = PlayerData.createGamePasses(playerData, {
+    local passes = Kura.createGamePasses(store, {
         passes = { vip = VIP_PASS_ID, doubleCoins = DOUBLE_COINS_PASS_ID },
         check = check,
     })
@@ -81,5 +81,5 @@ The announcement of trials names `GetPassOwnershipAsync` as the replacement of `
 ## How it is proved
 
 - Specs of `createGamePasses`: a trial ends with the player away, a trial converted to a purchase, a check that fails, a revoked pass, `observe`.
-- The bench scenario `passTrials` (`lune run bench -- sweep --scenario passTrials --adapter playerdata`): trials that end away, a trial bought then a crash, a pass bought on another server, a quarter of the checks failing. The invariant T7 judges the settled records: the good of the pass is there only for a player who bought it, and for every one who bought it and loaded after. 10 seeds, no violation.
+- The bench scenario `passTrials` (`lune run bench -- sweep --scenario passTrials --adapter kura`): trials that end away, a trial bought then a crash, a pass bought on another server, a quarter of the checks failing. The invariant T7 judges the settled records: the good of the pass is there only for a player who bought it, and for every one who bought it and loaded after. 10 seeds, no violation.
 - Not on the real service: `GetPassOwnershipAsync` takes a `Player`, and a Luau Execution task has none. `UserOwnsGamePassAsync` takes a user id but cannot tell a trial from a purchase, which is the very fact T7 guards against.

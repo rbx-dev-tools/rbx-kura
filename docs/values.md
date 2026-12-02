@@ -182,7 +182,7 @@ The typing, from Luau without type functions:
 
 - `codecs.record(shape, fields)` takes the default of what it encodes as its **shape** (the slice's
   default, or one item of a list) and returns a `Codec<T>` of the shape's type. A game writes no
-  annotation: `playerData.slice({ key = "home", default = DEFAULT_HOME, codec =
+  annotation: `store.slice({ key = "home", default = DEFAULT_HOME, codec =
   codecs.record(DEFAULT_HOME, {...}) })` reads back typed, and `codecs.array(roomCodec)` is a
   `Codec<{ Room }>`. `codecs.plain(shape)` does the same for the compact codec. Checked under both
   solvers on a game-like file: reading a string field into a number, assigning the codec to a
@@ -269,7 +269,7 @@ Two whole-run measures say the same within their noise:
   shorter rerun of the veteran case on the same machine gave +15.6%, +1.0% and -8.2% in three
   rounds: CPU slots are shared with other jobs, so differences of this size are noise here, and the
   per-edit figures above are the precise ones.
-- **The whole bench** (`lune run bench -- sweep --seeds 20`, every scenario, `--adapter playerdata`
+- **The whole bench** (`lune run bench -- sweep --seeds 20`, every scenario, `--adapter kura`
   then the same with values frozen): the two summaries are identical line for line (the same
   violations, the same seeds, the same losses, no thread error), so freezing changes nothing the
   bench sees, and the bench's game never changes a frozen value. CPU: 264 s unfrozen, 215 s
@@ -278,8 +278,8 @@ Two whole-run measures say the same within their noise:
 **Decision.** `freezeValues` is now on by default everywhere; a game turns it off with
 `freezeValues = false`. The cost is under 2% of what an edit already costs and invisible in whole
 runs, and the gain is that a change in place raises in production instead of corrupting an old
-value, a snapshot or a total. The bench runs the core frozen (`--adapter playerdata`) and keeps
-the old default as `--adapter playerdata-unfrozen`. Since requirement C4 forces the freeze in the
+value, a snapshot or a total. The bench runs the core frozen (`--adapter kura`) and keeps
+the old default as `--adapter kura-unfrozen`. Since requirement C4 forces the freeze in the
 test world, where the bench runs, that adapter is frozen too: its option is ignored with a warning,
 and comparing the two needs a server that is not marked as a test world.
 

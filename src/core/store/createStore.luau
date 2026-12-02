@@ -9,9 +9,9 @@
 -- handle they are given. Every cast in this file is that one step, and each value that comes back
 -- was checked at run time against the declaration its handle came from.
 local ControlTypes = require("../control/ControlTypes")
+local KuraTypes = require("../../KuraTypes")
 local LibraryFormat = require("../../libraries/LibraryFormat")
 local NamingFormat = require("../naming/NamingFormat")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
@@ -64,13 +64,13 @@ local teleportSession = require("../session/teleportSession")
 local userIdOf = require("./userIdOf")
 local waitForLoad = require("../session/waitForLoad")
 
-type Id = PlayerDataTypes.Id
-type Slice<T> = PlayerDataTypes.Slice<T>
-type Operation<A, R> = PlayerDataTypes.Operation<A, R>
-type Result<R> = PlayerDataTypes.Result<R>
+type Id = KuraTypes.Id
+type Slice<T> = KuraTypes.Slice<T>
+type Operation<A, R> = KuraTypes.Operation<A, R>
+type Result<R> = KuraTypes.Result<R>
 
-local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes.PlayerData
-    checkNames("instance", config, "createPlayerData")
+local function createStore(config: KuraTypes.Config): KuraTypes.Store
+    checkNames("instance", config, "createStore")
     local services: ServiceTypes.Services = config.services or createRobloxServices()
     local isStudio = services.server.isStudio
     local environment: ControlTypes.Environment = readEnvironment(services.server)
@@ -152,7 +152,7 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
     -- changes back, and counted at each move for the alerts (X3).
     context.health = createHealth(services.clocks.clock, services.tasks.delay, function(): boolean
         return context.budget.waitFor("changed") > 0
-    end, function(health: PlayerDataTypes.Health)
+    end, function(health: KuraTypes.Health)
         services.report.count(`health.{health}`, 1)
         context.signals.healthChanged.fire(health)
     end)
@@ -184,7 +184,7 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
         return handle.key
     end
 
-    local function slice<T>(definition: PlayerDataTypes.SliceDefinition<T>): Slice<T>
+    local function slice<T>(definition: KuraTypes.SliceDefinition<T>): Slice<T>
         local label = `the slice "{tostring(definition.key)}"`
         local fields = asTable(definition)
         if fields ~= nil and (fields.totals ~= nil or fields.uniques ~= nil) then
@@ -236,7 +236,7 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
         return (session.data[keyOf(handle)] :: unknown) :: T?
     end
 
-    local function apply<A, R, T>(id: Id, handle: PlayerDataTypes.Operation<A, R, T>, args: A): PlayerDataTypes.ApplyResult<R, T>
+    local function apply<A, R, T>(id: Id, handle: KuraTypes.Operation<A, R, T>, args: A): KuraTypes.ApplyResult<R, T>
         local outcome, results, data =
             applyAll(context, { { kind = "operation", id = id, operation = handle.name, args = args } })
         if outcome.ok then
@@ -247,17 +247,17 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
         return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
     end
 
-    local function step<A, R>(id: Id, handle: Operation<A, R>, args: A): PlayerDataTypes.Step
+    local function step<A, R>(id: Id, handle: Operation<A, R>, args: A): KuraTypes.Step
         return { kind = "operation", id = id, operation = handle.name, args = args }
     end
 
-    local function edit<T>(id: Id, handle: Slice<T>, change: (data: T) -> T?): PlayerDataTypes.Step
+    local function edit<T>(id: Id, handle: Slice<T>, change: (data: T) -> T?): KuraTypes.Step
         -- The edit is given values of its own slice, which are T, as in `Slice.update`.
         local erased = (change :: unknown) :: (data: unknown) -> unknown
         return { kind = "update", id = id, slice = keyOf(handle), edit = erased }
     end
 
-    local function applySteps(steps: { PlayerDataTypes.Step }): PlayerDataTypes.StepsResult
+    local function applySteps(steps: { KuraTypes.Step }): KuraTypes.StepsResult
         local outcome, results, data = applyAll(context, steps)
         if outcome.ok then
             return { ok = true, value = results, data = data }
@@ -265,7 +265,7 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
         return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail, step = outcome.step }
     end
 
-    local function saveAsync(id: Id): PlayerDataTypes.SaveOutcome
+    local function saveAsync(id: Id): KuraTypes.SaveOutcome
         local session = context.held[id]
         local lane = if session then session.lane else nil
         if lane == nil then
@@ -278,17 +278,13 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
         return lane.ask("save").await().outcome
     end
 
-    local function loadAsync(
-        id: Id,
-        cancelled: (() -> boolean)?,
-        mode: PlayerDataTypes.LoadMode?
-    ): Result<PlayerDataTypes.Session>
-        local refused: PlayerDataTypes.Reason? = loadRefusal(context, id, mode or "ask")
+    local function loadAsync(id: Id, cancelled: (() -> boolean)?, mode: KuraTypes.LoadMode?): Result<KuraTypes.Session>
+        local refused: KuraTypes.Reason? = loadRefusal(context, id, mode or "ask")
         if refused ~= nil then
             answerLoadRefused(context, id, refused, false)
             return { ok = false, reason = refused }
         end
-        local session, reason: PlayerDataTypes.Reason? = loadSession(context, id, cancelled, mode or "ask")
+        local session, reason: KuraTypes.Reason? = loadSession(context, id, cancelled, mode or "ask")
         if session == nil then
             answerLoadRefused(context, id, reason or "Cancelled", cancelled ~= nil and cancelled())
             return { ok = false, reason = reason or "Cancelled" }
@@ -296,11 +292,8 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
         return { ok = true, value = session.handle }
     end
 
-    local function releaseAsync(
-        handle: PlayerDataTypes.Session,
-        given: PlayerDataTypes.GameReleaseReason?
-    ): PlayerDataTypes.SaveOutcome
-        local reason: PlayerDataTypes.GameReleaseReason = given or "Released"
+    local function releaseAsync(handle: KuraTypes.Session, given: KuraTypes.GameReleaseReason?): KuraTypes.SaveOutcome
+        local reason: KuraTypes.GameReleaseReason = given or "Released"
         if reason ~= "Left" and reason ~= "Released" then
             -- The other reasons are the library's own: a game that passes one is told at once.
             error(`releaseAsync: the reason must be "Left" or "Released", got {tostring(reason)}`, 2)
@@ -328,14 +321,14 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
     local admin = createAdminApi(context, saveAsync)
     local tools = createToolsApi(context)
 
-    local instance: PlayerDataTypes.PlayerData
+    local instance: KuraTypes.Store
     instance = {
         slice = slice,
-        retiredSlice = function(definition: PlayerDataTypes.RetiredSliceDefinition)
+        retiredSlice = function(definition: KuraTypes.RetiredSliceDefinition)
             checkSliceKind(context.kinds, definition.kind, `the retired slice "{tostring(definition.key)}"`)
             declareRetired(context.slices, definition, callerSite())
         end,
-        schema = function(): PlayerDataTypes.Schema
+        schema = function(): KuraTypes.Schema
             return schemaOf(context.slices)
         end,
         read = read,
@@ -343,7 +336,7 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
         step = step,
         edit = edit,
         applyAll = applySteps,
-        forPlayer = function(player: unknown): PlayerDataTypes.PlayerHandle
+        forPlayer = function(player: unknown): KuraTypes.PlayerHandle
             return createPlayerHandle(instance, userIdOf(player))
         end,
         canMoveValue = function(id: Id): boolean
@@ -369,29 +362,27 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
             end
             return teleportSession(context, id, send, cancelled)
         end,
-        waitForLoad = function(id: Id, maxSeconds: number?): Result<PlayerDataTypes.Session>
+        waitForLoad = function(id: Id, maxSeconds: number?): Result<KuraTypes.Session>
             return waitForLoad(context, id, maxSeconds)
         end,
-        sessionOf = function(id: Id): PlayerDataTypes.Session?
+        sessionOf = function(id: Id): KuraTypes.Session?
             local session = context.held[id]
             return if session ~= nil then session.handle else nil
         end,
-        state = function(id: Id): (PlayerDataTypes.RecordState, PlayerDataTypes.LoadPhase?)
+        state = function(id: Id): (KuraTypes.RecordState, KuraTypes.LoadPhase?)
             return recordState(context, id)
         end,
-        info = function(id: Id): PlayerDataTypes.RecordInfo?
+        info = function(id: Id): KuraTypes.RecordInfo?
             local session = context.held[id]
             return if session ~= nil then sessionInfo(session) else nil
         end,
-        observe = function(bind: (id: Id) -> PlayerDataTypes.Cleanup?): PlayerDataTypes.Cleanup
+        observe = function(bind: (id: Id) -> KuraTypes.Cleanup?): KuraTypes.Cleanup
             return observe(context, bind)
         end,
-        allow = function(hook: PlayerDataTypes.AllowHook): PlayerDataTypes.Cleanup
+        allow = function(hook: KuraTypes.AllowHook): KuraTypes.Cleanup
             return addAllowHook(context, hook)
         end,
-        beforeSave = function(
-            hook: (id: Id, last: boolean, reason: PlayerDataTypes.EndReason?) -> ()
-        ): PlayerDataTypes.Cleanup
+        beforeSave = function(hook: (id: Id, last: boolean, reason: KuraTypes.EndReason?) -> ()): KuraTypes.Cleanup
             return addRemovable(context.saveHooks, hook)
         end,
         setDebug = function(on: boolean)
@@ -407,11 +398,11 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
         end,
         host = host,
         storage = storage.state,
-        health = function(): PlayerDataTypes.Health
+        health = function(): KuraTypes.Health
             local health = context.health
             return if health ~= nil then health.state() else "Healthy"
         end,
-        saveInfo = function(id: Id): PlayerDataTypes.SaveInfo?
+        saveInfo = function(id: Id): KuraTypes.SaveInfo?
             return saveInfoOf(context, id)
         end,
         createRecordAsync = records.createRecordAsync,
@@ -431,4 +422,4 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
     return instance
 end
 
-return createPlayerData
+return createStore

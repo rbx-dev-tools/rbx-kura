@@ -21,7 +21,7 @@ local function seed(stage: StudioTypes.Stage): StudioTypes.Verdict
         end
     end
     -- One save, so the secret also went through the data store port before the clients look.
-    local outcome = game.playerData.saveAsync(ids[1])
+    local outcome = game.store.saveAsync(ids[1])
     return { ok = true, detail = "a secret is in every profile", facts = { saved = outcome } }
 end
 

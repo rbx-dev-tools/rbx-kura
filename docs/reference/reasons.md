@@ -1,6 +1,6 @@
 # Reasons
 
-Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. `PlayerData.Reason` is one closed union of every reason, and this page lists them all.
+Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. `Kura.Reason` is one closed union of every reason, and this page lists them all.
 
 A refusal changes nothing. A mistake in the program (an undeclared operation, a slice declared twice) **raises** instead: see [Troubleshooting](../guides/troubleshooting.md).
 
@@ -16,17 +16,17 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 
 ## Handling a reason
 
-Match on `result.reason`, never on `result`: the old type solver narrows a tag only. End the match with `PlayerData.exhaustiveMatch(reason)`, and a reason your game forgot is an error of the analysis under both solvers, today and when the library adds one. This function sorts every reason by what a game does about it:
+Match on `result.reason`, never on `result`: the old type solver narrows a tag only. End the match with `Kura.exhaustiveMatch(reason)`, and a reason your game forgot is an error of the analysis under both solvers, today and when the library adds one. This function sorts every reason by what a game does about it:
 
 <!-- example: reference/adviceFor -->
 ```luau
-local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require(game:GetService("ServerStorage").Kura)
 
 -- "retry": try again in a moment. "tell": tell the player. "ignore": nothing to do.
 -- "fix": a bug of the game. "operator": a person must look, and the data stays as it is.
 type Advice = "retry" | "tell" | "ignore" | "fix" | "operator"
 
-local function adviceFor(reason: PlayerData.Reason): Advice
+local function adviceFor(reason: Kura.Reason): Advice
     if reason == "NotLoaded" or reason == "NotConfirmed" or reason == "Busy" then
         return "retry"
     elseif reason == "SaveFailed" or reason == "Held" or reason == "Unresolved" then
@@ -66,7 +66,7 @@ local function adviceFor(reason: PlayerData.Reason): Advice
     elseif reason == "Corrupt" or reason == "MigrationFailed" or reason == "UnknownKeys" then
         return "operator"
     end
-    return PlayerData.exhaustiveMatch(reason)
+    return Kura.exhaustiveMatch(reason)
 end
 ```
 
@@ -74,13 +74,9 @@ and this is a call that uses it:
 
 <!-- example: reference/useReason -->
 ```luau
-return function(
-    playerData: PlayerData.PlayerData,
-    buy: PlayerData.Operation<number, number>,
-    show: (userId: number, message: string) -> ()
-)
+return function(store: Kura.Store, buy: Kura.Operation<number, number>, show: (userId: number, message: string) -> ())
     return function(userId: number, price: number)
-        local result = playerData.apply(userId, buy, price)
+        local result = store.apply(userId, buy, price)
         if result.ok then
             show(userId, `{result.value} coins left`)
             return

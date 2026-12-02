@@ -12,9 +12,9 @@
 -- the slice) leaves the order for later, and nothing changes. Refused for any other reason (the
 -- operation is unknown to this build, returned nil, raised), the order is done with its reason
 -- kept in `ordersRefused`, so a tool reads it and it is never tried again.
+local KuraTypes = require("../../KuraTypes")
 local OrdersFormat = require("./OrdersFormat")
 local OrdersTypes = require("./OrdersTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local ReceiptFormat = require("../receipts/ReceiptFormat")
 local asTable = require("../../libraries/asTable")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
@@ -22,7 +22,7 @@ local keepNewest = require("../../libraries/keepNewest")
 local readNumbers = require("../../libraries/readNumbers")
 local readRefused = require("./readRefused")
 
-local function markDone(host: PlayerDataTypes.Host, session: PlayerDataTypes.Session, id: string): number
+local function markDone(host: KuraTypes.Host, session: KuraTypes.Session, id: string): number
     local done = readNumbers(host.zone(session, OrdersFormat.ZONE_DONE))
     local number = 0
     for _, seen in done do
@@ -35,11 +35,11 @@ local function markDone(host: PlayerDataTypes.Host, session: PlayerDataTypes.Ses
 end
 
 local function refuse(
-    host: PlayerDataTypes.Host,
-    session: PlayerDataTypes.Session,
+    host: KuraTypes.Host,
+    session: KuraTypes.Session,
     id: string,
     order: OrdersTypes.SupportOrder,
-    reason: PlayerDataTypes.Reason
+    reason: KuraTypes.Reason
 ): OrdersTypes.ApplyOutcome
     local number = markDone(host, session, id)
     local refused = readRefused(host.zone(session, OrdersFormat.ZONE_REFUSED))
@@ -60,7 +60,7 @@ end
 
 local function applyOrder(
     state: OrdersTypes.State,
-    session: PlayerDataTypes.Session,
+    session: KuraTypes.Session,
     id: string,
     order: OrdersTypes.SupportOrder
 ): OrdersTypes.ApplyOutcome
@@ -91,7 +91,7 @@ local function applyOrder(
         state.applying[session] = true
         local moved = host.apply(session, operation, order.args, nil, "order")
         state.applying[session] = nil
-        local reason: PlayerDataTypes.Reason? = moved.reason
+        local reason: KuraTypes.Reason? = moved.reason
         if not moved.ok then
             if reason ~= nil and OrdersFormat.TRANSIENT_REASONS[reason] then
                 return "Later"

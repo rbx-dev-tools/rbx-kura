@@ -3,13 +3,13 @@
 -- keeps immutable values, so each runs on a copy that the core adopts when the operation agrees.
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameTypes = require("../game/GameTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local gameOperations = require("../game/gameOperations")
 local readGameData = require("../game/readGameData")
 
 type CoreOperations = CoreAdapterTypes.CoreOperations
 
-local function declareCoreOperations(slice: PlayerDataTypes.Slice<GameTypes.GameData>): CoreOperations
+local function declareCoreOperations(slice: KuraTypes.Slice<GameTypes.GameData>): CoreOperations
     local declared: CoreOperations = {}
     for name, operation in gameOperations do
         declared[name] = slice.operation({

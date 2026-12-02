@@ -1,8 +1,8 @@
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local mergeOrders = require("./mergeOrders")
 
-local function save(memory: { [string]: unknown }): PlayerDataTypes.SaveContext
+local function save(memory: { [string]: unknown }): KuraTypes.SaveContext
     return {
         session = { id = 1234567890, sessionId = "job#1", record = "player/u1234567890" },
         revision = 3,

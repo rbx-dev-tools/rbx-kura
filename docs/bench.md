@@ -65,7 +65,7 @@ lune run overhead                               what each library keeps in a rec
   program the `LUNE` environment variable names, else the Lune binary rokit installed (never its
   shim), else `lune` on the path. Its report is the one a single process writes, byte for byte.
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
-  60 seconds), `playerdata` and `playerdata-unlocked` (the core of this repository in each of its
+  60 seconds), `kura` and `kura-unlocked` (the core of this repository in each of its
   two modes), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and its
   variants, see below).
 - `bench-out/` is ignored by git.
@@ -76,7 +76,7 @@ lune run overhead                               what each library keeps in a rec
 
 | Tier | Command | When | Takes |
 |---|---|---|---|
-| Quick | `sweep --quick --expected`, on `playerdata`, `playerdata-unlocked`, `profilestore` and `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
+| Quick | `sweep --quick --expected`, on `kura`, `kura-unlocked`, `profilestore` and `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
 | Full | `sweep`, on every adapter, and once with `--cache off` | Before a merge, and after any change to the model, the game or the checks | 1 to 1.5 min per adapter with 8 workers, 6 min for all of them |
 | Fingerprint | `fingerprint` before and after, on every adapter | After a change meant only to make the bench faster: every line must stay the same | 7.5 min for every adapter, 8 processes at once |
 
@@ -113,7 +113,7 @@ every push to any branch and on every pull request, with no secret, in four jobs
 | `specs` | `lune run spec` | any exit code but 0: a failed spec (1), a spec file that did not finish (3) |
 | `analysis` | `lune setup`, `lune run analyze -- old`, `-- new`, `stylua --check`, `selene` | any diagnostic; every step runs even when an earlier one failed |
 | `commits` | `lune run commits -- <base> <head>`: the commits of the pull request, or those the push added (from origin/main for the push that creates a branch) | a message `committed` refuses |
-| `bench` | the quick sweep with `--expected` on `playerdata`, `playerdata-unlocked`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a breach outside the list of expected breaches (exit 1), a run that crashed or hung, or an error of the bench itself (3), or a refused command (2) |
+| `bench` | the quick sweep with `--expected` on `kura`, `kura-unlocked`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a breach outside the list of expected breaches (exit 1), a run that crashed or hung, or an error of the bench itself (3), or a refused command (2) |
 
 A breach fails the `bench` job unless the list of expected breaches holds it
 (`bench/sweep/ExpectedBreachFormat.luau`, section "Expected breaches" below). Only the baselines
@@ -135,7 +135,7 @@ core has no entry, in any mode. An entry only lets a breach through, it never as
 baseline that stops breaching keeps its entries until the list is taken again from new full
 sweeps; a new scenario or a new check that makes a baseline breach something else fails the sweep
 until it is listed. The quick tier with `--expected`: see "With the rest pass" in the section on
-the core for what `playerdata` still breaches.
+the core for what `kura` still breaches.
 
 `.luaurc` sets strict mode for the whole repository and maps `@lune` to the definitions
 `lune setup` installs in the home directory. The bench passes the strict analysis of luau-lsp
@@ -342,13 +342,13 @@ Adapters today:
   into the target's key and tried again when the call raises), an audit, and tools that write a
   key with no regard for its holder while the servers never read the switches or the tester
   list. Its only purpose is to show that the invariants of the modules bite.
-- `createPlayerDataAdapter` (`--adapter playerdata`): the core of this repository, session mode,
+- `createKuraAdapter` (`--adapter kura`): the core of this repository, session mode,
   through its public API; `docs/design.md`, section 12, says how each member maps. The game reads
   through the library's `read` and acts through `apply`: each operation of `gameOperations` is
   declared as an operation of the core, run on a copy the core adopts. A `beforeSave` collector
   that changes nothing notes the value each save takes, and `isActive` is the library's
   `canMoveValue`. Values handed out are frozen, the default of the core;
-  `--adapter playerdata-unfrozen` turns that off ([values.md](values.md)). The slice carries the validation and the migrations of the build (capability
+  `--adapter kura-unfrozen` turns that off ([values.md](values.md)). The slice carries the validation and the migrations of the build (capability
   `schema`); the read without the cache is the fake's own (`server.getFresh`). Its
   `processReceipt` is `receipts.process` of `src/modules/receipts`, registered on the instance as
   a game registers it: the purchase id goes in the zone of the record with the grant, in one
@@ -377,10 +377,10 @@ Adapters today:
   after a failure; `restoreAsync` at the time of a version of the key (`restore`); and the repair
   of a corrupt record from its quarantined copy (`repair`). Its game passes (`passes`,
   `createCorePasses`) grant the good of the pass on the check the platform answers. It has no
-  audit and no limit: the scenarios that need one run on `playerdata-modules`.
-- `--adapter playerdata-modules`: the same core in the session mode with its modules on every server, through their public calls: the switches (`createSwitches`, capability `switches`, the tool `setSwitch` writing the key with `setCoreSwitch`), the audit (`createAudit`, capability `audit`: the game's slice declares its coins as a total, batches every second) and the plug-in `rateLimit` on the debits of gifts and deposits (`CoreAdapterFormat.LIMITED_OPERATIONS`). `switchOffDuringTrade`, `conservationAudit` and `valueCreatingBug` run on it; in `tradeSpam` seed 1 the plug-in lets 10 of the 900 deposits through (the burst) where the plain adapter sends 100 (the outbox quota), with 260 commits instead of 429.
-- `--adapter playerdata-renew20` and `playerdata-renew30`: the core with the option `renewSeconds` at 20 and 30 s, for the lease and renewal scenarios (see "The renewal period" below).
-- `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
+  audit and no limit: the scenarios that need one run on `kura-modules`.
+- `--adapter kura-modules`: the same core in the session mode with its modules on every server, through their public calls: the switches (`createSwitches`, capability `switches`, the tool `setSwitch` writing the key with `setCoreSwitch`), the audit (`createAudit`, capability `audit`: the game's slice declares its coins as a total, batches every second) and the plug-in `rateLimit` on the debits of gifts and deposits (`CoreAdapterFormat.LIMITED_OPERATIONS`). `switchOffDuringTrade`, `conservationAudit` and `valueCreatingBug` run on it; in `tradeSpam` seed 1 the plug-in lets 10 of the 900 deposits through (the burst) where the plain adapter sends 100 (the outbox quota), with 260 commits instead of 429.
+- `--adapter kura-renew20` and `kura-renew30`: the core with the option `renewSeconds` at 20 and 30 s, for the lease and renewal scenarios (see "The renewal period" below).
+- `createKuraAdapter("unlocked")` (`--adapter kura-unlocked`): the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
   refuses. The game plays on whatever `canMoveValue` says, since the data holds no value the mode
   protects. The adapter declares in `states` what the mode keeps (E1, E2, S1 to S6): the sweep
@@ -412,7 +412,7 @@ answers the platform misses, saves that fail or land and raise, changes of serve
 release, with a takeover and without the old server noticing, and shutdowns.
 
 **The core with its transfers, 40 seeds** (`lune run bench -- sweep --seeds 40 --adapter
-playerdata`): 40 scenarios applicable, 10 not (they need transactions, refunds, switches, the
+kura`): 40 scenarios applicable, 10 not (they need transactions, refunds, switches, the
 audit, erasure or naming). No violation of P1, P2, P3, P4, E1, E2, E4, E5, E6, T3, T4, T5, S or
 I4: the transfer scenarios (`replayedDelivery`, `lateRedelivery`, `floodedInbox`) and every chest
 deposit now run through `inbox.send`. T4 is held in a narrow sense there: no server of the test
@@ -448,7 +448,7 @@ now applicable, have no violation. Two things are left, both reported as breache
   load of its record. Whether the checker should count it as in transit, or the rest should
   sweep first, is left to a decision: the checks are unchanged.
 
-`playerdata-unlocked` on the same commit (1170 s): no breach of a stated requirement; the
+`kura-unlocked` on the same commit (1170 s): no breach of a stated requirement; the
 breaches outside the mode are those of the paragraph on that mode.
 
 **With the rest pass, 40 seeds** (2026-12-01, `--jobs 4`): the core maps the sweep, every run
@@ -466,7 +466,7 @@ the library's, not the bench's:
   decision that comes while a release waits for its reserved slices is put in memory, an abort
   asked or the steps of a commit applied (also on a closing server), and the release writes it
   (design 11.4, step 3). The quick tier with `--expected` now exits 0 on all four adapters
-  (`playerdata` 107 s, `playerdata-unlocked` 67 s, `profilestore` 9 s, `naive-modules` 13 s, 4
+  (`kura` 107 s, `kura-unlocked` 67 s, `profilestore` 9 s, `naive-modules` 13 s, 4
   workers), and `ordinaryActionSpam` 3 has no violation. The 40-seed sweep was not run again.
 - **T6, T2 and I1 on `sliceRenamedDuringRollout` 3 and 17**: the transaction prepared on the old
   build names the slice `game`, the migration `renameGame` of the new build moves the data to
@@ -474,12 +474,12 @@ the library's, not the bench's:
   reservation under the old name holds on the slice that received it, so the committed steps
   apply there; seeds 3 and 17 replay with no violation (2026-12-01).
 
-`playerdata-unlocked` (1346 s): no breach of a stated requirement; T1 now counts outside the
+`kura-unlocked` (1346 s): no breach of a stated requirement; T1 now counts outside the
 mode, where the last write of the slice wins.
 
 **With the development checks of version 7** (2026-12-01, `--jobs 4`, 850 s): the bench runs the
 core in the test world, so the double run, the replay check and yield detection are forced on in
-every scenario (C4), with the default writing mode `copy`. The 40-seed sweep of `playerdata` gives
+every scenario (C4), with the default writing mode `copy`. The 40-seed sweep of `kura` gives
 the same violations on the same seeds as without them (T1 and I1 in the 9 scenarios above, none
 elsewhere) and no thread error: no operation of the test game or of the modules is impure, none
 yields, and no replay at a save found a difference.
@@ -530,7 +530,7 @@ library has:
 | trade | `transact` (when the library has it) | `transact` | four changes in memory |
 | drop, pick-up | with `drops`: the item stays in the dropper's record (`ground`) and the pick-up is a transfer from the dropper to the picker | by hand | the item leaves the profile for the memory of the server, and enters the picker's in memory |
 
-On the core in the session mode (`playerdata`) every row takes the first column: the game moves
+On the core in the session mode (`kura`) every row takes the first column: the game moves
 no value by hand there, so a breach of T1 to T4 or I1 on it is a defect of the library, not of
 the game. The baselines keep the moves by hand, which is what the bench measures of them.
 
@@ -689,7 +689,7 @@ capabilities without which it is not run.
 
 The transfers module and the dropped items have scenarios of their own, with their own checks and
 their own command (`lune run transfers`): see [`transfers.md`](transfers.md). They run on the core
-of the library, each server made by `createPlayerData` over the same fake data stores.
+of the library, each server made by `createStore` over the same fake data stores.
 
 ### The two-step deployment
 
@@ -699,7 +699,7 @@ format change](guides/deploying-a-format-change.md), on the core in the session 
 (`bench/adapters/coreCodecs`) it declares and its `rollout`; a migration declares a way back when
 the game has the operation `migrationDown.<name>`. A server of a `twoStep` build runs the switches
 module, every channel of value on by default (`createCoreSwitches`), and the stage tool
-`rollOut(build, back?)` switches on the pairs `playerData.schema()` gives for a build, or rolls a
+`rollOut(build, back?)` switches on the pairs `store.schema()` gives for a build, or rolls a
 build back to another, turning off only the pairs the other one does not write (`rollOutCore`).
 
 - **The builds.** `old` stores the game's slice with codec entry 1, the slice as it is, after the
@@ -731,7 +731,7 @@ build back to another, turning off only the pairs the other one does not write (
   stored in (1, 1), and left the decision key of a trade aborted during a drain (seed 6 of the
   first run, T6). The other scenarios run no rollout tool and sweep as before.
 
-**Result.** Seeds 1 to 10 on `playerdata` (2026-12-02, `--jobs 2`, 77 s of runs): no violation,
+**Result.** Seeds 1 to 10 on `kura` (2026-12-02, `--jobs 2`, 77 s of runs): no violation,
 no data lost, no coin duplicated or destroyed, 34 failed loads of 604, 29 kicks. The failed loads
 are the refusals the story asks for: `NewerData` on an old server only between the switch of the
 new pair and the drain (2, 3 and 3 on seeds 1, 2 and 3, replayed), and a few `Closing` on a
@@ -1325,10 +1325,10 @@ report of mission 84 says why); the counts stay, for a real game to measure its 
 
 The range the option `renewSeconds` accepts (10 to 30 s, `SessionFormat`) is the range the lease
 and renewal scenarios ran at with no violation. Measured on 2026-12-02, mission 102, seeds 1 to 10
-of each scenario on the factories `playerdata` (10 s), `playerdata-renew20` and
-`playerdata-renew30`:
+of each scenario on the factories `kura` (10 s), `kura-renew20` and
+`kura-renew30`:
 
-    lune run bench -- sweep --seeds 10 --adapter playerdata-renew30 --scenario renewalFailing
+    lune run bench -- sweep --seeds 10 --adapter kura-renew30 --scenario renewalFailing
 
 Scenarios run at 20 s and at 30 s: `clockSkew`, `frozenServer`, `frozenServerBuffered`,
 `fullServerRenewals`, `lostReleaseMessage`, `renewalFailing`, `renewalPeriodMixed`,
@@ -1442,7 +1442,7 @@ global updates have none.
   The same holds for what it does by hand on a library without a schema: a migration that fails
   half way is saved (S2) because the game migrated in place.
 - **Most scenarios of the modules run on the naive adapter only, for now.** The transfer
-  scenarios run on the core too (`--adapter playerdata`, through `inbox.send`). Refunds, switches,
+  scenarios run on the core too (`--adapter kura`, through `inbox.send`). Refunds, switches,
   the audit, the tester override and the sweep have no real library behind them yet:
   `naive-modules` shows that their stories run and that their invariants bite, nothing more. Two
   bounds are the bench's own and wait for the library's parameters: 60 seconds for a switch to

@@ -45,12 +45,12 @@ flowchart TB
 The library ships the mechanism and no format of its own for Roblox types: `codecs.record`, `codecs.array` and `codecs.map` combine the codecs of the fields, and the codecs of the types themselves (`Vector2`, `Vector3`, `CFrame`, `Color3`, `UDim`, `UDim2`, `EnumItem`, `DateTime`, `NumberRange`, `BrickColor`) are code you copy into your game from [Codecs for Roblox types](../guides/roblox-codecs.md), so their stored format is yours and changes only when you change it. In a record, the fields you name go through their codec and the others are stored as they are:
 
 ```luau
-local codecs = PlayerData.codecs
+local codecs = Kura.codecs
 local robloxCodecs = require(path.to.robloxCodecs) -- copied from the recipe page
 
 local DEFAULT_HOME = { name = "Home", spawn = Vector3.zero, wallColor = Color3.new(1, 1, 1) }
 
-local home = playerData.slice({
+local home = store.slice({
     key = "home",
     default = DEFAULT_HOME,
     codec = codecs.record(DEFAULT_HOME, {
@@ -73,16 +73,16 @@ Three rules follow:
 - **A codec runs at every save and load**: it must be pure and must not yield, like a migration.
 - **A stored value that does not decode refuses the load** (`Corrupt`): the player's data is never replaced by the default. [Codecs for Roblox types](../guides/roblox-codecs.md) has the stored form of each type, and [values](../values.md) the details.
 
-**Changing how a slice is stored.** A codec that once wrote data is never edited: the records it wrote must still decode. To store a slice another way, give `codec` a list instead of one codec, the old entries first and the new one last. The position of an entry is its **codec version**, and the record keeps the version each slice was written with (`meta.codecs = { home = 2 }`; a slice with no codec is at version 0 and is not listed). A load decodes each slice with the entry that wrote it; a save writes with the last entry. A record whose codec version is above the list, written by a newer build, is refused with `NewerData` before anything is written. Annotate each entry `PlayerData.AnyCodec`: the old type solver takes the type of the first entry for a whole list written inline. The snapshot test of the testing entry keeps the stored form of each entry and fails when one is edited, removed or reordered ([Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records)).
+**Changing how a slice is stored.** A codec that once wrote data is never edited: the records it wrote must still decode. To store a slice another way, give `codec` a list instead of one codec, the old entries first and the new one last. The position of an entry is its **codec version**, and the record keeps the version each slice was written with (`meta.codecs = { home = 2 }`; a slice with no codec is at version 0 and is not listed). A load decodes each slice with the entry that wrote it; a save writes with the last entry. A record whose codec version is above the list, written by a newer build, is refused with `NewerData` before anything is written. Annotate each entry `Kura.AnyCodec`: the old type solver takes the type of the first entry for a whole list written inline. The snapshot test of the testing entry keeps the stored form of each entry and fails when one is edited, removed or reordered ([Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records)).
 
 ```luau
 -- 1: the spawn as a map; 2: the spawn as an array, a third of the bytes. Append only.
-local asMap: PlayerData.AnyCodec = { encode = encodeAsMap, decode = decodeMap }
-local asArray: PlayerData.AnyCodec = { encode = encodeAsArray, decode = decodeArray }
+local asMap: Kura.AnyCodec = { encode = encodeAsMap, decode = decodeMap }
+local asArray: Kura.AnyCodec = { encode = encodeAsArray, decode = decodeArray }
 
 -- Named at the call: the entries are `AnyCodec`, so the default alone would not type the slice.
 type Home = { name: string, spawn: Vector3, wallColor: Color3 }
-local home = playerData.slice<<Home>>({ key = "home", default = DEFAULT_HOME, codec = { asMap, asArray } })
+local home = store.slice<<Home>>({ key = "home", default = DEFAULT_HOME, codec = { asMap, asArray } })
 ```
 
 The shape of a slice changes the same way, through its `migrations`: an append-only list of steps whose position is the slice's **migration version** (`meta.versions`). A load runs, on a copy, every step above the stored version, and saves the result at the last one; a new player starts from the default at the last version and runs none.
@@ -112,7 +112,7 @@ Measured on game-like profiles (counters, settings, quests and a list of items):
 ```luau
 local DEFAULT_INVENTORY = { items = {} }
 
-local inventory = playerData.slice({
+local inventory = store.slice({
     key = "inventory",
     default = DEFAULT_INVENTORY,
     codec = codecs.compact(codecs.plain(DEFAULT_INVENTORY)),
@@ -160,8 +160,8 @@ flowchart LR
 
 | When | For the whole game | For one slice |
 |---|---|---|
-| after a change | `playerData.signals.applied` | `coins.changed(function(id, new, old) ... end)` |
-| before a change, to refuse it | `playerData.allow`, which sees every slice | `coins.allow(function(request) ... end)`, asked only about the coins |
+| after a change | `store.signals.applied` | `coins.changed(function(id, new, old) ... end)` |
+| before a change, to refuse it | `store.allow`, which sees every slice | `coins.allow(function(request) ... end)`, asked only about the coins |
 | the shape of the data | | the `validate` of the slice |
 | one gesture of the game | | the operation itself: its `run` returns nil to refuse |
 
@@ -176,7 +176,7 @@ coins.allow(function(request)
 end)
 ```
 
-It is `playerData.allow` with `if request.slice ~= "coins" then return nil end` written for you: the same request, the same answers, the same cleanup, so a rule moves from one to the other unchanged. Every allow hook, of the instance or of a slice, is asked in the order it was added, and the first reason refuses: the hooks after it are not asked.
+It is `store.allow` with `if request.slice ~= "coins" then return nil end` written for you: the same request, the same answers, the same cleanup, so a rule moves from one to the other unchanged. Every allow hook, of the instance or of a slice, is asked in the order it was added, and the first reason refuses: the hooks after it are not asked.
 
 ### When the core calls a module
 
@@ -200,7 +200,7 @@ The diagrams below use four participants:
 |---|---|
 | **Roblox** | the engine: a player arriving or leaving, `BindToClose`, `TeleportService` |
 | **Game code** | your scripts and every function you gave the library: `run`, `validate`, listeners, `observe`... |
-| **Library** | the instance `createPlayerData` returned, with the modules you turned on |
+| **Library** | the instance `createStore` returned, with the modules you turned on |
 | **DataStore** | the key that holds the player's record |
 
 Two facts hold everywhere on this page:
@@ -320,7 +320,7 @@ sequenceDiagram
 
 A session sends one write at a time: a save asked while another is on its way is queued, and two queued saves become one.
 
-**What happens.** The hooks of `playerData.beforeSave(hook)` run first, `hook(id, last)` for the record about to be saved, while its session is held: what one changes goes through `apply`, `update` or `applyAll` like any change, fires `changed`, and is in this save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), where the hooks run once, when the release is asked for, before the data becomes read-only. Then the `beforeSave` collectors of the slices run, so a feature that keeps state outside the slice (ammunition on an instance) hands it over; a value a collector returns is checked like any write and fires `changed`, with no operation. The snapshot is taken when the call leaves: every change made before that goes out in this save. The transform is pure and the service may run it several times. It writes only if this session still owns the record (the **storage fence**) and if this revision is newer than the last one stored, so a late copy of an old save never puts older data back. Zones of modules this server does not run are carried through unchanged ([Modules as plug-ins](modules.md)).
+**What happens.** The hooks of `store.beforeSave(hook)` run first, `hook(id, last)` for the record about to be saved, while its session is held: what one changes goes through `apply`, `update` or `applyAll` like any change, fires `changed`, and is in this save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), where the hooks run once, when the release is asked for, before the data becomes read-only. Then the `beforeSave` collectors of the slices run, so a feature that keeps state outside the slice (ammunition on an instance) hands it over; a value a collector returns is checked like any write and fires `changed`, with no operation. The snapshot is taken when the call leaves: every change made before that goes out in this save. The transform is pure and the service may run it several times. It writes only if this session still owns the record (the **storage fence**) and if this revision is newer than the last one stored, so a late copy of an old save never puts older data back. Zones of modules this server does not run are carried through unchanged ([Modules as plug-ins](modules.md)).
 
 `NotOwned` means another server took the record: the session ends and `sessionLost` fires (`bindPlayers` sends the player away). `Failed` and `Unknown` keep the session, retry with back-off, and stop value moving until a save lands; a later write settles an `Unknown` and fires `saveResolved`. A save that finds a release request from another server stops value moving and releases the record (section 4, with the reason `Requested`).
 
@@ -390,7 +390,7 @@ sequenceDiagram
     L-->>R: returns when all ended (25 s max)
 ```
 
-**What happens.** The closing mark is final: from here every load answers `Closing`, and every move of value is refused with `Closing`. The game is told at once, by `signals.closing` (and `playerData.closing()` answers true), so it stops opening a shop or a trade; its `beforeSave` hooks get the reason `"Shutdown"` with the last save. The modules are told next (an audit flushes its last batch). Then every session is released as in section 4, all at once, including loads still running and releases already on their way. Every call and every wait is cut to what is left of 25 seconds, so the callback returns before Roblox stops waiting.
+**What happens.** The closing mark is final: from here every load answers `Closing`, and every move of value is refused with `Closing`. The game is told at once, by `signals.closing` (and `store.closing()` answers true), so it stops opening a shop or a trade; its `beforeSave` hooks get the reason `"Shutdown"` with the last save. The modules are told next (an audit flushes its last batch). Then every session is released as in section 4, all at once, including loads still running and releases already on their way. Every call and every wait is cut to what is left of 25 seconds, so the callback returns before Roblox stops waiting.
 
 #### An announced restart (`ServerRestartScheduled`)
 
@@ -479,11 +479,11 @@ Every function you give the library, when it runs, and its rule. **No yield** me
 | `edit` | `slice.update` | at the call, twice in Studio and tests | no yield; returns the new value or `nil` |
 | allow hook | `allow`, `slice.allow` | before every operation and plain update of the game, and the debits of the modules; never before a credit or a purchase grant | no yield; returns a reason or `nil` |
 | listener | `slice.changed` | after a change is kept, synchronously | no yield; may write again |
-| save hook | `playerData.beforeSave` | at every save of a held record, before the collectors; once when its release, teleport or shutdown is asked for (`last`) | no yield; changes go through the normal calls |
+| save hook | `store.beforeSave` | at every save of a held record, before the collectors; once when its release, teleport or shutdown is asked for (`last`) | no yield; changes go through the normal calls |
 | collector | `slice.beforeSave` | at every save, before the snapshot | no yield; returns a new value or `nil` |
 | binder | `observe` | at `loaded`, and at once for every session already held | no yield; may return a cleanup |
 | cleanup | returned by a binder | when the session ends, for any reason | an error is reported |
-| listener | `playerData.signals.*` | when the signal fires, synchronously | no yield |
+| listener | `store.signals.*` | when the signal fires, synchronously | no yield |
 | `cancelled` | `loadAsync`, `teleportAsync` | polled while the call waits | returns `true` once the player is gone |
 | `send` | `teleportAsync` | once, after the write that releases is `Saved` | may yield; an error loads the record again here |
 
@@ -499,4 +499,4 @@ Every function of yours the library calls runs to its end in one go. Each runs i
 | listener, binder, plug-in hook | the change already happened: it is reported, and the other listeners run |
 | grant of a receipt | the purchase is not acknowledged; if the grant changed the data before it yielded, its purchase id is kept with what it changed, so it is never granted twice |
 
-Your own handlers that must not yield can use the same check: `PlayerData.noYield(fn, ...)` returns what `fn` returned, and raises "Yielding is not allowed" with the stack of the place it yielded. In a Lune spec of the game, `Testing.checkGameCode(declare)` calls each of these functions once, on the defaults or on samples you give, and fails on a yield or an error ([API](../reference/api.md)).
+Your own handlers that must not yield can use the same check: `Kura.noYield(fn, ...)` returns what `fn` returned, and raises "Yielding is not allowed" with the stack of the place it yielded. In a Lune spec of the game, `Testing.checkGameCode(declare)` calls each of these functions once, on the defaults or on samples you give, and fails on a yield or an error ([API](../reference/api.md)).

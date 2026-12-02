@@ -1,13 +1,13 @@
 -- Types of the audit module (design 11.5, requirements A4, I2, I5).
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
 
-export type Id = PlayerDataTypes.Id
-export type Cleanup = PlayerDataTypes.Cleanup
+export type Id = KuraTypes.Id
+export type Cleanup = KuraTypes.Cleanup
 
 -- What an applied operation moved, as the core tells its listeners: with the record, the session,
 -- the other record of a transfer and the totals after.
-export type Applied = PlayerDataTypes.Applied
+export type Applied = KuraTypes.Applied
 
 -- One operation, as the audit keeps it. Source, destination and amounts read from three fields:
 -- for each total of `deltas`, a positive difference went from `counterpart` to `record` and a

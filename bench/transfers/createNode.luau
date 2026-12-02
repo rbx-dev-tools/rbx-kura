@@ -16,10 +16,10 @@ local function createNode(
     options: TransferTypes.NodeOptions?
 ): TransferTypes.Node
     local server = world.addServer(name)
-    local core, playerData = createCore(server, world)
-    local inbox = createInbox(playerData, options and options.limits)
-    local drops = createDrops(playerData, inbox, { returnSeconds = options and options.returnSeconds })
-    local orders = createOrders(playerData, options and options.orders)
+    local core, store = createCore(server, world)
+    local inbox = createInbox(store, options and options.limits)
+    local drops = createDrops(store, inbox, { returnSeconds = options and options.returnSeconds })
+    local orders = createOrders(store, options and options.orders)
     local knowsBonus = options == nil or options.knowsBonus ~= false
     local coins = declareCoins(core, inbox, knowsBonus)
     local bag = declareBag(core, inbox, drops)
@@ -27,7 +27,7 @@ local function createNode(
         name = name,
         server = server,
         core = core,
-        signals = playerData.signals,
+        signals = store.signals,
         inbox = inbox,
         drops = drops,
         orders = orders,

@@ -1,6 +1,6 @@
 -- How long a transaction reserves its slices, and what that costs the `beforeSave` collectors of a
 -- player who leaves: the save that releases is their last call.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local TransactionTypes = require("./TransactionTypes")
@@ -12,7 +12,7 @@ type Coins = { balance: number }
 local PAYER, PAYEE = 1001, 1002
 local PAYEE_KEY, PAYER_KEY = "u1002", "u1001"
 
-local SESSION: PlayerDataTypes.Session = { id = PAYER, sessionId = "a#1", record = "player/u1001" }
+local SESSION: KuraTypes.Session = { id = PAYER, sessionId = "a#1", record = "player/u1001" }
 
 local function holdIn(phase: TransactionTypes.Phase, decision: TransactionTypes.DecisionState?): TransactionTypes.Hold
     local prepared: TransactionTypes.Prepared = {
@@ -28,14 +28,14 @@ end
 
 type Leaving = {
     bench: TestingTypes.TransactionBench,
-    payer: PlayerDataTypes.Session,
+    payer: KuraTypes.Session,
     -- How many times the collector of the payer's coins was called.
     collected: () -> number,
     -- Makes the next call to the decision store take two seconds, or run `before` first.
     slowDecision: () -> (),
     atDecision: (before: () -> ()) -> (),
     -- Starts the release of the payer in its own thread; nil while it is under way.
-    leave: () -> () -> PlayerDataTypes.SaveOutcome?,
+    leave: () -> () -> KuraTypes.SaveOutcome?,
 }
 
 -- A payer with 50 coins and a payee with none, and a fast counter that holds 7 more coins of the
@@ -43,7 +43,7 @@ type Leaving = {
 local function leaving(): Leaving
     local bench = createTransactionBench()
     local held, calls = 0, 0
-    bench.coins.beforeSave(function(id: PlayerDataTypes.Id, data: Coins): Coins?
+    bench.coins.beforeSave(function(id: KuraTypes.Id, data: Coins): Coins?
         if id ~= PAYER then
             return nil
         end
@@ -55,9 +55,9 @@ local function leaving(): Leaving
     local payer = bench.load(PAYER)
     bench.load(PAYEE)
     bench.host.apply(payer, "Coins.earn", 50, nil, "game")
-    bench.playerData.saveAsync(PAYER)
+    bench.store.saveAsync(PAYER)
     held, calls = 7, 0
-    bench.playerData.signals.released.connect(function(id: PlayerDataTypes.Id)
+    bench.store.signals.released.connect(function(id: KuraTypes.Id)
         if id == PAYER then
             -- What the counter still held leaves with the player.
             held = 0
@@ -83,12 +83,12 @@ local function leaving(): Leaving
             end)
         end,
         atDecision = once,
-        leave = function(): () -> PlayerDataTypes.SaveOutcome?
-            local answer: { outcome: PlayerDataTypes.SaveOutcome? } = {}
+        leave = function(): () -> KuraTypes.SaveOutcome?
+            local answer: { outcome: KuraTypes.SaveOutcome? } = {}
             bench.host.services.tasks.spawn(function()
-                answer.outcome = bench.playerData.releaseAsync(payer)
+                answer.outcome = bench.store.releaseAsync(payer)
             end)
-            return function(): PlayerDataTypes.SaveOutcome?
+            return function(): KuraTypes.SaveOutcome?
                 return answer.outcome
             end
         end,

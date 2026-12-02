@@ -6,15 +6,12 @@
 --
 -- The time is the server's local clock (`os.clock` through the services), which only measures
 -- durations: that is all a bucket needs.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local RateLimitFormat = require("./RateLimitFormat")
 local RateLimitTypes = require("./RateLimitTypes")
 local refill = require("./refill")
 
-local function createRateLimit(
-    playerData: PlayerDataTypes.PlayerData,
-    config: RateLimitTypes.Config
-): RateLimitTypes.RateLimit
+local function createRateLimit(store: KuraTypes.Store, config: RateLimitTypes.Config): RateLimitTypes.RateLimit
     local burst = config.burst or RateLimitFormat.BURST
     local rate = (config.perMinute or RateLimitFormat.PER_MINUTE) / 60
     if burst < 1 or rate <= 0 then
@@ -24,15 +21,15 @@ local function createRateLimit(
     for _, name in config.operations do
         counted[name] = true
     end
-    local clock = playerData.host.services.clocks.clock
-    local buckets: { [PlayerDataTypes.Id]: RateLimitTypes.Bucket } = {}
+    local clock = store.host.services.clocks.clock
+    local buckets: { [KuraTypes.Id]: RateLimitTypes.Bucket } = {}
 
-    local function current(id: PlayerDataTypes.Id): RateLimitTypes.Bucket
+    local function current(id: KuraTypes.Id): RateLimitTypes.Bucket
         local bucket = buckets[id] or { tokens = burst, at = clock() }
         return refill(bucket, clock(), rate, burst)
     end
 
-    local stopAllow = playerData.allow(function(request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
+    local stopAllow = store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
         local operation = request.operation
         -- The player's own gestures: an operation of the game, or the debit of a transfer the player
         -- sends (a gift, a deposit). An item given back (`restore`) is not one; a credit arriving is
@@ -49,14 +46,14 @@ local function createRateLimit(
         buckets[request.id] = { tokens = bucket.tokens - 1, at = bucket.at }
         return nil
     end)
-    local stopObserve = playerData.observe(function(id: PlayerDataTypes.Id): PlayerDataTypes.Cleanup?
+    local stopObserve = store.observe(function(id: KuraTypes.Id): KuraTypes.Cleanup?
         return function()
             buckets[id] = nil
         end
     end)
 
     return {
-        remaining = function(id: PlayerDataTypes.Id): number
+        remaining = function(id: KuraTypes.Id): number
             return math.floor(current(id).tokens)
         end,
         stop = function()

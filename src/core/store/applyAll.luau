@@ -4,18 +4,18 @@
 --
 -- Answers the outcome, the results of the steps, and, once they were kept, the value each step's
 -- slice holds, frozen, what `read` answers right after (A22): a game reads nothing after a change.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local applySteps = require("./applySteps")
 
-local function refuse(reason: PlayerDataTypes.Reason): StoreTypes.Outcome
+local function refuse(reason: KuraTypes.Reason): StoreTypes.Outcome
     return { ok = false, reason = reason, detail = nil, value = nil }
 end
 
 local function applyAll(
     context: SessionTypes.Context,
-    steps: { PlayerDataTypes.Step }
+    steps: { KuraTypes.Step }
 ): (StoreTypes.Outcome, { unknown }, { unknown })
     local none: { unknown } = {}
     local first = steps[1]

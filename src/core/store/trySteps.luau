@@ -8,7 +8,7 @@
 -- "UnknownOperation" and an operation that throws answers "Raised", with the `Failure` as the
 -- detail, because the names and the
 -- arguments may come from a record another build wrote.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local applySteps = require("./applySteps")
@@ -17,13 +17,13 @@ local safeRun = require("../../libraries/safeRun")
 local function trySteps(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
-    steps: { PlayerDataTypes.NamedStep },
-    mode: PlayerDataTypes.StepsMode,
+    steps: { KuraTypes.NamedStep },
+    mode: KuraTypes.StepsMode,
     counterpart: string?,
-    owner: PlayerDataTypes.Plugin?
-): PlayerDataTypes.Tried
+    owner: KuraTypes.Plugin?
+): KuraTypes.Tried
     local slices: { string } = {}
-    local named: { PlayerDataTypes.Step } = {}
+    local named: { KuraTypes.Step } = {}
     for _, step in steps do
         local operation = context.operations[step.operation]
         if operation == nil then
@@ -32,7 +32,7 @@ local function trySteps(
         if table.find(slices, operation.slice) == nil then
             table.insert(slices, operation.slice)
         end
-        local operationStep: PlayerDataTypes.Step =
+        local operationStep: KuraTypes.Step =
             { kind = "operation", id = session.id, operation = step.operation, args = step.args }
         table.insert(named, operationStep)
     end
@@ -40,7 +40,7 @@ local function trySteps(
     local outcome: StoreTypes.Outcome? = nil
     -- The game's `allow` hooks see trial steps as a debit a module makes, and are not asked about
     -- decided ones (`applySteps`).
-    local origin: PlayerDataTypes.Origin = if mode == "trial" then "debit" else "credit"
+    local origin: KuraTypes.Origin = if mode == "trial" then "debit" else "credit"
     local failure = safeRun(function()
         outcome = applySteps(context, session, named, counterpart, origin, mode, owner)
     end)

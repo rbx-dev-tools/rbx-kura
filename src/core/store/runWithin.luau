@@ -3,15 +3,15 @@
 -- whether it kept a change in the memory of a session. `settle` then runs with that answer, and
 -- every save asked meanwhile waits until it returned (`awaitWithin`): what `settle` adds to memory
 -- (the purchase id of a grant) leaves in the same write as what `run` changed.
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local callGame = require("../../libraries/callGame")
 local safeCall = require("../../libraries/safeCall")
 
 local function runWithin(
     context: SessionTypes.Context,
-    origin: PlayerDataTypes.Origin,
+    origin: KuraTypes.Origin,
     run: () -> (),
     settle: ((failure: LibraryTypes.Failure?, moved: boolean) -> ())?
 ): (LibraryTypes.Failure?, boolean)

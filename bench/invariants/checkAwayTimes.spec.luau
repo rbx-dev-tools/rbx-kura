@@ -13,7 +13,7 @@ local writeRecord = require("../../src/core/record/writeRecord")
 local USER = 1001
 
 return function(spec: SpecTypes.Spec)
-    local core = adapterFactories.playerdata()
+    local core = adapterFactories.kura()
 
     -- A write of the record: held by `holder` (nil when free), at `epoch`, last saved by `saved`.
     local function commit(history: SimTypes.History, epoch: number, holder: string?, saved: number?)

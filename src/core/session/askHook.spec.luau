@@ -1,9 +1,9 @@
 -- One hook that answers a reason or nothing (requirement A14), as every caller asks it.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local askHook = require("./askHook")
 
-local function brokenRule(): PlayerDataTypes.Reason?
+local function brokenRule(): KuraTypes.Reason?
     error("broken rule")
 end
 
@@ -13,11 +13,11 @@ return function(spec: SpecTypes.Spec)
         local function raise(message: string)
             table.insert(raised, message)
         end
-        local refused = askHook(false, raise, "a hook", function(): PlayerDataTypes.Reason?
+        local refused = askHook(false, raise, "a hook", function(): KuraTypes.Reason?
             return "Limited"
         end)
         expect.equal(refused, { reason = "Limited", raised = false })
-        local passed = askHook(false, raise, "a hook", function(): PlayerDataTypes.Reason?
+        local passed = askHook(false, raise, "a hook", function(): KuraTypes.Reason?
             return nil
         end)
         expect.equal(passed, { reason = nil, raised = false })
@@ -44,7 +44,7 @@ return function(spec: SpecTypes.Spec)
                 function(): unknown
                     return odd
                 end :: unknown
-            ) :: () -> PlayerDataTypes.Reason?
+            ) :: () -> KuraTypes.Reason?
             local answer = askHook(false, function(message: string)
                 table.insert(raised, message)
             end, "a hook", hook)
@@ -58,11 +58,9 @@ return function(spec: SpecTypes.Spec)
                 table.insert(raised, message)
             end,
             "a hook",
-            (
-                    function(): unknown
-                        return false
-                    end :: unknown
-                ) :: () -> PlayerDataTypes.Reason?
+            (function(): unknown
+                return false
+            end :: unknown) :: () -> KuraTypes.Reason?
         )
         expect.equal(quiet, { reason = nil, raised = false })
         expect.equal(#raised, 2, "false is a plain yes")
@@ -73,14 +71,14 @@ return function(spec: SpecTypes.Spec)
         local function raise(message: string)
             table.insert(raised, message)
         end
-        local function yieldingRule(): PlayerDataTypes.Reason?
+        local function yieldingRule(): KuraTypes.Reason?
             coroutine.yield()
             return "Limited"
         end
         local answer = askHook(true, raise, 'moveBlocked of the plug-in "p"', yieldingRule)
         expect.equal(answer, { reason = nil, raised = true })
         expect.truthy(string.find(raised[1], 'moveBlocked of the plug-in "p" yielded: ', 1, true) == 1, raised[1])
-        local plain = askHook(true, raise, "a hook", function(): PlayerDataTypes.Reason?
+        local plain = askHook(true, raise, "a hook", function(): KuraTypes.Reason?
             return "Limited"
         end)
         expect.equal(plain, { reason = "Limited", raised = false })

@@ -14,7 +14,7 @@
 -- `readQuarantineAsync(id)` and `repairCorruptAsync(id, record)` are the repair of a record a load
 -- refused as `Corrupt` (I4, design 32.4): read the copy, write a fixed record in place of the
 -- corrupt one (`readQuarantine`, `repairCorruptRecord`).
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local eraseRecord = require("../records/eraseRecord")
@@ -26,14 +26,14 @@ local repairCorruptRecord = require("../records/repairCorruptRecord")
 local resetSession = require("./resetSession")
 local subjectOf = require("../naming/subjectOf")
 
-type Id = PlayerDataTypes.Id
-type Result<R> = PlayerDataTypes.Result<R>
+type Id = KuraTypes.Id
+type Result<R> = KuraTypes.Result<R>
 
 local function createAdminApi(
     context: SessionTypes.Context,
-    saveAsync: (id: Id) -> PlayerDataTypes.SaveOutcome
+    saveAsync: (id: Id) -> KuraTypes.SaveOutcome
 ): StoreTypes.AdminApi
-    local function resetAsync(id: Id): Result<PlayerDataTypes.SaveOutcome>
+    local function resetAsync(id: Id): Result<KuraTypes.SaveOutcome>
         if context.closing then
             return { ok = false, reason = "Closing" }
         end
@@ -42,22 +42,22 @@ local function createAdminApi(
             if session.state ~= "Held" then
                 return { ok = false, reason = "Releasing" }
             end
-            local refused: PlayerDataTypes.Reason? = resetSession(context, session)
+            local refused: KuraTypes.Reason? = resetSession(context, session)
             if refused ~= nil then
                 return { ok = false, reason = refused }
             end
             return { ok = true, value = saveAsync(id) }
         end
-        local wrong: PlayerDataTypes.Reason? = loadRefusal(context, id, "quiet")
+        local wrong: KuraTypes.Reason? = loadRefusal(context, id, "quiet")
         if wrong ~= nil then
             return { ok = false, reason = wrong }
         end
-        local taken, reason: PlayerDataTypes.Reason? = loadSession(context, id, nil, "quiet")
+        local taken, reason: KuraTypes.Reason? = loadSession(context, id, nil, "quiet")
         if taken == nil then
             return { ok = false, reason = reason or "Held" }
         end
-        local refused: PlayerDataTypes.Reason? = resetSession(context, taken)
-        local unreleased: PlayerDataTypes.Reason? = releaseHere(context, taken, "Released")
+        local refused: KuraTypes.Reason? = resetSession(context, taken)
+        local unreleased: KuraTypes.Reason? = releaseHere(context, taken, "Released")
         if refused ~= nil then
             return { ok = false, reason = refused }
         elseif unreleased ~= nil then
@@ -78,7 +78,7 @@ local function createAdminApi(
         if subject.kind == "player" or subject.kind == "slot" or subject.kind == "member" then
             userId = subject.userId
         end
-        local stopped: PlayerDataTypes.Reason? = eraseRecord(context, id, userId)
+        local stopped: KuraTypes.Reason? = eraseRecord(context, id, userId)
         if stopped ~= nil then
             return { ok = false, reason = stopped }
         end
@@ -90,7 +90,7 @@ local function createAdminApi(
         if context.closing then
             return { ok = false, reason = "Closing" }
         end
-        local refused: PlayerDataTypes.Reason?, detail = repairCorruptRecord(context, id, record)
+        local refused: KuraTypes.Reason?, detail = repairCorruptRecord(context, id, record)
         if refused ~= nil then
             return { ok = false, reason = refused, detail = detail }
         end
@@ -100,7 +100,7 @@ local function createAdminApi(
     return {
         resetAsync = resetAsync,
         eraseAsync = eraseAsync,
-        readQuarantineAsync = function(id: Id): Result<PlayerDataTypes.QuarantineCopy?>
+        readQuarantineAsync = function(id: Id): Result<KuraTypes.QuarantineCopy?>
             return readQuarantine(context, id)
         end,
         repairCorruptAsync = repairCorruptAsync,

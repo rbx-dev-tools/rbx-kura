@@ -1,5 +1,5 @@
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local checkCredit = require("./checkCredit")
 
@@ -15,11 +15,7 @@ local function entry(amounts: { [string]: number }, uniques: { string }?): Inbox
     }
 end
 
-local function applied(
-    deltas: { [string]: number },
-    uniquesIn: { string },
-    uniquesOut: { string }
-): PlayerDataTypes.Moved
+local function applied(deltas: { [string]: number }, uniquesIn: { string }, uniquesOut: { string }): KuraTypes.Moved
     return { ok = true, value = nil, deltas = deltas, uniquesIn = uniquesIn, uniquesOut = uniquesOut, balances = {} }
 end
 

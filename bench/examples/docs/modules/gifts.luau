@@ -1,15 +1,15 @@
 -- Transfers page: gifts of coins and of a unique item.
 
 --- page
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } } -- sword id -> true
 
-return function(playerData: PlayerData.PlayerData)
-    local inbox = PlayerData.createInbox(playerData) -- before any player is loaded
+return function(store: Kura.Store)
+    local inbox = Kura.createInbox(store) -- before any player is loaded
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
@@ -36,7 +36,7 @@ return function(playerData: PlayerData.PlayerData)
     local coinGift = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
 
     -- Items that exist once: the library follows each id from one record to the other.
-    local swords = playerData.slice({ key = "swords", default = { owned = {} :: { [string]: boolean } } })
+    local swords = store.slice({ key = "swords", default = { owned = {} :: { [string]: boolean } } })
     swords.uniques(function(data)
         return data.owned
     end)
@@ -62,7 +62,7 @@ return function(playerData: PlayerData.PlayerData)
     local swordGift = inbox.transfer({ name = "Swords.gift", debit = giveSword, credit = receiveSword })
 
     -- Never yields. The same arguments go to the debit and to the credit.
-    local function sendCoins(fromId: number, toId: number, amount: number): PlayerData.Reason?
+    local function sendCoins(fromId: number, toId: number, amount: number): Kura.Reason?
         local sent = inbox.send(fromId, toId, coinGift, { amount = amount })
         local answer = sent.result()
         if sent.status() == "failed" and answer ~= nil and not answer.ok then
@@ -77,7 +77,7 @@ return function(playerData: PlayerData.PlayerData)
         return nil
     end
 
-    local function sendSword(fromId: number, toId: number, swordId: string): PlayerData.Pending<nil>
+    local function sendSword(fromId: number, toId: number, swordId: string): Kura.Pending<nil>
         return inbox.send(fromId, toId, swordGift, { id = swordId })
     end
 

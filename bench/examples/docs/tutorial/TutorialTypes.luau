@@ -1,9 +1,9 @@
 -- Types of the scripts of the getting started page: each step is one server Script, written as a
 -- function of the Roblox globals it uses so that the analysis and the specs can run it.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 -- The library, as a script requires it from ServerStorage.
-export type Library = typeof(PlayerData)
+export type Library = typeof(Kura)
 
 -- One step of the tutorial. The globals are `any`: the standard platform the analysis runs on
 -- knows no Roblox global. `library` is what the script requires from ServerStorage.
@@ -37,7 +37,7 @@ export type FakeServer = {
     -- ReplicatedStorage.
     invoke: (userId: number, name: string, ...unknown) -> unknown,
     -- What MarketplaceService.ProcessReceipt answers for a receipt.
-    purchase: (receipt: PlayerData.ReceiptInfo) -> unknown,
+    purchase: (receipt: Kura.ReceiptInfo) -> unknown,
     -- Every text the server sent a player through the RemoteEvent `ShopMessage`, in order.
     told: (userId: number) -> { string },
 }

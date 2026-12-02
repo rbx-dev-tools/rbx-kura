@@ -2,10 +2,10 @@
 -- that declares well, and one per collision. Outside `src/`, as a game's own code is, so the
 -- place of each declaration is a line of this file: `checkDeclarations.spec` finds those lines
 -- by their text.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 
 type Coins = { balance: number }
-type Declare = (playerData: PlayerDataTypes.PlayerData) -> ()
+type Declare = (store: KuraTypes.Store) -> ()
 
 local EMPTY: Coins = { balance = 0 }
 
@@ -13,30 +13,30 @@ local function earn(data: Coins, amount: number): (Coins?, number)
     return { balance = data.balance + amount }, amount
 end
 
-local function wallet(playerData: PlayerDataTypes.PlayerData): PlayerDataTypes.Slice<Coins>
-    return playerData.slice({ key = "coins", default = EMPTY })
+local function wallet(store: KuraTypes.Store): KuraTypes.Slice<Coins>
+    return store.slice({ key = "coins", default = EMPTY })
 end
 
-local function shop(playerData: PlayerDataTypes.PlayerData)
-    playerData.slice({ key = "coins", default = EMPTY })
+local function shop(store: KuraTypes.Store)
+    store.slice({ key = "coins", default = EMPTY })
 end
 
 local games: { [string]: Declare } = {
-    fine = function(playerData: PlayerDataTypes.PlayerData)
-        local coins = wallet(playerData)
+    fine = function(store: KuraTypes.Store)
+        local coins = wallet(store)
         coins.operation({ name = "Coins.earn", run = earn })
     end,
-    sliceTwice = function(playerData: PlayerDataTypes.PlayerData)
-        wallet(playerData)
-        shop(playerData)
+    sliceTwice = function(store: KuraTypes.Store)
+        wallet(store)
+        shop(store)
     end,
-    operationTwice = function(playerData: PlayerDataTypes.PlayerData)
-        local coins = wallet(playerData)
+    operationTwice = function(store: KuraTypes.Store)
+        local coins = wallet(store)
         coins.operation({ name = "Coins.earn", run = earn })
         coins.operation({ name = "Coins.earn", run = earn })
     end,
-    zoneName = function(playerData: PlayerDataTypes.PlayerData)
-        playerData.slice({ key = "inbox", default = EMPTY })
+    zoneName = function(store: KuraTypes.Store)
+        store.slice({ key = "inbox", default = EMPTY })
     end,
 }
 

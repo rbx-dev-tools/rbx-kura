@@ -4,23 +4,23 @@ Every option has a safe default: a game that sets nothing is protected. An optio
 
 ## Where an option is set
 
-An option is written next to the other fields, at one of three **scopes**: the instance (`createPlayerData`), a slice (`slice`) or an operation (`slice.operation`). The narrowest one wins: an operation over its slice, a slice over the instance.
+An option is written next to the other fields, at one of three **scopes**: the instance (`createStore`), a slice (`slice`) or an operation (`slice.operation`). The narrowest one wins: an operation over its slice, a slice over the instance.
 
 <!-- example: reference/optionScopes -->
 ```luau
-local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require(game:GetService("ServerStorage").Kura)
 
-return function(services: PlayerData.Services)
+return function(services: Kura.Services)
     -- The instance: for every slice that sets nothing itself.
-    local playerData = PlayerData.createPlayerData({
+    local store = Kura.createStore({
         services = services,
         game = "mygame",
         dataVersion = 1,
         maxBytes = 100000,
-        debug = false, -- switched live with `playerData.setDebug(true)`
+        debug = false, -- switched live with `store.setDebug(true)`
     })
     -- One slice: a big one, with a limit of its own, cloned instead of copied.
-    local plots = playerData.slice({
+    local plots = store.slice({
         key = "plots",
         default = { parts = {} :: { [string]: number } },
         maxBytes = 500000,
@@ -43,14 +43,14 @@ return function(services: PlayerData.Services)
             return { parts = parts }, nil
         end,
     })
-    return { playerData = playerData, plots = plots, place = place, clear = clear }
+    return { store = store, plots = plots, place = place, clear = clear }
 end
 ```
 
 Two mistakes raise at the declaration, so a typo never keeps a default silently:
 
 ```text
-createPlayerData: "freezeValue" is not an option; known here: dataVersion, debug, detectYields, ...
+createStore: "freezeValue" is not an option; known here: dataVersion, debug, detectYields, ...
 the option "writes" takes a writes, not cloned
 ```
 
@@ -127,7 +127,7 @@ The share of each request budget (the server's and the experience's) left to you
 
 ### `renewSeconds`
 
-The renewal period, in seconds: how often a session saves its records and renews its hold on them. **10 by default**, accepted **from 10 to 30**; `createPlayerData` raises on any other value. The rest of the session follows from it: the lease is three periods (a server whose saves fail stops letting value leave five seconds before its end), a save waiting for the request budget waits two periods at most, the second save before an announced restart comes one period ahead, and a load gives up 60 seconds after the lease of the server it waits for.
+The renewal period, in seconds: how often a session saves its records and renews its hold on them. **10 by default**, accepted **from 10 to 30**; `createStore` raises on any other value. The rest of the session follows from it: the lease is three periods (a server whose saves fail stops letting value leave five seconds before its end), a save waiting for the request budget waits two periods at most, the second save before an announced restart comes one period ahead, and a load gives up 60 seconds after the lease of the server it waits for.
 
 | Renewal every | Writes per player per minute | Share of the experience's writes on a full server ([bench](../bench.md#the-renewal-period)) | Lost at worst by a crash | A crashed server's players load again after |
 |---|---|---|---|---|
@@ -141,7 +141,7 @@ Under 10 seconds the renewals of a full server would take more than the 35 % of 
 
 ### `debug`
 
-Logs every step of the protocol (acquire, renewal, save, release, transfers) at the level `debug` through `report.log`, one line each, prefixed `[playerdata]`. **Turn it on** to see why a load waits or a save fails. `playerData.setDebug(on)` switches it live on one server.
+Logs every step of the protocol (acquire, renewal, save, release, transfers) at the level `debug` through `report.log`, one line each, prefixed `[kura]`. **Turn it on** to see why a load waits or a save fails. `store.setDebug(on)` switches it live on one server.
 
 ### `freshReadBeforeWrite`
 
@@ -191,7 +191,7 @@ How many reads the views of this server send in a minute at most. A view past it
 
 Where the records of this instance live, chosen once when the instance is made and never changed afterwards.
 
-- `"auto"`: Roblox's data stores. In Studio the instance first makes one probing read; when its error says Studio has no access to the data stores (API access off, or a place never published), the instance uses **memory stores** for the life of the server, and says so once: a warning that names the cause, the answer of `playerData.storage()`, and an event `storage` of the log at the level `info`. A throttle or an outage in Studio is no reason: the data stores stay. On a live server nothing is probed.
+- `"auto"`: Roblox's data stores. In Studio the instance first makes one probing read; when its error says Studio has no access to the data stores (API access off, or a place never published), the instance uses **memory stores** for the life of the server, and says so once: a warning that names the cause, the answer of `store.storage()`, and an event `storage` of the log at the level `info`. A throttle or an outage in Studio is no reason: the data stores stay. On a live server nothing is probed.
 - `"roblox"`: Roblox's data stores, whatever Studio says. Without access a load then fails as it would in an outage.
 - `"memory"`: memory stores, in Studio and tests. On a live server it raises when the instance is made.
 
@@ -219,7 +219,7 @@ These fields describe a declaration; they are not trade-offs.
 - `testers` isolates players by configuration (N4), by user id: `{ [1234567890] = { tester = "fresh" } }` gives that player another profile under the same id, `{ dataVersion = 2 }` a fresh data version, both together both. No code change.
 - `acknowledgedReset` states a reset in production (N5): the data version whose new store names the manifest may list while it lists others. Without it, `bindPlayers` fails the start when the names changed.
 - `kinds` declares the records a player has beside the profile (N7): `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. A slice says which kind holds it with `kind = "slot"` or `kind = "member"`; a slice with no `kind` is held by profiles and world records. See [Several records per player](api.md#several-records-per-player).
-- `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createPlayerData` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `PlayerData.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#the-package)). `bindPlayers` and the modules use the services of the instance; a game that needs them itself (the ports of the switches or the audit) reads `playerData.host.services`.
+- `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createStore` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `Kura.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#the-package)). `bindPlayers` and the modules use the services of the instance; a game that needs them itself (the ports of the switches or the audit) reads `store.host.services`.
 
 Each module takes its own settings in its `create` call: see [receipts](../modules/receipts.md), [transfers](../modules/transfers.md), [trades](../modules/trades.md), [audit and switches](../modules/audit-and-switches.md) and [player text](../modules/player-text.md).
 
@@ -236,7 +236,7 @@ What a load does with a record that holds a slice this build does not declare, l
 
 ## Options of a shared kind
 
-`createShared(playerData, definition)` ([shared data](../modules/shared.md)) takes its own options, next to `kind` and `default`. An unknown field raises at the call.
+`createShared(store, definition)` ([shared data](../modules/shared.md)) takes its own options, next to `kind` and `default`. An unknown field raises at the call.
 
 | Option | Default | What it bounds |
 |---|---|---|

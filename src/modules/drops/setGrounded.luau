@@ -2,15 +2,10 @@
 -- is nil. A zone is never changed in place: the snapshot of a save may hold the previous one.
 local DropFormat = require("./DropFormat")
 local DropTypes = require("./DropTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local asTable = require("../../libraries/asTable")
 
-local function setGrounded(
-    host: PlayerDataTypes.Host,
-    session: PlayerDataTypes.Session,
-    item: string,
-    entry: DropTypes.Grounded?
-)
+local function setGrounded(host: KuraTypes.Host, session: KuraTypes.Session, item: string, entry: DropTypes.Grounded?)
     local ground: { [unknown]: unknown } = table.clone(asTable(host.zone(session, DropFormat.ZONE_GROUND)) or {})
     ground[item] = entry
     host.setZone(session, DropFormat.ZONE_GROUND, ground)

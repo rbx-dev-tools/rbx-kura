@@ -1,16 +1,13 @@
 -- The slot or member record an id names, with its player and its key in the player's store, and
 -- whether this instance declares its kind (N7). The reason it cannot be one otherwise: "WrongKind"
 -- for an id of a profile, of a world, of a kind the game did not declare, or for no id at all.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordsTypes = require("./RecordsTypes")
 local SessionTypes = require("../session/SessionTypes")
 local nameRecord = require("../naming/nameRecord")
 local subjectOf = require("../naming/subjectOf")
 
-local function ownedRecord(
-    context: SessionTypes.Context,
-    id: PlayerDataTypes.Id
-): (RecordsTypes.Owned?, PlayerDataTypes.Reason?)
+local function ownedRecord(context: SessionTypes.Context, id: KuraTypes.Id): (RecordsTypes.Owned?, KuraTypes.Reason?)
     local subject = subjectOf(id)
     local kinds = context.kinds
     if subject == nil or kinds == nil then

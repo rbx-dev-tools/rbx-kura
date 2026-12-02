@@ -5,7 +5,7 @@
 local WRITTEN_IN_CI = true
 
 --- page
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require("../vendor/rbx-playerdata/src")
+local Kura = require("../../../../src") -- shown: local Kura = require("../vendor/rbx-playerdata/src")
 local Testing = require("../../../../src/testing") -- shown: local Testing = require("../vendor/rbx-playerdata/src/testing")
 local declareCoins = require("../recipes/coins") -- shown: local declareCoins = require("../src/server/declareCoins")
 local fs = require("@lune/fs")
@@ -15,8 +15,8 @@ local serde = require("@lune/serde")
 local SNAPSHOTS = ".scratch/docs-snapshots" -- shown: local SNAPSHOTS = "snapshots"
 
 -- Every slice of the game, as its servers declare them.
-local function declareAll(playerData: PlayerData.PlayerData)
-    declareCoins(playerData)
+local function declareAll(store: Kura.Store)
+    declareCoins(store)
 end
 
 -- The library touches no file itself: it is handed these.

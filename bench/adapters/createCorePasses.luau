@@ -6,17 +6,17 @@ local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameFormat = require("../game/GameFormat")
 local GamePassTypes = require("../../src/modules/gamePasses/GamePassTypes")
 local GameTypes = require("../game/GameTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local createGamePasses = require("../../src/modules/gamePasses/createGamePasses")
 
 local PASS_NAME = "pass"
 
 local function createCorePasses(
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     operations: CoreAdapterTypes.CoreOperations,
     passCheck: (userId: number) -> GameTypes.PassOwnership
 ): (userId: number) -> ()
-    local passes = createGamePasses(playerData, {
+    local passes = createGamePasses(store, {
         passes = { [PASS_NAME] = GameFormat.PASS_ID },
         check = function(userId: number, _: number): GamePassTypes.Ownership
             local ownership = passCheck(userId)

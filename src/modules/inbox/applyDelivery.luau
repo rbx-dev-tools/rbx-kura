@@ -11,7 +11,7 @@
 -- above `applied[source]`.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local asTable = require("../../libraries/asTable")
 local checkCredit = require("./checkCredit")
 local entryKey = require("./entryKey")
@@ -19,7 +19,7 @@ local readCounters = require("./readCounters")
 
 local function applyDelivery(
     state: InboxTypes.State,
-    session: PlayerDataTypes.Session,
+    session: KuraTypes.Session,
     entry: InboxTypes.Delivery
 ): InboxTypes.CreditOutcome
     local host = state.host

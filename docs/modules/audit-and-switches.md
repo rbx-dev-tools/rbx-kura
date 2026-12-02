@@ -12,11 +12,11 @@ The module below is given your instance: the switches run on its services and re
 
 <!-- example: modules/switches -->
 ```luau
-local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require(game:GetService("ServerStorage").Kura)
 
-return function(playerData: PlayerData.PlayerData)
+return function(store: Kura.Store)
     -- Before any player is loaded.
-    local switches = PlayerData.createSwitches(playerData, {
+    local switches = Kura.createSwitches(store, {
         -- What a switch is while the key does not name it. A channel left out is closed: name
         -- the channel of every module you use.
         defaults = { shop = true, gifts = true, trades = true, doubleCoins = false },
@@ -36,10 +36,9 @@ To turn a feature off, a tool writes the whole value. In Studio, the command bar
 
 <!-- example: modules/switchTool -->
 ```luau
-local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require(game:GetService("ServerStorage").Kura)
 
-local name =
-    PlayerData.buildName({ game = "mygame", environment = "studio", dataVersion = 1 }, "switches", nil, true)
+local name = Kura.buildName({ game = "mygame", environment = "studio", dataVersion = 1 }, "switches", nil, true)
 -- The whole value is replaced: write every switch that must not take its default.
 game:GetService("DataStoreService"):GetDataStore(name.store):SetAsync("switches", {
     shop = false, -- every purchase now answers NotProcessedYet
@@ -66,7 +65,7 @@ The key is `switches` in the store `<game>.switches.<environment>.v<dataVersion>
 
 ### The calls
 
-`createSwitches(playerData, config?)`, on the services of the instance: the key `switches` of the store its naming gives the kind `switches`, read without the cache. `config.defaults` is what a switch is while the key does not name it; `config.blockMovesWhenUnreadable` (true by default) refuses moves of value while the key cannot be read.
+`createSwitches(store, config?)`, on the services of the instance: the key `switches` of the store its naming gives the kind `switches`, read without the cache. `config.defaults` is what a switch is while the key does not name it; `config.blockMovesWhenUnreadable` (true by default) refuses moves of value while the key cannot be read.
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -88,14 +87,14 @@ Every [named operation](../concepts/operations.md) that is applied produces one 
 
 ### What a game writes
 
-In the two blocks below, `PlayerData` is the module, `playerData` your instance, and `game` the engine's.
+In the two blocks below, `Kura` is the module, `store` your instance, and `game` the engine's.
 
 For a large economy, a **sink** that posts the batches to your own collector (turn on HTTP requests in the game's settings):
 
 <!-- example: modules/audit -->
 ```luau
 local HttpService = game:GetService("HttpService")
-local collector: PlayerData.AuditSink = {
+local collector: Kura.AuditSink = {
     -- May yield and may raise. A batch that raises, or is not answered for in 30 seconds, is
     -- counted as lost and never sent again.
     send = function(batch)
@@ -103,7 +102,7 @@ local collector: PlayerData.AuditSink = {
     end,
 }
 -- Before any player is loaded.
-local audit = PlayerData.createAudit(playerData, collector)
+local audit = Kura.createAudit(store, collector)
 ```
 
 For a modest game, the sink of `AnalyticsService`: each total that moved becomes an economy event, a source when it rose and a sink when it fell.
@@ -111,14 +110,14 @@ For a modest game, the sink of `AnalyticsService`: each total that moved becomes
 <!-- example: modules/analyticsSink -->
 ```luau
 -- Logs to AnalyticsService.
-local sink = PlayerData.createAnalyticsSink(playerData, {
+local sink = Kura.createAnalyticsSink(store, {
     currencies = { coins = "Coins" }, -- total name -> currency name; others are not logged
 })
 ```
 
 ### The calls
 
-`createAudit(playerData, sink, config?)`, on the services of the instance (its clocks, tasks, reports, job id and build). `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults.
+`createAudit(store, sink, config?)`, on the services of the instance (its clocks, tasks, reports, job id and build). `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults.
 
 | Call | What it does |
 |---|---|
@@ -127,7 +126,7 @@ local sink = PlayerData.createAnalyticsSink(playerData, {
 | `stats()` | `emitted`, `sent`, `dropped`, `lostBatches`, `lostEvents`, `waiting`. |
 | `stop()` | Stops listening. What waits is not sent. |
 
-`createAnalyticsSink(playerData, config?)`: logs to the AnalyticsService of the services of the instance, or to `config.analytics`; `currencies` maps a total name to a currency name (a total left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
+`createAnalyticsSink(store, config?)`: logs to the AnalyticsService of the services of the instance, or to `config.analytics`; `currencies` maps a total name to a currency name (a total left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
 
 ### What is guaranteed, and the limits
 

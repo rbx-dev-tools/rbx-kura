@@ -33,10 +33,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("the list names only baselines, and scenarios that exist", function(expect)
         for _, adapterName in sortedKeys(ExpectedBreachFormat.BREACHES) do
             expect.truthy(adapterFactories[adapterName] ~= nil, `no adapter named {adapterName}`)
-            expect.truthy(
-                string.sub(adapterName, 1, 10) ~= "playerdata",
-                `{adapterName} is the core: it expects nothing`
-            )
+            expect.truthy(string.sub(adapterName, 1, 10) ~= "kura", `{adapterName} is the core: it expects nothing`)
             for _, scenarioName in sortedKeys(ExpectedBreachFormat.BREACHES[adapterName]) do
                 expect.truthy(scenarioNamed(scenarioName) ~= nil, `no scenario named {scenarioName}`)
             end
@@ -44,7 +41,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("every breach of the core is unexpected, with its seeds", function(expect)
-        local found = unexpectedBreaches("playerdata", { summaryOf("playerdata", "serverCrash", { "T1", "I1" }) })
+        local found = unexpectedBreaches("kura", { summaryOf("kura", "serverCrash", { "T1", "I1" }) })
         expect.equal(found, {
             { scenario = "serverCrash", requirement = "I1", seeds = { 7 } },
             { scenario = "serverCrash", requirement = "T1", seeds = { 7 } },
@@ -63,6 +60,6 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("an adapter with no entry and no breach passes", function(expect)
-        expect.equal(unexpectedBreaches("playerdata", { summaryOf("playerdata", "serverCrash", {}) }), {})
+        expect.equal(unexpectedBreaches("kura", { summaryOf("kura", "serverCrash", {}) }), {})
     end)
 end

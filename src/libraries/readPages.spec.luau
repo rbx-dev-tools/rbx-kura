@@ -1,8 +1,8 @@
 -- Paging over a data store listing with a retry per page: a page that fails is asked again, the
 -- pages already read are kept, and a page that fails every try ends the reading with what was read.
+local Kura = require("../../src")
 local LibraryFormat = require("./LibraryFormat")
 local LibraryTypes = require("./LibraryTypes")
-local PlayerData = require("../../src")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 
 -- Pages of `pages`, whose advance raises the number of times `failures` says for each page.
@@ -32,7 +32,7 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("a page that fails is asked again, and no page is read twice", function(expect)
         local waits: { number } = {}
-        local read = PlayerData.readPages(
+        local read = Kura.readPages(
             fakePages({ { "u1", "u2" }, { "u3" }, { "u4", "u5" } }, { [2] = 2, [3] = 1 }),
             function(seconds: number): number
                 table.insert(waits, seconds)
@@ -49,7 +49,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a page that fails every try ends the reading with what was read", function(expect)
         local tries = #LibraryFormat.PAGE_RETRY_SECONDS + 1
         local waited = 0
-        local read = PlayerData.readPages(
+        local read = Kura.readPages(
             fakePages({ { "u1" }, { "u2" } }, { [2] = tries }),
             function(seconds: number): number
                 waited += 1
@@ -67,7 +67,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a listing whose first request fails every try reads nothing", function(expect)
-        local read = PlayerData.readPages(function(): LibraryTypes.Pages<string>
+        local read = Kura.readPages(function(): LibraryTypes.Pages<string>
             error("HTTP 500", 0)
         end, function(seconds: number): number
             return seconds

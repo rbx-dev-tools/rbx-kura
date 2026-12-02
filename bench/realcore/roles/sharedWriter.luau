@@ -3,7 +3,7 @@
 -- call raises: the core sends it again, and the key must count it once.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
-local PlayerDataTypes = require("../../../src/PlayerDataTypes")
+local KuraTypes = require("../../../src/KuraTypes")
 
 local LAND_THEN_RAISE: CoreRunTypes.WireStep = { kind = "landThenRaise", seconds = 0 }
 
@@ -13,7 +13,7 @@ local function sharedWriter(stage: CoreRunTypes.Stage)
         stage.wire.plan(name.store, name.key, { LAND_THEN_RAISE })
     end
     local started = stage.elapsed()
-    local pendings: { PlayerDataTypes.Pending<nil> } = {}
+    local pendings: { KuraTypes.Pending<nil> } = {}
     for _ = 1, CoreRunFormat.SHARED_WRITES do
         table.insert(pendings, stage.counter.apply(CoreRunFormat.SHARED_ID, stage.hatch, nil))
         stage.wait(CoreRunFormat.SHARED_GAP_SECONDS)

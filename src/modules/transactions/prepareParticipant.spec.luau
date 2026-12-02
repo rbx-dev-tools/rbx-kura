@@ -1,7 +1,7 @@
 -- Prepared means a saved write after which the key holds the pending state: each of the two
 -- checks is called here without the other, on a host whose save answers what the spec says, and
 -- so is what `askWrite` keeps of memory.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
@@ -26,9 +26,9 @@ end
 
 return function(spec: SpecTypes.Spec)
     spec.test("a save that was not saved prepares nothing, whatever memory holds", function(expect)
-        local answer: PlayerDataTypes.SaveOutcome = "Unknown"
-        local bench = createTransactionBench(function(host: PlayerDataTypes.Host)
-            host.save = function(_: PlayerDataTypes.Session): PlayerDataTypes.SaveOutcome
+        local answer: KuraTypes.SaveOutcome = "Unknown"
+        local bench = createTransactionBench(function(host: KuraTypes.Host)
+            host.save = function(_: KuraTypes.Session): KuraTypes.SaveOutcome
                 return answer
             end
         end)
@@ -46,8 +46,8 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a saved write that did not store the prepare prepares nothing", function(expect)
-        local bench = createTransactionBench(function(host: PlayerDataTypes.Host)
-            host.save = function(_: PlayerDataTypes.Session): PlayerDataTypes.SaveOutcome
+        local bench = createTransactionBench(function(host: KuraTypes.Host)
+            host.save = function(_: KuraTypes.Session): KuraTypes.SaveOutcome
                 return "Saved"
             end
         end)

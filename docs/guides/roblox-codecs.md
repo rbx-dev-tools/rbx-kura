@@ -20,12 +20,12 @@ types come from `@lune/roblox`.
 
 <!-- example: codecs/robloxCodecs -->
 ```luau
--- robloxCodecs.luau: codecs for ten Roblox datatypes, copied from the rbx-playerdata docs. Once
+-- robloxCodecs.luau: codecs for ten Roblox datatypes, copied from the Kura docs. Once
 -- an entry of a slice's codec list uses one of them, its stored form must never change: edit a
 -- copy under a new name instead, and append a new entry.
-local PlayerData = require(path.to.PlayerData)
+local Kura = require(path.to.Kura)
 
-type Codec<V> = PlayerData.Codec<V>
+type Codec<V> = Kura.Codec<V>
 
 local function isFinite(value: unknown): boolean
     return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
@@ -324,26 +324,26 @@ A codec is a list: the position of an entry is its version, a load decodes each 
 entry that wrote it, and a save writes with the last one. **An entry that wrote data is never
 edited.** Build each entry from a shape written next to it, never from the slice's current default:
 an entry built from the default would change when the default does. Annotate each entry
-`PlayerData.AnyCodec`, which the old type solver needs for a list of entries of different shapes.
+`Kura.AnyCodec`, which the old type solver needs for a list of entries of different shapes.
 
 <!-- example: codecs/homeCodecs -->
 ```luau
 -- homeCodecs.luau. Append only: an entry that wrote data is never changed.
-local PlayerData = require(path.to.PlayerData)
+local Kura = require(path.to.Kura)
 local robloxCodecs = require(path.to.robloxCodecs)
 
-local codecs = PlayerData.codecs
+local codecs = Kura.codecs
 
 -- 1: the spawn and the wall color. The shape is written here, once: an entry built from the
 -- slice's current default would change with it.
-local v1: PlayerData.AnyCodec = codecs.record({ spawn = Vector3.zero, wall = Color3.new() }, {
+local v1: Kura.AnyCodec = codecs.record({ spawn = Vector3.zero, wall = Color3.new() }, {
     spawn = robloxCodecs.vector3(Vector3.new),
     wall = robloxCodecs.color3(Color3.new),
 })
 
 -- 2, appended when lamps joined the home: a record entry 1 wrote still decodes with entry 1, and
 -- the slice's migration step adds the lamps.
-local v2: PlayerData.AnyCodec = codecs.record({ spawn = Vector3.zero, wall = Color3.new(), lamps = {} }, {
+local v2: Kura.AnyCodec = codecs.record({ spawn = Vector3.zero, wall = Color3.new(), lamps = {} }, {
     spawn = robloxCodecs.vector3(Vector3.new),
     wall = robloxCodecs.color3(Color3.new),
     lamps = codecs.array(robloxCodecs.vector3(Vector3.new)),
@@ -353,7 +353,7 @@ return { v1, v2 }
 ```
 
 The slice names its type at the call, since the entries are `AnyCodec`:
-`playerData.slice<<Home>>({ key = "home", default = DEFAULT_HOME, codec = require(script.homeCodecs), migrations = ... })`.
+`store.slice<<Home>>({ key = "home", default = DEFAULT_HOME, codec = require(script.homeCodecs), migrations = ... })`.
 A record written by entry 1 decodes with entry 1, its migration step adds the lamps, and its next
 save writes it with entry 2.
 
@@ -365,11 +365,11 @@ calls it, decode checks the stored form and calls it back. The data store keeps 
 
 <!-- example: codecs/outsideSerializer -->
 ```luau
-local PlayerData = require(path.to.PlayerData)
+local Kura = require(path.to.Kura)
 
 -- Its stored form is a buffer, which a data store keeps as JSONEncode writes one. A live value
 -- never holds the buffer: decode gives the serializer's value back.
-local serialized: PlayerData.AnyCodec = {
+local serialized: Kura.AnyCodec = {
     encode = function(home: Home): unknown
         return Serializer.serialize(home)
     end,

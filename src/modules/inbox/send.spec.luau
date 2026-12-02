@@ -1,6 +1,6 @@
 -- `send` on the real core, through the transfer stage of the bench: what one write carries, and
 -- the refusals that change nothing.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
@@ -58,7 +58,7 @@ return function(spec: SpecTypes.Spec)
                 "a buffer, refused before the debit"
             )
             local allow = a.core.host.allow
-            a.core.host.allow = function(_, channel: string): PlayerDataTypes.Reason?
+            a.core.host.allow = function(_, channel: string): KuraTypes.Reason?
                 return if channel == "gifts" then "Closed" else nil
             end
             expect.equal(reason(stage.gift(a, 1001, 1002, 5)), "Closed", "the switch of the channel")

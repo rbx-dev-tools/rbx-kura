@@ -4,7 +4,7 @@
 -- run as a trial: memory is not changed, the current state stays beside the future one until the
 -- decision. On success the slices the steps touch are reserved, and the coordinator starts in a
 -- thread of its own.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local createPending = require("../../libraries/createPending")
@@ -14,15 +14,15 @@ local runTransaction = require("./runTransaction")
 
 local function startTransaction(
     state: TransactionTypes.State,
-    steps: { PlayerDataTypes.OperationStep }
-): PlayerDataTypes.Pending<nil>
+    steps: { KuraTypes.OperationStep }
+): KuraTypes.Pending<nil>
     local host = state.host
     local services = host.services
     state.started += 1
     local id = `{services.server.jobId}{TransactionFormat.ID_SEPARATOR}{string.format("%d", state.started)}`
     local control = createPending(id, services.tasks.resume, state.raise)
 
-    local function refuse(reason: PlayerDataTypes.Reason, detail: unknown?): PlayerDataTypes.Pending<nil>
+    local function refuse(reason: KuraTypes.Reason, detail: unknown?): KuraTypes.Pending<nil>
         services.report.count("transactions.refused", 1)
         control.settle("failed", { ok = false, reason = reason, detail = detail })
         return control.pending
@@ -35,14 +35,14 @@ local function startTransaction(
     if #grouped.participants == 0 or #grouped.participants > state.limits.maxParticipants then
         return refuse("Invalid")
     end
-    local sessions: { PlayerDataTypes.Session } = {}
+    local sessions: { KuraTypes.Session } = {}
     local slices: { { string } } = {}
     for index, record in grouped.participants do
         local session = host.sessionOf(record)
         if session == nil then
             return refuse("NotLoaded", record)
         end
-        local closed: PlayerDataTypes.Reason? = host.allow(session, state.limits.channel)
+        local closed: KuraTypes.Reason? = host.allow(session, state.limits.channel)
         local stored = readZone(host.zone(session, TransactionFormat.ZONE))
         if closed ~= nil then
             return refuse(closed, record)
@@ -54,7 +54,7 @@ local function startTransaction(
         end
         local tried = host.steps(session, grouped.steps[record], "trial", nil)
         if not tried.ok then
-            local why: PlayerDataTypes.Reason = tried.reason or "Refused"
+            local why: KuraTypes.Reason = tried.reason or "Refused"
             return refuse(why, tried.detail)
         end
         sessions[index] = session

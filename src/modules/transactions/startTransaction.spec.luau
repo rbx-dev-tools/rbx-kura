@@ -1,4 +1,4 @@
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TradeFormat = require("../../../bench/transactions/TradeFormat")
 local TransactionFormat = require("./TransactionFormat")
@@ -18,10 +18,10 @@ local SELLER, BUYER = 1001, 1002
 return function(spec: SpecTypes.Spec)
     spec.test("a closed switch refuses a trade at once, and one closed before the decision aborts it", function(expect)
         runOnTradeStage(21, function(stage)
-            local closed: PlayerDataTypes.Reason? = "Closed"
+            local closed: KuraTypes.Reason? = "Closed"
             local asked: { string } = {}
             local a = stage.node("A", {
-                allow = function(_: PlayerDataTypes.Session, channel: string): PlayerDataTypes.Reason?
+                allow = function(_: KuraTypes.Session, channel: string): KuraTypes.Reason?
                     table.insert(asked, channel)
                     return closed
                 end,
@@ -50,7 +50,7 @@ return function(spec: SpecTypes.Spec)
         runOnTradeStage(22, function(stage)
             local closing = false
             local a = stage.node("A", {
-                host = function(host: PlayerDataTypes.Host)
+                host = function(host: KuraTypes.Host)
                     host.closing = function(): boolean
                         return closing
                     end
@@ -157,7 +157,7 @@ return function(spec: SpecTypes.Spec)
         runOnTradeStage(31, function(stage)
             local readOnly = false
             local a = stage.node("A", {
-                moveBlocked = function(_: PlayerDataTypes.Session, _: string?): PlayerDataTypes.Reason?
+                moveBlocked = function(_: KuraTypes.Session, _: string?): KuraTypes.Reason?
                     return if readOnly then "Closed" else nil
                 end,
             })
@@ -238,8 +238,8 @@ return function(spec: SpecTypes.Spec)
             local a = stage.node("A")
             local merge = a.plugin and a.plugin.merge
             assert(merge ~= nil, "no plug-in")
-            local session: PlayerDataTypes.Session = { id = 1, sessionId = "job#1", record = "player/u1" }
-            local save: PlayerDataTypes.SaveContext =
+            local session: KuraTypes.Session = { id = 1, sessionId = "job#1", record = "player/u1" }
+            local save: KuraTypes.SaveContext =
                 { session = session, revision = 1, releases = false, memory = {}, written = false }
             local prepare = { id = "t1", participants = {}, steps = {}, slices = {}, by = "job", at = 1 }
             local inKey = { resolved = { t1 = { outcome = "applied", n = 1 } }, count = 1 }

@@ -2,13 +2,13 @@
 -- session once loaded, the reason a load was refused for, `Left`, or `Timeout`. Each caller is
 -- answered once, its time limit cancelled, and its thread woken through `tasks.resume` (E12).
 -- Never yields.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 
 local function answerLoadWaits(
     context: SessionTypes.Context,
-    id: PlayerDataTypes.Id,
-    answer: PlayerDataTypes.Result<PlayerDataTypes.Session>,
+    id: KuraTypes.Id,
+    answer: KuraTypes.Result<KuraTypes.Session>,
     only: SessionTypes.LoadWait?
 )
     local waits = context.loadWaits[id]

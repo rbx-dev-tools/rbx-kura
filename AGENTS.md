@@ -1,4 +1,4 @@
-# rbx-playerdata
+# Kura
 
 A player-data library for Roblox, meant for all of the owner's games. Public repository: everything committed here is visible to anyone.
 
@@ -13,9 +13,9 @@ A player-data library for Roblox, meant for all of the owner's games. Public rep
 Every branch is reviewed against this list before it is merged; a green report is not a review.
 
 - **A field with a fixed set of values is a union of string literals**, never a plain `string`: reasons, kinds, states, outcomes, phases. A state machine is one `phase` union, never several booleans. A match on it ends with `exhaustiveMatch` (`src/libraries/exhaustiveMatch.luau`, a function taking `never`); the old solver only narrows the tag, so pass `x.kind`, never the table.
-- **One definition per type**, in a `*Types.luau`; a module imports what the core already defines (`src/PlayerDataTypes.luau`) instead of redefining it. No type exported from a function file.
+- **One definition per type**, in a `*Types.luau`; a module imports what the core already defines (`src/KuraTypes.luau`) instead of redefining it. No type exported from a function file.
 - **One function per file**, and no duplicate helper: look in `src/libraries/` and `bench/libraries/` before writing one, and put a generic helper there.
-- **Strict under both type solvers**: the old one and LuauSolverV2 (games of the owner use each). No type functions, no `read` property modifiers. `const` declarations and explicit instantiation (`f<<T>>(...)`) are allowed: they were forbidden only because Lune 0.10.4 could not parse them, and Lune 0.11.2, luau-lsp 1.69.0 under both solvers, stylua 2.6.0 and selene 0.33.0 all accept them. Prefer `<<T>>` where it removes an annotation, as in `playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })`. No `:: any` and no `any` in a public type unless a comment on the line says which fact Luau cannot express; narrow from `unknown` at every boundary.
+- **Strict under both type solvers**: the old one and LuauSolverV2 (games of the owner use each). No type functions, no `read` property modifiers. `const` declarations and explicit instantiation (`f<<T>>(...)`) are allowed: they were forbidden only because Lune 0.10.4 could not parse them, and Lune 0.11.2, luau-lsp 1.69.0 under both solvers, stylua 2.6.0 and selene 0.33.0 all accept them. Prefer `<<T>>` where it removes an annotation, as in `store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })`. No `:: any` and no `any` in a public type unless a comment on the line says which fact Luau cannot express; narrow from `unknown` at every boundary.
 - **Pure where the contract says pure**: operations, migrations and codecs take what they need as arguments and never yield.
 - **Errors keep their stack**: capture with `xpcall` and `debug.traceback` inside the handler, never after `pcall` returns.
 - **File length**: aim under 300 lines, and split a file past 500 before adding to it. Between the two, split only when it makes the code clearer (a spec moved next to the file it tests, a function that has its own name); never split a coherent file just to meet a count.

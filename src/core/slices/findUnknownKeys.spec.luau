@@ -5,7 +5,7 @@ local RecordTypes = require("../record/RecordTypes")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../store/createPlayerData")
+local createStore = require("../store/createStore")
 local declareRetired = require("./declareRetired")
 local declareSlice = require("./declareSlice")
 local findUnknownKeys = require("./findUnknownKeys")
@@ -82,18 +82,18 @@ return function(spec: SpecTypes.Spec)
     spec.test("a refused load writes nothing, and keep loads the record and saves its keys", function(expect)
         local world = createMemoryWorld()
         local function build(jobId: string, unknownSlices: ControlTypes.UnknownKeys?, withExtras: boolean)
-            local playerData = createPlayerData({
+            local store = createStore({
                 services = world.server(jobId),
                 game = "spec",
                 dataVersion = 1,
                 environment = "test",
                 unknownSlices = unknownSlices,
             })
-            local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+            local coins = store.slice({ key = "coins", default = { balance = 0 } })
             if withExtras then
-                playerData.slice({ key = "extras", default = { n = 1 } })
+                store.slice({ key = "extras", default = { n = 1 } })
             end
-            return playerData, coins
+            return store, coins
         end
         local older = build("job-a", nil, true)
         local first = older.loadAsync(USER_ID)

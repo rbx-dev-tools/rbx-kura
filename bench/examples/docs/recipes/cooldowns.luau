@@ -1,5 +1,5 @@
 -- Recipes page: actions a player may repeat only after a wait, kept across servers.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
 type Cooldowns = { nextAt: { [string]: number } }
@@ -9,8 +9,8 @@ type Start = { name: string, at: number }
 local SECONDS: { [string]: number } = { ["Emotes.wave"] = 10, ["Chests.open"] = 3600 }
 
 -- Call it before any player is loaded. `now` answers seconds on one clock every server shares.
-return function(playerData: PlayerData.PlayerData, now: () -> number)
-    local cooldowns = playerData.slice<<Cooldowns>>({ key = "cooldowns", default = { nextAt = {} } })
+return function(store: Kura.Store, now: () -> number)
+    local cooldowns = store.slice<<Cooldowns>>({ key = "cooldowns", default = { nextAt = {} } })
     -- Pure: the time is an argument, never read by the operation.
     local start = cooldowns.operation({
         name = "Cooldowns.start",
@@ -29,14 +29,14 @@ return function(playerData: PlayerData.PlayerData, now: () -> number)
 
     -- Seconds left before `name` is allowed again, 0 when it is. Never more than the full wait:
     -- a time set by a server whose clock was ahead cannot make a wait longer.
-    local function peek(userId: PlayerData.Id, name: string): number
-        local held = playerData.read(userId, cooldowns)
+    local function peek(userId: Kura.Id, name: string): number
+        local held = store.read(userId, cooldowns)
         local nextAt = held and held.nextAt[name]
         return if nextAt ~= nil then math.clamp(nextAt - now(), 0, SECONDS[name] or 0) else 0
     end
 
     -- A guarded operation still waiting is refused with "Limited" before it runs.
-    playerData.allow(function(request)
+    store.allow(function(request)
         local name = request.operation
         if name ~= nil and SECONDS[name] ~= nil and peek(request.id, name) > 0 then
             return "Limited"
@@ -45,10 +45,10 @@ return function(playerData: PlayerData.PlayerData, now: () -> number)
     end)
 
     -- Applies a guarded operation and starts its wait, all or nothing.
-    local function use<A, R>(userId: number, operation: PlayerData.Operation<A, R>, args: A): PlayerData.StepsResult
-        return playerData.applyAll({
-            playerData.step(userId, operation, args),
-            playerData.step(userId, start, { name = operation.name, at = now() }),
+    local function use<A, R>(userId: number, operation: Kura.Operation<A, R>, args: A): Kura.StepsResult
+        return store.applyAll({
+            store.step(userId, operation, args),
+            store.step(userId, start, { name = operation.name, at = now() }),
         })
     end
 

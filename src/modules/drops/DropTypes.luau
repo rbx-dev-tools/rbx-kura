@@ -7,16 +7,16 @@
 -- `meta.ground` lists it with what gives it back, so any later load can return it to its owner
 -- without knowing the shape of the slice.
 local InboxTypes = require("../inbox/InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 
 -- `A` is what the two operations take, and what `drop` is then given for an item of the kind.
 export type KindDefinition<A, D, R> = {
     -- Unique in the game, "Feature.noun".
     name: string,
     -- Marks the item as on the ground in its slice. It must move no total and no unique item.
-    drop: PlayerDataTypes.Operation<A, D>,
+    drop: KuraTypes.Operation<A, D>,
     -- The inverse of `drop`: the item is the owner's again.
-    restore: PlayerDataTypes.Operation<A, R>,
+    restore: KuraTypes.Operation<A, R>,
     -- Whose debit takes an item that is on the ground out of the dropper's slice, and whose
     -- credit gives it to the picker.
     transfer: InboxTypes.Transfer,
@@ -41,8 +41,8 @@ export type Grounded = { kind: string, args: unknown }
 export type Dropped = {
     item: string,
     -- Who dropped it, and the session that held their record then.
-    id: PlayerDataTypes.Id,
-    session: PlayerDataTypes.Session,
+    id: KuraTypes.Id,
+    session: KuraTypes.Session,
     kind: Stored,
     args: unknown,
     -- Cancels the timer that gives it back.
@@ -50,7 +50,7 @@ export type Dropped = {
 }
 
 export type State = {
-    host: PlayerDataTypes.Host,
+    host: KuraTypes.Host,
     inbox: InboxTypes.Inbox,
     kinds: { [string]: Stored },
     -- By item id. Server memory only: what it holds is also in the dropper's record.
@@ -64,13 +64,13 @@ export type Drops = {
     kind: <A, D, R>(definition: KindDefinition<A, D, R>) -> Kind<A>,
     -- Puts an item of a held record on the ground of this server. `args` is what the three
     -- operations and the transfer of the kind are given. Never yields.
-    drop: <A>(id: PlayerDataTypes.Id, kind: Kind<A>, item: string, args: A) -> PlayerDataTypes.Result<nil>,
+    drop: <A>(id: KuraTypes.Id, kind: Kind<A>, item: string, args: A) -> KuraTypes.Result<nil>,
     -- A transfer from the dropper to the picker. The debit is in memory at once.
-    pickUp: (pickerId: PlayerDataTypes.Id, item: string) -> PlayerDataTypes.Pending<nil>,
+    pickUp: (pickerId: KuraTypes.Id, item: string) -> KuraTypes.Pending<nil>,
     -- Gives an item back to whoever dropped it. Never yields.
-    takeBack: (item: string) -> PlayerDataTypes.Result<nil>,
+    takeBack: (item: string) -> KuraTypes.Result<nil>,
     -- What lies on the ground of this server: item id -> who dropped it.
-    onGround: () -> { [string]: PlayerDataTypes.Id },
+    onGround: () -> { [string]: KuraTypes.Id },
 }
 
 return nil

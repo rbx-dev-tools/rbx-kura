@@ -1,7 +1,7 @@
 -- Types of the player text module (requirement E11, design 25): text a player wrote is stored raw
 -- with its author, and shown to others only through the filter of the moment, at display.
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
 
 -- What a slice stores: the raw text and the user id of its author. Never filtered text: the filter
@@ -78,7 +78,7 @@ export type Known = "shown" | "failed" | "missing"
 export type PlayerText = {
     -- The entry to store for a text a player wrote, checked for valid UTF-8 and length. Never
     -- yields.
-    entry: (text: string, author: number) -> PlayerDataTypes.Result<Entry>,
+    entry: (text: string, author: number) -> KuraTypes.Result<Entry>,
     -- Whether a value is an entry: for the `validate` of a slice that stores them.
     isEntry: (value: unknown) -> boolean,
     -- The text as `viewer` may see it, or as everyone may when `viewer` is nil. Nil while the

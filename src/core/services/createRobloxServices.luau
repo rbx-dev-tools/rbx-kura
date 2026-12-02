@@ -1,4 +1,4 @@
--- The ports of the core over the real engine (design 3). `createPlayerData` with no `services`
+-- The ports of the core over the real engine (design 3). `createStore` with no `services`
 -- builds them over the engine of the script (`findRobloxEngine`); a game calls this itself only to
 -- hand over its sinks:
 --
@@ -243,14 +243,14 @@ local function createRobloxServices(options: Options?): ServiceTypes.Services
         },
         report = {
             warn = function(message: string)
-                warn("[playerdata] " .. message)
+                warn("[kura] " .. message)
             end,
             fail = function(message: string)
                 if fail ~= nil then
                     fail(message)
                     return
                 end
-                warn("[playerdata] error: " .. message)
+                warn("[kura] error: " .. message)
             end,
             count = function(name: string, amount: number)
                 if count ~= nil then

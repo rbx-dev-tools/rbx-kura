@@ -139,7 +139,7 @@ local function runReceiptStory(seed: number, steps: number): { string }
             replay(userId, 0.5)
         elseif roll < 0.7 then
             fault(userId)
-            server.playerData.saveAsync(userId)
+            server.store.saveAsync(userId)
         elseif roll < 0.9 then
             -- A change of server: with a release, with a crash-like silence the new server has to
             -- wait out, or without the old server noticing until it wakes with a dead lease.
@@ -190,7 +190,7 @@ local function runReceiptStory(seed: number, steps: number): { string }
             replay(userId, 0)
             world.advance(2)
         end
-        last.playerData.saveAsync(userId)
+        last.store.saveAsync(userId)
     end
     check()
     for purchaseId, userId in purchases do

@@ -17,14 +17,14 @@ return function(
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local _storage = game:GetService("ServerStorage") -- shown: local ServerStorage = game:GetService("ServerStorage")
-    local PlayerData = library -- shown: local PlayerData = require(ServerStorage.PlayerData)
+    local Kura = library -- shown: local Kura = require(ServerStorage.Kura)
 
-    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
     --- piece receipts
-    local receipts = PlayerData.createReceipts(playerData)
+    local receipts = Kura.createReceipts(store)
     --- end piece
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
@@ -37,7 +37,7 @@ return function(
     })
 
     type Inventory = { items: { [string]: boolean } }
-    local inventory = playerData.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
+    local inventory = store.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
 
     local spend = coins.operation({
         name = "Coins.spend",
@@ -67,7 +67,7 @@ return function(
     end)
     --- end piece
 
-    PlayerData.bindPlayers(playerData, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })
@@ -96,9 +96,9 @@ return function(
     local ShopMessage = ReplicatedStorage.ShopMessage
 
     workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
-        local result = playerData.applyAll({
-            playerData.step(player.UserId, spend, SWORD_PRICE),
-            playerData.step(player.UserId, addItem, "Sword"),
+        local result = store.applyAll({
+            store.step(player.UserId, spend, SWORD_PRICE),
+            store.step(player.UserId, addItem, "Sword"),
         })
         if result.ok then
             ShopMessage:FireClient(player, "You bought a sword!")
@@ -108,7 +108,7 @@ return function(
     while true do
         task.wait(60)
         for _, player in Players:GetPlayers() do
-            playerData.apply(player.UserId, earn, 10)
+            store.apply(player.UserId, earn, 10)
         end
     end
     --- end

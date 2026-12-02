@@ -15,7 +15,7 @@ local cases: { CompletionTypes.Fixture } = {
         path = "bench/completion/fixtures/shopFeature.luau",
         cases = {
             {
-                marker = "playerData",
+                marker = "store",
                 what = "the calls of the instance",
                 expect = {
                     items = {
@@ -313,7 +313,7 @@ local cases: { CompletionTypes.Fixture } = {
             },
             {
                 marker = "config.options",
-                what = "the options of `createPlayerData({ services = services, ... })` not written yet",
+                what = "the options of `createStore({ services = services, ... })` not written yet",
                 expect = {
                     items = { "mode", "freezeValues", "strictUpdates", "writes", "maxBytes", "debug", "detectYields" },
                 },

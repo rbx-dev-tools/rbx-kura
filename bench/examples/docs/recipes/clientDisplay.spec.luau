@@ -1,4 +1,4 @@
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local clientDisplay = require("./clientDisplay")
@@ -9,8 +9,8 @@ local USER = 1234567890
 return function(spec: SpecTypes.Spec)
     spec.test("the client is sent the value at the load, at each change and when it asks", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData({ services = world.server("a"), game = "docs", dataVersion = 1 })
-        local shared = declareCoins(playerData)
+        local store = Kura.createStore({ services = world.server("a"), game = "docs", dataVersion = 1 })
+        local shared = declareCoins(store)
         local sent: { number } = {}
         local asked: ((player: unknown) -> ())? = nil
         local player = { UserId = USER }
@@ -37,9 +37,9 @@ return function(spec: SpecTypes.Spec)
                 return if name == "Players" then services.Players else services.ReplicatedStorage
             end,
         }
-        clientDisplay(playerData, shared.coins, game)
-        expect.truthy(playerData.loadAsync(USER).ok)
-        playerData.apply(USER, shared.earn, 10)
+        clientDisplay(store, shared.coins, game)
+        expect.truthy(store.loadAsync(USER).ok)
+        store.apply(USER, shared.earn, 10)
         if asked ~= nil then
             asked(player)
         end

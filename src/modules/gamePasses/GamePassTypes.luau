@@ -1,5 +1,5 @@
 -- Types of the game-pass module (requirement T7).
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 
 -- What the platform says of one pass for one player: `GetPassOwnershipAsync(player, passId)`,
 -- `Owned` and `Active` (section 0 of the requirements). A free trial is active and not owned.
@@ -22,7 +22,7 @@ export type Config = {
 }
 
 -- Applies the permanent good of one pass to the memory of a session.
-export type Grant = (session: PlayerDataTypes.Session) -> PlayerDataTypes.Moved
+export type Grant = (session: KuraTypes.Session) -> KuraTypes.Moved
 
 -- What the module keeps for one session of this server, never stored.
 export type SessionState = {
@@ -35,7 +35,7 @@ export type SessionState = {
 export type GamePasses = {
     -- The operation that gives the permanent good of a pass, applied once per record and only on
     -- `Owned`, never on a trial. A pass with no permanent good needs none. Before any load.
-    onOwned: <A, R>(name: string, operation: PlayerDataTypes.Operation<A, R>, argsOf: (passId: number) -> A) -> (),
+    onOwned: <A, R>(name: string, operation: KuraTypes.Operation<A, R>, argsOf: (passId: number) -> A) -> (),
     -- Checks every declared pass of a held record again, and grants the permanent goods now
     -- owned. Yields. Done by itself when a record is loaded; a game calls it again on
     -- PromptGamePassPurchaseFinished, which fires for a trial as for a purchase.
@@ -56,7 +56,7 @@ export type GamePasses = {
         userId: number,
         name: string,
         listener: (status: Status, active: boolean) -> ()
-    ) -> PlayerDataTypes.Cleanup,
+    ) -> KuraTypes.Cleanup,
 }
 
 return nil

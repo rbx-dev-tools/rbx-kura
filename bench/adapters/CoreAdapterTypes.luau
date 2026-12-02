@@ -1,12 +1,12 @@
--- Types of the adapter of this repository's core (`createPlayerDataAdapter`).
+-- Types of the adapter of this repository's core (`createKuraAdapter`).
 local AdapterTypes = require("./AdapterTypes")
 local GameTypes = require("../game/GameTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local WorldTypes = require("../sim/WorldTypes")
 
 -- Every operation of `gameOperations`, declared as a named operation of the core, by its name.
-export type CoreOperations = { [string]: PlayerDataTypes.Operation<GameTypes.OperationArgs, boolean> }
+export type CoreOperations = { [string]: KuraTypes.Operation<GameTypes.OperationArgs, boolean> }
 
 -- The core started on one server with the slice and the operations of a build: its services, the
 -- instance, the game's slice, its operations, and the records beyond the profile (none in the
@@ -16,8 +16,8 @@ export type Start = (
     options: AdapterTypes.BootOptions
 ) -> (
     ServiceTypes.Services,
-    PlayerDataTypes.PlayerData,
-    PlayerDataTypes.Slice<GameTypes.GameData>,
+    KuraTypes.Store,
+    KuraTypes.Slice<GameTypes.GameData>,
     CoreOperations,
     GameTypes.RecordsPort?
 )

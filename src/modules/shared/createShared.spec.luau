@@ -1,7 +1,7 @@
 -- The shared mode on the memory world (requirement P6, design 34): a guild bank and a counter
 -- written from two servers, a write that lands and raises, crashes on both sides of the shared
 -- write, reads, erasure.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedTypes = require("./SharedTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
@@ -29,7 +29,7 @@ type Server = {
 
 local function start(world: TestingTypes.MemoryWorld, jobId: string): Server
     local game = createCoinsGame(world, jobId)
-    local guilds = createShared(game.playerData, {
+    local guilds = createShared(game.store, {
         kind = "guild",
         default = { bank = 0, members = {} } :: Guild,
         flushSeconds = 1,
@@ -64,7 +64,7 @@ local function start(world: TestingTypes.MemoryWorld, jobId: string): Server
         guild.members[tostring(userId)] = nil
         return guild
     end)
-    local eggs = createShared(game.playerData, { kind = "eggs", default = { count = 0 } :: Counter, flushSeconds = 1 })
+    local eggs = createShared(game.store, { kind = "eggs", default = { count = 0 } :: Counter, flushSeconds = 1 })
     local hatch = eggs.operation({
         name = "Eggs.hatch",
         run = function(counter, _: nil)
@@ -83,8 +83,8 @@ local function start(world: TestingTypes.MemoryWorld, jobId: string): Server
     }
 end
 
-local function storedOf(world: TestingTypes.MemoryWorld, store: string, key: string): SharedTypes.Stored?
-    local stored = readSharedKey(world.stored(store, key))
+local function storedOf(world: TestingTypes.MemoryWorld, storeName: string, key: string): SharedTypes.Stored?
+    local stored = readSharedKey(world.stored(storeName, key))
     return stored
 end
 
@@ -95,10 +95,10 @@ local function bankOf(world: TestingTypes.MemoryWorld): number?
 end
 
 local function load(server: Server, userId: number, coins: number?)
-    local loaded = server.game.playerData.loadAsync(userId)
+    local loaded = server.game.store.loadAsync(userId)
     assert(loaded.ok, "not loaded")
     if coins ~= nil then
-        server.game.playerData.apply(userId, server.game.earn, coins)
+        server.game.store.apply(userId, server.game.earn, coins)
     end
 end
 
@@ -195,9 +195,9 @@ return function(spec: SpecTypes.Spec)
         expect.equal(b.game.balance(ALICE), 40, "given again from the log, once")
         expect.equal(bankOf(world), 60, "taken from the bank once")
         world.advance(30)
-        local session = b.game.playerData.sessionOf(ALICE)
+        local session = b.game.store.sessionOf(ALICE)
         assert(session ~= nil, "no session")
-        expect.equal(b.game.playerData.releaseAsync(session), "Saved")
+        expect.equal(b.game.store.releaseAsync(session), "Saved")
         local c = start(world, "job-c")
         load(c, ALICE)
         world.advance(5)
@@ -215,8 +215,8 @@ return function(spec: SpecTypes.Spec)
         world.advance(31)
         local fresh = a.guilds.readAsync("g3")
         expect.equal(if fresh.ok then fresh.value.members else fresh.reason, { [tostring(ALICE)] = true })
-        local forgotten: PlayerDataTypes.Result<nil>? = nil
-        a.game.playerData.host.services.tasks.spawn(function()
+        local forgotten: KuraTypes.Result<nil>? = nil
+        a.game.store.host.services.tasks.spawn(function()
             forgotten = a.guilds.forgetAsync("g3", ALICE)
         end)
         world.advance(1)

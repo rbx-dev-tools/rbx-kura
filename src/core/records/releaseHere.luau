@@ -1,7 +1,7 @@
 -- Releases the session this server has on a record, whatever its state, and waits for the end
 -- (N8): nil when there was none or it ended with the record saved, otherwise the reason a step
 -- that needs the record free cannot go on. Yields.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 local startRelease = require("../session/startRelease")
 local stateOf = require("../session/stateOf")
@@ -10,7 +10,7 @@ local function releaseHere(
     context: SessionTypes.Context,
     session: SessionTypes.Session?,
     reason: SessionTypes.ReleaseReason
-): PlayerDataTypes.Reason?
+): KuraTypes.Reason?
     if session == nil or session.state == "Ended" then
         return nil
     end

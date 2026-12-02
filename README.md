@@ -1,6 +1,6 @@
-# rbx-playerdata
+# KuraStore
 
-Player data for Roblox games that does not lose or duplicate what players own.
+Data for Roblox games, players, worlds, regions or indexes, that does not lose or duplicate what players own.
 
 > **Version 0.1.0, before 1.0.** The API a game writes against is final for 0.1
 > ([`CHANGELOG.md`](CHANGELOG.md)), and the table below says what is ready to use
@@ -55,7 +55,7 @@ negative ids, accepted in the `studio` environment only
 
 | Part | What it gives | Proof |
 |---|---|---|
-| Core, session mode | slices, named operations, `read` / `update` / `apply` / `applyAll`, sessions with the handover between servers, `bindPlayers`, `teleportAsync`, signals, the options and the closed set of reasons; game code that yields is refused and its thread closed | specs next to each file; the fault-injection bench (`lune run bench -- sweep --adapter playerdata`, [`docs/bench.md`](docs/bench.md)); the core suite on live servers through Open Cloud |
+| Core, session mode | slices, named operations, `read` / `update` / `apply` / `applyAll`, sessions with the handover between servers, `bindPlayers`, `teleportAsync`, signals, the options and the closed set of reasons; game code that yields is refused and its thread closed | specs next to each file; the fault-injection bench (`lune run bench -- sweep --adapter kura`, [`docs/bench.md`](docs/bench.md)); the core suite on live servers through Open Cloud |
 | Typed API | `data` typed with no annotation and completion on every value, under both Luau solvers | `lune run completion` (luau-lsp as a language server) |
 | Receipts | developer products: a purchase never lost, never granted twice; a grant that yields or raises is refused | specs and seeded stories on the core |
 | Gifts (the inbox) | value from one record to another, delivered exactly once | specs and scenarios on the core ([`docs/transfers.md`](docs/transfers.md)) |
@@ -72,7 +72,7 @@ negative ids, accepted in the `studio` environment only
 | Audit events | one event per operation applied, handed in batches to your collector or to `AnalyticsService` | specs; `conservationAudit` and `valueCreatingBug` on the core with its modules |
 | Player text | text stored raw with its author, shown only through the filter of the moment ([module page](docs/modules/player-text.md)) | specs and page fixtures on a fake filter; the real-service case `filterAbsentAuthor` is wired, its result not measured yet |
 | The `rateLimit` plug-in | a cap per player on named operations ([module page](docs/modules/rate-limit.md)) | specs; `tradeSpam` and `soup` on the core with its modules |
-| The `unlocked` mode | records with no owner and no lease, for data with no value such as settings | specs, the bench sweeps (`playerdata-unlocked`), a case of the core suite on live servers |
+| The `unlocked` mode | records with no owner and no lease, for data with no value such as settings | specs, the bench sweeps (`kura-unlocked`), a case of the core suite on live servers |
 | The renewal period | the option `renewSeconds`, 10 to 30 s: fewer writes against more lost on a crash ([options](docs/reference/options.md#renewseconds)) | the lease and renewal scenarios at 20 and 30 s, and servers of both periods side by side (`renewalPeriodMixed`), ten seeds each |
 
 **Not done yet**

@@ -1,6 +1,6 @@
 -- The game-pass module (requirement T7): a free trial never becomes a permanent good.
 --
---   local passes = PlayerData.createGamePasses(playerData, {
+--   local passes = Kura.createGamePasses(store, {
 --       passes = { vip = VIP_PASS_ID },
 --       check = function(userId, passId)
 --           local player = Players:GetPlayerByUserId(userId)
@@ -23,8 +23,8 @@
 -- neither grants nor takes away.
 local GamePassFormat = require("./GamePassFormat")
 local GamePassTypes = require("./GamePassTypes")
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local callGame = require("../../libraries/callGame")
 local checkPass = require("./checkPass")
 local createSignal = require("../../libraries/createSignal")
@@ -32,7 +32,7 @@ local mergePasses = require("./mergePasses")
 local nextBackoff = require("../../libraries/nextBackoff")
 local readPasses = require("./readPasses")
 
-type Session = PlayerDataTypes.Session
+type Session = KuraTypes.Session
 
 -- Instantiated through a typed variable: one solver does not infer a pack from the call.
 local createChanges: (
@@ -41,11 +41,8 @@ local createChanges: (
 ) -> LibraryTypes.Signal<number, string, GamePassTypes.Status, boolean> =
     createSignal
 
-local function createGamePasses(
-    playerData: PlayerDataTypes.PlayerData,
-    config: GamePassTypes.Config
-): GamePassTypes.GamePasses
-    local host = playerData.host
+local function createGamePasses(store: KuraTypes.Store, config: GamePassTypes.Config): GamePassTypes.GamePasses
+    local host = store.host
     local services = host.services
     local states: { [string]: GamePassTypes.SessionState } = {}
     local grants: { [string]: GamePassTypes.Grant } = {}
@@ -75,7 +72,7 @@ local function createGamePasses(
         name = GamePassFormat.PLUGIN_NAME,
         movesValue = true,
         zones = { GamePassFormat.ZONE },
-        merge = function(_: string, stored: unknown, memory: unknown, _: PlayerDataTypes.SaveContext): unknown
+        merge = function(_: string, stored: unknown, memory: unknown, _: KuraTypes.SaveContext): unknown
             return mergePasses(stored, memory)
         end,
     })
@@ -207,7 +204,7 @@ local function createGamePasses(
 
     -- Every record loaded here is checked at once, so what a trial unlocks is recomputed at each
     -- load and never carried over from one.
-    playerData.observe(function(id: PlayerDataTypes.Id): PlayerDataTypes.Cleanup?
+    store.observe(function(id: KuraTypes.Id): KuraTypes.Cleanup?
         if type(id) == "number" then
             services.tasks.spawn(function()
                 refreshAndTell(id)
@@ -217,14 +214,14 @@ local function createGamePasses(
     end)
 
     return {
-        onOwned = function<A, R>(name: string, operation: PlayerDataTypes.Operation<A, R>, argsOf: (passId: number) -> A)
+        onOwned = function<A, R>(name: string, operation: KuraTypes.Operation<A, R>, argsOf: (passId: number) -> A)
             local passId = config.passes[name]
             if passId == nil then
                 error(`gamePasses: no pass is named "{name}"`, 2)
             elseif grants[name] ~= nil then
                 error(`gamePasses: the pass "{name}" already has a good`, 2)
             end
-            grants[name] = function(session: Session): PlayerDataTypes.Moved
+            grants[name] = function(session: Session): KuraTypes.Moved
                 -- `argsOf` is game code (A12): one that raises or yields refuses this grant, which
                 -- is tried again, and never stops the check of the other passes.
                 local failure, args = callGame(true, argsOf, passId)
@@ -252,7 +249,7 @@ local function createGamePasses(
             userId: number,
             name: string,
             listener: (status: GamePassTypes.Status, active: boolean) -> ()
-        ): PlayerDataTypes.Cleanup
+        ): KuraTypes.Cleanup
             local current: GamePassTypes.Status = status(userId, name)
             local stop = changes.connect(
                 function(changed: number, pass: string, now: GamePassTypes.Status, active: boolean)

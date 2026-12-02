@@ -1,13 +1,13 @@
 -- The save that releases and the `beforeSave` collectors (requirement A5, design 7.2, 11.4): it is
 -- their last call, so a slice a plug-in reserves is waited for, and collected by a later try when
 -- the first one had to go without it.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 
-type Session = PlayerDataTypes.Session
+type Session = KuraTypes.Session
 type Coins = createCoinsGame.Coins
 type Notes = { text: string }
 
@@ -23,7 +23,7 @@ type Stage = {
     -- How many times the collector of each slice was called.
     collected: { coins: number, notes: number },
     -- Starts the release in its own thread; the answer is nil while it is under way.
-    release: () -> () -> PlayerDataTypes.SaveOutcome?,
+    release: () -> () -> KuraTypes.SaveOutcome?,
 }
 
 -- A loaded record with 10 coins, a collector that holds 7 more coins for the save and one that
@@ -31,34 +31,34 @@ type Stage = {
 local function stage(): Stage
     local world = createMemoryWorld()
     local game = createCoinsGame(world, "a")
-    local playerData = game.playerData
+    local store = game.store
     local reserved: string? = nil
-    playerData.host.register({
+    store.host.register({
         name = "spec-reservation",
         zones = {},
-        changeBlocked = function(_: Session, slice: string): PlayerDataTypes.Reason?
+        changeBlocked = function(_: Session, slice: string): KuraTypes.Reason?
             return if slice == reserved then "Busy" else nil
         end,
     })
     local empty: Notes = { text = "" }
-    local notes = playerData.slice({ key = "notes", default = empty })
+    local notes = store.slice({ key = "notes", default = empty })
     -- A slice no collector feeds.
-    playerData.slice({ key = "unfed", default = empty })
+    store.slice({ key = "unfed", default = empty })
     local collected = { coins = 0, notes = 0 }
     local held = 7
-    game.coins.beforeSave(function(_: PlayerDataTypes.Id, data: Coins): Coins?
+    game.coins.beforeSave(function(_: KuraTypes.Id, data: Coins): Coins?
         collected.coins += 1
         local flushed = held
         held = 0
         return { balance = data.balance + flushed }
     end)
-    notes.beforeSave(function(_: PlayerDataTypes.Id, _: Notes): Notes?
+    notes.beforeSave(function(_: KuraTypes.Id, _: Notes): Notes?
         collected.notes += 1
         return { text = `collected {collected.notes}` }
     end)
-    local loaded = playerData.loadAsync(USER)
+    local loaded = store.loadAsync(USER)
     assert(loaded.ok, "the record did not load")
-    playerData.apply(USER, game.earn, 10)
+    store.apply(USER, game.earn, 10)
     return {
         world = world,
         game = game,
@@ -67,12 +67,12 @@ local function stage(): Stage
             reserved = slice
         end,
         collected = collected,
-        release = function(): () -> PlayerDataTypes.SaveOutcome?
-            local answer: { outcome: PlayerDataTypes.SaveOutcome? } = {}
-            playerData.host.services.tasks.spawn(function()
-                answer.outcome = playerData.releaseAsync(loaded.value)
+        release = function(): () -> KuraTypes.SaveOutcome?
+            local answer: { outcome: KuraTypes.SaveOutcome? } = {}
+            store.host.services.tasks.spawn(function()
+                answer.outcome = store.releaseAsync(loaded.value)
             end)
-            return function(): PlayerDataTypes.SaveOutcome?
+            return function(): KuraTypes.SaveOutcome?
                 return answer.outcome
             end
         end,
@@ -82,7 +82,7 @@ end
 -- The balance a server that loads the record next finds.
 local function reloaded(world: TestingTypes.MemoryWorld): number?
     local later = createCoinsGame(world, "b")
-    later.playerData.loadAsync(USER)
+    later.store.loadAsync(USER)
     return later.balance(USER)
 end
 
@@ -101,9 +101,9 @@ return function(spec: SpecTypes.Spec)
         local answer = made.release()
         made.world.advance(2)
         expect.equal(answer(), nil, "the release waits")
-        expect.equal(made.game.playerData.host.isHeld(made.session), true)
+        expect.equal(made.game.store.host.isHeld(made.session), true)
         expect.equal(made.collected, { coins = 0, notes = 0 }, "nothing was collected yet")
-        expect.equal(made.game.playerData.canMoveValue(USER), false, "and value cannot move meanwhile")
+        expect.equal(made.game.store.canMoveValue(USER), false, "and value cannot move meanwhile")
         -- What a transaction does once it is decided.
         made.reserve(nil)
         made.world.advance(0.2)
@@ -156,10 +156,10 @@ return function(spec: SpecTypes.Spec)
         local function broken(): Coins?
             error("boom", 0)
         end
-        made.game.coins.beforeSave(function(_: PlayerDataTypes.Id, _: Coins): Coins?
+        made.game.coins.beforeSave(function(_: KuraTypes.Id, _: Coins): Coins?
             return broken()
         end)
-        expect.equal(made.game.playerData.saveAsync(USER), "Saved")
+        expect.equal(made.game.store.saveAsync(USER), "Saved")
         expect.equal(#made.world.failures, 1)
         local failure = made.world.failures[1]
         expect.equal(string.find(failure, 'beforeSave of slice "coins" raised: boom\n', 1, true), 1)

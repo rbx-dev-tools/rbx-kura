@@ -1,6 +1,6 @@
 -- The `View` a game is handed (requirement A17): what it says of the record, and `read`, which
 -- gives each slice its type back from the handle it is given.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SliceTypes = require("../slices/SliceTypes")
 
 local function buildView(
@@ -8,13 +8,13 @@ local function buildView(
     exists: boolean,
     held: boolean,
     data: { [string]: unknown },
-    info: PlayerDataTypes.RecordInfo?
-): PlayerDataTypes.View
-    local view: PlayerDataTypes.View = {
+    info: KuraTypes.RecordInfo?
+): KuraTypes.View
+    local view: KuraTypes.View = {
         exists = exists,
         held = held,
         info = info,
-        read = function<T>(slice: PlayerDataTypes.Slice<T>): T?
+        read = function<T>(slice: KuraTypes.Slice<T>): T?
             if registry.slices[slice.key] == nil then
                 error(`the slice "{slice.key}" was not declared on this instance`, 2)
             end

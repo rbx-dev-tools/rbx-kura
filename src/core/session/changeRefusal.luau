@@ -5,7 +5,7 @@
 --
 -- `owner` is the plug-in the change is made for, when it is the decided steps of that plug-in:
 -- its own reservation does not stop them, every other plug-in's does.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local reservationOf = require("./reservationOf")
 
@@ -13,11 +13,11 @@ local function changeRefusal(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     slice: string,
-    owner: PlayerDataTypes.Plugin?
-): PlayerDataTypes.Reason?
+    owner: KuraTypes.Plugin?
+): KuraTypes.Reason?
     for _, plugin in context.plugins do
         if plugin ~= owner then
-            local reason: PlayerDataTypes.Reason? = reservationOf(context, session, plugin, slice)
+            local reason: KuraTypes.Reason? = reservationOf(context, session, plugin, slice)
             if reason ~= nil then
                 return reason
             end

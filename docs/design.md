@@ -92,7 +92,7 @@ Dependencies go one way: `libraries` knows nothing; `core` requires `libraries`;
 ```
 src/
   init.luau                         the public table, re-exports only
-  PlayerDataTypes.luau              public types (Slice, Operation, Result, Pending, SaveOutcome...)
+  KuraTypes.luau              public types (Slice, Operation, Result, Pending, SaveOutcome...)
                                     and the plug-in interface (Plugin, Host, SaveContext, Moved)
 
   libraries/                        knows no player data
@@ -195,7 +195,7 @@ src/
       askHook.luau                  one hook that answers a reason: raised, ignored or a reason
     store/
       StoreTypes.luau
-      createPlayerData.luau         builds the instance: registry, sessions, plug-ins
+      createStore.luau         builds the instance: registry, sessions, plug-ins
       createSliceHandle.luau        the typed handle of a slice and its calls (9.4)
       read.luau
       update.luau
@@ -209,7 +209,7 @@ src/
       applySteps.luau               the steps on one session, all or nothing, with what they moved
       applyNamed.luau               one operation by name, for a module: never raises
       askAllow.luau                 the game's allow hooks, never about a credit or a grant
-      addAllowHook.luau             one list for playerData.allow and slice.allow
+      addAllowHook.luau             one list for store.allow and slice.allow
       originOf.luau                 the origin of a call, or the one host.within gives its thread
       createHost.luau               what a module is built on (11.1)
 
@@ -237,7 +237,7 @@ src/
     createMemoryDataStore.luau      the port of bench/fakes, without latency
     failNext.luau                   failNext(op, key, "before" | "after")
 
-bench/adapters/createPlayerDataAdapter.luau     the third adapter (section 12), with createCoreSend
+bench/adapters/createKuraAdapter.luau     the third adapter (section 12), with createCoreSend
                                                 (transfers), readCoreStored, readCoreTransit
                                                 and readCoreWorld
 bench/completion/                                 completion and type errors under both solvers (9.4)
@@ -251,7 +251,7 @@ the protocol as a whole is proved by the bench, not by specs.
 
 ## 3. Injected services
 
-The core receives every service as a port, the option `services` of `createPlayerData(options)`,
+The core receives every service as a port, the option `services` of `createStore(options)`,
 so the same code runs in Roblox, in Lune specs and in the bench (A8). On Roblox the game passes
 none, and the ports are built over the engine one file finds (3.1). The data store
 port is exactly `DataStore` of [`bench/fakes/DataStoreTypes.luau`](../bench/fakes/DataStoreTypes.luau),
@@ -312,13 +312,13 @@ them, not of the core.
 
 ### 3.1 The engine found by the library
 
-A game writes `createPlayerData({ game = "mygame", dataVersion = 1 })` and nothing else: no line
+A game writes `createStore({ game = "mygame", dataVersion = 1 })` and nothing else: no line
 hands the library `game`, `task`, `Instance`, `Enum` and `warn`. With no `services` in the options,
-`createPlayerData` calls `createRobloxServices()`, which builds the ports over what
+`createStore` calls `createRobloxServices()`, which builds the ports over what
 `findRobloxEngine` answers. That file is the only one of `src/` that names a Roblox global, and
 `entryGraph.spec` fails on any other that reads `game`, `Instance`, `Enum`, `workspace` or
 `script` (a scan of the sources with their comments and strings blanked, `findGlobalReads`).
-`bindPlayers(playerData, messages?)` takes the services of the instance (`host.services`), and
+`bindPlayers(store, messages?)` takes the services of the instance (`host.services`), and
 `sweepOutbox` the engine's unless given others. Injection is kept for everything else: a spec
 passes a memory world's, a game that wants its own sinks passes
 `createRobloxServices({ fail = ..., log = ..., count = ... })`, a spec of the engine port passes a
@@ -345,7 +345,7 @@ it ([Studio and testing](guides/studio-and-testing.md)).
 **What was refused.** `getfenv`, `_G`, `rawget` on an environment, `--!nocheck` and a cast to
 `any` to hide a global: each hides the read from the analysis or depends on how an environment is
 built, where a plain global read is checked by both solvers and behaves the same in every runtime.
-A compatibility overload of the old positional `createPlayerData(services, config)` was not kept:
+A compatibility overload of the old positional `createStore(services, config)` was not kept:
 no game with players runs on the library yet.
 
 ## 4. The record
@@ -1014,7 +1014,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**.
 ### 9.1 Shape
 
 ```luau
--- PlayerDataTypes.luau (extract)
+-- KuraTypes.luau (extract)
 export type Id = number | string -- a user id, or the id of another kind of record
 export type Cleanup = () -> ()
 
@@ -1066,7 +1066,7 @@ export type Slice<T> = {
 -- result and of the slice's data (9.4, 31.1). T defaults to `any` for `Operation<A, R>`.
 export type Operation<A, R, T = any> = { name: string, slice: string, sample: (args: A) -> R, dataSample: () -> T }
 
-export type PlayerData = {
+export type Store = {
     slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
 
     read: <T>(id: Id, slice: Slice<T>) -> T?, -- nil when no session is held
@@ -1084,11 +1084,11 @@ export type PlayerData = {
     releaseAsync: (session: Session) -> SaveOutcome, -- yields
 
     observe: (bind: (id: Id) -> Cleanup?) -> Cleanup,
-    signals: PlayerDataSignals,
+    signals: StoreSignals,
     host: Host, -- what a module is built on (11.1)
 }
 
-export type PlayerDataSignals = {
+export type StoreSignals = {
     loaded: Signal<Id>,
     saved: Signal<Id, SaveOutcome, number>,
     saveResolved: Signal<Id, number, SaveOutcome>,
@@ -1160,7 +1160,7 @@ collisions on `bench/fixtures/declareGames.luau`.
 
 | Reviewer's shape | Here | Why |
 |---|---|---|
-| free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createPlayerData`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share nothing, and no module has state at require time. On the handle, `run` gets the type of its data with no annotation (9.4). |
+| free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createStore`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share nothing, and no module has state at require time. On the handle, `run` gets the type of its data with no annotation (9.4). |
 | first argument `key` | `id` | "Key" already means the slice's key and the data store key. The game passes a player id; only the naming function turns it into a key (N1). |
 | `update(...) -> boolean` | `-> Result<T>` | A refusal has a reason the game must tell apart: not loaded, invalid, too large. A6 asks for readable results. |
 | `apply(key, op, args, id?)` | `once` in the operation's definition | An idempotency id that a call site can forget will be forgotten. Declared with the operation, it cannot be, and it is in the audit event. |
@@ -1170,7 +1170,7 @@ collisions on `bench/fixtures/declareGames.luau`.
 | `observe`, `changed`, `beforeSave` | kept, plus `signals`; `changed` and `beforeSave` on the slice's handle | The reviewer's shape had no way to hear `saved` with its outcome, `sessionLost` or `released`, which A5 lists. Signals follow the owner's convention (a signal, never a callback given at creation). |
 | nothing | `canMoveValue(id)` and `canMoveValueChanged` | The interface has to grey a shop out when value cannot move. KeepBlox keeps this confidence internal, which the game then cannot act on. |
 | nothing | `loadAsync` returns a session, `releaseAsync` takes it | A release by key lets the handler of an old visit release a new one. `bindPlayers` does both for a game that wants the default. |
-| `Receipts.handle`, `Leaderboards.add`, `Switches.get` | `createReceipts(playerData, ...)` and so on | Modules are built on an instance, as plug-ins (11.1). The verbs are kept: `receipts.handle`, `switches.get`. |
+| `Receipts.handle`, `Leaderboards.add`, `Switches.get` | `createReceipts(store, ...)` and so on | Modules are built on an instance, as plug-ins (11.1). The verbs are kept: `receipts.handle`, `switches.get`. |
 | `run: (T, A) -> (T?, R)` | kept as it is | |
 | `saveAsync(key) -> SaveOutcome` | kept | |
 
@@ -1179,15 +1179,15 @@ collisions on `bench/fixtures/declareGames.luau`.
 The game creates its instance once:
 
 ```luau
--- PlayerData.luau, in the game
-local RobloxPlayerData = require("@pkg/playerdata")
+-- Kura.luau, in the game
+local Kura = require("@pkg/kura")
 
-local playerData = RobloxPlayerData.createPlayerData({
+local store = Kura.createStore({
     game = "mygame",
     dataVersion = 1,
 })
 
-return playerData
+return store
 ```
 
 A feature declares its slice and its operations in its own files, and nothing else knows them.
@@ -1195,11 +1195,11 @@ Nothing the library hands out is annotated: the handle of the slice types `data`
 
 ```luau
 -- Coins/CoinsSlice.luau
-local playerData = require("../PlayerData")
+local store = require("../Kura")
 
 export type Coins = { balance: number }
 
-local CoinsSlice = playerData.slice<<Coins>>({
+local CoinsSlice = store.slice<<Coins>>({
     key = "coins",
     default = { balance = 0 },
     studio = { balance = 10000 },
@@ -1245,8 +1245,8 @@ return CoinsSlice.operation({
 Using them, synchronously:
 
 ```luau
-local earned = playerData.apply(userId, earnCoins, 25)
-local paid = playerData.apply(userId, spendCoins, 100)
+local earned = store.apply(userId, earnCoins, 25)
+local paid = store.apply(userId, spendCoins, 100)
 if not paid.ok then
     -- "Refused" (not enough, paid.detail is the balance), "NotConfirmed" (value cannot move), "NotLoaded"
     return
@@ -1289,7 +1289,7 @@ end)
 A system binds to loaded profiles the way the owner's conventions bind to a session:
 
 ```luau
-playerData.observe(function(userId)
+store.observe(function(userId)
     local stop = startPassiveIncome(userId)
     return stop -- called when the session ends, for any reason
 end)
@@ -1308,7 +1308,7 @@ language server (section 0 of the requirements), and decided four things:
 
 - **Every call that takes a function of a slice's data is a method of the slice's handle**:
   `operation`, `update`, `changed`, `beforeSave`, `total` and `uniques`. Neither solver types the
-  parameters of a function from a generic of the same call: with `playerData.operation({ slice,
+  parameters of a function from a generic of the same call: with `store.operation({ slice,
   run = function(data, ...) })`, the old solver lost the types of the fields the body used
   (`balance: any`) and LuauSolverV2 reported an error, even now and then with `data` annotated;
   the same held for `totals` in a slice's definition. On the handle, the type of the data is
@@ -1322,11 +1322,11 @@ language server (section 0 of the requirements), and decided four things:
   under both solvers, so `maxBytse = 4000`, or `totals` left in a slice's definition from before
   this change, would be dropped without a word. `declareSlice` and the handle's `operation` raise
   on any field that is not an option.
-- **A slice with a named type names it at the call**: `playerData.slice<<Coins>>({ key = "coins",
+- **A slice with a named type names it at the call**: `store.slice<<Coins>>({ key = "coins",
   default = { balance = 0 } })`, with no typed local for the default. Both solvers check the
   default against `Coins` (a field of the wrong type or a missing required field is an error),
   accept a default that leaves out an optional field, and type `data` as `Coins` in every method
-  of the handle. A slice with no named type keeps `playerData.slice({ key, default })`, typed by
+  of the handle. A slice with no named type keeps `store.slice({ key, default })`, typed by
   its default.
 - **What Luau cannot do, and what the developer writes there:**
   - Under LuauSolverV2, a `run` that refuses (`return nil, why`) in one branch and returns new data
@@ -1400,9 +1400,9 @@ declare are not touched.
 
 ### 11.1 The plug-in interface
 
-A module is a function `create<Module>(playerData, config)` that registers a plug-in on the host
+A module is a function `create<Module>(store, config)` that registers a plug-in on the host
 of the instance and returns its own API. The core calls a plug-in at seven points and knows
-nothing else about it. The types are in `PlayerDataTypes.luau`, with the public types they are made of.
+nothing else about it. The types are in `KuraTypes.luau`, with the public types they are made of.
 
 ```luau
 export type Plugin = {
@@ -1503,7 +1503,7 @@ Three rules keep a reservation from costing more than it protects:
 listener of `changed`. A listener that changes a slice a later step also changed is no longer
 written over, and a save a listener starts finds the record as all the steps left it.
 
-**The host.** What a module reaches the core through, `playerData.host`:
+**The host.** What a module reaches the core through, `store.host`:
 
 | Member | What it is |
 |---|---|
@@ -1551,7 +1551,7 @@ The modules still take the services they need for their own timers as plain func
 in their specs; receipts, inbox and drops read `host.services`.
 
 **The public hooks (A14).** A game reaches two of these points without a module.
-`playerData.allow(hook)` adds a hook that `askAllow` runs before every operation (in
+`store.allow(hook)` adds a hook that `askAllow` runs before every operation (in
 `applySteps`, so `apply`, `applyAll` and a module's `host.apply` alike, with its counterpart) and
 every plain `update`: a `Request` (`id`, `record`, `slice`, `operation`, `args`, `counterpart`,
 `origin`) in, a `Reason` or nil out. `origin` is `game`, or what the module says (`debit`,
@@ -1843,7 +1843,7 @@ Cost for two players: two prepares, one decision, two resolve writes, one remova
 the resolve writes are full saves, so they also renew the lease.
 
 **The built-in decision store** (2026-12-02). A game no longer builds the store of the decision
-keys: `createTransactions(playerData)` makes one, and `config.decisions` still takes a store of the
+keys: `createTransactions(store)` makes one, and `config.decisions` still takes a store of the
 game's own (`DecisionStore`: `update`, `remove`, `read`).
 
 - *Where.* A data store of the instance, named by the naming function like the stores of the
@@ -1894,7 +1894,7 @@ export type OperationEvent = {
 }
 ```
 
-`createAudit(playerData, sink)` listens to the `applied` signal of the core and hands
+`createAudit(store, sink)` listens to the `applied` signal of the core and hands
 events to a sink in batches, once a minute, when a batch is
 full and at shutdown. Adding an event never yields and never raises; the sink runs in threads of
 the module, two at a time, each with a timeout, and the buffer is bounded, so a sink that stops
@@ -2004,7 +2004,7 @@ Lune tools over Open Cloud, built on the same `readRecord`, `parseName` and tran
 
 The core becomes the third adapter of
 [`bench/adapters/AdapterTypes.luau`](../bench/adapters/AdapterTypes.luau),
-`createPlayerDataAdapter`. It adds no behaviour.
+`createKuraAdapter`. It adds no behaviour.
 
 | Adapter member | From the core |
 |---|---|
@@ -2012,7 +2012,7 @@ The core becomes the third adapter of
 | `locksInKey` | true |
 | `capabilities` | `transactions`, `transfers`, `schema`, `audit`, `limits`, and those of the tools once they exist |
 | `readStored(value)` | `readRecord`: `data` from the slices, `holder` from the job id in `owner.sessionId`, `epoch`, `lastSession` (its revision as text) |
-| `boot(server)` | `createPlayerData({ services = services, ... })`, with ports built from the server: `getDataStore`, `spawn`, `sleep`, its clock, its job id, `BindToClose` from its globals |
+| `boot(server)` | `createStore({ services = services, ... })`, with ports built from the server: `getDataStore`, `spawn`, `sleep`, its clock, its job id, `BindToClose` from its globals |
 | `load(userId, hooks)` | `loadAsync(userId, hooks.cancelled)`; `hooks.onSave` from `signals.saved`; `hooks.onSessionLost` from `sessionLost` and from `released("Requested")` |
 | `session.isActive()` | `canMoveValue(userId)` |
 | `session.save()`, `session.release()` | `saveAsync`, `releaseAsync` |
@@ -2041,7 +2041,7 @@ The bench grew in four places for this (the first, second and fourth in the adap
 The adapter also declares its `capabilities` (`transactions`, `transfers`, `schema`, `audit`,
 `limits`, and those of its `tools`: `erasure`, `refunds`, `switches`, `naming`, `sweep`), takes
 the build of the game in `boot(server, { build, audit })`, and returns the reason of a refused
-load. `createPlayerDataAdapter` maps them as follows:
+load. `createKuraAdapter` maps them as follows:
 
 | Adapter member | From the core |
 |---|---|
@@ -2336,8 +2336,8 @@ the requirements; the others make T2 and T3 exact.
 **Changes made while giving the core its plug-in interface** (11.1), with the modules moved onto
 it. None changes a guarantee of the requirements.
 
-42. **The plug-in types live in `PlayerDataTypes.luau`**, not in a `core/store/PluginTypes.luau`:
-    the instance carries its host (`playerData.host`), so the two files would require each
+42. **The plug-in types live in `KuraTypes.luau`**, not in a `core/store/PluginTypes.luau`:
+    the instance carries its host (`store.host`), so the two files would require each
     other. `src/modules/PluginTypes.luau` and the `Host` of `InboxTypes` are gone.
 43. **No `snapshot` hook.** The first draft of the interface asked each plug-in for a copy of its
     zone at every save. The zones of a session now live in the core's memory (`zone`, `setZone`)
@@ -2472,7 +2472,7 @@ the code keeps it.
 
 ### 18.1 Options and their scopes
 
-`createPlayerData(options)` takes the instance's options; `slice(definition)` takes the same
+`createStore(options)` takes the instance's options; `slice(definition)` takes the same
 names where a slice may override them; `operation(definition)` takes `writes` alone. Each option
 name is declared once, with its scopes and its default, in `ControlFormat.luau`:
 
@@ -2505,7 +2505,7 @@ declaration, `SessionFormat`, an argument), and
 `ControlFormat.spec` compares rows, order, scopes, defaults and the forced column with
 `docs/requirements.md`. `ControlFormat.FIELDS` lists what a declaration may hold besides options.
 
-- `checkNames(scope, declaration, label)` refuses, at `createPlayerData`, `slice` and
+- `checkNames(scope, declaration, label)` refuses, at `createStore`, `slice` and
   `operation`, any name that is neither a field nor an option of that scope, with the names the
   scope knows: a typo and an option set where it means nothing raise at once (C2).
 - `readEnvironment(server)` gives `"studio"` (`isStudio`), `"test"` (`server.testWorld`, set by
@@ -2536,7 +2536,7 @@ is the component that builds write 1 and write 2 (section 6) and decides `canMov
 No option turns one rule of a mode off (the epoch check, the lease, the release in one write).
 A developer who wants fewer guarantees for some data picks another mode for that kind of record.
 
-**As built.** A kind of record is an instance: `createPlayerData({ mode = "unlocked",
+**As built.** A kind of record is an instance: `createStore({ mode = "unlocked",
 game = ... })`, with its own `game` prefix so its stores are its own; one sharing `game` with a
 session instance is kept out of the session's records by `isSessionRecord` (an owner, an epoch
 above 0 or a release request: only an acquisition makes them), which `acquireUnlocked` refuses as
@@ -2604,7 +2604,7 @@ registry and the types are unchanged:
 ```luau
 bag.total(
     "materials",
-    PlayerData.perItem(function(data: Bag)
+    Kura.perItem(function(data: Bag)
         return data.items
     end, function(item: Item)
         return if item.kind == "material" then item.count else 0
@@ -2724,9 +2724,9 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
 ## 21. Results and errors
 
 - **One `Result`**, defined in `ResultTypes.luau` with the reasons and exported by
-  `PlayerDataTypes.luau` under the same names, imported by every module (the copies of
+  `KuraTypes.luau` under the same names, imported by every module (the copies of
   `ReceiptTypes` and `InboxTypes` were already gone when version 7 was built). A spec
-  (`PlayerDataTypes.spec`) fails if another file of `src/` defines a result shape.
+  (`KuraTypes.spec`) fails if another file of `src/` defines a result shape.
 - **`Reason`** is a union of string literals in `ResultTypes.luau`: the core's reasons on a call
   (`NotLoaded`, `Releasing`, `Closing`, `Refused`, `NotConfirmed`, `Busy`, `Closed`, `Limited`,
   `Invalid`, `TooLarge`, `Duplicate`, `SeveralRecords`, `Raised`, `Yielded`,
@@ -3113,7 +3113,7 @@ export type RecordMigration = {
 }
 ```
 
-Declared on the instance (`playerData.recordMigration`), after the slices they write, they run in
+Declared on the instance (`store.recordMigration`), after the slices they write, they run in
 `prepareLoad` on the copy, on the **stored form** of the slices (after `validateSerialized`,
 before any codec and before the per-slice migrations), in declaration order
 (`runRecordMigrations`). A key in `reads` and not in `writes` is removed by the save that stores
@@ -3187,7 +3187,7 @@ plug-in: it reads no zone and moves no value.
   of the session (`record`, `user`, `session`, `epoch`) and of the step (`outcome`, `operation`,
   `counterpart`, `durations`), and the one-line `message` `formatLog` builds from them. `logStep`
   emits the `debug` event of a step while `context.debug` is on: the option `debug` at creation,
-  then `playerData.setDebug(on)` live, which a game wires to a switch, ConfigService or an admin
+  then `store.setDebug(on)` live, which a game wires to a switch, ConfigService or an admin
   command. Callers that would build costly fields ask `context.debug` first, so nothing is
   allocated while it is off. The load logs `acquire` (or `takeover` when it took a holder that
   stopped, `releaseRequest` when it asked), every write 2 logs `renew` (the kind
@@ -3237,7 +3237,7 @@ service; "layer" a test layer of requirements section 8.
 | 24 | `testing.checkDeclarations`: every slice and operation of a game on a test instance; slice keys refused when they name a module's zone | A15 | 9 | spec: each collision named with both declarations |
 | 25 | `report.log(event)` with levels and fields, `debug` switched on live, every protocol step logged | X7 | 26 | spec: each step's event and fields; nothing at `debug` when off |
 | 26 | A `plugins/` folder for small game plugins on the public hooks, each publishable as its own package; the official modules stay beside the core, tested and released with it | A14 | 11.1 | layout and one plugin (rate limit) with its spec |
-| 27 | A Claude skill `rbx-playerdata` for the owner's games: declare a slice, write a named operation, turn a module on, add the declaration check | 8 | 26 | written at adoption in the first game |
+| 27 | A Claude skill `kura` for the owner's games: declare a slice, write a named operation, turn a module on, add the declaration check | 8 | 26 | written at adoption in the first game |
 
 ### 27.1 Work for version 8
 
@@ -3253,7 +3253,7 @@ Of item 33 the case `storePerPlayer` is written and not yet run on the real serv
 |---|---|---|---|---|
 | 28 | `viewAsync`: `viewRecord` (one read, decode on a copy, freeze), the view cache and its gate per record, the per-server share of the read budget | A17 | 29.1 | specs: held record marked held, no `UpdateAsync`, one request for two calls in flight, none within the cache time, memory when held here, the four refusals; scenario `viewWhileHeld` with its three invariants, 40 seeds; a role of the core suite on real servers |
 | 29 | `createMemoryStores` in `core/services`, `chooseStorage` with its probe, the option `storage`, `storage()`, the warning and the log event | A18 | 29.2 | specs on the fake engine: the five cases of A18; `entryGraph.spec` still finds no file of `testing/` behind the main entry; layer 3 on an experience with API access off; case `studioWithoutAccess` |
-| 30 | Update steps: `edit`, the tagged `Step` union, `applySteps` running both kinds on one trial state | A19, A1 | 29.4 | specs of A19; analysis under both solvers of a match on `step.kind` ended by `exhaustiveMatch`; the sweep with mixed steps. **Built**: `applySteps.spec`, `planStep`, the `playerdata` adapter (29.4) |
+| 30 | Update steps: `edit`, the tagged `Step` union, `applySteps` running both kinds on one trial state | A19, A1 | 29.4 | specs of A19; analysis under both solvers of a match on `step.kind` ended by `exhaustiveMatch`; the sweep with mixed steps. **Built**: `applySteps.spec`, `planStep`, the `kura` adapter (29.4) |
 | 31 | `meta.clock`, the flag `written.owner`, the fold in every transform, the time away in `info`, the bench invariant on the time away | A20 | 29.5, 33.3 | specs of A20; scenario `awayTimeSkewedClocks`, 40 seeds; case `keyInfoInTransform` on the real service before a game relies on it; mutation: a fold that copies the stamp of a third-party write is caught. **Built** (33.3): the specs, 10 seeds, the mutation caught; 40 seeds and the real service to come |
 | 32 | `unknownSlices`, `unknownFields`, `findUnknownKeys`, the reason `UnknownKeys`, the refusal before the lock | A21 | 29.6 | specs of A21; a fixture game matching every reason still passes analysis under both solvers. **Built** (`findUnknownKeys.spec`, `matchEveryReason`) |
 | 33 | Conformance cases `storePerPlayer` (stores by the hundred, `ListKeysAsync` cost and delay) and `erasureTemplates` (dummy account on the test experience); their answers go to section 0 of the requirements | N6, N7 | 29.3 | the run ids in section 0; a refusal there selects the fallback naming of 29.3 before item 35 is built |
@@ -3388,9 +3388,9 @@ here. Where it differs from the text above, and why:
 - **Proofs.** Specs `src/core/view/createViews.spec.luau` and `decodeView.spec.luau` (14 tests,
   each rule failing when its code is taken out, eleven such mutations); `checkViews.spec.luau`
   for the checker; the case `view.read` of the completion suite under both solvers. Scenario
-  `viewWhileHeld`, 40 seeds, `--jobs 4` (2026-12-01): no A17 breach on `playerdata` (967 loads,
+  `viewWhileHeld`, 40 seeds, `--jobs 4` (2026-12-01): no A17 breach on `kura` (967 loads,
   none failed; the only breach is T6, a record left prepared for a transaction at rest, seeds 1
-  16 29, as in the other scenarios of the core) nor on `playerdata-unlocked`; in seed 1, 240
+  16 29, as in the other scenarios of the core) nor on `kura-unlocked`; in seed 1, 240
   views of 3,281 were refused `Limited` at the floor and no read waited in a queue. With the floor
   taken out, reads of the viewing server wait 7 s in its queue and the scenario fails; with `held`
   forced false, or views kept for ever, it fails on the state shown; with a view that writes, on
@@ -3406,7 +3406,7 @@ experience refuses API access in Studio. The library takes that over, so every g
   with the compare-and-set of `UpdateAsync`, key info stamped from the injected clock, and
   nothing else: no cache, no throttle, no fault. The memory world of `testing/` keeps its own
   fake with the faults; `entryGraph.spec` keeps proving the main entry loads no file of it.
-- **`chooseStorage`**, called once by `createPlayerData` before the manifest check (11.7):
+- **`chooseStorage`**, called once by `createStore` before the manifest check (11.7):
 
 ```luau
 export type StorageChoice = "roblox" | "memory"
@@ -3425,7 +3425,7 @@ chooseStorage: (services: Services, option: StorageOption) -> StorageChoice -- y
   nothing looks at it again, so a record is never read from one storage and written to the other.
   `storage = "memory"` on a live server raises at creation.
 - **Announced.** One `report.warn` (the cause, and that the data lasts until this server stops),
-  a `LogEvent` of the new step `storage` at the level `info`, and `playerData.storage()`, which a
+  a `LogEvent` of the new step `storage` at the level `info`, and `store.storage()`, which a
   game can show in its own debug overlay. Names are built as usual, with the environment
   `studio`, so N3 holds whatever the storage.
 
@@ -3440,7 +3440,7 @@ in section 0 of the requirements.
 `announceStorage` and `createStoragePort`, with three specs. Where it differs from the design
 above, and why:
 
-- **`createPlayerData` does not yield.** `createStoragePort` starts the probe in a thread of its
+- **`createStore` does not yield.** `createStoragePort` starts the probe in a thread of its
   own when the instance is made, and every call of the port waits for the answer (a gate), so the
   probe still comes before any load, the manifest check included. Until it answers,
   `storage()` says `"probing"`; `StorageState` is `"probing" | "roblox" | "memory"`.
@@ -3669,7 +3669,7 @@ The owner's voxel engine keeps an `editProfile` facade over its 70 to 215 call s
 that change several fields in place: it becomes one `applyAll` of update steps, one per slice
 touched, with no operation to name before the game is ready to name them.
 
-**Existing records**: no change. **Bench**: the `playerdata` adapter draws a share of its
+**Existing records**: no change. **Bench**: the `kura` adapter draws a share of its
 changes as mixed steps.
 
 ### 29.5 Times on the service's clock (A20)
@@ -3686,7 +3686,7 @@ export type Clock = {
 }
 export type Written = { build: string, server: string, place: number, at: number, owner: boolean? }
 
--- PlayerDataTypes
+-- KuraTypes
 export type Times = {
     created: number, -- seconds since the epoch, by the service
     lastOwnerWrite: number?,
@@ -3865,7 +3865,7 @@ the snapshot test (30.8) fails on the edit.
 
 ### 30.2 Declaring
 
-The public types, in `PlayerDataTypes.luau`. No type function, no `read` modifier, strict under
+The public types, in `KuraTypes.luau`. No type function, no `read` modifier, strict under
 both solvers (30.7).
 
 ```luau
@@ -3917,7 +3917,7 @@ export type RetiredSliceDefinition = {
 }
 ```
 
-`PlayerData` gains `retiredSlice: (definition: RetiredSliceDefinition) -> ()` and
+`Store` gains `retiredSlice: (definition: RetiredSliceDefinition) -> ()` and
 `schema: () -> { [string]: { codec: number, version: number } }` (30.5), and loses
 `recordMigration`; the type `RecordMigration` is removed. `up` and `move` are two fields and not
 one `up` with a second parameter: LuauSolverV2 refuses a one-parameter function where the type
@@ -3930,10 +3930,10 @@ does. Each entry sits in the slice's codec file, annotated `AnyCodec` (the old s
 
 ```luau
 -- features/home/homeCodecs.luau. Append only: an entry that wrote data is never changed.
-local PlayerData = require(path.to.PlayerData)
+local Kura = require(path.to.Kura)
 
 -- 1: the spawn as a map, { x = 10, y = 5, z = 2 }.
-local v1: PlayerData.AnyCodec = {
+local v1: Kura.AnyCodec = {
     encode = function(home: { spawn: Vector3 }): unknown
         return { spawn = { x = home.spawn.X, y = home.spawn.Y, z = home.spawn.Z } }
     end,
@@ -3942,16 +3942,16 @@ local v1: PlayerData.AnyCodec = {
     end,
 }
 -- 2: the spawn as an array, { 10, 5, 2 }: about a third of the bytes.
-local v2: PlayerData.AnyCodec = { encode = ..., decode = ... }
+local v2: Kura.AnyCodec = { encode = ..., decode = ... }
 -- 3: the spawn in whole centimetres, { 1000, 500, 200 }: no decimals in the JSON.
-local v3: PlayerData.AnyCodec = { encode = ..., decode = ... }
+local v3: Kura.AnyCodec = { encode = ..., decode = ... }
 
 return { v1, v2, v3 }
 ```
 
 ```luau
 type Home = { spawn: Vector3 }
-local home = playerData.slice<<Home>>({
+local home = store.slice<<Home>>({
     key = "home",
     default = { spawn = Vector3.zero },
     codec = require(script.homeCodecs),
@@ -3966,7 +3966,7 @@ A record written with entry 1 is decoded by `v1.decode` and written back by `v3.
 `unknown`, as today.
 
 ```luau
-local inventory = playerData.slice({
+local inventory = store.slice({
     key = "inventory",
     default = { items = {} },
     migrations = {
@@ -3996,7 +3996,7 @@ local inventory = playerData.slice({
 **A move with `reads`.** The wallet is new in this build; its first step takes the coins.
 
 ```luau
-local wallet = playerData.slice({
+local wallet = store.slice({
     key = "wallet",
     default = { coins = 0 },
     migrations = {
@@ -4024,8 +4024,8 @@ step 1 (the wallet is absent, so it starts before its move, with nil), then inve
 and is saved at `{ inventory = 3, wallet = 1 }`. A rename is a move from a retired slice:
 
 ```luau
-playerData.retiredSlice({ key = "pets" })
-local companions = playerData.slice({
+store.retiredSlice({ key = "pets" })
+local companions = store.slice({
     key = "companions",
     default = {},
     migrations = {
@@ -4040,11 +4040,11 @@ a cycle:
 ```luau
 -- wallet step 1 reads the inventory after "coinsRenamed" (its step 2), and inventory step 2 reads
 -- the wallet after "opened" (its step 1): each must run before the other.
-playerData.slice({ key = "wallet", default = {}, migrations = {
+store.slice({ key = "wallet", default = {}, migrations = {
     { label = "opened", reads = { inventory = "coinsRenamed" }, move = takeCoins },
     { up = addHistory },
 } })
-playerData.slice({ key = "inventory", default = {}, migrations = {
+store.slice({ key = "inventory", default = {}, migrations = {
     { up = byId },
     { label = "coinsRenamed", reads = { wallet = "opened" }, move = takeBadges },
     { up = dropCoins },
@@ -4138,7 +4138,7 @@ without it), a save writes each slice in its **write pair** (c, m):
   migration list);
 - the tool that rolls a build out, once every server of the universe runs it, turns on one
   switch per slice for that build's newest pair, `schema.<slice>.codec<c>.v<m>`
-  (`schema.inventory.codec0.v3`); `playerData.schema()` returns the pairs, so the tool needs no
+  (`schema.inventory.codec0.v3`); `store.schema()` returns the pairs, so the tool needs no
   list of its own;
 - a save writes the newest pair whose switch is on, among the pairs this build can write: a
   pair (c, m) with c at most the length of its codec list, m at most the length of its
@@ -4222,7 +4222,7 @@ export type SnapshotFiles = {
 }
 export type Json = { encode: (value: unknown) -> string, decode: (text: string) -> unknown }
 export type SnapshotOptions = {
-    declare: (playerData: PlayerDataTypes.PlayerData) -> (),
+    declare: (store: KuraTypes.Store) -> (),
     folder: string, -- "snapshots", at the root of the game's repository
     files: SnapshotFiles,
     json: Json,
@@ -4232,7 +4232,7 @@ export type SnapshotOptions = {
     writeMissing: boolean,
 }
 export type CheckMigrationsOptions = {
-    declare: (playerData: PlayerDataTypes.PlayerData) -> (),
+    declare: (store: KuraTypes.Store) -> (),
     folder: string,
     files: SnapshotFiles,
     json: Json,
@@ -4387,10 +4387,10 @@ Line counts are of the files today; the new ones are estimates.
 | Part | Files | Change |
 |---|---|---|
 | Codecs of Roblox datatypes | `modules/codecs/{vector2,vector3,cframe,color3,udim,udim2,enum,dateTime,numberRange,brickColor}Codec.luau` and their specs, `CodecFormat.luau` | removed: 21 files, 861 lines. Their code moves to the recipe page, checked by a docs example spec |
-| Codecs entry | `codecs.luau`, `codecs.spec.luau`, `CodecTypes.luau` | the ten entries leave; `record`, `array`, `map`, `bytes`, `compact`, `plain` stay; `AnyCodec` moves to `PlayerDataTypes` |
+| Codecs entry | `codecs.luau`, `codecs.spec.luau`, `CodecTypes.luau` | the ten entries leave; `record`, `array`, `map`, `bytes`, `compact`, `plain` stay; `AnyCodec` moves to `KuraTypes` |
 | Record migrations | `declareRecordMigration`, `runRecordMigrations`, `isUnknownMigration`, `migrationSlice`, their specs, `migrationNamespace.spec` | removed: 812 lines |
-| Public types | `PlayerDataTypes.luau`, `init.luau` | `Migration`, the codec list, `RetiredSliceDefinition`, `retiredSlice`, `schema`; `RecordMigration` and `recordMigration` removed |
-| Declaration | `declareSlice` (and spec), `SliceTypes`, `SliceFormat`, `declareTotal`, `createPlayerData`, `createSliceHandle` | lists normalised, the checks of one declaration; new `declareRetired`, `sealDeclarations` (the checks of 30.6), `orderSteps` (graph, cycle, order), each with a spec: about 350 new lines |
+| Public types | `KuraTypes.luau`, `init.luau` | `Migration`, the codec list, `RetiredSliceDefinition`, `retiredSlice`, `schema`; `RecordMigration` and `recordMigration` removed |
+| Declaration | `declareSlice` (and spec), `SliceTypes`, `SliceFormat`, `declareTotal`, `createStore`, `createSliceHandle` | lists normalised, the checks of one declaration; new `declareRetired`, `sealDeclarations` (the checks of 30.6), `orderSteps` (graph, cycle, order), each with a spec: about 350 new lines |
 | Load | `prepareLoad` (and spec), `runMigrations` becomes `runSteps` (and spec) | rewritten for 30.3 and 30.4, with moves and totals: about 400 lines, against 169 and 56 today |
 | Record | `RecordTypes`, `RecordFormat` (format 2), `readRecord`, `writeRecord`, `createRecord`, `recordBytes.spec` | `versions` and `codecs` instead of `migrations`: about 80 lines |
 | Save | `encodeSlices` (and spec), `saveTransform`, `saveUnlocked`, `saveSession`, `acquireTransform`, `SessionTypes` | the numbers written with each slice, `NewerData` from numbers; new `writePair` (30.5) with its spec: about 200 lines |
@@ -4429,7 +4429,7 @@ The owner took every recommendation below on 2026-12-01.
 Built on 2026-12-01 (branch `feat/slice-lists`): the first row group of 30.10. Record format 2
 (`RecordTypes`, `RecordFormat`, `readRecord`, `writeRecord`, `createRecord`), a format 1 record
 refused as `Corrupt` (30.11, item 2); the codec list (`codecList`, `Entry.codecs`, `AnyCodec` in
-`PlayerDataTypes`); the migration list per slice (`runSteps`, `stepName`); `findNewerData`, which
+`KuraTypes`); the migration list per slice (`runSteps`, `stepName`); `findNewerData`, which
 both `prepareLoad` and the unlocked save ask; `prepareLoad` as 30.3 without its steps 4 (moves), 5
 and 7; the `rollout` option with `atOnce` only. Record migrations are removed with their specs
 (`declareRecordMigration`, `runRecordMigrations`, `isUnknownMigration`, `migrationSlice`,
@@ -4474,10 +4474,10 @@ Built on 2026-12-01 (branch `feat/slice-moves`): the second row group of 30.10. 
 `reads`, `move`, `totals` and `loses`; `checkSteps` makes the checks of one declaration (both or
 neither of `up` and `move`, `reads` without `move`, `totals` or `loses` off a move, a `loses` that
 names no total, a `down` on a move, the labels of part 1); `declareRetired` and
-`playerData.retiredSlice` declare a retired slice; `sealDeclarations` makes the checks of 30.6 that
+`store.retiredSlice` declare a retired slice; `sealDeclarations` makes the checks of 30.6 that
 need every slice and `orderSteps` the graph of 30.4; `runSteps` walks that order with moves and
 their totals; `prepareLoad` decodes and steps retired slices and lists them in `removed`;
-`playerData.schema()` answers the pairs of 30.5. The troubleshooting example `renameSlice` and the
+`store.schema()` answers the pairs of 30.5. The troubleshooting example `renameSlice` and the
 spec "a total declared on a slice a move without totals writes" are back in their move form.
 
 Points section 30 left open, each settled by the smallest choice consistent with it:
@@ -4628,7 +4628,7 @@ result called `read` right after. `apply` now answers an `ApplyResult<R, T>`:
 `{ ok = true, value, data }` or the refusal of a `Result`. `data` is the operation's slice as the
 operation left it, the very frozen table `read` answers right after; a refusal carries none, and
 the game reads the slice if it needs it. It is a field of the success and not a second return
-value: LuauSolverV2 refuses `return playerData.apply(...)` from a function typed to return one
+value: LuauSolverV2 refuses `return store.apply(...)` from a function typed to return one
 `Result<R>` when the call returns two values, while a table with one more field is still a
 `Result<R>` under both solvers, so every existing annotation holds.
 
@@ -4659,10 +4659,10 @@ appending `args` keeps them.
 **`observe` on a slice.** `slice.observe(watch)` calls `watch(id, value)` with the slice's value
 in every record held now (in a stable order), then on every change (a listener of `changed`), and
 with its value in each record loaded later (a listener of `loaded`); a record of a kind that does
-not hold the slice is skipped. It is a method of the handle and not `playerData.observe(slice,
-fn)`: neither solver types `value` from a generic of the same call (9.4), and `playerData.observe`
+not hold the slice is skipped. It is a method of the handle and not `store.observe(slice,
+fn)`: neither solver types `value` from a generic of the same call (9.4), and `store.observe`
 already takes a binder of sessions. Nothing is called at the end of a session, which
-`playerData.observe` tells. Watchers are game code (A12), run through the yield check, and one
+`store.observe` tells. Watchers are game code (A12), run through the yield check, and one
 that raises is reported and stops nothing else.
 
 ### 31.2 Which step of `applyAll` refused (A19)
@@ -4844,7 +4844,7 @@ in before a save: a `beforeSave` collector on each slice, which replaced the sli
 without firing `changed` and without the checks of an operation, or nothing at all before the
 last save, since an update during a release is refused (`Releasing`).
 
-**A hook per instance.** `playerData.beforeSave(hook)` adds `hook(id, last)` to
+**A hook per instance.** `store.beforeSave(hook)` adds `hook(id, last)` to
 `context.saveHooks`; `runSaveHooks` calls them in the order they were added, through the yield
 check (A12), for one record whose session is `Held`. Since the session is held, the hook
 changes the record with the calls a game uses everywhere else: `apply`, `update`, `applyAll`,
@@ -5006,7 +5006,7 @@ never loaded here, a released one and a load that stopped. How a session ended i
 `released`, and why a load stopped by `loadAsync` and `waitForLoad`. Migrations are no phase:
 they run inside the transform of the load's write, on a copy, without a yield, so no caller can
 see them under way. The phase is an answer of the same call and not a field of a table, so the
-common test stays `playerData.state(id) == "Held"`; the old solver widens the literals a call
+common test stays `store.state(id) == "Held"`; the old solver widens the literals a call
 answers when they are bound to a local with no annotation (requirements, section 0), as it does
 for `saveAsync`, so the guide annotates the local.
 
@@ -5040,7 +5040,7 @@ field typed `(Session) -> SaveOutcome`; the bench's sweep of transactions wraps 
 
 **The shutdown, told to the game.** The modules heard of a shutdown (`host.closing()`, a
 plug-in's `beforeClose`), and the game did not: it learned it from a call answering `Closing`,
-after it had opened a shop or begun a trade. `playerData.closing()` answers `context.closing`,
+after it had opened a shop or begun a trade. `store.closing()` answers `context.closing`,
 true from the start of `closeSessions` and for good, and `signals.closing` fires once, right
 after the mark is set and before anything yields: before the plug-ins are told, the callers of
 `waitForLoad` answered and any record released. The game hears first because its listener is
@@ -5065,7 +5065,7 @@ the very place 29.5 gave it, so nothing is stored twice when A20 lands.
 export type Clock = { sessions: number } -- the zone meta.clock
 export type KeyFacts = { created: number, updated: number } -- seconds, the service's clock
 
--- PlayerDataTypes
+-- KuraTypes
 export type RecordInfo = {
     isNew: boolean,
     sessions: number,
@@ -5189,7 +5189,7 @@ collector's, from the counters (X3).
 
 **The game's sinks** (X3). `createRobloxServices` took `count` from the game and printed
 everything else: an error caught in a listener, a collector or a resumed thread went to `warn`
-with `[playerdata] error: `, and the events of X7 to `print` and `warn`, where a game with its own
+with `[kura] error: `, and the events of X7 to `print` and `warn`, where a game with its own
 logger (an analytics service, a webhook, a ring buffer for support) could not reach them without
 wrapping the services by hand. `RobloxOptions` now takes `fail(message)` and `log(event)` next to
 `count`. A sink given replaces the output for what it receives, as `count` does: the game's logger
@@ -5348,7 +5348,7 @@ the receipts module (`handleWith`) that calls `inbox.send` leaves the outbox ent
 purchase id in one write (11.2), and the inbox delivers it once (T3). What was missing is the
 receiver: a receipt names the buyer and the product, never the player the buyer chose.
 
-**The module `gifts`** (`createGifts(playerData, receipts, inbox)`) is that composition, packaged.
+**The module `gifts`** (`createGifts(store, receipts, inbox)`) is that composition, packaged.
 `prepareAsync(giver, receiver, product)` puts the receiver in the zone `giftIntents` of the
 giver's record (product id as text, then `{ to = receiver }`) and saves it with `saveAsync`, the
 game's forced save, so the limit per record of E6 bounds a player who clicks the gift button
@@ -5495,7 +5495,7 @@ Designed since version 3 (4.1, 6.3, 11.2, 11.9) and built in the module `orders`
 tool or a system (an event reward, a compensation, a code, a refund) asks for a change of a record
 it does not hold: the player may be on this server, on another one, or offline.
 
-**API.** `createOrders(playerData, config?)` registers the plug-in and returns:
+**API.** `createOrders(store, config?)` registers the plug-in and returns:
 
 - `apply<A, R>(id, orderId, operation: Operation<A, R>, args: A, from) -> Result<nil>`,
   `hold(id, orderId, from)` and `lift(id, orderId, from)`, each yields. `from` is
@@ -5841,7 +5841,7 @@ the plug-in interface (11.1) already gives what it needs: a zone, `afterSave`, `
 
 ```lua
 type Guild = { bank: number, members: { [string]: boolean } }
-local guilds = PlayerData.createShared(playerData, {
+local guilds = Kura.createShared(store, {
     kind = "guild",                          -- the store: one per kind (34.3)
     default = { bank = 0, members = {} } :: Guild,
 })

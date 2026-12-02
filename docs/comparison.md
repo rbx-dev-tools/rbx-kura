@@ -58,4 +58,4 @@ A shorter auto-save shrinks every window bounded by the save interval (crash los
 
 ## The comparison still to make
 
-The core runs on the same bench as a third adapter (`--adapter playerdata`). Its own forty-seed tables, on the realigned fake and next to a rerun of these baselines, will be published here once the protocol's parameters are fixed. Until then the right column states what the design is built to do, not a measured result.
+The core runs on the same bench as a third adapter (`--adapter kura`). Its own forty-seed tables, on the realigned fake and next to a rerun of these baselines, will be published here once the protocol's parameters are fixed. Until then the right column states what the design is built to do, not a measured result.

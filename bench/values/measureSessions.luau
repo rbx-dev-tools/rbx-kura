@@ -3,17 +3,17 @@
 -- save every 50 edits. The difference of the CPU seconds is what freezing every value handed out
 -- costs a whole session: the load, the updates, the reads, the saves. The two runs alternate over
 -- `repeats` rounds and the fastest of each is kept, to keep the noise of the machine out.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local ValuesTypes = require("./ValuesTypes")
 local asTable = require("../../src/libraries/asTable")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
-local createPlayerData = require("../../src/core/store/createPlayerData")
+local createStore = require("../../src/core/store/createStore")
 
 local FIRST_USER_ID = 1234567890
 
 local function runOnce(profile: ValuesTypes.Profile, players: number, updates: number, freeze: boolean): number
     local world = createMemoryWorld()
-    local playerData = createPlayerData({
+    local store = createStore({
         services = world.server("5b2c1f0e-3a4d-4e6f-8a9b-0c1d2e3f4a5b"),
         game = "values",
         dataVersion = 1,
@@ -21,11 +21,11 @@ local function runOnce(profile: ValuesTypes.Profile, players: number, updates: n
         freezeValues = freeze,
     })
     local empty: { [string]: unknown } = {}
-    local slice = playerData.slice({ key = "profile", default = empty })
+    local slice = store.slice({ key = "profile", default = empty })
     local started = os.clock()
     for player = 1, players do
-        local id: PlayerDataTypes.Id = FIRST_USER_ID + player
-        assert(playerData.loadAsync(id).ok, "a load failed")
+        local id: KuraTypes.Id = FIRST_USER_ID + player
+        assert(store.loadAsync(id).ok, "a load failed")
         slice.update(id, function(): { [string]: unknown }?
             -- The handle knows the type of the slice: the profile is copied field by field into it.
             local copy: { [string]: unknown } = {}
@@ -38,7 +38,7 @@ local function runOnce(profile: ValuesTypes.Profile, players: number, updates: n
             return copy
         end)
         for edit = 1, updates do
-            local current = playerData.read(id, slice)
+            local current = store.read(id, slice)
             assert(current ~= nil, "no value")
             local items = asTable(current.items)
             slice.update(id, function(old: { [string]: unknown }): { [string]: unknown }?
@@ -55,7 +55,7 @@ local function runOnce(profile: ValuesTypes.Profile, players: number, updates: n
                 return new
             end)
             if edit % 50 == 0 then
-                playerData.saveAsync(id)
+                store.saveAsync(id)
             end
         end
     end

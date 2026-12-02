@@ -5,7 +5,7 @@
 -- failed. The role ends on `releaseAsync`, a wait of the core.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
-local PlayerDataTypes = require("../../../src/PlayerDataTypes")
+local KuraTypes = require("../../../src/KuraTypes")
 
 local SCENARIO = CoreRunFormat.RENEWALS
 local REQUEST_TYPES = { "UpdateAsync", "SetIncrementAsync", "GetAsync" }
@@ -24,7 +24,7 @@ local function renewalsHolder(stage: CoreRunTypes.Stage)
     end
 
     sample("before", 0)
-    local sessions: { PlayerDataTypes.Session } = {}
+    local sessions: { KuraTypes.Session } = {}
     for index = 0, CoreRunFormat.RENEWAL_RECORDS - 1 do
         local session = stage.load(SCENARIO, first + index)
         if session ~= nil then

@@ -1,9 +1,9 @@
 -- Constants of the switches module (design 11.6, requirement X1). The durations are where the
 -- bench starts; none is final before version 1.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 
 -- The reason a move of value is refused with while a switch closes it (design 9.1).
-local CLOSED_REASON: PlayerDataTypes.Reason = "Closed"
+local CLOSED_REASON: KuraTypes.Reason = "Closed"
 
 return table.freeze({
     PLUGIN_NAME = "switches",

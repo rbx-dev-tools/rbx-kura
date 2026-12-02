@@ -1,10 +1,10 @@
 -- Audit and switches page: the sink that logs economy events to AnalyticsService.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
-return function(playerData: PlayerData.PlayerData)
+return function(store: Kura.Store)
     --- page
     -- Logs to AnalyticsService.
-    local sink = PlayerData.createAnalyticsSink(playerData, {
+    local sink = Kura.createAnalyticsSink(store, {
         currencies = { coins = "Coins" }, -- total name -> currency name; others are not logged
     })
     --- end

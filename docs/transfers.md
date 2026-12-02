@@ -8,7 +8,7 @@ stands. The requirement ids (T1, T3, E2, I1) are those of [`requirements.md`](re
 ## What a game writes
 
 ```luau
-local inbox = createInbox(playerData)
+local inbox = createInbox(store)
 local giftCoins = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
 
 -- The debit is in memory at once; the delivery is observable.
@@ -28,7 +28,7 @@ end)
 Dropped items, on top of the transfers:
 
 ```luau
-local drops = createDrops(playerData, inbox)
+local drops = createDrops(store, inbox)
 local swords = drops.kind({ name = "Bag.item", drop = markDropped, restore = unmark, transfer = handOver })
 
 drops.drop(userId, swords, "sword-00f3", { id = "sword-00f3" })
@@ -70,7 +70,7 @@ through memory instead of a deposit. The entry then goes to the key like any oth
 
 ## What the modules ask of the core
 
-They know the core only through the host of an instance, `playerData.host`: the plug-in interface
+They know the core only through the host of an instance, `store.host`: the plug-in interface
 of [`design.md`](design.md), section 11.1, which every module is built on. What the transfers use
 of it:
 
@@ -85,7 +85,7 @@ of it:
 | `allow(session, channel)` | The switch of the channel (X1), answered by the switches module when the game loads it. The sender's rate limit (E6) will answer through the same call. |
 
 `Result`, `Pending`, the session handle and what an operation moved are the core's types
-(`PlayerDataTypes`); `InboxTypes` keeps what is the module's own.
+(`KuraTypes`); `InboxTypes` keeps what is the module's own.
 
 ## What this adds to the design
 
@@ -155,7 +155,7 @@ credited, the earlier one is refused as applied, and the checker reports its val
 ### On which host
 
 The scenarios see a `Stage` and nothing else, and the stage puts each server on **the core of the
-library**: `createCore` makes an instance with `createPlayerData` over the bench's fake data
+library**: `createCore` makes an instance with `createStore` over the bench's fake data
 stores, and `createNode` builds the transfers and the dropped items on it as a game does. So the
 sessions under the modules are the real ones: the three writes, the release request and the
 handover, the adopted acquisition, the lanes, the fresh reads, and the zones merged inside
@@ -166,7 +166,7 @@ write 2. The stand-in host the modules were first written against is deleted.
 On the core of the library, 30 November 2026.
 
 **Specs.** 347 pass, over the whole repository. Those of the two modules run on servers made by
-`createPlayerData`.
+`createStore`.
 
 **Sweep.** Seeds 1 to 40 of the eight scenarios, 320 runs, 11,616 transfers: no violation, and
 nothing on its way at rest in any run.
@@ -196,7 +196,7 @@ the core.
 
 **What these numbers do not say.** They are numbers of a simulation: the fake data stores, with
 their latency, their read cache and their injected faults. Nothing here has run in Roblox. The main
-bench (`lune run bench -- sweep --adapter playerdata`) sends the gifts and the chest deposits of
+bench (`lune run bench -- sweep --adapter kura`) sends the gifts and the chest deposits of
 its test game through `inbox.send` too; its trades are still made by hand, as long as the core has
 no transaction.
 

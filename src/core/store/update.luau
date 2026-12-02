@@ -10,8 +10,8 @@
 --
 -- A slice a plug-in reserves is not changed at all (`changeRefusal`): the update is refused with
 -- the reason of the plug-in, "Busy" for a pending transaction, and `edit` is not called.
+local KuraTypes = require("../../KuraTypes")
 local OperationTypes = require("../operations/OperationTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local askAllow = require("./askAllow")
@@ -28,7 +28,7 @@ local reportLowered = require("./reportLowered")
 local runEdit = require("./runEdit")
 local warnSlowCopy = require("./warnSlowCopy")
 
-local function refuse(reason: PlayerDataTypes.Reason, detail: unknown?): StoreTypes.Outcome
+local function refuse(reason: KuraTypes.Reason, detail: unknown?): StoreTypes.Outcome
     return { ok = false, reason = reason, detail = detail, value = nil }
 end
 
@@ -44,16 +44,16 @@ local function update(
     elseif session.state ~= "Held" then
         return refuse("Releasing")
     end
-    local wrongKind: PlayerDataTypes.Reason? = kindRefusal(context, session, key)
+    local wrongKind: KuraTypes.Reason? = kindRefusal(context, session, key)
     if wrongKind ~= nil then
         return refuse(wrongKind)
     end
-    local reserved: PlayerDataTypes.Reason? = changeRefusal(context, session, key, nil)
+    local reserved: KuraTypes.Reason? = changeRefusal(context, session, key, nil)
     if reserved ~= nil then
         return refuse(reserved)
     end
     if #context.allowHooks > 0 then
-        local refused: PlayerDataTypes.Reason? = askAllow(context, {
+        local refused: KuraTypes.Reason? = askAllow(context, {
             id = id,
             record = session.handle.record,
             slice = key,
@@ -87,11 +87,11 @@ local function update(
     elseif not edited.changed then
         return { ok = true, value = old }
     end
-    local reason: PlayerDataTypes.Reason? = edited.refusal
+    local reason: KuraTypes.Reason? = edited.refusal
     if reason ~= nil then
         return refuse(reason, edited.detail)
     end
-    local tooLarge: PlayerDataTypes.Reason?, why = recordRefusal(context, session, key, new, nil)
+    local tooLarge: KuraTypes.Reason?, why = recordRefusal(context, session, key, new, nil)
     if tooLarge ~= nil then
         return refuse(tooLarge, why)
     end

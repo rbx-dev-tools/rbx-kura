@@ -7,10 +7,10 @@
 -- 2. The unique items as a sorted list of their ids instead of a set: another stored shape for the
 --    same value, which a build that knows only entry 1 cannot read (the scenario `twoStepRollout`).
 --    Every other field, unknown ones included (S1), is kept as it is.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local asTable = require("../../src/libraries/asTable")
 
-local asItIs: PlayerDataTypes.AnyCodec = {
+local asItIs: KuraTypes.AnyCodec = {
     encode = function(value: unknown): unknown
         return value
     end,
@@ -19,7 +19,7 @@ local asItIs: PlayerDataTypes.AnyCodec = {
     end,
 }
 
-local itemList: PlayerDataTypes.AnyCodec = {
+local itemList: KuraTypes.AnyCodec = {
     encode = function(value: unknown): unknown
         local fields = asTable(value)
         local items = if fields then asTable(fields.items) else nil
@@ -51,6 +51,6 @@ local itemList: PlayerDataTypes.AnyCodec = {
     end,
 }
 
-local coreCodecs: { PlayerDataTypes.AnyCodec } = { asItIs, itemList }
+local coreCodecs: { KuraTypes.AnyCodec } = { asItIs, itemList }
 
 return table.freeze(coreCodecs)

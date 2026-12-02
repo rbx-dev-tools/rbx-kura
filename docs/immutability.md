@@ -658,7 +658,7 @@ copy (B-origin) by default, manual clones (A) for big slices. No draft.**
 The declaration, with singleton string types that both solvers accept:
 
 ```luau
-return playerData.slice<<Inventory>>({
+return store.slice<<Inventory>>({
     key = "inventory",
     default = { items = {}, nextId = 1 },
     -- "copy" (the default): run gets a private deep copy it may change in place.

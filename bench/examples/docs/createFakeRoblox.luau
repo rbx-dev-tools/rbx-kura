@@ -2,12 +2,12 @@
 -- page: the few Roblox globals its scripts touch (Players, leaderstats, a ProximityPrompt, two
 -- RemoteEvents, MarketplaceService, `task.wait`), faked over the services of the memory world.
 -- The library the script receives is the real one, except where it would find the Roblox engine:
--- `createRobloxServices` answers the memory world's services, and `createPlayerData` with no
+-- `createRobloxServices` answers the memory world's services, and `createStore` with no
 -- `services` runs on them, so a script calls the library exactly as the page shows it.
 --
 -- The fake engine is `any` on purpose, as the real engine is for this repository: the standard
 -- platform the analysis runs on knows no Roblox type.
-local PlayerData = require("../../../src")
+local Kura = require("../../../src")
 local ServiceTypes = require("../../../src/core/services/ServiceTypes")
 local TestingTypes = require("../../../src/testing/TestingTypes")
 local TutorialTypes = require("./tutorial/TutorialTypes")
@@ -113,16 +113,16 @@ local function createFakeRoblox(world: TestingTypes.MemoryWorld, jobId: string):
     -- Where the real library finds the engine of the script (`findRobloxEngine`), this one finds
     -- the memory world: the services of the engine are the world's, and an instance made with no
     -- `services` runs on them, as one made on Roblox runs on the engine's.
-    local library = table.clone(PlayerData)
+    local library = table.clone(Kura)
     library.createRobloxServices = function(options: ServiceTypes.RobloxOptions?): ServiceTypes.Services
         assert(options == nil, "the scripts of the pages hand the library nothing")
         return services
     end
-    library.createPlayerData = function(config: PlayerData.Config): PlayerData.PlayerData
+    library.createStore = function(config: Kura.Config): Kura.Store
         assert(config.services == nil, "the scripts of the pages let the library find the engine")
         local given = table.clone(config)
         given.services = library.createRobloxServices()
-        return PlayerData.createPlayerData(given)
+        return Kura.createStore(given)
     end
 
     local function resume()
@@ -173,7 +173,7 @@ local function createFakeRoblox(world: TestingTypes.MemoryWorld, jobId: string):
         invoke = function(userId: number, name: string, ...: unknown): unknown
             return remotes[name].OnServerInvoke(playerOf(userId), ...)
         end,
-        purchase = function(receipt: PlayerData.ReceiptInfo): unknown
+        purchase = function(receipt: Kura.ReceiptInfo): unknown
             return MarketplaceService.ProcessReceipt(receipt)
         end,
         told = function(userId: number): { string }

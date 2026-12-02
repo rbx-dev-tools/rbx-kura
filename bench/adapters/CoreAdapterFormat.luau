@@ -1,4 +1,4 @@
--- Constants of the adapter of this repository's core (`createPlayerDataAdapter`).
+-- Constants of the adapter of this repository's core (`createKuraAdapter`).
 local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
 local buildName = require("../../src/core/naming/buildName")
 

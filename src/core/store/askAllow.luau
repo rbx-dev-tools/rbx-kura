@@ -7,16 +7,16 @@
 -- (design 33.1). A refusal there could only hurt: a transient reason would leave the entry waiting
 -- and block every later entry of its sender, another reason would park it, a refused grant
 -- answers NotProcessedYet at every retry of the purchase, and a refused order is lost to support.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 local askHook = require("../session/askHook")
 
-local function askAllow(context: SessionTypes.Context, request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
+local function askAllow(context: SessionTypes.Context, request: KuraTypes.Request): KuraTypes.Reason?
     if request.origin == "credit" or request.origin == "receipt" or request.origin == "order" then
         return nil
     end
     for _, hook in table.clone(context.allowHooks) do
-        local answer = askHook(context.detectYields, context.raise, "an allow hook", function(): PlayerDataTypes.Reason?
+        local answer = askHook(context.detectYields, context.raise, "an allow hook", function(): KuraTypes.Reason?
             return hook(request)
         end)
         if answer.reason ~= nil then

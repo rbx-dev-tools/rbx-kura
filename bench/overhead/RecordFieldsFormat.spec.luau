@@ -16,9 +16,9 @@ local createInbox = require("../../src/modules/inbox/createInbox")
 local createMarkersPlugin = require("../../src/core/operations/createMarkersPlugin")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local createOrders = require("../../src/modules/orders/createOrders")
-local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
 local createShared = require("../../src/modules/shared/createShared")
+local createStore = require("../../src/core/store/createStore")
 local createTransactions = require("../../src/modules/transactions/createTransactions")
 local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 local fs = require("@lune/fs")
@@ -58,25 +58,25 @@ end
 -- The zones of every plug-in a module registers when a game turns every module on.
 local function moduleZones(): { [string]: boolean }
     local world = createMemoryWorld()
-    local playerData, plugins = watchPlugins(createPlayerData({
+    local store, plugins = watchPlugins(createStore({
         services = world.server("server-a"),
         game = "spec",
         dataVersion = 1,
         environment = "test",
         kinds = { slot = {}, member = {} },
     }))
-    local inbox = createInbox(playerData)
-    local receipts = createReceipts(playerData)
-    createOrders(playerData)
-    createGifts(playerData, receipts, inbox)
-    createDrops(playerData, inbox)
-    createGamePasses(playerData, {
+    local inbox = createInbox(store)
+    local receipts = createReceipts(store)
+    createOrders(store)
+    createGifts(store, receipts, inbox)
+    createDrops(store, inbox)
+    createGamePasses(store, {
         passes = { vip = 1234567890 },
         check = function(_: number, _: number): GamePassTypes.Ownership
             return { owned = false, active = false }
         end,
     })
-    createTransactions(playerData, {
+    createTransactions(store, {
         decisions = {
             update = function(_: string, _: (stored: unknown) -> unknown) end,
             remove = function(_: string) end,
@@ -85,7 +85,7 @@ local function moduleZones(): { [string]: boolean }
             end,
         },
     })
-    createShared(playerData, { kind = "guild", default = { bank = 0 } })
+    createShared(store, { kind = "guild", default = { bank = 0 } })
     local zones: { [string]: boolean } = {}
     for _, plugin in plugins do
         for _, zone in plugin.zones do

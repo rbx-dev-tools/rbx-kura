@@ -2,14 +2,14 @@
 -- format, a version one higher and the mark, and nothing else: no value, no log. Every later
 -- write is refused with `Erased` by the transform, and a read answers `Erased`. Yields. A key that
 -- is not a shared record is left as it is (`Corrupt`); a call that raised answers `ReadFailed`.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedFormat = require("./SharedFormat")
 local SharedTypes = require("./SharedTypes")
 local readSharedKey = require("./readSharedKey")
 local rememberKey = require("./rememberKey")
 local safeCall = require("../../libraries/safeCall")
 
-local function eraseShared(state: SharedTypes.State, sharedId: string): PlayerDataTypes.Result<nil>
+local function eraseShared(state: SharedTypes.State, sharedId: string): KuraTypes.Result<nil>
     local services = state.host.services
     local key = state.keyOf(sharedId)
     local corrupt = false

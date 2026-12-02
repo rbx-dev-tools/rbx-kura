@@ -7,7 +7,7 @@
 -- it, stay typed with no annotation, under both solvers:
 --
 --     local homeCodec = recordCodec(DEFAULT_HOME, { spawn = robloxCodecs.cframe(CFrame.new) })
---     playerData.slice({ key = "home", default = DEFAULT_HOME, codec = homeCodec })
+--     store.slice({ key = "home", default = DEFAULT_HOME, codec = homeCodec })
 --
 -- Luau cannot compute the type of the record from the codecs of its fields without type functions,
 -- which this library does not use, so nothing checks that the codec of a field matches the type of

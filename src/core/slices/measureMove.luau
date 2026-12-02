@@ -2,13 +2,13 @@
 -- key: its sources and its own slice, before the move or after the steps that drop what moved.
 -- Each total is game code, run through the yield check (A12). Returns the numbers, or nil, why
 -- not, and whether a measure yielded.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local callGame = require("../../libraries/callGame")
 local failureVerb = require("../../libraries/failureVerb")
 
 local function measureMove(
     name: string,
-    step: PlayerDataTypes.Migration,
+    step: KuraTypes.Migration,
     slices: { [string]: unknown },
     detectYields: boolean
 ): ({ [string]: number }?, string?, boolean)

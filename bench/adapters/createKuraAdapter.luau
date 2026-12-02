@@ -37,9 +37,9 @@ local ControlTypes = require("../../src/core/control/ControlTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameTypes = require("../game/GameTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local NamingFormat = require("../../src/core/naming/NamingFormat")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
@@ -54,8 +54,8 @@ local createCoreSharedLayout = require("./createCoreSharedLayout")
 local createCoreSwitches = require("./createCoreSwitches")
 local createCoreTools = require("./createCoreTools")
 local createOrders = require("../../src/modules/orders/createOrders")
-local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
+local createStore = require("../../src/core/store/createStore")
 local declareCoreOperations = require("./declareCoreOperations")
 local declareCoreSlice = require("./declareCoreSlice")
 local nameRecord = require("../../src/core/naming/nameRecord")
@@ -72,7 +72,7 @@ local tamperCoreRecord = require("./tamperCoreRecord")
 type Counter = { count: number }
 
 type Held = {
-    handle: PlayerDataTypes.Session,
+    handle: KuraTypes.Session,
     userId: number,
     -- The data as last read, which an ended session goes on answering with.
     data: GameTypes.GameData,
@@ -98,7 +98,7 @@ type Held = {
 -- the servers are left unmarked so the option is taken as set, as on a live server.
 -- `renewSeconds` is the option of the core: nil keeps its default period. `withModules` runs the
 -- switches and the audit on every server of the session mode (capabilities `switches` and `audit`).
-local function createPlayerDataAdapter(
+local function createKuraAdapter(
     mode: ControlTypes.Mode,
     freezeValues: boolean?,
     renewSeconds: number?,
@@ -111,7 +111,7 @@ local function createPlayerDataAdapter(
         environment = "test",
         dataVersion = CoreAdapterFormat.DATA_VERSION,
     }
-    local store = buildName(naming, NamingFormat.PLAYER_KIND, nil, false).store
+    local playerStore = buildName(naming, NamingFormat.PLAYER_KIND, nil, false).store
 
     -- The core on one server, with the slice and the operations of the build.
     local start: CoreAdapterTypes.Start
@@ -120,7 +120,7 @@ local function createPlayerDataAdapter(
         if freezeValues == false then
             services.server.testWorld = nil
         end
-        local playerData = createPlayerData({
+        local store = createStore({
             services = services,
             game = CoreAdapterFormat.GAME,
             dataVersion = CoreAdapterFormat.DATA_VERSION,
@@ -142,33 +142,33 @@ local function createPlayerDataAdapter(
         })
         -- A build that writes in two steps asks the switches which pair each slice is saved in.
         if options.build.rollout == "twoStep" or modulesOn then
-            createCoreSwitches(playerData)
+            createCoreSwitches(store)
         end
-        local gameSlice = declareCoreSlice(playerData, options.build)
+        local gameSlice = declareCoreSlice(store, options.build)
         -- Every server of the build declares the slices of its slots and member records, the tool
         -- servers too, so that no instance holds a record whose slices it does not know.
         local records = if unlocked
             then nil
             else createCoreRecords(
-                playerData,
-                playerData.slice<<Counter>>({
+                store,
+                store.slice<<Counter>>({
                     key = CoreAdapterFormat.SLOT_SLICE_KEY,
                     default = { count = 0 },
                     kind = "slot",
                 }),
-                playerData.slice<<Counter>>({
+                store.slice<<Counter>>({
                     key = CoreAdapterFormat.MEMBER_SLICE_KEY,
                     default = { count = 0 },
                     kind = "member",
                 })
             )
-        return services, playerData, gameSlice, declareCoreOperations(gameSlice), records
+        return services, store, gameSlice, declareCoreOperations(gameSlice), records
     end
 
     local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
-        local _, playerData, gameSlice, operations, records = start(server, options)
+        local _, store, gameSlice, operations, records = start(server, options)
         if modulesOn then
-            startCoreModules(playerData, gameSlice, options.audit)
+            startCoreModules(store, gameSlice, options.audit)
         end
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
@@ -180,15 +180,15 @@ local function createPlayerDataAdapter(
         -- operation the game passes with the receipt being processed.
         -- An unlocked instance holds no value, and refuses the modules that move it (C3): no
         -- receipts and no transfers there.
-        local receipts = if unlocked then nil else createReceipts(playerData)
+        local receipts = if unlocked then nil else createReceipts(store)
         -- The orders of support and of the refunds (T3, X4, T6), applied by the owner of a record,
         -- and the game pass (T7) when the game gives its check. Neither in the unlocked mode.
         if not unlocked then
-            createOrders(playerData)
+            createOrders(store)
         end
         local passCheck = options.passCheck
         local refreshPasses = if passCheck ~= nil and not unlocked
-            then createCorePasses(playerData, operations, passCheck)
+            then createCorePasses(store, operations, passCheck)
             else nil
         local grants: { [string]: () -> boolean } = {}
         if receipts ~= nil then
@@ -203,19 +203,19 @@ local function createPlayerDataAdapter(
             local held = bySession[session]
             return if held ~= nil and current[held.userId] == held then held.userId else nil
         end
-        local modules = if unlocked then nil else createCoreModules(playerData, operations, userOfSession)
+        local modules = if unlocked then nil else createCoreModules(store, operations, userOfSession)
         -- The shared values of the test game (P6, design 34), which move value with the records.
-        local shared = if unlocked then nil else createCoreShared(playerData, operations, userOfSession)
+        local shared = if unlocked then nil else createCoreShared(store, operations, userOfSession)
 
         -- The changes the game made on this server, which picks those that go as mixed steps.
         local applies = 0
 
-        local function heldOf(id: PlayerDataTypes.Id): Held?
+        local function heldOf(id: KuraTypes.Id): Held?
             return if type(id) == "number" then current[id] else nil
         end
 
         -- The core never changes a value it handed out, so the value itself is the snapshot.
-        gameSlice.beforeSave(function(id: PlayerDataTypes.Id, data: GameTypes.GameData): GameTypes.GameData?
+        gameSlice.beforeSave(function(id: KuraTypes.Id, data: GameTypes.GameData): GameTypes.GameData?
             local held = heldOf(id)
             if held ~= nil then
                 held.collected = data
@@ -223,7 +223,7 @@ local function createPlayerDataAdapter(
             end
             return nil
         end)
-        gameSlice.changed(function(id: PlayerDataTypes.Id)
+        gameSlice.changed(function(id: KuraTypes.Id)
             local held = heldOf(id)
             if held ~= nil then
                 held.changes += 1
@@ -240,7 +240,7 @@ local function createPlayerDataAdapter(
             end
             return nil
         end
-        playerData.signals.saved.connect(function(id, outcome, revision)
+        store.signals.saved.connect(function(id, outcome, revision)
             local held = heldOf(id)
             if held == nil then
                 return
@@ -254,7 +254,7 @@ local function createPlayerDataAdapter(
             end
             held.hooks.onSave(outcome, if outcome == "Saved" then claimed(held, snapshot) else nil, tostring(revision))
         end)
-        playerData.signals.saveResolved.connect(function(id, revision, outcome)
+        store.signals.saveResolved.connect(function(id, revision, outcome)
             local held = heldOf(id)
             if held == nil then
                 return
@@ -275,7 +275,7 @@ local function createPlayerDataAdapter(
             end
         end)
 
-        local function ended(id: PlayerDataTypes.Id, lost: boolean)
+        local function ended(id: KuraTypes.Id, lost: boolean)
             local held = heldOf(id)
             if held == nil and lost and type(id) == "number" and hooksOf[id] ~= nil then
                 -- No session and one lost: a record the library could not load again.
@@ -288,10 +288,10 @@ local function createPlayerDataAdapter(
                 end
             end
         end
-        playerData.signals.sessionLost.connect(function(id)
+        store.signals.sessionLost.connect(function(id)
             ended(id, true)
         end)
-        playerData.signals.released.connect(function(id, how)
+        store.signals.released.connect(function(id, how)
             -- "Requested": another server asked for the record, the game did not.
             ended(id, how == "Requested")
         end)
@@ -299,10 +299,10 @@ local function createPlayerDataAdapter(
         -- The session of the adapter over a session the library holds for the player.
         local function bind(
             userId: number,
-            handle: PlayerDataTypes.Session,
+            handle: KuraTypes.Session,
             hooks: AdapterTypes.SessionHooks
         ): AdapterTypes.Session?
-            local loaded = playerData.read(userId, gameSlice)
+            local loaded = store.read(userId, gameSlice)
             if loaded == nil then
                 return nil
             end
@@ -324,7 +324,7 @@ local function createPlayerDataAdapter(
 
             local function read(): GameTypes.GameData
                 if not held.ended then
-                    held.data = playerData.read(userId, gameSlice) or held.data
+                    held.data = store.read(userId, gameSlice) or held.data
                 end
                 return held.data
             end
@@ -338,17 +338,17 @@ local function createPlayerDataAdapter(
                     end
                     applies += 1
                     if applies % CoreAdapterFormat.MIXED_STEP_EVERY ~= 0 then
-                        local applied = playerData.apply(userId, operation, args)
+                        local applied = store.apply(userId, operation, args)
                         read()
                         return applied.ok
                     end
                     -- A mixed change (A19): the update step copies the data, which changes no
                     -- value, and the operation runs on the copy; one refusal and neither is kept.
-                    local mixed = playerData.applyAll({
-                        playerData.edit(userId, gameSlice, function(data: GameTypes.GameData): GameTypes.GameData?
+                    local mixed = store.applyAll({
+                        store.edit(userId, gameSlice, function(data: GameTypes.GameData): GameTypes.GameData?
                             return readGameData(data) or data
                         end),
-                        playerData.step(userId, operation, args),
+                        store.step(userId, operation, args),
                     })
                     read()
                     return mixed.ok
@@ -356,22 +356,22 @@ local function createPlayerDataAdapter(
                 isActive = function(): boolean
                     -- Unlocked data has no lease: the player plays on, and the moves of value the
                     -- core blocks only matter to value, which the mode does not promise.
-                    return not held.ended and (unlocked or playerData.canMoveValue(userId))
+                    return not held.ended and (unlocked or store.canMoveValue(userId))
                 end,
                 save = function(): AdapterTypes.SaveResult
                     if held.ended then
                         return "NotOwned"
                     end
-                    return playerData.saveAsync(userId)
+                    return store.saveAsync(userId)
                 end,
                 release = function(): AdapterTypes.SaveResult
-                    return playerData.releaseAsync(held.handle)
+                    return store.releaseAsync(held.handle)
                 end,
                 teleport = function(sendPlayer: () -> ()): string
                     if held.ended then
                         return "NotLoaded"
                     end
-                    local result = playerData.teleportAsync(userId, function()
+                    local result = store.teleportAsync(userId, function()
                         local problem: unknown = nil
                         local sent = xpcall(sendPlayer, function(raised: unknown)
                             problem = raised
@@ -391,7 +391,7 @@ local function createPlayerDataAdapter(
                     return if result.ok then "Sent" else result.reason
                 end,
                 times = function(): AdapterTypes.AwayTimes
-                    local info = playerData.info(userId)
+                    local info = store.info(userId)
                     if info == nil then
                         return {}
                     end
@@ -405,7 +405,7 @@ local function createPlayerDataAdapter(
         local function load(userId: number, hooks: AdapterTypes.SessionHooks): (AdapterTypes.Session?, string?)
             hooksOf[userId] = hooks
             loading[userId] = true
-            local result = playerData.loadAsync(userId, hooks.cancelled)
+            local result = store.loadAsync(userId, hooks.cancelled)
             loading[userId] = nil
             if not result.ok then
                 return nil, result.reason
@@ -413,11 +413,11 @@ local function createPlayerDataAdapter(
             return bind(userId, result.value, hooks), nil
         end
 
-        playerData.signals.loaded.connect(function(id)
+        store.signals.loaded.connect(function(id)
             if type(id) ~= "number" or loading[id] then
                 return
             end
-            local hooks, handle = hooksOf[id], playerData.sessionOf(id)
+            local hooks, handle = hooksOf[id], store.sessionOf(id)
             local onReloaded = if hooks ~= nil then hooks.onReloaded else nil
             if hooks ~= nil and handle ~= nil and onReloaded ~= nil then
                 local session = bind(id, handle, hooks)
@@ -450,7 +450,7 @@ local function createPlayerDataAdapter(
 
         -- A view is `viewAsync`, the game's slice read from it.
         local function view(userId: number): AdapterTypes.ViewAnswer
-            local viewed = playerData.viewAsync(userId)
+            local viewed = store.viewAsync(userId)
             if not viewed.ok then
                 return { reason = viewed.reason, exists = false, held = false, data = nil }
             end
@@ -479,16 +479,16 @@ local function createPlayerDataAdapter(
     end
 
     return {
-        name = if modulesOn then `rbx-playerdata core ({mode} mode, modules)` else `rbx-playerdata core ({mode} mode)`,
+        name = if modulesOn then `Kura core ({mode} mode, modules)` else `Kura core ({mode} mode)`,
         capabilities = coreCapabilities(unlocked, modulesOn),
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
-        store = store,
+        store = playerStore,
         keyOf = function(userId: number): string
             return nameRecord(naming, userId, false).key
         end,
         userOf = function(key: string): number?
-            local _, _, subject = parseName({ store = store, key = key })
+            local _, _, subject = parseName({ store = playerStore, key = key })
             return if subject ~= nil and subject.kind == "player" then subject.userId else nil
         end,
         locksInKey = not unlocked,
@@ -504,4 +504,4 @@ local function createPlayerDataAdapter(
     }
 end
 
-return createPlayerDataAdapter
+return createKuraAdapter

@@ -1,4 +1,4 @@
-local PlayerDataTypes = require("../PlayerDataTypes")
+local KuraTypes = require("../KuraTypes")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local createPending = require("./createPending")
 local refusedPending = require("./refusedPending")
@@ -15,7 +15,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(pending.status(), "pending")
         expect.equal(pending.result(), nil)
 
-        local heard: { PlayerDataTypes.Result<nil> } = {}
+        local heard: { KuraTypes.Result<nil> } = {}
         pending.settled(function(result)
             table.insert(heard, result)
         end)
@@ -23,7 +23,7 @@ return function(spec: SpecTypes.Spec)
             table.insert(heard, result)
         end)
         forget()
-        local awaited: PlayerDataTypes.Result<nil>? = nil
+        local awaited: KuraTypes.Result<nil>? = nil
         local waiter = coroutine.create(function()
             awaited = pending.await()
         end)
@@ -37,7 +37,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(heard[1].ok, "done")
         expect.truthy(awaited ~= nil, "the waiter was resumed")
 
-        local after: PlayerDataTypes.Result<nil>? = nil
+        local after: KuraTypes.Result<nil>? = nil
         pending.settled(function(result)
             after = result
         end)

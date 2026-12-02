@@ -1,9 +1,9 @@
 -- Requirement N6, generation check: every key written for a player matches a pattern generated
 -- from the manifest, in every environment and data version it lists, testers included; a key no
 -- player owns alone matches none.
+local Kura = require("../..")
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
-local PlayerData = require("../..")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local Testing = require("../../testing")
 
@@ -36,7 +36,7 @@ return function(spec: SpecTypes.Spec)
         local written: { NamingTypes.Name } = {}
         for version = 1, 2 do
             local testers: { [number]: NamingTypes.Override } = { [TESTER] = { tester = "fresh" } }
-            local playerData = PlayerData.createPlayerData({
+            local store = Kura.createStore({
                 services = world.server(`server-{version}`),
                 game = "mygame",
                 dataVersion = version,
@@ -44,19 +44,19 @@ return function(spec: SpecTypes.Spec)
                 testers = testers,
             })
             local noCoins: Coins = { balance = 0 }
-            playerData.slice({ key = "coins", default = noCoins })
-            expect.equal(playerData.checkManifestAsync().outcome, "Added")
+            store.slice({ key = "coins", default = noCoins })
+            expect.equal(store.checkManifestAsync().outcome, "Added")
             for _, userId in { PLAYER, TESTER } do
-                expect.truthy(playerData.loadAsync(userId).ok)
-                expect.equal(playerData.saveAsync(userId), "Saved")
-                local name = playerData.nameOf(userId)
+                expect.truthy(store.loadAsync(userId).ok)
+                expect.equal(store.saveAsync(userId), "Saved")
+                local name = store.nameOf(userId)
                 expect.truthy(world.stored(name.store, name.key) ~= nil, "written")
                 table.insert(written, name)
             end
         end
 
         local manifest = world.stored("mygame." .. NamingFormat.MANIFEST_KIND, NamingFormat.MANIFEST_KEY)
-        local patterns = PlayerData.erasurePatterns(manifest, { "fresh" })
+        local patterns = Kura.erasurePatterns(manifest, { "fresh" })
         expect.equal(patterns, {
             { store = "mygame.player.test.v1", key = "u{UserId}" },
             { store = "mygame.player.test.v1", key = "u{UserId}.tfresh" },
@@ -73,10 +73,10 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a manifest that cannot be read gives no pattern, and a tester name is checked", function(expect)
-        expect.equal(PlayerData.erasurePatterns(nil), {})
-        expect.equal(PlayerData.erasurePatterns("not a manifest"), {})
+        expect.equal(Kura.erasurePatterns(nil), {})
+        expect.equal(Kura.erasurePatterns("not a manifest"), {})
         expect.fails(function()
-            PlayerData.erasurePatterns({ format = 1, names = {} }, { "has.dot" })
+            Kura.erasurePatterns({ format = 1, names = {} }, { "has.dot" })
         end)
     end)
 end

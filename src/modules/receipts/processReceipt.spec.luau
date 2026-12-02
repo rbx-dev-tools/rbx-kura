@@ -1,7 +1,7 @@
 -- The steps of `processReceipt` that refuse before any grant: a closed shop, value that cannot move, and a
 -- product whose grant is missing, refused or broken; then the grants whose only change is a gift. On the
 -- real core, through the receipt bench.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ReceiptBenchFormat = require("./ReceiptBenchFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
@@ -23,10 +23,10 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
         local open = false
-        a.playerData.host.register({
+        a.store.host.register({
             name = "spec-switches",
             zones = {},
-            allow = function(_: PlayerDataTypes.Session, channel: string): PlayerDataTypes.Reason?
+            allow = function(_: KuraTypes.Session, channel: string): KuraTypes.Reason?
                 return if channel == "shop" and not open then "Closed" else nil
             end,
         })
@@ -45,12 +45,12 @@ return function(spec: SpecTypes.Spec)
         a.load(USER)
         expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted")
         bench.world.failNext("UpdateAsync", bench.keyOf(USER), "before")
-        expect.equal(a.playerData.saveAsync(USER), "Unknown")
+        expect.equal(a.store.saveAsync(USER), "Unknown")
         expect.equal(a.receipts.process(bench.receipt("r2")), "NotProcessedYet")
         expect.equal(a.receipts.process(bench.receipt("r1")), "NotProcessedYet", "a saved purchase either")
         local held = a.wallet(USER)
         expect.equal(held and held.grants, { r1 = 1 })
-        expect.equal(a.playerData.saveAsync(USER), "Saved")
+        expect.equal(a.store.saveAsync(USER), "Saved")
         expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted")
     end)
 
@@ -68,7 +68,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(a.receipts.process(bench.receipt("r1", product)), "NotProcessedYet")
         end
         expect.equal(a.saves(), 0)
-        expect.equal(a.playerData.saveAsync(USER), "Saved")
+        expect.equal(a.store.saveAsync(USER), "Saved")
         local _, receipts = bench.stored(USER)
         expect.equal(receipts, nil)
     end)
@@ -83,7 +83,7 @@ return function(spec: SpecTypes.Spec)
             table.insert(threads, coroutine.running())
             coroutine.yield()
             resumed += 1
-            return a.playerData.apply(USER, a.grantCoins, { coins = 100, purchaseId = receipt.PurchaseId }).ok
+            return a.store.apply(USER, a.grantCoins, { coins = 100, purchaseId = receipt.PurchaseId }).ok
         end)
         a.load(USER)
         local warnings = #bench.world.warnings
@@ -99,7 +99,7 @@ return function(spec: SpecTypes.Spec)
         local warning = bench.world.warnings[#bench.world.warnings]
         expect.truthy(string.find(warning, "yielded", 1, true), warning)
         expect.truthy(string.find(warning, "processReceipt.spec", 1, true), "the stack names the grant: " .. warning)
-        expect.equal(a.playerData.saveAsync(USER), "Saved")
+        expect.equal(a.store.saveAsync(USER), "Saved")
         local _, receipts = bench.stored(USER)
         expect.equal(receipts, nil, "no purchase id was recorded")
         -- The platform asks again: the grant yields again, and still nothing is acknowledged.
@@ -121,7 +121,7 @@ return function(spec: SpecTypes.Spec)
         end)
         -- Grants, then yields: a save meanwhile would carry the coins without the purchase id.
         a.receipts.handleWith(506, function(receipt: ReceiptTypes.ReceiptInfo): boolean
-            a.playerData.apply(USER, a.grantCoins, { purchaseId = receipt.PurchaseId, coins = 10 })
+            a.store.apply(USER, a.grantCoins, { purchaseId = receipt.PurchaseId, coins = 10 })
             coroutine.yield()
             resumed.after = true
             return true
@@ -143,8 +143,8 @@ return function(spec: SpecTypes.Spec)
     -- debit, so its only change is the outbox entry and the `sent` counter of the buyer, two zones.
     local function giftServer(bench: TestingTypes.ReceiptBench, job: string, raises: boolean, ran: { count: number })
         local server = bench.server(job)
-        local playerData = server.playerData
-        local letters = playerData.slice({ key = "letters", default = { count = 0 } })
+        local store = server.store
+        local letters = store.slice({ key = "letters", default = { count = 0 } })
         local write = letters.operation({
             name = "Letters.write",
             run = function(data: { count: number }, _: nil): ({ count: number }?, nil)
@@ -157,7 +157,7 @@ return function(spec: SpecTypes.Spec)
                 return { count = data.count + 1 }, nil
             end,
         })
-        local inbox = createInbox(playerData)
+        local inbox = createInbox(store)
         local gift = inbox.transfer({ name = "Letters.gift", debit = write, credit = receive })
         server.receipts.handleWith(GIFT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
             ran.count += 1
@@ -174,11 +174,11 @@ return function(spec: SpecTypes.Spec)
     -- How many entries the key says the player sent to the friend: the pair counts up from the
     -- creation of the key, in milliseconds (`firstSeq` of the inbox).
     local function sentInKey(bench: TestingTypes.ReceiptBench, server: TestingTypes.ReceiptBenchServer): number
-        local name = server.playerData.nameOf(USER)
+        local name = server.store.nameOf(USER)
         local record = readRecord(bench.world.stored(name.store, name.key))
         local sent = asTable(record and record.zones.sent)
-        local count = sent and sent[server.playerData.host.recordOf(FRIEND)]
-        local info = server.playerData.info(USER)
+        local count = sent and sent[server.store.host.recordOf(FRIEND)]
+        local info = server.store.info(USER)
         local created = info and info.created
         local first = if created then math.floor(created * 1000 + 0.5) else 0
         return if type(count) == "number" then count - first else 0

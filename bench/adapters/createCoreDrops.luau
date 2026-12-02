@@ -8,16 +8,13 @@ local CoreAdapterFormat = require("./CoreAdapterFormat")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameTypes = require("../game/GameTypes")
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local createDrops = require("../../src/modules/drops/createDrops")
 local sortedKeys = require("../game/sortedKeys")
 
 type CoreOperations = CoreAdapterTypes.CoreOperations
 
-local function named(
-    operations: CoreOperations,
-    name: string
-): PlayerDataTypes.Operation<GameTypes.OperationArgs, boolean>
+local function named(operations: CoreOperations, name: string): KuraTypes.Operation<GameTypes.OperationArgs, boolean>
     local operation = operations[name]
     if operation == nil then
         error(`the dropped items name the operation "{name}", which the game does not have`, 0)
@@ -26,12 +23,12 @@ local function named(
 end
 
 local function createCoreDrops(
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     inbox: InboxTypes.Inbox,
     operations: CoreOperations,
     userOf: (session: AdapterTypes.Session) -> number?
 ): AdapterTypes.Drops
-    local drops = createDrops(playerData, inbox)
+    local drops = createDrops(store, inbox)
     local kind = drops.kind({
         name = CoreAdapterFormat.DROP_KIND,
         drop = named(operations, "dropMark"),

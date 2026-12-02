@@ -5,13 +5,13 @@
 -- lifetime. The page "Codecs for Roblox types" (docs/guides/roblox-codecs.md) holds the code a
 -- game copies for them, and how to plug in an outside serializer.
 --
---     local codecs = PlayerData.codecs
+--     local codecs = Kura.codecs
 --     local DEFAULT_HOME = { spawn = Vector3.zero, lamps = {} :: { Vector3 }, note = "" }
 --     local homeCodec = codecs.record(DEFAULT_HOME, {
 --         spawn = robloxCodecs.vector3(Vector3.new), -- copied from the recipe page
 --         lamps = codecs.array(robloxCodecs.vector3(Vector3.new)),
 --     })
---     playerData.slice({ key = "home", default = DEFAULT_HOME, codec = homeCodec })
+--     store.slice({ key = "home", default = DEFAULT_HOME, codec = homeCodec })
 --
 -- A record takes the default of what it encodes as its shape, so the codec, and the slice, keep
 -- the type of that default with no annotation. A slice of plain values packed into one buffer

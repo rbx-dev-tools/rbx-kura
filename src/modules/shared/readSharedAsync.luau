@@ -2,7 +2,7 @@
 -- without the cache (`getFresh`), which every caller in flight for the key shares. An absent key
 -- reads as the default; an erased one answers `Erased`, a value that is not a shared record
 -- `Corrupt`, and a read that raised `ReadFailed`.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedFormat = require("./SharedFormat")
 local SharedTypes = require("./SharedTypes")
 local createGate = require("../../libraries/createGate")
@@ -10,7 +10,7 @@ local readSharedKey = require("./readSharedKey")
 local rememberKey = require("./rememberKey")
 local safeCall = require("../../libraries/safeCall")
 
-type Answer = PlayerDataTypes.Result<unknown>
+type Answer = KuraTypes.Result<unknown>
 
 local function answerOf(seen: SharedTypes.Seen): Answer
     if seen.erased then

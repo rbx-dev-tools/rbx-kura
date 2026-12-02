@@ -1,10 +1,10 @@
 -- What a game's own Lune specs use (requirements A8, A15), as an entry of its own: a game requires
--- it from its specs (`require(PlayerData.testing)`), and the graph of the library a game ships
+-- it from its specs (`require(Kura.testing)`), and the graph of the library a game ships
 -- (`init.luau` one folder up) never loads the memory world.
 --
 --   local Testing = require("../vendor/rbx-playerdata/src/testing")
 --   local world = Testing.createMemoryWorld()
---   local playerData = PlayerData.createPlayerData({ services = world.server("server-a"), game = "spec", dataVersion = 1 })
+--   local store = Kura.createStore({ services = world.server("server-a"), game = "spec", dataVersion = 1 })
 --   world.failNext("UpdateAsync", key, "after") -- the next write lands, and its call raises
 --
 -- `createMemoryWorld` gives several servers over one set of stores and one clock, with failures

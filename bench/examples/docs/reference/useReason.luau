@@ -1,18 +1,14 @@
 -- Reasons page: a call and what the game does with its answer.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local adviceFor = require("./adviceFor")
 
 -- The standard platform the analysis runs on knows no `warn`.
 local warn: (message: string) -> () = print
 
 --- page
-return function(
-    playerData: PlayerData.PlayerData,
-    buy: PlayerData.Operation<number, number>,
-    show: (userId: number, message: string) -> ()
-)
+return function(store: Kura.Store, buy: Kura.Operation<number, number>, show: (userId: number, message: string) -> ())
     return function(userId: number, price: number)
-        local result = playerData.apply(userId, buy, price)
+        local result = store.apply(userId, buy, price)
         if result.ok then
             show(userId, `{result.value} coins left`)
             return

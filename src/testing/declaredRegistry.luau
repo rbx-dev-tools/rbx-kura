@@ -5,20 +5,20 @@
 -- and step without touching the instance. The instance declares every kind of record (N7): the
 -- game's configuration is not known here, and a slice of a kind it lacks fails `checkDeclarations`.
 local ControlTypes = require("../core/control/ControlTypes")
-local PlayerDataTypes = require("../PlayerDataTypes")
+local KuraTypes = require("../KuraTypes")
 local SliceTypes = require("../core/slices/SliceTypes")
 local TestingFormat = require("./TestingFormat")
 local createMemoryWorld = require("./createMemoryWorld")
-local createPlayerData = require("../core/store/createPlayerData")
+local createStore = require("../core/store/createStore")
 local declareRetired = require("../core/slices/declareRetired")
 local declareSlice = require("../core/slices/declareSlice")
 
 local function declaredRegistry(
-    declare: (playerData: PlayerDataTypes.PlayerData) -> (),
+    declare: (store: KuraTypes.Store) -> (),
     unknownSlices: ControlTypes.UnknownKeys?
 ): SliceTypes.Registry
     local world = createMemoryWorld()
-    local playerData = createPlayerData({
+    local store = createStore({
         services = world.server(TestingFormat.CHECK_SERVER),
         game = TestingFormat.CHECK_GAME,
         dataVersion = 1,
@@ -29,10 +29,10 @@ local function declaredRegistry(
         order = {},
         unknownSlices = unknownSlices,
     }
-    local declared = table.clone(playerData)
-    declared.slice = function<T>(definition: PlayerDataTypes.SliceDefinition<T>): PlayerDataTypes.Slice<T>
-        local handle = playerData.slice(definition)
-        -- T is erased for the registry, as `createPlayerData` erases it.
+    local declared = table.clone(store)
+    declared.slice = function<T>(definition: KuraTypes.SliceDefinition<T>): KuraTypes.Slice<T>
+        local handle = store.slice(definition)
+        -- T is erased for the registry, as `createStore` erases it.
         local erased = table.clone((definition :: unknown) :: SliceTypes.Definition)
         local entry = declareSlice(registry, erased)
         -- Its totals too: the seal refuses a move with no totals into a slice that declares some.
@@ -43,8 +43,8 @@ local function declaredRegistry(
         end
         return watched
     end
-    declared.retiredSlice = function(definition: PlayerDataTypes.RetiredSliceDefinition)
-        playerData.retiredSlice(definition)
+    declared.retiredSlice = function(definition: KuraTypes.RetiredSliceDefinition)
+        store.retiredSlice(definition)
         declareRetired(registry, definition, nil)
     end
     declare(declared)

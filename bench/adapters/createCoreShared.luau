@@ -7,7 +7,7 @@ local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameTypes = require("../game/GameTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local createShared = require("../../src/modules/shared/createShared")
 
 export type Guild = { bank: number, ledger: { [string]: number }, members: { [string]: boolean } }
@@ -22,11 +22,11 @@ local function countOf(members: { [string]: boolean }): number
 end
 
 local function createCoreShared(
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     operations: CoreAdapterTypes.CoreOperations,
     userOf: (session: AdapterTypes.Session) -> number?
 ): AdapterTypes.SharedPort
-    local guilds = createShared(playerData, {
+    local guilds = createShared(store, {
         kind = CoreAdapterFormat.GUILD_KIND,
         default = { bank = 0, ledger = {}, members = {} } :: Guild,
     })
@@ -90,7 +90,7 @@ local function createCoreShared(
     end)
     local named: { [string]: typeof(deposit) } = { deposit = deposit, withdraw = withdraw, join = join, leave = leave }
 
-    local eggs = createShared(playerData, { kind = CoreAdapterFormat.EGGS_KIND, default = { count = 0 } :: Eggs })
+    local eggs = createShared(store, { kind = CoreAdapterFormat.EGGS_KIND, default = { count = 0 } :: Eggs })
     local hatch = eggs.operation({
         name = "Eggs.hatch",
         run = function(counter, _: nil)
@@ -99,12 +99,12 @@ local function createCoreShared(
         end,
     })
 
-    local function watch(pending: PlayerDataTypes.Pending<nil>, settled: (result: string) -> ()): string?
+    local function watch(pending: KuraTypes.Pending<nil>, settled: (result: string) -> ()): string?
         if pending.status() == "failed" then
             local result = pending.result()
             return if result ~= nil and not result.ok then result.reason else "Refused"
         end
-        pending.settled(function(result: PlayerDataTypes.Result<nil>)
+        pending.settled(function(result: KuraTypes.Result<nil>)
             if result.ok then
                 settled("done")
             else

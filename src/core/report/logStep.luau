@@ -3,7 +3,7 @@
 -- while `debug` is off, or when the services have no log: a caller that builds costly fields asks
 -- `context.debug` first. A sink that raises is reported once per raise and stops nothing, and a
 -- sink that yields holds nothing.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local formatLog = require("./formatLog")
@@ -19,7 +19,7 @@ local function logStep(
     if not context.debug or log == nil then
         return
     end
-    local handle: PlayerDataTypes.Session? = if session ~= nil then session.handle else nil
+    local handle: KuraTypes.Session? = if session ~= nil then session.handle else nil
     local event: ServiceTypes.LogEvent = {
         level = "debug",
         step = step,

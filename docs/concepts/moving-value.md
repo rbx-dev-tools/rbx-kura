@@ -39,9 +39,9 @@ It matters as soon as value can leave memory without a write of the record: a gi
 A shop button that fails when clicked is worse than one that is greyed out. The game can ask at any moment, and is told when the answer changes:
 
 ```luau
-local can = playerData.canMoveValue(userId) -- never yields
+local can = store.canMoveValue(userId) -- never yields
 
-playerData.signals.canMoveValueChanged.connect(function(id, can)
+store.signals.canMoveValueChanged.connect(function(id, can)
     -- grey out the shop and the trade button of player `id` while `can` is false
 end)
 ```

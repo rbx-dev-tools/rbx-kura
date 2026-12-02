@@ -6,7 +6,7 @@
 --
 -- A crash after step 1 leaves an entry the next load of the profile finishes (`completeIndex`).
 -- The profile must be held here, and the index must list the record ("NotListed"). Yields.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordsFormat = require("./RecordsFormat")
 local RecordsTypes = require("./RecordsTypes")
 local SessionTypes = require("../session/SessionTypes")
@@ -19,8 +19,8 @@ local safeRun = require("../../libraries/safeRun")
 local saveStep = require("./saveStep")
 local writeIndexEntry = require("./writeIndexEntry")
 
-local function removeRecord(context: SessionTypes.Context, id: PlayerDataTypes.Id): PlayerDataTypes.Reason?
-    local owned: RecordsTypes.Owned?, wrong: PlayerDataTypes.Reason? = ownedRecord(context, id)
+local function removeRecord(context: SessionTypes.Context, id: KuraTypes.Id): KuraTypes.Reason?
+    local owned: RecordsTypes.Owned?, wrong: KuraTypes.Reason? = ownedRecord(context, id)
     local busy = context.recordsBusy
     if owned == nil or busy == nil or type(id) ~= "string" then
         return wrong or "WrongKind"
@@ -42,10 +42,10 @@ local function removeRecord(context: SessionTypes.Context, id: PlayerDataTypes.I
         return "Busy"
     end
     busy[id] = true
-    local function steps(): PlayerDataTypes.Reason?
+    local function steps(): KuraTypes.Reason?
         if entry.state ~= "deleting" then
             writeIndexEntry(profile, owned.key, { state = "deleting", order = entry.order })
-            local unsaved: PlayerDataTypes.Reason? = saveStep(context, profile)
+            local unsaved: KuraTypes.Reason? = saveStep(context, profile)
             if unsaved ~= nil then
                 return unsaved
             end
@@ -53,7 +53,7 @@ local function removeRecord(context: SessionTypes.Context, id: PlayerDataTypes.I
         return finishDeletion(context, profile, owned, id)
     end
     -- The mark is cleared whatever happens, and an error is reported with its stack.
-    local reason: PlayerDataTypes.Reason? = nil
+    local reason: KuraTypes.Reason? = nil
     local failure = safeRun(function()
         reason = steps()
     end)

@@ -7,7 +7,7 @@
 -- with a session held and every change. `send`: the departure saves and releases in one write,
 -- then sends the player with the run in the teleport data (nothing of value). `arrive` runs on the
 -- arrival server by itself (`arriveFromTeleport`) and sends its verdict to the sink.
-local PlayerDataTypes = require("../../../src/PlayerDataTypes")
+local KuraTypes = require("../../../src/KuraTypes")
 local StudioFormat = require("../StudioFormat")
 local StudioTypes = require("../StudioTypes")
 local encodeVerdict = require("../encodeVerdict")
@@ -49,7 +49,7 @@ local function refused(stage: StudioTypes.Stage): StudioTypes.Verdict
         end
     end)
     local started = services.clocks.clock()
-    local result = game.playerData.teleportAsync(id, function()
+    local result = game.store.teleportAsync(id, function()
         local now = engine.wallMillis()
         engine.teleport(StudioFormat.MISSING_PLACE_ID, id, { studioRun = stage.runId, askedAt = now, sentAt = now })
     end)
@@ -64,11 +64,11 @@ local function refused(stage: StudioTypes.Stage): StudioTypes.Verdict
             return initFailed ~= nil
         end)
         facts.initFailed = initFailed or "none"
-        local reloaded = game.playerData.loadAsync(id)
+        local reloaded = game.store.loadAsync(id)
         facts.reload = if reloaded.ok then "loaded" else reloaded.reason
     end
-    local session: PlayerDataTypes.Session? = game.playerData.sessionOf(id)
-    local coins = game.playerData.read(id, game.coins)
+    local session: KuraTypes.Session? = game.store.sessionOf(id)
+    local coins = game.store.read(id, game.coins)
     local stored = readStored(game, id)
     facts.present = table.find(engine.playerIds(), id) ~= nil
     facts.storedBalance = stored.balance or "none"
@@ -116,7 +116,7 @@ local function send(stage: StudioTypes.Stage): StudioTypes.Verdict
     local askedAt = engine.wallMillis()
     local started = clock()
     local sentAfter = -1
-    local result = game.playerData.teleportAsync(id, function()
+    local result = game.store.teleportAsync(id, function()
         sentAfter = seconds(started, clock)
         engine.teleport(target, id, { studioRun = stage.runId, askedAt = askedAt, sentAt = engine.wallMillis() })
     end)
@@ -142,8 +142,8 @@ local function send(stage: StudioTypes.Stage): StudioTypes.Verdict
         -- Sent, and refused after the release (a multiplayer playtest refuses every teleport): the
         -- game loads the record again here, which is free (design 23.1).
         facts.initFailed = initFailed or "none"
-        local reloaded = game.playerData.loadAsync(id)
-        local coins = game.playerData.read(id, game.coins)
+        local reloaded = game.store.loadAsync(id)
+        local coins = game.store.read(id, game.coins)
         facts.reload = if reloaded.ok then "loaded" else reloaded.reason
         facts.heldAgain = reloaded.ok and coins ~= nil and coins.balance == StudioFormat.TELEPORT_BALANCE
         return { ok = false, detail = "the teleport did not happen; the record was loaded again here", facts = facts }
@@ -151,7 +151,7 @@ local function send(stage: StudioTypes.Stage): StudioTypes.Verdict
     local stored = readStored(game, id)
     if stored.balance ~= StudioFormat.TELEPORT_BALANCE then
         return { ok = false, detail = "the record does not hold the last change", facts = facts }
-    elseif game.playerData.sessionOf(id) ~= nil then
+    elseif game.store.sessionOf(id) ~= nil then
         return { ok = false, detail = "this server still holds a session", facts = facts }
     end
     return { ok = true, detail = "saved and released, then sent; the player left", facts = facts }

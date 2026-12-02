@@ -1,5 +1,5 @@
 -- Types of the tools of an instance (requirements X2, X5, design 32.8): what an admin command
--- reads of a player's data. The public ones are named from `PlayerDataTypes`.
+-- reads of a player's data. The public ones are named from `KuraTypes`.
 local NamingTypes = require("../naming/NamingTypes")
 local ResultTypes = require("../../ResultTypes")
 

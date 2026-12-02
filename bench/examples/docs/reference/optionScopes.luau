@@ -1,19 +1,19 @@
 -- Options page: an option set at each of its scopes.
 
 --- page
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
-return function(services: PlayerData.Services)
+return function(services: Kura.Services)
     -- The instance: for every slice that sets nothing itself.
-    local playerData = PlayerData.createPlayerData({
+    local store = Kura.createStore({
         services = services,
         game = "mygame",
         dataVersion = 1,
         maxBytes = 100000,
-        debug = false, -- switched live with `playerData.setDebug(true)`
+        debug = false, -- switched live with `store.setDebug(true)`
     })
     -- One slice: a big one, with a limit of its own, cloned instead of copied.
-    local plots = playerData.slice({
+    local plots = store.slice({
         key = "plots",
         default = { parts = {} :: { [string]: number } },
         maxBytes = 500000,
@@ -36,5 +36,5 @@ return function(services: PlayerData.Services)
             return { parts = parts }, nil
         end,
     })
-    return { playerData = playerData, plots = plots, place = place, clear = clear }
+    return { store = store, plots = plots, place = place, clear = clear }
 end

@@ -1,5 +1,5 @@
 -- Shared data page: a guild bank and a global counter with the shared mode, on every server.
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
 --- page
 type Coins = { balance: number }
@@ -9,7 +9,7 @@ type Hatched = { count: number }
 local MAX_MEMBERS = 50
 local NO_GUILD: Guild = { bank = 0, members = {} }
 
-return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins>)
+return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     -- The player's side: what leaves the record with the intent, and what comes back.
     local spend = coins.operation({
         name = "Coins.spend",
@@ -28,7 +28,7 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins
     })
 
     -- Before the first load, on every server that may write a guild.
-    local guilds = PlayerData.createShared(playerData, { kind = "guild", default = NO_GUILD })
+    local guilds = Kura.createShared(store, { kind = "guild", default = NO_GUILD })
     -- Operations of the guild: pure, run inside the write, on the value the key holds.
     local deposit = guilds.operation({
         name = "Guild.deposit",
@@ -72,7 +72,7 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins
     end)
 
     -- A global counter written by every server, at most once per call: nothing moves with it.
-    local eggs = PlayerData.createShared(playerData, { kind = "eggs", default = { count = 0 } :: Hatched })
+    local eggs = Kura.createShared(store, { kind = "eggs", default = { count = 0 } :: Hatched })
     local hatch = eggs.operation({
         name = "Eggs.hatch",
         run = function(counter, _: nil)

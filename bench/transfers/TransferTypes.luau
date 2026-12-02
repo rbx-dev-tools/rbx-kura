@@ -5,14 +5,14 @@
 -- (`createCore`), with the transfers and the dropped items built on it as a game builds them.
 local DropTypes = require("../../src/modules/drops/DropTypes")
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SimTypes = require("../sim/SimTypes")
 local WorldTypes = require("../sim/WorldTypes")
 
-export type Pending = PlayerDataTypes.Pending<nil>
+export type Pending = KuraTypes.Pending<nil>
 
 -- A slice and an operation of the test game, with their types erased: the game reads its records
 -- back as `unknown` and narrows them itself.
@@ -32,28 +32,28 @@ export type OperationDefinition = {
 
 -- The core of the library on one simulated server, and what a test game asks of it by name.
 export type Core = {
-    host: PlayerDataTypes.Host,
+    host: KuraTypes.Host,
     services: ServiceTypes.Services,
     -- What `report.count` received, by name, and what `report.warn` received, in order.
     counters: { [string]: number },
     warnings: { string },
     slice: (definition: SliceDefinition) -> (),
-    operation: (definition: OperationDefinition) -> PlayerDataTypes.Operation<unknown, unknown>,
+    operation: (definition: OperationDefinition) -> KuraTypes.Operation<unknown, unknown>,
     -- A `beforeSave` collector of a declared slice: what it returns replaces the slice, nil
     -- changes nothing.
-    collect: (slice: string, collect: (id: PlayerDataTypes.Id, data: unknown) -> unknown) -> (),
+    collect: (slice: string, collect: (id: KuraTypes.Id, data: unknown) -> unknown) -> (),
     -- Loads a record and takes its session. Yields. Nil when the load failed.
-    load: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Session?,
-    -- The same as a tool does it (`PlayerDataTypes.LoadMode`, "quiet"): no holder is asked for
+    load: (id: KuraTypes.Id) -> KuraTypes.Session?,
+    -- The same as a tool does it (`KuraTypes.LoadMode`, "quiet"): no holder is asked for
     -- its record. Yields. Nil with the reason when the record was not taken.
-    loadQuiet: (id: PlayerDataTypes.Id) -> (PlayerDataTypes.Session?, string?),
+    loadQuiet: (id: KuraTypes.Id) -> (KuraTypes.Session?, string?),
     -- Saves and releases. Yields.
-    release: (session: PlayerDataTypes.Session) -> PlayerDataTypes.SaveOutcome,
-    save: (session: PlayerDataTypes.Session) -> PlayerDataTypes.SaveOutcome,
+    release: (session: KuraTypes.Session) -> KuraTypes.SaveOutcome,
+    save: (session: KuraTypes.Session) -> KuraTypes.SaveOutcome,
     -- The value of a slice of a held record, nil when no session is held.
-    read: (id: PlayerDataTypes.Id, slice: string) -> unknown,
-    apply: (id: PlayerDataTypes.Id, operation: string, args: unknown) -> PlayerDataTypes.Moved,
-    canMoveValue: (id: PlayerDataTypes.Id) -> boolean,
+    read: (id: KuraTypes.Id, slice: string) -> unknown,
+    apply: (id: KuraTypes.Id, operation: string, args: unknown) -> KuraTypes.Moved,
+    canMoveValue: (id: KuraTypes.Id) -> boolean,
 }
 
 -- One simulated server with the library and the test game on it.
@@ -62,7 +62,7 @@ export type Node = {
     server: WorldTypes.Server,
     core: Core,
     -- The signals of the instance.
-    signals: PlayerDataTypes.PlayerDataSignals,
+    signals: KuraTypes.StoreSignals,
     inbox: InboxTypes.Inbox,
     drops: DropTypes.Drops,
     orders: OrdersTypes.Orders,
@@ -73,7 +73,7 @@ export type Node = {
     letter: InboxTypes.Transfer,
     items: DropTypes.Kind<unknown>,
     -- The sessions this server took, by user id.
-    sessions: { [number]: PlayerDataTypes.Session },
+    sessions: { [number]: KuraTypes.Session },
 }
 
 export type NodeOptions = {

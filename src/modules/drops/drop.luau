@@ -10,7 +10,7 @@
 -- hold a buffer), or what the `drop` operation answered.
 local DropFormat = require("./DropFormat")
 local DropTypes = require("./DropTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local deepCopy = require("../../libraries/deepCopy")
 local isStorable = require("../../libraries/isStorable")
 local readGround = require("./readGround")
@@ -19,11 +19,11 @@ local takeBack = require("./takeBack")
 
 local function drop<A>(
     state: DropTypes.State,
-    id: PlayerDataTypes.Id,
+    id: KuraTypes.Id,
     declared: DropTypes.Kind<A>,
     item: string,
     args: A
-): PlayerDataTypes.Result<nil>
+): KuraTypes.Result<nil>
     local host = state.host
     local kind = declared.stored
     if state.kinds[kind.name] ~= kind then

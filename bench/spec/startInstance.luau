@@ -2,9 +2,9 @@
 -- or a live server would run it (requirement C4), with the options a spec gives. The clock of
 -- `os.clock` is the world's plus `time.now`, which the spec moves by hand to time a copy.
 local InstanceTypes = require("./InstanceTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
-local createPlayerData = require("../../src/core/store/createPlayerData")
+local createStore = require("../../src/core/store/createStore")
 
 local function startInstance(
     environment: InstanceTypes.Environment,
@@ -26,8 +26,8 @@ local function startInstance(
         end
     end
     -- The names and values of the options are checked by the instance at run time (C2).
-    local playerData = createPlayerData((config :: unknown) :: PlayerDataTypes.Config)
-    return { playerData = playerData, world = world, time = time }
+    local store = createStore((config :: unknown) :: KuraTypes.Config)
+    return { store = store, world = world, time = time }
 end
 
 return startInstance

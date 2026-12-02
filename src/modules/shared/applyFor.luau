@@ -7,7 +7,7 @@
 -- Refused at once, nothing changed: "NotLoaded", "NotConfirmed" (an operation with `take` while
 -- value may not leave), "Closing", "Limited" (`maxIntents` waiting), "Invalid" (arguments a data
 -- store refuses), or what `take` answered.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedTypes = require("./SharedTypes")
 local askSave = require("./askSave")
 local createPending = require("../../libraries/createPending")
@@ -18,17 +18,17 @@ local refusedPending = require("../../libraries/refusedPending")
 
 local function applyFor(
     state: SharedTypes.State,
-    id: PlayerDataTypes.Id,
+    id: KuraTypes.Id,
     sharedId: string,
     name: string,
     args: unknown
-): PlayerDataTypes.Pending<nil>
+): KuraTypes.Pending<nil>
     local host = state.host
     local declared = state.declared[name]
     state.keyOf(sharedId)
     local record = host.recordOf(id)
     local label = `{record}>{state.kind}/{sharedId}`
-    local function refused(reason: PlayerDataTypes.Reason, detail: unknown?): PlayerDataTypes.Pending<nil>
+    local function refused(reason: KuraTypes.Reason, detail: unknown?): KuraTypes.Pending<nil>
         return refusedPending(label, host.services.tasks.resume, state.raise, reason, detail)
     end
     local session = host.sessionOf(record)

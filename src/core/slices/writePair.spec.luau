@@ -1,7 +1,7 @@
 -- The pair a save writes a slice in (design 30.5, 33.2): the newest switched pair among the pairs
 -- the build can write, the newest pair otherwise, and what was written while the switches cannot
 -- be read.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local declareSlice = require("./declareSlice")
@@ -11,7 +11,7 @@ local function identity(value: unknown): unknown
     return value
 end
 
-local codec: PlayerDataTypes.AnyCodec = { encode = identity, decode = identity }
+local codec: KuraTypes.AnyCodec = { encode = identity, decode = identity }
 
 -- A slice with two codec entries and three steps; step 1 has no way back unless `allDown`.
 local function registryWith(

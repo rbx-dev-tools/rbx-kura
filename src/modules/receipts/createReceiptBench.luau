@@ -2,15 +2,15 @@
 -- (`testing/createMemoryWorld`), each with an instance of the core, the module, and a wallet that
 -- counts how many times each purchase was granted. The data stores answer at once; `hold` makes
 -- the writes of one server wait until `resume`, so a spec can act while a save is in flight.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ReceiptBenchFormat = require("./ReceiptBenchFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../../core/store/createPlayerData")
 local createReceipts = require("./createReceipts")
+local createStore = require("../../core/store/createStore")
 local readRecord = require("../../core/record/readRecord")
 local watchPlugins = require("../../testing/watchPlugins")
 
@@ -40,7 +40,7 @@ end
 
 local function createReceiptBench(): Bench
     local world = createMemoryWorld()
-    local naming: PlayerDataTypes.PlayerData? = nil
+    local naming: KuraTypes.Store? = nil
 
     local function createServer(job: string, config: ReceiptTypes.Config?): Server
         local services = world.server(job)
@@ -49,7 +49,7 @@ local function createReceiptBench(): Bench
         local saves = 0
         local inner = services.dataStores.get
         services.dataStores.get = function(name: string): ServiceTypes.DataStore
-            local store = inner(name)
+            local dataStore = inner(name)
             return {
                 UpdateAsync = function(
                     _,
@@ -60,23 +60,23 @@ local function createReceiptBench(): Bench
                         table.insert(parked, coroutine.running())
                         coroutine.yield()
                     end
-                    return store:UpdateAsync(key, transform)
+                    return dataStore:UpdateAsync(key, transform)
                 end,
                 SetAsync = function(_, key: string, value: unknown): string
-                    return store:SetAsync(key, value)
+                    return dataStore:SetAsync(key, value)
                 end,
             }
         end
 
-        local playerData, plugins = watchPlugins(createPlayerData({
+        local store, plugins = watchPlugins(createStore({
             services = services,
             game = "spec",
             dataVersion = 1,
             environment = "test",
         }))
-        naming = naming or playerData
+        naming = naming or store
         local empty: Wallet = { coins = 0, grants = {} }
-        local wallet = playerData.slice({ key = "wallet", default = empty })
+        local wallet = store.slice({ key = "wallet", default = empty })
         wallet.total("coins", function(data: Wallet): number
             return data.coins
         end)
@@ -91,22 +91,22 @@ local function createReceiptBench(): Bench
                 return { coins = data.coins + args.coins, grants = grants }, data.coins + args.coins
             end,
         })
-        local receipts = createReceipts(playerData, config)
-        playerData.signals.saved.connect(function()
+        local receipts = createReceipts(store, config)
+        store.signals.saved.connect(function()
             saves += 1
         end)
-        local handles: { [number]: PlayerDataTypes.Session } = {}
+        local handles: { [number]: KuraTypes.Session } = {}
 
         return {
             job = job,
-            playerData = playerData,
+            store = store,
             receipts = receipts,
             plugin = plugins[1],
             grantCoins = grantCoins,
             load = function(id: number): boolean
-                local answer: { result: PlayerDataTypes.Result<PlayerDataTypes.Session>? } = {}
+                local answer: { result: KuraTypes.Result<KuraTypes.Session>? } = {}
                 services.tasks.spawn(function()
-                    answer.result = playerData.loadAsync(id)
+                    answer.result = store.loadAsync(id)
                 end)
                 local waited = 0
                 while answer.result == nil and waited < LOAD_SECONDS do
@@ -125,7 +125,7 @@ local function createReceiptBench(): Bench
                 handles[id] = nil
                 if handle ~= nil then
                     services.tasks.spawn(function()
-                        playerData.releaseAsync(handle)
+                        store.releaseAsync(handle)
                     end)
                 end
             end,
@@ -142,7 +142,7 @@ local function createReceiptBench(): Bench
                 end
             end,
             wallet = function(id: number): Wallet?
-                return playerData.read(id, wallet)
+                return store.read(id, wallet)
             end,
             saves = function(): number
                 return saves

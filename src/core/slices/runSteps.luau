@@ -14,8 +14,8 @@
 -- runs, then once it ran and the step after each label it reads ran too (a retired source read
 -- after its last step counts as nil): a total that changes refuses, unless it went down and the
 -- move names it in `loses` (S6).
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceTypes = require("./SliceTypes")
 local callGame = require("../../libraries/callGame")
 local deepCopy = require("../../libraries/deepCopy")
@@ -27,7 +27,7 @@ local stepName = require("./stepName")
 -- A move whose totals wait for the steps that drop what moved.
 type Pending = {
     name: string,
-    step: PlayerDataTypes.Migration,
+    step: KuraTypes.Migration,
     before: { [string]: number },
     after: { [string]: unknown },
     -- The step each source still waits for, by source.

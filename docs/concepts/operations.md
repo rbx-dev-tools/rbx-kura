@@ -12,7 +12,7 @@ local earnCoins = CoinsSlice.operation({
     end,
 })
 
-local result = playerData.apply(userId, earnCoins, 25) -- `apply(userId, earnCoins, "ten")` is a type error
+local result = store.apply(userId, earnCoins, 25) -- `apply(userId, earnCoins, "ten")` is a type error
 ```
 
 `run` takes the current value and the arguments, and returns the new value and a result. Returning `nil` as the new value refuses the operation: nothing changes, and the call answers `{ ok = false, reason = "Refused", detail = <the result> }`. An operation that can refuse states its results, `run = function(data, amount: number): (Coins?, number)`: under LuauSolverV2 the results of a function are taken from its first `return`, and `nil` there is not a `Coins` ([design 9.4](../design.md#94-completion-and-type-errors-under-both-solvers)). `run` must be pure and must not yield; a yield refuses the call with `Yielded`. What it is given depends on the writing mode of its slice (`writes`). In `"copy"`, the default, it gets a private copy it may change in place and return: the library then gives every table it did not change back its old identity, so the copy costs nothing downstream, but the copy itself costs about 60 µs on ordinary slices and milliseconds on an inventory of thousands of items. In `"clone"`, for such a big slice, it gets the frozen value and clones along the path it changes (`table.clone`); a forgotten clone raises. In Studio, a copy over about 1 ms warns, naming the slice. In Studio and in tests each operation also runs twice and must give the same result twice, and each save replays what was applied since the last one (`doubleRun`, `replayCheck`): a clock, a random number or outside state read by `run` is reported.
@@ -32,7 +32,7 @@ local claimDaily = RewardsSlice.action({
     end,
 })
 
-local result = playerData.apply(userId, claimDaily) -- `apply(userId, claimDaily, 1)` is a type error
+local result = store.apply(userId, claimDaily) -- `apply(userId, claimDaily, 1)` is a type error
 ```
 
 It is an operation in every other way: the same `once`, `category` and `writes`, the same `step(userId, claimDaily)` in `applyAll`, and the same events. An `operation` whose `run` ignores its arguments still works, but the old type solver then does not know its arguments are nil and asks for one at the call.
@@ -57,7 +57,7 @@ local redeemCode = CoinsSlice.operation({
     end,
 })
 
-local result = playerData.apply(userId, redeemCode, "SUMMER")
+local result = store.apply(userId, redeemCode, "SUMMER")
 if not result.ok and result.reason == "Duplicate" then
     -- already redeemed: result.detail is "Code.SUMMER"
 end
@@ -80,9 +80,9 @@ An `update` is enough for most changes. An operation is what you use when the ch
 Buying an item lowers coins in one slice and adds the item in another. Both must happen, or neither:
 
 ```luau
-local bought = playerData.applyAll({
-    playerData.step(userId, spendCoins, 100),
-    playerData.step(userId, addSword, { id = "sword-00f3" }),
+local bought = store.applyAll({
+    store.step(userId, spendCoins, 100),
+    store.step(userId, addSword, { id = "sword-00f3" }),
 })
 ```
 
@@ -91,14 +91,14 @@ local bought = playerData.applyAll({
 A step can also be a plain update, built by `edit`, so a change of several slices needs no operation to be named first:
 
 ```luau
-local edited = playerData.applyAll({
-    playerData.edit(userId, settings, function(data: Settings): Settings?
+local edited = store.applyAll({
+    store.edit(userId, settings, function(data: Settings): Settings?
         return { volume = volume, theme = data.theme }
     end),
-    playerData.edit(userId, inventory, function(data: Inventory): Inventory?
+    store.edit(userId, inventory, function(data: Inventory): Inventory?
         return withItem(data, "pickaxe-01")
     end),
-    playerData.step(userId, addCoins, 10),
+    store.step(userId, addCoins, 10),
 })
 ```
 

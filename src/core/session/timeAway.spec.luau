@@ -2,7 +2,7 @@
 -- one key, the acquiring write of this session and the last owner write before it, folded into
 -- `meta.clock` by whichever write came next. Never a server's clock.
 local InboxTypes = require("../../modules/inbox/InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionFormat = require("./SessionFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
@@ -31,58 +31,58 @@ local function skewed(world: TestingTypes.MemoryWorld, offset: number): TestingT
     return shifted
 end
 
-local function infoOf(playerData: PlayerDataTypes.PlayerData): PlayerDataTypes.RecordInfo
-    local info = playerData.info(USER)
+local function infoOf(store: KuraTypes.Store): KuraTypes.RecordInfo
+    local info = store.info(USER)
     if info == nil then
         error("no session is held")
     end
     return info
 end
 
-local function release(playerData: PlayerDataTypes.PlayerData)
-    local session = playerData.sessionOf(USER)
+local function release(store: KuraTypes.Store)
+    local session = store.sessionOf(USER)
     if session == nil then
         error("no session is held")
     end
-    assert(playerData.releaseAsync(session) == "Saved", "the release landed")
+    assert(store.releaseAsync(session) == "Saved", "the release landed")
 end
 
 return function(spec: SpecTypes.Spec)
     spec.test("across a release and a load on servers an hour apart, the time away is the service's", function(expect)
         local world = createMemoryWorld()
         local a = createCoinsGame(world, "a")
-        expect.truthy(a.playerData.loadAsync(USER).ok)
-        local first = infoOf(a.playerData)
+        expect.truthy(a.store.loadAsync(USER).ok)
+        local first = infoOf(a.store)
         expect.equal(first.awaySeconds, nil, "a first session has no time away")
         expect.equal(first.lastOwnerWrite, nil)
         world.advance(60)
-        expect.equal(a.playerData.saveAsync(USER), "Saved")
-        local left = infoOf(a.playerData).updated or 0
-        release(a.playerData)
+        expect.equal(a.store.saveAsync(USER), "Saved")
+        local left = infoOf(a.store).updated or 0
+        release(a.store)
         local released = left
 
         world.advance(600)
         local ahead = createCoinsGame(skewed(world, HOUR), "b")
-        expect.truthy(ahead.playerData.loadAsync(USER).ok)
-        local info = infoOf(ahead.playerData)
+        expect.truthy(ahead.store.loadAsync(USER).ok)
+        local info = infoOf(ahead.store)
         expect.truthy(info.loaded ~= nil and info.lastOwnerWrite ~= nil, "both stamps")
         expect.equal((info.loaded or 0) - (info.lastOwnerWrite or 0), info.awaySeconds)
         expect.equal(info.awaySeconds, 600, "the service's gap, not the hour between the servers")
         expect.truthy((info.lastOwnerWrite or 0) >= released, "the release is the last owner write")
-        release(ahead.playerData)
+        release(ahead.store)
 
         world.advance(300)
         local behind = createCoinsGame(skewed(world, -HOUR), "c")
-        expect.truthy(behind.playerData.loadAsync(USER).ok)
-        expect.equal(infoOf(behind.playerData).awaySeconds, 300, "and an hour behind")
+        expect.truthy(behind.store.loadAsync(USER).ok)
+        expect.equal(infoOf(behind.store).awaySeconds, 300, "and an hour behind")
     end)
 
     spec.test("a deposit while the player is away does not shorten the time away", function(expect)
         local world = createMemoryWorld()
         local a = createCoinsGame(world, "a")
-        expect.truthy(a.playerData.loadAsync(USER).ok)
+        expect.truthy(a.store.loadAsync(USER).ok)
         world.advance(30)
-        release(a.playerData)
+        release(a.store)
         world.advance(400)
         local entry: InboxTypes.Delivery = {
             from = "player/u1001",
@@ -97,23 +97,23 @@ return function(spec: SpecTypes.Spec)
         expect.equal(deposit(world.server("sender"), place, entry, limits), "Delivered")
         world.advance(200)
         local b = createCoinsGame(world, "b")
-        expect.truthy(b.playerData.loadAsync(USER).ok)
-        expect.equal(infoOf(b.playerData).awaySeconds, 600, "from the release, not from the deposit")
+        expect.truthy(b.store.loadAsync(USER).ok)
+        expect.equal(infoOf(b.store).awaySeconds, 600, "from the release, not from the deposit")
     end)
 
     spec.test("after a crash the time away is over by one renewal period at most, never under", function(expect)
         local world = createMemoryWorld()
         local a = createCoinsGame(world, "a")
-        expect.truthy(a.playerData.loadAsync(USER).ok)
+        expect.truthy(a.store.loadAsync(USER).ok)
         world.advance(SessionFormat.RENEW_PERIOD_SECONDS * 3 + 4)
-        local crashedAt = (infoOf(a.playerData).loaded or 0) + SessionFormat.RENEW_PERIOD_SECONDS * 3 + 4
+        local crashedAt = (infoOf(a.store).loaded or 0) + SessionFormat.RENEW_PERIOD_SECONDS * 3 + 4
         world.stop("a")
         local b = createCoinsGame(world, "b")
         local result = b.startLoad(USER)
         world.advance(120)
         local loaded = result()
         expect.truthy(loaded ~= nil and loaded.ok, "taken over")
-        local info = infoOf(b.playerData)
+        local info = infoOf(b.store)
         local gap = (info.loaded or 0) - crashedAt
         local away = info.awaySeconds or -1
         expect.truthy(away >= gap, `never under: {away} for a gap of {gap}`)
@@ -123,20 +123,20 @@ return function(spec: SpecTypes.Spec)
     spec.test("a tool's quiet session neither counts nor shortens the time away", function(expect)
         local world = createMemoryWorld()
         local a = createCoinsGame(world, "a")
-        expect.truthy(a.playerData.loadAsync(USER).ok)
+        expect.truthy(a.store.loadAsync(USER).ok)
         world.advance(30)
-        release(a.playerData)
+        release(a.store)
         world.advance(100)
         local tool = createCoinsGame(world, "tool")
-        expect.truthy(tool.playerData.loadAsync(USER, nil, "quiet").ok)
-        expect.equal(infoOf(tool.playerData).awaySeconds, nil, "a tool has no time away")
+        expect.truthy(tool.store.loadAsync(USER, nil, "quiet").ok)
+        expect.equal(infoOf(tool.store).awaySeconds, nil, "a tool has no time away")
         world.advance(50)
-        expect.equal(tool.playerData.saveAsync(USER), "Saved")
-        release(tool.playerData)
+        expect.equal(tool.store.saveAsync(USER), "Saved")
+        release(tool.store)
         world.advance(50)
         local b = createCoinsGame(world, "b")
-        expect.truthy(b.playerData.loadAsync(USER).ok)
-        local info = infoOf(b.playerData)
+        expect.truthy(b.store.loadAsync(USER).ok)
+        local info = infoOf(b.store)
         expect.equal(info.sessions, 2, "the tool's session does not count")
         expect.equal(info.awaySeconds, 200, "from the player's release")
     end)
@@ -146,9 +146,9 @@ return function(spec: SpecTypes.Spec)
         function(expect)
             local world = createMemoryWorld()
             local a = createCoinsGame(world, "a")
-            expect.truthy(a.playerData.loadAsync(USER).ok)
+            expect.truthy(a.store.loadAsync(USER).ok)
             world.advance(30)
-            release(a.playerData)
+            release(a.store)
             world.advance(90)
             local b = createCoinsGame(world, "b")
             world.failNext("UpdateAsync", KEY, "after")
@@ -157,7 +157,7 @@ return function(spec: SpecTypes.Spec)
             world.advance(1)
             local loaded = result()
             expect.truthy(loaded ~= nil and loaded.ok, "the retry found itself owner")
-            local info = infoOf(b.playerData)
+            local info = infoOf(b.store)
             expect.equal(info.sessions, 2)
             expect.equal(info.awaySeconds, 90, "the stamp of the write that landed")
         end

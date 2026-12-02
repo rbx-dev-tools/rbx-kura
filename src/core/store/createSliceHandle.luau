@@ -8,8 +8,8 @@
 -- step, in one direction or the other, and each value that comes back was checked at run time
 -- against the declaration this handle came from.
 local ControlTypes = require("../control/ControlTypes")
+local KuraTypes = require("../../KuraTypes")
 local OperationTypes = require("../operations/OperationTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local StoreTypes = require("./StoreTypes")
@@ -26,16 +26,16 @@ local observeSlice = require("./observeSlice")
 local turnOnMarkers = require("../operations/turnOnMarkers")
 local update = require("./update")
 
-type Id = PlayerDataTypes.Id
-type Result<R> = PlayerDataTypes.Result<R>
-type Cleanup = PlayerDataTypes.Cleanup
+type Id = KuraTypes.Id
+type Result<R> = KuraTypes.Result<R>
+type Cleanup = KuraTypes.Cleanup
 
 local function createSliceHandle<T>(
     context: SessionTypes.Context,
     entry: SliceTypes.Entry,
     default: T,
     writesOf: (operationDefinition: unknown) -> ControlTypes.Writes
-): PlayerDataTypes.Slice<T>
+): KuraTypes.Slice<T>
     local key = entry.key
 
     -- Declares an operation with its types erased for the registry (A4, A25), and answers its name.
@@ -67,9 +67,7 @@ local function createSliceHandle<T>(
         return declareOperation(context.operations, context.slices, erased).name
     end
 
-    local function operation<A, R>(
-        definition: PlayerDataTypes.OperationDefinition<T, A, R>
-    ): PlayerDataTypes.Operation<A, R, T>
+    local function operation<A, R>(definition: KuraTypes.OperationDefinition<T, A, R>): KuraTypes.Operation<A, R, T>
         local name = declare(
             definition,
             definition.name,
@@ -81,14 +79,14 @@ local function createSliceHandle<T>(
         -- Instantiated through a typed local: the old solver wants a field to match exactly.
         local sample: (args: A) -> R = carryTypes
         local dataSample: () -> T = carryData
-        local handle: PlayerDataTypes.Operation<A, R, T> =
+        local handle: KuraTypes.Operation<A, R, T> =
             { name = name, slice = key, sample = sample, dataSample = dataSample }
         return handle
     end
 
     -- An operation with no arguments (A25): its `run` is called with the data alone, and its handle
     -- takes nil, so `apply(id, action)` is complete under both solvers.
-    local function action<R>(definition: PlayerDataTypes.ActionDefinition<T, R>): PlayerDataTypes.Operation<nil, R, T>
+    local function action<R>(definition: KuraTypes.ActionDefinition<T, R>): KuraTypes.Operation<nil, R, T>
         local name = declare(
             definition,
             definition.name,
@@ -99,7 +97,7 @@ local function createSliceHandle<T>(
         )
         local sample: (args: nil) -> R = carryTypes
         local dataSample: () -> T = carryData
-        local handle: PlayerDataTypes.Operation<nil, R, T> =
+        local handle: KuraTypes.Operation<nil, R, T> =
             { name = name, slice = key, sample = sample, dataSample = dataSample }
         return handle
     end
@@ -144,10 +142,10 @@ local function createSliceHandle<T>(
             local erased: SessionTypes.Listener = (listener :: unknown) :: SessionTypes.Listener
             return addToList(context.listeners, key, erased)
         end,
-        allow = function(hook: PlayerDataTypes.AllowHook): Cleanup
-            -- `playerData.allow` filtered on this slice, as `changed` is `applied` filtered on it:
+        allow = function(hook: KuraTypes.AllowHook): Cleanup
+            -- `store.allow` filtered on this slice, as `changed` is `applied` filtered on it:
             -- the same request and answers, among the other hooks in the order they were added.
-            return addAllowHook(context, function(request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
+            return addAllowHook(context, function(request: KuraTypes.Request): KuraTypes.Reason?
                 if request.slice ~= key then
                     return nil
                 end

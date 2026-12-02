@@ -5,18 +5,18 @@
 --
 -- `change` replaces members of the host the module is given, in place: a host that lacks a hook,
 -- steps that throw, a save that answers what the spec wants.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local TransactionTypes = require("./TransactionTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local registerTransactions = require("./registerTransactions")
 
-local function createTransactionBench(change: ((host: PlayerDataTypes.Host) -> ())?): TestingTypes.TransactionBench
+local function createTransactionBench(change: ((host: KuraTypes.Host) -> ())?): TestingTypes.TransactionBench
     local world = createMemoryWorld()
     local game = createCoinsGame(world, "a")
-    local playerData = game.playerData
-    local host = table.clone(playerData.host)
+    local store = game.store
+    local host = table.clone(store.host)
     if change ~= nil then
         change(host)
     end
@@ -42,7 +42,7 @@ local function createTransactionBench(change: ((host: PlayerDataTypes.Host) -> (
     local transactions, state = registerTransactions(host, { decisions = decisions })
     return {
         world = world,
-        playerData = playerData,
+        store = store,
         host = host,
         transactions = transactions,
         state = state,
@@ -51,17 +51,17 @@ local function createTransactionBench(change: ((host: PlayerDataTypes.Host) -> (
         calls = calls,
         balance = game.balance,
         coins = game.coins,
-        load = function(id: PlayerDataTypes.Id): PlayerDataTypes.Session
-            local loaded = playerData.loadAsync(id)
+        load = function(id: KuraTypes.Id): KuraTypes.Session
+            local loaded = store.loadAsync(id)
             if not loaded.ok then
                 error(`the record of {id} did not load: {loaded.reason}`, 0)
             end
             return loaded.value
         end,
-        spend = function(id: PlayerDataTypes.Id, amount: number): PlayerDataTypes.OperationStep
+        spend = function(id: KuraTypes.Id, amount: number): KuraTypes.OperationStep
             return transactions.step(id, game.spend, amount)
         end,
-        earn = function(id: PlayerDataTypes.Id, amount: number): PlayerDataTypes.OperationStep
+        earn = function(id: KuraTypes.Id, amount: number): KuraTypes.OperationStep
             return transactions.step(id, game.earn, amount)
         end,
     }

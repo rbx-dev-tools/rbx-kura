@@ -1,7 +1,7 @@
 -- Types of control (design 18, requirements C1 to C4): the options a game sets, where it may set
 -- each one, and the settings in force once the defaults and the development checks are applied.
 
--- Where an option is set: on the instance (`createPlayerData`), on a slice (`slice`), or on an
+-- Where an option is set: on the instance (`createStore`), on a slice (`slice`), or on an
 -- operation (`operation`).
 export type Scope = "instance" | "slice" | "operation"
 

@@ -2,13 +2,13 @@
 -- plug-in and returns its API. A game without transfers never calls this, and its records carry
 -- none of the zones.
 --
---   local inbox = createInbox(playerData)
+--   local inbox = createInbox(store)
 --   local giftCoins = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
 --   local gift = inbox.send(fromUserId, toUserId, giftCoins, { amount = 50 })
 --   gift.settled(function(result) end)
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local endSource = require("./endSource")
 local mergeInbox = require("./mergeInbox")
 local readDeliveries = require("./readDeliveries")
@@ -18,11 +18,8 @@ local settleSave = require("./settleSave")
 local transfer = require("./transfer")
 local withdraw = require("./withdraw")
 
-local function createInbox(
-    playerData: PlayerDataTypes.PlayerData,
-    config: InboxTypes.Config?
-): (InboxTypes.Inbox, InboxTypes.State)
-    local host = playerData.host
+local function createInbox(store: KuraTypes.Store, config: InboxTypes.Config?): (InboxTypes.Inbox, InboxTypes.State)
+    local host = store.host
     local state: InboxTypes.State = {
         host = host,
         raise = host.services.report.fail,
@@ -34,8 +31,8 @@ local function createInbox(
         transfers = {},
         sources = {},
         savedApplied = {},
-        firstSeq = function(id: PlayerDataTypes.Id): number
-            local info = playerData.info(id)
+        firstSeq = function(id: KuraTypes.Id): number
+            local info = store.info(id)
             local created = if info ~= nil then info.created else nil
             return if created ~= nil then math.floor(created * 1000 + 0.5) else 0
         end,
@@ -53,22 +50,22 @@ local function createInbox(
         },
         merge = mergeInbox,
         afterSave = function(
-            session: PlayerDataTypes.Session,
-            outcome: PlayerDataTypes.SaveOutcome,
+            session: KuraTypes.Session,
+            outcome: KuraTypes.SaveOutcome,
             seen: { [string]: unknown },
-            save: PlayerDataTypes.SaveContext
+            save: KuraTypes.SaveContext
         )
             settleSave(state, session, outcome, seen, save)
         end,
-        resolveOnLoad = function(session: PlayerDataTypes.Session, seen: { [string]: unknown }): boolean
+        resolveOnLoad = function(session: KuraTypes.Session, seen: { [string]: unknown }): boolean
             return resolveLoad(state, session, seen)
         end,
     })
-    host.ended(function(session: PlayerDataTypes.Session)
+    host.ended(function(session: KuraTypes.Session)
         endSource(state, session)
     end)
 
-    local function zoneOf(id: PlayerDataTypes.Id, zone: string): { [string]: InboxTypes.Delivery }
+    local function zoneOf(id: KuraTypes.Id, zone: string): { [string]: InboxTypes.Delivery }
         local session = host.sessionOf(host.recordOf(id))
         if session == nil then
             return {}
@@ -81,20 +78,20 @@ local function createInbox(
             return transfer(state, definition)
         end,
         send = function(
-            fromId: PlayerDataTypes.Id,
-            toId: PlayerDataTypes.Id,
+            fromId: KuraTypes.Id,
+            toId: KuraTypes.Id,
             declared: InboxTypes.Transfer,
             args: unknown
-        ): PlayerDataTypes.Pending<nil>
+        ): KuraTypes.Pending<nil>
             return send(state, fromId, toId, declared, args)
         end,
-        parked = function(id: PlayerDataTypes.Id): { [string]: InboxTypes.Delivery }
+        parked = function(id: KuraTypes.Id): { [string]: InboxTypes.Delivery }
             return zoneOf(id, InboxFormat.ZONE_PARKED)
         end,
-        outgoing = function(id: PlayerDataTypes.Id): { [string]: InboxTypes.Delivery }
+        outgoing = function(id: KuraTypes.Id): { [string]: InboxTypes.Delivery }
             return zoneOf(id, InboxFormat.ZONE_OUTBOX)
         end,
-        withdraw = function(id: PlayerDataTypes.Id, key: string): PlayerDataTypes.Result<nil>
+        withdraw = function(id: KuraTypes.Id, key: string): KuraTypes.Result<nil>
             return withdraw(state, id, key)
         end,
     }

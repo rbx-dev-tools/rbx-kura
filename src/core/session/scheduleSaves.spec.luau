@@ -1,13 +1,13 @@
 -- The periodic saves under the request budget (requirements E3, E6, design 23.4), from the public
 -- API on the memory world, whose servers are given a budget port here: the allowance the reserve
 -- leaves, the order of the classes, a low server budget, a throttle code, and `saveAsync` limited.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../store/createPlayerData")
+local createStore = require("../store/createStore")
 
 local FIRST_USER = 1234567890
 
@@ -16,8 +16,8 @@ type Coins = { balance: number }
 -- What the spec sets and reads of one server: how many players it says it has, what its budgets
 -- report, the error its next UpdateAsync raises, and when each UpdateAsync left, by key.
 type Server = {
-    playerData: PlayerDataTypes.PlayerData,
-    coins: PlayerDataTypes.Slice<Coins>,
+    store: KuraTypes.Store,
+    coins: KuraTypes.Slice<Coins>,
     players: number,
     available: number,
     raise: string?,
@@ -33,7 +33,7 @@ local function createServer(reserve: number?, players: number): Server
     local server: Server
     local get = services.dataStores.get
     services.dataStores.get = function(name: string): ServiceTypes.DataStore
-        local store = get(name)
+        local dataStore = get(name)
         return {
             UpdateAsync = function(_, key: string, transform: ServiceTypes.Transform)
                 local sent = server.writes[key] or {}
@@ -44,10 +44,10 @@ local function createServer(reserve: number?, players: number): Server
                     server.raise = nil
                     error(message, 0)
                 end
-                return store:UpdateAsync(key, transform)
+                return dataStore:UpdateAsync(key, transform)
             end,
             SetAsync = function(_, key: string, value: unknown): string
-                return store:SetAsync(key, value)
+                return dataStore:SetAsync(key, value)
             end,
         }
     end
@@ -60,7 +60,7 @@ local function createServer(reserve: number?, players: number): Server
             return server.players
         end,
     }
-    local playerData = createPlayerData({
+    local store = createStore({
         services = services,
         game = "spec",
         dataVersion = 1,
@@ -70,8 +70,8 @@ local function createServer(reserve: number?, players: number): Server
     local empty: Coins = { balance = 0 }
     local noError: string? = nil
     local built: Server = {
-        playerData = playerData,
-        coins = playerData.slice({ key = "coins", default = empty }),
+        store = store,
+        coins = store.slice({ key = "coins", default = empty }),
         players = players,
         available = 1000000,
         raise = noError,
@@ -106,7 +106,7 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("with room in the budget a record is saved at every period", function(expect)
         local server = createServer(nil, 1)
-        expect.truthy(server.playerData.loadAsync(FIRST_USER).ok)
+        expect.truthy(server.store.loadAsync(FIRST_USER).ok)
         server.world.advance(300)
         local longest, count = gaps(server, FIRST_USER)
         expect.truthy(count >= 30, `a write every {SessionFormat.RENEW_PERIOD_SECONDS} s, got {count} in 300 s`)
@@ -118,11 +118,11 @@ return function(spec: SpecTypes.Spec)
         -- Twenty players bring 400 writes a minute: a reserve of 0.99 leaves the library 4, where
         -- the renewal of the one record it holds takes 6.
         local server = createServer(0.99, 20)
-        expect.truthy(server.playerData.loadAsync(FIRST_USER).ok)
+        expect.truthy(server.store.loadAsync(FIRST_USER).ok)
         local frozen = 0
         for _ = 1, 600 do
             server.world.advance(1)
-            if not server.playerData.canMoveValue(FIRST_USER) then
+            if not server.store.canMoveValue(FIRST_USER) then
                 frozen += 1
             end
         end
@@ -139,8 +139,8 @@ return function(spec: SpecTypes.Spec)
         -- records held take 12.
         local server = createServer(0.97, 20)
         local busy, idle = FIRST_USER, FIRST_USER + 1
-        expect.truthy(server.playerData.loadAsync(busy).ok)
-        expect.truthy(server.playerData.loadAsync(idle).ok)
+        expect.truthy(server.store.loadAsync(busy).ok)
+        expect.truthy(server.store.loadAsync(idle).ok)
         for _ = 1, 600 do
             server.world.advance(1)
             earn(server, busy)
@@ -161,14 +161,14 @@ return function(spec: SpecTypes.Spec)
         -- a minute, which the renewals and a few visits fill. Nothing is under pressure: the
         -- allowance is measured against the base of the experience, and no renewal waits.
         local server = createServer(nil, 1)
-        expect.truthy(server.playerData.loadAsync(FIRST_USER).ok)
+        expect.truthy(server.store.loadAsync(FIRST_USER).ok)
         for round = 1, 30 do
             server.world.advance(10)
             -- A visit: a load and a release, two writes that cannot wait.
-            local visitor = server.playerData.loadAsync(FIRST_USER + round)
+            local visitor = server.store.loadAsync(FIRST_USER + round)
             expect.truthy(visitor.ok)
             if visitor.ok then
-                server.playerData.releaseAsync(visitor.value)
+                server.store.releaseAsync(visitor.value)
             end
         end
         local longest, count = gaps(server, FIRST_USER)
@@ -184,7 +184,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a low server budget holds the renewals back, and is not polled in a loop", function(expect)
         local server = createServer(nil, 1)
-        expect.truthy(server.playerData.loadAsync(FIRST_USER).ok)
+        expect.truthy(server.store.loadAsync(FIRST_USER).ok)
         server.world.advance(5)
         server.available = 0
         server.reads = 0
@@ -194,7 +194,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(longest >= SessionFormat.RENEW_STRETCH_SECONDS - 0.5, `stretched, got {longest} s`)
         expect.truthy(longest <= SessionFormat.RENEW_STRETCH_SECONDS + 0.5, `and no further, got {longest} s`)
         expect.truthy(server.reads <= 120, `the budget is read every few seconds, not in a loop: {server.reads} reads`)
-        expect.equal(server.playerData.canMoveValue(FIRST_USER), true)
+        expect.equal(server.store.canMoveValue(FIRST_USER), true)
 
         -- The budget is back: the period is back too.
         server.available = 1000000
@@ -223,9 +223,9 @@ return function(spec: SpecTypes.Spec)
         do
             local server = createServer(nil, 2)
             local hit, other = FIRST_USER, FIRST_USER + 1
-            expect.truthy(server.playerData.loadAsync(hit).ok)
+            expect.truthy(server.store.loadAsync(hit).ok)
             server.world.advance(4)
-            expect.truthy(server.playerData.loadAsync(other).ok)
+            expect.truthy(server.store.loadAsync(other).ok)
             -- The next write is the renewal of the first record, at 10 s: it meets the code.
             server.raise = case.message
             server.world.advance(6.5)
@@ -247,34 +247,34 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("saveAsync is limited per record, and refused while the budget has no room", function(expect)
         local server = createServer(nil, 1)
-        expect.truthy(server.playerData.loadAsync(FIRST_USER).ok)
+        expect.truthy(server.store.loadAsync(FIRST_USER).ok)
         local outcomes: { string } = {}
         for _ = 1, 8 do
             earn(server, FIRST_USER)
-            table.insert(outcomes, server.playerData.saveAsync(FIRST_USER))
+            table.insert(outcomes, server.store.saveAsync(FIRST_USER))
         end
         expect.equal(outcomes, { "Saved", "Saved", "Saved", "Saved", "Saved", "Saved", "Failed", "Failed" })
         expect.equal(#server.writes[keyOf(FIRST_USER)], 1 + 6, "a refused save sends nothing")
         expect.equal(server.world.counts["save.limited"], 2)
-        expect.equal(server.playerData.canMoveValue(FIRST_USER), true, "a refused save freezes nothing")
+        expect.equal(server.store.canMoveValue(FIRST_USER), true, "a refused save freezes nothing")
 
         -- The periodic save carries what the refused saves did not send.
         server.world.advance(SessionFormat.RENEW_PERIOD_SECONDS)
         expect.equal(#server.writes[keyOf(FIRST_USER)], 1 + 6 + 1)
         server.world.advance(60)
         earn(server, FIRST_USER)
-        expect.equal(server.playerData.saveAsync(FIRST_USER), "Saved", "a minute later the game may save again")
+        expect.equal(server.store.saveAsync(FIRST_USER), "Saved", "a minute later the game may save again")
 
         -- No room for a save with changes: the allowance of a minute is used.
         local tight = createServer(0.99, 20)
-        expect.truthy(tight.playerData.loadAsync(FIRST_USER).ok)
+        expect.truthy(tight.store.loadAsync(FIRST_USER).ok)
         earn(tight, FIRST_USER)
-        expect.equal(tight.playerData.saveAsync(FIRST_USER), "Saved")
+        expect.equal(tight.store.saveAsync(FIRST_USER), "Saved")
         earn(tight, FIRST_USER)
-        expect.equal(tight.playerData.saveAsync(FIRST_USER), "Saved")
+        expect.equal(tight.store.saveAsync(FIRST_USER), "Saved")
         earn(tight, FIRST_USER)
         expect.equal(
-            tight.playerData.saveAsync(FIRST_USER),
+            tight.store.saveAsync(FIRST_USER),
             "Failed",
             "4 writes a minute, less the room of those that cannot wait"
         )

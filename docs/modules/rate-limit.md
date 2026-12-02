@@ -6,7 +6,7 @@ Each player has a bucket of tokens, `burst` deep and refilled at `perMinute`. An
 
 ## What a game writes
 
-The plug-in is a package of its own, outside the library: copy the folder `plugins/rateLimit` beside it (here as `ServerStorage.RateLimit`). `PlayerData` is the library, `playerData` your instance.
+The plug-in is a package of its own, outside the library: copy the folder `plugins/rateLimit` beside it (here as `ServerStorage.RateLimit`). `Kura` is the library, `store` your instance.
 
 <!-- example: modules/rateLimit -->
 ```luau
@@ -15,8 +15,8 @@ local createRateLimit = require(game:GetService("ServerStorage").RateLimit.creat
 type Sign = { text: string }
 
 -- Before any player is loaded.
-return function(playerData: PlayerData.PlayerData)
-    local sign = playerData.slice<<Sign>>({ key = "sign", default = { text = "" } })
+return function(store: Kura.Store)
+    local sign = store.slice<<Sign>>({ key = "sign", default = { text = "" } })
     local write = sign.operation({
         name = "Signs.write",
         run = function(_data, text: string)
@@ -25,11 +25,11 @@ return function(playerData: PlayerData.PlayerData)
     })
     -- Three writes at once, then one every ten seconds: a fourth in a burst is refused with
     -- "Limited" before it runs, and changes nothing.
-    local limit = createRateLimit(playerData, { operations = { "Signs.write" }, perMinute = 6, burst = 3 })
+    local limit = createRateLimit(store, { operations = { "Signs.write" }, perMinute = 6, burst = 3 })
 
     -- Never yields. Answers why the write was refused, or nil.
-    local function writeSign(userId: number, text: string): PlayerData.Reason?
-        local written = playerData.apply(userId, write, text)
+    local function writeSign(userId: number, text: string): Kura.Reason?
+        local written = store.apply(userId, write, text)
         return if written.ok then nil else written.reason
     end
 
@@ -39,7 +39,7 @@ end
 
 ## The calls
 
-`createRateLimit(playerData, config)`, before any player is loaded. `config.operations` names the operations that count; `perMinute`, the refill (6), and `burst`, the depth (3), have defaults.
+`createRateLimit(store, config)`, before any player is loaded. `config.operations` names the operations that count; `perMinute`, the refill (6), and `burst`, the depth (3), have defaults.
 
 | Call | Yields | What it does |
 |---|---|---|

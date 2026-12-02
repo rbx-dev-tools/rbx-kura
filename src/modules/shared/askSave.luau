@@ -3,11 +3,11 @@
 -- again while an intent of the record is still not queued, which happens when it came after the
 -- snapshot; a save that is not `Saved` ends the request, and the core's own saves carry the
 -- intents later.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedTypes = require("./SharedTypes")
 local readZone = require("./readZone")
 
-local function unsent(state: SharedTypes.State, session: PlayerDataTypes.Session): boolean
+local function unsent(state: SharedTypes.State, session: KuraTypes.Session): boolean
     local zone = readZone(state.host.zone(session, state.zone))
     local queued = state.queued[session.sessionId] or {}
     if zone == nil then
@@ -21,7 +21,7 @@ local function unsent(state: SharedTypes.State, session: PlayerDataTypes.Session
     return false
 end
 
-local function askSave(state: SharedTypes.State, session: PlayerDataTypes.Session)
+local function askSave(state: SharedTypes.State, session: KuraTypes.Session)
     local id = session.sessionId
     if state.saving[id] then
         return
@@ -29,7 +29,7 @@ local function askSave(state: SharedTypes.State, session: PlayerDataTypes.Sessio
     state.saving[id] = true
     local host = state.host
     host.services.tasks.spawn(function()
-        local outcome: PlayerDataTypes.SaveOutcome = "Saved"
+        local outcome: KuraTypes.SaveOutcome = "Saved"
         while outcome == "Saved" and host.isHeld(session) and unsent(state, session) do
             outcome = host.save(session)
         end

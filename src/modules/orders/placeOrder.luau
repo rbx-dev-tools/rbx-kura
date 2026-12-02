@@ -6,10 +6,10 @@
 -- when the fresh read contradicts it, the cache was stale and the call is sent again: the rule of
 -- the inbox's deposit. A call that raises may have landed: it answers "SaveFailed", and the next
 -- try with the same id answers "Duplicate".
+local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../../core/naming/NamingTypes")
 local OrdersFormat = require("./OrdersFormat")
 local OrdersTypes = require("./OrdersTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
 local answerPlacement = require("./answerPlacement")
 local decideOrder = require("./decideOrder")
@@ -17,7 +17,7 @@ local orderTransform = require("./orderTransform")
 local safeRun = require("../../libraries/safeRun")
 local stampWritten = require("../../core/record/stampWritten")
 
-local function failed(detail: string): PlayerDataTypes.Result<nil>
+local function failed(detail: string): KuraTypes.Result<nil>
     return { ok = false, reason = "SaveFailed", detail = detail }
 end
 
@@ -27,7 +27,7 @@ local function placeOrder(
     orderId: string,
     order: OrdersTypes.SupportOrder,
     limits: OrdersTypes.Limits
-): PlayerDataTypes.Result<nil>
+): KuraTypes.Result<nil>
     local written = stampWritten(services)
     local store = services.dataStores.get(place.store)
     for _ = 1, OrdersFormat.PLACE_CONFIRM_TRIES do

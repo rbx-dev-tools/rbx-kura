@@ -1,16 +1,16 @@
--- The modules of a server of the adapter with its modules (`playerdata-modules`), on top of the
+-- The modules of a server of the adapter with its modules (`kura-modules`), on top of the
 -- core: the coins declared as a total, the audit when the bench listens to it, and the plug-in
 -- `rateLimit` (E6) on the gifts and the chest deposits a player sends.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local GameTypes = require("../game/GameTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local createCoreAudit = require("./createCoreAudit")
 local createRateLimit = require("../../plugins/rateLimit/createRateLimit")
 
 local function startCoreModules(
-    playerData: PlayerDataTypes.PlayerData,
-    gameSlice: PlayerDataTypes.Slice<GameTypes.GameData>,
+    store: KuraTypes.Store,
+    gameSlice: KuraTypes.Slice<GameTypes.GameData>,
     auditSink: ((event: AdapterTypes.AuditEvent) -> ())?
 )
     -- Every server declares the total, the servers the bench boots at rest too: the inbox checks a
@@ -20,9 +20,9 @@ local function startCoreModules(
         return data.coins
     end)
     if auditSink ~= nil then
-        createCoreAudit(playerData, auditSink)
+        createCoreAudit(store, auditSink)
     end
-    createRateLimit(playerData, { operations = CoreAdapterFormat.LIMITED_OPERATIONS })
+    createRateLimit(store, { operations = CoreAdapterFormat.LIMITED_OPERATIONS })
 end
 
 return startCoreModules

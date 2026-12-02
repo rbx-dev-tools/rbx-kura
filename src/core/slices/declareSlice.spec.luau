@@ -1,7 +1,7 @@
 -- Declaring a slice (requirement A2), the validator inferred from its default, and the checks a
 -- new value goes through (E7).
 local CodecTypes = require("../../modules/codecs/CodecTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
@@ -17,7 +17,7 @@ local recordCodec = require("../../modules/codecs/recordCodec")
 
 -- One step, typed where it is written: the old solver takes the shape of the first entry for a
 -- whole list written inline.
-local function step(migration: PlayerDataTypes.Migration): PlayerDataTypes.Migration
+local function step(migration: KuraTypes.Migration): KuraTypes.Migration
     return migration
 end
 
@@ -158,7 +158,7 @@ return function(spec: SpecTypes.Spec)
             },
         })
         expect.equal(#entry.migrations, 3)
-        local refused: { [string]: { steps: { PlayerDataTypes.Migration }, says: string } } = {
+        local refused: { [string]: { steps: { KuraTypes.Migration }, says: string } } = {
             ["neither up nor move"] = {
                 steps = { { up = same }, { label = "later" } },
                 says = 'slice "bag" step 2 ("later") needs an up function, or a move function',
@@ -228,7 +228,7 @@ return function(spec: SpecTypes.Spec)
 
         local default = { data = "" }
         local function declare(key: string, codec: CodecTypes.Codec<typeof(default)>, refuse: boolean?)
-            -- T is erased for the registry, as createPlayerData does.
+            -- T is erased for the registry, as createStore does.
             local erased: SliceTypes.Definition =
                 { key = key, default = default, codec = codec :: any, refuseBuffers = refuse, validate = anything }
             local registry = empty()

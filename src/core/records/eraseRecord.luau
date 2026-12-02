@@ -10,7 +10,7 @@
 --   4. The quarantine copy of the record, if any, is removed (I4, design 32.4).
 --
 -- `userId` is the player the key belongs to, carried in its key info until it is removed.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordsTypes = require("./RecordsTypes")
 local SessionTypes = require("../session/SessionTypes")
 local deletionBlocked = require("./deletionBlocked")
@@ -22,17 +22,13 @@ local releaseHere = require("./releaseHere")
 local removeKey = require("./removeKey")
 local safeCall = require("../../libraries/safeCall")
 
-local function eraseRecord(
-    context: SessionTypes.Context,
-    id: PlayerDataTypes.Id,
-    userId: number?
-): PlayerDataTypes.Reason?
+local function eraseRecord(context: SessionTypes.Context, id: KuraTypes.Id, userId: number?): KuraTypes.Reason?
     local name = nameRecord(context.naming, id, context.services.server.isStudio)
     local here = context.sessions[name.store .. "/" .. name.key]
     if here ~= nil and here.state == "Held" and deletionBlocked(context, here) then
         return "Busy"
     end
-    local unreleased: PlayerDataTypes.Reason? = releaseHere(context, here, "Erased")
+    local unreleased: KuraTypes.Reason? = releaseHere(context, here, "Erased")
     if unreleased ~= nil then
         return unreleased
     end
@@ -40,7 +36,7 @@ local function eraseRecord(
     if fenced == "Held" then
         -- Another server holds it, or did and stopped: a quiet load takes it once its holder is
         -- gone, and gives it back at once.
-        local taken: SessionTypes.Session?, reason: PlayerDataTypes.Reason? = loadSession(context, id, nil, "quiet")
+        local taken: SessionTypes.Session?, reason: KuraTypes.Reason? = loadSession(context, id, nil, "quiet")
         if taken ~= nil then
             local blocked = deletionBlocked(context, taken)
             unreleased = releaseHere(context, taken, "Erased")

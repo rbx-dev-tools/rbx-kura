@@ -2,9 +2,9 @@
 -- by the amounts the debit took, move no other total, and bring in exactly the unique items the
 -- debit took out (I1). Returns what does not match, or nil.
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 
-local function checkCredit(entry: InboxTypes.Delivery, applied: PlayerDataTypes.Moved): string?
+local function checkCredit(entry: InboxTypes.Delivery, applied: KuraTypes.Moved): string?
     for total, amount in entry.amounts do
         local raised = applied.deltas[total] or 0
         if raised ~= amount then

@@ -15,12 +15,12 @@ The library is not on Wally or pesde yet. Add the repository as a git submodule:
 git submodule add https://github.com/rbx-dev-tools/rbx-playerdata vendor/rbx-playerdata
 ```
 
-Then, in your Rojo project file, put its `src` folder in ServerStorage under the name `PlayerData`:
+Then, in your Rojo project file, put its `src` folder in ServerStorage under the name `Kura`:
 
 ```json
 {
   "ServerStorage": {
-    "PlayerData": { "$path": "vendor/rbx-playerdata/src" }
+    "Kura": { "$path": "vendor/rbx-playerdata/src" }
   }
 }
 ```
@@ -35,11 +35,11 @@ Create a Script in ServerScriptService and paste this into it:
 ```luau
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
-local PlayerData = require(ServerStorage.PlayerData)
+local Kura = require(ServerStorage.Kura)
 
-local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
+local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
 
-local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+local coins = store.slice({ key = "coins", default = { balance = 0 } })
 
 local earn = coins.operation({
     name = "Coins.earn",
@@ -48,7 +48,7 @@ local earn = coins.operation({
     end,
 })
 
-PlayerData.bindPlayers(playerData, {
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -70,7 +70,7 @@ end)
 while true do
     task.wait(60)
     for _, player in Players:GetPlayers() do
-        playerData.apply(player.UserId, earn, 10)
+        store.apply(player.UserId, earn, 10)
     end
 end
 ```
@@ -82,9 +82,9 @@ Press Play and wait a minute: the leaderboard shows 10 coins, then 20. Stop, pre
 
 ### What just happened
 
-- **`createPlayerData`** creates the library for your game. `game` is a short name for your game, used in the names of its data stores. `dataVersion` starts at 1. The library finds the Roblox services it needs by itself; a test outside Roblox hands it others with the `services` option ([Studio and testing](guides/studio-and-testing.md)).
+- **`createStore`** creates the library for your game. `game` is a short name for your game, used in the names of its data stores. `dataVersion` starts at 1. The library finds the Roblox services it needs by itself; a test outside Roblox hands it others with the `services` option ([Studio and testing](guides/studio-and-testing.md)).
 - **A slice** is one part of a player's data, owned by one feature: here the coins. It has a key and a default. A new player starts with the default, `{ balance = 0 }`.
-- **An operation** is a named change of a slice. Its `run` function gets the current data and returns the new data. It must not wait, and it must not read anything but its arguments: the library may run it twice to check it. `playerData.apply(userId, earn, 10)` runs it on one player. It never waits either: the change is made in memory, and the library saves it a few seconds later.
+- **An operation** is a named change of a slice. Its `run` function gets the current data and returns the new data. It must not wait, and it must not read anything but its arguments: the library may run it twice to check it. `store.apply(userId, earn, 10)` runs it on one player. It never waits either: the change is made in memory, and the library saves it a few seconds later.
 - **`bindPlayers`** loads the data of each player who joins and saves it when they leave. While a server holds a player's data, it has a **session** for that player: no other server can change that data. If the data cannot be loaded, or another server takes it over, the player is sent away with the message you gave.
 - **`coins.observe`** calls your function with the coins of each player as soon as they are loaded, then again after every change. That is where the leaderboard is updated.
 - **When the server shuts down**, the library saves every player. There is nothing to write.
@@ -107,7 +107,7 @@ Next, the inventory and two operations. Add them after `earn`, before `bindPlaye
 <!-- example: tutorial/shop.shop -->
 ```luau
 type Inventory = { items: { [string]: boolean } }
-local inventory = playerData.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
+local inventory = store.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
 
 local spend = coins.operation({
     name = "Coins.spend",
@@ -143,9 +143,9 @@ local SWORD_PRICE = 100
 local ShopMessage = ReplicatedStorage.ShopMessage
 
 workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
-    local result = playerData.applyAll({
-        playerData.step(player.UserId, spend, SWORD_PRICE),
-        playerData.step(player.UserId, addItem, "Sword"),
+    local result = store.applyAll({
+        store.step(player.UserId, spend, SWORD_PRICE),
+        store.step(player.UserId, addItem, "Sword"),
     })
     if result.ok then
         ShopMessage:FireClient(player, "You bought a sword!")
@@ -161,11 +161,11 @@ end)
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local ServerStorage = game:GetService("ServerStorage")
-    local PlayerData = require(ServerStorage.PlayerData)
+    local Kura = require(ServerStorage.Kura)
 
-    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
@@ -178,7 +178,7 @@ end)
     })
 
     type Inventory = { items: { [string]: boolean } }
-    local inventory = playerData.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
+    local inventory = store.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
 
     local spend = coins.operation({
         name = "Coins.spend",
@@ -201,7 +201,7 @@ end)
         end,
     })
 
-    PlayerData.bindPlayers(playerData, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })
@@ -224,9 +224,9 @@ end)
     local ShopMessage = ReplicatedStorage.ShopMessage
 
     workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
-        local result = playerData.applyAll({
-            playerData.step(player.UserId, spend, SWORD_PRICE),
-            playerData.step(player.UserId, addItem, "Sword"),
+        local result = store.applyAll({
+            store.step(player.UserId, spend, SWORD_PRICE),
+            store.step(player.UserId, addItem, "Sword"),
         })
         if result.ok then
             ShopMessage:FireClient(player, "You bought a sword!")
@@ -236,18 +236,18 @@ end)
     while true do
         task.wait(60)
         for _, player in Players:GetPlayers() do
-            playerData.apply(player.UserId, earn, 10)
+            store.apply(player.UserId, earn, 10)
         end
     end
     ```
 
 ## 4. Sell coins for Robux
 
-Create a developer product in the Creator Hub and note its id. The library handles the purchase with a module, **receipts**. Create it right after `createPlayerData`, before any player is loaded:
+Create a developer product in the Creator Hub and note its id. The library handles the purchase with a module, **receipts**. Create it right after `createStore`, before any player is loaded:
 
 <!-- example: tutorial/robux.receipts -->
 ```luau
-local receipts = PlayerData.createReceipts(playerData)
+local receipts = Kura.createReceipts(store)
 ```
 
 Then tell it which operation a product runs, and with what. Put this with the other declarations, before `bindPlayers`. A purchase of this product runs `earn` with 500:
@@ -278,12 +278,12 @@ A purchase is never lost and never granted twice. The coins and the id of the pu
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local ServerStorage = game:GetService("ServerStorage")
-    local PlayerData = require(ServerStorage.PlayerData)
+    local Kura = require(ServerStorage.Kura)
 
-    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
-    local receipts = PlayerData.createReceipts(playerData)
+    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local receipts = Kura.createReceipts(store)
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
@@ -296,7 +296,7 @@ A purchase is never lost and never granted twice. The coins and the id of the pu
     })
 
     type Inventory = { items: { [string]: boolean } }
-    local inventory = playerData.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
+    local inventory = store.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
 
     local spend = coins.operation({
         name = "Coins.spend",
@@ -324,7 +324,7 @@ A purchase is never lost and never granted twice. The coins and the id of the pu
         return 500
     end)
 
-    PlayerData.bindPlayers(playerData, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })
@@ -351,9 +351,9 @@ A purchase is never lost and never granted twice. The coins and the id of the pu
     local ShopMessage = ReplicatedStorage.ShopMessage
 
     workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
-        local result = playerData.applyAll({
-            playerData.step(player.UserId, spend, SWORD_PRICE),
-            playerData.step(player.UserId, addItem, "Sword"),
+        local result = store.applyAll({
+            store.step(player.UserId, spend, SWORD_PRICE),
+            store.step(player.UserId, addItem, "Sword"),
         })
         if result.ok then
             ShopMessage:FireClient(player, "You bought a sword!")
@@ -363,7 +363,7 @@ A purchase is never lost and never granted twice. The coins and the id of the pu
     while true do
         task.wait(60)
         for _, player in Players:GetPlayers() do
-            playerData.apply(player.UserId, earn, 10)
+            store.apply(player.UserId, earn, 10)
         end
     end
     ```
@@ -374,7 +374,7 @@ A gift takes coins from one player and gives them to another, who may be on this
 
 <!-- example: tutorial/gifts.inbox -->
 ```luau
-local inbox = PlayerData.createInbox(playerData)
+local inbox = Kura.createInbox(store)
 ```
 
 A gift is two operations: one takes the coins from the sender, the other gives them to the receiver. Both get the same arguments. Add them with the other declarations, before `bindPlayers`:
@@ -422,13 +422,13 @@ The coins leave the sender at once. They reach the receiver exactly once: right 
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local ServerStorage = game:GetService("ServerStorage")
-    local PlayerData = require(ServerStorage.PlayerData)
+    local Kura = require(ServerStorage.Kura)
 
-    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
-    local receipts = PlayerData.createReceipts(playerData)
-    local inbox = PlayerData.createInbox(playerData)
+    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local receipts = Kura.createReceipts(store)
+    local inbox = Kura.createInbox(store)
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
@@ -441,7 +441,7 @@ The coins leave the sender at once. They reach the receiver exactly once: right 
     })
 
     type Inventory = { items: { [string]: boolean } }
-    local inventory = playerData.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
+    local inventory = store.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
 
     local spend = coins.operation({
         name = "Coins.spend",
@@ -488,7 +488,7 @@ The coins leave the sender at once. They reach the receiver exactly once: right 
 
     local giftCoins = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })
 
-    PlayerData.bindPlayers(playerData, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })
@@ -515,9 +515,9 @@ The coins leave the sender at once. They reach the receiver exactly once: right 
     local ShopMessage = ReplicatedStorage.ShopMessage
 
     workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
-        local result = playerData.applyAll({
-            playerData.step(player.UserId, spend, SWORD_PRICE),
-            playerData.step(player.UserId, addItem, "Sword"),
+        local result = store.applyAll({
+            store.step(player.UserId, spend, SWORD_PRICE),
+            store.step(player.UserId, addItem, "Sword"),
         })
         if result.ok then
             ShopMessage:FireClient(player, "You bought a sword!")
@@ -534,7 +534,7 @@ The coins leave the sender at once. They reach the receiver exactly once: right 
     while true do
         task.wait(60)
         for _, player in Players:GetPlayers() do
-            playerData.apply(player.UserId, earn, 10)
+            store.apply(player.UserId, earn, 10)
         end
     end
     ```
@@ -552,9 +552,9 @@ Replace the shop handler of step 3 with this one:
 <!-- example: tutorial/refusals.buy -->
 ```luau
 workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
-    local result = playerData.applyAll({
-        playerData.step(player.UserId, spend, SWORD_PRICE),
-        playerData.step(player.UserId, addItem, "Sword"),
+    local result = store.applyAll({
+        store.step(player.UserId, spend, SWORD_PRICE),
+        store.step(player.UserId, addItem, "Sword"),
     })
     if result.ok then
         ShopMessage:FireClient(player, "You bought a sword!")
@@ -579,13 +579,13 @@ Every reason is listed with what to do in [Reasons](reference/reasons.md).
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local ServerStorage = game:GetService("ServerStorage")
-    local PlayerData = require(ServerStorage.PlayerData)
+    local Kura = require(ServerStorage.Kura)
 
-    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
-    local receipts = PlayerData.createReceipts(playerData)
-    local inbox = PlayerData.createInbox(playerData)
+    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local receipts = Kura.createReceipts(store)
+    local inbox = Kura.createInbox(store)
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
@@ -598,7 +598,7 @@ Every reason is listed with what to do in [Reasons](reference/reasons.md).
     })
 
     type Inventory = { items: { [string]: boolean } }
-    local inventory = playerData.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
+    local inventory = store.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
 
     local spend = coins.operation({
         name = "Coins.spend",
@@ -645,7 +645,7 @@ Every reason is listed with what to do in [Reasons](reference/reasons.md).
 
     local giftCoins = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })
 
-    PlayerData.bindPlayers(playerData, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })
@@ -672,9 +672,9 @@ Every reason is listed with what to do in [Reasons](reference/reasons.md).
     local ShopMessage = ReplicatedStorage.ShopMessage
 
     workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
-        local result = playerData.applyAll({
-            playerData.step(player.UserId, spend, SWORD_PRICE),
-            playerData.step(player.UserId, addItem, "Sword"),
+        local result = store.applyAll({
+            store.step(player.UserId, spend, SWORD_PRICE),
+            store.step(player.UserId, addItem, "Sword"),
         })
         if result.ok then
             ShopMessage:FireClient(player, "You bought a sword!")
@@ -699,7 +699,7 @@ Every reason is listed with what to do in [Reasons](reference/reasons.md).
     while true do
         task.wait(60)
         for _, player in Players:GetPlayers() do
-            playerData.apply(player.UserId, earn, 10)
+            store.apply(player.UserId, earn, 10)
         end
     end
     ```
@@ -710,7 +710,7 @@ Not everything is value. A setting, such as music on or off, is changed with a p
 
 <!-- example: tutorial/settings.slice -->
 ```luau
-local settings = playerData.slice({ key = "settings", default = { music = true } })
+local settings = store.slice({ key = "settings", default = { music = true } })
 ```
 
 The client turns the music on or off through a RemoteEvent `ToggleMusic`, and reads its settings through a RemoteFunction `GetSettings`, both in ReplicatedStorage:
@@ -725,7 +725,7 @@ ReplicatedStorage.ToggleMusic.OnServerEvent:Connect(function(player)
 end)
 
 ReplicatedStorage.GetSettings.OnServerInvoke = function(player)
-    return playerData.read(player.UserId, settings)
+    return store.read(player.UserId, settings)
 end
 ```
 
@@ -740,13 +740,13 @@ end
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local ServerStorage = game:GetService("ServerStorage")
-    local PlayerData = require(ServerStorage.PlayerData)
+    local Kura = require(ServerStorage.Kura)
 
-    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
-    local receipts = PlayerData.createReceipts(playerData)
-    local inbox = PlayerData.createInbox(playerData)
+    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local receipts = Kura.createReceipts(store)
+    local inbox = Kura.createInbox(store)
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
@@ -759,7 +759,7 @@ end
     })
 
     type Inventory = { items: { [string]: boolean } }
-    local inventory = playerData.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
+    local inventory = store.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
 
     local spend = coins.operation({
         name = "Coins.spend",
@@ -806,9 +806,9 @@ end
 
     local giftCoins = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })
 
-    local settings = playerData.slice({ key = "settings", default = { music = true } })
+    local settings = store.slice({ key = "settings", default = { music = true } })
 
-    PlayerData.bindPlayers(playerData, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })
@@ -835,9 +835,9 @@ end
     local ShopMessage = ReplicatedStorage.ShopMessage
 
     workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
-        local result = playerData.applyAll({
-            playerData.step(player.UserId, spend, SWORD_PRICE),
-            playerData.step(player.UserId, addItem, "Sword"),
+        local result = store.applyAll({
+            store.step(player.UserId, spend, SWORD_PRICE),
+            store.step(player.UserId, addItem, "Sword"),
         })
         if result.ok then
             ShopMessage:FireClient(player, "You bought a sword!")
@@ -867,13 +867,13 @@ end
     end)
 
     ReplicatedStorage.GetSettings.OnServerInvoke = function(player)
-        return playerData.read(player.UserId, settings)
+        return store.read(player.UserId, settings)
     end
 
     while true do
         task.wait(60)
         for _, player in Players:GetPlayers() do
-            playerData.apply(player.UserId, earn, 10)
+            store.apply(player.UserId, earn, 10)
         end
     end
     ```

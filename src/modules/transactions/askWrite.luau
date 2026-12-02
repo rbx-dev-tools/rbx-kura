@@ -2,14 +2,14 @@
 -- to resolve a transaction, or nothing. Never yields. The zone is replaced as a whole, so a
 -- change of the slices made with no wait before or after this call is in the same snapshot, and
 -- so in the same write.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local readZone = require("./readZone")
 
 local function askWrite(
     state: TransactionTypes.State,
-    session: PlayerDataTypes.Session,
+    session: KuraTypes.Session,
     prepare: TransactionTypes.Prepared?,
     resolve: { id: string, outcome: TransactionTypes.Outcome }?
 )

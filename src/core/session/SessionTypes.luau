@@ -3,17 +3,17 @@
 local BudgetTypes = require("../budget/BudgetTypes")
 local ControlTypes = require("../control/ControlTypes")
 local HealthTypes = require("../health/HealthTypes")
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
 local OperationTypes = require("../operations/OperationTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
 local RecordsTypes = require("../records/RecordsTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SliceTypes = require("../slices/SliceTypes")
 
-export type Id = PlayerDataTypes.Id
-export type SaveOutcome = PlayerDataTypes.SaveOutcome
+export type Id = KuraTypes.Id
+export type SaveOutcome = KuraTypes.SaveOutcome
 
 -- "Held" has two faces, value can move or cannot, and the difference is not a state: it is
 -- what `canMoveValue` computes from the clocks at every call. A teleport (design 23.1) has two states of
@@ -67,12 +67,12 @@ export type Session = {
     -- "<jobId>#<n>": made before the first call of the load and never reused.
     sessionId: string,
     -- What the game and the plug-ins name this session by. One table for the whole session.
-    handle: PlayerDataTypes.Session,
+    handle: KuraTypes.Session,
     epoch: number,
     state: State,
     -- What the load waits for while the state is "Loading", and "Resolving" once the record is
-    -- taken and until `loaded` (A29): what `playerData.state` answers.
-    loadPhase: PlayerDataTypes.LoadPhase,
+    -- taken and until `loaded` (A29): what `store.state` answers.
+    loadPhase: KuraTypes.LoadPhase,
     -- Every declared slice by its key, as the game reads it.
     data: { [string]: unknown },
     -- Each slice this session changed, by key, with the last revision sent when it changed: the
@@ -199,13 +199,13 @@ export type Collector = (id: Id, data: unknown) -> unknown
 export type Listener = (id: Id, new: unknown, old: unknown, operation: string?, args: unknown) -> ()
 -- A game's hook before each save of a record (A27): `last` is true for the save that ends the
 -- session here.
-export type SaveHook = (id: Id, last: boolean, reason: PlayerDataTypes.EndReason?) -> ()
+export type SaveHook = (id: Id, last: boolean, reason: KuraTypes.EndReason?) -> ()
 
 -- One caller of `waitForLoad` (A23): its thread, parked until `answer` is set, and the cancel of
 -- its time limit.
 export type LoadWait = {
     thread: thread,
-    answer: PlayerDataTypes.Result<PlayerDataTypes.Session>?,
+    answer: KuraTypes.Result<KuraTypes.Session>?,
     cancelTimer: (() -> ())?,
 }
 
@@ -219,7 +219,7 @@ export type Context = {
     naming: NamingTypes.Context,
     slices: SliceTypes.Registry,
     operations: OperationTypes.Registry,
-    signals: PlayerDataTypes.PlayerDataSignals,
+    signals: KuraTypes.StoreSignals,
     -- Every session of this server that has not ended, by its path. Nothing is keyed by a Player.
     sessions: { [string]: Session },
     -- The sessions a game can read, by id: from `loaded` to the end.
@@ -228,11 +228,11 @@ export type Context = {
     -- is what a plug-in reaches through a handle.
     acquired: { [string]: Session },
     -- The plug-ins, in the order they registered, and who listens to the end of a session.
-    plugins: { PlayerDataTypes.Plugin },
+    plugins: { KuraTypes.Plugin },
     -- The `register` of the host (design 11.1), for a plug-in of the core that a declaration turns
     -- on: the markers of A26. Set once the host exists.
-    registerPlugin: ((plugin: PlayerDataTypes.Plugin) -> ())?,
-    endListeners: { (session: PlayerDataTypes.Session) -> () },
+    registerPlugin: ((plugin: KuraTypes.Plugin) -> ())?,
+    endListeners: { (session: KuraTypes.Session) -> () },
     -- Counts the loads of this server, for the session ids.
     loads: number,
     -- Set by the shutdown and never cleared: loads and moves of value are refused (E4).
@@ -265,14 +265,14 @@ export type Context = {
     -- The writes of each session in the current window of the Studio warning of A5, by session.
     writeRates: { [Session]: WriteRate },
     collectors: { [string]: { Collector } },
-    -- The hooks of `playerData.beforeSave`, in the order they were added (A27).
+    -- The hooks of `store.beforeSave`, in the order they were added (A27).
     saveHooks: { SaveHook },
     listeners: { [string]: { Listener } },
     binders: { Binder },
     -- The game's `allow` hooks, in the order they were added (A14).
-    allowHooks: { PlayerDataTypes.AllowHook },
+    allowHooks: { KuraTypes.AllowHook },
     -- The origin `host.within` gives the operations of a thread while it runs (A14), by thread.
-    origins: { [thread]: PlayerDataTypes.Origin },
+    origins: { [thread]: KuraTypes.Origin },
     -- Whether a change was kept in the memory of a session while that thread of `host.within` ran:
     -- a grant that fails after it changed memory still keeps its receipt (design 11.2).
     moved: { [thread]: boolean },
@@ -320,7 +320,7 @@ export type AcquireInput = {
 export type AcquireSeen = {
     outcome: "Acquired" | "Waiting" | "Refused",
     -- Why, when refused.
-    reason: PlayerDataTypes.Reason?,
+    reason: KuraTypes.Reason?,
     detail: string?,
     -- An earlier attempt had landed: the session starts with no lease (design 7.3).
     adopted: boolean,
@@ -414,9 +414,9 @@ export type Transforms = {
 export type QuarantineOutcome = "Written" | "Kept" | "Failed" | "Empty"
 
 -- What one hook answered (`askHook`): the reason it gave, and whether it raised instead.
-export type HookAnswer = { reason: PlayerDataTypes.Reason?, raised: boolean }
+export type HookAnswer = { reason: KuraTypes.Reason?, raised: boolean }
 
 -- Why a session releases its record (A30): what `released` and the last `beforeSave` say.
-export type ReleaseReason = PlayerDataTypes.EndReason
+export type ReleaseReason = KuraTypes.EndReason
 
 return nil

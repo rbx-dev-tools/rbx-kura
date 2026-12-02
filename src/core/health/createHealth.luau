@@ -8,12 +8,12 @@
 -- back to "Healthy" once two minutes pass without an incident.
 local HealthFormat = require("./HealthFormat")
 local HealthTypes = require("./HealthTypes")
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local judgeHealth = require("./judgeHealth")
 
-type Health = PlayerDataTypes.Health
+type Health = KuraTypes.Health
 
 local function createHealth(
     clock: () -> number,

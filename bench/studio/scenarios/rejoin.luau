@@ -64,19 +64,19 @@ local function back(stage: StudioTypes.Stage): StudioTypes.Verdict
         return { ok = false, detail = "the two new clients were not loaded in time", facts = {} }
     end
     for _, id in newcomers do
-        local coins = game.playerData.read(id, game.coins)
+        local coins = game.store.read(id, game.coins)
         if coins == nil or coins.balance ~= StudioFormat.STUDIO_COINS then
             return { ok = false, detail = `the new player {id} did not get a record of its own`, facts = {} }
         end
     end
     for _, id in stage.memo.ids do
-        local loaded = game.playerData.loadAsync(id)
+        local loaded = game.store.loadAsync(id)
         if not loaded.ok then
             return { ok = false, detail = `the record of {id} did not load again: {loaded.reason}`, facts = {} }
         end
-        local coins = game.playerData.read(id, game.coins)
-        local profile = game.playerData.read(id, game.profile)
-        game.playerData.releaseAsync(loaded.value)
+        local coins = game.store.read(id, game.coins)
+        local profile = game.store.read(id, game.profile)
+        game.store.releaseAsync(loaded.value)
         if coins == nil or coins.balance ~= stage.memo.expected[id] or profile == nil or profile.visits ~= 1 then
             return { ok = false, detail = `the record of {id} came back changed`, facts = {} }
         end

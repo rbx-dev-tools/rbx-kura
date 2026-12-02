@@ -1,10 +1,10 @@
 -- Orders page: what a support tool does with the orders module, on any server.
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
 --- page
 type Coins = { balance: number }
 
-return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins>)
+return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     -- Takes back what a refunded pack gave, down to zero: the coins may be spent already.
     local refundPack = coins.operation({
         name = "Shop.refundPack",
@@ -13,7 +13,7 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<Coins
             return { balance = math.max(data.balance - amount, 0) }, nil
         end,
     })
-    local orders = PlayerData.createOrders(playerData) -- before the first load
+    local orders = Kura.createOrders(store) -- before the first load
 
     -- Each call yields, and answers a Result.
     local function refund(userId: number, purchaseId: string, coinsGiven: number)

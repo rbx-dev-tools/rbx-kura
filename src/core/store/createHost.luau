@@ -1,13 +1,13 @@
 -- What a module is built on (design 11.1): the one interface between the core and every plug-in.
--- A module registers a plug-in, which the core calls at the points `PlayerDataTypes.Plugin`
+-- A module registers a plug-in, which the core calls at the points `KuraTypes.Plugin`
 -- lists, and reaches the sessions of this server through their handles: their zones in memory,
 -- their operations by name, their lease, their saves.
 --
 -- A handle names one session and never an id, and it is one table per session: a call made with
 -- the handle of a session that ended finds nothing, whatever holds the record now.
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordFormat = require("../record/RecordFormat")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
@@ -24,9 +24,9 @@ local runWithin = require("./runWithin")
 local sealOrRefuse = require("../session/sealOrRefuse")
 local trySteps = require("./trySteps")
 
-type Handle = PlayerDataTypes.Session
+type Handle = KuraTypes.Session
 
-local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
+local function createHost(context: SessionTypes.Context): KuraTypes.Host
     local services = context.services
     local isStudio = services.server.isStudio
 
@@ -38,7 +38,7 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         return nil
     end
 
-    local function register(plugin: PlayerDataTypes.Plugin)
+    local function register(plugin: KuraTypes.Plugin)
         if next(context.sessions) ~= nil then
             error(`the plug-in "{plugin.name}" must register before any record is loaded`, 0)
         end
@@ -107,7 +107,7 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         supports = function(hook: string): boolean
             return StoreFormat.PLUGIN_HOOKS[hook] == true
         end,
-        recordOf = function(id: PlayerDataTypes.Id): string
+        recordOf = function(id: KuraTypes.Id): string
             return recordName(context.naming, id, isStudio)
         end,
         locate = locate,
@@ -118,7 +118,7 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             return buildName(context.naming, kind, nil, isStudio).store
         end,
         sessionOf = sessionOf,
-        reloading = function(id: PlayerDataTypes.Id): boolean
+        reloading = function(id: KuraTypes.Id): boolean
             return context.reloads[id] ~= nil
         end,
         isHeld = function(handle: Handle): boolean
@@ -128,7 +128,7 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             local session = sessionBy(handle)
             return session ~= nil and moveRefusal(context, session, nil) == nil
         end,
-        ended = function(listener: (session: Handle) -> ()): PlayerDataTypes.Cleanup
+        ended = function(listener: (session: Handle) -> ()): KuraTypes.Cleanup
             table.insert(context.endListeners, listener)
             return function()
                 local index = table.find(context.endListeners, listener)
@@ -153,8 +153,8 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             operation: string,
             args: unknown,
             counterpart: string?,
-            origin: PlayerDataTypes.Origin
-        ): PlayerDataTypes.Moved
+            origin: KuraTypes.Origin
+        ): KuraTypes.Moved
             local session = sessionBy(handle)
             if session == nil then
                 return {
@@ -170,7 +170,7 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             return applyNamed(context, session, operation, args, counterpart, origin)
         end,
         within = function(
-            origin: PlayerDataTypes.Origin,
+            origin: KuraTypes.Origin,
             run: () -> (),
             settle: ((failure: LibraryTypes.Failure?, moved: boolean) -> ())?
         ): (LibraryTypes.Failure?, boolean)
@@ -178,11 +178,11 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
         end,
         steps = function(
             handle: Handle,
-            steps: { PlayerDataTypes.NamedStep },
-            mode: PlayerDataTypes.StepsMode,
+            steps: { KuraTypes.NamedStep },
+            mode: KuraTypes.StepsMode,
             counterpart: string?,
-            by: PlayerDataTypes.Plugin?
-        ): PlayerDataTypes.Tried
+            by: KuraTypes.Plugin?
+        ): KuraTypes.Tried
             local session = sessionBy(handle)
             if session == nil then
                 return { ok = false, reason = "NotLoaded", slices = {} }
@@ -192,7 +192,7 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             local owner = if by ~= nil and table.find(context.plugins, by) ~= nil then by else nil
             return trySteps(context, session, steps, mode, counterpart, owner)
         end,
-        save = function(handle: Handle): PlayerDataTypes.SaveOutcome
+        save = function(handle: Handle): KuraTypes.SaveOutcome
             local session = sessionBy(handle)
             local lane = if session ~= nil then session.lane else nil
             if lane == nil then
@@ -201,7 +201,7 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             -- The lane takes the snapshot when the call it starts or queues leaves: after this.
             return lane.ask("save").await().outcome
         end,
-        allow = function(handle: Handle, channel: string): PlayerDataTypes.Reason?
+        allow = function(handle: Handle, channel: string): KuraTypes.Reason?
             for _, plugin in context.plugins do
                 local allow = plugin.allow
                 if allow ~= nil then
@@ -211,7 +211,7 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
                         context.detectYields,
                         context.raise,
                         `allow of the plug-in "{plugin.name}"`,
-                        function(): PlayerDataTypes.Reason?
+                        function(): KuraTypes.Reason?
                             return allow(handle, channel)
                         end
                     )

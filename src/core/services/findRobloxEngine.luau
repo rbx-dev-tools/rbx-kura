@@ -1,5 +1,5 @@
 -- The Roblox engine this code runs on, read from its globals: the one file of `src/` that names a
--- Roblox global (design 3.1). A game never hands the engine over: `createPlayerData` with no
+-- Roblox global (design 3.1). A game never hands the engine over: `createStore` with no
 -- `services` builds the services over what this returns.
 --
 -- Plain Luau, no trick: on Roblox `game` is the DataModel; in Lune an undefined global reads as

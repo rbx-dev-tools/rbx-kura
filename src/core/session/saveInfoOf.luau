@@ -2,11 +2,11 @@
 -- 32.3): when its last save landed, what the last one answered, whether a change waits for a
 -- save, and the size its last confirmed save measured. Nil when no session is held. Read only:
 -- a frozen copy, and nothing is asked of the service.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local deepFreeze = require("../../libraries/deepFreeze")
 
-local function saveInfoOf(context: SessionTypes.Context, id: PlayerDataTypes.Id): PlayerDataTypes.SaveInfo?
+local function saveInfoOf(context: SessionTypes.Context, id: KuraTypes.Id): KuraTypes.SaveInfo?
     local session = context.held[id]
     if session == nil then
         return nil
@@ -19,7 +19,7 @@ local function saveInfoOf(context: SessionTypes.Context, id: PlayerDataTypes.Id)
             break
         end
     end
-    local info: PlayerDataTypes.SaveInfo = {
+    local info: KuraTypes.SaveInfo = {
         savedAt = session.savedAt,
         outcome = session.lastSaveOutcome,
         dirty = dirty,

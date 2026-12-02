@@ -2,8 +2,8 @@
 # by .github/workflows/docs.yml. `docs_dir` is `docs/` in place: the site and
 # the repository serve the same files.
 
-site_name: rbx-playerdata
-site_description: Player data for Roblox games that does not lose or duplicate what players own.
+site_name: KuraStore
+site_description: Data for Roblox games that does not lose or duplicate what players own.
 site_url: https://rbx-dev-tools.github.io/rbx-playerdata/
 repo_url: https://github.com/rbx-dev-tools/rbx-playerdata
 repo_name: rbx-dev-tools/rbx-playerdata
@@ -123,7 +123,7 @@ extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/rbx-dev-tools/rbx-playerdata
-      name: rbx-playerdata on GitHub
+      name: KuraStore on GitHub
 
 # The pages a game developer reads come first; Internals, the design and its proofs, last.
 nav:

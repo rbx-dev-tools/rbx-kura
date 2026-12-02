@@ -17,8 +17,8 @@
 --   5. The old data in every slice (`replaceSlices`), the zones of now kept: the purchase ids,
 --      the markers, the index, so a restore grants no purchase or marked grant a second time.
 --      The epoch went up with the load. Then the release, whose save is the answer.
+local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../naming/NamingTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local ToolTypes = require("./ToolTypes")
 local decodeView = require("../view/decodeView")
@@ -33,9 +33,9 @@ local releaseHere = require("../records/releaseHere")
 local replaceSlices = require("../store/replaceSlices")
 local sealOrRefuse = require("../session/sealOrRefuse")
 
-type Result = PlayerDataTypes.Result<PlayerDataTypes.SaveOutcome>
+type Result = KuraTypes.Result<KuraTypes.SaveOutcome>
 
-local function refuse(reason: PlayerDataTypes.Reason, detail: string?): Result
+local function refuse(reason: KuraTypes.Reason, detail: string?): Result
     return { ok = false, reason = reason, detail = detail }
 end
 
@@ -44,7 +44,7 @@ local function putBack(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     data: { [string]: unknown }
-): PlayerDataTypes.Reason?
+): KuraTypes.Reason?
     if inFlight(session.zones) then
         return "Busy"
     end
@@ -55,7 +55,7 @@ end
 
 local function restoreRecord(
     context: SessionTypes.Context,
-    id: PlayerDataTypes.Id,
+    id: KuraTypes.Id,
     atMs: number,
     options: ToolTypes.RestoreOptions?
 ): Result
@@ -72,7 +72,7 @@ local function restoreRecord(
     elseif sealOrRefuse(context, `the first restore, of {id}`) then
         return refuse("MigrationFailed", "the declarations of the slices cannot work together")
     end
-    local wrong: PlayerDataTypes.Reason? = loadRefusal(context, id, "quiet")
+    local wrong: KuraTypes.Reason? = loadRefusal(context, id, "quiet")
     if wrong ~= nil then
         return refuse(wrong, nil)
     end
@@ -108,12 +108,12 @@ local function restoreRecord(
         return refuse("Erased", "the key holds nothing: an automatic erasure leaves no mark, so pass notErased")
     end
 
-    local taken, reason: PlayerDataTypes.Reason? = loadSession(context, id, nil, "quiet")
+    local taken, reason: KuraTypes.Reason? = loadSession(context, id, nil, "quiet")
     if taken == nil then
         return refuse(reason or "Held", nil)
     end
-    local refused: PlayerDataTypes.Reason? = putBack(context, taken, data)
-    local unreleased: PlayerDataTypes.Reason? = releaseHere(context, taken, "Released")
+    local refused: KuraTypes.Reason? = putBack(context, taken, data)
+    local unreleased: KuraTypes.Reason? = releaseHere(context, taken, "Released")
     if refused ~= nil then
         return refuse(refused, nil)
     elseif unreleased ~= nil then

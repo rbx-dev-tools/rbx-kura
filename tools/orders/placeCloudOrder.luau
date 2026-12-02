@@ -7,8 +7,8 @@
 --
 --   local result = placeCloudOrder(call, { kind = "apply", by = "support", operation = "Admin.giveCoins", args = 100 }, "ticket-4521")
 local CloudOrderTypes = require("./CloudOrderTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local buildOrder = require("../../src/modules/orders/buildOrder")
 local sendCloudOrder = require("./sendCloudOrder")
 
@@ -16,7 +16,7 @@ local function placeCloudOrder(
     call: CloudOrderTypes.CloudCall,
     request: OrdersTypes.OrderRequest,
     orderId: string
-): PlayerDataTypes.Result<nil>
+): KuraTypes.Result<nil>
     return sendCloudOrder(call, orderId, buildOrder(request, nil, 1))
 end
 

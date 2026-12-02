@@ -5,11 +5,11 @@
 -- the service runs the transform.
 --
 -- The save never takes a zone from live memory: it reads the snapshot taken when the call left.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 
 local function mergeZones(
-    plugins: { PlayerDataTypes.Plugin },
-    save: PlayerDataTypes.SaveContext,
+    plugins: { KuraTypes.Plugin },
+    save: KuraTypes.SaveContext,
     stored: { [string]: unknown }
 ): { [string]: unknown }
     local zones = table.clone(stored)

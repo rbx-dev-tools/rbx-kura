@@ -21,7 +21,7 @@
 -- part and nothing is dropped. `first` says the steps were not tried before: a refusal that does
 -- not pass by itself is counted once and reported with what the host said, the stack of the error
 -- included. Whatever the host does, the hold leaves "applying".
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local asTable = require("../../libraries/asTable")
@@ -55,7 +55,7 @@ local function applyDecision(
         end
         local before = host.zone(hold.session, TransactionFormat.ZONE)
         askWrite(state, hold.session, nil, { id = prepared.id, outcome = "applied" })
-        local tried: PlayerDataTypes.Tried? = nil
+        local tried: KuraTypes.Tried? = nil
         hold.phase = "applying"
         local thrown = safeRun(function()
             tried = host.steps(hold.session, prepared.steps, "decided", counterpart, state.plugin)
@@ -64,7 +64,7 @@ local function applyDecision(
             -- Nothing was kept and nobody was told: the ask is taken back with no write between.
             host.setZone(hold.session, TransactionFormat.ZONE, before)
             hold.phase = "decided"
-            local reason: PlayerDataTypes.Reason = if tried ~= nil then tried.reason or "Refused" else "Raised"
+            local reason: KuraTypes.Reason = if tried ~= nil then tried.reason or "Refused" else "Raised"
             if first and not TransactionFormat.TRANSIENT_REASONS[reason] then
                 -- What the host answered with: the error of a step with its stack, the slice
                 -- that is not reserved. `thrown` is a host that raised instead of answering.

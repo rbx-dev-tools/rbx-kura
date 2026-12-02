@@ -6,15 +6,12 @@
 -- counts one of its batches as lost for one bad event.
 local AuditFormat = require("./AuditFormat")
 local AuditTypes = require("./AuditTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local mapEconomyEvents = require("./mapEconomyEvents")
 
-local function createAnalyticsSink(
-    playerData: PlayerDataTypes.PlayerData,
-    config: AuditTypes.AnalyticsConfig?
-): AuditTypes.Sink
+local function createAnalyticsSink(store: KuraTypes.Store, config: AuditTypes.AnalyticsConfig?): AuditTypes.Sink
     local settings: AuditTypes.AnalyticsConfig = config or {}
-    local services = playerData.host.services
+    local services = store.host.services
     local given = settings.analytics or services.analytics
     if given == nil then
         error(AuditFormat.NO_ANALYTICS, 0)

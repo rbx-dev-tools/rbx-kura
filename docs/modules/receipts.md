@@ -8,14 +8,14 @@ A ModuleScript declares the products. Each is bound to a grant, and a grant is a
 
 <!-- example: modules/receipts -->
 ```luau
-local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require(game:GetService("ServerStorage").Kura)
 
 -- The ids of your developer products (made-up ids here).
 local GEMS_100, GEMS_550, STARTER_PACK = 1234567890, 1234567891, 1234567892
 
-return function(playerData: PlayerData.PlayerData)
-    local receipts = PlayerData.createReceipts(playerData) -- before any player is loaded
-    local gems = playerData.slice({ key = "gems", default = { amount = 0 } })
+return function(store: Kura.Store)
+    local receipts = Kura.createReceipts(store) -- before any player is loaded
+    local gems = store.slice({ key = "gems", default = { amount = 0 } })
     gems.total("gems", function(data)
         return data.amount
     end)
@@ -38,7 +38,7 @@ return function(playerData: PlayerData.PlayerData)
 
     -- A product that changes two slices: one `applyAll`, so one change of memory. A grant never
     -- refuses for good: this one gives the gems again to a player who owns the perk already.
-    local perks = playerData.slice({ key = "perks", default = { starter = false } })
+    local perks = store.slice({ key = "perks", default = { starter = false } })
     local unlock = perks.action({
         name = "Perks.starter",
         run = function(_data)
@@ -46,9 +46,9 @@ return function(playerData: PlayerData.PlayerData)
         end,
     })
     receipts.handleWith(STARTER_PACK, function(receipt)
-        return playerData.applyAll({
-            playerData.step(receipt.PlayerId, unlock),
-            playerData.step(receipt.PlayerId, grantGems, 200),
+        return store.applyAll({
+            store.step(receipt.PlayerId, unlock),
+            store.step(receipt.PlayerId, grantGems, 200),
         }).ok
     end)
 
@@ -61,12 +61,12 @@ One server Script wires it to the engine:
 <!-- example: modules/receiptsServer -->
 ```luau
 local ServerStorage = game:GetService("ServerStorage")
-local PlayerData = require(ServerStorage.PlayerData)
+local Kura = require(ServerStorage.Kura)
 local declareShop = require(ServerStorage.Game.shop) -- the module above
 
-local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
-local shop = declareShop(playerData) -- before any player is loaded
-PlayerData.bindPlayers(playerData, {
+local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+local shop = declareShop(store) -- before any player is loaded
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -78,7 +78,7 @@ end
 
 ## The calls
 
-`createReceipts(playerData, config?)` registers the module, **before any player is loaded**. `config.kept` is how many purchase ids a record remembers (500 by default). `config.retrySaves` (0 by default) is how many times the same call saves again, 10 seconds apart, when the save of a granted purchase fails, while this server holds the record and is not closing; 0 answers `NotProcessedYet` at once and leaves the retry to the platform. A retry only saves: the grant is already in memory with its purchase id, so it never grants twice.
+`createReceipts(store, config?)` registers the module, **before any player is loaded**. `config.kept` is how many purchase ids a record remembers (500 by default). `config.retrySaves` (0 by default) is how many times the same call saves again, 10 seconds apart, when the save of a granted purchase fails, while this server holds the record and is not closing; 0 answers `NotProcessedYet` at once and leaves the retry to the platform. A retry only saves: the grant is already in memory with its purchase id, so it never grants twice.
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -103,7 +103,7 @@ A product has one handler at a time. Binding it again replaces its handler, with
 
 ## Gifts bought for another player
 
-`createGifts(playerData, receipts, inbox)` packages that grant (requirement A33). The receipt names the buyer and the product, never the player the buyer chose, so the receiver is saved in the giver's record **before** the purchase prompt opens:
+`createGifts(store, receipts, inbox)` packages that grant (requirement A33). The receipt names the buyer and the product, never the player the buyer chose, so the receiver is saved in the giver's record **before** the purchase prompt opens:
 
 <!-- example: modules/giftProducts -->
 ```luau
@@ -111,9 +111,9 @@ type Gems = { count: number }
 -- `prompt(userId, productId)` opens `MarketplaceService:PromptProductPurchase` for that player.
 local GEMS_GIFT = 1234567890 -- a developer product of your game
 
-local inbox = PlayerData.createInbox(playerData)
-local gifts = PlayerData.createGifts(playerData, receipts, inbox)
-local gems = playerData.slice<<Gems>>({ key = "gems", default = { count = 0 } })
+local inbox = Kura.createInbox(store)
+local gifts = Kura.createGifts(store, receipts, inbox)
+local gems = store.slice<<Gems>>({ key = "gems", default = { count = 0 } })
 -- The giver paid Robux: the debit moves nothing.
 local give = gems.operation({
     name = "Gems.give",
@@ -133,7 +133,7 @@ gifts.product(GEMS_GIFT, gemsGift, function(_receipt, _receiverId)
 end)
 
 -- On the giver's request, from a RemoteEvent: the receiver is saved, then the prompt opens.
-local function promptGift(giverId: number, receiverId: number): PlayerData.Result<nil>
+local function promptGift(giverId: number, receiverId: number): Kura.Result<nil>
     local ready = gifts.prepareAsync(giverId, receiverId, GEMS_GIFT)
     if ready.ok then
         prompt(giverId, GEMS_GIFT)

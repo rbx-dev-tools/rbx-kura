@@ -5,7 +5,7 @@
 --
 -- Computed at the call, like the lease. A plug-in that throws or yields here blocks the move: the
 -- doubt goes to the safe side, and the error to the report with its stack.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local askHook = require("./askHook")
 local leaseRefusal = require("./leaseRefusal")
@@ -14,8 +14,8 @@ local function moveRefusal(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     slice: string?
-): PlayerDataTypes.Reason?
-    local closed: PlayerDataTypes.Reason? = leaseRefusal(context, session)
+): KuraTypes.Reason?
+    local closed: KuraTypes.Reason? = leaseRefusal(context, session)
     if closed ~= nil then
         return closed
     end
@@ -26,7 +26,7 @@ local function moveRefusal(
                 context.detectYields,
                 context.raise,
                 `moveBlocked of the plug-in "{plugin.name}"`,
-                function(): PlayerDataTypes.Reason?
+                function(): KuraTypes.Reason?
                     return blocked(session.handle, slice)
                 end
             )

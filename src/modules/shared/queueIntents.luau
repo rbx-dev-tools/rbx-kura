@@ -3,14 +3,14 @@
 -- those a load found (`retry` true: the server that held the record may have sent them). An
 -- intent whose operation this build does not declare stays in the record, unsent: its `giveBack`
 -- would be unknown here.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedTypes = require("./SharedTypes")
 local queueOperation = require("./queueOperation")
 local sortedKeys = require("../../libraries/sortedKeys")
 
 local function queueIntents(
     state: SharedTypes.State,
-    session: PlayerDataTypes.Session,
+    session: KuraTypes.Session,
     zone: SharedTypes.Zone,
     retry: boolean,
     held: boolean

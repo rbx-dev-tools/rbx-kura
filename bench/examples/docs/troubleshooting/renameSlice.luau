@@ -1,12 +1,12 @@
 -- Troubleshooting page: renaming the key of a slice on purpose.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
-return function(playerData: PlayerData.PlayerData)
+return function(store: Kura.Store)
     -- The slice was declared with `key = "setting"` before: it is now retired.
-    playerData.retiredSlice({ key = "setting" })
+    store.retiredSlice({ key = "setting" })
     -- The first step of the new slice moves the old data in, on every record that holds it.
-    return playerData.slice({
+    return store.slice({
         key = "settings",
         default = { music = true },
         migrations = {

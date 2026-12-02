@@ -6,11 +6,11 @@
 -- marked: nothing is lost, and a later build gives it back.
 local DropFormat = require("./DropFormat")
 local DropTypes = require("./DropTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local readGround = require("./readGround")
 local setGrounded = require("./setGrounded")
 
-local function returnDrops(state: DropTypes.State, session: PlayerDataTypes.Session): boolean
+local function returnDrops(state: DropTypes.State, session: KuraTypes.Session): boolean
     local host = state.host
     local grounded = readGround(host.zone(session, DropFormat.ZONE_GROUND))
     local items: { string } = {}

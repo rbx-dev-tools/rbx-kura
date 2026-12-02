@@ -7,7 +7,7 @@
 -- `Pending` settles `unresolved` with `SessionEnded`. A `give` refused for a reason that passes (a
 -- transaction holds the slice, the record is being released) leaves the intent to be asked again;
 -- one refused for good is a defect of the game, reported, and the intent stays in the record.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedFormat = require("./SharedFormat")
 local SharedTypes = require("./SharedTypes")
 local readZone = require("./readZone")
@@ -15,7 +15,7 @@ local resultOfAnswer = require("./resultOfAnswer")
 
 local function answerIntent(
     state: SharedTypes.State,
-    session: PlayerDataTypes.Session,
+    session: KuraTypes.Session,
     waiting: SharedTypes.Waiting,
     answer: SharedTypes.Answer
 )
@@ -46,7 +46,7 @@ local function answerIntent(
     if operation ~= nil then
         local moved = host.apply(session, operation, intent.args, `{state.zone}/{intent.key}`, "credit")
         if not moved.ok then
-            local reason: PlayerDataTypes.Reason = moved.reason or "Refused"
+            local reason: KuraTypes.Reason = moved.reason or "Refused"
             if queued ~= nil then
                 queued[seq] = nil
             end
@@ -57,7 +57,7 @@ local function answerIntent(
                 return
             end
             state.raise(
-                `[playerdata] shared {state.kind}: "{operation}" refused the answer of "{intent.operation}" `
+                `[kura] shared {state.kind}: "{operation}" refused the answer of "{intent.operation}" `
                     .. `({reason}); the intent stays in the record`
             )
             return
@@ -74,7 +74,7 @@ local function answerIntent(
     end
     state.controls[id] = nil
     if control ~= nil then
-        local status: PlayerDataTypes.PendingStatus, result: PlayerDataTypes.Result<nil> = resultOfAnswer(answer)
+        local status: KuraTypes.PendingStatus, result: KuraTypes.Result<nil> = resultOfAnswer(answer)
         control.settle(status, result)
     end
 end

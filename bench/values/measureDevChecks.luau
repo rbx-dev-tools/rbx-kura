@@ -38,10 +38,10 @@ local CONFIGURATIONS: { { name: string, options: { [string]: unknown } } } = {
 
 local function measureOne(name: string, options: { [string]: unknown }, rounds: number): ValuesTypes.DevCheckRow
     local started = startInstance("live", options)
-    local playerData = started.playerData
+    local store = started.store
     local inventory = makeInventory(1, ITEMS)
     local targets = findTargets(inventory)
-    local slice = playerData.slice({
+    local slice = store.slice({
         key = "inventory",
         default = inventory,
         maxBytes = 4000000,
@@ -76,18 +76,18 @@ local function measureOne(name: string, options: { [string]: unknown }, rounds: 
             return data, nil
         end,
     })
-    playerData.loadAsync(USER)
+    store.loadAsync(USER)
     local applySpent, saveSpent, operations = 0, 0, 0
     for _ = 1, rounds do
         for _ = 1, BATCH do
             local before = os.clock()
-            local applied = playerData.apply(USER, wear, nil)
+            local applied = store.apply(USER, wear, nil)
             applySpent += os.clock() - before
             assert(applied.ok, `{name}: the operation was refused`)
             operations += 1
         end
         local before = os.clock()
-        playerData.saveAsync(USER)
+        store.saveAsync(USER)
         saveSpent += os.clock() - before
     end
     assert(#started.world.failures == 0, `{name}: {started.world.failures[1]}`)

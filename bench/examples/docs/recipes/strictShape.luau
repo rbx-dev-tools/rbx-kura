@@ -1,5 +1,5 @@
 -- Recipes page: a strict shape for a slice, a validator that refuses a field its type lacks.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
 type Pet = { name: string, nickname: string? }
@@ -45,8 +45,8 @@ local function isProfile(value: unknown): boolean
         and isPet(profile.pet)
 end
 
-return function(playerData: PlayerData.PlayerData)
-    return playerData.slice<<Profile>>({
+return function(store: Kura.Store)
+    return store.slice<<Profile>>({
         key = "profile",
         default = { balance = 0, pet = { name = "" } },
         validate = isProfile,

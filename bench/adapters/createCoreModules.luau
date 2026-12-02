@@ -5,7 +5,7 @@
 -- there.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local createCoreDrops = require("./createCoreDrops")
 local createCoreSend = require("./createCoreSend")
 local createCoreTransact = require("./createCoreTransact")
@@ -15,15 +15,15 @@ type CoreOperations = CoreAdapterTypes.CoreOperations
 type CoreModules = CoreAdapterTypes.CoreModules
 
 local function createCoreModules(
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     operations: CoreOperations,
     userOf: (session: AdapterTypes.Session) -> number?
 ): CoreModules
-    local inbox = createInbox(playerData)
+    local inbox = createInbox(store)
     return {
         send = createCoreSend(inbox, operations, userOf),
-        transact = createCoreTransact(playerData, operations, userOf),
-        drops = createCoreDrops(playerData, inbox, operations, userOf),
+        transact = createCoreTransact(store, operations, userOf),
+        drops = createCoreDrops(store, inbox, operations, userOf),
     }
 end
 

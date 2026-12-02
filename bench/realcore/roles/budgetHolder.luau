@@ -7,7 +7,7 @@
 -- that did not land. Ten minutes are two runs: Open Cloud stops a task at 300 seconds.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
-local PlayerDataTypes = require("../../../src/PlayerDataTypes")
+local KuraTypes = require("../../../src/KuraTypes")
 
 local SCENARIO = CoreRunFormat.BUDGET_HOLD
 local REQUEST_TYPES = { "UpdateAsync", "SetIncrementAsync", "GetAsync" }
@@ -22,7 +22,7 @@ local function budgetHolder(stage: CoreRunTypes.Stage)
     end
 
     sample("before", 0)
-    local sessions: { PlayerDataTypes.Session } = {}
+    local sessions: { KuraTypes.Session } = {}
     for index = 0, CoreRunFormat.BUDGET_RECORDS - 1 do
         local session = stage.load(SCENARIO, CoreRunFormat.BUDGET_FIRST_ID + index)
         if session ~= nil then

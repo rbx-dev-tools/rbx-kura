@@ -1,13 +1,13 @@
 -- The one-line message of a log event, built from its fields (requirement X7):
 --
---   [playerdata] debug save player/u1234567890 session=a#1 epoch=3 outcome=Saved call=0.120s
+--   [kura] debug save player/u1234567890 session=a#1 epoch=3 outcome=Saved call=0.120s
 --
 -- The fields keep a fixed order, so lines of one step line up in a log; durations are sorted by
 -- name.
 local ServiceTypes = require("../services/ServiceTypes")
 
 local function formatLog(event: ServiceTypes.LogEvent): string
-    local parts = { "[playerdata]", event.level, event.step }
+    local parts = { "[kura]", event.level, event.step }
     if event.record ~= nil then
         table.insert(parts, event.record)
     end

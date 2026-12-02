@@ -129,7 +129,7 @@ export type Slice<T> = {
     -- Calls `watch` with the value of the slice in every record held now, then with each new value
     -- (`changed`), and with its value in each record loaded later (A22). What it returns stops it.
     observe: (watch: (id: Id, value: T) -> ()) -> Cleanup,
-    -- `playerData.allow` for this slice alone: `hook` is asked only about requests whose `slice`
+    -- `store.allow` for this slice alone: `hook` is asked only about requests whose `slice`
     -- is this one, among every allow hook of the instance in the order they were added; the
     -- first reason refuses. What it returns removes the hook.
     allow: (hook: AllowHook) -> Cleanup,
@@ -209,7 +209,7 @@ export type Applied = {
 
 export type Config = ConfigTypes.Config
 
-export type PlayerDataSignals = {
+export type StoreSignals = {
     -- With whether this is the first player session of the record (`isNew`) and its count of
     -- sessions, this one included (A31).
     loaded: Signal<Id, boolean, number>,
@@ -264,7 +264,7 @@ export type PlayerHandle = {
     waitForLoad: (maxSeconds: number?) -> Result<Session>,
 }
 
-export type PlayerData = {
+export type Store = {
     slice: <T>(definition: SliceDefinition<T>) -> Slice<T>,
     -- Declares a slice that left the game, which moves still read (S6). Before the first load.
     retiredSlice: (definition: RetiredSliceDefinition) -> (),
@@ -384,7 +384,7 @@ export type PlayerData = {
     -- Switches the `debug` events of every protocol step on or off on this server, live (X7): from
     -- a switch, ConfigService or an admin command. Starts as the option `debug`.
     setDebug: (on: boolean) -> (),
-    signals: PlayerDataSignals,
+    signals: StoreSignals,
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,
     -- Lists the store names of this instance in the manifest of the game, and says whether they

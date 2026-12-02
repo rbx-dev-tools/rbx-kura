@@ -79,7 +79,7 @@ export type StorableOptions = {
 export type Storable = number | string | boolean | buffer | { [unknown]: Storable }
 
 -- How a call of game code failed: it raised, or it yielded where it must not (requirement A12).
--- Both names are reasons of `PlayerDataTypes.Reason`, so a caller refuses with `failure.kind`.
+-- Both names are reasons of `KuraTypes.Reason`, so a caller refuses with `failure.kind`.
 export type FailureKind = "Raised" | "Yielded"
 
 -- An error caught by `safeCall` or `callGame`: its message, and the stack of the place it was

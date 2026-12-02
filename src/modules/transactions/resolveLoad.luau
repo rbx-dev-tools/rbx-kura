@@ -14,7 +14,7 @@
 -- A load does not finish before the resolution, so no state in between is ever served. A pending
 -- state this build cannot read fails the load at once and stays in the key as it is: nothing here
 -- can tell which transaction it belongs to, so nothing here may lift it.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local decide = require("./decide")
@@ -24,7 +24,7 @@ local resolveInMemory = require("./resolveInMemory")
 
 local function resolveLoad(
     state: TransactionTypes.State,
-    session: PlayerDataTypes.Session,
+    session: KuraTypes.Session,
     seen: { [string]: unknown }
 ): boolean
     local host = state.host
@@ -55,7 +55,7 @@ local function resolveLoad(
         -- That save may have answered without this session holding the record any more.
         resolved = resolveInMemory(state, hold, decision)
     end
-    local outcome: PlayerDataTypes.SaveOutcome = if resolved then host.save(session) else "Failed"
+    local outcome: KuraTypes.SaveOutcome = if resolved then host.save(session) else "Failed"
     if state.holds[session.sessionId] == hold then
         state.holds[session.sessionId] = nil
     end

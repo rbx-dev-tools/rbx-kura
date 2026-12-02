@@ -13,8 +13,8 @@
 --
 -- `facts` is what the key info of the read said (A31): the view's `info` carries it.
 local ControlTypes = require("../control/ControlTypes")
+local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../naming/NamingTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local ViewTypes = require("./ViewTypes")
@@ -24,7 +24,7 @@ local prepareLoad = require("../slices/prepareLoad")
 local readRecord = require("../record/readRecord")
 local storedInfo = require("./storedInfo")
 
-local function refuse(reason: PlayerDataTypes.Reason, detail: string?): ViewTypes.Decoded
+local function refuse(reason: KuraTypes.Reason, detail: string?): ViewTypes.Decoded
     return { kind = "refused", reason = reason, detail = detail }
 end
 

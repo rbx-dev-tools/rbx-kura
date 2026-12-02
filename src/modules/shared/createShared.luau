@@ -2,13 +2,13 @@
 -- the plug-in of its zone in the players' records and returns the typed handle of the kind.
 --
 --   type Guild = { bank: number, members: { [string]: boolean } }
---   local guilds = createShared(playerData, { kind = "guild", default = { bank = 0, members = {} } :: Guild })
+--   local guilds = createShared(store, { kind = "guild", default = { bank = 0, members = {} } :: Guild })
 --   local deposit = guilds.operation({ name = "Guild.deposit", run = ..., take = takeCoins })
 --   guilds.applyFor(player.UserId, guildId, deposit, { amount = 50 })
 --
 -- Before any record is loaded, as every module. An `unlocked` instance refuses it: the kind moves
 -- value between a player's record and the shared key (C3).
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedFormat = require("./SharedFormat")
 local SharedTypes = require("./SharedTypes")
 local ackOf = require("./ackOf")
@@ -40,11 +40,8 @@ local function positive(value: number?, default: number, what: string): number
     return value
 end
 
-local function createShared<T>(
-    playerData: PlayerDataTypes.PlayerData,
-    definition: SharedTypes.Definition<T>
-): SharedTypes.Shared<T>
-    local host = playerData.host
+local function createShared<T>(store: KuraTypes.Store, definition: SharedTypes.Definition<T>): SharedTypes.Shared<T>
+    local host = store.host
     for field in definition :: { [unknown]: unknown } do
         if type(field) ~= "string" or not SharedFormat.OPTIONS[field] then
             error(`createShared: unknown option "{tostring(field)}"`, 0)
@@ -61,14 +58,14 @@ local function createShared<T>(
     local default = deepCopy(definition.default)
     local services = host.services
     local storeKind = SharedFormat.STORE_PREFIX .. kind
-    local store = host.nameStore(storeKind, nil).store
+    local sharedStore = host.nameStore(storeKind, nil).store
     local validate = inferValidator(default)
     local encode = services.json
     local state: SharedTypes.State = {
         host = host,
         kind = kind,
         zone = SharedFormat.ZONE_PREFIX .. kind,
-        store = store,
+        store = sharedStore,
         keyOf = function(sharedId: string): string
             if type(sharedId) ~= "string" then
                 error(`shared {kind}: the id must be a string`, 0)
@@ -111,11 +108,11 @@ local function createShared<T>(
         closing = false,
         controls = {},
         -- Set below, once `state` exists.
-        requeue = function(_session: PlayerDataTypes.Session) end,
+        requeue = function(_session: KuraTypes.Session) end,
         handles = {},
         raise = services.report.fail,
     }
-    state.requeue = function(session: PlayerDataTypes.Session)
+    state.requeue = function(session: KuraTypes.Session)
         local zone = readZone(host.zone(session, state.zone))
         if zone ~= nil and host.isHeld(session) then
             queueIntents(state, session, zone, true, true)
@@ -131,14 +128,14 @@ local function createShared<T>(
             return memory
         end,
         afterSave = function(
-            session: PlayerDataTypes.Session,
-            outcome: PlayerDataTypes.SaveOutcome,
+            session: KuraTypes.Session,
+            outcome: KuraTypes.SaveOutcome,
             _seen: { [string]: unknown },
-            save: PlayerDataTypes.SaveContext
+            save: KuraTypes.SaveContext
         )
             settleSaved(state, session, outcome, save)
         end,
-        resolveOnLoad = function(session: PlayerDataTypes.Session, seen: { [string]: unknown }): boolean
+        resolveOnLoad = function(session: KuraTypes.Session, seen: { [string]: unknown }): boolean
             local zone = readZone(seen[state.zone])
             if zone ~= nil then
                 state.acks[zone.writer] = math.max(state.acks[zone.writer] or 0, ackOf(zone))
@@ -150,7 +147,7 @@ local function createShared<T>(
             closeShared(state)
         end,
     })
-    host.ended(function(session: PlayerDataTypes.Session)
+    host.ended(function(session: KuraTypes.Session)
         local id = session.sessionId
         state.queued[id] = nil
         state.saving[id] = nil
@@ -225,11 +222,7 @@ local function createShared<T>(
             state.declared[SharedFormat.FORGET_OPERATION] =
                 { name = SharedFormat.FORGET_OPERATION, run = state.rules.run[SharedFormat.FORGET_OPERATION] }
         end,
-        apply = function<A, R>(
-            sharedId: string,
-            operation: SharedTypes.Operation<A, R, T>,
-            args: A
-        ): PlayerDataTypes.Pending<nil>
+        apply = function<A, R>(sharedId: string, operation: SharedTypes.Operation<A, R, T>, args: A): KuraTypes.Pending<nil>
             local name = nameOf(operation)
             local declared = state.declared[name]
             if declared.take ~= nil or declared.give ~= nil or declared.giveBack ~= nil then
@@ -238,11 +231,11 @@ local function createShared<T>(
             return applyServer(state, sharedId, name, args)
         end,
         applyFor = function<A, R>(
-            id: PlayerDataTypes.Id,
+            id: KuraTypes.Id,
             sharedId: string,
             operation: SharedTypes.Operation<A, R, T>,
             args: A
-        ): PlayerDataTypes.Pending<nil>
+        ): KuraTypes.Pending<nil>
             return applyFor(state, id, sharedId, nameOf(operation), args)
         end,
         read = function(sharedId: string): T?
@@ -250,18 +243,18 @@ local function createShared<T>(
             -- The value this kind stored, filled from its default and checked by its validator.
             return if seen ~= nil then (seen.data :: unknown) :: T? else nil
         end,
-        readAsync = function(sharedId: string): PlayerDataTypes.Result<T>
+        readAsync = function(sharedId: string): KuraTypes.Result<T>
             local answer = readSharedAsync(state, sharedId)
             -- As `read`: a value of this kind.
-            return (answer :: unknown) :: PlayerDataTypes.Result<T>
+            return (answer :: unknown) :: KuraTypes.Result<T>
         end,
-        forgetAsync = function(sharedId: string, userId: number): PlayerDataTypes.Result<nil>
+        forgetAsync = function(sharedId: string, userId: number): KuraTypes.Result<nil>
             if state.forget == nil then
                 error(`shared {kind}: forgetAsync needs forget to be declared`, 0)
             end
             return applyServer(state, sharedId, SharedFormat.FORGET_OPERATION, userId).await()
         end,
-        eraseAsync = function(sharedId: string): PlayerDataTypes.Result<nil>
+        eraseAsync = function(sharedId: string): KuraTypes.Result<nil>
             return eraseShared(state, sharedId)
         end,
     }

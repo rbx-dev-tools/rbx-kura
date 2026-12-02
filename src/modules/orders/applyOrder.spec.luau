@@ -1,8 +1,8 @@
 -- What the owner does with each kind of order (design 33.1): a hold stops value moving out of the
 -- record and nothing else, until a lift; a refund takes back a purchase the record granted, once;
 -- an order the owner cannot apply is kept with its reason for a tool.
+local KuraTypes = require("../../KuraTypes")
 local OrdersTypes = require("./OrdersTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local awaitOn = require("../../../bench/transfers/awaitOn")
@@ -17,21 +17,21 @@ local function place(
     node: TransferTypes.Node,
     request: OrdersTypes.OrderRequest,
     orderId: string
-): PlayerDataTypes.Result<nil>?
-    return awaitOn(stage, node, 10, function(): PlayerDataTypes.Result<nil>
+): KuraTypes.Result<nil>?
+    return awaitOn(stage, node, 10, function(): KuraTypes.Result<nil>
         return placeRequest(node.orders, 1001, request, orderId)
     end)
 end
 
 local function list(stage: TransferTypes.Stage, node: TransferTypes.Node): OrdersTypes.OrdersView
-    local listed = awaitOn(stage, node, 10, function(): PlayerDataTypes.Result<OrdersTypes.OrdersView>
+    local listed = awaitOn(stage, node, 10, function(): KuraTypes.Result<OrdersTypes.OrdersView>
         return node.orders.list(1001)
     end)
     assert(listed ~= nil and listed.ok, "the list failed")
     return listed.value
 end
 
-local function reasonOf(moved: PlayerDataTypes.Moved): string
+local function reasonOf(moved: KuraTypes.Moved): string
     return if moved.ok then "ok" else moved.reason or "none"
 end
 
@@ -73,8 +73,8 @@ return function(spec: SpecTypes.Spec)
             startPair(stage, a, nil)
             -- What the receipts module keeps of a grant: the purchase id.
             a.core.host.setZone(a.sessions[1001], "receipts", { ["purchase-1"] = 1 })
-            local function refund(purchase: string): PlayerDataTypes.Result<nil>?
-                return awaitOn(stage, b, 10, function(): PlayerDataTypes.Result<nil>
+            local function refund(purchase: string): KuraTypes.Result<nil>?
+                return awaitOn(stage, b, 10, function(): KuraTypes.Result<nil>
                     return b.orders.refund(
                         1001,
                         purchase,

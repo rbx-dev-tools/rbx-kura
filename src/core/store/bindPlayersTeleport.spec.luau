@@ -21,12 +21,12 @@ type Stage = {
 
 local function stage(world: TestingTypes.MemoryWorld): Stage
     local game = createCoinsGame(world, "job-a")
-    local services = game.playerData.host.services -- the instance's: what bindPlayers reads
+    local services = game.store.host.services -- the instance's: what bindPlayers reads
     local players = createPlayersPort(services.tasks.spawn)
     services.players = players.port
-    bindPlayers(game.playerData, MESSAGES)
+    bindPlayers(game.store, MESSAGES)
     local loads = { count = 0 }
-    game.playerData.signals.loaded.connect(function()
+    game.store.signals.loaded.connect(function()
         loads.count += 1
     end)
     return { world = world, game = game, players = players, loads = loads }
@@ -36,39 +36,39 @@ return function(spec: SpecTypes.Spec)
     spec.test("a session the game loads after a player teleported away is left alone", function(expect)
         local s = stage(createMemoryWorld())
         s.players.join(USER_ID)
-        expect.truthy(s.game.playerData.teleportAsync(USER_ID, function() end).ok, "sent")
+        expect.truthy(s.game.store.teleportAsync(USER_ID, function() end).ok, "sent")
         s.players.leave(USER_ID)
         -- An admin tool of this server opens the record of the player who left, 20 s later.
         s.world.advance(20)
-        local loaded = s.game.playerData.loadAsync(USER_ID)
+        local loaded = s.game.store.loadAsync(USER_ID)
         expect.truthy(loaded.ok)
         s.world.advance(5)
-        expect.truthy(s.game.playerData.sessionOf(USER_ID) ~= nil, "nobody released the game's session")
+        expect.truthy(s.game.store.sessionOf(USER_ID) ~= nil, "nobody released the game's session")
         expect.equal(s.world.counts["players.reloadReleased"], nil)
     end)
 
     spec.test("TeleportInitFailed with IsTeleporting keeps the record released for the teleport", function(expect)
         local s = stage(createMemoryWorld())
         s.players.join(USER_ID)
-        expect.truthy(s.game.playerData.teleportAsync(USER_ID, function() end).ok, "sent")
+        expect.truthy(s.game.store.teleportAsync(USER_ID, function() end).ok, "sent")
         -- A second teleport of the same player fails: the first one is still under way.
         s.players.failTeleport(USER_ID, "IsTeleporting")
         s.world.advance(5)
         expect.equal(s.loads.count, 1, "nothing loaded for a player in transit")
-        expect.equal(s.game.playerData.sessionOf(USER_ID), nil)
+        expect.equal(s.game.store.sessionOf(USER_ID), nil)
         -- A failure that keeps the player here loads the record again.
         s.players.failTeleport(USER_ID, "Flooded")
         expect.equal(s.loads.count, 2)
-        expect.truthy(s.game.playerData.sessionOf(USER_ID) ~= nil)
+        expect.truthy(s.game.store.sessionOf(USER_ID) ~= nil)
         expect.equal(s.players.kicks, {})
     end)
 
     spec.test("TeleportInitFailed while the library reloads waits for that reload: one load", function(expect)
         local s = stage(createMemoryWorld())
         s.players.join(USER_ID)
-        s.game.playerData.apply(USER_ID, s.game.earn, 5)
+        s.game.store.apply(USER_ID, s.game.earn, 5)
         -- The event comes while the teleport call is still away, and the call then raises.
-        local result = s.game.playerData.teleportAsync(USER_ID, function()
+        local result = s.game.store.teleportAsync(USER_ID, function()
             s.players.failTeleport(USER_ID)
             error("the place is closed", 0)
         end)
@@ -79,7 +79,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(s.players.kicks, {})
         -- The visit holds the reloaded session: the departure releases it.
         s.players.leave(USER_ID)
-        expect.equal(s.game.playerData.sessionOf(USER_ID), nil)
+        expect.equal(s.game.store.sessionOf(USER_ID), nil)
         expect.equal(#s.world.failures, 0)
     end)
 
@@ -92,7 +92,7 @@ return function(spec: SpecTypes.Spec)
                 -- The game loads the record itself while the load of the arrival is away.
                 first = false
                 coroutine.wrap(function()
-                    running.playerData.loadAsync(USER_ID)
+                    running.store.loadAsync(USER_ID)
                 end)()
             end
         end)
@@ -101,6 +101,6 @@ return function(spec: SpecTypes.Spec)
         s.players.join(USER_ID)
         world.advance(30)
         expect.equal(s.players.kicks, {}, "the player keeps the session the other load got")
-        expect.truthy(s.game.playerData.sessionOf(USER_ID) ~= nil)
+        expect.truthy(s.game.store.sessionOf(USER_ID) ~= nil)
     end)
 end

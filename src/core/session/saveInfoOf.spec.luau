@@ -10,20 +10,20 @@ return function(spec: SpecTypes.Spec)
     spec.test("a change waits for a save, the save clears it and is dated and measured", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local playerData = game.playerData
-        expect.equal(playerData.saveInfo(USER_ID), nil, "no session held")
-        expect.truthy(playerData.loadAsync(USER_ID).ok)
-        local loaded = playerData.saveInfo(USER_ID)
+        local store = game.store
+        expect.equal(store.saveInfo(USER_ID), nil, "no session held")
+        expect.truthy(store.loadAsync(USER_ID).ok)
+        local loaded = store.saveInfo(USER_ID)
         expect.equal(if loaded then loaded.dirty else nil, false, "nothing changed yet")
         expect.equal(if loaded then loaded.bytes else 0, nil, "nothing measured before a save")
 
-        playerData.apply(USER_ID, game.earn, 30)
-        local changed = playerData.saveInfo(USER_ID)
+        store.apply(USER_ID, game.earn, 30)
+        local changed = store.saveInfo(USER_ID)
         expect.equal(if changed then changed.dirty else nil, true)
         expect.truthy(changed ~= nil and table.isfrozen(changed), "read only")
 
-        expect.equal(playerData.saveAsync(USER_ID), "Saved")
-        local saved = playerData.saveInfo(USER_ID)
+        expect.equal(store.saveAsync(USER_ID), "Saved")
+        local saved = store.saveInfo(USER_ID)
         if saved == nil then
             error("the record is held")
         end
@@ -36,16 +36,16 @@ return function(spec: SpecTypes.Spec)
     spec.test("a failed save is named, keeps the change waiting and the time of the last that landed", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local playerData = game.playerData
-        expect.truthy(playerData.loadAsync(USER_ID).ok)
-        expect.equal(playerData.saveAsync(USER_ID), "Saved")
-        local first = playerData.saveInfo(USER_ID)
+        local store = game.store
+        expect.truthy(store.loadAsync(USER_ID).ok)
+        expect.equal(store.saveAsync(USER_ID), "Saved")
+        local first = store.saveInfo(USER_ID)
         local landedAt = if first then first.savedAt else nil
         world.advance(5)
-        playerData.apply(USER_ID, game.earn, 30)
+        store.apply(USER_ID, game.earn, 30)
         world.failNext("UpdateAsync", KEY, "before")
-        local outcome = playerData.saveAsync(USER_ID)
-        local info = playerData.saveInfo(USER_ID)
+        local outcome = store.saveAsync(USER_ID)
+        local info = store.saveInfo(USER_ID)
         if info == nil then
             error("the record is held")
         end

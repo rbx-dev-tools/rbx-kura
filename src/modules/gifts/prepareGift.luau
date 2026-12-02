@@ -9,16 +9,16 @@
 -- intent stays in memory whatever the save answered, and the next save carries it.
 local GiftFormat = require("./GiftFormat")
 local GiftTypes = require("./GiftTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local readIntents = require("./readIntents")
 
 local function prepareGift(
     context: GiftTypes.Context,
-    giverId: PlayerDataTypes.Id,
-    receiverId: PlayerDataTypes.Id,
+    giverId: KuraTypes.Id,
+    receiverId: KuraTypes.Id,
     productId: number
-): PlayerDataTypes.Result<nil>
+): KuraTypes.Result<nil>
     local host = context.host
     local product = context.products[productId]
     if product == nil then
@@ -35,7 +35,7 @@ local function prepareGift(
     elseif not host.canMoveValue(session) then
         return { ok = false, reason = "NotConfirmed" }
     end
-    local closed: PlayerDataTypes.Reason? = host.allow(session, product.transfer.channel)
+    local closed: KuraTypes.Reason? = host.allow(session, product.transfer.channel)
     if closed ~= nil then
         return { ok = false, reason = closed }
     end
@@ -45,7 +45,7 @@ local function prepareGift(
     host.setZone(session, GiftFormat.ZONE, intents)
     host.services.report.count(GiftFormat.COUNT_PREPARED, 1)
 
-    local outcome: PlayerDataTypes.SaveOutcome = context.playerData.saveAsync(giverId)
+    local outcome: KuraTypes.SaveOutcome = context.store.saveAsync(giverId)
     if outcome == "Saved" then
         return { ok = true, value = nil }
     elseif outcome == "Unknown" then

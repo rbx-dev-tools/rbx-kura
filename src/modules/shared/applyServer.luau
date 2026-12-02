@@ -2,7 +2,7 @@
 -- once. Never yields: it waits in the queue of its key on this server, which is lost if the server
 -- crashes before it leaves. "Closing" once the server shuts down, "Limited" past `maxPending`
 -- operations waiting for the key, "Invalid" for arguments a data store refuses.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedTypes = require("./SharedTypes")
 local createPending = require("../../libraries/createPending")
 local deepCopy = require("../../libraries/deepCopy")
@@ -15,11 +15,11 @@ local function applyServer(
     sharedId: string,
     name: string,
     args: unknown
-): PlayerDataTypes.Pending<nil>
+): KuraTypes.Pending<nil>
     local host = state.host
     state.keyOf(sharedId)
     local label = `{state.kind}/{sharedId}`
-    local function refused(reason: PlayerDataTypes.Reason, detail: unknown?): PlayerDataTypes.Pending<nil>
+    local function refused(reason: KuraTypes.Reason, detail: unknown?): KuraTypes.Pending<nil>
         return refusedPending(label, host.services.tasks.resume, state.raise, reason, detail)
     end
     if state.closing or host.closing() then

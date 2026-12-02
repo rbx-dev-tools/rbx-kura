@@ -3,7 +3,7 @@
 -- is given its future values and saved, one write per record. No future state beside the
 -- current one, no decision, no reservation, and the result is what the coordinator saw of its
 -- own saves. It runs on the same core as the module, so only the protocol differs.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
 local TransferTypes = require("../transfers/TransferTypes")
@@ -13,18 +13,14 @@ local groupSteps = require("../../src/modules/transactions/groupSteps")
 -- The operation that sets a slice to a whole value, by slice.
 local ADOPT: { [string]: string } = { coins = "Coins.adopt", bag = "Bag.adopt" }
 
-type Leg = { session: PlayerDataTypes.Session, future: { PlayerDataTypes.NamedStep } }
+type Leg = { session: KuraTypes.Session, future: { KuraTypes.NamedStep } }
 
 local started = 0
 
 -- Runs steps on the memory of a session one after the other, as game code does: the core keeps
 -- "decided" steps for the plug-in that reserved their slices, and the naive transaction reserves
 -- nothing. False at the first step that is refused.
-local function run(
-    host: PlayerDataTypes.Host,
-    session: PlayerDataTypes.Session,
-    steps: { PlayerDataTypes.NamedStep }
-): boolean
+local function run(host: KuraTypes.Host, session: KuraTypes.Session, steps: { KuraTypes.NamedStep }): boolean
     for _, step in steps do
         if not host.apply(session, step.operation, step.args, nil, "debit").ok then
             return false
@@ -33,16 +29,16 @@ local function run(
     return true
 end
 
-local function naiveTransact(core: TransferTypes.Core, steps: { PlayerDataTypes.OperationStep }): TradeTypes.Pending
+local function naiveTransact(core: TransferTypes.Core, steps: { KuraTypes.OperationStep }): TradeTypes.Pending
     local host = core.host
     started += 1
     local control = createPending(`naive{started}`, host.services.tasks.resume, host.services.report.fail)
-    local function refuse(reason: PlayerDataTypes.Reason): TradeTypes.Pending
+    local function refuse(reason: KuraTypes.Reason): TradeTypes.Pending
         control.settle("failed", { ok = false, reason = reason })
         return control.pending
     end
 
-    local ids: { [string]: PlayerDataTypes.Id } = {}
+    local ids: { [string]: KuraTypes.Id } = {}
     for _, step in steps do
         ids[host.recordOf(step.id)] = step.id
     end
@@ -59,8 +55,8 @@ local function naiveTransact(core: TransferTypes.Core, steps: { PlayerDataTypes.
         end
         -- The future values: the steps are run, what they made is read, and memory is put back,
         -- with no wait in between.
-        local before: { PlayerDataTypes.NamedStep } = {}
-        local future: { PlayerDataTypes.NamedStep } = {}
+        local before: { KuraTypes.NamedStep } = {}
+        local future: { KuraTypes.NamedStep } = {}
         for _, slice in tried.slices do
             table.insert(before, { operation = ADOPT[slice], args = core.read(ids[record], slice) })
         end

@@ -10,7 +10,7 @@
 --                     without writing when the key already held this revision or a release of
 --                     this session: the snapshot of this call is in no key because of it, so an
 --                     outcome it asked for is not one the key holds.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local finishDecision = require("./finishDecision")
@@ -21,10 +21,10 @@ local resolveInMemory = require("./resolveInMemory")
 
 local function settleSave(
     state: TransactionTypes.State,
-    session: PlayerDataTypes.Session,
-    outcome: PlayerDataTypes.SaveOutcome,
+    session: KuraTypes.Session,
+    outcome: KuraTypes.SaveOutcome,
     seen: { [string]: unknown },
-    save: PlayerDataTypes.SaveContext
+    save: KuraTypes.SaveContext
 )
     if outcome ~= "Saved" then
         return

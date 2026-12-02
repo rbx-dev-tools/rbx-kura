@@ -7,14 +7,14 @@
 -- lands opens them again.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
-local PlayerDataTypes = require("../../../src/PlayerDataTypes")
+local KuraTypes = require("../../../src/KuraTypes")
 
 local SCENARIO = "leaseUnconfirmed"
 
 local function leaseHolder(stage: CoreRunTypes.Stage)
     local player = CoreRunFormat.PLAYERS.leaseUnconfirmed
-    local playerData = stage.playerData
-    local name = playerData.nameOf(player)
+    local store = stage.store
+    local name = store.nameOf(player)
     stage.wire.plan(name.store, name.key, {
         { kind = "landThenRaise", seconds = 0 },
         { kind = "hold", seconds = CoreRunFormat.HOLD_SECONDS },
@@ -22,16 +22,14 @@ local function leaseHolder(stage: CoreRunTypes.Stage)
 
     local confirmed, watching = false, true
     local open, closed = 0, 0
-    local stop = playerData.signals.saved.connect(
-        function(id: PlayerDataTypes.Id, outcome: PlayerDataTypes.SaveOutcome, _: number)
-            if id == player and outcome == "Saved" then
-                confirmed = true
-            end
+    local stop = store.signals.saved.connect(function(id: KuraTypes.Id, outcome: KuraTypes.SaveOutcome, _: number)
+        if id == player and outcome == "Saved" then
+            confirmed = true
         end
-    )
+    end)
     stage.engine.services.tasks.spawn(function()
         while watching and not confirmed do
-            if playerData.canMoveValue(player) then
+            if store.canMoveValue(player) then
                 open += 1
             else
                 closed += 1
@@ -47,7 +45,7 @@ local function leaseHolder(stage: CoreRunTypes.Stage)
         return
     end
     stage.emit(SCENARIO, "adopted", {
-        canMoveValue = playerData.canMoveValue(player),
+        canMoveValue = store.canMoveValue(player),
         raised = stage.wire.raised(name.store, name.key),
     })
     local saved = stage.awaitSignal("saved", player, CoreRunFormat.STEP_WAIT_SECONDS, "Saved")
@@ -55,7 +53,7 @@ local function leaseHolder(stage: CoreRunTypes.Stage)
     stop()
     stage.emit(SCENARIO, "confirmed", {
         saved = saved,
-        canMoveValue = playerData.canMoveValue(player),
+        canMoveValue = store.canMoveValue(player),
         looksOpen = open,
         looksClosed = closed,
     })

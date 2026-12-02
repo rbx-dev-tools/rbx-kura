@@ -8,7 +8,7 @@
 -- together (`sealOrRefuse`, as for the first view); a record that cannot be read is in the
 -- export with its reason. A profile that cannot be read lists nothing else: its index is the
 -- one list of the player's other records.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordsTypes = require("../records/RecordsTypes")
 local SessionTypes = require("../session/SessionTypes")
 local ToolTypes = require("./ToolTypes")
@@ -19,12 +19,9 @@ local readIndex = require("../records/readIndex")
 local sealOrRefuse = require("../session/sealOrRefuse")
 local subjectOf = require("../naming/subjectOf")
 
-type Listed = { subject: PlayerDataTypes.Subject, order: number }
+type Listed = { subject: KuraTypes.Subject, order: number }
 
-local function exportPlayer(
-    context: SessionTypes.Context,
-    userId: number
-): PlayerDataTypes.Result<ToolTypes.PlayerExport>
+local function exportPlayer(context: SessionTypes.Context, userId: number): KuraTypes.Result<ToolTypes.PlayerExport>
     local subject = if type(userId) == "number" then subjectOf(userId) else nil
     if subject == nil or subject.kind ~= "player" then
         error(`exportAsync: {tostring(userId)} is not the user id of a player`, 0)

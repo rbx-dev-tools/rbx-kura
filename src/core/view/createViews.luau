@@ -6,8 +6,8 @@
 -- the record included; the oldest leaves once `viewEntries` are kept. A read that failed and a
 -- view refused before its read are not kept. The declarations are sealed before the first view, as
 -- before the first load (`sealOrRefuse`).
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local ViewTypes = require("./ViewTypes")
 local createGate = require("../../libraries/createGate")
@@ -20,9 +20,9 @@ local safeCall = require("../../libraries/safeCall")
 local sealOrRefuse = require("../session/sealOrRefuse")
 local viewHeld = require("./viewHeld")
 
-type Result = PlayerDataTypes.Result<PlayerDataTypes.View>
+type Result = KuraTypes.Result<KuraTypes.View>
 
-local function createViews(context: SessionTypes.Context): (id: PlayerDataTypes.Id) -> Result
+local function createViews(context: SessionTypes.Context): (id: KuraTypes.Id) -> Result
     local services = context.services
     local clocks = services.clocks
     local views: ViewTypes.Views = { entries = {}, count = 0, ranks = 0, inFlight = {}, reads = {}, pausedUntil = 0 }
@@ -49,7 +49,7 @@ local function createViews(context: SessionTypes.Context): (id: PlayerDataTypes.
         end
     end
 
-    return function(id: PlayerDataTypes.Id): Result
+    return function(id: KuraTypes.Id): Result
         local session = context.held[id]
         if session ~= nil then
             return { ok = true, value = viewHeld(context, session) }

@@ -2,10 +2,10 @@
 -- or the load saw in the key, where the key is ahead. It never is in the ordinary run; after a
 -- restore or a tool it can be, and a number that went down would let an entry apply twice.
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local readCounters = require("./readCounters")
 
-local function raiseCounters(state: InboxTypes.State, session: PlayerDataTypes.Session, zone: string, seen: unknown)
+local function raiseCounters(state: InboxTypes.State, session: KuraTypes.Session, zone: string, seen: unknown)
     local memory = readCounters(state.host.zone(session, zone))
     local raised = false
     for partner, seq in readCounters(seen) do

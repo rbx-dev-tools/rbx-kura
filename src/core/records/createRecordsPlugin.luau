@@ -4,7 +4,7 @@
 -- the load of a profile or of a world, what a creation or a deletion left under way is finished
 -- in a task of its own (`completeIndex`, `completeMembers`), started once the load has ended:
 -- the load is not delayed, and the completion finds the record held.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordsFormat = require("./RecordsFormat")
 local SessionTypes = require("../session/SessionTypes")
 local completeIndex = require("./completeIndex")
@@ -13,8 +13,8 @@ local kindOf = require("../naming/kindOf")
 local readIndex = require("./readIndex")
 local readMembers = require("./readMembers")
 
-local function createRecordsPlugin(context: SessionTypes.Context): PlayerDataTypes.Plugin
-    local function resolveOnLoad(handle: PlayerDataTypes.Session, seen: { [string]: unknown }): boolean
+local function createRecordsPlugin(context: SessionTypes.Context): KuraTypes.Plugin
+    local function resolveOnLoad(handle: KuraTypes.Session, seen: { [string]: unknown }): boolean
         local session = context.acquired[handle.sessionId]
         if session == nil then
             return true
@@ -47,7 +47,7 @@ local function createRecordsPlugin(context: SessionTypes.Context): PlayerDataTyp
     return {
         name = RecordsFormat.PLUGIN_NAME,
         zones = { RecordsFormat.INDEX_ZONE, RecordsFormat.MEMBERS_ZONE },
-        merge = function(_: string, _: unknown, memory: unknown, _: PlayerDataTypes.SaveContext): unknown
+        merge = function(_: string, _: unknown, memory: unknown, _: KuraTypes.SaveContext): unknown
             -- Only the holder writes these zones: memory holds the last word.
             return memory
         end,

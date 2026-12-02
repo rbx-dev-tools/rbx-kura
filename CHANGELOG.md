@@ -10,20 +10,20 @@ git submodule ([Getting started](docs/getting-started.md)).
 
 ### The entry
 
-`require(ServerStorage.PlayerData)` gives everything a game uses:
+`require(ServerStorage.Kura)` gives everything a game uses:
 
-- **Core**: `createPlayerData(options)`, `createRobloxServices(options?)`,
-  `bindPlayers(playerData, messages?)`, `perItem(items, count)`, `exhaustiveMatch(reason)`,
+- **Core**: `createStore(options)`, `createRobloxServices(options?)`,
+  `bindPlayers(store, messages?)`, `perItem(items, count)`, `exhaustiveMatch(reason)`,
   `buildName`, `parseName`, `erasurePatterns(manifest, testers?)`, `readPages(list, wait, draw)`,
   `noYield(fn, ...)` and `callGame(detect, fn, ...)`.
 - **Modules**, each created on the instance: `createReceipts`, `createGamePasses`, `createInbox`,
   `createDrops`, `createTransactions`, `createSwitches`, `createAudit` with `createAnalyticsSink`
   and `mapEconomyEvents`, `createPlayerText` with `createRobloxTextFilter`, and `codecs`. For
   tools: `sweepOutbox` and `sweepTransactions`. The entry is the only way to load a module.
-- **Types**: `PlayerData`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `Result<R>`, `Reason`,
+- **Types**: `Store`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `Result<R>`, `Reason`,
   `Pending<R>`, `SaveOutcome`, `Session`, the definitions, and what each module returns.
 
-`require(PlayerData.testing)` is a second entry, for a game's own Lune specs:
+`require(Kura.testing)` is a second entry, for a game's own Lune specs:
 `createMemoryWorld()` (several servers, one clock, `failNext`, `stop`, `freeze`,
 `announceRestart`), `checkDeclarations(declare)`, `checkGameCode(declare, samples?)`, which
 calls every function of the game once and fails on a yield or an error, and `snapshot(options)`
@@ -57,7 +57,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - `total(name, measure)`, `uniques(list)`: what is value, declared before the first load.
 - `operation({ name, run, category?, once?, writes? })`.
 - `update(id, edit)`, `changed(listener)`, `beforeSave(collect)`.
-- `allow(hook)`: `playerData.allow` asked only about the slice, with the same request and answers,
+- `allow(hook)`: `store.allow` asked only about the slice, with the same request and answers,
   among the instance's hooks in the order they were all added.
 - `key`, `default`.
 
@@ -74,20 +74,20 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 - **Breaking: the library finds the Roblox engine itself.** A game no longer writes
   `createRobloxServices({ game = game, task = task, Instance = Instance, Enum = Enum, warn = warn })`:
-  - `createPlayerData(services, config)` is `createPlayerData(options)`, with the services as the
+  - `createStore(services, config)` is `createStore(options)`, with the services as the
     option `services`. Absent, which is what a game on Roblox writes, the library builds them over
     the engine the script runs on. A spec in Lune passes a memory world's
     (`services = world.server("server-a")`); without it the call raises
     ``no Roblox engine here: pass `services` ``.
-  - `bindPlayers(playerData, services, messages)` is `bindPlayers(playerData, messages?)`: it uses
+  - `bindPlayers(store, services, messages)` is `bindPlayers(store, messages?)`: it uses
     the services of the instance, and a default text for each message the game leaves out.
   - `createRobloxServices(engine, options?)` is `createRobloxServices(options?)`, the engine in
     `options.engine` when a spec hands a fake one. A game calls it only for its sinks:
-    `services = PlayerData.createRobloxServices({ fail = ..., log = ..., count = ... })`.
+    `services = Kura.createRobloxServices({ fail = ..., log = ..., count = ... })`.
   - `sweepOutbox(services, locate, limits, place)` is `sweepOutbox(locate, limits, place, services?)`,
     the engine's services when absent.
   - A game that builds ports from the services (switches, audit) reads the instance's,
-    `playerData.host.services`.
+    `store.host.services`.
 - **Breaking: orders are typed calls.** `orders.place(id, request, orderId)` is gone, and with it
   the export `OrderRequest`, whose literal kind one solver widened so a game had to annotate the
   table: `orders.apply(id, orderId, operation, args, from)`, `orders.hold(id, orderId, from)`,
@@ -95,7 +95,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   place of `refund(id, { purchase, operation, args, by })`. `operation` is the handle the slice
   gave, so `args` is checked against it; `from` is `{ by, note? }` (the export `OrderSender`).
   The stored order and the order tool over Open Cloud are unchanged.
-- `playerData.operation`, `playerData.update`, `playerData.changed` and `playerData.beforeSave`
+- `store.operation`, `store.update`, `store.changed` and `store.beforeSave`
   are gone: they are methods of the slice handle.
 - `totals` and `uniques` left the slice definition, where they are now refused: declare them with
   `slice.total` and `slice.uniques`.
@@ -111,7 +111,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 ### Added after the first draft of 0.1.0
 
 - **Shared data: guilds and counters** ([module page](docs/modules/shared.md), design 34).
-  `createShared(playerData, { kind, default })` gives a value several servers write at once,
+  `createShared(store, { kind, default })` gives a value several servers write at once,
   in a key of its own with no lease: a guild, a global counter, a custom leaderboard. Its
   operations are pure and run inside the write; each is applied once per writer and sequence
   number. `applyFor(userId, sharedId, operation, args)` goes through an intent in the player's
@@ -156,7 +156,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Studio without API access** (A18): the option `storage`, `"auto"` by default. In Studio one
   probing read at the start of the instance; when its error says Studio has no access to the data
   stores, the server keeps its records in memory stores until it stops, warns once with the
-  cause and logs an event `storage`. `playerData.storage()` answers `"roblox"`, `"memory"` or
+  cause and logs an event `storage`. `store.storage()` answers `"roblox"`, `"memory"` or
   `"probing"`. `"roblox"` refuses the fallback, `"memory"` asks for it; a live server never uses
   memory stores. Types `StorageState` and `StorageOption`.
 - **What a change answers** (A22): `apply` answers `data`, the value it left in its slice, frozen
@@ -179,7 +179,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Once per record** (A26): an operation's `marker(args)` names a marker the record keeps once
   it applied; a second application, on any server, is refused with `Duplicate` and the name.
   Kept in a zone `markers` of the record, so a game that uses markers has no slice by that name.
-- **The last word before a save** (A27): `playerData.beforeSave(function(id, last) ... end)` runs
+- **The last word before a save** (A27): `store.beforeSave(function(id, last) ... end)` runs
   before each save of a held record, through the normal calls; `last` marks the save that ends
   the session. A slice's `beforeSave` collector now fires `changed` for the value it replaces.
 - **Reset and erase** (A28, X5): `resetAsync(id)` puts one record back to its defaults, through its
@@ -193,14 +193,14 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `"LoadStopped"`), and a `beforeSave` hook gets it with `last`. `releaseAsync(session, reason?)`
   takes `"Left"` or `"Released"`; `bindPlayers` gives `"Left"`. A function stored where
   `(Session) -> SaveOutcome` is expected now needs a wrapper under LuauSolverV2.
-- **The shutdown, told to the game** (E4): `playerData.closing()` and `signals.closing`, fired once
+- **The shutdown, told to the game** (E4): `store.closing()` and `signals.closing`, fired once
   when the shutdown begins, before the plug-ins and the releases, so a game stops starting a shop
   or a trade that would be refused with `"Closing"`.
 - **Corrupt records** (I4): a load refused as `Corrupt` copies the raw value once to a quarantine
   key (store `quarantine`) and fires `signals.corrupt(id, detail)`; the record's key is never
   written. `readQuarantineAsync(id)` reads the copy, `repairCorruptAsync(id, record)` puts a fixed record
   back, and `eraseAsync` now removes the copy too. Type `QuarantineCopy`.
-- **Gifts bought for another player** (A33): `createGifts(playerData, receipts, inbox)`. `gifts.prepareAsync(giver,
+- **Gifts bought for another player** (A33): `createGifts(store, receipts, inbox)`. `gifts.prepareAsync(giver,
   receiver, product)` saves the receiver in the giver's record before the prompt, and
   `gifts.product(productId, transfer, argsOf)` sends the gift through the inbox when the receipt
   comes, once. Type `Gifts`.
@@ -244,13 +244,13 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   and a save of a player's session is marked `written.owner`. The recipe "Offline earnings" now
   pays `awaySeconds` instead of comparing `os.time` with a stored date. The order tool over Open
   Cloud folds too, from the `revisionCreateTime` of the entry it read.
-- **Health of the data stores** (A32): `playerData.health()` answers `"Healthy"`, `"Degraded"` or
+- **Health of the data stores** (A32): `store.health()` answers `"Healthy"`, `"Degraded"` or
   `"Outage"` from the data store calls of the core and the request budget, and
   `signals.healthChanged` tells each change. Type `Health`.
 - **The game's sinks** (X3): `createRobloxServices(engine, { fail = ..., log = ... })` sends the
   errors the library catches and the events of the log to the game's own logger, as `count` sends
   the counters; absent, they are printed as before.
-- **What a game sees of its saves** (A32): `playerData.saveInfo(id)` answers `savedAt`, `outcome`,
+- **What a game sees of its saves** (A32): `store.saveInfo(id)` answers `savedAt`, `outcome`,
   `dirty` and `bytes` for a record this server holds, read only. Type `SaveInfo`.
 - **Withdrawing a transfer** (T3): `inbox.withdraw(id, key)` takes back a transfer of
   `outgoing` that has not left its sender and gives back its debit; the send settles as
@@ -259,7 +259,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Watching a pass** (T7): `passes.observe(userId, name, listener)` calls
   `listener(status, active)` at once, then each time either changes for that player: after each
   check and at the end of the session. `refresh` now tells those listeners too.
-- **Orders** (T3, X4, T6; design 33.1): `PlayerData.createOrders(playerData, config?)` adds an
+- **Orders** (T3, X4, T6; design 33.1): `Kura.createOrders(store, config?)` adds an
   order to a player's record from any server, with no session and no lock:
   `orders.place(id, { kind, by, operation?, args?, note? }, orderId)`. The owner applies each
   order once, at the next load or its next save: `apply` runs a named operation (`applied`
@@ -312,7 +312,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 ### Trades and dropped items ready to use
 
-- **`createTransactions(playerData, config?)`** takes the instance, like every other module, and
+- **`createTransactions(store, config?)`** takes the instance, like every other module, and
   `config` is optional. The decisions go to a store the library keeps: a data store of the
   instance, `<game>.decisions.<env>.v<n>`, through the storage the instance chose; a game no
   longer writes a `DecisionStore`, and may still pass one as `config.decisions`.
@@ -325,17 +325,17 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 ### Switches, audit, player text, `rateLimit`, `unlocked` and the renewal period ready to use
 
-- **`createSwitches(playerData, config?)`** and **`createAudit(playerData, sink, config?)`** take
+- **`createSwitches(store, config?)`** and **`createAudit(store, sink, config?)`** take
   the instance and run on its services: the switches read the store the naming of the instance
   gives the kind `switches`, the audit its clocks, tasks and reports. No `ports` argument any more.
-- **`createAnalyticsSink(playerData, config?)`** logs to the `AnalyticsService` of the services,
-  or to `config.analytics`; **`createPlayerText(playerData, config?)`** filters with the
+- **`createAnalyticsSink(store, config?)`** logs to the `AnalyticsService` of the services,
+  or to `config.analytics`; **`createPlayerText(store, config?)`** filters with the
   `TextService` of the services, or with `config.filter`. `createRobloxServices` builds both.
 - A server that cannot read the switches during a two-step rollout keeps the last pair of versions
   it wrote, and refuses moves of value until a read succeeds (scenario `switchesUnreadable`).
 - **The option `renewSeconds`**, 10 by default, accepted from 10 to 30: the renewal period, from
   which the lease, the stretch of a save waiting for the budget, the lead of a save before an
-  announced restart and the load timeout follow. `createPlayerData` raises on another value. A
+  announced restart and the load timeout follow. `createStore` raises on another value. A
   record now keeps the lease of its holder (`owner.lease`), and a server waiting for a record waits
   the longer of its own lease and that one, so servers of two periods can run side by side during
   an update ([options](docs/reference/options.md#renewseconds)).
@@ -408,7 +408,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   runs the steps above the stored version, on a copy, all or none; a version above the list
   answers `NewerData` before the lock. A new player starts at the last version and runs no step.
 - **A codec may be a list**: one codec is version 1; a list is append only, saves write with its
-  last entry, and a load decodes with the entry of the stored version. `PlayerData.AnyCodec` is the
+  last entry, and a load decodes with the entry of the stored version. `Kura.AnyCodec` is the
   type of an entry; annotate each entry with it (the old solver takes the type of the first entry
   for a list written inline).
 - **`rollout`**, an option of the instance: `"atOnce"`, the default, writes every slice at the end

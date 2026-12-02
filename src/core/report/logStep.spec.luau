@@ -6,7 +6,7 @@ local SessionFormat = require("../session/SessionFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createInbox = require("../../modules/inbox/createInbox")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../store/createPlayerData")
+local createStore = require("../store/createStore")
 local formatLog = require("./formatLog")
 
 type Coins = { balance: number }
@@ -15,8 +15,8 @@ local ALICE, BOB = 1234567890, 2345678901
 local EMPTY: Coins = { balance = 0 }
 
 local function coinsGame(services: ServiceTypes.Services, debug: boolean)
-    local playerData = createPlayerData({ services = services, game = "spec", dataVersion = 1, debug = debug })
-    local coins = playerData.slice({ key = "coins", default = EMPTY })
+    local store = createStore({ services = services, game = "spec", dataVersion = 1, debug = debug })
+    local coins = store.slice({ key = "coins", default = EMPTY })
     coins.total("coins", function(data: Coins): number
         return data.balance
     end)
@@ -35,7 +35,7 @@ local function coinsGame(services: ServiceTypes.Services, debug: boolean)
             return { balance = data.balance - amount }, amount
         end,
     })
-    return playerData, earn, spend
+    return store, earn, spend
 end
 
 -- The events of one step, in order.
@@ -112,12 +112,12 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a transfer logs its sending and its credit", function(expect)
         local world = createMemoryWorld()
-        local playerData, earn, spend = coinsGame(world.server("a"), true)
-        local inbox = createInbox(playerData)
+        local store, earn, spend = coinsGame(world.server("a"), true)
+        local inbox = createInbox(store)
         local gift = inbox.transfer({ name = "Gift.coins", debit = spend, credit = earn })
-        playerData.loadAsync(ALICE)
-        playerData.loadAsync(BOB)
-        playerData.apply(ALICE, earn, 10)
+        store.loadAsync(ALICE)
+        store.loadAsync(BOB)
+        store.apply(ALICE, earn, 10)
         world.advance(1)
         inbox.send(ALICE, BOB, gift, 4)
         world.advance(SessionFormat.RENEW_PERIOD_SECONDS * 3)
@@ -133,15 +133,15 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("nothing is emitted at debug while it is off, and it is switched live", function(expect)
         local world = createMemoryWorld()
-        local playerData = coinsGame(world.server("a"), false)
-        playerData.loadAsync(ALICE)
-        playerData.saveAsync(ALICE)
+        local store = coinsGame(world.server("a"), false)
+        store.loadAsync(ALICE)
+        store.saveAsync(ALICE)
         expect.equal(#world.logs, 0)
-        playerData.setDebug(true)
-        playerData.saveAsync(ALICE)
+        store.setDebug(true)
+        store.saveAsync(ALICE)
         expect.equal(#eventsOf(world.logs, "save"), 1)
-        playerData.setDebug(false)
-        playerData.saveAsync(ALICE)
+        store.setDebug(false)
+        store.saveAsync(ALICE)
         expect.equal(#eventsOf(world.logs, "save"), 1)
     end)
 
@@ -152,11 +152,11 @@ return function(spec: SpecTypes.Spec)
         services.report.log = function(event: ServiceTypes.LogEvent)
             table.insert(received, event.step)
         end
-        local playerData = coinsGame(services, true)
-        local session = playerData.loadAsync(ALICE)
-        playerData.saveAsync(ALICE)
+        local store = coinsGame(services, true)
+        local session = store.loadAsync(ALICE)
+        store.saveAsync(ALICE)
         if session.ok then
-            playerData.releaseAsync(session.value)
+            store.releaseAsync(session.value)
         end
         expect.equal(received, { "acquire", "canMoveValue", "save", "canMoveValue", "release" })
         expect.equal(#world.logs, 0, "the world's own sink was replaced")
@@ -176,7 +176,7 @@ return function(spec: SpecTypes.Spec)
         }
         expect.equal(
             formatLog(event),
-            "[playerdata] debug save player/u1234567890 user=1234567890 session=a#1 epoch=3 outcome=Saved call=0.120s"
+            "[kura] debug save player/u1234567890 user=1234567890 session=a#1 epoch=3 outcome=Saved call=0.120s"
         )
     end)
     spec.test("a sink that yields holds no step, and still receives every event in order", function(expect)
@@ -188,16 +188,16 @@ return function(spec: SpecTypes.Spec)
             services.tasks.wait(30)
             table.insert(received, event.step)
         end
-        local playerData, earn, spend = coinsGame(services, true)
-        local inbox = createInbox(playerData)
+        local store, earn, spend = coinsGame(services, true)
+        local inbox = createInbox(store)
         local gift = inbox.transfer({ name = "Gift.coins", debit = spend, credit = earn })
         -- In a thread of the world: a load held by the sink would leave `loaded` false, not stop the spec.
         local loaded = false
         services.tasks.spawn(function()
-            loaded = playerData.loadAsync(ALICE).ok and playerData.loadAsync(BOB).ok
+            loaded = store.loadAsync(ALICE).ok and store.loadAsync(BOB).ok
         end)
         expect.truthy(loaded, "the loads did not wait for the sink")
-        playerData.apply(ALICE, earn, 10)
+        store.apply(ALICE, earn, 10)
         inbox.send(ALICE, BOB, gift, 4)
         world.advance(SessionFormat.RENEW_PERIOD_SECONDS * 3)
         expect.equal(received[1], "acquire")

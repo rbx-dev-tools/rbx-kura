@@ -1,21 +1,21 @@
 -- The smallest game the specs of the core need: one instance on one server of a simulated world,
 -- with a slice of coins that are value, an operation that earns and one that spends.
-local PlayerDataTypes = require("../PlayerDataTypes")
+local KuraTypes = require("../KuraTypes")
 local TestingTypes = require("./TestingTypes")
-local createPlayerData = require("../core/store/createPlayerData")
+local createStore = require("../core/store/createStore")
 
 export type Coins = { balance: number }
 
 export type CoinsGame = {
-    playerData: PlayerDataTypes.PlayerData,
-    coins: PlayerDataTypes.Slice<Coins>,
-    earn: PlayerDataTypes.Operation<number, number>,
-    spend: PlayerDataTypes.Operation<number, number>,
+    store: KuraTypes.Store,
+    coins: KuraTypes.Slice<Coins>,
+    earn: KuraTypes.Operation<number, number>,
+    spend: KuraTypes.Operation<number, number>,
     -- The balance in memory, or nil when no session is held.
-    balance: (id: PlayerDataTypes.Id) -> number?,
+    balance: (id: KuraTypes.Id) -> number?,
     -- Starts a load in its own thread, since a load that has to wait yields. Returns the function
     -- that gives its result, nil while it is still running.
-    startLoad: (id: PlayerDataTypes.Id) -> () -> PlayerDataTypes.Result<PlayerDataTypes.Session>?,
+    startLoad: (id: KuraTypes.Id) -> () -> KuraTypes.Result<KuraTypes.Session>?,
 }
 
 local function createCoinsGame(
@@ -24,7 +24,7 @@ local function createCoinsGame(
     freshReadBeforeWrite: boolean?
 ): CoinsGame
     local services = world.server(jobId)
-    local playerData = createPlayerData({
+    local store = createStore({
         services = services,
         game = "spec",
         dataVersion = 1,
@@ -32,7 +32,7 @@ local function createCoinsGame(
         freshReadBeforeWrite = freshReadBeforeWrite,
     })
     local empty: Coins = { balance = 0 }
-    local coins = playerData.slice({ key = "coins", default = empty })
+    local coins = store.slice({ key = "coins", default = empty })
     coins.total("coins", function(data)
         return data.balance
     end)
@@ -52,20 +52,20 @@ local function createCoinsGame(
         end,
     })
     return {
-        playerData = playerData,
+        store = store,
         coins = coins,
         earn = earn,
         spend = spend,
-        balance = function(id: PlayerDataTypes.Id): number?
-            local held = playerData.read(id, coins)
+        balance = function(id: KuraTypes.Id): number?
+            local held = store.read(id, coins)
             return if held then held.balance else nil
         end,
-        startLoad = function(id: PlayerDataTypes.Id): () -> PlayerDataTypes.Result<PlayerDataTypes.Session>?
-            local result: { value: PlayerDataTypes.Result<PlayerDataTypes.Session>? } = {}
+        startLoad = function(id: KuraTypes.Id): () -> KuraTypes.Result<KuraTypes.Session>?
+            local result: { value: KuraTypes.Result<KuraTypes.Session>? } = {}
             services.tasks.spawn(function()
-                result.value = playerData.loadAsync(id)
+                result.value = store.loadAsync(id)
             end)
-            return function(): PlayerDataTypes.Result<PlayerDataTypes.Session>?
+            return function(): KuraTypes.Result<KuraTypes.Session>?
                 return result.value
             end
         end,

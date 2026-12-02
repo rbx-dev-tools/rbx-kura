@@ -186,7 +186,7 @@ export type WriteWindow = { sent: { [number]: number }, pausedUntil: number }
 -- stores, which last as long as the server.
 export type StorageChoice = "roblox" | "memory"
 
--- What `playerData.storage()` answers: the choice, or `probing` while the one read of the probe in
+-- What `store.storage()` answers: the choice, or `probing` while the one read of the probe in
 -- Studio has not answered yet (the instants after the instance is made).
 export type StorageState = "probing" | StorageChoice
 
@@ -257,7 +257,7 @@ export type Services = {
         -- Counters for the alerts of X3.
         count: (name: string, amount: number) -> (),
         -- Structured events (X7): every step of the protocol at `debug` while the game has it on.
-        -- The Roblox sink prints one line per event with the `[playerdata]` prefix; a game may route
+        -- The Roblox sink prints one line per event with the `[kura]` prefix; a game may route
         -- them to its own logger. Nothing is logged when absent. Each event is handed over in a thread
         -- of its own (`tasks.spawn`), so the sink may yield and never holds the step it tells of.
         log: ((event: LogEvent) -> ())?,

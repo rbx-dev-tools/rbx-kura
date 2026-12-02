@@ -2,7 +2,7 @@
 -- applies the answer to the player's record (`answerIntent`), or leaves it to the record's next
 -- load when it was sent for a release. The server path settles the game's `Pending`
 -- (`resultOfAnswer`) and moves its `ack` over what it settled.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedTypes = require("./SharedTypes")
 local answerIntent = require("./answerIntent")
 local resultOfAnswer = require("./resultOfAnswer")
@@ -29,7 +29,7 @@ local function settleWaiting(state: SharedTypes.State, waiting: SharedTypes.Wait
     end
     local control = waiting.control
     if control ~= nil then
-        local status: PlayerDataTypes.PendingStatus, result: PlayerDataTypes.Result<nil> = resultOfAnswer(answer)
+        local status: KuraTypes.PendingStatus, result: KuraTypes.Result<nil> = resultOfAnswer(answer)
         control.settle(status, result)
     end
 end

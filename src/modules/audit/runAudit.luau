@@ -13,11 +13,11 @@
 -- dropped before it. On the server's side, `stats` and the counters of the report.
 local AuditFormat = require("./AuditFormat")
 local AuditTypes = require("./AuditTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local buildEvent = require("./buildEvent")
 
 local function runAudit(
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     ports: AuditTypes.Ports,
     sink: AuditTypes.Sink,
     config: AuditTypes.Config?
@@ -114,7 +114,7 @@ local function runAudit(
         end
     end
 
-    local disconnect = playerData.signals.applied.connect(function(applied: AuditTypes.Applied)
+    local disconnect = store.signals.applied.connect(function(applied: AuditTypes.Applied)
         emit(buildEvent(applied, { build = ports.build, server = ports.server, at = ports.time() }))
     end)
 
@@ -127,7 +127,7 @@ local function runAudit(
         end
     end)
 
-    playerData.host.register({
+    store.host.register({
         name = AuditFormat.PLUGIN_NAME,
         zones = {},
         -- The last batches leave before the releases, and get a moment to land. The events of

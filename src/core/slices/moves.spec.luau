@@ -1,7 +1,7 @@
 -- Moves between slices at load (requirement S6, design 30.3, 30.4): a rename from a retired slice,
 -- a merge, a split checked by its totals, a slice added to the game that receives a move, a move
 -- added too late, and an older build that refuses what a move wrote.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordTypes = require("../record/RecordTypes")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
@@ -10,7 +10,7 @@ local declareRetired = require("./declareRetired")
 local declareSlice = require("./declareSlice")
 local prepareLoad = require("./prepareLoad")
 
-type Migration = PlayerDataTypes.Migration
+type Migration = KuraTypes.Migration
 type Fields = { [unknown]: unknown }
 
 local function recordWith(data: { [string]: unknown }, versions: { [string]: number }?): RecordTypes.Record

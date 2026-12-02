@@ -6,26 +6,26 @@
 -- between slices that cannot work (S6): a source or a label that does not exist, a label on the
 -- last step of its slice, a cycle, a move with no totals into a slice that declares some.
 --
---   checkDeclarations(function(playerData)
---       Inventory.declare(playerData)
---       Shop.declare(playerData)
+--   checkDeclarations(function(store)
+--       Inventory.declare(store)
+--       Shop.declare(store)
 --   end)
-local PlayerDataTypes = require("../PlayerDataTypes")
+local KuraTypes = require("../KuraTypes")
 local TestingFormat = require("./TestingFormat")
 local callerSite = require("../libraries/callerSite")
 local createMemoryWorld = require("./createMemoryWorld")
-local createPlayerData = require("../core/store/createPlayerData")
+local createStore = require("../core/store/createStore")
 
-local function checkDeclarations(declare: (playerData: PlayerDataTypes.PlayerData) -> ())
+local function checkDeclarations(declare: (store: KuraTypes.Store) -> ())
     local world = createMemoryWorld()
-    local playerData = createPlayerData({
+    local store = createStore({
         services = world.server(TestingFormat.CHECK_SERVER),
         game = TestingFormat.CHECK_GAME,
         dataVersion = 1,
     })
-    local realSlice = playerData.slice
-    local checked = table.clone(playerData)
-    checked.slice = function<T>(definition: PlayerDataTypes.SliceDefinition<T>): PlayerDataTypes.Slice<T>
+    local realSlice = store.slice
+    local checked = table.clone(store)
+    checked.slice = function<T>(definition: KuraTypes.SliceDefinition<T>): KuraTypes.Slice<T>
         for _, owned in TestingFormat.MODULE_ZONES do
             if owned.zone == definition.key then
                 error(
@@ -49,11 +49,11 @@ local function checkDeclarations(declare: (playerData: PlayerDataTypes.PlayerDat
     declare(checked)
     -- The checks that need every slice (S6, design 30.6): the first load seals the declarations,
     -- and raises on this test instance when the moves between slices cannot work.
-    local loaded = playerData.loadAsync(TestingFormat.CHECK_USER)
+    local loaded = store.loadAsync(TestingFormat.CHECK_USER)
     if not loaded.ok then
         error(`the declarations load no player: {loaded.reason}`, 0)
     end
-    playerData.releaseAsync(loaded.value)
+    store.releaseAsync(loaded.value)
 end
 
 return checkDeclarations

@@ -15,7 +15,7 @@ local function viewWatcher(stage: CoreRunTypes.Stage)
     end
     for _, name in { "view", "viewAgain" } do
         local started = stage.elapsed()
-        local viewed = stage.playerData.viewAsync(player)
+        local viewed = stage.store.viewAsync(player)
         local fields: CoreRunTypes.Fields = { ok = viewed.ok, seconds = stage.elapsed() - started }
         if viewed.ok then
             local progress = viewed.value.read(stage.progress)

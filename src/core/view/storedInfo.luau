@@ -2,16 +2,16 @@
 -- sessions of the zone `meta.clock`, the times and the carried ids of the key info of the read,
 -- the numbers of each slice as stored, and the holder when a session owns it. Pure, and frozen
 -- (A10): nothing in it can take the record or write to the key.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordTypes = require("../record/RecordTypes")
 local deepFreeze = require("../../libraries/deepFreeze")
 local parseSessionId = require("../naming/parseSessionId")
 local readClock = require("../record/readClock")
 
-local function storedInfo(record: RecordTypes.Record, facts: RecordTypes.KeyFacts?): PlayerDataTypes.RecordInfo
+local function storedInfo(record: RecordTypes.Record, facts: RecordTypes.KeyFacts?): KuraTypes.RecordInfo
     local clock = readClock(record.zones)
     local owner = record.meta.owner
-    local holder: PlayerDataTypes.RecordHolder? = nil
+    local holder: KuraTypes.RecordHolder? = nil
     local holderId = owner.sessionId
     if holderId ~= nil then
         -- The stamp of write 1 describes this holder only if it names its session.
@@ -24,7 +24,7 @@ local function storedInfo(record: RecordTypes.Record, facts: RecordTypes.KeyFact
             since = if own ~= nil then own.since else nil,
         }
     end
-    local info: PlayerDataTypes.RecordInfo = {
+    local info: KuraTypes.RecordInfo = {
         isNew = false,
         -- A record from before the zone: its acquisitions, as its next load will count from.
         sessions = if clock ~= nil then clock.sessions else owner.epoch,

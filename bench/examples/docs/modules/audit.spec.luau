@@ -1,4 +1,4 @@
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local createAudit = require("./audit")
@@ -9,9 +9,9 @@ return function(spec: SpecTypes.Spec)
     spec.test("each operation becomes an event, posted in a batch", function(expect)
         local world = Testing.createMemoryWorld()
         local services = world.server("a")
-        local playerData = PlayerData.createPlayerData({ services = services, game = "docs", dataVersion = 1 })
+        local store = Kura.createStore({ services = services, game = "docs", dataVersion = 1 })
         local posted: { unknown } = {}
-        local audit = createAudit(playerData, {
+        local audit = createAudit(store, {
             GetService = function(_: unknown, _: string)
                 return {
                     JSONEncode = function(_: unknown, batch: unknown): unknown
@@ -23,7 +23,7 @@ return function(spec: SpecTypes.Spec)
                 }
             end,
         })
-        local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+        local coins = store.slice({ key = "coins", default = { balance = 0 } })
         coins.total("coins", function(data)
             return data.balance
         end)
@@ -33,8 +33,8 @@ return function(spec: SpecTypes.Spec)
                 return { balance = data.balance + amount }, nil
             end,
         })
-        expect.truthy(playerData.loadAsync(USER).ok)
-        playerData.apply(USER, earn, 5)
+        expect.truthy(store.loadAsync(USER).ok)
+        store.apply(USER, earn, 5)
         coins.update(USER, function(data)
             return { balance = data.balance + 1 }
         end)

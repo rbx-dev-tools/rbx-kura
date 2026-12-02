@@ -34,22 +34,22 @@ loses nothing, a new player's record included.
 `twoStep` needs the switches module: without it the first load raises in Studio, and on a live
 server every load is refused. `asTable` is a helper of your game that narrows an `unknown` value
 to a table, or nil. The switches need the services before the instance exists, so the game makes
-them itself, `services = PlayerData.createRobloxServices()` on a server (a memory world's in a
+them itself, `services = Kura.createRobloxServices()` on a server (a memory world's in a
 spec), and hands the same ones to the instance.
 
 <!-- example: rollout/twoStepGame -->
 ```luau
-local playerData = PlayerData.createPlayerData({
+local store = Kura.createStore({
     services = services,
     game = "mygame",
     dataVersion = 1,
     rollout = "twoStep",
 })
 -- Before any player is loaded: the switches say which pair of versions each slice is saved in.
-PlayerData.createSwitches(playerData)
+Kura.createSwitches(store)
 
 type Inventory = { coins: number }
-local inventory = playerData.slice<<Inventory>>({
+local inventory = store.slice<<Inventory>>({
     key = "inventory",
     default = { coins = 0 },
     migrations = {
@@ -75,7 +75,7 @@ but a server of the previous build refuses that record until a later save writes
 
 ## The tool
 
-`playerData.schema()` gives the newest pair of every slice of the build it runs in, with the name
+`store.schema()` gives the newest pair of every slice of the build it runs in, with the name
 of its switch, so the tool needs no list of its own. An admin command run on a server of the new
 build:
 
@@ -85,11 +85,11 @@ build:
 local isStudio = game:GetService("RunService"):IsStudio()
 local environment: "studio" | "production" = if isStudio then "studio" else "production"
 local name =
-    PlayerData.buildName({ game = "mygame", environment = environment, dataVersion = 1 }, "switches", nil, isStudio)
+    Kura.buildName({ game = "mygame", environment = environment, dataVersion = 1 }, "switches", nil, isStudio)
 game:GetService("DataStoreService"):GetDataStore(name.store):UpdateAsync("switches", function(old)
     -- The other switches stay as they are: this adds the pairs of this build.
     local switches: { [string]: boolean } = if type(old) == "table" then table.clone(old) else {}
-    for _, pair in playerData.schema() do
+    for _, pair in store.schema() do
         switches[pair.switch] = true -- "schema.inventory.codec0.v1"
     end
     return switches

@@ -4,7 +4,7 @@
 -- Nothing here names a Roblox API. `place/robloxEngine.luau` builds the `Engine` from the real
 -- services, so every other module of this folder is plain Luau and runs in Lune on the memory world
 -- as well.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local TestingTypes = require("../../src/testing/TestingTypes")
 
@@ -65,17 +65,17 @@ export type Event = { kind: EventKind, id: number, how: string, at: number }
 
 -- The test game: one instance of the library, bound to the players of the server.
 export type TestGame = {
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     services: ServiceTypes.Services,
-    coins: PlayerDataTypes.Slice<Coins>,
-    profile: PlayerDataTypes.Slice<Profile>,
+    coins: KuraTypes.Slice<Coins>,
+    profile: KuraTypes.Slice<Profile>,
     storage: Storage,
     -- Seconds every UpdateAsync waits before it is sent: a slow data store on demand.
     slow: { seconds: number, inFlight: number },
     events: { Event },
     -- Another instance of the game over the same storage, on another job id: the server a player
     -- arrives on.
-    makeArrival: (freezeValues: boolean?) -> PlayerDataTypes.PlayerData,
+    makeArrival: (freezeValues: boolean?) -> KuraTypes.Store,
     memoryWorld: TestingTypes.MemoryWorld?,
     -- The local clock when the game was created, before the players present were bound.
     startedAt: number,

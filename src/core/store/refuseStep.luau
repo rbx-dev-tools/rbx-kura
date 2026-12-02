@@ -1,16 +1,16 @@
 -- The refusal of one step of `applySteps`, naming it (requirement A19): its position, the name of
 -- its operation (nil for an update step), its slice, and why, typed by what refused it
--- (`PlayerDataTypes.StepCause`), so a game says which part of a change failed without parsing a
+-- (`KuraTypes.StepCause`), so a game says which part of a change failed without parsing a
 -- message.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local StoreTypes = require("./StoreTypes")
 
 local function refuseStep(
-    reason: PlayerDataTypes.Reason,
+    reason: KuraTypes.Reason,
     detail: unknown?,
     index: number,
     planned: StoreTypes.Planned,
-    cause: PlayerDataTypes.StepCause
+    cause: KuraTypes.StepCause
 ): StoreTypes.Outcome
     local operation = planned.operation
     return {

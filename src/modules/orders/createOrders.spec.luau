@@ -1,8 +1,8 @@
 -- The delivery of an order (design 33.1): to a player who is away, to one held by another server,
 -- and across a crash between the apply and the save. Each order is applied once, by the owner.
+local KuraTypes = require("../../KuraTypes")
 local OrdersFormat = require("./OrdersFormat")
 local OrdersTypes = require("./OrdersTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local asTable = require("../../libraries/asTable")
@@ -23,8 +23,8 @@ local function place(
     userId: number,
     request: OrdersTypes.OrderRequest,
     orderId: string
-): PlayerDataTypes.Result<nil>?
-    return awaitOn(stage, node, 10, function(): PlayerDataTypes.Result<nil>
+): KuraTypes.Result<nil>?
+    return awaitOn(stage, node, 10, function(): KuraTypes.Result<nil>
         return placeRequest(node.orders, userId, request, orderId)
     end)
 end
@@ -59,7 +59,7 @@ return function(spec: SpecTypes.Spec)
         runOnStage(51, function(stage)
             local a, b = stage.node("A"), stage.node("B")
             local origins: { string } = {}
-            b.signals.applied.connect(function(event: PlayerDataTypes.Applied)
+            b.signals.applied.connect(function(event: KuraTypes.Applied)
                 table.insert(origins, event.origin)
             end)
             local placed = place(stage, a, 1002, give(50), "ticket-1")
@@ -67,7 +67,7 @@ return function(spec: SpecTypes.Spec)
             local pending, done = storedZones(stage, "player/u1002")
             expect.truthy(pending["ticket-1"] ~= nil, "the order is in the key")
             expect.equal(done, {})
-            local listed = awaitOn(stage, a, 10, function(): PlayerDataTypes.Result<OrdersTypes.OrdersView>
+            local listed = awaitOn(stage, a, 10, function(): KuraTypes.Result<OrdersTypes.OrdersView>
                 return a.orders.list(1002)
             end)
             assert(listed ~= nil and listed.ok, "the list failed")

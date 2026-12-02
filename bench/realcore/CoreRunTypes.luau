@@ -5,12 +5,12 @@
 -- (`bench/cloud/task/realcore.luau`) builds the `Engine` from the real services, through the core's
 -- own `createRobloxServices`, so every module of this folder is plain Luau and runs in Lune on the
 -- simulated servers as well.
+local KuraTypes = require("../../src/KuraTypes")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SharedTypes = require("../../src/modules/shared/SharedTypes")
 
-export type Id = PlayerDataTypes.Id
+export type Id = KuraTypes.Id
 
 export type Engine = {
     -- The ports of the core over this server.
@@ -83,11 +83,11 @@ export type Sync = {
 export type Stage = {
     role: string,
     engine: Engine,
-    playerData: PlayerDataTypes.PlayerData,
-    progress: PlayerDataTypes.Slice<Progress>,
+    store: KuraTypes.Store,
+    progress: KuraTypes.Slice<Progress>,
     -- A second instance of the core on the same server, in the `unlocked` mode, and its slice.
-    unlocked: PlayerDataTypes.PlayerData,
-    settings: PlayerDataTypes.Slice<Settings>,
+    unlocked: KuraTypes.Store,
+    settings: KuraTypes.Slice<Settings>,
     wire: Wire,
     sync: Sync,
     emit: (scenario: string, name: string, fields: Fields) -> (),
@@ -98,13 +98,13 @@ export type Stage = {
     -- What is left of a request budget of this server, nil when the engine cannot tell.
     budget: (requestType: string) -> number?,
     -- Each of these makes the call and sends an event with what it answered and how long it took.
-    load: (scenario: string, id: Id) -> PlayerDataTypes.Session?,
+    load: (scenario: string, id: Id) -> KuraTypes.Session?,
     save: (scenario: string, id: Id) -> string,
     -- Saves until the core answers `Saved`, three times at most, a second apart. A save can answer
     -- `Failed` with nothing wrong: its transform was given a value this server had cached, cancelled
     -- on it, and the read without the cache disagreed (design 6.5). The core tries again too.
     settle: (scenario: string, id: Id) -> string,
-    release: (scenario: string, session: PlayerDataTypes.Session) -> string,
+    release: (scenario: string, session: KuraTypes.Session) -> string,
     -- Adds coins and a visit to the record in memory. False when the core refused.
     add: (id: Id, coins: number, visit: string?) -> boolean,
     read: (id: Id) -> Progress?,
@@ -125,7 +125,7 @@ export type Stage = {
 -- another through the transactions module, and whether its built-in store still holds the
 -- decision key of a transaction (nil when the read failed).
 export type StageTrade = {
-    trade: (from: Id, to: Id, coins: number) -> PlayerDataTypes.Pending<nil>,
+    trade: (from: Id, to: Id, coins: number) -> KuraTypes.Pending<nil>,
     decision: (transaction: string) -> boolean?,
 }
 

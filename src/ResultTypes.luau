@@ -1,7 +1,7 @@
 -- The answers of the library (design 21): every reason a call of the core or of a module can fail
 -- with, the one `Result` they are answered in, the observable state of what crosses a key, and
 -- what a save did. Defined here once, and named by a game and by every module through
--- `PlayerDataTypes`, which exports them under the same names.
+-- `KuraTypes`, which exports them under the same names.
 local LibraryTypes = require("./libraries/LibraryTypes")
 
 -- Every reason a call of the core or of a module can fail with (requirement A13): one closed

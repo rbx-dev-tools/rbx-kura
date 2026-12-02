@@ -1,6 +1,6 @@
 -- What the records of a transaction hold about it: a held record answers from its memory, with
 -- no call to the service; any other is read from its key.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createTransactionBench = require("./createTransactionBench")
@@ -10,14 +10,14 @@ local PAYER, PAYEE, STRANGER = 1001, 1002, 1003
 return function(spec: SpecTypes.Spec)
     spec.test("a held record answers from memory, a released one from its key", function(expect)
         local reads = 0
-        local bench = createTransactionBench(function(host: PlayerDataTypes.Host)
+        local bench = createTransactionBench(function(host: KuraTypes.Host)
             local services = table.clone(host.services)
             local stores = services.dataStores
             services.dataStores = {
                 get = stores.get,
-                getFresh = function(store: string, key: string): (unknown, ServiceTypes.KeyInfo?)
+                getFresh = function(storeName: string, key: string): (unknown, ServiceTypes.KeyInfo?)
                     reads += 1
-                    return stores.getFresh(store, key)
+                    return stores.getFresh(storeName, key)
                 end,
             }
             host.services = services
@@ -32,7 +32,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(bench.transactions.outcome("another", { PAYER, PAYEE }), nil)
         expect.equal(reads, 0)
 
-        bench.playerData.releaseAsync(payer)
+        bench.store.releaseAsync(payer)
         expect.equal(bench.transactions.outcome(trade.id, { PAYER }), "applied")
         expect.equal(reads, 1, "the key of a record nobody holds here is read")
         expect.equal(bench.transactions.outcome(trade.id, { STRANGER }), nil, "a record that was never written")

@@ -1,8 +1,8 @@
 -- Types of the record overhead measure (docs/bench.md, "What the library stores in a record"): what
 -- the library keeps in a player's record besides the game's slices, and the same for ProfileStore.
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local TestingTypes = require("../../src/testing/TestingTypes")
@@ -39,7 +39,7 @@ export type Field = {
 
 -- The three cases measured for each library.
 export type CaseName = "fresh" | "typical" | "worst"
-export type Library = "playerdata" | "profilestore"
+export type Library = "kura" | "profilestore"
 
 -- The bytes of one field of a stored record: its name, its colon, its value and its comma.
 export type Part = { path: string, bytes: number }
@@ -77,7 +77,7 @@ export type Amount = { amount: number }
 export type Game = {
     world: TestingTypes.MemoryWorld,
     services: ServiceTypes.Services,
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     receipts: ReceiptTypes.Receipts?,
     inbox: InboxTypes.Inbox?,
     orders: OrdersTypes.Orders?,

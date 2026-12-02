@@ -1,4 +1,4 @@
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local declareCoins = require("./coins")
@@ -10,11 +10,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("the time away is paid once per session, from the service's stamps, and capped", function(expect)
         local world = Testing.createMemoryWorld()
         local function start(job: string)
-            local playerData =
-                PlayerData.createPlayerData({ services = world.server(job), game = "docs", dataVersion = 1 })
-            local shared = declareCoins(playerData)
-            offlineEarnings(playerData, shared.earn)
-            return playerData, shared.coins
+            local store = Kura.createStore({ services = world.server(job), game = "docs", dataVersion = 1 })
+            local shared = declareCoins(store)
+            offlineEarnings(store, shared.earn)
+            return store, shared.coins
         end
         local a, coins = start("a")
         local first = a.loadAsync(USER)

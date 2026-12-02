@@ -12,8 +12,8 @@
 --      at once and no older session can save over it (P1).
 --   3. The quarantine copy is removed, so a later corruption is copied again. A removal that fails
 --      is warned about: the record is repaired all the same.
+local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../naming/NamingTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordFormat = require("../record/RecordFormat")
 local RecordTypes = require("../record/RecordTypes")
 local SessionFormat = require("../session/SessionFormat")
@@ -58,9 +58,9 @@ end
 
 local function repairCorruptRecord(
     context: SessionTypes.Context,
-    id: PlayerDataTypes.Id,
+    id: KuraTypes.Id,
     value: unknown
-): (PlayerDataTypes.Reason?, string?)
+): (KuraTypes.Reason?, string?)
     local services = context.services
     local isStudio = services.server.isStudio
     local kind: NamingTypes.RecordKind? = kindOf(id)

@@ -1,13 +1,13 @@
 -- Recipes page, the server half of a client display fed by `changed`.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 -- `game` is `any` here: the standard platform the analysis runs on knows no Roblox global.
-return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ balance: number }>, game: any)
+return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, game: any)
     --- page
     local Players = game:GetService("Players")
     local remote = game:GetService("ReplicatedStorage").CoinsChanged -- a RemoteEvent
 
-    local function show(userId: PlayerData.Id, balance: number)
+    local function show(userId: Kura.Id, balance: number)
         local player = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
         if player ~= nil then
             remote:FireClient(player, balance)
@@ -19,8 +19,8 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ bal
         show(userId, new.balance)
     end)
     -- The value at the load, which fires no `changed`.
-    playerData.observe(function(userId)
-        local held = playerData.read(userId, coins)
+    store.observe(function(userId)
+        local held = store.read(userId, coins)
         if held ~= nil then
             show(userId, held.balance)
         end
@@ -28,7 +28,7 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ bal
     end)
     -- A client whose scripts started after the load asks for the value once.
     remote.OnServerEvent:Connect(function(player)
-        local held = playerData.read(player.UserId, coins)
+        local held = store.read(player.UserId, coins)
         if held ~= nil then
             show(player.UserId, held.balance)
         end

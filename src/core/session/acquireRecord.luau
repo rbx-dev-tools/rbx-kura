@@ -11,11 +11,11 @@
 -- an error. The observation of a holder starts again whenever any of its three fields changed,
 -- and its clock is read after the read returned (P3).
 --
--- A quiet load (`PlayerDataTypes.LoadMode`) asks nothing of a holder: it watches it, takes the
+-- A quiet load (`KuraTypes.LoadMode`) asks nothing of a holder: it watches it, takes the
 -- record over when the holder stayed still long enough, by the same conditional write 1, and
 -- stops with "Held" as soon as the holder moved. It writes nothing else to a key it does not
 -- take.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
@@ -44,8 +44,8 @@ local function acquireRecord(
     context: SessionTypes.Context,
     session: SessionTypes.Session,
     cancelled: (() -> boolean)?,
-    mode: PlayerDataTypes.LoadMode
-): PlayerDataTypes.Reason?
+    mode: KuraTypes.LoadMode
+): KuraTypes.Reason?
     local services = context.services
     local clocks, tasks = services.clocks, services.tasks
     local started = readStamp(clocks)
@@ -201,7 +201,7 @@ local function acquireRecord(
             end
             observation = { holder = holder, since = readStamp(clocks) }
         end
-        -- What `playerData.state` tells of this load (A29): another server holds the record, or
+        -- What `store.state` tells of this load (A29): another server holds the record, or
         -- nothing answered yet.
         session.loadPhase = if holder ~= nil then "Waiting" else "Reading"
         polls += 1

@@ -6,12 +6,12 @@ local declare = require("./receipts")
 return function(game: any, Enum: any)
     --- page
     local _storage = game -- shown: local ServerStorage = game:GetService("ServerStorage")
-    local PlayerData = require("../../../../src") -- shown: local PlayerData = require(ServerStorage.PlayerData)
+    local Kura = require("../../../../src") -- shown: local Kura = require(ServerStorage.Kura)
     local declareShop = declare -- shown: local declareShop = require(ServerStorage.Game.shop) -- the module above
 
-    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
-    local shop = declareShop(playerData) -- before any player is loaded
-    PlayerData.bindPlayers(playerData, {
+    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    local shop = declareShop(store) -- before any player is loaded
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })

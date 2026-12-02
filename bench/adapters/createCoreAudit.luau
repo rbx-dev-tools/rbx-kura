@@ -5,14 +5,11 @@
 -- loses too.
 local AdapterTypes = require("./AdapterTypes")
 local AuditTypes = require("../../src/modules/audit/AuditTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local createAudit = require("../../src/modules/audit/createAudit")
 
-local function createCoreAudit(
-    playerData: PlayerDataTypes.PlayerData,
-    report: (event: AdapterTypes.AuditEvent) -> ()
-): AuditTypes.Audit
-    return createAudit(playerData, {
+local function createCoreAudit(store: KuraTypes.Store, report: (event: AdapterTypes.AuditEvent) -> ()): AuditTypes.Audit
+    return createAudit(store, {
         send = function(batch: AuditTypes.Batch)
             for _, event in batch.events do
                 if type(event.id) == "number" then

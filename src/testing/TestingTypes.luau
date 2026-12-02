@@ -2,7 +2,7 @@
 -- clock the test moves, and failures on demand.
 local AuditTypes = require("../modules/audit/AuditTypes")
 local ControlTypes = require("../core/control/ControlTypes")
-local PlayerDataTypes = require("../PlayerDataTypes")
+local KuraTypes = require("../KuraTypes")
 local ReceiptTypes = require("../modules/receipts/ReceiptTypes")
 local ServiceTypes = require("../core/services/ServiceTypes")
 local TransactionTypes = require("../modules/transactions/TransactionTypes")
@@ -25,7 +25,7 @@ export type SnapshotFiles = {
 export type Json = { encode: (value: unknown) -> string, decode: (text: string) -> unknown }
 
 export type SnapshotOptions = {
-    declare: (playerData: PlayerDataTypes.PlayerData) -> (),
+    declare: (store: KuraTypes.Store) -> (),
     -- "snapshots", at the root of the game's repository.
     folder: string,
     files: SnapshotFiles,
@@ -37,7 +37,7 @@ export type SnapshotOptions = {
 }
 
 export type CheckMigrationsOptions = {
-    declare: (playerData: PlayerDataTypes.PlayerData) -> (),
+    declare: (store: KuraTypes.Store) -> (),
     folder: string,
     files: SnapshotFiles,
     json: Json,
@@ -174,7 +174,7 @@ export type AuditBenchMode = "ok" | "slow" | "raise" | "hang"
 export type AuditBench = {
     ports: ManualPorts,
     audit: AuditTypes.Audit,
-    plugin: PlayerDataTypes.Plugin,
+    plugin: KuraTypes.Plugin,
     -- The batches the sink received, landed or not, and those it answered for.
     received: { AuditTypes.Batch },
     landed: { AuditTypes.Batch },
@@ -191,11 +191,11 @@ export type ReceiptGrantArgs = { purchaseId: string, coins: number }
 
 export type ReceiptBenchServer = {
     job: string,
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     receipts: ReceiptTypes.Receipts,
-    plugin: PlayerDataTypes.Plugin,
+    plugin: KuraTypes.Plugin,
     -- Adds coins and counts the grant of the purchase. Refuses an amount that is not positive.
-    grantCoins: PlayerDataTypes.Operation<ReceiptGrantArgs, number>,
+    grantCoins: KuraTypes.Operation<ReceiptGrantArgs, number>,
     -- Loads a record, letting time pass until the load answers. True when it is held.
     load: (id: number) -> boolean,
     -- Saves and releases the record this server holds.
@@ -228,26 +228,26 @@ export type ReceiptBench = {
 -- (`createTransactionBench`).
 export type TransactionBench = {
     world: MemoryWorld,
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     -- The host the module was given: the one of the core, with what the spec replaced.
-    host: PlayerDataTypes.Host,
+    host: KuraTypes.Host,
     transactions: TransactionTypes.Transactions,
     state: TransactionTypes.State,
     decisions: TransactionTypes.DecisionStore,
     -- What the decision store holds, by transaction id, and how many times it was called.
     keys: { [string]: unknown },
     calls: { update: number, remove: number, read: number },
-    balance: (id: PlayerDataTypes.Id) -> number?,
+    balance: (id: KuraTypes.Id) -> number?,
     -- The slice of the coins, for a spec that adds a collector, a listener or an operation.
-    coins: PlayerDataTypes.Slice<{ balance: number }>,
+    coins: KuraTypes.Slice<{ balance: number }>,
     -- Loads a record and returns its session; raises when the load is refused.
-    load: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Session,
+    load: (id: KuraTypes.Id) -> KuraTypes.Session,
     -- A step that spends coins of a record, and one that earns.
-    spend: (id: PlayerDataTypes.Id, amount: number) -> PlayerDataTypes.OperationStep,
-    earn: (id: PlayerDataTypes.Id, amount: number) -> PlayerDataTypes.OperationStep,
+    spend: (id: KuraTypes.Id, amount: number) -> KuraTypes.OperationStep,
+    earn: (id: KuraTypes.Id, amount: number) -> KuraTypes.OperationStep,
 }
 
-export type NotesSaved = { outcome: PlayerDataTypes.SaveOutcome, mail: unknown, notes: unknown }
+export type NotesSaved = { outcome: KuraTypes.SaveOutcome, mail: unknown, notes: unknown }
 
 export type NotesPlugin = {
     -- Every `afterSave`, in order: the outcome, the zone `mail` the transform saw, and the zone
@@ -265,19 +265,19 @@ export type RecordsPlot = { score: number }
 
 -- A game with several records per player, for the specs of the core (`createRecordsGame`).
 export type RecordsGame = {
-    playerData: PlayerDataTypes.PlayerData,
-    coins: PlayerDataTypes.Slice<RecordsCoins>,
-    build: PlayerDataTypes.Slice<RecordsBuild>,
-    plot: PlayerDataTypes.Slice<RecordsPlot>,
+    store: KuraTypes.Store,
+    coins: KuraTypes.Slice<RecordsCoins>,
+    build: KuraTypes.Slice<RecordsBuild>,
+    plot: KuraTypes.Slice<RecordsPlot>,
     -- The id of a slot and of a member record of a player.
-    slot: (userId: number, slot: string) -> PlayerDataTypes.Id,
-    member: (userId: number, world: string) -> PlayerDataTypes.Id,
+    slot: (userId: number, slot: string) -> KuraTypes.Id,
+    member: (userId: number, world: string) -> KuraTypes.Id,
     -- Runs a call that may yield in its own thread. Returns the function that gives its result,
     -- nil while it is still running.
     start: <R>(call: () -> R) -> () -> R?,
     -- What the key of a record holds, and one zone of its `meta`, as stored.
-    storedKey: (id: PlayerDataTypes.Id) -> unknown,
-    storedZone: (id: PlayerDataTypes.Id, zone: string) -> unknown,
+    storedKey: (id: KuraTypes.Id) -> unknown,
+    storedZone: (id: KuraTypes.Id, zone: string) -> unknown,
 }
 
 -- The kinds `createRecordsGame` declares, two slots and fifty member records when not given.

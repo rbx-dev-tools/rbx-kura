@@ -2,12 +2,12 @@
 -- of them or in none (requirements T2, T6). In version 1 every participant is a record the
 -- coordinating server holds.
 --
--- The module is a plug-in of the core and knows it only through `PlayerDataTypes.Host`, the
+-- The module is a plug-in of the core and knows it only through `KuraTypes.Host`, the
 -- interface every module is built on (design 11.1). Sessions, results, pendings, steps and the
 -- plug-in itself are the core's types; what is declared here is the module's own. The decision
 -- key lives outside the records, behind `DecisionStore`: the built-in one over the data store port
 -- of the instance (`createDecisionStore`), or one the game gives.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 
 -- Any handle that carries the name of a declared operation: the core's `Operation<A, R>` does.
 export type OperationRef = { name: string }
@@ -16,7 +16,7 @@ export type OperationRef = { name: string }
 -- of their names, and the steps of each, in the order given.
 export type Grouped = {
     participants: { string },
-    steps: { [string]: { PlayerDataTypes.NamedStep } },
+    steps: { [string]: { KuraTypes.NamedStep } },
 }
 
 -- The decision key of each transaction, by transaction id: one store, written by compare and set.
@@ -52,7 +52,7 @@ export type Outcome = "applied" | "aborted"
 export type Prepared = {
     id: string,
     participants: { string },
-    steps: { PlayerDataTypes.NamedStep },
+    steps: { KuraTypes.NamedStep },
     -- The slices reserved until the decision.
     slices: { string },
     by: string,
@@ -104,7 +104,7 @@ export type Phase = "reserved" | "prepared" | "decided" | "applying" | "asked" |
 
 -- One participant of a transaction this server is working on: the reservation of its slices.
 export type Hold = {
-    session: PlayerDataTypes.Session,
+    session: KuraTypes.Session,
     prepared: Prepared,
     phase: Phase,
     -- The decision, from "decided" on. An abort ends the reservation whatever the phase.
@@ -120,7 +120,7 @@ export type Run = {
     id: string,
     participants: { string },
     holds: { Hold },
-    control: PlayerDataTypes.PendingControl<nil>,
+    control: KuraTypes.PendingControl<nil>,
     -- True once the `Pending` settled.
     reported: boolean,
     -- True once the coordinator acknowledged what it resolved: a record resolved later is
@@ -136,9 +136,9 @@ export type Limits = {
 }
 
 export type State = {
-    host: PlayerDataTypes.Host,
+    host: KuraTypes.Host,
     -- The plug-in the module registered: what the core runs its decided steps for.
-    plugin: PlayerDataTypes.Plugin,
+    plugin: KuraTypes.Plugin,
     decisions: DecisionStore,
     -- The name of the data store of the built-in decision store; nil when the game gave its own.
     decisionStore: string?,
@@ -167,17 +167,17 @@ export type Transactions = {
     -- One step, for the list `transact` takes: a named operation of the game on the record of
     -- `id`, and what it is given, checked against the operation's own argument.
     step: <A, R, T>(
-        id: PlayerDataTypes.Id,
-        operation: PlayerDataTypes.Operation<A, R, T>,
+        id: KuraTypes.Id,
+        operation: KuraTypes.Operation<A, R, T>,
         args: A
-    ) -> PlayerDataTypes.OperationStep,
+    ) -> KuraTypes.OperationStep,
     -- All the steps or none of them. Never yields: the `Pending` settles later.
-    transact: (steps: { PlayerDataTypes.OperationStep }) -> PlayerDataTypes.Pending<nil>,
+    transact: (steps: { KuraTypes.OperationStep }) -> KuraTypes.Pending<nil>,
     -- What the records of a transaction hold about it, read fresh. Yields. For a transaction that
     -- settled as `unresolved`.
-    outcome: (id: string, ids: { PlayerDataTypes.Id }) -> Outcome?,
+    outcome: (id: string, ids: { KuraTypes.Id }) -> Outcome?,
     -- Whether a transaction reserves a slice of a held record now.
-    busy: (id: PlayerDataTypes.Id, slice: string?) -> boolean,
+    busy: (id: KuraTypes.Id, slice: string?) -> boolean,
 }
 
 -- What the sweep of orphan transactions works with (requirement T6): the decision keys, and a
@@ -193,10 +193,10 @@ export type SweepPorts = {
     -- its margin. Reading the owner and then calling a plain load is not that: a holder that
     -- renews between the two is asked for its record with players on it. `loadAsync` with the
     -- mode "quiet" keeps this contract, and is what an `open` calls.
-    open: (record: string) -> (PlayerDataTypes.Session?, string?),
+    open: (record: string) -> (KuraTypes.Session?, string?),
     -- Saves and releases. Yields.
-    close: (session: PlayerDataTypes.Session) -> (),
-    zone: (session: PlayerDataTypes.Session, name: string) -> unknown,
+    close: (session: KuraTypes.Session) -> (),
+    zone: (session: KuraTypes.Session, name: string) -> unknown,
     wait: (seconds: number) -> number,
 }
 

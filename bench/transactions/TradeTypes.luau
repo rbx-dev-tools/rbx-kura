@@ -5,7 +5,7 @@
 -- transfer scenarios), with the transfers module beside the transactions. Each scenario runs with
 -- one of two libraries: `ours`, the module of `src/modules/transactions`, and `naive`, a
 -- transaction made of one write per record with no decision, which every scenario must catch.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SimTypes = require("../sim/SimTypes")
@@ -15,15 +15,15 @@ local WorldTypes = require("../sim/WorldTypes")
 
 export type Library = "ours" | "naive"
 
-export type Pending = PlayerDataTypes.Pending<nil>
+export type Pending = KuraTypes.Pending<nil>
 
 -- What a spec changes about one server: a plug-in beside the module that closes a channel
 -- (`allow`) or the moves of value (`moveBlocked`) as the switches do, the members of the host the
 -- module is given (`host` replaces them in place), and the limits of the module.
 export type NodeOptions = {
-    allow: ((session: PlayerDataTypes.Session, channel: string) -> PlayerDataTypes.Reason?)?,
-    moveBlocked: ((session: PlayerDataTypes.Session, slice: string?) -> PlayerDataTypes.Reason?)?,
-    host: ((host: PlayerDataTypes.Host) -> ())?,
+    allow: ((session: KuraTypes.Session, channel: string) -> KuraTypes.Reason?)?,
+    moveBlocked: ((session: KuraTypes.Session, slice: string?) -> KuraTypes.Reason?)?,
+    host: ((host: KuraTypes.Host) -> ())?,
     maxParticipants: number?,
     abortSeconds: number?,
 }
@@ -38,11 +38,11 @@ export type Node = {
     -- The module and its state, for specs. Nil on a naive node.
     transactions: TransactionTypes.Transactions?,
     state: TransactionTypes.State?,
-    transact: (steps: { PlayerDataTypes.OperationStep }) -> Pending,
+    transact: (steps: { KuraTypes.OperationStep }) -> Pending,
     -- The sweep of orphan transactions, through short sessions on this server. Yields.
     sweep: (ids: { string }) -> TransactionTypes.SweepReport,
     -- The plug-in the module registered, for a spec that calls a hook itself. Nil on a naive node.
-    plugin: PlayerDataTypes.Plugin?,
+    plugin: KuraTypes.Plugin?,
 }
 
 -- One trade a story started: an item against coins.
@@ -166,12 +166,12 @@ export type Mutant = { file: string, old: string, new: string, model: string? }
 -- What the sweep of orphan transactions needs of the core on one server (`sweepPortsOf`): the
 -- node of these scenarios has it (`TransferTypes.Core`), and so has the adapter of the main bench.
 export type SweepCore = {
-    host: PlayerDataTypes.Host,
+    host: KuraTypes.Host,
     services: ServiceTypes.Services,
-    -- The quiet load of a tool (`PlayerDataTypes.LoadMode`). Yields.
-    loadQuiet: (id: PlayerDataTypes.Id) -> (PlayerDataTypes.Session?, string?),
+    -- The quiet load of a tool (`KuraTypes.LoadMode`). Yields.
+    loadQuiet: (id: KuraTypes.Id) -> (KuraTypes.Session?, string?),
     -- Saves and releases. Yields.
-    release: (session: PlayerDataTypes.Session) -> PlayerDataTypes.SaveOutcome,
+    release: (session: KuraTypes.Session) -> KuraTypes.SaveOutcome,
 }
 
 return nil

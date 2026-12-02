@@ -2,11 +2,11 @@
 -- deeper than `SliceFormat.MAX_DEPTH` is refused when it is written, by the public API and with
 -- the development checks off, because the save refuses it and would then fail for the whole
 -- record, release included.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SliceFormat = require("./SliceFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../store/createPlayerData")
+local createStore = require("../store/createStore")
 
 local USER_ID = 1234567890
 
@@ -22,25 +22,25 @@ local function nest(core: unknown, levels: number): Tree
 end
 
 -- A game on a live server: nothing forces `validateEveryWrite` there.
-local function createGame(): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<Tree>)
+local function createGame(): (KuraTypes.Store, KuraTypes.Slice<Tree>)
     local services = createMemoryWorld().server("job-a")
     services.server.testWorld = nil
-    local playerData = createPlayerData({ services = services, game = "spec", dataVersion = 1, environment = "test" })
+    local store = createStore({ services = services, game = "spec", dataVersion = 1, environment = "test" })
     local empty: Tree = {}
-    local slice = playerData.slice({
+    local slice = store.slice({
         key = "tree",
         default = empty,
         validate = function(value: unknown): boolean
             return type(value) == "table"
         end,
     })
-    assert(playerData.loadAsync(USER_ID).ok, "the record loads")
-    return playerData, slice
+    assert(store.loadAsync(USER_ID).ok, "the record loads")
+    return store, slice
 end
 
 return function(spec: SpecTypes.Spec)
     spec.test("an edit that nests a value too deep is refused, and the record still saves", function(expect)
-        local playerData, slice = createGame()
+        local store, slice = createGame()
         local fits = slice.update(USER_ID, function(): Tree
             return nest(1, SliceFormat.MAX_DEPTH)
         end)
@@ -53,11 +53,11 @@ return function(spec: SpecTypes.Spec)
             expect.equal(deep.reason, "Invalid")
             expect.truthy(string.find(tostring(deep.detail), "nested deeper", 1, true) ~= nil, tostring(deep.detail))
         end
-        expect.equal(playerData.saveAsync(USER_ID), "Saved", "the save of the record is not broken")
+        expect.equal(store.saveAsync(USER_ID), "Saved", "the save of the record is not broken")
     end)
 
     spec.test("a value already checked counts for the depth when an edit puts it under new tables", function(expect)
-        local playerData, slice = createGame()
+        local store, slice = createGame()
         local half = SliceFormat.MAX_DEPTH / 2
         expect.truthy(slice.update(USER_ID, function(): Tree
             return nest(1, half + 10)
@@ -71,6 +71,6 @@ return function(spec: SpecTypes.Spec)
             return nest(old, half - 10)
         end)
         expect.truthy(fits.ok, "the same at the limit is accepted")
-        expect.equal(playerData.saveAsync(USER_ID), "Saved")
+        expect.equal(store.saveAsync(USER_ID), "Saved")
     end)
 end

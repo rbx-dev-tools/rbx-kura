@@ -16,11 +16,11 @@
 -- The `Pending` of the send settles as failed, with `Withdrawn`.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local asTable = require("../../libraries/asTable")
 local readDelivery = require("./readDelivery")
 
-local function withdraw(state: InboxTypes.State, fromId: PlayerDataTypes.Id, key: string): PlayerDataTypes.Result<nil>
+local function withdraw(state: InboxTypes.State, fromId: KuraTypes.Id, key: string): KuraTypes.Result<nil>
     local host = state.host
     local session = host.sessionOf(host.recordOf(fromId))
     if session == nil then

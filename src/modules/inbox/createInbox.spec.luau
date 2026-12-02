@@ -1,4 +1,4 @@
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
@@ -169,7 +169,7 @@ return function(spec: SpecTypes.Spec)
             -- The target's slice is busy, as under a transaction: its credits wait.
             local apply = a.core.host.apply
             local busy = true
-            a.core.host.apply = function(session, operation, args, counterpart, origin): PlayerDataTypes.Moved
+            a.core.host.apply = function(session, operation, args, counterpart, origin): KuraTypes.Moved
                 if busy and session.record == "player/u1002" then
                     return {
                         ok = false,

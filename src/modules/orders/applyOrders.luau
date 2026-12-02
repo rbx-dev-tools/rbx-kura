@@ -6,16 +6,16 @@
 -- is kept; it is still in the key and comes back with the next save.
 --
 -- `zone` is the zone as a committed write of this session saw it, or as the load found it.
+local KuraTypes = require("../../KuraTypes")
 local OrdersFormat = require("./OrdersFormat")
 local OrdersTypes = require("./OrdersTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local applyOrder = require("./applyOrder")
 local readNumbers = require("../../libraries/readNumbers")
 local readOrders = require("./readOrders")
 
 type Entry = { id: string, order: OrdersTypes.SupportOrder }
 
-local function applyOrders(state: OrdersTypes.State, session: PlayerDataTypes.Session, zone: unknown)
+local function applyOrders(state: OrdersTypes.State, session: KuraTypes.Session, zone: unknown)
     local entries: { Entry } = {}
     for id, order in readOrders(zone) do
         table.insert(entries, { id = id, order = order })

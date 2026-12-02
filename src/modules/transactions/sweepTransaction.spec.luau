@@ -1,6 +1,6 @@
 -- The sweep of one decision key, on ports the spec makes: what it acknowledges depends only on
 -- what the session it was given shows, never on the fact that a load returned.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransactionTypes = require("./TransactionTypes")
 local readDecision = require("./readDecision")
@@ -48,16 +48,16 @@ local function createBench(): Bench
                 return keys[id]
             end,
         },
-        open = function(record: string): (PlayerDataTypes.Session?, string?)
+        open = function(record: string): (KuraTypes.Session?, string?)
             if refused[record] ~= nil then
                 return nil, refused[record]
             end
             return { id = record, sessionId = "sweep#" .. record, record = record }, nil
         end,
-        close = function(session: PlayerDataTypes.Session)
+        close = function(session: KuraTypes.Session)
             table.insert(closed, session.record)
         end,
-        zone = function(session: PlayerDataTypes.Session, _: string): unknown
+        zone = function(session: KuraTypes.Session, _: string): unknown
             return zones[session.record]
         end,
         wait = function(seconds: number): number

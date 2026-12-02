@@ -3,7 +3,7 @@ local AuditTypes = require("./AuditTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createAnalyticsSink = require("./createAnalyticsSink")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../../core/store/createPlayerData")
+local createStore = require("../../core/store/createStore")
 
 local function eventOf(userId: number, delta: number, balance: number?): AuditTypes.OperationEvent
     return {
@@ -44,7 +44,7 @@ local function createBench(broken: number?): Bench
         counts[name] = (counts[name] or 0) + amount
     end
     services.report = report
-    local playerData = createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
+    local store = createStore({ services = services, game = "mygame", dataVersion = 1 })
     local analytics: AuditTypes.Analytics = {
         logEconomyEvent = function(
             userId: number,
@@ -61,7 +61,7 @@ local function createBench(broken: number?): Bench
             table.insert(logged, `{userId} {flow} {amount} {currency} -> {endingBalance} {transactionType}`)
         end,
     }
-    local sink = createAnalyticsSink(playerData, { analytics = analytics })
+    local sink = createAnalyticsSink(store, { analytics = analytics })
     return { sink = sink, logged = logged, counts = counts, warnings = warnings }
 end
 
@@ -92,10 +92,9 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("with no AnalyticsService in the services and none given, it raises", function(expect)
-        local playerData =
-            createPlayerData({ services = createMemoryWorld().server("job"), game = "mygame", dataVersion = 1 })
+        local store = createStore({ services = createMemoryWorld().server("job"), game = "mygame", dataVersion = 1 })
         local message = expect.fails(function()
-            createAnalyticsSink(playerData, nil)
+            createAnalyticsSink(store, nil)
         end)
         expect.equal(message, AuditFormat.NO_ANALYTICS)
     end)

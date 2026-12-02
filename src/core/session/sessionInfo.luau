@@ -2,16 +2,16 @@
 -- its session and with no request: the count of sessions write 1 left, the numbers of each slice
 -- its saves write, and what the key info of the last write or read of the session said. A new
 -- table each call, frozen (A10): the copies keep the session's own tables out of a game's hands.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordFormat = require("../record/RecordFormat")
 local SessionTypes = require("./SessionTypes")
 local deepFreeze = require("../../libraries/deepFreeze")
 
-local function sessionInfo(session: SessionTypes.Session): PlayerDataTypes.RecordInfo
+local function sessionInfo(session: SessionTypes.Session): KuraTypes.RecordInfo
     local facts = session.keyFacts
     -- The time away (A20): two stamps of the service's clock on one key, never a server's clock.
     local loaded, ownerWrite = session.loaded, session.ownerWrite
-    local info: PlayerDataTypes.RecordInfo = {
+    local info: KuraTypes.RecordInfo = {
         isNew = session.isNew,
         sessions = session.sessions,
         created = if facts ~= nil then facts.created else nil,

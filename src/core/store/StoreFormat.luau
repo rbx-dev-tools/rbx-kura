@@ -1,6 +1,6 @@
 -- Constants of the store.
 
--- The points the core calls a plug-in at, by the name of their member of `PlayerDataTypes.Plugin`.
+-- The points the core calls a plug-in at, by the name of their member of `KuraTypes.Plugin`.
 -- A module that cannot work without one of them asks `host.supports` before it registers.
 local PLUGIN_HOOKS: { [string]: boolean } = {
     merge = true,

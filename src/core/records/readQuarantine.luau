@@ -3,7 +3,7 @@
 -- inspects is the one the service holds. Nil when there is no copy, `ReadFailed` when the read
 -- raised or gave no answer in time. A value that is not a copy (written by hand) is answered with
 -- its fields as far as they have their type, and `raw` as it is.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
 local asTable = require("../../libraries/asTable")
@@ -12,8 +12,8 @@ local nameQuarantine = require("../naming/nameQuarantine")
 
 local function readQuarantine(
     context: SessionTypes.Context,
-    id: PlayerDataTypes.Id
-): PlayerDataTypes.Result<PlayerDataTypes.QuarantineCopy?>
+    id: KuraTypes.Id
+): KuraTypes.Result<KuraTypes.QuarantineCopy?>
     local services = context.services
     local name = nameQuarantine(context.naming, id, services.server.isStudio)
     local answer = callWithin(
@@ -37,7 +37,7 @@ local function readQuarantine(
     end
     local store, key, detail, version = fields.store, fields.key, fields.detail, fields.version
     local updatedTime, at, server = fields.updatedTime, fields.at, fields.server
-    local copy: PlayerDataTypes.QuarantineCopy = {
+    local copy: KuraTypes.QuarantineCopy = {
         store = if type(store) == "string" then store else "",
         key = if type(key) == "string" then key else "",
         raw = fields.raw,

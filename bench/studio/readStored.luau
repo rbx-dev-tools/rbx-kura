@@ -6,7 +6,7 @@ local asTable = require("../../src/libraries/asTable")
 local readRecord = require("../../src/core/record/readRecord")
 
 local function readStored(game: StudioTypes.TestGame, id: number): StudioTypes.Stored
-    local name = game.playerData.nameOf(id)
+    local name = game.store.nameOf(id)
     local value = game.services.dataStores.getFresh(name.store, name.key)
     local record = readRecord(value)
     if record == nil then

@@ -26,7 +26,7 @@ local function playHour(): (unknown, OverheadTypes.Game)
     end
     for _, userId in { player, friend } do
         game.run(function()
-            expect(game.playerData.loadAsync(userId).ok, `load of {userId}`)
+            expect(game.store.loadAsync(userId).ok, `load of {userId}`)
         end)
     end
     local bought = 0

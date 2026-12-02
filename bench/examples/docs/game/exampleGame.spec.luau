@@ -1,6 +1,6 @@
 -- The example game page: the game run on the memory world through the two public entries only
 -- (the main one and `testing`), and its server Script run over a fake of the Roblox globals.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local createExampleGame = require("./exampleGame")
@@ -11,7 +11,7 @@ local ALICE = 1234567890
 local BOB = 1234567891
 local COINS_PRODUCT = 1234567890
 
-local function receipt(purchaseId: string, userId: number): PlayerData.ReceiptInfo
+local function receipt(purchaseId: string, userId: number): Kura.ReceiptInfo
     return { PurchaseId = purchaseId, PlayerId = userId, ProductId = COINS_PRODUCT }
 end
 
@@ -20,32 +20,32 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local game = createExampleGame(world.server("server-a"))
         expect.equal(game.balanceOf(ALICE), nil, "not loaded yet")
-        expect.truthy(game.playerData.loadAsync(ALICE).ok)
+        expect.truthy(game.store.loadAsync(ALICE).ok)
         expect.equal(game.balanceOf(ALICE), 0)
 
         local poor = game.buySword(ALICE, "sword-1")
         expect.equal(poor.ok, false)
         expect.equal(if poor.ok then nil else game.explain(poor.reason), "You cannot afford this.")
-        local held = game.playerData.read(ALICE, game.inventory)
+        local held = game.store.read(ALICE, game.inventory)
         expect.equal(held and held.items, {}, "no item without the coins")
 
-        expect.equal(game.playerData.apply(ALICE, game.earn, 250).ok, true)
+        expect.equal(game.store.apply(ALICE, game.earn, 250).ok, true)
         expect.equal(game.buySword(ALICE, "sword-1").ok, true)
         expect.equal(game.balanceOf(ALICE), 150)
         local twice = game.buySword(ALICE, "sword-1")
         expect.equal(twice.ok, false, "the same item id is refused")
         expect.equal(game.balanceOf(ALICE), 150, "and the coins of that purchase stay")
-        held = game.playerData.read(ALICE, game.inventory)
+        held = game.store.read(ALICE, game.inventory)
         expect.equal(held and held.items, { ["sword-1"] = { kind = "sword", level = 1 } })
 
-        expect.equal(game.playerData.saveAsync(ALICE), "Saved")
+        expect.equal(game.store.saveAsync(ALICE), "Saved")
         expect.equal(#world.failures, 0, table.concat(world.failures, "\n"))
     end)
 
     spec.test("a developer product is granted once, and found again by the next server", function(expect)
         local world = Testing.createMemoryWorld()
         local a = createExampleGame(world.server("server-a"))
-        local loaded = a.playerData.loadAsync(ALICE)
+        local loaded = a.store.loadAsync(ALICE)
         expect.truthy(loaded.ok)
         expect.equal(a.processReceipt(receipt("purchase-1", ALICE)), "PurchaseGranted")
         expect.equal(a.balanceOf(ALICE), 500)
@@ -53,11 +53,11 @@ return function(spec: SpecTypes.Spec)
         expect.equal(a.balanceOf(ALICE), 500, "granted once")
         expect.equal(a.processReceipt(receipt("purchase-2", BOB)), "NotProcessedYet", "the buyer is not loaded")
         if loaded.ok then
-            expect.equal(a.playerData.releaseAsync(loaded.value), "Saved")
+            expect.equal(a.store.releaseAsync(loaded.value), "Saved")
         end
 
         local b = createExampleGame(world.server("server-b"))
-        expect.truthy(b.playerData.loadAsync(ALICE).ok)
+        expect.truthy(b.store.loadAsync(ALICE).ok)
         expect.equal(b.processReceipt(receipt("purchase-1", ALICE)), "PurchaseGranted", "known from the key")
         expect.equal(b.balanceOf(ALICE), 500)
         expect.equal(#world.failures, 0, table.concat(world.failures, "\n"))
@@ -66,9 +66,9 @@ return function(spec: SpecTypes.Spec)
     spec.test("a gift leaves the sender at once and reaches the receiver", function(expect)
         local world = Testing.createMemoryWorld()
         local game = createExampleGame(world.server("server-a"))
-        expect.truthy(game.playerData.loadAsync(ALICE).ok)
-        expect.truthy(game.playerData.loadAsync(BOB).ok)
-        game.playerData.apply(ALICE, game.earn, 80)
+        expect.truthy(game.store.loadAsync(ALICE).ok)
+        expect.truthy(game.store.loadAsync(BOB).ok)
+        game.store.apply(ALICE, game.earn, 80)
 
         local tooMuch = game.sendGift(ALICE, BOB, 500)
         local refused = tooMuch.result()
@@ -97,7 +97,7 @@ return function(spec: SpecTypes.Spec)
         server.leave(ALICE)
         world.advance(10)
         local b = createExampleGame(world.server("server-b"))
-        expect.truthy(b.playerData.loadAsync(ALICE).ok)
+        expect.truthy(b.store.loadAsync(ALICE).ok)
         expect.equal(b.balanceOf(ALICE), 500, "granted once, and saved at the departure")
         expect.equal(world.failures, {})
     end)

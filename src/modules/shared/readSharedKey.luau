@@ -1,14 +1,14 @@
 -- Narrows what a shared key holds to its stored form (design 34.3), or says it is not one: nil and
 -- nil for a key that holds nothing, nil and what is wrong for a value that is not a shared record (a
 -- key of another mode, a value written by hand).
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedFormat = require("./SharedFormat")
 local SharedTypes = require("./SharedTypes")
 local asTable = require("../../libraries/asTable")
 
 -- The reasons the transform refuses an operation with (`runShared`); any other text reads as
 -- `Refused`, the reason of an operation that returned nil.
-local function reasonOf(text: unknown): PlayerDataTypes.Reason
+local function reasonOf(text: unknown): KuraTypes.Reason
     if text == "Invalid" then
         return "Invalid"
     elseif text == "TooLarge" then

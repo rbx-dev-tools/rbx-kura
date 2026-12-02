@@ -41,8 +41,8 @@ local function back(stage: StudioTypes.Stage): StudioTypes.Verdict
     local game = stage.game
     local id = ids[1]
     local loaded = findEvent(game.events, "loaded", id)
-    local coins = game.playerData.read(id, game.coins)
-    local profile = game.playerData.read(id, game.profile)
+    local coins = game.store.read(id, game.coins)
+    local profile = game.store.read(id, game.profile)
     local facts: { [string]: StudioTypes.Fact } = {
         storage = game.storage,
         player = id,

@@ -387,7 +387,7 @@ return function(spec: SpecTypes.Spec)
         if log ~= nil then
             log(event)
         end
-        expect.equal(printed, { "[playerdata] error: a listener raised", "the save failed" })
+        expect.equal(printed, { "[kura] error: a listener raised", "the save failed" })
 
         local failures: { string } = {}
         local events: { ServiceTypes.LogEvent } = {}

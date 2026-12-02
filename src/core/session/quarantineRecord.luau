@@ -8,7 +8,7 @@
 -- newest corrupt value is always the one the key still holds. Best effort: a copy that fails is
 -- warned about and counted, and the load answers `Corrupt` all the same, since nothing touched
 -- the key. A key that held nothing (a fresh record a validator refuses) has nothing to copy.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local callWithin = require("../../libraries/callWithin")
@@ -32,7 +32,7 @@ local function quarantineRecord(
             outcome = "Failed"
         else
             local info = read.info
-            local copy: PlayerDataTypes.QuarantineCopy = {
+            local copy: KuraTypes.QuarantineCopy = {
                 store = session.name.store,
                 key = session.name.key,
                 raw = read.value,

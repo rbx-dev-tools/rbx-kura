@@ -1,5 +1,5 @@
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
@@ -36,14 +36,14 @@ local function onServer(
         world: WorldTypes.World,
         core: TransferTypes.Core,
         state: InboxTypes.State,
-        session: PlayerDataTypes.Session
+        session: KuraTypes.Session
     ) -> ()
 )
     local problem: string? = nil
     runInWorld(seed, function(world: WorldTypes.World)
         local server = world.addServer("A")
-        local core, playerData = createCore(server, world)
-        local inbox, state = createInbox(playerData)
+        local core, store = createCore(server, world)
+        local inbox, state = createInbox(store)
         declareCoins(core, inbox, false)
         -- The server stops whatever the body did: left running, it would save for ever.
         local failure = safeRun(function()
@@ -121,7 +121,7 @@ return function(spec: SpecTypes.Spec)
         onServer(4, function(_, core, state, session)
             local apply = core.host.apply
             local busy = true
-            core.host.apply = function(held, operation, args, counterpart, origin): PlayerDataTypes.Moved
+            core.host.apply = function(held, operation, args, counterpart, origin): KuraTypes.Moved
                 if busy and counterpart == "player/u1" then
                     return {
                         ok = false,

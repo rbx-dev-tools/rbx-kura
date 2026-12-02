@@ -2,7 +2,7 @@
 -- live and its pairs are switched on; the new build is published and writes the older pair, which
 -- the older build still reads; once the tool switches on the pairs of the new build, it writes
 -- its own.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local asTable = require("../../../../src/libraries/asTable")
@@ -25,10 +25,10 @@ local function fakeGame(world: Testing.MemoryWorld): unknown
                 }
             end
             return {
-                GetDataStore = function(_: unknown, store: string)
+                GetDataStore = function(_: unknown, storeName: string)
                     return {
                         UpdateAsync = function(_: unknown, key: string, transform: (unknown) -> unknown)
-                            world.put(store, key, transform(world.stored(store, key)))
+                            world.put(storeName, key, transform(world.stored(storeName, key)))
                         end,
                     }
                 end,
@@ -45,8 +45,8 @@ end
 
 type Stored = { inventory: unknown, version: unknown }
 
-local function stored(world: Testing.MemoryWorld, playerData: PlayerData.PlayerData): Stored
-    local name = playerData.nameOf(USER)
+local function stored(world: Testing.MemoryWorld, store: Kura.Store): Stored
+    local name = store.nameOf(USER)
     local record = world.stored(name.store, name.key)
     return {
         inventory = field(field(record, "data"), "inventory"),
@@ -61,13 +61,13 @@ return function(spec: SpecTypes.Spec)
         -- The build before the rename: the same instance and switches, the slice without its step.
         local previousServices = world.server("previous")
         previousServices.server.isStudio = true
-        local previous = PlayerData.createPlayerData({
+        local previous = Kura.createStore({
             services = previousServices,
             game = "mygame",
             dataVersion = 1,
             rollout = "twoStep",
         })
-        PlayerData.createSwitches(previous)
+        Kura.createSwitches(previous)
         local gold = previous.slice<<Gold>>({ key = "inventory", default = { gold = 0 } })
 
         -- 1. The previous build is live: its pairs are switched on before the new build is published.
@@ -83,23 +83,23 @@ return function(spec: SpecTypes.Spec)
         local newServices = world.server("new")
         newServices.server.isStudio = true
         local new = twoStepGame(newServices)
-        expect.equal(new.playerData.schema().inventory.switch, "schema.inventory.codec0.v1")
-        local loaded = new.playerData.loadAsync(USER)
+        expect.equal(new.store.schema().inventory.switch, "schema.inventory.codec0.v1")
+        local loaded = new.store.loadAsync(USER)
         new.inventory.update(USER, function(data)
             return { coins = data.coins + 1 }
         end)
-        expect.equal(if loaded.ok then new.playerData.releaseAsync(loaded.value) else "refused", "Saved")
-        expect.equal(stored(world, new.playerData), { inventory = { gold = 6 } }, "version 0, through the way back")
+        expect.equal(if loaded.ok then new.store.releaseAsync(loaded.value) else "refused", "Saved")
+        expect.equal(stored(world, new.store), { inventory = { gold = 6 } }, "version 0, through the way back")
         local back = previous.loadAsync(USER)
         expect.equal(previous.read(USER, gold), { gold = 6 })
         expect.equal(if back.ok then previous.releaseAsync(back.value) else "refused", "Saved")
 
         -- 3. Every server runs the new build: the tool switches its pairs on, and it writes its own.
-        switchOnBuild(game, new.playerData)
+        switchOnBuild(game, new.store)
         world.advance(31)
-        local again = new.playerData.loadAsync(USER)
-        expect.equal(if again.ok then new.playerData.releaseAsync(again.value) else "refused", "Saved")
-        expect.equal(stored(world, new.playerData), { inventory = { coins = 6 }, version = 1 })
+        local again = new.store.loadAsync(USER)
+        expect.equal(if again.ok then new.store.releaseAsync(again.value) else "refused", "Saved")
+        expect.equal(stored(world, new.store), { inventory = { coins = 6 }, version = 1 })
         expect.equal(world.failures, {})
     end)
 end

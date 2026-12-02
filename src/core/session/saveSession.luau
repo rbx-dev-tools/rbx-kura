@@ -6,7 +6,7 @@
 -- this call committed (P2). A cancel that would end the session is first confirmed on a fresh
 -- read, because the transform may have been given a cached value (design 6.5): when the fresh
 -- read disagrees, nothing was written and the save counts as failed, to be tried again.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordTypes = require("../record/RecordTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
@@ -77,7 +77,7 @@ local function saveSession(
     end
     -- The zones go out as memory has them now: each is replaced as a whole, never changed in
     -- place, so a copy of the table that holds them is their snapshot.
-    local save: PlayerDataTypes.SaveContext = {
+    local save: KuraTypes.SaveContext = {
         session = session.handle,
         revision = revision,
         releases = release,

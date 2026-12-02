@@ -6,13 +6,13 @@ local declare = require("../recipes/coins")
 return function(game: any)
     --- page
     local _storage = game -- shown: local ServerStorage = game:GetService("ServerStorage")
-    local PlayerData = require("../../../../src") -- shown: local PlayerData = require(ServerStorage.PlayerData)
+    local Kura = require("../../../../src") -- shown: local Kura = require(ServerStorage.Kura)
     local declareCoins = declare -- shown: local declareCoins = require(ServerStorage.Game.declareCoins)
 
-    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
-    declareCoins(playerData) -- every slice, operation and module, before any player is loaded
+    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+    declareCoins(store) -- every slice, operation and module, before any player is loaded
 
-    PlayerData.bindPlayers(playerData, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })

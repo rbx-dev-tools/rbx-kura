@@ -1,5 +1,5 @@
 -- Types of the named operations as the core keeps them, with their types erased. The typed handle
--- a game uses is `PlayerDataTypes.Operation<A, R>`.
+-- a game uses is `KuraTypes.Operation<A, R>`.
 local ControlTypes = require("../control/ControlTypes")
 
 -- What an operation runs, and what names its one application, with their types erased.

@@ -1,21 +1,17 @@
 -- Receipts page: a developer product one player buys for another (A33).
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 -- `prompt` is `MarketplaceService:PromptProductPurchase` in a game: the analysis knows no
 -- Roblox global.
-return function(
-    playerData: PlayerData.PlayerData,
-    receipts: PlayerData.Receipts,
-    prompt: (userId: number, productId: number) -> ()
-)
+return function(store: Kura.Store, receipts: Kura.Receipts, prompt: (userId: number, productId: number) -> ())
     --- page
     type Gems = { count: number }
     -- `prompt(userId, productId)` opens `MarketplaceService:PromptProductPurchase` for that player.
     local GEMS_GIFT = 1234567890 -- a developer product of your game
 
-    local inbox = PlayerData.createInbox(playerData)
-    local gifts = PlayerData.createGifts(playerData, receipts, inbox)
-    local gems = playerData.slice<<Gems>>({ key = "gems", default = { count = 0 } })
+    local inbox = Kura.createInbox(store)
+    local gifts = Kura.createGifts(store, receipts, inbox)
+    local gems = store.slice<<Gems>>({ key = "gems", default = { count = 0 } })
     -- The giver paid Robux: the debit moves nothing.
     local give = gems.operation({
         name = "Gems.give",
@@ -35,7 +31,7 @@ return function(
     end)
 
     -- On the giver's request, from a RemoteEvent: the receiver is saved, then the prompt opens.
-    local function promptGift(giverId: number, receiverId: number): PlayerData.Result<nil>
+    local function promptGift(giverId: number, receiverId: number): Kura.Result<nil>
         local ready = gifts.prepareAsync(giverId, receiverId, GEMS_GIFT)
         if ready.ok then
             prompt(giverId, GEMS_GIFT)

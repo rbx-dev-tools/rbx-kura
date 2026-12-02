@@ -3,7 +3,7 @@
 -- transactions module registered on the same host, or the naive transaction in its place. The
 -- module keeps its decisions in its built-in store, as a game that passes none does, over the
 -- fake data stores of the server and their faults.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
 local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
@@ -21,7 +21,7 @@ local function adopt(_: unknown, args: unknown): (unknown, unknown)
 end
 
 -- A collector with nothing to flush.
-local function keep(_: PlayerDataTypes.Id, _: unknown): unknown
+local function keep(_: KuraTypes.Id, _: unknown): unknown
     return nil
 end
 
@@ -51,12 +51,12 @@ local function createTradeNode(
 
     local transactions: TransactionTypes.Transactions? = nil
     local state: TransactionTypes.State? = nil
-    local plugin: PlayerDataTypes.Plugin? = nil
-    local transact: (steps: { PlayerDataTypes.OperationStep }) -> TradeTypes.Pending
+    local plugin: KuraTypes.Plugin? = nil
+    local transact: (steps: { KuraTypes.OperationStep }) -> TradeTypes.Pending
     if library == "ours" then
         -- The host of the core, with the members a spec replaces.
         local host = table.clone(core.host)
-        host.register = function(registered: PlayerDataTypes.Plugin)
+        host.register = function(registered: KuraTypes.Plugin)
             plugin = registered
             core.host.register(registered)
         end
@@ -78,7 +78,7 @@ local function createTradeNode(
         decisions = madeState.decisions
         transact = made.transact
     else
-        transact = function(steps: { PlayerDataTypes.OperationStep }): TradeTypes.Pending
+        transact = function(steps: { KuraTypes.OperationStep }): TradeTypes.Pending
             return naiveTransact(core, steps)
         end
     end

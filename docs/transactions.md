@@ -10,7 +10,7 @@ stands. The requirement ids (T2, T6, E2, I1, P1) are those of
 ## What a game writes
 
 ```luau
-local transactions = createTransactions(playerData)
+local transactions = createTransactions(store)
 
 local trade = transactions.transact({
     transactions.step(sellerId, giveSword, { id = swordId }),
@@ -85,7 +85,7 @@ outcomes of its last transactions. One decision key per transaction, in a store 
 
 ## What the module asks of the core
 
-It knows the core only through `PlayerDataTypes.Host`, the plug-in interface of design 11.1, and
+It knows the core only through `KuraTypes.Host`, the plug-in interface of design 11.1, and
 uses the types the core defines (`Session`, `SaveContext`, `Plugin`, `Pending`, `Step`...);
 `TransactionTypes` keeps what is the module's own. These members of the interface were added for
 it, and are in the core with their specs:
@@ -253,7 +253,7 @@ what was seen on the way:
 ### On which host
 
 The core of the library. A trade node is the node of the transfer scenarios (`bench/transfers`):
-`createPlayerData` over the fake data stores of the bench (conflicts, the read cache, calls that
+`createStore` over the fake data stores of the bench (conflicts, the read cache, calls that
 raise after landing, calls held on their way), with the inbox and the dropped items beside the
 transactions, registered on the same host as a game registers them. Nothing stands in for the
 session protocol any more: the lease, the release request, the takeover of a holder that stays

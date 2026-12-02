@@ -67,7 +67,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a player sent while the server still holds their record breaches E9", function(expect)
-        local adapter = adapterFactories.playerdata()
+        local adapter = adapterFactories.kura()
         local report = checkSynthetic(adapter, false, function(world)
             local server = world.addServer("A")
             local done = false
@@ -108,7 +108,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("each teleport scenario plays its case on the core, and breaches nothing", function(expect)
-        local adapter = adapterFactories.playerdata()
+        local adapter = adapterFactories.kura()
         -- What each story must have gone through at least once in its first seeds.
         local expected: { [string]: string } = {
             teleportSaved = "Sent",

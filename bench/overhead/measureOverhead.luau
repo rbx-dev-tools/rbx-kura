@@ -12,8 +12,7 @@ local playFresh = require("./playFresh")
 local playHour = require("./playHour")
 local profileStoreRecord = require("./profileStoreRecord")
 
-local PLAYERDATA: OverheadTypes.Layout =
-    { library = "playerdata", dataField = "data", metaField = "meta", libraryKeys = {} }
+local PLAYERDATA: OverheadTypes.Layout = { library = "kura", dataField = "data", metaField = "meta", libraryKeys = {} }
 local PROFILESTORE: OverheadTypes.Layout =
     { library = "profilestore", dataField = "Data", metaField = "MetaData", libraryKeys = { PurchaseIdCache = true } }
 

@@ -8,8 +8,8 @@ local OverheadTypes = require("./OverheadTypes")
 local createInbox = require("../../src/modules/inbox/createInbox")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local createOrders = require("../../src/modules/orders/createOrders")
-local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
+local createStore = require("../../src/core/store/createStore")
 local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 
 type Coins = OverheadTypes.Coins
@@ -18,11 +18,11 @@ type Amount = OverheadTypes.Amount
 local function createOverheadGame(coreOnly: boolean): OverheadTypes.Game
     local world = createMemoryWorld({ encode = encodeRobloxJson })
     local services = world.server(OverheadFormat.JOB)
-    local playerData = createPlayerData({ services = services, game = "spec", dataVersion = 1, environment = "test" })
-    local receipts = if coreOnly then nil else createReceipts(playerData)
-    local inbox = if coreOnly then nil else createInbox(playerData)
-    local orders = if coreOnly then nil else createOrders(playerData)
-    local coins = playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
+    local store = createStore({ services = services, game = "spec", dataVersion = 1, environment = "test" })
+    local receipts = if coreOnly then nil else createReceipts(store)
+    local inbox = if coreOnly then nil else createInbox(store)
+    local orders = if coreOnly then nil else createOrders(store)
+    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data: Coins): number
         return data.balance
     end)
@@ -50,7 +50,7 @@ local function createOverheadGame(coreOnly: boolean): OverheadTypes.Game
     return {
         world = world,
         services = services,
-        playerData = playerData,
+        store = store,
         receipts = receipts,
         inbox = inbox,
         orders = orders,
@@ -60,7 +60,7 @@ local function createOverheadGame(coreOnly: boolean): OverheadTypes.Game
             world.advance(1)
         end,
         stored = function(userId: number): unknown
-            local name = playerData.nameOf(userId)
+            local name = store.nameOf(userId)
             return world.stored(name.store, name.key)
         end,
     }

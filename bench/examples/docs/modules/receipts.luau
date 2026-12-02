@@ -1,14 +1,14 @@
 -- Receipts page: a ModuleScript that declares everything a shop of developer products needs.
 
 --- page
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
 -- The ids of your developer products (made-up ids here).
 local GEMS_100, GEMS_550, STARTER_PACK = 1234567890, 1234567891, 1234567892
 
-return function(playerData: PlayerData.PlayerData)
-    local receipts = PlayerData.createReceipts(playerData) -- before any player is loaded
-    local gems = playerData.slice({ key = "gems", default = { amount = 0 } })
+return function(store: Kura.Store)
+    local receipts = Kura.createReceipts(store) -- before any player is loaded
+    local gems = store.slice({ key = "gems", default = { amount = 0 } })
     gems.total("gems", function(data)
         return data.amount
     end)
@@ -31,7 +31,7 @@ return function(playerData: PlayerData.PlayerData)
 
     -- A product that changes two slices: one `applyAll`, so one change of memory. A grant never
     -- refuses for good: this one gives the gems again to a player who owns the perk already.
-    local perks = playerData.slice({ key = "perks", default = { starter = false } })
+    local perks = store.slice({ key = "perks", default = { starter = false } })
     local unlock = perks.action({
         name = "Perks.starter",
         run = function(_data)
@@ -39,9 +39,9 @@ return function(playerData: PlayerData.PlayerData)
         end,
     })
     receipts.handleWith(STARTER_PACK, function(receipt)
-        return playerData.applyAll({
-            playerData.step(receipt.PlayerId, unlock),
-            playerData.step(receipt.PlayerId, grantGems, 200),
+        return store.applyAll({
+            store.step(receipt.PlayerId, unlock),
+            store.step(receipt.PlayerId, grantGems, 200),
         }).ok
     end)
 

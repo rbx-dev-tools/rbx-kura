@@ -1,5 +1,5 @@
--- The configuration of an instance (design 9.1, 18): what `createPlayerData` takes. Named by a game
--- as `PlayerData.Config`, through `PlayerDataTypes`, which exports it under the same name.
+-- The configuration of an instance (design 9.1, 18): what `createStore` takes. Named by a game
+-- as `Kura.Config`, through `KuraTypes`, which exports it under the same name.
 local ControlTypes = require("./core/control/ControlTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
 local RecordsTypes = require("./core/records/RecordsTypes")
@@ -53,7 +53,7 @@ export type Config = {
     -- The renewal period, in seconds, from 10 (the default) to 30 (E3, E10): the periodic save of
     -- every record, so the most a crash loses. The lease is three periods, so a player whose
     -- server crashed waits up to three periods and 5 s to load; a longer period writes less.
-    -- Outside that range, `createPlayerData` raises. Servers that run different periods at once,
+    -- Outside that range, `createStore` raises. Servers that run different periods at once,
     -- during an update, stay safe: the lease is written in the record and a taker waits the
     -- longer one.
     renewSeconds: number?,

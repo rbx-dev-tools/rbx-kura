@@ -20,7 +20,7 @@ local function requestHolder(stage: CoreRunTypes.Stage)
     stage.add(player, CoreRunFormat.REQUEST_LATE_COINS, nil)
 
     local released = stage.awaitSignal("released", player, CoreRunFormat.REQUEST_WAIT_SECONDS, nil)
-    stage.emit(SCENARIO, "holderEnd", { released = released, canMoveValue = stage.playerData.canMoveValue(player) })
+    stage.emit(SCENARIO, "holderEnd", { released = released, canMoveValue = stage.store.canMoveValue(player) })
     if not released then
         -- Nobody asked: the record is given back so the rest of the run is not held up.
         stage.release(SCENARIO, held)

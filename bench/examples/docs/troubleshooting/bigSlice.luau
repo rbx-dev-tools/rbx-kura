@@ -1,9 +1,9 @@
 -- Troubleshooting page: a slice that may grow.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
-return function(playerData: PlayerData.PlayerData)
-    return playerData.slice({
+return function(store: Kura.Store)
+    return store.slice({
         key = "builds",
         default = { parts = {} :: { [string]: number } },
         maxBytes = 1000000, -- 262,144 by default; one key holds 4 MiB, all slices together

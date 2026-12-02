@@ -3,16 +3,13 @@
 -- `refund/<purchase>`, so a refund delivered twice is one order. Yields, and answers as
 -- `placeCloudOrder`.
 local CloudOrderTypes = require("./CloudOrderTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local OrdersFormat = require("../../src/modules/orders/OrdersFormat")
 local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local buildOrder = require("../../src/modules/orders/buildOrder")
 local sendCloudOrder = require("./sendCloudOrder")
 
-local function refundCloudOrder(
-    call: CloudOrderTypes.CloudCall,
-    refund: OrdersTypes.Refund
-): PlayerDataTypes.Result<nil>
+local function refundCloudOrder(call: CloudOrderTypes.CloudCall, refund: OrdersTypes.Refund): KuraTypes.Result<nil>
     local request: OrdersTypes.OrderRequest = {
         kind = "apply",
         by = refund.by,

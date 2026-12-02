@@ -2,7 +2,7 @@
 -- `allow` or `moveBlocked`. The answer is the reason it gave, or nil. A hook that raises, or that
 -- yields when `detect` is on (A12), is reported with its stack to `raise`, and the caller learns it
 -- through `raised` to decide what the doubt means; an answer that is not a reason (`true`, a table) refuses nothing, and is reported.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local callGame = require("../../libraries/callGame")
 local failureVerb = require("../../libraries/failureVerb")
@@ -11,9 +11,9 @@ local function askHook(
     detect: boolean,
     raise: (message: string) -> (),
     label: string,
-    ask: () -> PlayerDataTypes.Reason?
+    ask: () -> KuraTypes.Reason?
 ): SessionTypes.HookAnswer
-    local reason: PlayerDataTypes.Reason? = nil
+    local reason: KuraTypes.Reason? = nil
     local failure = callGame(detect, function()
         reason = ask()
     end)

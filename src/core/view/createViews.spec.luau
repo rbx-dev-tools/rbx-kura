@@ -2,14 +2,14 @@
 -- answers while another server holds the record, that it never writes, its cache, its one read
 -- for the calls in flight, and its budget.
 local BudgetFormat = require("../budget/BudgetFormat")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local ViewFormat = require("./ViewFormat")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../store/createPlayerData")
+local createStore = require("../store/createStore")
 local interceptCalls = require("../../testing/interceptCalls")
 
 type Coins = createCoinsGame.Coins
@@ -44,8 +44,8 @@ local function startViewer(
     world: TestingTypes.MemoryWorld,
     jobId: string,
     readsPerMinute: number?
-): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<Coins>)
-    local playerData = createPlayerData({
+): (KuraTypes.Store, KuraTypes.Slice<Coins>)
+    local store = createStore({
         services = world.server(jobId),
         game = "spec",
         dataVersion = 1,
@@ -53,12 +53,12 @@ local function startViewer(
         viewReadsPerMinute = readsPerMinute,
     })
     local empty: Coins = { balance = 0 }
-    return playerData, playerData.slice({ key = "coins", default = empty })
+    return store, store.slice({ key = "coins", default = empty })
 end
 
 -- The coins a view shows, "none" for a record that does not exist, or the reason it was refused.
-local function coinsOf(playerData: PlayerDataTypes.PlayerData, coins: PlayerDataTypes.Slice<Coins>, id: number): unknown
-    local viewed = playerData.viewAsync(id)
+local function coinsOf(store: KuraTypes.Store, coins: KuraTypes.Slice<Coins>, id: number): unknown
+    local viewed = store.viewAsync(id)
     if not viewed.ok then
         return viewed.reason
     end
@@ -72,10 +72,10 @@ return function(spec: SpecTypes.Spec)
         local holder = createCoinsGame(world, "job-a")
         local watched = watch(world)
         local viewer, coins = startViewer(watched.world, "job-b")
-        holder.playerData.loadAsync(USER)
-        holder.playerData.apply(USER, holder.earn, 40)
-        expect.equal(holder.playerData.saveAsync(USER), "Saved")
-        holder.playerData.apply(USER, holder.earn, 2)
+        holder.store.loadAsync(USER)
+        holder.store.apply(USER, holder.earn, 40)
+        expect.equal(holder.store.saveAsync(USER), "Saved")
+        holder.store.apply(USER, holder.earn, 2)
         local before = world.stored(STORE, KEY)
 
         local viewed = viewer.viewAsync(USER)
@@ -93,9 +93,9 @@ return function(spec: SpecTypes.Spec)
 
         -- Released, the record is no longer marked held.
         world.advance(ViewFormat.SECONDS + 1)
-        local session = holder.playerData.sessionOf(USER)
+        local session = holder.store.sessionOf(USER)
         if session ~= nil then
-            expect.equal(holder.playerData.releaseAsync(session), "Saved")
+            expect.equal(holder.store.releaseAsync(session), "Saved")
         end
         local free = viewer.viewAsync(USER)
         expect.equal(if free.ok then free.value.held else free.reason, false)
@@ -105,10 +105,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("the record this server holds is answered from memory with no request", function(expect)
         local watched = watch(createMemoryWorld())
         local game = createCoinsGame(watched.world, "job-a")
-        game.playerData.loadAsync(USER)
-        game.playerData.apply(USER, game.earn, 9)
+        game.store.loadAsync(USER)
+        game.store.apply(USER, game.earn, 9)
         local calls = table.clone(watched.calls)
-        local viewed = game.playerData.viewAsync(USER)
+        local viewed = game.store.viewAsync(USER)
         expect.equal(watched.calls, calls, "no request")
         expect.truthy(viewed.ok)
         if viewed.ok then
@@ -122,14 +122,14 @@ return function(spec: SpecTypes.Spec)
     spec.test("a second view within the cache time sends no request, one after it sends one", function(expect)
         local world = createMemoryWorld()
         local holder = createCoinsGame(world, "job-a")
-        holder.playerData.loadAsync(USER)
-        holder.playerData.apply(USER, holder.earn, 5)
-        holder.playerData.saveAsync(USER)
+        holder.store.loadAsync(USER)
+        holder.store.apply(USER, holder.earn, 5)
+        holder.store.saveAsync(USER)
         local watched = watch(world)
         local viewer, coins = startViewer(watched.world, "job-b")
         expect.equal(coinsOf(viewer, coins, USER), 5)
-        holder.playerData.apply(USER, holder.earn, 5)
-        holder.playerData.saveAsync(USER)
+        holder.store.apply(USER, holder.earn, 5)
+        holder.store.saveAsync(USER)
         world.advance(ViewFormat.SECONDS - 1)
         expect.equal(coinsOf(viewer, coins, USER), 5, "the kept view")
         expect.equal(watched.calls.GetAsync, 1)
@@ -141,9 +141,9 @@ return function(spec: SpecTypes.Spec)
     spec.test("views in flight for one record make one request and get the same answer", function(expect)
         local world = createMemoryWorld()
         local holder = createCoinsGame(world, "job-a")
-        holder.playerData.loadAsync(USER)
-        holder.playerData.apply(USER, holder.earn, 3)
-        holder.playerData.saveAsync(USER)
+        holder.store.loadAsync(USER)
+        holder.store.apply(USER, holder.earn, 3)
+        holder.store.saveAsync(USER)
         local watched = watch(world)
         local services = watched.world.server("job-b")
         watched.hold = { seconds = 1, wait = services.tasks.wait }
@@ -163,8 +163,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a failed read answers ReadFailed and is not kept", function(expect)
         local world = createMemoryWorld()
         local holder = createCoinsGame(world, "job-a")
-        holder.playerData.loadAsync(USER)
-        holder.playerData.saveAsync(USER)
+        holder.store.loadAsync(USER)
+        holder.store.saveAsync(USER)
         local viewer, coins = startViewer(world, "job-b")
         world.failNext("GetAsync", KEY, "before")
         expect.equal(coinsOf(viewer, coins, USER), "ReadFailed")
@@ -219,14 +219,14 @@ return function(spec: SpecTypes.Spec)
             return services
         end
         local game = createCoinsGame(budgeted, "job-b")
-        expect.equal(coinsOf(game.playerData, game.coins, USER), "Limited", "the floor is the loads'")
+        expect.equal(coinsOf(game.store, game.coins, USER), "Limited", "the floor is the loads'")
         expect.equal(watched.calls.GetAsync, nil, "refused before anything is sent")
         left.count = ViewFormat.BUDGET_FLOOR + 1
-        expect.equal(coinsOf(game.playerData, game.coins, USER), "none")
+        expect.equal(coinsOf(game.store, game.coins, USER), "none")
         expect.equal(watched.calls.GetAsync, 1)
         -- The floor is the views' only: a load on the same server reads all the same.
         left.count = 1
-        local loaded = game.playerData.loadAsync(USER)
+        local loaded = game.store.loadAsync(USER)
         expect.truthy(loaded.ok)
     end)
 

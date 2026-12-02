@@ -7,21 +7,21 @@ For any game that saves text a player wrote: a name, a sign, a message left for 
 
 ## What a game writes
 
-`PlayerData` is the module, `playerData` your instance, and `game` and `Enum` the engine's.
+`Kura` is the module, `store` your instance, and `game` and `Enum` the engine's.
 
 <!-- example: modules/playerText -->
 ```luau
 -- Filters with TextService, at display.
-local playerText = PlayerData.createPlayerText(playerData, { maxLength = 80 })
+local playerText = Kura.createPlayerText(store, { maxLength = 80 })
 -- The slice stores the raw text and its author.
-local sign = playerData.slice({
+local sign = store.slice({
     key = "sign",
     default = { text = "", author = 1 },
     validate = playerText.isEntry,
 })
 
 -- When the player writes. Never yields. Answers why the text was refused, or nil.
-local function write(userId: number, message: string): PlayerData.Reason?
+local function write(userId: number, message: string): Kura.Reason?
     local written = playerText.entry(message, userId) -- checked, never filtered here
     if not written.ok then
         return written.reason -- "TooLarge" or "Invalid"
@@ -35,7 +35,7 @@ end
 
 -- When someone looks at it. Yields. Empty on a failure: never the raw text.
 local function showTo(ownerId: number, viewerId: number): string
-    local held = playerData.read(ownerId, sign)
+    local held = store.read(ownerId, sign)
     if held == nil or held.text == "" then
         return ""
     end
@@ -45,7 +45,7 @@ end
 
 ## The calls
 
-`createPlayerText(playerData, config?)`, at any time: the module registers nothing in the record. It filters with `config.filter` when given (a fake in a test), else with the text filter of the services of the instance (`TextService` in a game), and raises when there is neither; `context` (`"PublicChat"` or `"PrivateChat"`), `maxLength` (200 characters), `cacheSeconds` (300) and `maxEntries` (1,000 texts) have defaults.
+`createPlayerText(store, config?)`, at any time: the module registers nothing in the record. It filters with `config.filter` when given (a fake in a test), else with the text filter of the services of the instance (`TextService` in a game), and raises when there is neither; `context` (`"PublicChat"` or `"PrivateChat"`), `maxLength` (200 characters), `cacheSeconds` (300) and `maxEntries` (1,000 texts) have defaults.
 
 | Call | Yields | What it does |
 |---|---|---|

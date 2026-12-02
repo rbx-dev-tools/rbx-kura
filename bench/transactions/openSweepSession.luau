@@ -1,5 +1,5 @@
 -- The `open` of the sweep's ports on one simulated server: a short session on a record, through
--- the quiet load of the core (`PlayerDataTypes.LoadMode`). Yields.
+-- the quiet load of the core (`KuraTypes.LoadMode`). Yields.
 --
 -- The plain load of the core asks a live holder to release its record, which a tool must never
 -- do to a server with players on it. The quiet load asks nothing: it watches the holder for a
@@ -11,14 +11,14 @@
 -- The key is read first for one thing only: a load creates the record of a key that holds
 -- nothing, and a sweep must not. Nil with "Erased" for a record that holds nothing; nil with any
 -- other reason when the record is left for a later sweep.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local TradeTypes = require("./TradeTypes")
 local readRecord = require("../../src/core/record/readRecord")
 local safeRun = require("../../src/libraries/safeRun")
 
 local RECORD_PREFIX = "player/u"
 
-local function openSweepSession(core: TradeTypes.SweepCore, record: string): (PlayerDataTypes.Session?, string?)
+local function openSweepSession(core: TradeTypes.SweepCore, record: string): (KuraTypes.Session?, string?)
     local userId = tonumber(string.sub(record, #RECORD_PREFIX + 1))
     local place = core.host.locate(record)
     if string.sub(record, 1, #RECORD_PREFIX) ~= RECORD_PREFIX or userId == nil or place == nil then

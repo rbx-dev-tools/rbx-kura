@@ -29,7 +29,7 @@ local function change(stage: StudioTypes.Stage): StudioTypes.Verdict
     stage.memo.expected[id] = BALANCE
     stage.memo.since = game.services.clocks.clock()
     game.services.tasks.spawn(function()
-        stage.memo.notes.saveOutcome = game.playerData.saveAsync(id)
+        stage.memo.notes.saveOutcome = game.store.saveAsync(id)
     end)
     local services = game.services
     local sent = waitUntil(services.tasks.wait, services.clocks.clock, 2, 0.05, function(): boolean

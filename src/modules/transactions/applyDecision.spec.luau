@@ -1,6 +1,6 @@
 -- The steps of a committed transaction, applied as decided: a host that throws does not end the
 -- reservation, and a read-only mode does not stop a load.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TradeFormat = require("../../../bench/transactions/TradeFormat")
 local TransactionFormat = require("./TransactionFormat")
@@ -23,15 +23,15 @@ local SELLER, BUYER = 1001, 1002
 return function(spec: SpecTypes.Spec)
     spec.test("steps that throw leave the transaction stored and its slices reserved", function(expect)
         local throwing = true
-        local bench = createTransactionBench(function(host: PlayerDataTypes.Host)
+        local bench = createTransactionBench(function(host: KuraTypes.Host)
             local steps = host.steps
             host.steps = function(
-                session: PlayerDataTypes.Session,
-                named: { PlayerDataTypes.NamedStep },
-                mode: PlayerDataTypes.StepsMode,
+                session: KuraTypes.Session,
+                named: { KuraTypes.NamedStep },
+                mode: KuraTypes.StepsMode,
                 counterpart: string?,
-                by: PlayerDataTypes.Plugin?
-            ): PlayerDataTypes.Tried
+                by: KuraTypes.Plugin?
+            ): KuraTypes.Tried
                 -- A rolling update: this build no longer runs a step another one stored.
                 if mode == "decided" and throwing then
                     error("boom", 0)
@@ -58,13 +58,13 @@ return function(spec: SpecTypes.Spec)
         expect.equal({ bench.balance(SELLER), bench.balance(BUYER) }, { 50, 0 })
         expect.equal(bench.state.active, 0)
         -- A saved write tries the steps again, and they throw again.
-        bench.playerData.saveAsync(SELLER)
+        bench.store.saveAsync(SELLER)
         expect.equal(bench.transactions.busy(SELLER, "coins"), true)
 
         -- Once the build runs the steps again, the next saved write of each record applies them.
         throwing = false
-        bench.playerData.saveAsync(SELLER)
-        bench.playerData.saveAsync(BUYER)
+        bench.store.saveAsync(SELLER)
+        bench.store.saveAsync(BUYER)
         expect.equal({ bench.balance(SELLER), bench.balance(BUYER) }, { 30, 20 })
         expect.equal(bench.transactions.busy(SELLER, "coins"), false)
         expect.equal(bench.transactions.outcome(trade.id, { SELLER, BUYER }), "applied")
@@ -76,7 +76,7 @@ return function(spec: SpecTypes.Spec)
         local bench = createTransactionBench()
         local trading = false
         local answers: { string } = {}
-        bench.coins.changed(function(id: PlayerDataTypes.Id, _: Coins, _: Coins, operation: string?)
+        bench.coins.changed(function(id: KuraTypes.Id, _: Coins, _: Coins, operation: string?)
             if trading and operation ~= nil then
                 local bonus = bench.coins.update(id, function(data: Coins): Coins?
                     return { balance = data.balance + 1000 }
@@ -96,13 +96,13 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a save a listener starts inside the steps carries their resolution with them", function(expect)
         local bench = createTransactionBench()
-        local name = bench.playerData.nameOf(SELLER)
+        local name = bench.store.nameOf(SELLER)
         local trading = false
         -- What the seller's key held after each save a listener made: the coins of its data,
         -- whether the transaction was still pending, how many outcomes were recorded.
         local keys: { { coins: unknown, pending: boolean, outcomes: number } } = {}
         local resolving: TransactionTypes.Hold? = nil
-        bench.coins.changed(function(id: PlayerDataTypes.Id, _: Coins, _: Coins, _: string?)
+        bench.coins.changed(function(id: KuraTypes.Id, _: Coins, _: Coins, _: string?)
             if not trading or id ~= SELLER then
                 return
             end
@@ -112,7 +112,7 @@ return function(spec: SpecTypes.Spec)
                 end
             end
             -- A game that saves at once what matters to it.
-            bench.playerData.saveAsync(id)
+            bench.store.saveAsync(id)
             local record = readRecord(bench.world.stored(name.store, name.key))
             assert(record ~= nil, "no record")
             local zone = readZone(record.zones[TransactionFormat.ZONE])
@@ -136,8 +136,8 @@ return function(spec: SpecTypes.Spec)
         local bench = createTransactionBench()
         local trading = false
         local answers: { boolean } = {}
-        local payer: PlayerDataTypes.Session? = nil
-        bench.coins.changed(function(id: PlayerDataTypes.Id, _: Coins, _: Coins, _: string?)
+        local payer: KuraTypes.Session? = nil
+        bench.coins.changed(function(id: KuraTypes.Id, _: Coins, _: Coins, _: string?)
             local hold = if payer ~= nil then bench.state.holds[payer.sessionId] else nil
             if trading and id == SELLER and hold ~= nil then
                 table.insert(answers, resolveInMemory(bench.state, hold, "committed"))
@@ -187,10 +187,10 @@ return function(spec: SpecTypes.Spec)
         function(expect)
             local bench = createTransactionBench()
             local broken = false
-            bench.playerData.host.register({
+            bench.store.host.register({
                 name = "spec-broken",
                 zones = {},
-                changeBlocked = function(_: PlayerDataTypes.Session, _: string): PlayerDataTypes.Reason?
+                changeBlocked = function(_: KuraTypes.Session, _: string): KuraTypes.Reason?
                     if broken then
                         error("boom", 0)
                     end
@@ -219,8 +219,8 @@ return function(spec: SpecTypes.Spec)
 
             -- Once the plug-in answers again, the next saved write of each record applies the steps.
             broken = false
-            bench.playerData.saveAsync(SELLER)
-            bench.playerData.saveAsync(BUYER)
+            bench.store.saveAsync(SELLER)
+            bench.store.saveAsync(BUYER)
             expect.equal({ bench.balance(SELLER), bench.balance(BUYER) }, { 30, 20 })
             expect.equal(bench.transactions.outcome(trade.id, { SELLER, BUYER }), "applied")
             expect.equal(bench.world.counts["transactions.stuck"], 2, "counted once")
@@ -231,7 +231,7 @@ return function(spec: SpecTypes.Spec)
         runOnTradeStage(32, function(stage)
             local a = stage.node("A")
             local c = stage.node("C", {
-                moveBlocked = function(_: PlayerDataTypes.Session, _: string?): PlayerDataTypes.Reason?
+                moveBlocked = function(_: KuraTypes.Session, _: string?): KuraTypes.Reason?
                     return "Closed"
                 end,
             })

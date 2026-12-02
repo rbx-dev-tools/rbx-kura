@@ -1,4 +1,4 @@
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
@@ -16,7 +16,7 @@ local function items(node: TransferTypes.Node, userId: number): { [string]: stri
     return shaped(BAG, node.core.read(userId, "bag")).items
 end
 
-local function reason(result: PlayerDataTypes.Result<nil>?): string?
+local function reason(result: KuraTypes.Result<nil>?): string?
     return if result ~= nil and not result.ok then result.reason else nil
 end
 

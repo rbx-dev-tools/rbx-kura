@@ -8,10 +8,10 @@
 -- a plug-in refused (design 11.1): between the acquisition and `loaded`, every plug-in resolves
 -- the load with the zones the record held.
 --
--- A quiet load (`PlayerDataTypes.LoadMode`) disturbs nobody: it ends with "Held" when this server
+-- A quiet load (`KuraTypes.LoadMode`) disturbs nobody: it ends with "Held" when this server
 -- has a session on the record, and never asks another server for it (`acquireRecord`).
+local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local acquireRecord = require("./acquireRecord")
@@ -39,8 +39,8 @@ local function loadSession(
     context: SessionTypes.Context,
     id: SessionTypes.Id,
     cancelled: (() -> boolean)?,
-    mode: PlayerDataTypes.LoadMode
-): (SessionTypes.Session?, PlayerDataTypes.Reason?)
+    mode: KuraTypes.LoadMode
+): (SessionTypes.Session?, KuraTypes.Reason?)
     local services = context.services
     if context.closing then
         return nil, "Closing"
@@ -71,7 +71,7 @@ local function loadSession(
     end
     context.sessions[session.path] = session
 
-    local stopped: PlayerDataTypes.Reason? = acquireRecord(context, session, cancelled, mode)
+    local stopped: KuraTypes.Reason? = acquireRecord(context, session, cancelled, mode)
     if stopped ~= nil then
         endSession(context, session, stopped, "NotOwned")
         return nil, stopped
@@ -119,7 +119,7 @@ local function loadSession(
     scheduleSaves(context, session)
 
     -- Why the record is of no use any more, asked before the plug-ins and again after them.
-    local function tooLate(): PlayerDataTypes.Reason?
+    local function tooLate(): KuraTypes.Reason?
         if context.closing then
             return "Closing"
         elseif session.superseded or (cancelled ~= nil and cancelled()) then
@@ -128,8 +128,8 @@ local function loadSession(
         return nil
     end
     -- The reason to give the record back: too late, or refused by a plug-in.
-    local function lateReason(): PlayerDataTypes.Reason?
-        local early: PlayerDataTypes.Reason? = tooLate()
+    local function lateReason(): KuraTypes.Reason?
+        local early: KuraTypes.Reason? = tooLate()
         if early ~= nil then
             return early
         elseif not resolvePlugins(context, session, table.clone(session.zones)) then
@@ -137,7 +137,7 @@ local function loadSession(
         end
         return tooLate()
     end
-    local late: PlayerDataTypes.Reason? = lateReason()
+    local late: KuraTypes.Reason? = lateReason()
     if late ~= nil then
         -- Acquired too late to be of use, or refused by a plug-in: the record is given back
         -- before the load answers. A session that ended meanwhile has nothing to give back.

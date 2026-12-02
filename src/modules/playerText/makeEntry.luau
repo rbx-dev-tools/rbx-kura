@@ -1,13 +1,10 @@
 -- The entry a slice stores for a text a player wrote (requirement E11, E7): the raw text and its
 -- author, checked for valid UTF-8 and for length. The text is never filtered here: it is filtered
 -- each time it is shown.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local PlayerTextTypes = require("./PlayerTextTypes")
 
-local function refuse(
-    reason: PlayerTextTypes.EntryRefusal,
-    detail: string
-): PlayerDataTypes.Result<PlayerTextTypes.Entry>
+local function refuse(reason: PlayerTextTypes.EntryRefusal, detail: string): KuraTypes.Result<PlayerTextTypes.Entry>
     return { ok = false, reason = reason, detail = detail }
 end
 
@@ -15,7 +12,7 @@ local function makeEntry(
     state: PlayerTextTypes.State,
     text: string,
     author: number
-): PlayerDataTypes.Result<PlayerTextTypes.Entry>
+): KuraTypes.Result<PlayerTextTypes.Entry>
     if type(text) ~= "string" then
         return refuse("Invalid", "the text is not a string")
     end

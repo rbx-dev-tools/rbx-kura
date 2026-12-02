@@ -167,17 +167,17 @@ local ROWS: { ControlTypes.Row } = {
     {
         row = "Modules (receipts, inbox, orders, transactions, audit, switches)",
         kind = "elsewhere",
-        where = "a `create<Module>(playerData)` call per module",
+        where = "a `create<Module>(store)` call per module",
     },
     {
         row = "Bounds of the orders, `maxPending`, `maxPerSender`, `maxBytes` (T3, X4)",
         kind = "elsewhere",
-        where = "the config of `createOrders(playerData, config)`",
+        where = "the config of `createOrders(store, config)`",
     },
     {
         row = "Storage port (the injected services, A8)",
         kind = "elsewhere",
-        where = "the services given to `createPlayerData`",
+        where = "the services given to `createStore`",
     },
     { row = "Replay check, double run (A11)", kind = "options", options = { "replayCheck", "doubleRun" } },
     { row = "Yield detection (A12)", kind = "options", options = { "detectYields" } },

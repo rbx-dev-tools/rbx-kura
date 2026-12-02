@@ -1,10 +1,10 @@
 -- Saves a session as one step of a creation or a deletion (N8) and waits for the outcome: nil when
 -- the write landed, or the reason the step cannot go on. The next step must never run on a write
 -- that may not have landed, so `Unknown` stops it as `Failed` does.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 
-local function saveStep(context: SessionTypes.Context, session: SessionTypes.Session): PlayerDataTypes.Reason?
+local function saveStep(context: SessionTypes.Context, session: SessionTypes.Session): KuraTypes.Reason?
     local lane = session.lane
     if lane == nil or session.state ~= "Held" or context.held[session.id] ~= session then
         return "NotLoaded"

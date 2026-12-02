@@ -9,7 +9,7 @@
 --
 -- An entry this server is creating or deleting right now is left alone, and nothing is written
 -- once the profile is no longer held. Yields.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local RecordsFormat = require("./RecordsFormat")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
@@ -63,7 +63,7 @@ local function completeIndex(context: SessionTypes.Context, profile: SessionType
                     if heldSession(context, userId) ~= profile or context.closing then
                         break
                     end
-                    local reason: PlayerDataTypes.Reason? = finishDeletion(context, profile, owned, id)
+                    local reason: KuraTypes.Reason? = finishDeletion(context, profile, owned, id)
                     if reason == nil or reason == "Busy" then
                         -- Done, or value on its way: the next load of the profile tries again.
                         break

@@ -24,7 +24,7 @@ local function crossing(name: string): ({ string }, number?)
     if scenario == nil then
         error(`no scenario named {name}`)
     end
-    local adapter = adapterFactories.playerdata()
+    local adapter = adapterFactories.kura()
     for seed = 1, SEEDS do
         local result = runScenario(scenario, adapter, seed)
         if movedAcrossStop(result.world.history.events, adapter) then
@@ -42,11 +42,11 @@ end
 
 return function(spec: SpecTypes.Spec)
     spec.test("the adapter offers the trades and the dropped items of the modules", function(expect)
-        local capabilities = adapterFactories.playerdata().capabilities
+        local capabilities = adapterFactories.kura().capabilities
         expect.truthy(capabilities.transactions, "transactions")
         expect.truthy(capabilities.drops, "drops")
         -- The unlocked mode refuses every module that moves value (C3).
-        local unlocked = adapterFactories["playerdata-unlocked"]().capabilities
+        local unlocked = adapterFactories["kura-unlocked"]().capabilities
         expect.equal(unlocked.transactions, nil, "no transactions unlocked")
         expect.equal(unlocked.drops, nil, "no drops unlocked")
     end)

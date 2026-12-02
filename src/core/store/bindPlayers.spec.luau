@@ -26,14 +26,14 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player who arrives is loaded, and released when they leave", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
+        local services = game.store.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
 
         players.join(USER_ID)
         expect.equal(game.balance(USER_ID), 0, "loaded")
-        game.playerData.apply(USER_ID, game.earn, 5)
+        game.store.apply(USER_ID, game.earn, 5)
         players.leave(USER_ID)
         expect.equal(game.balance(USER_ID), nil, "released")
         players.join(USER_ID)
@@ -44,11 +44,11 @@ return function(spec: SpecTypes.Spec)
     spec.test("a slice declared after bindPlayers raises as late, naming bindPlayers", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
+        local services = game.store.host.services -- the instance's: what bindPlayers reads
         services.players = createPlayersPort(services.tasks.spawn).port
-        bindPlayers(game.playerData, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
         local message = expect.fails(function()
-            game.playerData.slice({ key = "late", default = { level = 1 } })
+            game.store.slice({ key = "late", default = { level = 1 } })
         end, "no player came yet, and the slice is late all the same")
         -- The line is the game's first frame outside the library: here, the spec runner's.
         local found =
@@ -59,24 +59,24 @@ return function(spec: SpecTypes.Spec)
     spec.test("a visit follows the session loaded again after a teleport that did not happen", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
+        local services = game.store.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
 
         players.join(USER_ID)
-        game.playerData.apply(USER_ID, game.earn, 5)
-        local result = game.playerData.teleportAsync(USER_ID, function()
+        game.store.apply(USER_ID, game.earn, 5)
+        local result = game.store.teleportAsync(USER_ID, function()
             error("the place is closed", 0)
         end)
         expect.equal(if result.ok then "ok" else result.reason, "SendFailed")
         expect.equal(game.balance(USER_ID), 5, "loaded again here")
-        game.playerData.apply(USER_ID, game.earn, 2)
+        game.store.apply(USER_ID, game.earn, 2)
 
         players.leave(USER_ID)
         expect.equal(game.balance(USER_ID), nil, "the departure releases the session the visit holds now")
         local other = createCoinsGame(world, "job-b")
-        expect.truthy(other.playerData.loadAsync(USER_ID).ok, "the record is free for the next server")
+        expect.truthy(other.store.loadAsync(USER_ID).ok, "the record is free for the next server")
         expect.equal(other.balance(USER_ID), 7)
         expect.equal(players.kicks, {})
     end)
@@ -95,24 +95,24 @@ return function(spec: SpecTypes.Spec)
                 end
             end)
             local game = createCoinsGame(world, "job-a")
-            local services = game.playerData.host.services -- the instance's: what bindPlayers reads
+            local services = game.store.host.services -- the instance's: what bindPlayers reads
             local players = createPlayersPort(services.tasks.spawn)
             services.players = players.port
-            bindPlayers(game.playerData, MESSAGES)
+            bindPlayers(game.store, MESSAGES)
             leave = function()
                 players.leave(USER_ID)
             end
 
             players.join(USER_ID)
-            game.playerData.apply(USER_ID, game.earn, 5)
+            game.store.apply(USER_ID, game.earn, 5)
             -- The game gives no `cancelled`: only the visit knows that the player is gone.
-            local result = game.playerData.teleportAsync(USER_ID, function()
+            local result = game.store.teleportAsync(USER_ID, function()
                 leaveAtNextCall = true
                 error("the place is closed", 0)
             end)
             expect.equal(leaveAtNextCall, false, "the player left during the load")
             expect.equal(if result.ok then "ok" else result.reason, "SendFailed", "the record was loaded again")
-            expect.equal(game.playerData.sessionOf(USER_ID), nil, "and released at once: nobody is there to hold it")
+            expect.equal(game.store.sessionOf(USER_ID), nil, "and released at once: nobody is there to hold it")
             expect.equal(ownerOf(memory), nil, "the record is free")
             expect.equal(memory.counts["players.reloadReleased"], 1)
 
@@ -120,7 +120,7 @@ return function(spec: SpecTypes.Spec)
             memory.advance(120)
             expect.equal(memory.stored(STORE, KEY), before, "no session of a player who left renews the record")
             local other = createCoinsGame(memory, "job-b")
-            expect.truthy(other.playerData.loadAsync(USER_ID).ok, "the next server does not wait")
+            expect.truthy(other.store.loadAsync(USER_ID).ok, "the next server does not wait")
             expect.equal(other.balance(USER_ID), 5)
             expect.equal(#memory.failures, 0)
         end
@@ -129,43 +129,43 @@ return function(spec: SpecTypes.Spec)
     spec.test("a session the game loads for an absent player is left alone", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
+        local services = game.store.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
 
-        expect.truthy(game.playerData.loadAsync(USER_ID).ok)
+        expect.truthy(game.store.loadAsync(USER_ID).ok)
         world.advance(30)
-        expect.truthy(game.playerData.sessionOf(USER_ID) ~= nil, "nobody released it")
+        expect.truthy(game.store.sessionOf(USER_ID) ~= nil, "nobody released it")
         expect.truthy(ownerOf(world) ~= nil)
     end)
 
     spec.test("TeleportInitFailed loads the record again for the visit of a player who was sent", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
+        local services = game.store.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
         local loads = 0
-        game.playerData.signals.loaded.connect(function()
+        game.store.signals.loaded.connect(function()
             loads += 1
         end)
 
         players.join(USER_ID)
-        game.playerData.apply(USER_ID, game.earn, 5)
+        game.store.apply(USER_ID, game.earn, 5)
         -- An event for a player who holds a session changes nothing.
         players.failTeleport(USER_ID)
         expect.equal(loads, 1, "the session is kept")
 
-        local result = game.playerData.teleportAsync(USER_ID, function() end)
+        local result = game.store.teleportAsync(USER_ID, function() end)
         expect.truthy(result.ok, "sent")
         expect.equal(game.balance(USER_ID), nil, "released for the destination")
         players.failTeleport(USER_ID)
         expect.equal(loads, 2, "loaded again here: the player never left")
         expect.equal(game.balance(USER_ID), 5)
         expect.equal(world.counts["players.teleportFailedReload"], 1)
-        expect.truthy(game.playerData.apply(USER_ID, game.earn, 2).ok)
+        expect.truthy(game.store.apply(USER_ID, game.earn, 2).ok)
 
         players.leave(USER_ID)
         expect.equal(ownerOf(world), nil, "the departure releases the session loaded again")
@@ -178,10 +178,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player whose load fails is sent away, and nothing is written", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.playerData.host.services -- the instance's: what bindPlayers reads
+        local services = game.store.host.services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayers(game.playerData, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
 
         world.put("spec.player.test.v1", "u1234567890", { format = 99 })
         players.join(USER_ID)

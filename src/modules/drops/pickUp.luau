@@ -9,13 +9,13 @@
 --
 -- The dropper picking up their own item takes it back, with no transfer.
 local DropTypes = require("./DropTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local createPending = require("../../libraries/createPending")
 local refusedPending = require("../../libraries/refusedPending")
 local setGrounded = require("./setGrounded")
 local takeBack = require("./takeBack")
 
-local function pickUp(state: DropTypes.State, pickerId: PlayerDataTypes.Id, item: string): PlayerDataTypes.Pending<nil>
+local function pickUp(state: DropTypes.State, pickerId: KuraTypes.Id, item: string): KuraTypes.Pending<nil>
     local host = state.host
     local raise = host.services.report.fail
     local resume = host.services.tasks.resume

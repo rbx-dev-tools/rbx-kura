@@ -1,6 +1,6 @@
 -- What a slice is declared with (design 9.1, 30.2): its definition, its migration steps and its
 -- codecs, and the definition of a slice that left the game. Named by a game through
--- `PlayerDataTypes`, which exports each under the same name.
+-- `KuraTypes`, which exports each under the same name.
 local ControlTypes = require("./core/control/ControlTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
 

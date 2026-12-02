@@ -1,7 +1,7 @@
 -- The check of a game's code for its Lune specs (requirement A12): a game whose functions end
 -- passes, and one whose codec, total, listener or plug-in yields or raises fails, the function
 -- named.
-local PlayerDataTypes = require("../PlayerDataTypes")
+local KuraTypes = require("../KuraTypes")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local checkGameCode = require("./checkGameCode")
 
@@ -10,7 +10,7 @@ type Wallet = { coins: number }
 local EMPTY: Wallet = { coins = 0 }
 
 -- A game with a codec, a total, a migration and a listener; `broken` names the part that fails.
-local function game(broken: string?): (playerData: PlayerDataTypes.PlayerData) -> ()
+local function game(broken: string?): (store: KuraTypes.Store) -> ()
     local function fault(part: string)
         if broken == `{part} yields` then
             coroutine.yield()
@@ -18,8 +18,8 @@ local function game(broken: string?): (playerData: PlayerDataTypes.PlayerData) -
             error(`{part} is broken`, 0)
         end
     end
-    return function(playerData: PlayerDataTypes.PlayerData)
-        local wallet = playerData.slice({
+    return function(store: KuraTypes.Store)
+        local wallet = store.slice({
             key = "wallet",
             default = EMPTY,
             codec = {

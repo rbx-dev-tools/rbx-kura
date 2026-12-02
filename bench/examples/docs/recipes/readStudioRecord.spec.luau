@@ -1,4 +1,4 @@
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local declareCoins = require("./coins")
@@ -11,10 +11,10 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local services = world.server("a")
         services.server.isStudio = true
-        local playerData = PlayerData.createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
-        declareCoins(playerData)
-        expect.truthy(playerData.loadAsync(USER).ok)
-        expect.equal(playerData.saveAsync(USER), "Saved")
+        local store = Kura.createStore({ services = services, game = "mygame", dataVersion = 1 })
+        declareCoins(store)
+        expect.truthy(store.loadAsync(USER).ok)
+        expect.equal(store.saveAsync(USER), "Saved")
 
         local read: { unknown } = {}
         local ids: { number } = {}
@@ -27,10 +27,10 @@ return function(spec: SpecTypes.Spec)
             end,
             GetService = function(_: unknown, _: string)
                 return {
-                    GetDataStore = function(_: unknown, store: string)
+                    GetDataStore = function(_: unknown, storeName: string)
                         return {
                             GetAsync = function(_: unknown, key: string)
-                                return world.stored(store, key)
+                                return world.stored(storeName, key)
                             end,
                         }
                     end,

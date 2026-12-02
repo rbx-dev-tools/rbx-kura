@@ -10,12 +10,12 @@
 -- served from the cache of the server (`getFresh`, design 6.5).
 --
 -- Every call yields and may raise, as the service does; `callDecisions` tries again.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../../core/services/ServiceTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 
-local function createDecisionStore(host: PlayerDataTypes.Host): (TransactionTypes.DecisionStore, string)
+local function createDecisionStore(host: KuraTypes.Host): (TransactionTypes.DecisionStore, string)
     local name = host.storeName(TransactionFormat.DECISION_KIND)
     local dataStores = host.services.dataStores
     local count = host.services.report.count

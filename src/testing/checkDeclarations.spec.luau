@@ -38,8 +38,7 @@ return function(spec: SpecTypes.Spec)
             checkDeclarations(declareGames.sliceTwice)
         end)
         expect.truthy(string.find(message, 'the slice "coins" is declared twice', 1, true) ~= nil, message)
-        local wallet, shop =
-            linesOf('return playerData.slice({ key = "coins"'), linesOf('    playerData.slice({ key = "coins"')
+        local wallet, shop = linesOf('return store.slice({ key = "coins"'), linesOf('    store.slice({ key = "coins"')
         expect.equal(sites(message), { wallet[1], shop[1] }, message)
     end)
 
@@ -64,9 +63,9 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a move that reads an unknown label fails, with the step and its place named", function(expect)
         local message = expect.fails(function()
-            checkDeclarations(function(playerData)
-                playerData.retiredSlice({ key = "pets" })
-                playerData.slice({
+            checkDeclarations(function(store)
+                store.retiredSlice({ key = "pets" })
+                store.slice({
                     key = "companions",
                     default = {},
                     migrations = {

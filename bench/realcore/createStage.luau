@@ -5,14 +5,14 @@
 -- goes the same way.
 local CoreRunFormat = require("./CoreRunFormat")
 local CoreRunTypes = require("./CoreRunTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local SharedFormat = require("../../src/modules/shared/SharedFormat")
 local buildName = require("../../src/core/naming/buildName")
-local createPlayerData = require("../../src/core/store/createPlayerData")
 local createShared = require("../../src/modules/shared/createShared")
 local createStageTrade = require("./createStageTrade")
+local createStore = require("../../src/core/store/createStore")
 local createSync = require("./createSync")
 local createWire = require("./createWire")
 local describeRecord = require("./describeRecord")
@@ -85,7 +85,7 @@ local function createStage(
         budget = if CoreRunFormat.BUDGET_ROLES[options.role] then services.budget else nil,
     }
     local wire = createWire(reporting)
-    local playerData = createPlayerData({
+    local store = createStore({
         services = wire.services,
         game = CoreRunFormat.GAME,
         dataVersion = CoreRunFormat.DATA_VERSION,
@@ -94,9 +94,9 @@ local function createStage(
         budgetReserve = if CoreRunFormat.BUDGET_ROLES[options.role] then CoreRunFormat.BUDGET_RESERVE else nil,
     })
     local default: CoreRunTypes.Progress = { coins = 0, visits = {} }
-    local progress = playerData.slice({ key = CoreRunFormat.SLICE_KEY, default = default })
+    local progress = store.slice({ key = CoreRunFormat.SLICE_KEY, default = default })
     -- The `unlocked` mode (C3) on the same services and store: its records hold no owner.
-    local unlocked = createPlayerData({
+    local unlocked = createStore({
         services = wire.services,
         game = CoreRunFormat.GAME,
         dataVersion = CoreRunFormat.DATA_VERSION,
@@ -109,7 +109,7 @@ local function createStage(
         default = { volume = 0, by = "" },
     })
     -- Before any record is loaded, as every module (design 34).
-    local counter = createShared(playerData, {
+    local counter = createShared(store, {
         kind = CoreRunFormat.SHARED_KIND,
         default = { count = 0 } :: CoreRunTypes.Counter,
         flushSeconds = CoreRunFormat.SHARED_FLUSH_SECONDS,
@@ -122,9 +122,7 @@ local function createStage(
             return data, nil
         end,
     })
-    local trade = if options.role == CoreRunFormat.TRADE_ROLE
-        then createStageTrade(playerData, progress, services)
-        else nil
+    local trade = if options.role == CoreRunFormat.TRADE_ROLE then createStageTrade(store, progress, services) else nil
 
     local naming: NamingTypes.Context = {
         game = CoreRunFormat.GAME,
@@ -170,14 +168,14 @@ local function createStage(
             { record = recordOf(id), id = tostring(id), value = value, revision = revision }
         )
     end
-    local signals = playerData.signals
+    local signals = store.signals
     signals.loaded.connect(function(id: Id)
         hear("loaded", id, "loaded", nil)
     end)
-    signals.saved.connect(function(id: Id, outcome: PlayerDataTypes.SaveOutcome, revision: number)
+    signals.saved.connect(function(id: Id, outcome: KuraTypes.SaveOutcome, revision: number)
         hear("saved", id, outcome, revision)
     end)
-    signals.saveResolved.connect(function(id: Id, revision: number, outcome: PlayerDataTypes.SaveOutcome)
+    signals.saveResolved.connect(function(id: Id, revision: number, outcome: KuraTypes.SaveOutcome)
         hear("saveResolved", id, outcome, revision)
     end)
     signals.canMoveValueChanged.connect(function(id: Id, open: boolean)
@@ -191,12 +189,12 @@ local function createStage(
     end)
 
     local function read(id: Id): CoreRunTypes.Progress?
-        return playerData.read(id, progress)
+        return store.read(id, progress)
     end
 
-    local function load(scenario: string, id: Id): PlayerDataTypes.Session?
+    local function load(scenario: string, id: Id): KuraTypes.Session?
         local before = clocks.clock()
-        local result = playerData.loadAsync(id)
+        local result = store.loadAsync(id)
         local seconds = round(clocks.clock() - before)
         if not result.ok then
             emit(scenario, "load", { record = recordOf(id), ok = false, reason = result.reason, seconds = seconds })
@@ -209,19 +207,19 @@ local function createStage(
             seconds = seconds,
             coins = if data then data.coins else nil,
             visits = if data then data.visits else nil,
-            canMoveValue = playerData.canMoveValue(id),
+            canMoveValue = store.canMoveValue(id),
         })
         return result.value
     end
 
     local function save(scenario: string, id: Id): string
         local before = clocks.clock()
-        local outcome = playerData.saveAsync(id)
+        local outcome = store.saveAsync(id)
         emit(scenario, "save", {
             record = recordOf(id),
             outcome = outcome,
             seconds = round(clocks.clock() - before),
-            canMoveValue = playerData.canMoveValue(id),
+            canMoveValue = store.canMoveValue(id),
         })
         return outcome
     end
@@ -238,9 +236,9 @@ local function createStage(
         return outcome
     end
 
-    local function release(scenario: string, session: PlayerDataTypes.Session): string
+    local function release(scenario: string, session: KuraTypes.Session): string
         local before = clocks.clock()
-        local outcome = playerData.releaseAsync(session)
+        local outcome = store.releaseAsync(session)
         emit(
             scenario,
             "release",
@@ -261,7 +259,7 @@ local function createStage(
     end
 
     local function snapshot(scenario: string, label: string, id: Id)
-        local name = playerData.nameOf(id)
+        local name = store.nameOf(id)
         -- Past the wire: the eye of the run is never cut off.
         local ok, value, info = pcall(services.dataStores.getFresh, name.store, name.key)
         local fields: Fields = if ok then describeRecord(value, info) else { present = false, readable = false }
@@ -289,7 +287,7 @@ local function createStage(
     return {
         role = options.role,
         engine = engine,
-        playerData = playerData,
+        store = store,
         progress = progress,
         unlocked = unlocked,
         settings = settings,

@@ -1,6 +1,6 @@
 -- checkMigrations (S9, design 30.8): the replay of every kept sample through the current build, a
 -- rename through a retired slice, and each failure with the file and the sample it names.
-local PlayerDataTypes = require("../PlayerDataTypes")
+local KuraTypes = require("../KuraTypes")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local TestingTypes = require("./TestingTypes")
 local asTable = require("../libraries/asTable")
@@ -9,7 +9,7 @@ local createMemoryFiles = require("../../bench/spec/createMemoryFiles")
 local serde = require("@lune/serde")
 local snapshot = require("./snapshot")
 
-type Declare = (playerData: PlayerDataTypes.PlayerData) -> ()
+type Declare = (store: KuraTypes.Store) -> ()
 
 local json: TestingTypes.Json = {
     encode = function(value: unknown): string
@@ -32,11 +32,11 @@ end
 
 -- Build 1: the coins are a number. Build 2 adds a step that makes them a table.
 local function coinsGame(step: ((old: unknown) -> unknown)?, validate: ((value: unknown) -> boolean)?): Declare
-    return function(playerData)
+    return function(store)
         if step == nil then
-            playerData.slice({ key = "coins", default = 0 })
+            store.slice({ key = "coins", default = 0 })
         else
-            playerData.slice({
+            store.slice({
                 key = "coins",
                 default = { coins = 0 },
                 migrations = { { up = step } },
@@ -112,7 +112,7 @@ return function(spec: SpecTypes.Spec)
         local memory = createMemoryFiles()
         both(memory, coinsGame(), { coins = { 1.25 } })
         -- The newest codec keeps whole coins only.
-        local whole: PlayerDataTypes.AnyCodec = {
+        local whole: KuraTypes.AnyCodec = {
             encode = function(value: unknown): unknown
                 return math.floor(coinsOf(value))
             end,
@@ -121,8 +121,8 @@ return function(spec: SpecTypes.Spec)
             end,
         }
         local message = expect.fails(function()
-            both(memory, function(playerData)
-                playerData.slice({
+            both(memory, function(store)
+                store.slice({
                     key = "coins",
                     default = { coins = 0 },
                     codec = { whole },
@@ -143,12 +143,12 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a rename through a retired slice replays the old samples", function(expect)
         local memory = createMemoryFiles()
-        both(memory, function(playerData)
-            playerData.slice({ key = "pets", default = { "cat" } })
+        both(memory, function(store)
+            store.slice({ key = "pets", default = { "cat" } })
         end, { pets = { { "dog", "fox" } } })
-        both(memory, function(playerData)
-            playerData.retiredSlice({ key = "pets" })
-            playerData.slice({
+        both(memory, function(store)
+            store.retiredSlice({ key = "pets" })
+            store.slice({
                 key = "companions",
                 default = {},
                 migrations = {
@@ -168,7 +168,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a move added after its source passed the label fails with both files", function(expect)
         local memory = createMemoryFiles()
-        local steps: { PlayerDataTypes.Migration } = {
+        local steps: { KuraTypes.Migration } = {
             { label = "coinsRenamed", up = toTable },
             {
                 up = function(_: unknown): unknown
@@ -176,17 +176,17 @@ return function(spec: SpecTypes.Spec)
                 end,
             },
         }
-        local function inventory(playerData: PlayerDataTypes.PlayerData)
-            playerData.slice({ key = "inventory", default = { gold = 0 }, migrations = steps })
+        local function inventory(store: KuraTypes.Store)
+            store.slice({ key = "inventory", default = { gold = 0 }, migrations = steps })
         end
-        both(memory, function(playerData)
-            inventory(playerData)
-            playerData.slice({ key = "wallet", default = { coins = 0 } })
+        both(memory, function(store)
+            inventory(store)
+            store.slice({ key = "wallet", default = { coins = 0 } })
         end)
         local message = expect.fails(function()
-            both(memory, function(playerData)
-                inventory(playerData)
-                playerData.slice({
+            both(memory, function(store)
+                inventory(store)
+                store.slice({
                     key = "wallet",
                     default = { coins = 0 },
                     migrations = {
@@ -212,7 +212,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a new player whose studio value does not survive a save and a load fails", function(expect)
-        local whole: PlayerDataTypes.AnyCodec = {
+        local whole: KuraTypes.AnyCodec = {
             encode = function(value: unknown): unknown
                 return math.floor(coinsOf(value))
             end,
@@ -222,8 +222,8 @@ return function(spec: SpecTypes.Spec)
         }
         local message = expect.fails(function()
             checkMigrations({
-                declare = function(playerData: PlayerDataTypes.PlayerData)
-                    playerData.slice({ key = "coins", default = { coins = 0 }, studio = { coins = 2.5 }, codec = whole })
+                declare = function(store: KuraTypes.Store)
+                    store.slice({ key = "coins", default = { coins = 0 }, studio = { coins = 2.5 }, codec = whole })
                 end,
                 folder = "snapshots",
                 files = createMemoryFiles().files,
@@ -239,9 +239,9 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the slices of a slot are loaded as a slot record", function(expect)
         local memory = createMemoryFiles()
-        both(memory, function(playerData)
-            playerData.slice({ key = "build", kind = "slot", default = { blocks = 0 } })
-            playerData.slice({ key = "coins", default = 0 })
+        both(memory, function(store)
+            store.slice({ key = "build", kind = "slot", default = { blocks = 0 } })
+            store.slice({ key = "coins", default = 0 })
         end)
         local build: { [unknown]: unknown } = asTable(json.decode(memory.contents["snapshots/build/v0.json"])) or {}
         expect.equal(build.others, {})
@@ -250,8 +250,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("each sample is written back in the previous pair and comes back the same (S3)", function(expect)
         local memory = createMemoryFiles()
         local function withDown(down: (new: unknown) -> unknown): Declare
-            return function(playerData)
-                playerData.slice({
+            return function(store)
+                store.slice({
                     key = "coins",
                     default = { coins = 0 },
                     migrations = { { up = toTable, down = down } },
@@ -287,14 +287,14 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("with unknownSlices on, a slice the build dropped without a retired entry fails", function(expect)
         local memory = createMemoryFiles()
-        both(memory, function(playerData)
-            playerData.slice({ key = "settings", default = { volume = 1 } })
-            playerData.slice({ key = "gems", default = { n = 0 } })
+        both(memory, function(store)
+            store.slice({ key = "settings", default = { volume = 1 } })
+            store.slice({ key = "gems", default = { n = 0 } })
         end, { settings = { { volume = 1 } }, gems = { { n = 2 } } })
         -- Build 2 forgets `gems`: no slice, no retired entry.
         local function second(): Declare
-            return function(playerData)
-                playerData.slice({ key = "settings", default = { volume = 1 } })
+            return function(store)
+                store.slice({ key = "settings", default = { volume = 1 } })
             end
         end
         local function check(unknownSlices: "keep" | "refuse"?)

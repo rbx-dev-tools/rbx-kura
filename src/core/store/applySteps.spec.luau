@@ -1,7 +1,7 @@
 -- The steps of `applyAll` (requirements A1, A3, A5, A19): every slice has its new value before any
 -- listener of `changed` hears of one, and each slice is told once; an update step (`edit`) keeps
 -- every rule of a plain update, mixed with operations in one all or nothing change.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
@@ -34,16 +34,16 @@ end
 
 -- The three slices of a profile as the voxel engine keeps them: coins with a total, an inventory
 -- of unique items, and settings with a validator.
-local function declareProfile(playerData: PlayerDataTypes.PlayerData)
-    local coins = playerData.slice<<Coins>>({ key = "coins", default = NO_COINS })
+local function declareProfile(store: KuraTypes.Store)
+    local coins = store.slice<<Coins>>({ key = "coins", default = NO_COINS })
     coins.total("coins", function(data: Coins): number
         return data.balance
     end)
-    local inventory = playerData.slice<<Bag>>({ key = "inventory", default = NO_ITEMS })
+    local inventory = store.slice<<Bag>>({ key = "inventory", default = NO_ITEMS })
     inventory.uniques(itemsOf)
-    local bank = playerData.slice<<Bag>>({ key = "bank", default = NO_ITEMS })
+    local bank = store.slice<<Bag>>({ key = "bank", default = NO_ITEMS })
     bank.uniques(itemsOf)
-    local settings = playerData.slice<<Settings>>({
+    local settings = store.slice<<Settings>>({
         key = "settings",
         default = QUIET,
         validate = function(value: unknown): boolean
@@ -55,7 +55,7 @@ local function declareProfile(playerData: PlayerDataTypes.PlayerData)
     return { coins = coins, inventory = inventory, bank = bank, settings = settings }
 end
 
-local function reasonOf(result: PlayerDataTypes.Result<{ unknown }>): string
+local function reasonOf(result: KuraTypes.Result<{ unknown }>): string
     return if result.ok then "ok" else result.reason
 end
 
@@ -63,10 +63,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a listener that changes a slice a later step also changed is not written over", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        local playerData = game.playerData
+        local store = game.store
         local told: { { new: number, old: number, held: number? } } = {}
         local answering = false
-        game.coins.changed(function(_: PlayerDataTypes.Id, new: Coins, old: Coins, operation: string?)
+        game.coins.changed(function(_: KuraTypes.Id, new: Coins, old: Coins, operation: string?)
             if operation == nil then
                 -- The update this very listener makes.
                 return
@@ -80,10 +80,10 @@ return function(spec: SpecTypes.Spec)
                 end)
             end
         end)
-        playerData.loadAsync(USER)
-        local applied = playerData.applyAll({
-            playerData.step(USER, game.earn, 5),
-            playerData.step(USER, game.earn, 7),
+        store.loadAsync(USER)
+        local applied = store.applyAll({
+            store.step(USER, game.earn, 5),
+            store.step(USER, game.earn, 7),
         })
         expect.equal(applied.ok, true)
         expect.equal(game.balance(USER), 112, "the second step did not write over the listener's change")
@@ -94,8 +94,8 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("an editProfile that changes three slices, one refused, changes nothing", function(expect)
         local started = startInstance("test", nil)
-        local playerData = started.playerData
-        local profile = declareProfile(playerData)
+        local store = started.store
+        local profile = declareProfile(store)
         local told = 0
         local function count()
             told += 1
@@ -103,24 +103,24 @@ return function(spec: SpecTypes.Spec)
         profile.coins.changed(count)
         profile.inventory.changed(count)
         profile.settings.changed(count)
-        playerData.loadAsync(USER)
-        local function editProfile(volume: number): PlayerDataTypes.Result<{ unknown }>
-            return playerData.applyAll({
-                playerData.edit(USER, profile.coins, function(data: Coins): Coins?
+        store.loadAsync(USER)
+        local function editProfile(volume: number): KuraTypes.Result<{ unknown }>
+            return store.applyAll({
+                store.edit(USER, profile.coins, function(data: Coins): Coins?
                     return { balance = data.balance + 10 }
                 end),
-                playerData.edit(USER, profile.inventory, function(data: Bag): Bag?
+                store.edit(USER, profile.inventory, function(data: Bag): Bag?
                     return withItem(data, "pickaxe-1", true)
                 end),
-                playerData.edit(USER, profile.settings, function(_: Settings): Settings?
+                store.edit(USER, profile.settings, function(_: Settings): Settings?
                     return { volume = volume }
                 end),
             })
         end
         expect.equal(reasonOf(editProfile(2)), "Invalid", "the settings refuse a volume over 1")
-        expect.equal(playerData.read(USER, profile.coins), NO_COINS, "the coins were not kept")
-        expect.equal(playerData.read(USER, profile.inventory), NO_ITEMS, "nor the item")
-        expect.equal(playerData.read(USER, profile.settings), QUIET)
+        expect.equal(store.read(USER, profile.coins), NO_COINS, "the coins were not kept")
+        expect.equal(store.read(USER, profile.inventory), NO_ITEMS, "nor the item")
+        expect.equal(store.read(USER, profile.settings), QUIET)
         expect.equal(told, 0, "nobody was told")
 
         local edited = editProfile(1)
@@ -136,11 +136,11 @@ return function(spec: SpecTypes.Spec)
     spec.test("an edit that returns nil refuses the whole change", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        local playerData = game.playerData
-        playerData.loadAsync(USER)
-        local refused = playerData.applyAll({
-            playerData.step(USER, game.earn, 5),
-            playerData.edit(USER, game.coins, function(_: Coins): Coins?
+        local store = game.store
+        store.loadAsync(USER)
+        local refused = store.applyAll({
+            store.step(USER, game.earn, 5),
+            store.edit(USER, game.coins, function(_: Coins): Coins?
                 return nil
             end),
         })
@@ -151,18 +151,18 @@ return function(spec: SpecTypes.Spec)
     spec.test("an update step and an operation on one slice chain, told once", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        local playerData = game.playerData
+        local store = game.store
         local told: { { new: number, old: number, operation: string? } } = {}
-        game.coins.changed(function(_: PlayerDataTypes.Id, new: Coins, old: Coins, operation: string?)
+        game.coins.changed(function(_: KuraTypes.Id, new: Coins, old: Coins, operation: string?)
             table.insert(told, { new = new.balance, old = old.balance, operation = operation })
         end)
-        playerData.loadAsync(USER)
-        local chained = playerData.applyAll({
-            playerData.edit(USER, game.coins, function(data: Coins): Coins?
+        store.loadAsync(USER)
+        local chained = store.applyAll({
+            store.edit(USER, game.coins, function(data: Coins): Coins?
                 return { balance = data.balance + 5 }
             end),
-            playerData.step(USER, game.earn, 7),
-            playerData.edit(USER, game.coins, function(data: Coins): Coins?
+            store.step(USER, game.earn, 7),
+            store.edit(USER, game.coins, function(data: Coins): Coins?
                 return { balance = data.balance * 2 }
             end),
         })
@@ -174,33 +174,33 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("an update step that lowers a total raises in tests and needs value free to move live", function(expect)
         local tested = startInstance("test", nil)
-        local profile = declareProfile(tested.playerData)
-        tested.playerData.loadAsync(USER)
-        tested.playerData.applyAll({
-            tested.playerData.edit(USER, profile.coins, function(_: Coins): Coins?
+        local profile = declareProfile(tested.store)
+        tested.store.loadAsync(USER)
+        tested.store.applyAll({
+            tested.store.edit(USER, profile.coins, function(_: Coins): Coins?
                 return { balance = 50 }
             end),
         })
-        local lowering = tested.playerData.edit(USER, profile.coins, function(data: Coins): Coins?
+        local lowering = tested.store.edit(USER, profile.coins, function(data: Coins): Coins?
             return { balance = data.balance - 20 }
         end)
         local raised = expect.fails(function()
-            tested.playerData.applyAll({ lowering })
+            tested.store.applyAll({ lowering })
         end)
         expect.truthy(string.find(raised, 'slice "coins" lowers the total "coins"', 1, true) ~= nil, raised)
-        expect.equal(tested.playerData.read(USER, profile.coins), { balance = 50 }, "nothing changed")
+        expect.equal(tested.store.read(USER, profile.coins), { balance = 50 }, "nothing changed")
 
         local live = startInstance("live", nil)
-        local liveProfile = declareProfile(live.playerData)
-        live.playerData.loadAsync(USER)
-        live.playerData.applyAll({
-            live.playerData.edit(USER, liveProfile.coins, function(_: Coins): Coins?
+        local liveProfile = declareProfile(live.store)
+        live.store.loadAsync(USER)
+        live.store.applyAll({
+            live.store.edit(USER, liveProfile.coins, function(_: Coins): Coins?
                 return { balance = 50 }
             end),
         })
-        local function spendByEdit(): PlayerDataTypes.Result<{ unknown }>
-            return live.playerData.applyAll({
-                live.playerData.edit(USER, liveProfile.coins, function(data: Coins): Coins?
+        local function spendByEdit(): KuraTypes.Result<{ unknown }>
+            return live.store.applyAll({
+                live.store.edit(USER, liveProfile.coins, function(data: Coins): Coins?
                     return { balance = data.balance - 20 }
                 end),
             })
@@ -208,34 +208,34 @@ return function(spec: SpecTypes.Spec)
         expect.equal(reasonOf(spendByEdit()), "ok", "applied in production")
         expect.equal(live.world.counts["update.loweredTotal"], 1, "and counted")
         live.world.failNext("UpdateAsync", KEY, "before")
-        live.playerData.saveAsync(USER)
-        expect.equal(live.playerData.canMoveValue(USER), false)
+        live.store.saveAsync(USER)
+        expect.equal(live.store.canMoveValue(USER), false)
         expect.equal(reasonOf(spendByEdit()), "NotConfirmed", "value leaves only when it may move")
-        expect.equal(live.playerData.read(USER, liveProfile.coins), { balance = 30 }, "nothing changed")
+        expect.equal(live.store.read(USER, liveProfile.coins), { balance = 30 }, "nothing changed")
     end)
 
     spec.test("a unique item that update steps move between slices has not left the record", function(expect)
         local started = startInstance("test", nil)
-        local playerData = started.playerData
-        local profile = declareProfile(playerData)
-        playerData.loadAsync(USER)
-        playerData.applyAll({
-            playerData.edit(USER, profile.inventory, function(data: Bag): Bag?
+        local store = started.store
+        local profile = declareProfile(store)
+        store.loadAsync(USER)
+        store.applyAll({
+            store.edit(USER, profile.inventory, function(data: Bag): Bag?
                 return withItem(data, "sword-1", true)
             end),
         })
-        local moved = playerData.applyAll({
-            playerData.edit(USER, profile.inventory, function(data: Bag): Bag?
+        local moved = store.applyAll({
+            store.edit(USER, profile.inventory, function(data: Bag): Bag?
                 return withItem(data, "sword-1", false)
             end),
-            playerData.edit(USER, profile.bank, function(data: Bag): Bag?
+            store.edit(USER, profile.bank, function(data: Bag): Bag?
                 return withItem(data, "sword-1", true)
             end),
         })
         expect.equal(reasonOf(moved), "ok", "a move inside the record lowers nothing")
         local dropped = expect.fails(function()
-            playerData.applyAll({
-                playerData.edit(USER, profile.bank, function(data: Bag): Bag?
+            store.applyAll({
+                store.edit(USER, profile.bank, function(data: Bag): Bag?
                     return withItem(data, "sword-1", false)
                 end),
             })
@@ -246,17 +246,17 @@ return function(spec: SpecTypes.Spec)
     spec.test("an update step asks the allow hooks with no operation, and keeps the freeze", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        local playerData = game.playerData
-        local asked: { PlayerDataTypes.Request } = {}
+        local store = game.store
+        local asked: { KuraTypes.Request } = {}
         local refusing = true
-        playerData.allow(function(request: PlayerDataTypes.Request): PlayerDataTypes.Reason?
+        store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
             table.insert(asked, request)
             return if refusing then "Limited" else nil
         end)
-        playerData.loadAsync(USER)
-        local function grant(): PlayerDataTypes.Result<{ unknown }>
-            return playerData.applyAll({
-                playerData.edit(USER, game.coins, function(data: Coins): Coins?
+        store.loadAsync(USER)
+        local function grant(): KuraTypes.Result<{ unknown }>
+            return store.applyAll({
+                store.edit(USER, game.coins, function(data: Coins): Coins?
                     return { balance = data.balance + 3 }
                 end),
             })
@@ -271,7 +271,7 @@ return function(spec: SpecTypes.Spec)
         }, "asked as a plain update")
         refusing = false
         expect.equal(reasonOf(grant()), "ok")
-        local held = playerData.read(USER, game.coins)
+        local held = store.read(USER, game.coins)
         local changedInPlace = pcall(function()
             if held ~= nil then
                 held.balance = 99
@@ -282,13 +282,13 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the replay check replays update steps", function(expect)
         local started = startInstance("test", nil)
-        local playerData = started.playerData
-        local profile = declareProfile(playerData)
+        local store = started.store
+        local profile = declareProfile(store)
         local bonus = 1
-        playerData.loadAsync(USER)
+        store.loadAsync(USER)
         expect.equal(
-            reasonOf(playerData.applyAll({
-                playerData.edit(USER, profile.coins, function(data: Coins): Coins?
+            reasonOf(store.applyAll({
+                store.edit(USER, profile.coins, function(data: Coins): Coins?
                     return { balance = data.balance + bonus }
                 end),
             })),
@@ -296,7 +296,7 @@ return function(spec: SpecTypes.Spec)
         )
         expect.equal(started.world.failures, {}, "the double run sees nothing")
         bonus = 2
-        playerData.saveAsync(USER)
+        store.saveAsync(USER)
         local failures = started.world.failures
         expect.equal(#failures, 1, "the edit read outside state that changed before the save")
         local message = failures[1] or ""

@@ -5,14 +5,14 @@
 -- its way, so a reset never grants a purchase twice nor loses a transfer. Each slice that
 -- changed fires `changed`, with no operation, and is logged for the replay check
 -- (`replaceSlices`). Never yields.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 local deepCopy = require("../../libraries/deepCopy")
 local replaceSlices = require("./replaceSlices")
 
-local function resetSession(context: SessionTypes.Context, session: SessionTypes.Session): PlayerDataTypes.Reason?
+local function resetSession(context: SessionTypes.Context, session: SessionTypes.Session): KuraTypes.Reason?
     local isStudio = context.services.server.isStudio
-    local refused: PlayerDataTypes.Reason? = replaceSlices(context, session, function(key: string): unknown
+    local refused: KuraTypes.Reason? = replaceSlices(context, session, function(key: string): unknown
         local entry = context.slices.slices[key]
         return deepCopy(if isStudio and entry.studio ~= nil then entry.studio else entry.default)
     end)

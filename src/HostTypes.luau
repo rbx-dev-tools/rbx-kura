@@ -1,5 +1,5 @@
 -- What a module asks of the core and what the core asks of a module (design 11.1): the plug-in, the
--- host and what they exchange. `PlayerDataTypes.luau` names each of them.
+-- host and what they exchange. `KuraTypes.luau` names each of them.
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
 local RecordInfoTypes = require("./RecordInfoTypes")

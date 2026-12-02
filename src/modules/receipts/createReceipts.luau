@@ -2,7 +2,7 @@
 -- purchase ids of a record in its zone `receipts`, and the function a game gives to
 -- ProcessReceipt. Create it before any record is loaded.
 --
---   local receipts = createReceipts(playerData)
+--   local receipts = createReceipts(store)
 --   receipts.handle(COINS_PRODUCT, grantCoins, function(receipt) return { amount = 500 } end)
 --   MarketplaceService.ProcessReceipt = function(receipt)
 --       return Enum.ProductPurchaseDecision[receipts.process(receipt)]
@@ -19,7 +19,7 @@
 -- after that write is `Saved`: the pattern is ProfileStore's (MadStudio), made safe by an awaited
 -- save as in Scribe (ericplane). The shop closes with the channel `shop` of the core's `allow`,
 -- which the switches module answers (X1).
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local answerReceipt = require("./answerReceipt")
@@ -27,13 +27,10 @@ local decisionOf = require("./decisionOf")
 local mergeReceipts = require("./mergeReceipts")
 local readNumbers = require("../../libraries/readNumbers")
 
-type Session = PlayerDataTypes.Session
+type Session = KuraTypes.Session
 
-local function createReceipts(
-    playerData: PlayerDataTypes.PlayerData,
-    config: ReceiptTypes.Config?
-): ReceiptTypes.Receipts
-    local host = playerData.host
+local function createReceipts(store: KuraTypes.Store, config: ReceiptTypes.Config?): ReceiptTypes.Receipts
+    local host = store.host
     local kept = (config and config.kept) or ReceiptFormat.RECEIPTS_KEPT
     local states: { [string]: ReceiptTypes.SessionState } = {}
     local grants: { [number]: ReceiptTypes.Grant } = {}
@@ -50,15 +47,15 @@ local function createReceipts(
         zones = { ReceiptFormat.ZONE },
         -- The union of the stored receipts and of the snapshot's, trimmed to the most recent: a
         -- write never removes a receipt the key holds.
-        merge = function(_: string, stored: unknown, memory: unknown, _: PlayerDataTypes.SaveContext): unknown
+        merge = function(_: string, stored: unknown, memory: unknown, _: KuraTypes.SaveContext): unknown
             return mergeReceipts(stored, memory, kept)
         end,
         -- A saved write holds what its transform saw and what its snapshot carried.
         afterSave = function(
             session: Session,
-            outcome: PlayerDataTypes.SaveOutcome,
+            outcome: KuraTypes.SaveOutcome,
             seen: { [string]: unknown },
-            save: PlayerDataTypes.SaveContext
+            save: KuraTypes.SaveContext
         )
             local state = states[session.sessionId]
             if state ~= nil and outcome == "Saved" then
@@ -109,11 +106,11 @@ local function createReceipts(
 
     local function handle<A, R>(
         productId: number,
-        operation: PlayerDataTypes.Operation<A, R>,
+        operation: KuraTypes.Operation<A, R>,
         argsOf: (receipt: ReceiptTypes.ReceiptInfo) -> A
     ): () -> ()
         return handleWith(productId, function(receipt: ReceiptTypes.ReceiptInfo): boolean
-            return playerData.apply(receipt.PlayerId, operation, argsOf(receipt)).ok
+            return store.apply(receipt.PlayerId, operation, argsOf(receipt)).ok
         end)
     end
 

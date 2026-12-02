@@ -1,4 +1,4 @@
-# Toolchain for rbx-playerdata. Run `rokit install` after cloning.
+# Toolchain for Kura. Run `rokit install` after cloning.
 [tools]
 lune = "lune-org/lune@0.11.2"
 # Not 1.70.0 or 1.70.1: their Luau (0.739, 0.740) reports false errors under LuauSolverV2 on

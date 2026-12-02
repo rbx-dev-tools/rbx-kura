@@ -2,7 +2,7 @@
 -- prompt, saved, and credited once whether online here, on another server or offline; the
 -- giver's receipt granted once; the refusals that change nothing.
 local GiftTypes = require("./GiftTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ReceiptBenchFormat = require("../receipts/ReceiptBenchFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
@@ -29,8 +29,8 @@ type GiftServer = {
 
 local function giftServer(bench: TestingTypes.ReceiptBench, job: string): GiftServer
     local server = bench.server(job)
-    local playerData = server.playerData
-    local gems = playerData.slice({ key = "gems", default = { count = 0 } })
+    local store = server.store
+    local gems = store.slice({ key = "gems", default = { count = 0 } })
     -- The buyer paid Robux: the debit moves nothing.
     local give = gems.operation({
         name = "Gems.give",
@@ -44,9 +44,9 @@ local function giftServer(bench: TestingTypes.ReceiptBench, job: string): GiftSe
             return { count = data.count + gift.amount }, nil
         end,
     })
-    local inbox = createInbox(playerData)
+    local inbox = createInbox(store)
     local transfer = inbox.transfer({ name = "Gems.gift", debit = give, credit = receive })
-    local gifts = createGifts(playerData, server.receipts, inbox)
+    local gifts = createGifts(store, server.receipts, inbox)
     local built = { count = 0 }
     local unbind = gifts.product(GIFT, transfer, function(_, _): { amount: number }
         built.count += 1
@@ -56,7 +56,7 @@ local function giftServer(bench: TestingTypes.ReceiptBench, job: string): GiftSe
         server = server,
         gifts = gifts,
         gems = function(id: number): number?
-            local held = playerData.read(id, gems)
+            local held = store.read(id, gems)
             return held and held.count
         end,
         built = built,
@@ -138,10 +138,10 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = giftServer(bench, "a")
         local open = false
-        a.server.playerData.host.register({
+        a.server.store.host.register({
             name = "spec-switches",
             zones = {},
-            allow = function(_: PlayerDataTypes.Session, channel: string): PlayerDataTypes.Reason?
+            allow = function(_: KuraTypes.Session, channel: string): KuraTypes.Reason?
                 return if channel == "gifts" and not open then "Closed" else nil
             end,
         })

@@ -20,11 +20,11 @@ local function load(stage: StudioTypes.Stage): StudioTypes.Verdict
         if findEvent(game.events, "kicked", id) ~= nil or findEvent(game.events, "lost", id) ~= nil then
             return { ok = false, detail = `player {id} was sent away`, facts = {} }
         end
-        local coins = game.playerData.read(id, game.coins)
+        local coins = game.store.read(id, game.coins)
         if coins == nil or coins.balance ~= StudioFormat.STUDIO_COINS then
             return { ok = false, detail = `player {id} did not start with the Studio value`, facts = {} }
         end
-        local name = game.playerData.nameOf(id)
+        local name = game.store.nameOf(id)
         keys[name.store .. "/" .. name.key] = true
         local loaded = findEvent(game.events, "loaded", id)
         if loaded ~= nil then

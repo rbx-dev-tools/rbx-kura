@@ -1,5 +1,5 @@
 -- Game passes page: a pass with a permanent good, and a pass whose bonus a trial unlocks.
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
 --- page
 type Armory = { swords: { string } }
@@ -10,11 +10,11 @@ local DOUBLE_COINS_PASS_ID = 7654321
 -- `check` asks the platform: on a server, `MarketplaceService:GetPassOwnershipAsync(player, passId)`
 -- with `{ owned = ownership.Owned, active = ownership.Active }`.
 return function(
-    playerData: PlayerData.PlayerData,
-    armory: PlayerData.Slice<Armory>,
-    check: (userId: number, passId: number) -> PlayerData.PassOwnership
+    store: Kura.Store,
+    armory: Kura.Slice<Armory>,
+    check: (userId: number, passId: number) -> Kura.PassOwnership
 )
-    local passes = PlayerData.createGamePasses(playerData, {
+    local passes = Kura.createGamePasses(store, {
         passes = { vip = VIP_PASS_ID, doubleCoins = DOUBLE_COINS_PASS_ID },
         check = check,
     })

@@ -2,19 +2,19 @@
 -- no annotation on anything the library hands out (requirement A16). The marks are read by
 -- `lune run completion`, as in `shopFeature.luau`; the expectations are in `completionCases.luau`.
 -- Analysed, never run; stylua leaves this folder alone.
-local PlayerData = require("../../../src")
+local Kura = require("../../../src")
 
 type Coins = { balance: number }
 type Bag = { swords: { [string]: { dropped: boolean } } }
 
-return function(services: PlayerData.Services, sellerId: number, buyerId: number)
-    local playerData = PlayerData.createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
-    local transactions = PlayerData.createTransactions(playerData)
-    local inbox = PlayerData.createInbox(playerData)
-    local drops = PlayerData.createDrops(playerData, inbox)
+return function(services: Kura.Services, sellerId: number, buyerId: number)
+    local store = Kura.createStore({ services = services, game = "mygame", dataVersion = 1 })
+    local transactions = Kura.createTransactions(store)
+    local inbox = Kura.createInbox(store)
+    local drops = Kura.createDrops(store, inbox)
 
-    local coins = playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
-    local bag = playerData.slice<<Bag>>({ key = "bag", default = { swords = {} } })
+    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
+    local bag = store.slice<<Bag>>({ key = "bag", default = { swords = {} } })
     local pay = coins.operation({
         name = "Coins.pay",
         run = function(data, price: number): (Coins?, string?)

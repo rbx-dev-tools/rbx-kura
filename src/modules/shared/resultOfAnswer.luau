@@ -1,10 +1,10 @@
 -- The status and the result of a `Pending` for what the key answered about one operation (design
 -- 34.2): done when applied, failed with the refusal, unresolved with `Unresolved` when it may have
 -- applied before its writer left the log.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SharedTypes = require("./SharedTypes")
 
-local function resultOfAnswer(answer: SharedTypes.Answer): (PlayerDataTypes.PendingStatus, PlayerDataTypes.Result<nil>)
+local function resultOfAnswer(answer: SharedTypes.Answer): (KuraTypes.PendingStatus, KuraTypes.Result<nil>)
     if answer.kind == "applied" then
         return "done", { ok = true, value = nil }
     elseif answer.kind == "refused" then

@@ -3,10 +3,10 @@
 -- the key and will be delivered by the next owner of the source, and one no saved write carried
 -- never left. Every delivery loop is woken, since the record may have been a target.
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local wakeSources = require("./wakeSources")
 
-local function endSource(state: InboxTypes.State, session: PlayerDataTypes.Session)
+local function endSource(state: InboxTypes.State, session: KuraTypes.Session)
     wakeSources(state)
     local source = state.sources[session.sessionId]
     state.sources[session.sessionId] = nil

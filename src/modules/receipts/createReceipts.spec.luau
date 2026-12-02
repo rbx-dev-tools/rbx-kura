@@ -1,13 +1,13 @@
 -- The receipts module on the real core (requirement T5): every case runs servers of one simulated
 -- experience, and reads what the key holds.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ReceiptBenchFormat = require("./ReceiptBenchFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../../core/store/createPlayerData")
 local createReceiptBench = require("./createReceiptBench")
 local createReceipts = require("./createReceipts")
+local createStore = require("../../core/store/createStore")
 
 local USER = ReceiptBenchFormat.USER
 local COINS = ReceiptBenchFormat.PRODUCT
@@ -28,7 +28,7 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
         a.load(USER)
-        expect.equal(a.playerData.saveAsync(USER), "Saved")
+        expect.equal(a.store.saveAsync(USER), "Saved")
         local _, receipts = bench.stored(USER)
         expect.equal(receipts, nil)
     end)
@@ -45,7 +45,7 @@ return function(spec: SpecTypes.Spec)
         local before = b.saves()
         expect.equal(b.receipts.process(bench.receipt("r1")), "PurchaseGranted", "replay on b")
         expect.equal(b.saves(), before, "answered from what the load saw")
-        b.playerData.saveAsync(USER)
+        b.store.saveAsync(USER)
         expect.equal(bench.granted("r1"), 1)
         expect.equal((bench.stored(USER)), { coins = 100, grants = { r1 = 1 } })
     end)
@@ -58,7 +58,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(a.receipts.process(bench.receipt("r1")), "NotProcessedYet")
         expect.equal(bench.granted("r1"), 1, "the write landed")
         expect.equal(a.receipts.process(bench.receipt("r1")), "NotProcessedYet", "value cannot move")
-        expect.equal(a.playerData.saveAsync(USER), "Saved")
+        expect.equal(a.store.saveAsync(USER), "Saved")
         local saves = a.saves()
         expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted")
         expect.equal(a.saves(), saves, "the save saw the receipt in the key: no other save is needed")
@@ -74,7 +74,7 @@ return function(spec: SpecTypes.Spec)
         bench.world.stop("a")
         expect.truthy(b.load(USER), "b takes the record of the dead server")
         expect.equal(b.receipts.process(bench.receipt("r1")), "PurchaseGranted")
-        b.playerData.saveAsync(USER)
+        b.store.saveAsync(USER)
         expect.equal(bench.granted("r1"), 1)
     end)
 
@@ -147,14 +147,14 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
         a.load(USER)
-        local old = a.playerData.host.sessionOf(a.playerData.host.recordOf(USER))
+        local old = a.store.host.sessionOf(a.store.host.recordOf(USER))
         a.leave(USER)
         a.load(USER)
         local afterSave = a.plugin.afterSave
         if old == nil or afterSave == nil then
             error("no session or no plug-in")
         end
-        local save: PlayerDataTypes.SaveContext =
+        local save: KuraTypes.SaveContext =
             { session = old, revision = 9, releases = false, memory = { receipts = { r1 = 1 } }, written = true }
         afterSave(old, "Saved", { receipts = { r1 = 1 } }, save)
         expect.equal(a.receipts.process(bench.receipt("r1")), "PurchaseGranted")
@@ -186,15 +186,15 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("the module is created before any record is loaded", function(expect)
-        local playerData = createPlayerData({
+        local store = createStore({
             services = createMemoryWorld().server("a"),
             game = "spec",
             dataVersion = 1,
             environment = "test",
         })
-        expect.truthy(playerData.loadAsync(USER).ok)
+        expect.truthy(store.loadAsync(USER).ok)
         expect.fails(function()
-            createReceipts(playerData)
+            createReceipts(store)
         end)
     end)
 
@@ -207,7 +207,7 @@ return function(spec: SpecTypes.Spec)
         local calls = 0
         local removeSecond = a.receipts.handleWith(COINS, function(receipt: ReceiptTypes.ReceiptInfo): boolean
             calls += 1
-            return a.playerData.apply(receipt.PlayerId, a.grantCoins, { purchaseId = receipt.PurchaseId, coins = 1 }).ok
+            return a.store.apply(receipt.PlayerId, a.grantCoins, { purchaseId = receipt.PurchaseId, coins = 1 }).ok
         end)
         expect.equal(#bench.world.warnings, warnings + 1, "replacing warns")
         expect.equal(a.receipts.products(), { COINS }, "one handler for the product")
@@ -281,7 +281,7 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
         local asked = 0
-        a.playerData.allow(function(_: PlayerDataTypes.Request): PlayerDataTypes.Reason?
+        a.store.allow(function(_: KuraTypes.Request): KuraTypes.Reason?
             asked += 1
             return "Closed"
         end)

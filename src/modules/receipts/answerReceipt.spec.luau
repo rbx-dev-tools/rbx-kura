@@ -34,7 +34,7 @@ return function(spec: SpecTypes.Spec)
         -- through the bound handler.
         bench.world.failNext("UpdateAsync", bench.keyOf(USER), "before")
         expect.equal(a.receipts.process(bench.receipt("r1")), "NotProcessedYet")
-        expect.equal(a.playerData.saveAsync(USER), "Saved")
+        expect.equal(a.store.saveAsync(USER), "Saved")
         expect.equal(a.receipts.processBound(bench.receipt("r1")), "Processed")
         expect.equal(bench.granted("r1"), 1, "granted once")
 

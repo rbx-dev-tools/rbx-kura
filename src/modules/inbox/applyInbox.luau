@@ -7,13 +7,13 @@
 -- `inbox` is the zone as a committed write of this session saw it, or as the load found it.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local applyDelivery = require("./applyDelivery")
 local readCounters = require("./readCounters")
 local readDeliveries = require("./readDeliveries")
 local sortedEntries = require("./sortedEntries")
 
-local function applyInbox(state: InboxTypes.State, session: PlayerDataTypes.Session, inbox: unknown)
+local function applyInbox(state: InboxTypes.State, session: KuraTypes.Session, inbox: unknown)
     local host = state.host
     local waiting: { [string]: boolean } = {}
     for _, entry in sortedEntries(readDeliveries(inbox), false) do

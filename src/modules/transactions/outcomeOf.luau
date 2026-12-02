@@ -7,18 +7,14 @@
 -- participant applied is applied by every other, or still stored there under its commit
 -- decision, while one that a participant aborted is applied by none (the properties
 -- `AllOrNothing` and `ReportMatchesKeys` of spec/Transfer.tla).
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local readRecord = require("../../core/record/readRecord")
 local readZone = require("./readZone")
 local safeRun = require("../../libraries/safeRun")
 
-local function outcomeOf(
-    state: TransactionTypes.State,
-    id: string,
-    ids: { PlayerDataTypes.Id }
-): TransactionTypes.Outcome?
+local function outcomeOf(state: TransactionTypes.State, id: string, ids: { KuraTypes.Id }): TransactionTypes.Outcome?
     local host = state.host
     for _, participant in ids do
         local record = host.recordOf(participant)

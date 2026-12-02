@@ -1,6 +1,6 @@
 -- The id of a record, the session of this server on one, and what a game reads of them (design
 -- 32.1 to 32.4): where a record stands, why its session ended, the health of the data stores,
--- its saves, its quarantine copy and what its key says. `PlayerDataTypes.luau` names each of them.
+-- its saves, its quarantine copy and what its key says. `KuraTypes.luau` names each of them.
 local ResultTypes = require("./ResultTypes")
 
 type SaveOutcome = ResultTypes.SaveOutcome

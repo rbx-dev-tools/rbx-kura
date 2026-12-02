@@ -30,7 +30,7 @@ return function(spec: SpecTypes.Spec)
         game.coins.total("doubled", function(data)
             return data.balance * 2
         end)
-        game.playerData.loadAsync(USER_ID)
+        game.store.loadAsync(USER_ID)
         local message = expect.fails(function()
             game.coins.total("late", function(data)
                 return data.balance
@@ -41,9 +41,9 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a slice declared after the first load raises as late, naming the slice and the load", function(expect)
         local game = createCoinsGame(createMemoryWorld(), "job-a")
-        game.playerData.loadAsync(USER_ID)
+        game.store.loadAsync(USER_ID)
         local message = expect.fails(function()
-            game.playerData.slice({ key = "pets", default = { count = 0 } })
+            game.store.slice({ key = "pets", default = { count = 0 } })
         end, "a slice after the first load")
         local found =
             string.find(message, `^late slice: "pets" at .+ is declared after the first load, of {USER_ID} at `)
@@ -60,8 +60,8 @@ return function(spec: SpecTypes.Spec)
                 return { balance = data.balance + 1 }, data.balance + 1
             end,
         })
-        expect.truthy(fresh.playerData.loadAsync(USER_ID).ok, "loaded")
-        expect.equal(fresh.playerData.apply(USER_ID, bonus), { ok = true, value = 1, data = { balance = 1 } })
+        expect.truthy(fresh.store.loadAsync(USER_ID).ok, "loaded")
+        expect.equal(fresh.store.apply(USER_ID, bonus), { ok = true, value = 1, data = { balance = 1 } })
         local given: { number } = {}
         local claim = game.coins.action({
             name = "Coins.claimDaily",
@@ -77,20 +77,20 @@ return function(spec: SpecTypes.Spec)
             end,
         })
         expect.equal(claim.name, "Coins.claimDaily")
-        expect.truthy(game.playerData.loadAsync(USER_ID).ok, "loaded")
+        expect.truthy(game.store.loadAsync(USER_ID).ok, "loaded")
         local onces: { string? } = {}
-        game.playerData.signals.applied.connect(function(event)
+        game.store.signals.applied.connect(function(event)
             table.insert(onces, event.once)
         end)
-        local steps = game.playerData.applyAll({
-            game.playerData.step(USER_ID, claim),
-            game.playerData.step(USER_ID, game.earn, 5),
+        local steps = game.store.applyAll({
+            game.store.step(USER_ID, claim),
+            game.store.step(USER_ID, game.earn, 5),
         })
         local results: { unknown } = { "ok", 105 }
         expect.equal(if steps.ok then steps.value else nil, results)
-        local again = game.playerData.apply(USER_ID, claim)
+        local again = game.store.apply(USER_ID, claim)
         expect.equal(again, { ok = false, reason = "Refused", detail = "claimed" })
-        expect.truthy(game.playerData.forPlayer({ UserId = USER_ID }).apply(claim).ok == false, "a bound call, refused")
+        expect.truthy(game.store.forPlayer({ UserId = USER_ID }).apply(claim).ok == false, "a bound call, refused")
         -- `run` is given the data and the nil of a missing argument, and `once` names each run.
         for _, count in given do
             expect.truthy(count <= 1, "no argument but the nil the core passes")
@@ -102,7 +102,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("uniques are declared once and before the first load", function(expect)
         local game = createCoinsGame(createMemoryWorld(), "job-a")
         local none: Bag = { items = {} }
-        local bag = game.playerData.slice({ key = "bag", default = none })
+        local bag = game.store.slice({ key = "bag", default = none })
         bag.uniques(function(data)
             return data.items
         end)
@@ -111,8 +111,8 @@ return function(spec: SpecTypes.Spec)
                 return data.items
             end)
         end, "uniques declared twice")
-        local box = game.playerData.slice({ key = "box", default = none })
-        game.playerData.loadAsync(USER_ID)
+        local box = game.store.slice({ key = "box", default = none })
+        game.store.loadAsync(USER_ID)
         expect.fails(function()
             box.uniques(function(data)
                 return data.items
@@ -123,8 +123,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a total declared on a slice a move without totals writes is refused at the first load", function(expect)
         local game = createCoinsGame(createMemoryWorld(), "job-a")
         local none: Bag = { items = {} }
-        game.playerData.retiredSlice({ key = "oldBag" })
-        local bag = game.playerData.slice({
+        game.store.retiredSlice({ key = "oldBag" })
+        local bag = game.store.slice({
             key = "bag",
             default = none,
             migrations = {
@@ -141,7 +141,7 @@ return function(spec: SpecTypes.Spec)
             return 0
         end)
         local message = expect.fails(function()
-            game.playerData.loadAsync(USER_ID)
+            game.store.loadAsync(USER_ID)
         end, "the move would move value uncounted")
         expect.truthy(
             string.find(message, "bag step 1 moves into a slice that declares totals, and declares none", 1, true),
@@ -153,7 +153,7 @@ return function(spec: SpecTypes.Spec)
         local game = createCoinsGame(createMemoryWorld(), "job-a")
         local none: Bag = { items = {} }
         local message = expect.fails(function()
-            game.playerData.slice({
+            game.store.slice({
                 key = "old",
                 default = none,
                 totals = {
@@ -165,7 +165,7 @@ return function(spec: SpecTypes.Spec)
         end, "totals in the definition")
         expect.truthy(string.find(message, "declare them on its handle", 1, true), message)
         local older = expect.fails(function()
-            game.playerData.slice({
+            game.store.slice({
                 key = "older",
                 default = none,
                 uniques = function(data: Bag): { [string]: boolean }
@@ -180,7 +180,7 @@ return function(spec: SpecTypes.Spec)
         local game = createCoinsGame(createMemoryWorld(), "job-a")
         local none: Bag = { items = {} }
         local message = expect.fails(function()
-            game.playerData.slice({ key = "typo", default = none, maxBytse = 4000 })
+            game.store.slice({ key = "typo", default = none, maxBytse = 4000 })
         end, "a slice option nobody declared")
         expect.truthy(string.find(message, `"maxBytse" is not an option`, 1, true), message)
         message = expect.fails(function()
@@ -201,14 +201,14 @@ return function(spec: SpecTypes.Spec)
         local stop = game.coins.changed(function(_, new, old)
             table.insert(seen, new.balance - old.balance)
         end)
-        game.playerData.loadAsync(USER_ID)
+        game.store.loadAsync(USER_ID)
         local raised = game.coins.update(USER_ID, function(data)
             return { balance = data.balance + 3 }
         end)
         expect.equal(if raised.ok then raised.value.balance else nil, 3)
-        game.playerData.apply(USER_ID, game.earn, 4)
+        game.store.apply(USER_ID, game.earn, 4)
         stop()
-        game.playerData.apply(USER_ID, game.earn, 5)
+        game.store.apply(USER_ID, game.earn, 5)
         expect.equal(seen, { 3, 4 }, "changed heard the update and the operation, until stopped")
     end)
 end

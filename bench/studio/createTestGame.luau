@@ -6,14 +6,14 @@
 -- The records go to the experience's data stores when Studio may reach them, and otherwise to a
 -- memory world inside this server (docs/studio.md says what that leaves out). Either way, every
 -- UpdateAsync passes through `slow`, which makes it wait before it is sent when a scenario asks.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local StudioFormat = require("./StudioFormat")
 local StudioTypes = require("./StudioTypes")
 local TestingTypes = require("../../src/testing/TestingTypes")
 local bindPlayers = require("../../src/core/store/bindPlayers")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
-local createPlayerData = require("../../src/core/store/createPlayerData")
+local createStore = require("../../src/core/store/createStore")
 
 type Coins = StudioTypes.Coins
 type Profile = StudioTypes.Profile
@@ -27,12 +27,12 @@ local function balanceOf(data: Coins): number
 end
 
 -- Declared on the game's instance and again on every arrival instance.
-local COINS_SLICE: PlayerDataTypes.SliceDefinition<Coins> = {
+local COINS_SLICE: KuraTypes.SliceDefinition<Coins> = {
     key = "coins",
     default = NO_COINS,
     studio = STUDIO_COINS,
 }
-local PROFILE_SLICE: PlayerDataTypes.SliceDefinition<Profile> = { key = "profile", default = NO_PROFILE }
+local PROFILE_SLICE: KuraTypes.SliceDefinition<Profile> = { key = "profile", default = NO_PROFILE }
 
 -- The data store port of `services`, each UpdateAsync made to wait `slow.seconds` first.
 local function slowDown(services: ServiceTypes.Services, slow: { seconds: number, inFlight: number })
@@ -45,7 +45,7 @@ local function slowDown(services: ServiceTypes.Services, slow: { seconds: number
             if known ~= nil then
                 return known
             end
-            local store = inner.get(name)
+            local dataStore = inner.get(name)
             local port: ServiceTypes.DataStore = {
                 UpdateAsync = function(
                     _,
@@ -56,7 +56,7 @@ local function slowDown(services: ServiceTypes.Services, slow: { seconds: number
                     if slow.seconds > 0 then
                         wait(slow.seconds)
                     end
-                    local ok, value, info = pcall(store.UpdateAsync, store, key, transform)
+                    local ok, value, info = pcall(dataStore.UpdateAsync, dataStore, key, transform)
                     slow.inFlight -= 1
                     if not ok then
                         error(value, 0)
@@ -64,7 +64,7 @@ local function slowDown(services: ServiceTypes.Services, slow: { seconds: number
                     return value, info
                 end,
                 SetAsync = function(_, key: string, value: unknown): string
-                    return store:SetAsync(key, value)
+                    return dataStore:SetAsync(key, value)
                 end,
             }
             stores[name] = port
@@ -89,7 +89,7 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
     local startedAt = services.clocks.clock()
 
     local events: { StudioTypes.Event } = {}
-    local function note(kind: StudioTypes.EventKind, id: PlayerDataTypes.Id, how: string)
+    local function note(kind: StudioTypes.EventKind, id: KuraTypes.Id, how: string)
         if type(id) == "number" then
             table.insert(events, { kind = kind, id = id, how = how, at = services.clocks.clock() })
         end
@@ -116,8 +116,8 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
         end
     end
 
-    local function build(over: ServiceTypes.Services, freezeValues: boolean?): PlayerDataTypes.PlayerData
-        return createPlayerData({
+    local function build(over: ServiceTypes.Services, freezeValues: boolean?): KuraTypes.Store
+        return createStore({
             services = over,
             game = StudioFormat.GAME,
             dataVersion = StudioFormat.DATA_VERSION,
@@ -126,35 +126,35 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
         })
     end
 
-    local playerData = build(services, nil)
-    local coins = playerData.slice(COINS_SLICE)
+    local store = build(services, nil)
+    local coins = store.slice(COINS_SLICE)
     coins.total("coins", balanceOf)
-    local profile = playerData.slice(PROFILE_SLICE)
+    local profile = store.slice(PROFILE_SLICE)
 
-    playerData.signals.loaded.connect(function(id: PlayerDataTypes.Id)
+    store.signals.loaded.connect(function(id: KuraTypes.Id)
         note("loaded", id, "")
-        local data = playerData.read(id, coins)
+        local data = store.read(id, coins)
         if type(id) == "number" and data ~= nil then
             engine.publish(id, "Coins", data.balance)
         end
     end)
-    playerData.signals.released.connect(function(id: PlayerDataTypes.Id, how: string)
+    store.signals.released.connect(function(id: KuraTypes.Id, how: string)
         note("released", id, how)
     end)
-    playerData.signals.sessionLost.connect(function(id: PlayerDataTypes.Id)
+    store.signals.sessionLost.connect(function(id: KuraTypes.Id)
         note("lost", id, "")
     end)
-    coins.changed(function(id: PlayerDataTypes.Id, new: Coins)
+    coins.changed(function(id: KuraTypes.Id, new: Coins)
         if type(id) == "number" then
             engine.publish(id, "Coins", new.balance)
         end
     end)
-    bindPlayers(playerData, {
+    bindPlayers(store, {
         loadFailed = "Your data could not be loaded.",
         sessionLost = "You joined another server.",
     })
 
-    local function makeArrival(freezeValues: boolean?): PlayerDataTypes.PlayerData
+    local function makeArrival(freezeValues: boolean?): KuraTypes.Store
         local other = engine.makeServices()
         if world ~= nil then
             other.dataStores = world.server(other.server.jobId).dataStores
@@ -166,7 +166,7 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
     end
 
     return {
-        playerData = playerData,
+        store = store,
         services = services,
         coins = coins,
         profile = profile,

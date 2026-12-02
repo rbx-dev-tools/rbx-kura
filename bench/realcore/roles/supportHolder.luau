@@ -7,15 +7,11 @@
 -- is the one this run just saved, so the restore must bring back the coins it saved.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
-local PlayerDataTypes = require("../../../src/PlayerDataTypes")
+local KuraTypes = require("../../../src/KuraTypes")
 
 local SCENARIO = "support"
 
-local function fieldsOf<R>(
-    result: PlayerDataTypes.Result<R>,
-    started: number,
-    stage: CoreRunTypes.Stage
-): CoreRunTypes.Fields
+local function fieldsOf<R>(result: KuraTypes.Result<R>, started: number, stage: CoreRunTypes.Stage): CoreRunTypes.Fields
     return {
         ok = result.ok,
         reason = if result.ok then nil else result.reason,
@@ -26,7 +22,7 @@ end
 
 local function supportHolder(stage: CoreRunTypes.Stage)
     local player = CoreRunFormat.PLAYERS.support
-    local playerData = stage.playerData
+    local store = stage.store
     local held = stage.load(SCENARIO, player)
     if held == nil then
         return
@@ -35,29 +31,25 @@ local function supportHolder(stage: CoreRunTypes.Stage)
     stage.settle(SCENARIO, player)
 
     local started = stage.elapsed()
-    stage.emit(SCENARIO, "restoreHeld", fieldsOf(playerData.restoreAsync(player, stage.engine.nowMs()), started, stage))
+    stage.emit(SCENARIO, "restoreHeld", fieldsOf(store.restoreAsync(player, stage.engine.nowMs()), started, stage))
     stage.release(SCENARIO, held)
 
     started = stage.elapsed()
-    local listed = playerData.listVersionsAsync(player)
+    local listed = store.listVersionsAsync(player)
     local fields = fieldsOf(listed, started, stage)
     fields.count = if listed.ok then #listed.value else nil
     stage.emit(SCENARIO, "listed", fields)
 
     started = stage.elapsed()
-    stage.emit(SCENARIO, "restored", fieldsOf(playerData.restoreAsync(player, stage.engine.nowMs()), started, stage))
+    stage.emit(SCENARIO, "restored", fieldsOf(store.restoreAsync(player, stage.engine.nowMs()), started, stage))
     stage.snapshot(SCENARIO, "restored", player)
 
     started = stage.elapsed()
-    stage.emit(SCENARIO, "erased", fieldsOf(playerData.eraseAsync(player), started, stage))
+    stage.emit(SCENARIO, "erased", fieldsOf(store.eraseAsync(player), started, stage))
     stage.snapshot(SCENARIO, "erased", player)
 
     started = stage.elapsed()
-    stage.emit(
-        SCENARIO,
-        "restoreErased",
-        fieldsOf(playerData.restoreAsync(player, stage.engine.nowMs()), started, stage)
-    )
+    stage.emit(SCENARIO, "restoreErased", fieldsOf(store.restoreAsync(player, stage.engine.nowMs()), started, stage))
 end
 
 return supportHolder

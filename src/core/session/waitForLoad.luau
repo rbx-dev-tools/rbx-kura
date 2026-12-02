@@ -7,13 +7,13 @@
 -- A load replaced by a newer one of the same record answers nothing here: that newer load will.
 -- With no time limit, a caller waits until a load of that id answers, so a caller for a player
 -- who is not on this server gives a limit.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local answerLoadWaits = require("./answerLoadWaits")
 
-type Answer = PlayerDataTypes.Result<PlayerDataTypes.Session>
+type Answer = KuraTypes.Result<KuraTypes.Session>
 
-local function waitForLoad(context: SessionTypes.Context, id: PlayerDataTypes.Id, maxSeconds: number?): Answer
+local function waitForLoad(context: SessionTypes.Context, id: KuraTypes.Id, maxSeconds: number?): Answer
     if maxSeconds ~= nil and (type(maxSeconds) ~= "number" or maxSeconds ~= maxSeconds or maxSeconds < 0) then
         error(`waitForLoad: maxSeconds must be a number that is not negative, got {tostring(maxSeconds)}`, 2)
     end

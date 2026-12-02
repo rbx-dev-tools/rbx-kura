@@ -98,10 +98,10 @@ Rejoining the **same** server is handled locally: a new load waits for the relea
 
 ## Where a record stands
 
-`playerData.state(id)` tells a script where the record of an id stands on this server, with no request: `"None"` (no session here: never loaded, or released), `"Loading"`, `"Held"`, `"Teleporting"` or `"Releasing"`. While it is loading, the second answer says what the load waits for: `"Reading"` the key, `"Waiting"` while another server holds the record (step 2 above), or `"Resolving"` once it is taken, until `loaded` fires. A loading screen can show "waiting for your other server" from it:
+`store.state(id)` tells a script where the record of an id stands on this server, with no request: `"None"` (no session here: never loaded, or released), `"Loading"`, `"Held"`, `"Teleporting"` or `"Releasing"`. While it is loading, the second answer says what the load waits for: `"Reading"` the key, `"Waiting"` while another server holds the record (step 2 above), or `"Resolving"` once it is taken, until `loaded` fires. A loading screen can show "waiting for your other server" from it:
 
 ```lua
-local state: PlayerData.RecordState, phase: PlayerData.LoadPhase? = playerData.state(player.UserId)
+local state: Kura.RecordState, phase: Kura.LoadPhase? = store.state(player.UserId)
 if state == "Loading" and phase == "Waiting" then
     showMessage(player, "Saving your data on your previous server...")
 end
@@ -112,9 +112,9 @@ Annotate the local: the old type solver turns the literals a call answers into `
 When a session ends, `released` says how its last write ended and why the session ended: `"Left"`, `"Released"`, `"Shutdown"`, `"Teleported"`, `"Requested"` (another server asked for the record), `"Replaced"`, `"Erased"` or `"LoadStopped"`. The `beforeSave` hooks get the same reason on the last save, so a game can, for example, close a round only on a real departure:
 
 ```lua
-playerData.beforeSave(function(id, last, reason)
+store.beforeSave(function(id, last, reason)
     if last and reason ~= "Teleported" then
-        playerData.apply(id, endRound)
+        store.apply(id, endRound)
     end
 end)
 ```
@@ -131,7 +131,7 @@ No record is ever treated as dead because nothing was written for a long time. A
 
 A game that pays for the time a player was away (offline earnings), or that gives a reward once a day, needs a duration that two servers agree on. A server's `os.time` is not one: the clocks of two Roblox servers differ, by seconds and sometimes by much more, and a date one server wrote compared with another server's clock gives a gap that is wrong by their difference. So the library measures the time away with the clock of the **data store service**, which stamps every write of a key (`UpdatedTime`) and its creation (`CreatedTime`).
 
-`playerData.info(id)` gives, for the session this server holds:
+`store.info(id)` gives, for the session this server holds:
 
 | Field | What it is |
 |---|---|

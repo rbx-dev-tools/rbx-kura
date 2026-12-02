@@ -9,20 +9,20 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local a = settingsRecipe(world.server("a"))
         local b = settingsRecipe(world.server("b"))
-        local onA = a.playerData.loadAsync(USER)
+        local onA = a.store.loadAsync(USER)
         expect.truthy(onA.ok)
-        local onB = b.playerData.loadAsync(USER)
+        local onB = b.store.loadAsync(USER)
         expect.truthy(onB.ok, "no lock: the second server does not wait")
         expect.equal(a.setMusic(USER, 2), nil)
-        expect.equal(a.playerData.read(USER, a.settings), { music = 1, language = "en" })
+        expect.equal(a.store.read(USER, a.settings), { music = 1, language = "en" })
         if onA.ok then
-            a.playerData.releaseAsync(onA.value)
+            a.store.releaseAsync(onA.value)
         end
         if onB.ok then
-            b.playerData.releaseAsync(onB.value)
+            b.store.releaseAsync(onB.value)
         end
-        local again = b.playerData.loadAsync(USER)
+        local again = b.store.loadAsync(USER)
         expect.truthy(again.ok)
-        expect.equal(b.playerData.read(USER, b.settings), { music = 1, language = "en" })
+        expect.equal(b.store.read(USER, b.settings), { music = 1, language = "en" })
     end)
 end

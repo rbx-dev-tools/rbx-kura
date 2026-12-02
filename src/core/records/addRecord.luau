@@ -12,8 +12,8 @@
 --   3. The entry, and the member, become "ready": written by the next saves.
 --
 -- Answers the session of the new record, held here. Yields.
+local KuraTypes = require("../../KuraTypes")
 local NamingFormat = require("../naming/NamingFormat")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordsFormat = require("./RecordsFormat")
 local RecordsTypes = require("./RecordsTypes")
 local SessionTypes = require("../session/SessionTypes")
@@ -27,11 +27,8 @@ local saveStep = require("./saveStep")
 local writeIndexEntry = require("./writeIndexEntry")
 local writeMember = require("./writeMember")
 
-local function addRecord(
-    context: SessionTypes.Context,
-    id: PlayerDataTypes.Id
-): (SessionTypes.Session?, PlayerDataTypes.Reason?)
-    local owned: RecordsTypes.Owned?, wrong: PlayerDataTypes.Reason? = ownedRecord(context, id)
+local function addRecord(context: SessionTypes.Context, id: KuraTypes.Id): (SessionTypes.Session?, KuraTypes.Reason?)
+    local owned: RecordsTypes.Owned?, wrong: KuraTypes.Reason? = ownedRecord(context, id)
     local kinds = context.kinds
     local busy = context.recordsBusy
     if owned == nil or kinds == nil or busy == nil or type(id) ~= "string" then
@@ -72,7 +69,7 @@ local function addRecord(
     busy[id] = true
     local clocks = context.services.clocks
     local started = clocks.clock()
-    local function steps(): (SessionTypes.Session?, PlayerDataTypes.Reason?)
+    local function steps(): (SessionTypes.Session?, KuraTypes.Reason?)
         local worldId = owned.world
         if worldId ~= nil then
             -- Step 0: the world lists the player before anything of the player exists.
@@ -83,7 +80,7 @@ local function addRecord(
             local member = readMembers(world.zones[RecordsFormat.MEMBERS_ZONE])[string.format("%d", owned.userId)]
             if member == nil or member.state ~= "ready" then
                 writeMember(world, owned.userId, { state = "creating", since = clocks.time() })
-                local unsaved: PlayerDataTypes.Reason? = saveStep(context, world)
+                local unsaved: KuraTypes.Reason? = saveStep(context, world)
                 if unsaved ~= nil then
                     return nil, unsaved
                 end
@@ -92,7 +89,7 @@ local function addRecord(
         if entry == nil then
             -- Step 1: the index names the record before its key exists.
             writeIndexEntry(profile, owned.key, { state = "creating", order = order + 1 })
-            local unsaved: PlayerDataTypes.Reason? = saveStep(context, profile)
+            local unsaved: KuraTypes.Reason? = saveStep(context, profile)
             if unsaved ~= nil then
                 return nil, unsaved
             end
@@ -102,7 +99,7 @@ local function addRecord(
             return nil, "Timeout"
         end
         -- Step 2: the first load writes the key.
-        local session: SessionTypes.Session?, reason: PlayerDataTypes.Reason? = loadSession(context, id, nil, "ask")
+        local session: SessionTypes.Session?, reason: KuraTypes.Reason? = loadSession(context, id, nil, "ask")
         if session == nil then
             return nil, reason
         end
@@ -119,7 +116,7 @@ local function addRecord(
     end
     -- The mark is cleared whatever happens, and an error is reported with its stack.
     local made: SessionTypes.Session? = nil
-    local refusal: PlayerDataTypes.Reason? = nil
+    local refusal: KuraTypes.Reason? = nil
     local failure = safeRun(function()
         made, refusal = steps()
     end)

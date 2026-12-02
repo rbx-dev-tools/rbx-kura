@@ -2,10 +2,10 @@
 -- are given, the development checks still firing in Studio and tests when an option turns them
 -- off, and a slice that declares value refused in an `unlocked` instance.
 local ControlTypes = require("../control/ControlTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("./createPlayerData")
+local createStore = require("./createStore")
 local startInstance = require("../../../bench/spec/startInstance")
 
 type Coins = { balance: number }
@@ -24,7 +24,7 @@ return function(spec: SpecTypes.Spec)
             local services = world.server(`job-{environment}`)
             services.server.isStudio = environment == "studio"
             services.server.testWorld = if environment == "test" then true else nil
-            local playerData = createPlayerData({
+            local store = createStore({
                 services = services,
                 game = "spec",
                 dataVersion = 1,
@@ -33,7 +33,7 @@ return function(spec: SpecTypes.Spec)
                 strictUpdates = false,
             })
             local empty: Coins = { balance = 0 }
-            local coins = playerData.slice({ key = "coins", default = empty })
+            local coins = store.slice({ key = "coins", default = empty })
             coins.total("coins", balanceOf)
             local earn = coins.operation({
                 name = "Coins.earn",
@@ -41,9 +41,9 @@ return function(spec: SpecTypes.Spec)
                     return { balance = data.balance + amount }, amount
                 end,
             })
-            playerData.loadAsync(USER)
-            playerData.apply(USER, earn, 10)
-            local held = playerData.read(USER, coins)
+            store.loadAsync(USER)
+            store.apply(USER, earn, 10)
+            local held = store.read(USER, coins)
             local changedInPlace = pcall(function()
                 if held ~= nil then
                     held.balance = 99
@@ -66,23 +66,23 @@ return function(spec: SpecTypes.Spec)
         local config: { [string]: unknown } =
             { services = services, game = "spec", dataVersion = 1, freezeValue = false }
         local wrong = expect.fails(function()
-            createPlayerData((config :: unknown) :: any) -- any: a typo the type of Config refuses
+            createStore((config :: unknown) :: any) -- any: a typo the type of Config refuses
         end)
         expect.truthy(string.find(wrong, '"freezeValue"', 1, true) ~= nil, wrong)
-        local playerData = createPlayerData({ services = services, game = "spec", dataVersion = 1 })
+        local store = createStore({ services = services, game = "spec", dataVersion = 1 })
         local slice: { [string]: unknown } = { key = "coins", default = { balance = 0 }, maxbytes = 10 }
         local refused = expect.fails(function()
-            playerData.slice((slice :: unknown) :: any) -- any: a typo the type of a slice refuses
+            store.slice((slice :: unknown) :: any) -- any: a typo the type of a slice refuses
         end)
         expect.truthy(string.find(refused, '"maxbytes"', 1, true) ~= nil, refused)
     end)
 
     spec.test("an unlocked instance refuses a total or uniques declared on a slice", function(expect)
         local world = createMemoryWorld()
-        local playerData =
-            createPlayerData({ services = world.server("job-a"), game = "spec", dataVersion = 1, mode = "unlocked" })
+        local store =
+            createStore({ services = world.server("job-a"), game = "spec", dataVersion = 1, mode = "unlocked" })
         local empty: Coins = { balance = 0 }
-        local coins = playerData.slice({ key = "coins", default = empty })
+        local coins = store.slice({ key = "coins", default = empty })
         local message = expect.fails(function()
             coins.total("coins", balanceOf)
         end)
@@ -93,30 +93,30 @@ return function(spec: SpecTypes.Spec)
             end)
         end)
         expect.truthy(string.find(unique, "unlocked", 1, true) ~= nil, unique)
-        local settings = playerData.slice({ key = "settings", default = { music = true } })
+        local settings = store.slice({ key = "settings", default = { music = true } })
         expect.equal(settings.key, "settings", "a slice with no value is accepted")
     end)
 
     spec.test("a slice and the zone of a plug-in never share a name, in either order", function(expect)
         local world = createMemoryWorld()
-        local playerData = createPlayerData({ services = world.server("job-a"), game = "spec", dataVersion = 1 })
-        playerData.host.register({
+        local store = createStore({ services = world.server("job-a"), game = "spec", dataVersion = 1 })
+        store.host.register({
             name = "spec-mail",
             zones = { "mail" },
-            merge = function(_: string, stored: unknown, _: unknown, _: PlayerDataTypes.SaveContext): unknown
+            merge = function(_: string, stored: unknown, _: unknown, _: KuraTypes.SaveContext): unknown
                 return stored
             end,
         })
         local slice = expect.fails(function()
-            playerData.slice({ key = "mail", default = { count = 0 } })
+            store.slice({ key = "mail", default = { count = 0 } })
         end)
         expect.truthy(string.find(slice, 'zone "mail" of the plug-in "spec-mail"', 1, true) ~= nil, slice)
-        playerData.slice({ key = "notes", default = { count = 0 } })
+        store.slice({ key = "notes", default = { count = 0 } })
         local zone = expect.fails(function()
-            playerData.host.register({
+            store.host.register({
                 name = "spec-notes",
                 zones = { "notes" },
-                merge = function(_: string, stored: unknown, _: unknown, _: PlayerDataTypes.SaveContext): unknown
+                merge = function(_: string, stored: unknown, _: unknown, _: KuraTypes.SaveContext): unknown
                     return stored
                 end,
             })
@@ -136,9 +136,9 @@ return function(spec: SpecTypes.Spec)
                     elseif environment == "test" then "test"
                     else "live"
                 local started = startInstance(where, options)
-                local playerData = started.playerData
+                local store = started.store
                 local empty: Coins = { balance = 0 }
-                local coins = playerData.slice({ key = "coins", default = empty })
+                local coins = store.slice({ key = "coins", default = empty })
                 local calls, bonus = 0, 1
                 local impure = coins.operation({
                     name = "Coins.impure",
@@ -153,17 +153,17 @@ return function(spec: SpecTypes.Spec)
                         return { balance = data.balance + amount * bonus }, nil
                     end,
                 })
-                playerData.loadAsync(USER)
+                store.loadAsync(USER)
                 local checked = environment ~= "live"
 
-                local doubleRan = not pcall(playerData.apply, USER, impure, 1)
+                local doubleRan = not pcall(store.apply, USER, impure, 1)
                 expect.equal(doubleRan, checked, `{environment}: the double run`)
 
-                playerData.saveAsync(USER)
+                store.saveAsync(USER)
                 local before = #started.world.failures
-                playerData.apply(USER, outside, 10)
+                store.apply(USER, outside, 10)
                 bonus = 2
-                playerData.saveAsync(USER)
+                store.saveAsync(USER)
                 local replayed = #started.world.failures > before
                 expect.equal(replayed, checked, `{environment}: the replay check`)
 
@@ -188,11 +188,11 @@ return function(spec: SpecTypes.Spec)
         "a plain update that lowers a total on a live server is applied, counted and warned once",
         function(expect)
             local started = startInstance("live", nil)
-            local playerData = started.playerData
+            local store = started.store
             local start: Coins = { balance = 50 }
-            local coins = playerData.slice({ key = "coins", default = start })
+            local coins = store.slice({ key = "coins", default = start })
             coins.total("coins", balanceOf)
-            playerData.loadAsync(USER)
+            store.loadAsync(USER)
             for round = 1, 2 do
                 local lowered = coins.update(USER, function(data: Coins): Coins?
                     return { balance = data.balance - 10 }
@@ -200,7 +200,7 @@ return function(spec: SpecTypes.Spec)
                 expect.equal(lowered.ok, true, `round {round}: applied in production`)
                 expect.equal(started.world.counts["update.loweredTotal"], round, "counted each time")
             end
-            expect.equal(playerData.read(USER, coins), { balance = 30 })
+            expect.equal(store.read(USER, coins), { balance = 30 })
             local warned = 0
             for _, warning in started.world.warnings do
                 if string.find(warning, 'slice "coins" lowered the total "coins"', 1, true) ~= nil then

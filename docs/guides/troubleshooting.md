@@ -25,8 +25,8 @@ preceded by your script and line. Every value the library hands out is frozen: a
 
 <!-- example: troubleshooting/frozenValue -->
 ```luau
-return function(coins: PlayerData.Slice<{ balance: number }>, userId: number)
-    -- Not `held.balance += 10` on what `playerData.read` gave: ask the slice for the change.
+return function(coins: Kura.Slice<{ balance: number }>, userId: number)
+    -- Not `held.balance += 10` on what `store.read` gave: ask the slice for the change.
     coins.update(userId, function(data)
         data.balance += 10 -- `data` is a private copy
         return data
@@ -41,7 +41,7 @@ The same error inside an operation or an edit means it runs in `clone` mode: clo
 The call answers `{ ok = false, reason = "Yielded" }`, and the output shows, with the stack:
 
 ```text
-[playerdata] error: the operation "Coins.slow" yielded: game code yielded where it must not (A12)
+[kura] error: the operation "Coins.slow" yielded: game code yielded where it must not (A12)
 ```
 
 Nothing in `run`, `edit`, a validator, a codec, a total or a listener may wait: no `task.wait`, no data store or web request, no `WaitForChild`. Wait first, then change:
@@ -49,13 +49,13 @@ Nothing in `run`, `edit`, a validator, a codec, a total or a listener may wait: 
 <!-- example: troubleshooting/yieldOutside -->
 ```luau
 return function(
-    playerData: PlayerData.PlayerData,
-    earn: PlayerData.Operation<number, number>,
+    store: Kura.Store,
+    earn: Kura.Operation<number, number>,
     rewardFor: (userId: number) -> number -- yields: a web request, a data store read
 )
-    return function(userId: number): PlayerData.Result<number>
+    return function(userId: number): Kura.Result<number>
         local amount = rewardFor(userId) -- wait here
-        return playerData.apply(userId, earn, amount) -- then change, without waiting
+        return store.apply(userId, earn, amount) -- then change, without waiting
     end
 end
 ```
@@ -68,11 +68,11 @@ To rename a slice on purpose, retire the old key and give the new slice a move, 
 
 <!-- example: troubleshooting/renameSlice -->
 ```luau
-return function(playerData: PlayerData.PlayerData)
+return function(store: Kura.Store)
     -- The slice was declared with `key = "setting"` before: it is now retired.
-    playerData.retiredSlice({ key = "setting" })
+    store.retiredSlice({ key = "setting" })
     -- The first step of the new slice moves the old data in, on every record that holds it.
-    return playerData.slice({
+    return store.slice({
         key = "settings",
         default = { music = true },
         migrations = {
@@ -98,7 +98,7 @@ settings step 1 reads "settng", which is not a declared slice
 ## 4. An unknown option or field
 
 ```text
-createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, renewSeconds, replayCheck, rollout, services, storage, strictUpdates, testRun, testers, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
+createStore: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, renewSeconds, replayCheck, rollout, services, storage, strictUpdates, testRun, testers, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:
@@ -117,12 +117,12 @@ The call answers `TooLarge`, and `detail` says by how much:
 slice "bag" takes 111 bytes, over its 40
 ```
 
-Nothing is printed: read `result.reason` and `result.detail`. The limit of a slice is 262,144 bytes by default. Raise it for a slice that is meant to grow, or store it smaller: `PlayerData.codecs.compact` packs a slice into one buffer ([values](../values.md)).
+Nothing is printed: read `result.reason` and `result.detail`. The limit of a slice is 262,144 bytes by default. Raise it for a slice that is meant to grow, or store it smaller: `Kura.codecs.compact` packs a slice into one buffer ([values](../values.md)).
 
 <!-- example: troubleshooting/bigSlice -->
 ```luau
-return function(playerData: PlayerData.PlayerData)
-    return playerData.slice({
+return function(store: Kura.Store)
+    return store.slice({
         key = "builds",
         default = { parts = {} :: { [string]: number } },
         maxBytes = 1000000, -- 262,144 by default; one key holds 4 MiB, all slices together
@@ -137,14 +137,14 @@ Every call answers `{ ok = false, reason = "NotLoaded" }` and `read` answers `ni
 
 <!-- example: troubleshooting/startupOrder -->
 ```luau
-local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
+local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
 -- 1. Every module, then every slice, total and operation: no wait in between.
-local receipts = PlayerData.createReceipts(playerData)
-local inbox = PlayerData.createInbox(playerData)
-local shared = declareCoins(playerData)
+local receipts = Kura.createReceipts(store)
+local inbox = Kura.createInbox(store)
+local shared = declareCoins(store)
 -- 2. Only then load players. Without this line (or your own `loadAsync`), every call answers
 --    "NotLoaded" and `read` answers nil.
-PlayerData.bindPlayers(playerData, {
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -170,16 +170,16 @@ In Studio and in tests each operation runs twice and must agree with itself. A c
 
 <!-- example: troubleshooting/pureOperation -->
 ```luau
-return function(playerData: PlayerData.PlayerData)
-    local visits = playerData.slice({ key = "visits", default = { last = 0 } })
+return function(store: Kura.Store)
+    local visits = store.slice({ key = "visits", default = { last = 0 } })
     local mark = visits.operation({
         name = "Visits.mark",
         run = function(_data, now: number) -- not `os.time()` in here
             return { last = now }, nil
         end,
     })
-    return function(userId: number): PlayerData.Result<nil>
-        return playerData.apply(userId, mark, os.time())
+    return function(userId: number): Kura.Result<nil>
+        return store.apply(userId, mark, os.time())
     end
 end
 ```
@@ -203,7 +203,7 @@ Players are sent away with your `loadFailed` message after about 90 seconds, and
 
 Nothing was written over the player's data: a failed load never creates or resets a record.
 
-To know it while it happens, read `playerData.health()` or listen to `playerData.signals.healthChanged`: `"Degraded"` after two failed or throttled data store calls in two minutes, `"Outage"` after five that are at least half the calls. It goes back to `"Healthy"` on its own once two minutes pass with no failure. A game can show a banner, or grey out a shop, from it.
+To know it while it happens, read `store.health()` or listen to `store.signals.healthChanged`: `"Degraded"` after two failed or throttled data store calls in two minutes, `"Outage"` after five that are at least half the calls. It goes back to `"Healthy"` on its own once two minutes pass with no failure. A game can show a banner, or grey out a shop, from it.
 
 ## Other messages that raise
 

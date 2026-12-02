@@ -3,7 +3,7 @@
 -- label "retired" after its last step. It has no default and no handle, and is never created. Raises
 -- as `declareSlice` does on a key used twice, a codec that is neither one codec nor a list of them,
 -- a migration list that fails the checks of one declaration, or a declaration after the seal.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SliceTypes = require("./SliceTypes")
 local asTable = require("../../libraries/asTable")
 local checkNewKey = require("./checkNewKey")
@@ -12,7 +12,7 @@ local codecList = require("./codecList")
 
 local function declareRetired(
     registry: SliceTypes.Registry,
-    definition: PlayerDataTypes.RetiredSliceDefinition,
+    definition: KuraTypes.RetiredSliceDefinition,
     site: string?
 ): SliceTypes.Retired
     local key = definition.key

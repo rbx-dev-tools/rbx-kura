@@ -2,15 +2,15 @@
 -- filter that takes half a second, as `TextService` takes some time: the record holds the raw text
 -- and its author and never filtered text, a failed filter shows nothing, and the cache of a server
 -- filters a text once per viewer.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local PlayerTextFormat = require("./PlayerTextFormat")
 local PlayerTextTypes = require("./PlayerTextTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../../core/store/createPlayerData")
 local createPlayerText = require("./createPlayerText")
+local createStore = require("../../core/store/createStore")
 
 local AUTHOR, VIEWER, OTHER = 1234567890, 2345678901, 3456789012
 local STORE, KEY = "spec.player.test.v1", "u1234567890"
@@ -58,7 +58,7 @@ end
 
 type Setup = {
     world: TestingTypes.MemoryWorld,
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     text: PlayerTextTypes.PlayerText,
     fake: Fake,
 }
@@ -66,14 +66,14 @@ type Setup = {
 local function setup(config: { cacheSeconds: number?, maxEntries: number? }?): Setup
     local world = createMemoryWorld()
     local services = world.server("job-a")
-    local playerData = createPlayerData({ services = services, game = "spec", dataVersion = 1, environment = "test" })
+    local store = createStore({ services = services, game = "spec", dataVersion = 1, environment = "test" })
     local fake = createFake(services.tasks.wait)
-    local text = createPlayerText(playerData, {
+    local text = createPlayerText(store, {
         filter = fake.port,
         cacheSeconds = if config then config.cacheSeconds else nil,
         maxEntries = if config then config.maxEntries else nil,
     })
-    return { world = world, playerData = playerData, text = text, fake = fake }
+    return { world = world, store = store, text = text, fake = fake }
 end
 
 -- Runs `showAsync` in a thread of its own, as a game's handler would; the result once it returned.
@@ -100,8 +100,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("the record holds the raw text and its author, never filtered text", function(expect)
         local s = setup()
         local none: PlayerTextTypes.Entry = { text = "", author = AUTHOR }
-        local sign = s.playerData.slice({ key = "sign", default = none, validate = s.text.isEntry })
-        expect.truthy(s.playerData.loadAsync(AUTHOR).ok)
+        local sign = s.store.slice({ key = "sign", default = none, validate = s.text.isEntry })
+        expect.truthy(s.store.loadAsync(AUTHOR).ok)
         local written = entryOf(s, "darn this sign")
         expect.equal(
             sign.update(AUTHOR, function(): PlayerTextTypes.Entry?
@@ -112,11 +112,11 @@ return function(spec: SpecTypes.Spec)
         local result = start(s, written, VIEWER)
         s.world.advance(1)
         expect.equal(select(2, result()), "#### this sign", "shown filtered")
-        expect.equal(s.playerData.saveAsync(AUTHOR), "Saved")
+        expect.equal(s.store.saveAsync(AUTHOR), "Saved")
         local record = asTable(s.world.stored(STORE, KEY))
         local data = if record then asTable(record.data) else nil
         expect.equal(if data then data.sign else nil, { text = "darn this sign", author = AUTHOR })
-        expect.equal(s.playerData.read(AUTHOR, sign), written, "and in memory, the raw text too")
+        expect.equal(s.store.read(AUTHOR, sign), written, "and in memory, the raw text too")
     end)
 
     spec.test("an entry is refused when it is not UTF-8, too long, or has no author", function(expect)

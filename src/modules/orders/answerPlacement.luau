@@ -1,13 +1,10 @@
 -- The answer of a placement from what the placing transform decided (design 33.1): the one table
 -- of reasons, shared by `placeOrder` in a server and by the Open Cloud tool (`tools/orders`), so
 -- both answer the same thing for the same record. Pure. The detail of a refusal names the quotas.
+local KuraTypes = require("../../KuraTypes")
 local OrdersTypes = require("./OrdersTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 
-local function answerPlacement(
-    decision: OrdersTypes.PlaceDecision,
-    limits: OrdersTypes.Limits
-): PlayerDataTypes.Result<nil>
+local function answerPlacement(decision: OrdersTypes.PlaceDecision, limits: OrdersTypes.Limits): KuraTypes.Result<nil>
     local detail = `{limits.maxPending} pending, {limits.maxPerSender} per sender`
     if decision == "Added" then
         return { ok = true, value = nil }

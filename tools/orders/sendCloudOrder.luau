@@ -14,9 +14,9 @@
 -- the requests and into no answer.
 local CloudOrderFormat = require("./CloudOrderFormat")
 local CloudOrderTypes = require("./CloudOrderTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local OrdersFormat = require("../../src/modules/orders/OrdersFormat")
 local OrdersTypes = require("../../src/modules/orders/OrdersTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local answerPlacement = require("../../src/modules/orders/answerPlacement")
 local checkOrder = require("../../src/modules/orders/checkOrder")
 local orderTransform = require("../../src/modules/orders/orderTransform")
@@ -36,8 +36,8 @@ local function sendCloudOrder(
     call: CloudOrderTypes.CloudCall,
     orderId: string,
     order: OrdersTypes.SupportOrder
-): PlayerDataTypes.Result<nil>
-    local function failed(detail: string): PlayerDataTypes.Result<nil>
+): KuraTypes.Result<nil>
+    local function failed(detail: string): KuraTypes.Result<nil>
         return { ok = false, reason = "SaveFailed", detail = redact(detail, { call.apiKey }) }
     end
     local target = call.target
@@ -54,7 +54,7 @@ local function sendCloudOrder(
             maxPerSender = OrdersFormat.ORDERS_MAX_PER_SENDER,
             maxBytes = OrdersFormat.ORDER_MAX_BYTES,
         }
-    local reason: PlayerDataTypes.Reason?, detail: string? = checkOrder(order, orderId, limits, encodeJson)
+    local reason: KuraTypes.Reason?, detail: string? = checkOrder(order, orderId, limits, encodeJson)
     if reason ~= nil then
         return { ok = false, reason = reason, detail = detail }
     end

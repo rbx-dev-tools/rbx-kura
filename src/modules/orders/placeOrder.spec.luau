@@ -1,7 +1,7 @@
 -- Placing an order (design 33.1, write 3): a duplicate id is refused whether the order is pending
 -- or done, the quotas hold, and what can never be stored is refused before any request.
+local KuraTypes = require("../../KuraTypes")
 local OrdersTypes = require("./OrdersTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local awaitOn = require("../../../bench/transfers/awaitOn")
@@ -19,13 +19,13 @@ local function place(
     node: TransferTypes.Node,
     request: OrdersTypes.OrderRequest,
     orderId: string
-): PlayerDataTypes.Result<nil>?
-    return awaitOn(stage, node, 10, function(): PlayerDataTypes.Result<nil>
+): KuraTypes.Result<nil>?
+    return awaitOn(stage, node, 10, function(): KuraTypes.Result<nil>
         return placeRequest(node.orders, 1002, request, orderId)
     end)
 end
 
-local function reasonOf(result: PlayerDataTypes.Result<nil>?): string
+local function reasonOf(result: KuraTypes.Result<nil>?): string
     if result == nil then
         return "no answer"
     end

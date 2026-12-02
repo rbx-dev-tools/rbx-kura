@@ -18,11 +18,11 @@ return function(
     --- page
     local Players = game:GetService("Players")
     local _storage = game:GetService("ServerStorage") -- shown: local ServerStorage = game:GetService("ServerStorage")
-    local PlayerData = library -- shown: local PlayerData = require(ServerStorage.PlayerData)
+    local Kura = library -- shown: local Kura = require(ServerStorage.Kura)
 
-    local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
+    local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = store.slice({ key = "coins", default = { balance = 0 } })
 
     local earn = coins.operation({
         name = "Coins.earn",
@@ -31,7 +31,7 @@ return function(
         end,
     })
 
-    PlayerData.bindPlayers(playerData, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })
@@ -53,7 +53,7 @@ return function(
     while true do
         task.wait(60)
         for _, player in Players:GetPlayers() do
-            playerData.apply(player.UserId, earn, 10)
+            store.apply(player.UserId, earn, 10)
         end
     end
     --- end

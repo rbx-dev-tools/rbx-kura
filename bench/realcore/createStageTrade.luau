@@ -6,21 +6,21 @@
 -- `decision` reads the decision key of a transaction past the wire, without the cache: whether
 -- the built-in store still holds it.
 local CoreRunTypes = require("./CoreRunTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
 local createTransactions = require("../../src/modules/transactions/createTransactions")
 
-type Id = PlayerDataTypes.Id
+type Id = KuraTypes.Id
 type Progress = CoreRunTypes.Progress
 
 local function createStageTrade(
-    playerData: PlayerDataTypes.PlayerData,
-    progress: PlayerDataTypes.Slice<Progress>,
+    store: KuraTypes.Store,
+    progress: KuraTypes.Slice<Progress>,
     services: ServiceTypes.Services
 ): CoreRunTypes.StageTrade
-    local transactions = createTransactions(playerData)
-    local store = playerData.host.storeName(TransactionFormat.DECISION_KIND)
+    local transactions = createTransactions(store)
+    local decisionStore = store.host.storeName(TransactionFormat.DECISION_KIND)
     local pay = progress.operation({
         name = "Progress.pay",
         run = function(data, coins: number): (Progress?, string?)
@@ -37,7 +37,7 @@ local function createStageTrade(
         end,
     })
     return {
-        trade = function(from: Id, to: Id, coins: number): PlayerDataTypes.Pending<nil>
+        trade = function(from: Id, to: Id, coins: number): KuraTypes.Pending<nil>
             return transactions.transact({
                 transactions.step(from, pay, coins),
                 transactions.step(to, earn, coins),
@@ -46,7 +46,7 @@ local function createStageTrade(
         decision = function(transaction: string): boolean?
             local held: boolean? = nil
             pcall(function()
-                held = (services.dataStores.getFresh(store, transaction)) ~= nil
+                held = (services.dataStores.getFresh(decisionStore, transaction)) ~= nil
             end)
             return held
         end,

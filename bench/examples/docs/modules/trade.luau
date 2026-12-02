@@ -1,20 +1,20 @@
 -- Trades page: a sword sold for coins, all or nothing.
 
 --- page
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Kura)
 
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } }
 
-return function(playerData: PlayerData.PlayerData)
+return function(store: Kura.Store)
     -- Before any player is loaded. The decisions go to the built-in store.
-    local transactions = PlayerData.createTransactions(playerData)
+    local transactions = Kura.createTransactions(store)
 
-    local coins = playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
+    local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
-    local swords = playerData.slice<<Swords>>({ key = "swords", default = { owned = {} } })
+    local swords = store.slice<<Swords>>({ key = "swords", default = { owned = {} } })
     swords.uniques(function(data)
         return data.owned
     end)
@@ -55,7 +55,7 @@ return function(playerData: PlayerData.PlayerData)
     })
 
     -- Both players are on this server. Never yields.
-    local function sell(sellerId: number, buyerId: number, swordId: string, price: number): PlayerData.Pending<nil>
+    local function sell(sellerId: number, buyerId: number, swordId: string, price: number): Kura.Pending<nil>
         -- Each step is checked against its operation: `pay` takes a number, `giveSword` a table.
         local trade = transactions.transact({
             transactions.step(sellerId, giveSword, { id = swordId }),

@@ -1,14 +1,14 @@
 -- Requirement A18, Studio without access to the data stores (design 29.2), through
--- `createPlayerData`: a refused probe in Studio selects memory stores and says so once; the same
+-- `createStore`: a refused probe in Studio selects memory stores and says so once; the same
 -- answer on a live server selects nothing; an outage in Studio is no fallback; `roblox` and
 -- `memory` are obeyed; the choice never changes afterwards, and a load waits for it.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("./ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../store/createPlayerData")
 local createStoragePort = require("./createStoragePort")
+local createStore = require("../store/createStore")
 
 type Coins = { balance: number }
 
@@ -39,7 +39,7 @@ local function serverOf(world: TestingTypes.MemoryWorld, jobId: string, where: "
     end
     services.dataStores = {
         get = function(name: string): ServiceTypes.DataStore
-            local store = inner.get(name)
+            local dataStore = inner.get(name)
             return {
                 UpdateAsync = function(
                     _,
@@ -47,11 +47,11 @@ local function serverOf(world: TestingTypes.MemoryWorld, jobId: string, where: "
                     transform: ServiceTypes.Transform
                 ): (unknown, ServiceTypes.KeyInfo?)
                     check()
-                    return store:UpdateAsync(key, transform)
+                    return dataStore:UpdateAsync(key, transform)
                 end,
                 SetAsync = function(_, key: string, value: unknown): string
                     check()
-                    return store:SetAsync(key, value)
+                    return dataStore:SetAsync(key, value)
                 end,
             }
         end,
@@ -72,12 +72,9 @@ local function serverOf(world: TestingTypes.MemoryWorld, jobId: string, where: "
     return port
 end
 
-local function start(
-    port: Port,
-    storage: ("auto" | "roblox" | "memory")?
-): (PlayerDataTypes.PlayerData, PlayerDataTypes.Slice<Coins>)
-    local playerData = createPlayerData({ services = port.services, game = "spec", dataVersion = 1, storage = storage })
-    return playerData, playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
+local function start(port: Port, storage: ("auto" | "roblox" | "memory")?): (KuraTypes.Store, KuraTypes.Slice<Coins>)
+    local store = createStore({ services = port.services, game = "spec", dataVersion = 1, storage = storage })
+    return store, store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
 end
 
 local function memoryWarnings(world: TestingTypes.MemoryWorld): number
@@ -104,9 +101,9 @@ return function(spec: SpecTypes.Spec)
     spec.test("in Studio, a probe that says there is no access selects memory, once and for good", function(expect)
         local world = createMemoryWorld()
         local port = serverOf(world, "studio-1", "studio")
-        local playerData, coins = start(port, nil)
+        local store, coins = start(port, nil)
         expect.equal(port.reads, 1, "one probing read")
-        expect.equal(playerData.storage(), "memory")
+        expect.equal(store.storage(), "memory")
         expect.equal(memoryWarnings(world), 1, "announced once")
         expect.truthy(
             string.find(world.warnings[#world.warnings], "Studio API access is off", 1, true) ~= nil,
@@ -117,18 +114,18 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#events, 1, "one event of the log")
         expect.equal(events[1] and events[1].level, "info")
 
-        expect.truthy(playerData.loadAsync(USER).ok, "the load runs on memory stores")
+        expect.truthy(store.loadAsync(USER).ok, "the load runs on memory stores")
         expect.truthy(coins.update(USER, function(data)
             return { balance = data.balance + 5 }
         end).ok)
-        expect.equal(playerData.saveAsync(USER), "Saved")
-        local name = playerData.nameOf(USER)
+        expect.equal(store.saveAsync(USER), "Saved")
+        local name = store.nameOf(USER)
         expect.equal(world.stored(name.store, name.key), nil, "nothing reached Roblox's data stores")
 
         -- Access comes back: the choice does not change, and the record stays in memory.
         port.refusing = nil
-        expect.equal(playerData.storage(), "memory")
-        expect.equal(playerData.saveAsync(USER), "Saved")
+        expect.equal(store.storage(), "memory")
+        expect.equal(store.saveAsync(USER), "Saved")
         expect.equal(world.stored(name.store, name.key), nil, "still nothing written there")
         expect.equal(port.reads, 1, "no second probe")
         expect.equal(memoryWarnings(world), 1)
@@ -137,12 +134,12 @@ return function(spec: SpecTypes.Spec)
     spec.test("on a live server the same answer selects nothing, and the load fails", function(expect)
         local world = createMemoryWorld()
         local port = serverOf(world, "live-1", "live")
-        local playerData = start(port, nil)
+        local store = start(port, nil)
         expect.equal(port.reads, 0, "no probe")
-        expect.equal(playerData.storage(), "roblox")
-        local result: PlayerDataTypes.Result<PlayerDataTypes.Session>? = nil
+        expect.equal(store.storage(), "roblox")
+        local result: KuraTypes.Result<KuraTypes.Session>? = nil
         port.services.tasks.spawn(function()
-            result = playerData.loadAsync(USER)
+            result = store.loadAsync(USER)
         end)
         world.advance(200)
         local answered = result
@@ -156,13 +153,13 @@ return function(spec: SpecTypes.Spec)
             local world = createMemoryWorld()
             local port = serverOf(world, "studio-1", "studio")
             port.refusing = text
-            local playerData = start(port, nil)
+            local store = start(port, nil)
             expect.equal(port.reads, 1)
-            expect.equal(playerData.storage(), "roblox", text)
+            expect.equal(store.storage(), "roblox", text)
             expect.equal(memoryWarnings(world), 0, text)
             port.refusing = nil
-            expect.truthy(playerData.loadAsync(USER).ok, "the data stores are used once they answer")
-            local name = playerData.nameOf(USER)
+            expect.truthy(store.loadAsync(USER).ok, "the data stores are used once they answer")
+            local name = store.nameOf(USER)
             expect.truthy(world.stored(name.store, name.key) ~= nil)
         end
     end)
@@ -194,16 +191,16 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local port = serverOf(world, "studio-1", "studio")
         port.holdSeconds = 2
-        local playerData = start(port, nil)
-        expect.equal(playerData.storage(), "probing")
-        local result: PlayerDataTypes.Result<PlayerDataTypes.Session>? = nil
+        local store = start(port, nil)
+        expect.equal(store.storage(), "probing")
+        local result: KuraTypes.Result<KuraTypes.Session>? = nil
         port.services.tasks.spawn(function()
-            result = playerData.loadAsync(USER)
+            result = store.loadAsync(USER)
         end)
         expect.equal(result, nil, "the load waits")
         port.holdSeconds = 0
         world.advance(3)
-        expect.equal(playerData.storage(), "memory")
+        expect.equal(store.storage(), "memory")
         local answered = result
         expect.truthy(answered ~= nil and answered.ok, "then runs on memory stores")
         expect.equal(port.reads, 1, "the load sent no read of its own to Roblox's data stores")
@@ -237,11 +234,11 @@ return function(spec: SpecTypes.Spec)
         port.holdSeconds = 2
         local storage =
             createStoragePort(port.services, "auto", "studio", { store = "spec.manifest", key = "manifest" })
-        local store = storage.dataStores.get("spec.player")
+        local dataStore = storage.dataStores.get("spec.player")
         local wrote: string? = nil
         local read: unknown = "waiting"
         port.services.tasks.spawn(function()
-            wrote = store:SetAsync("u1234567890", { balance = 3 })
+            wrote = dataStore:SetAsync("u1234567890", { balance = 3 })
             read = storage.dataStores.getFresh("spec.player", "u1234567890")
         end)
         expect.equal(wrote, nil, "the write waits for the probe")

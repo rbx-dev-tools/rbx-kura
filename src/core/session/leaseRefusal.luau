@@ -2,11 +2,11 @@
 -- (requirements P2, E4): the server is closing ("Closing"), or the local lease is not confirmed
 -- ("NotConfirmed", the whole rule of `leaseConfirmed`). The plug-ins are not asked: `moveRefusal`
 -- asks them after this.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local leaseConfirmed = require("./leaseConfirmed")
 
-local function leaseRefusal(context: SessionTypes.Context, session: SessionTypes.Session): PlayerDataTypes.Reason?
+local function leaseRefusal(context: SessionTypes.Context, session: SessionTypes.Session): KuraTypes.Reason?
     if context.closing then
         return "Closing"
     elseif not leaseConfirmed(context, session) then

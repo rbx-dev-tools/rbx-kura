@@ -2,7 +2,7 @@
 -- by default everywhere and its override per slice in production, the writing modes and their
 -- override per operation, the Studio warning of a slow copy, and a write that changes nothing.
 local ControlTypes = require("../control/ControlTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local startInstance = require("../../../bench/spec/startInstance")
@@ -18,17 +18,17 @@ end
 
 local function start(
     environment: ControlTypes.Environment
-): (PlayerDataTypes.PlayerData, TestingTypes.MemoryWorld, { now: number })
+): (KuraTypes.Store, TestingTypes.MemoryWorld, { now: number })
     local started = startInstance(environment, nil)
-    return started.playerData, started.world, started.time
+    return started.store, started.world, started.time
 end
 
 return function(spec: SpecTypes.Spec)
     spec.test("a read value changed in place raises on a live server by default", function(expect)
-        local playerData = start("live")
-        local slice = playerData.slice({ key = "bag", default = bag() })
-        playerData.loadAsync(USER)
-        local held = playerData.read(USER, slice)
+        local store = start("live")
+        local slice = store.slice({ key = "bag", default = bag() })
+        store.loadAsync(USER)
+        local held = store.read(USER, slice)
         expect.truthy(held ~= nil)
         if held ~= nil then
             local changed = pcall(function()
@@ -45,19 +45,19 @@ return function(spec: SpecTypes.Spec)
                 then "live"
                 elseif environment == "studio" then "studio"
                 else "test"
-            local playerData = start(where)
-            local loose = playerData.slice({ key = "loose", default = bag(), freezeValues = false })
-            local kept = playerData.slice({ key = "kept", default = bag() })
-            playerData.loadAsync(USER)
+            local store = start(where)
+            local loose = store.slice({ key = "loose", default = bag(), freezeValues = false })
+            local kept = store.slice({ key = "kept", default = bag() })
+            store.loadAsync(USER)
             local changed = pcall(function()
-                local value = playerData.read(USER, loose)
+                local value = store.read(USER, loose)
                 if value ~= nil then
                     value.items[1].count = 99
                 end
             end)
             expect.equal(changed, environment == "live", `{environment}: the slice that turned it off`)
             local other = pcall(function()
-                local value = playerData.read(USER, kept)
+                local value = store.read(USER, kept)
                 if value ~= nil then
                     value.items[1].count = 99
                 end
@@ -67,8 +67,8 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("in copy mode an operation changes its copy in place, and sharing is kept", function(expect)
-        local playerData = start("live")
-        local slice = playerData.slice({ key = "bag", default = bag() })
+        local store = start("live")
+        local slice = store.slice({ key = "bag", default = bag() })
         local drop = slice.operation({
             name = "Bag.dropFirst",
             run = function(data: Bag, _: nil): (Bag?, nil)
@@ -76,10 +76,10 @@ return function(spec: SpecTypes.Spec)
                 return data, nil
             end,
         })
-        playerData.loadAsync(USER)
-        local before = playerData.read(USER, slice)
-        expect.truthy(playerData.apply(USER, drop, nil).ok)
-        local after = playerData.read(USER, slice)
+        store.loadAsync(USER)
+        local before = store.read(USER, slice)
+        expect.truthy(store.apply(USER, drop, nil).ok)
+        local after = store.read(USER, slice)
         expect.truthy(before ~= nil and after ~= nil)
         if before ~= nil and after ~= nil then
             expect.equal(#after.items, 2)
@@ -90,8 +90,8 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("in clone mode a forgotten clone raises and changes nothing", function(expect)
-        local playerData = start("live")
-        local slice = playerData.slice({ key = "bag", default = bag(), writes = "clone" })
+        local store = start("live")
+        local slice = store.slice({ key = "bag", default = bag(), writes = "clone" })
         local forgot = slice.operation({
             name = "Bag.forgot",
             run = function(data: Bag, _: nil): (Bag?, nil)
@@ -107,14 +107,14 @@ return function(spec: SpecTypes.Spec)
                 return { items = items }, nil
             end,
         })
-        playerData.loadAsync(USER)
-        local before = playerData.read(USER, slice)
-        local refused = playerData.apply(USER, forgot, nil)
+        store.loadAsync(USER)
+        local before = store.read(USER, slice)
+        local refused = store.apply(USER, forgot, nil)
         expect.equal(refused.ok, false)
         expect.equal(if not refused.ok then refused.reason else nil, "Raised")
-        expect.equal(rawequal(playerData.read(USER, slice), before), true, "nothing changed")
-        expect.truthy(playerData.apply(USER, cloned, nil).ok)
-        local after = playerData.read(USER, slice)
+        expect.equal(rawequal(store.read(USER, slice), before), true, "nothing changed")
+        expect.truthy(store.apply(USER, cloned, nil).ok)
+        local after = store.read(USER, slice)
         if before ~= nil and after ~= nil then
             expect.equal(after.items[1].count, 2)
             expect.equal(rawequal(after.items[2], before.items[2]), true, "an untouched item is shared")
@@ -122,8 +122,8 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("an operation's writing mode overrides its slice's", function(expect)
-        local playerData = start("live")
-        local slice = playerData.slice({ key = "bag", default = bag(), writes = "clone" })
+        local store = start("live")
+        local slice = store.slice({ key = "bag", default = bag(), writes = "clone" })
         local inPlace = slice.operation({
             name = "Bag.inPlace",
             writes = "copy",
@@ -132,9 +132,9 @@ return function(spec: SpecTypes.Spec)
                 return data, nil
             end,
         })
-        playerData.loadAsync(USER)
-        expect.truthy(playerData.apply(USER, inPlace, nil).ok)
-        local after = playerData.read(USER, slice)
+        store.loadAsync(USER)
+        expect.truthy(store.apply(USER, inPlace, nil).ok)
+        local after = store.read(USER, slice)
         expect.equal(if after ~= nil then after.items[1].count else nil, 2)
     end)
 
@@ -142,8 +142,8 @@ return function(spec: SpecTypes.Spec)
         local environments: { ControlTypes.Environment } = { "studio", "live" }
         for _, environment in environments do
             local where: ControlTypes.Environment = if environment == "studio" then "studio" else "live"
-            local playerData, world, time = start(where)
-            local slice = playerData.slice({ key = "bag", default = bag() })
+            local store, world, time = start(where)
+            local slice = store.slice({ key = "bag", default = bag() })
             local slow = slice.operation({
                 name = "Bag.slow",
                 run = function(data: Bag, _: nil): (Bag?, nil)
@@ -160,11 +160,11 @@ return function(spec: SpecTypes.Spec)
                     return data, nil
                 end,
             })
-            playerData.loadAsync(USER)
-            playerData.apply(USER, quick, nil)
+            store.loadAsync(USER)
+            store.apply(USER, quick, nil)
             local quiet = #world.warnings
-            playerData.apply(USER, slow, nil)
-            playerData.apply(USER, slow, nil)
+            store.apply(USER, slow, nil)
+            store.apply(USER, slow, nil)
             local warned: { string } = {}
             for index = quiet + 1, #world.warnings do
                 table.insert(warned, world.warnings[index])
@@ -181,8 +181,8 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("an update or an operation that returns its argument fires nothing", function(expect)
-        local playerData, world = start("test")
-        local slice = playerData.slice({ key = "bag", default = bag(), writes = "clone" })
+        local store, world = start("test")
+        local slice = store.slice({ key = "bag", default = bag(), writes = "clone" })
         local same = slice.operation({
             name = "Bag.same",
             run = function(data: Bag, _: nil): (Bag?, string)
@@ -193,28 +193,28 @@ return function(spec: SpecTypes.Spec)
         slice.changed(function()
             heard += 1
         end)
-        playerData.loadAsync(USER)
-        local before = playerData.read(USER, slice)
+        store.loadAsync(USER)
+        local before = store.read(USER, slice)
         local updated = slice.update(USER, function(data: Bag): Bag?
             return data
         end)
         expect.truthy(updated.ok)
-        local applied = playerData.apply(USER, same, nil)
+        local applied = store.apply(USER, same, nil)
         expect.equal(if applied.ok then applied.value else nil, "nothing to do", "the result still comes back")
         expect.equal(heard, 0, "no changed")
-        expect.equal(rawequal(playerData.read(USER, slice), before), true, "the value is the same table")
+        expect.equal(rawequal(store.read(USER, slice), before), true, "the value is the same table")
         expect.equal(#world.failures, 0)
     end)
 
     spec.test("in copy mode a write equal to the old value is the old value and fires nothing", function(expect)
-        local playerData = start("test")
-        local slice = playerData.slice({ key = "bag", default = bag() })
+        local store = start("test")
+        local slice = store.slice({ key = "bag", default = bag() })
         local heard = 0
         slice.changed(function()
             heard += 1
         end)
-        playerData.loadAsync(USER)
-        local before = playerData.read(USER, slice)
+        store.loadAsync(USER)
+        local before = store.read(USER, slice)
         local updated = slice.update(USER, function(data: Bag): Bag?
             data.items[1].count += 1
             data.items[1].count -= 1
@@ -222,13 +222,13 @@ return function(spec: SpecTypes.Spec)
         end)
         expect.truthy(updated.ok)
         expect.equal(heard, 0)
-        expect.equal(rawequal(playerData.read(USER, slice), before), true)
+        expect.equal(rawequal(store.read(USER, slice), before), true)
     end)
 
     spec.test("an update refused by the inferred validator names the part that differs", function(expect)
-        local playerData = start("live")
-        local slice = playerData.slice({ key = "bag", default = bag() })
-        playerData.loadAsync(USER)
+        local store = start("live")
+        local slice = store.slice({ key = "bag", default = bag() })
+        store.loadAsync(USER)
         local result = slice.update(USER, function(data: Bag): Bag?
             local items = table.clone(data.items)
             items[2] = ({ id = "b", count = "two" } :: unknown) :: Item -- a wrong item, on purpose
@@ -240,29 +240,29 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("in copy mode an edit that makes a cycle is refused, not walked for ever", function(expect)
-        local playerData = start("live")
-        local slice = playerData.slice({ key = "bag", default = bag() })
-        playerData.loadAsync(USER)
+        local store = start("live")
+        local slice = store.slice({ key = "bag", default = bag() })
+        store.loadAsync(USER)
         local result = slice.update(USER, function(data: Bag): Bag?
             local looped = (data :: unknown) :: { [string]: unknown } -- a Bag with a field more, on purpose
             looped.self = data
             return data
         end)
         expect.equal(if result.ok then nil else result.reason, "Invalid")
-        expect.equal(playerData.read(USER, slice), bag())
+        expect.equal(store.read(USER, slice), bag())
     end)
 
     spec.test("in clone mode a live slice with its freeze off still gets a frozen value", function(expect)
-        local playerData = start("live")
-        local slice = playerData.slice({ key = "bag", default = bag(), freezeValues = false, writes = "clone" })
-        playerData.loadAsync(USER)
+        local store = start("live")
+        local slice = store.slice({ key = "bag", default = bag(), freezeValues = false, writes = "clone" })
+        store.loadAsync(USER)
         local result = slice.update(USER, function(data: Bag): Bag?
             -- A forgotten clone: changed in place, and the same table returned.
             data.items[1].count = 99
             return data
         end)
         expect.equal(if result.ok then nil else result.reason, "Raised", "the change in place raises")
-        local held = playerData.read(USER, slice)
+        local held = store.read(USER, slice)
         expect.equal(held and held.items[1].count, 1, "nothing changed unseen")
     end)
 
@@ -275,9 +275,9 @@ return function(spec: SpecTypes.Spec)
             }
         do
             local environment: ControlTypes.Environment = if case.environment == "live" then "live" else "studio"
-            local playerData, world, time = start(environment)
-            local slice = playerData.slice({ key = "bag", default = bag() })
-            playerData.loadAsync(USER)
+            local store, world, time = start(environment)
+            local slice = store.slice({ key = "bag", default = bag() })
+            store.loadAsync(USER)
             for count = 1, 30 do
                 time.now += case.gap
                 slice.update(USER, function(data: Bag): Bag?

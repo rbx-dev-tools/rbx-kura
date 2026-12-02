@@ -8,7 +8,7 @@ hide:
 <div class="pd-hero" markdown>
 <div class="pd-hero__main" markdown>
 
-# rbx-playerdata
+# KuraStore
 
 <p class="pd-hero__text">Player data that keeps what players own</p>
 
@@ -58,9 +58,9 @@ hide:
 
 <!-- example: home/savedValue -->
 ```luau
-local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
+local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
 
-local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+local coins = store.slice({ key = "coins", default = { balance = 0 } })
 
 local earn = coins.operation({
     name = "Coins.earn",
@@ -69,8 +69,8 @@ local earn = coins.operation({
     end,
 })
 
-playerData.loadAsync(player.UserId) -- in a game, `bindPlayers` loads each player who joins
-playerData.apply(player.UserId, earn, 10)
+store.loadAsync(player.UserId) -- in a game, `bindPlayers` loads each player who joins
+store.apply(player.UserId, earn, 10)
 ```
 
 The [getting started](getting-started.md) page builds a whole game from here, one step at a time.

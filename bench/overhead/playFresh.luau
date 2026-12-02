@@ -7,9 +7,9 @@ local function playFresh(): unknown
     local game = createOverheadGame(true)
     local saved: string? = nil
     game.run(function()
-        local loaded = game.playerData.loadAsync(OverheadFormat.PLAYER)
+        local loaded = game.store.loadAsync(OverheadFormat.PLAYER)
         if loaded.ok then
-            saved = game.playerData.saveAsync(OverheadFormat.PLAYER)
+            saved = game.store.saveAsync(OverheadFormat.PLAYER)
         end
     end)
     if saved ~= "Saved" then

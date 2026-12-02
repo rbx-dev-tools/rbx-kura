@@ -1,24 +1,24 @@
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local SwitchFormat = require("./SwitchFormat")
 local SwitchTypes = require("./SwitchTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local createManualPorts = require("../createManualPorts")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../../core/store/createPlayerData")
+local createStore = require("../../core/store/createStore")
 local runSwitches = require("./runSwitches")
 local watchPlugins = require("../../testing/watchPlugins")
 
 local POLL = SwitchFormat.SWITCH_POLL_SECONDS
 local STALE = SwitchFormat.SWITCH_STALE_SECONDS
-local SESSION: PlayerDataTypes.Session = { id = 1234567890, sessionId = "job#1", record = "player/u1234567890" }
+local SESSION: KuraTypes.Session = { id = 1234567890, sessionId = "job#1", record = "player/u1234567890" }
 
 -- The switches key, as the service holds it: what a tool wrote, how long a read takes and
 -- whether it fails. A read answers with the value the key held when it was sent.
 type Bench = {
     ports: TestingTypes.ManualPorts,
     switches: SwitchTypes.Switches,
-    plugin: PlayerDataTypes.Plugin,
+    plugin: KuraTypes.Plugin,
     write: (value: unknown) -> (),
     failing: (failing: boolean) -> (),
     latency: (seconds: number) -> (),
@@ -31,13 +31,13 @@ local function createBench(config: SwitchTypes.Config?, first: unknown, down: bo
     local ports = createManualPorts()
     local value: unknown = first
     local failing, latency, reads = down == true, slow or 0.25, 0
-    local playerData, plugins = watchPlugins(createPlayerData({
+    local store, plugins = watchPlugins(createStore({
         services = createMemoryWorld().server("job"),
         game = "mygame",
         dataVersion = 1,
         environment = "test",
     }))
-    local switches = runSwitches(playerData, {
+    local switches = runSwitches(store, {
         read = function(): unknown
             reads += 1
             local held, fails = value, failing

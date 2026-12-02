@@ -1,6 +1,6 @@
 -- The codec list of the Codecs for Roblox types page, on a slice: a record entry 1 wrote decodes
 -- with entry 1 and saves with entry 2, and the snapshot test and checkMigrations pass on it.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local asTable = require("../../../../src/libraries/asTable")
@@ -19,8 +19,8 @@ local json: Testing.Json = {
     end,
 }
 
-local function declare(playerData: PlayerData.PlayerData, codecs: { PlayerData.AnyCodec }, steps: number)
-    local migrations: { PlayerData.Migration } = {
+local function declare(store: Kura.Store, codecs: { Kura.AnyCodec }, steps: number)
+    local migrations: { Kura.Migration } = {
         {
             up = function(old: unknown): unknown
                 local home: { [unknown]: unknown } = table.clone(asTable(old) or {})
@@ -29,7 +29,7 @@ local function declare(playerData: PlayerData.PlayerData, codecs: { PlayerData.A
             end,
         },
     }
-    playerData.slice({
+    store.slice({
         key = "home",
         default = { spawn = r.Vector3.new(0, 5, 0), wall = r.Color3.new(1, 1, 1), lamps = {} },
         codec = codecs,
@@ -50,11 +50,11 @@ return function(spec: SpecTypes.Spec)
     spec.test("the snapshot test and checkMigrations pass on the slice, build after build", function(expect)
         local memory = createMemoryFiles()
         local builds = {
-            function(playerData: PlayerData.PlayerData)
-                declare(playerData, { homeCodecs[1] }, 0)
+            function(store: Kura.Store)
+                declare(store, { homeCodecs[1] }, 0)
             end,
-            function(playerData: PlayerData.PlayerData)
-                declare(playerData, homeCodecs, 1)
+            function(store: Kura.Store)
+                declare(store, homeCodecs, 1)
             end,
         }
         for _, build in builds do

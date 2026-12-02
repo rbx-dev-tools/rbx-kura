@@ -81,13 +81,13 @@ end
 
 local function joinAndEarn(stage: Stage)
     stage.players.join(USER_ID)
-    stage.game.playerData.apply(USER_ID, stage.game.earn, EARNED)
+    stage.game.store.apply(USER_ID, stage.game.earn, EARNED)
 end
 
 -- The game teleports the player, with no `cancelled`: only the visit knows who is present.
 local function teleport(stage: Stage, send: () -> ())
     stage.spawn(function()
-        stage.game.playerData.teleportAsync(USER_ID, function()
+        stage.game.store.teleportAsync(USER_ID, function()
             if not stage.players.present(USER_ID) then
                 stage.sentGone += 1
             end
@@ -197,19 +197,19 @@ local function run(story: Story, cut: Cut?): Ending
         end
     end)
     local game = createCoinsGame(world, "job-a")
-    local services = game.playerData.host.services -- the instance's: what bindPlayers reads
+    local services = game.store.host.services -- the instance's: what bindPlayers reads
     local players = createPlayersPort(services.tasks.spawn)
     services.players = players.port
-    bindPlayers(game.playerData, MESSAGES)
+    bindPlayers(game.store, MESSAGES)
     local held, mostHeld = 0, 0
-    game.playerData.signals.loaded.connect(function()
+    game.store.signals.loaded.connect(function()
         held += 1
         mostHeld = math.max(mostHeld, held)
     end)
-    game.playerData.signals.released.connect(function()
+    game.store.signals.released.connect(function()
         held -= 1
     end)
-    game.playerData.signals.sessionLost.connect(function()
+    game.store.signals.sessionLost.connect(function()
         held -= 1
     end)
     local stage: Stage = {
@@ -240,7 +240,7 @@ local function run(story: Story, cut: Cut?): Ending
         local before = memory.stored(STORE, KEY)
         memory.advance(SETTLE_SECONDS)
         away = {
-            held = game.playerData.sessionOf(USER_ID) ~= nil,
+            held = game.store.sessionOf(USER_ID) ~= nil,
             owner = owner,
             balance = balance,
             quiet = { before = before, after = memory.stored(STORE, KEY) },
@@ -249,7 +249,7 @@ local function run(story: Story, cut: Cut?): Ending
         memory.advance(SETTLE_SECONDS)
     end
 
-    local session = game.playerData.sessionOf(USER_ID)
+    local session = game.store.sessionOf(USER_ID)
     local owner = stored(memory)
     local ending: Ending = {
         calls = calls,

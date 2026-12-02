@@ -11,7 +11,7 @@ local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local InboxTypes = require("../../src/modules/inbox/InboxTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local gameTransfers = require("../game/gameTransfers")
 
 type CoreOperations = CoreAdapterTypes.CoreOperations
@@ -37,7 +37,7 @@ local function createCoreSend(
 
     return function(session, target, name, args): boolean
         local from, transfer = userOf(session), transfers[name]
-        local to: PlayerDataTypes.Id? = if target.userId ~= nil then target.userId else target.world
+        local to: KuraTypes.Id? = if target.userId ~= nil then target.userId else target.world
         if from == nil or transfer == nil or to == nil then
             return false
         end

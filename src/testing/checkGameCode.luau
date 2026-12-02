@@ -1,9 +1,9 @@
 -- The check that a game's code never yields nor raises where the library calls it (requirement
 -- A12), for a Lune spec of the game, next to `checkDeclarations`:
 --
---   checkGameCode(function(playerData)
---       Inventory.declare(playerData)
---       Shop.declare(playerData)
+--   checkGameCode(function(store)
+--       Inventory.declare(store)
+--       Shop.declare(store)
 --   end)
 --
 -- It declares the game on an instance of the test world, then calls each function of the game
@@ -16,22 +16,22 @@
 -- every hook, listener, collector, binder and plug-in the game registered runs once where the
 -- library calls it, and whatever the library reports is a failure. Raises with every failure,
 -- each with the function it names and its stack; a function that yields is stopped there.
-local PlayerDataTypes = require("../PlayerDataTypes")
+local KuraTypes = require("../KuraTypes")
 local TestingFormat = require("./TestingFormat")
 local callGame = require("../libraries/callGame")
 local codecList = require("../core/slices/codecList")
 local createMemoryWorld = require("./createMemoryWorld")
-local createPlayerData = require("../core/store/createPlayerData")
+local createStore = require("../core/store/createStore")
 local deepCopy = require("../libraries/deepCopy")
 local failureVerb = require("../libraries/failureVerb")
 local stepName = require("../core/slices/stepName")
 
-type Definition = PlayerDataTypes.SliceDefinition<unknown>
+type Definition = KuraTypes.SliceDefinition<unknown>
 
-local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -> (), samples: { [string]: unknown }?)
+local function checkGameCode(declare: (store: KuraTypes.Store) -> (), samples: { [string]: unknown }?)
     local world = createMemoryWorld()
     local services = world.server(TestingFormat.CHECK_SERVER)
-    local playerData = createPlayerData({ services = services, game = TestingFormat.CHECK_GAME, dataVersion = 1 })
+    local store = createStore({ services = services, game = TestingFormat.CHECK_GAME, dataVersion = 1 })
     local problems: { string } = {}
     local definitions: { Definition } = {}
 
@@ -47,17 +47,17 @@ local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -
     end
 
     -- What the game declares on the handle of each slice, and the handle itself for the visit.
-    local handles: { [string]: PlayerDataTypes.Slice<unknown> } = {}
+    local handles: { [string]: KuraTypes.Slice<unknown> } = {}
     local totalsOf: { [string]: { [string]: (data: unknown) -> number } } = {}
     local uniquesOf: { [string]: (data: unknown) -> { [string]: boolean } } = {}
 
-    local declared = table.clone(playerData)
-    declared.slice = function<T>(definition: PlayerDataTypes.SliceDefinition<T>): PlayerDataTypes.Slice<T>
+    local declared = table.clone(store)
+    declared.slice = function<T>(definition: KuraTypes.SliceDefinition<T>): KuraTypes.Slice<T>
         local key = definition.key
-        local handle = playerData.slice(definition)
+        local handle = store.slice(definition)
         -- T is erased for the lists of declarations, as it is for the registry.
         table.insert(definitions, (definition :: unknown) :: Definition)
-        handles[key] = (handle :: unknown) :: PlayerDataTypes.Slice<unknown>
+        handles[key] = (handle :: unknown) :: KuraTypes.Slice<unknown>
         totalsOf[key] = {}
         local watched = table.clone(handle)
         watched.total = function(name: string, measure: (data: T) -> number)
@@ -94,7 +94,7 @@ local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -
                 try(`{slice} codec decode`, true, codec.decode, stored)
             end
         end
-        local migrations: { PlayerDataTypes.Migration } = definition.migrations or {}
+        local migrations: { KuraTypes.Migration } = definition.migrations or {}
         for version, migration in migrations do
             local step = stepName(key, version, migration.label)
             local up = migration.up
@@ -115,7 +115,7 @@ local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -
     -- One visit, so the hooks run where the library calls them; the library reports what fails.
     -- It runs in a thread of the world, which the clock of the world moves on.
     local function visit()
-        local loaded = playerData.loadAsync(TestingFormat.CHECK_USER)
+        local loaded = store.loadAsync(TestingFormat.CHECK_USER)
         if not loaded.ok then
             table.insert(problems, `the load of a new player was refused ({loaded.reason})`)
             return
@@ -131,9 +131,9 @@ local function checkGameCode(declare: (playerData: PlayerDataTypes.PlayerData) -
                 )
             end
         end
-        playerData.saveAsync(TestingFormat.CHECK_USER)
-        playerData.releaseAsync(loaded.value)
-        local again = createPlayerData({
+        store.saveAsync(TestingFormat.CHECK_USER)
+        store.releaseAsync(loaded.value)
+        local again = createStore({
             services = world.server(TestingFormat.CHECK_OTHER_SERVER),
             game = TestingFormat.CHECK_GAME,
             dataVersion = 1,

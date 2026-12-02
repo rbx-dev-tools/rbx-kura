@@ -4,7 +4,7 @@
 -- lists every page.
 local ControlFormat = require("../../../src/core/control/ControlFormat")
 local DocsFormat = require("./DocsFormat")
-local PlayerData = require("../../../src")
+local Kura = require("../../../src")
 local SpecTypes = require("../../spec/SpecTypes")
 local adviceFor = require("./reference/adviceFor")
 local fs = require("@lune/fs")
@@ -93,7 +93,7 @@ return function(spec: SpecTypes.Spec)
             local cell = string.match(page, `\n| \`{reason}\` | [^|]* | (%a+)`)
             expect.truthy(cell, `{REASONS} has no row for {reason}`)
             -- Luau cannot tell that a text read from the union's own source is one of its members.
-            local advice = adviceFor((reason :: unknown) :: PlayerData.Reason)
+            local advice = adviceFor((reason :: unknown) :: Kura.Reason)
             expect.equal(cell and string.lower(cell), advice, `the advice for {reason}`)
         end
     end)

@@ -1,12 +1,12 @@
 -- Recipes page: perks a player is granted and that can be taken back.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
 type Perks = { owned: { [string]: boolean } }
 
 -- Call it before any player is loaded.
-return function(playerData: PlayerData.PlayerData)
-    local perks = playerData.slice<<Perks>>({ key = "perks", default = { owned = {} } })
+return function(store: Kura.Store)
+    local perks = store.slice<<Perks>>({ key = "perks", default = { owned = {} } })
     -- `data` is a private copy an operation may change in place and return.
     local grant = perks.operation({
         name = "Perks.grant",
@@ -33,7 +33,7 @@ return function(playerData: PlayerData.PlayerData)
         end,
     })
     local function has(userId: number, perk: string): boolean
-        local held = playerData.read(userId, perks)
+        local held = store.read(userId, perks)
         return held ~= nil and held.owned[perk] == true
     end
     return { grant = grant, revoke = revoke, has = has }

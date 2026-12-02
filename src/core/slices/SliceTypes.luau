@@ -1,11 +1,11 @@
 -- Types of the slices as the core keeps them: a declaration with its types erased, so one registry
--- holds the slices of every feature. The typed handle a game uses is `PlayerDataTypes.Slice<T>`.
+-- holds the slices of every feature. The typed handle a game uses is `KuraTypes.Slice<T>`.
 local ControlTypes = require("../control/ControlTypes")
+local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../naming/NamingTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordTypes = require("../record/RecordTypes")
 
--- A slice declaration as the registry receives it: `PlayerDataTypes.SliceDefinition<T>` with T
+-- A slice declaration as the registry receives it: `KuraTypes.SliceDefinition<T>` with T
 -- erased.
 export type Definition = {
     key: string,
@@ -14,12 +14,12 @@ export type Definition = {
     default: unknown,
     studio: unknown?,
     validate: ((value: unknown) -> boolean)?,
-    migrations: { PlayerDataTypes.Migration }?,
-    -- One codec or a list of them (`PlayerDataTypes.SliceDefinition`), checked by `codecList`.
+    migrations: { KuraTypes.Migration }?,
+    -- One codec or a list of them (`KuraTypes.SliceDefinition`), checked by `codecList`.
     codec: unknown?,
     maxBytes: number?,
     refuseBuffers: boolean?,
-    -- The settings of the slice (design 18.1), resolved by `createPlayerData`; a registry built by
+    -- The settings of the slice (design 18.1), resolved by `createStore`; a registry built by
     -- hand gets the defaults.
     freezeValues: boolean?,
     writes: ControlTypes.Writes?,
@@ -47,7 +47,7 @@ export type Entry = {
     totals: { [string]: (data: unknown) -> number },
     uniques: ((data: unknown) -> { [string]: boolean })?,
     -- The steps of the slice, in order: the position of a step is its version (S2).
-    migrations: { PlayerDataTypes.Migration },
+    migrations: { KuraTypes.Migration },
     -- Every codec entry, oldest first: a load decodes with the entry of the stored codec version,
     -- and `encode` is the last one's, what saves write (S4). Empty for a slice stored as it is.
     codecs: { Codec },
@@ -88,7 +88,7 @@ export type Retired = {
     key: string,
     kind: NamingTypes.RecordKind?,
     site: string?,
-    migrations: { PlayerDataTypes.Migration },
+    migrations: { KuraTypes.Migration },
     codecs: { Codec },
 }
 
@@ -97,7 +97,7 @@ export type Retired = {
 export type Lists = {
     key: string,
     kind: NamingTypes.RecordKind?,
-    migrations: { PlayerDataTypes.Migration },
+    migrations: { KuraTypes.Migration },
     codecs: { Codec },
 }
 

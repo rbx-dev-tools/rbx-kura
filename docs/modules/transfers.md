@@ -8,15 +8,15 @@ A **transfer** pairs a debit operation on the sender with a credit operation on 
 
 <!-- example: modules/gifts -->
 ```luau
-local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require(game:GetService("ServerStorage").Kura)
 
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } } -- sword id -> true
 
-return function(playerData: PlayerData.PlayerData)
-    local inbox = PlayerData.createInbox(playerData) -- before any player is loaded
+return function(store: Kura.Store)
+    local inbox = Kura.createInbox(store) -- before any player is loaded
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = store.slice({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
@@ -43,7 +43,7 @@ return function(playerData: PlayerData.PlayerData)
     local coinGift = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
 
     -- Items that exist once: the library follows each id from one record to the other.
-    local swords = playerData.slice({ key = "swords", default = { owned = {} :: { [string]: boolean } } })
+    local swords = store.slice({ key = "swords", default = { owned = {} :: { [string]: boolean } } })
     swords.uniques(function(data)
         return data.owned
     end)
@@ -69,7 +69,7 @@ return function(playerData: PlayerData.PlayerData)
     local swordGift = inbox.transfer({ name = "Swords.gift", debit = giveSword, credit = receiveSword })
 
     -- Never yields. The same arguments go to the debit and to the credit.
-    local function sendCoins(fromId: number, toId: number, amount: number): PlayerData.Reason?
+    local function sendCoins(fromId: number, toId: number, amount: number): Kura.Reason?
         local sent = inbox.send(fromId, toId, coinGift, { amount = amount })
         local answer = sent.result()
         if sent.status() == "failed" and answer ~= nil and not answer.ok then
@@ -84,7 +84,7 @@ return function(playerData: PlayerData.PlayerData)
         return nil
     end
 
-    local function sendSword(fromId: number, toId: number, swordId: string): PlayerData.Pending<nil>
+    local function sendSword(fromId: number, toId: number, swordId: string): Kura.Pending<nil>
         return inbox.send(fromId, toId, swordGift, { id = swordId })
     end
 
@@ -106,7 +106,7 @@ A deposit into a world record is a transfer to a string id. Give it the channel 
 
 ## The calls
 
-`createInbox(playerData, config?)` registers the module, **before any player is loaded**. The config sets the quotas: `inboxMaxEntries` (100 entries waiting in one inbox), `inboxMaxPerSender` (10 of one sender among them) and `outboxMaxEntries` (20 transfers of a sender not yet acknowledged).
+`createInbox(store, config?)` registers the module, **before any player is loaded**. The config sets the quotas: `inboxMaxEntries` (100 entries waiting in one inbox), `inboxMaxPerSender` (10 of one sender among them) and `outboxMaxEntries` (20 transfers of a sender not yet acknowledged).
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -153,13 +153,13 @@ A dropped item **stays in the dropper's record**, marked as on the ground, until
 
 <!-- example: modules/drops -->
 ```luau
-local PlayerData = require(game:GetService("ServerStorage").PlayerData)
+local Kura = require(game:GetService("ServerStorage").Kura)
 
 type Bag = { swords: { [string]: { dropped: boolean } } }
 
-return function(playerData: PlayerData.PlayerData, inbox: PlayerData.Inbox)
-    local drops = PlayerData.createDrops(playerData, inbox) -- before any player is loaded
-    local bag = playerData.slice<<Bag>>({ key = "bag", default = { swords = {} } })
+return function(store: Kura.Store, inbox: Kura.Inbox)
+    local drops = Kura.createDrops(store, inbox) -- before any player is loaded
+    local bag = store.slice<<Bag>>({ key = "bag", default = { swords = {} } })
     -- A dropped sword stays in the record, so it stays listed here.
     bag.uniques(function(data)
         local held: { [string]: boolean } = {}
@@ -212,10 +212,10 @@ return function(playerData: PlayerData.PlayerData, inbox: PlayerData.Inbox)
         bag = bag,
         add = add,
         -- The item id first, then the arguments the four operations are given.
-        drop = function(userId: number, swordId: string): PlayerData.Result<nil>
+        drop = function(userId: number, swordId: string): Kura.Result<nil>
             return drops.drop(userId, sword, swordId, { id = swordId })
         end,
-        pickUp = function(pickerId: number, swordId: string): PlayerData.Pending<nil>
+        pickUp = function(pickerId: number, swordId: string): Kura.Pending<nil>
             return drops.pickUp(pickerId, swordId)
         end,
         takeBack = drops.takeBack,
@@ -224,7 +224,7 @@ return function(playerData: PlayerData.PlayerData, inbox: PlayerData.Inbox)
 end
 ```
 
-`createDrops(playerData, inbox, config?)` needs the inbox and is also created before any player is loaded. `config.returnSeconds` is how long an item stays on the ground (300 by default).
+`createDrops(store, inbox, config?)` needs the inbox and is also created before any player is loaded. `config.returnSeconds` is how long an item stays on the ground (300 by default).
 
 | Call | Yields | What it does |
 |---|---|---|

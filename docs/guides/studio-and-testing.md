@@ -9,20 +9,20 @@ A Studio session uses real data stores, and needs two things.
 1. **API access.** In the experience: Game Settings, Security, *Enable Studio Access to API Services*.
 2. **A universe.** A place file built by Rojo and opened from disk has none. Publish the place once, or, in the edit session before you press Play, give it the ids of a published experience in the command bar: `game:SetUniverseId(1234567890)` then `game:SetPlaceId(1234567890)`, with your own ids.
 
-Without them every data store call raises. Roblox's errors, as measured in Studio, read `502: API Services rejected request with error. Error code: 7 Reason: Studio access to APIs is not allowed.` for a read and `403: Cannot write to DataStore from studio if API access is not enabled.` for a write. The library meets the first one with **one probing read** when the instance starts in Studio, and then keeps the records of the server in **memory stores** until it stops, with one warning that names the cause (`playerData.storage()` answers `"memory"`). A throttle or an outage is no such cause: those keep the data stores, and a load that cannot reach them answers `Timeout` after 90 seconds, as on a live server. Memory stores keep nothing between two sessions: turn API access on when a test needs data that lasts, or set `storage = "roblox"` to have no fallback at all ([Options](../reference/options.md#storage)).
+Without them every data store call raises. Roblox's errors, as measured in Studio, read `502: API Services rejected request with error. Error code: 7 Reason: Studio access to APIs is not allowed.` for a read and `403: Cannot write to DataStore from studio if API access is not enabled.` for a write. The library meets the first one with **one probing read** when the instance starts in Studio, and then keeps the records of the server in **memory stores** until it stops, with one warning that names the cause (`store.storage()` answers `"memory"`). A throttle or an outage is no such cause: those keep the data stores, and a load that cannot reach them answers `Timeout` after 90 seconds, as on a live server. Memory stores keep nothing between two sessions: turn API access on when a test needs data that lasts, or set `storage = "roblox"` to have no fallback at all ([Options](../reference/options.md#storage)).
 
 The server script is the same as in production. It hands the library nothing of the engine: on Roblox the library finds `game`, `task` and the rest itself.
 
 <!-- example: studio/serverScript -->
 ```luau
 local ServerStorage = game:GetService("ServerStorage")
-local PlayerData = require(ServerStorage.PlayerData)
+local Kura = require(ServerStorage.Kura)
 local declareCoins = require(ServerStorage.Game.declareCoins)
 
-local playerData = PlayerData.createPlayerData({ game = "mygame", dataVersion = 1 })
-declareCoins(playerData) -- every slice, operation and module, before any player is loaded
+local store = Kura.createStore({ game = "mygame", dataVersion = 1 })
+declareCoins(store) -- every slice, operation and module, before any player is loaded
 
-PlayerData.bindPlayers(playerData, {
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -45,7 +45,7 @@ PlayerData.bindPlayers(playerData, {
 
 - A write in copy mode that takes more than about 1 ms warns once per slice, and names the mode that costs less.
 
-Errors the library reports start with `[playerdata]` in the output.
+Errors the library reports start with `[kura]` in the output.
 
 ## Test players in Studio
 
@@ -61,7 +61,7 @@ Lune has no Roblox engine, so every instance a spec makes is given the services 
 
 <!-- example: studio/memoryWorld -->
 ```luau
-local PlayerData = require("../vendor/rbx-playerdata/src")
+local Kura = require("../vendor/rbx-playerdata/src")
 local Testing = require("../vendor/rbx-playerdata/src/testing")
 local declareCoins = require("../src/server/declareCoins")
 
@@ -69,8 +69,8 @@ local USER = 1234567890
 local world = Testing.createMemoryWorld()
 
 local function startServer(jobId: string)
-    local playerData = PlayerData.createPlayerData({ services = world.server(jobId), game = "mygame", dataVersion = 1 })
-    return playerData, declareCoins(playerData)
+    local store = Kura.createStore({ services = world.server(jobId), game = "mygame", dataVersion = 1 })
+    return store, declareCoins(store)
 end
 
 local a, game = startServer("server-a")
@@ -137,31 +137,31 @@ Each server of the world has players. Give its services to the instance, which `
 
 <!-- example: studio/players -->
 ```luau
-local PlayerData = require("../vendor/rbx-playerdata/src")
+local Kura = require("../vendor/rbx-playerdata/src")
 local Testing = require("../vendor/rbx-playerdata/src/testing")
 local declareCoins = require("../src/server/declareCoins")
 
 local USER = 1234567890
 local world = Testing.createMemoryWorld()
 local services = world.server("server-a") -- its players port is `world.players("server-a")`
-local playerData = PlayerData.createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
-local game = declareCoins(playerData)
-PlayerData.bindPlayers(playerData, {
+local store = Kura.createStore({ services = services, game = "mygame", dataVersion = 1 })
+local game = declareCoins(store)
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
 
 local players = world.players("server-a")
 players.join(USER) -- PlayerAdded: bindPlayers loads the profile
-assert(playerData.forPlayer({ UserId = USER }).apply(game.earn, 25).ok, "earned")
+assert(store.forPlayer({ UserId = USER }).apply(game.earn, 25).ok, "earned")
 players.leave(USER) -- PlayerRemoving: bindPlayers saves and releases it
-assert(playerData.sessionOf(USER) == nil, "released")
+assert(store.sessionOf(USER) == nil, "released")
 
 -- The same player on another server finds what the first one saved.
 local servicesB = world.server("server-b")
-local b = PlayerData.createPlayerData({ services = servicesB, game = "mygame", dataVersion = 1 })
+local b = Kura.createStore({ services = servicesB, game = "mygame", dataVersion = 1 })
 local again = declareCoins(b)
-PlayerData.bindPlayers(b, { loadFailed = "Rejoin.", sessionLost = "Moved." })
+Kura.bindPlayers(b, { loadFailed = "Rejoin.", sessionLost = "Moved." })
 world.players("server-b").join(USER)
 local held = b.read(USER, again.coins)
 assert(held ~= nil and held.balance == 25, "saved at the departure")
@@ -187,16 +187,16 @@ It declares those five globals only, `unknown` but `warn`, so a script of the ga
 
 <!-- example: studio/declarations -->
 ```luau
-local PlayerData = require("../vendor/rbx-playerdata/src")
+local Kura = require("../vendor/rbx-playerdata/src")
 local Testing = require("../vendor/rbx-playerdata/src/testing")
 local declareCoins = require("../src/server/declareCoins")
 
 -- Raises on the first collision: two slices with one key, two operations with one name, a slice
 -- named like a zone of a module.
-Testing.checkDeclarations(function(playerData)
-    PlayerData.createReceipts(playerData)
-    PlayerData.createInbox(playerData)
-    declareCoins(playerData)
+Testing.checkDeclarations(function(store)
+    Kura.createReceipts(store)
+    Kura.createInbox(store)
+    declareCoins(store)
 end)
 ```
 
@@ -234,7 +234,7 @@ JSON encoder. A buffer in a stored form (`codecs.bytes`, `codecs.compact`) is ke
 
 <!-- example: studio/snapshots -->
 ```luau
-local PlayerData = require("../vendor/rbx-playerdata/src")
+local Kura = require("../vendor/rbx-playerdata/src")
 local Testing = require("../vendor/rbx-playerdata/src/testing")
 local declareCoins = require("../src/server/declareCoins")
 local fs = require("@lune/fs")
@@ -244,8 +244,8 @@ local serde = require("@lune/serde")
 local SNAPSHOTS = "snapshots"
 
 -- Every slice of the game, as its servers declare them.
-local function declareAll(playerData: PlayerData.PlayerData)
-    declareCoins(playerData)
+local function declareAll(store: Kura.Store)
+    declareCoins(store)
 end
 
 -- The library touches no file itself: it is handed these.

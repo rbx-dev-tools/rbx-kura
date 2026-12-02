@@ -43,7 +43,7 @@ return function(spec: SpecTypes.Spec)
         for _, scenario in scenarios do
             if scenario.name == "reserveKept50" or scenario.name == "reserveKept100" then
                 ran += 1
-                local report = checkHistory(runScenario(scenario, adapterFactories.playerdata(), 1))
+                local report = checkHistory(runScenario(scenario, adapterFactories.kura(), 1))
                 expect.equal(report.violations, {}, scenario.name)
                 expect.equal(report.metrics.throttled, 0, scenario.name)
             end

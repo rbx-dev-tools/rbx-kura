@@ -1,4 +1,4 @@
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TradeFormat = require("../../../bench/transactions/TradeFormat")
 local TransactionFormat = require("./TransactionFormat")
@@ -202,7 +202,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("the module refuses a core that does not keep changes away from a reserved slice", function(expect)
         local problem = safeRun(function()
-            createTransactionBench(function(host: PlayerDataTypes.Host)
+            createTransactionBench(function(host: KuraTypes.Host)
                 host.supports = function(hook: string): boolean
                     return hook ~= "changeBlocked"
                 end

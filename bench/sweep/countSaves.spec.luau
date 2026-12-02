@@ -11,7 +11,7 @@ return function(spec: SpecTypes.Spec)
         if scenario == nil then
             return
         end
-        local result = runScenario(scenario, adapterFactories.playerdata(), 1)
+        local result = runScenario(scenario, adapterFactories.kura(), 1)
         local tally = countSaves(result)
         -- The test game acts every one to three seconds: nearly every write carries a change.
         expect.truthy(tally.changed > 0, "writes that carry a change")

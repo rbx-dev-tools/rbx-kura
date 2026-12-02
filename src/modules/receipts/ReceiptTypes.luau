@@ -1,7 +1,7 @@
 -- Types of the receipts module (design 11.2, requirement T5).
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 
-export type Id = PlayerDataTypes.Id
+export type Id = KuraTypes.Id
 
 -- The table the platform hands to ProcessReceipt, as much of it as the module reads.
 export type ReceiptInfo = {
@@ -48,7 +48,7 @@ export type SessionState = {
 
 -- What `processReceipt` works with: the state `createReceipts` holds.
 export type Context = {
-    host: PlayerDataTypes.Host,
+    host: KuraTypes.Host,
     -- By session id.
     states: { [string]: SessionState },
     grants: { [number]: Grant },
@@ -62,7 +62,7 @@ export type Receipts = {
     -- nothing once another replaced it (design 31.5).
     handle: <A, R>(
         productId: number,
-        operation: PlayerDataTypes.Operation<A, R>,
+        operation: KuraTypes.Operation<A, R>,
         argsOf: (receipt: ReceiptInfo) -> A
     ) -> () -> (),
     -- Binds a product to a grant the game writes itself: for someone else, or outside the profile.

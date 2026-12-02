@@ -2,12 +2,12 @@
 -- transaction, for the module that makes it: pending, then settled once as done, failed or
 -- unresolved, with its result. A thread that awaits it is woken through `resume`, the thread
 -- form of the injected `task.spawn` (requirement E12); an error in a listener goes to `raise`.
+local KuraTypes = require("../KuraTypes")
 local LibraryTypes = require("./LibraryTypes")
-local PlayerDataTypes = require("../PlayerDataTypes")
 local createGate = require("./createGate")
 local createSignal = require("./createSignal")
 
-type Result = PlayerDataTypes.Result<nil>
+type Result = KuraTypes.Result<nil>
 type Report = (message: string) -> ()
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
@@ -18,14 +18,14 @@ local function createPending(
     id: string,
     resume: LibraryTypes.Resume,
     raise: (message: string) -> ()
-): PlayerDataTypes.PendingControl<nil>
+): KuraTypes.PendingControl<nil>
     local arrived = createFlag(resume)
-    local status: PlayerDataTypes.PendingStatus = "pending"
+    local status: KuraTypes.PendingStatus = "pending"
     local held: Result? = nil
     -- Each listener is called once, by the settle or at once when it came after.
     local settledSignal = createSettledSignal(raise, nil)
 
-    local function settle(settledAs: PlayerDataTypes.PendingStatus, result: Result)
+    local function settle(settledAs: KuraTypes.PendingStatus, result: Result)
         if status ~= "pending" or settledAs == "pending" then
             return
         end
@@ -53,9 +53,9 @@ local function createPending(
         return result
     end
 
-    local pending: PlayerDataTypes.Pending<nil> = {
+    local pending: KuraTypes.Pending<nil> = {
         id = id,
-        status = function(): PlayerDataTypes.PendingStatus
+        status = function(): KuraTypes.PendingStatus
             return status
         end,
         result = function(): Result?

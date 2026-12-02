@@ -1,7 +1,7 @@
 -- Watches one slice in every record this server holds (requirement A22): `watch` is called with
 -- the slice's value in each record held now, then with each new value (`changed`), and with its
 -- value in each record loaded later (`loaded`). A record of a kind that does not hold the slice is
--- skipped. Nothing is called when a session ends: `playerData.observe` tells that. Returns the
+-- skipped. Nothing is called when a session ends: `store.observe` tells that. Returns the
 -- function that stops both.
 --
 -- `watch` is game code (A12): it runs through the yield check, as a listener of `changed` and of

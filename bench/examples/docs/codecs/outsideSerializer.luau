@@ -16,11 +16,11 @@ local Serializer = {
 }
 
 --- page
-local PlayerData = require("../../../../src") -- shown: local PlayerData = require(path.to.PlayerData)
+local Kura = require("../../../../src") -- shown: local Kura = require(path.to.Kura)
 
 -- Its stored form is a buffer, which a data store keeps as JSONEncode writes one. A live value
 -- never holds the buffer: decode gives the serializer's value back.
-local serialized: PlayerData.AnyCodec = {
+local serialized: Kura.AnyCodec = {
     encode = function(home: Home): unknown
         return Serializer.serialize(home)
     end,

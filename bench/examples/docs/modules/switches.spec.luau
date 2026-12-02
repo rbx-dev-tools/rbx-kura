@@ -1,4 +1,4 @@
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local declareSwitches = require("./switches")
@@ -11,13 +11,13 @@ return function(spec: SpecTypes.Spec)
         local world = Testing.createMemoryWorld()
         local services = world.server("a")
         services.server.isStudio = true
-        local playerData = PlayerData.createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
-        local game = declareSwitches(playerData)
-        local receipts = PlayerData.createReceipts(playerData)
+        local store = Kura.createStore({ services = services, game = "mygame", dataVersion = 1 })
+        local game = declareSwitches(store)
+        local receipts = Kura.createReceipts(store)
         receipts.handleWith(501, function(_): boolean
             return true
         end)
-        expect.truthy(playerData.loadAsync(USER).ok)
+        expect.truthy(store.loadAsync(USER).ok)
         expect.truthy(game.switches.get("shop"), "the default, while the key holds nothing")
         expect.equal(game.coinsPerRound(), 10)
 
@@ -25,11 +25,11 @@ return function(spec: SpecTypes.Spec)
         switchTool({
             GetService = function(_: unknown, _: string)
                 return {
-                    GetDataStore = function(_: unknown, store: string)
+                    GetDataStore = function(_: unknown, storeName: string)
                         return {
                             SetAsync = function(_: unknown, key: string, value: unknown)
-                                written = `{store}/{key}`
-                                world.put(store, key, value)
+                                written = `{storeName}/{key}`
+                                world.put(storeName, key, value)
                             end,
                         }
                     end,
@@ -47,8 +47,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("a channel the defaults leave out is closed", function(expect)
         local world = Testing.createMemoryWorld()
         local services = world.server("a")
-        local playerData = PlayerData.createPlayerData({ services = services, game = "mygame", dataVersion = 1 })
-        local game = declareSwitches(playerData)
+        local store = Kura.createStore({ services = services, game = "mygame", dataVersion = 1 })
+        local game = declareSwitches(store)
         expect.equal(game.switches.get("deposits"), false)
         game.switches.stop()
     end)

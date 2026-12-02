@@ -8,7 +8,7 @@
 --
 -- `working` holds the values earlier steps of the same change gave other slices. A codec that
 -- raises or yields here counts for nothing: the save reports it.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local SliceFormat = require("../slices/SliceFormat")
 local SliceTypes = require("../slices/SliceTypes")
@@ -54,7 +54,7 @@ local function recordRefusal(
     key: string,
     new: unknown,
     working: { [string]: unknown }?
-): (PlayerDataTypes.Reason?, string?)
+): (KuraTypes.Reason?, string?)
     local total, grew = 0, false
     for _, other in context.slices.order do
         if other ~= key and session.data[other] == nil and (working == nil or working[other] == nil) then

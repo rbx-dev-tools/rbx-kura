@@ -41,7 +41,7 @@ local crashInTrade: ScenarioTypes.Scenario = {
 
 return function(spec: SpecTypes.Spec)
     spec.test("the rest pass resolves the records a crash left prepared, and clears the keys", function(expect)
-        local adapter = adapterFactories.playerdata()
+        local adapter = adapterFactories.kura()
         local unswept: AdapterTypes.Adapter = table.clone(adapter)
         unswept.capabilities = table.clone(adapter.capabilities)
         unswept.capabilities.sweep = false

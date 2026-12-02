@@ -8,7 +8,7 @@
 -- ReplicatedStorage and requires nothing.
 
 -- Names of modules of the library: any of them on a client means the library replicated.
-local LIBRARY_NAMES = { "createPlayerData", "PlayerDataTypes", "createRobloxServices", "bindPlayers", "saveSession" }
+local LIBRARY_NAMES = { "createStore", "KuraTypes", "createRobloxServices", "bindPlayers", "saveSession" }
 local SERVER_ONLY = { "ServerStorage", "ServerScriptService" }
 
 type Verdict = { ok: boolean, detail: string, facts: { [string]: string | number | boolean } }

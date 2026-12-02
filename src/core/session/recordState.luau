@@ -7,7 +7,7 @@
 -- that ended leaves no trace: the server keeps nothing per id once a session is over, so "None"
 -- covers a record never loaded here, a released one and a load that stopped. `released` says how
 -- a session ended, and `loadAsync` and `waitForLoad` why a load stopped.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local nameRecord = require("../naming/nameRecord")
@@ -15,7 +15,7 @@ local nameRecord = require("../naming/nameRecord")
 local function recordState(
     context: SessionTypes.Context,
     id: SessionTypes.Id
-): (PlayerDataTypes.RecordState, PlayerDataTypes.LoadPhase?)
+): (KuraTypes.RecordState, KuraTypes.LoadPhase?)
     local name = nameRecord(context.naming, id, context.services.server.isStudio)
     local session = context.sessions[name.store .. "/" .. name.key]
     if session == nil then

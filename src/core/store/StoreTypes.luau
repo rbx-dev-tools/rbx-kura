@@ -1,21 +1,21 @@
 -- Types of the store: what the synchronous calls answer inside the core, before the public table
--- gives them their typed shape (`PlayerDataTypes.Result<R>`).
+-- gives them their typed shape (`KuraTypes.Result<R>`).
 
 local ControlTypes = require("../control/ControlTypes")
+local KuraTypes = require("../../KuraTypes")
 local OperationTypes = require("../operations/OperationTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local SliceTypes = require("../slices/SliceTypes")
 
 -- The answer of a call on a session's memory, with its types erased.
 export type Outcome = {
     ok: boolean,
     -- Set when not ok.
-    reason: PlayerDataTypes.Reason?,
+    reason: KuraTypes.Reason?,
     detail: unknown?,
     -- Set when ok: the new value of an update, the result of an operation.
     value: unknown,
     -- Set when one step of several was refused (`refuseStep`, A19).
-    step: PlayerDataTypes.StepRefusal?,
+    step: KuraTypes.StepRefusal?,
 }
 
 -- One change of a slice, ready to be kept: what `applyAll` gathers before it commits anything. A
@@ -97,14 +97,14 @@ export type PlayerMessages = {
 export type VisitPhase = "loading" | "present" | "gone"
 
 -- One visit of a player: where it stands, and the session it holds.
-export type Visit = { phase: VisitPhase, session: PlayerDataTypes.Session? }
+export type Visit = { phase: VisitPhase, session: KuraTypes.Session? }
 
 -- The calls of an instance for an admin, a test or the right to erasure (`createAdminApi`, A28).
 export type AdminApi = {
-    resetAsync: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Result<PlayerDataTypes.SaveOutcome>,
-    eraseAsync: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Result<nil>,
-    readQuarantineAsync: (id: PlayerDataTypes.Id) -> PlayerDataTypes.Result<PlayerDataTypes.QuarantineCopy?>,
-    repairCorruptAsync: (id: PlayerDataTypes.Id, record: unknown) -> PlayerDataTypes.Result<nil>,
+    resetAsync: (id: KuraTypes.Id) -> KuraTypes.Result<KuraTypes.SaveOutcome>,
+    eraseAsync: (id: KuraTypes.Id) -> KuraTypes.Result<nil>,
+    readQuarantineAsync: (id: KuraTypes.Id) -> KuraTypes.Result<KuraTypes.QuarantineCopy?>,
+    repairCorruptAsync: (id: KuraTypes.Id, record: unknown) -> KuraTypes.Result<nil>,
 }
 
 return nil

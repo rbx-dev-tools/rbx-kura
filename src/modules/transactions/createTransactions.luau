@@ -2,7 +2,7 @@
 -- holds that happen in all of them or in none (T2). Call it before any player is loaded. A game
 -- without trades never calls it, and its records carry no zone `tx`.
 --
---   local transactions = createTransactions(playerData)
+--   local transactions = createTransactions(store)
 --   local trade = transactions.transact({
 --       transactions.step(sellerId, giveSword, { id = swordId }),
 --       transactions.step(buyerId, takeSword, { id = swordId }),
@@ -11,15 +11,15 @@
 --   })
 --
 -- The decisions go to the built-in decision store unless `config.decisions` gives another.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local TransactionTypes = require("./TransactionTypes")
 local registerTransactions = require("./registerTransactions")
 
 local function createTransactions(
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     config: TransactionTypes.Config?
 ): TransactionTypes.Transactions
-    return (registerTransactions(playerData.host, config))
+    return (registerTransactions(store.host, config))
 end
 
 return createTransactions

@@ -1,11 +1,11 @@
 -- Recipes page: a player's data exported for a data-access request.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
 -- Yields. `encode` is `HttpService:JSONEncode` in a game: every slice comes in its stored form,
 -- plain tables that JSON holds, whatever its codec decodes to.
-local function exportPlayer(playerData: PlayerData.PlayerData, userId: number, encode: (unknown) -> string): string
-    local exported = playerData.exportAsync(userId)
+local function exportPlayer(store: Kura.Store, userId: number, encode: (unknown) -> string): string
+    local exported = store.exportAsync(userId)
     if not exported.ok then
         return `Not exported: {exported.reason}, try again later.` -- "Closing": the server is stopping
     end

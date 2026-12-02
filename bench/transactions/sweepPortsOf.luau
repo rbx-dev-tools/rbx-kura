@@ -2,7 +2,7 @@
 -- (`openSweepSession`), the decision store the transactions module of that server writes, and the
 -- clock of the server. The one copy the trade scenarios (`createTradeNode`) and the sweep tool of
 -- the core's adapter (`createCoreSweep`) both build their sweep on.
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local TradeTypes = require("./TradeTypes")
 local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
 local openSweepSession = require("./openSweepSession")
@@ -14,10 +14,10 @@ local function sweepPortsOf(
 ): TransactionTypes.SweepPorts
     return {
         decisions = decisions,
-        open = function(record: string): (PlayerDataTypes.Session?, string?)
+        open = function(record: string): (KuraTypes.Session?, string?)
             return openSweepSession(core, record)
         end,
-        close = function(session: PlayerDataTypes.Session)
+        close = function(session: KuraTypes.Session)
             core.release(session)
         end,
         zone = core.host.zone,

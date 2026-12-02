@@ -26,7 +26,7 @@
 --                          no session to release yet: the visit is remembered for the time a load
 --                          may take, and the session that reload announces is released at once.
 --                          A session the game loads itself meanwhile is left alone.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("../session/SessionFormat")
 local StoreFormat = require("./StoreFormat")
@@ -36,29 +36,26 @@ local teleportKeepsPlayer = require("./teleportKeepsPlayer")
 
 type Visit = StoreTypes.Visit
 
-local function bindPlayers(
-    playerData: PlayerDataTypes.PlayerData,
-    given: StoreTypes.PlayerMessages?
-): PlayerDataTypes.Cleanup
-    -- The services the instance was made with (`createPlayerData`).
-    local services: ServiceTypes.Services = playerData.host.services
+local function bindPlayers(store: KuraTypes.Store, given: StoreTypes.PlayerMessages?): KuraTypes.Cleanup
+    -- The services the instance was made with (`createStore`).
+    local services: ServiceTypes.Services = store.host.services
     local messages: StoreTypes.PlayerMessages = given
         or { loadFailed = StoreFormat.LOAD_FAILED_MESSAGE, sessionLost = StoreFormat.SESSION_LOST_MESSAGE }
     local players = services.players
     if players == nil then
         error("bindPlayers needs the players port of the services", 0)
     end
-    local host = playerData.host
+    local host = store.host
     -- From here every slice is declared: one declared later raises, naming this call (A15), whether
     -- or not a player came yet. A game whose declarations cannot work together fails here in Studio.
     host.sealDeclarations("bindPlayers")
     -- The start fails before any player is loaded when the store names changed in production
     -- and the configuration does not state the reset (N5).
-    local manifest = playerData.checkManifestAsync()
+    local manifest = store.checkManifestAsync()
     if manifest.outcome == "Refused" then
         error("the store names changed and acknowledgedReset does not state the reset (N5): no player is loaded", 0)
     end
-    local stopLost = playerData.signals.sessionLost.connect(function(id: PlayerDataTypes.Id)
+    local stopLost = store.signals.sessionLost.connect(function(id: KuraTypes.Id)
         if type(id) == "number" then
             players.kick(id, messages.sessionLost)
         end
@@ -84,19 +81,19 @@ local function bindPlayers(
         if ended(visit) then
             return
         end
-        local reloaded = if waited then playerData.sessionOf(userId) else nil
+        local reloaded = if waited then store.sessionOf(userId) else nil
         if reloaded ~= nil then
             -- The reload of the library answered with a session: it is this visit's.
             visit.session = reloaded
             visit.phase = "present"
             return
         end
-        local result = playerData.loadAsync(userId, function(): boolean
+        local result = store.loadAsync(userId, function(): boolean
             return ended(visit)
         end)
         if ended(visit) then
             if result.ok then
-                playerData.releaseAsync(result.value, "Left")
+                store.releaseAsync(result.value, "Left")
             end
             return
         end
@@ -110,23 +107,23 @@ local function bindPlayers(
         end
     end
 
-    local stopLoaded = playerData.signals.loaded.connect(function(id: PlayerDataTypes.Id)
+    local stopLoaded = store.signals.loaded.connect(function(id: KuraTypes.Id)
         if type(id) ~= "number" then
             return
         end
         local userId: number = id
         local visit = visits[userId]
         if visit ~= nil and visit.phase ~= "gone" then
-            visit.session = playerData.sessionOf(userId)
+            visit.session = store.sessionOf(userId)
         elseif visit == nil and departed[userId] ~= nil and host.reloading(userId) then
             -- The library loaded the record again for a player who left meanwhile: nobody else
             -- will ever release it. A load of the game is not a reload, and is left alone.
             departed[userId] = nil
-            local orphan = playerData.sessionOf(userId)
+            local orphan = store.sessionOf(userId)
             if orphan ~= nil then
                 services.report.count("players.reloadReleased", 1)
                 services.tasks.spawn(function()
-                    playerData.releaseAsync(orphan, "Left")
+                    store.releaseAsync(orphan, "Left")
                 end)
             end
         end
@@ -146,7 +143,7 @@ local function bindPlayers(
             if loaded == nil then
                 return
             end
-            if visits[userId] == nil and playerData.sessionOf(userId) ~= loaded then
+            if visits[userId] == nil and store.sessionOf(userId) ~= loaded then
                 -- That session ended before the player left. A load gives up within
                 -- `LOAD_TIMEOUT_MAX_SECONDS` at any period, so the visit is forgotten after it.
                 departed[userId] = visit
@@ -156,7 +153,7 @@ local function bindPlayers(
                     end
                 end)
             end
-            playerData.releaseAsync(loaded, "Left")
+            store.releaseAsync(loaded, "Left")
         end)
         services.tasks.spawn(function()
             load(userId, visit)
@@ -176,7 +173,7 @@ local function bindPlayers(
             elseif visit.phase == "gone" then
                 return
             elseif visit.phase == "present" then
-                if playerData.sessionOf(userId) == nil then
+                if store.sessionOf(userId) == nil then
                     services.report.count("players.teleportFailedReload", 1)
                     -- `load` waits for a reload of the library first, when one is on its way.
                     services.tasks.spawn(function()

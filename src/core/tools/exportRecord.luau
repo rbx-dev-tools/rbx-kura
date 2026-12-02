@@ -7,8 +7,8 @@
 --
 -- A read is refused with "Limited" before it is sent when the server's read budget is down to
 -- what its loads need, as a view is (`viewRefusal`): an export never delays a load.
+local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../naming/NamingTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local RecordsFormat = require("../records/RecordsFormat")
 local SessionTypes = require("../session/SessionTypes")
 local ToolTypes = require("./ToolTypes")
@@ -22,11 +22,11 @@ local readKey = require("./readKey")
 local readRecord = require("../record/readRecord")
 
 local function entry(
-    id: PlayerDataTypes.Id,
+    id: KuraTypes.Id,
     kind: NamingTypes.RecordKind,
     status: ToolTypes.ExportStatus,
     data: { [string]: unknown },
-    reason: PlayerDataTypes.Reason?,
+    reason: KuraTypes.Reason?,
     detail: string?
 ): ToolTypes.ExportedRecord
     return { id = id, kind = kind, status = status, data = data, reason = reason, detail = detail }
@@ -44,7 +44,7 @@ end
 
 local function exportRecord(
     context: SessionTypes.Context,
-    id: PlayerDataTypes.Id,
+    id: KuraTypes.Id,
     kind: NamingTypes.RecordKind
 ): (ToolTypes.ExportedRecord, unknown)
     local session = context.held[id]

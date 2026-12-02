@@ -1,6 +1,6 @@
 -- A session whose release is under way still holds its record, and is asked nothing: each place
 -- that asks is called here with such a session.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local TransactionFormat = require("./TransactionFormat")
@@ -18,19 +18,19 @@ local KEY = "u1234567890"
 
 -- A bench whose record is being released: the write of the release failed, and waits to be sent
 -- again.
-local function releasing(): (TestingTypes.TransactionBench, PlayerDataTypes.Session)
+local function releasing(): (TestingTypes.TransactionBench, KuraTypes.Session)
     local bench = createTransactionBench()
     local session = bench.load(USER)
     bench.host.apply(session, "Coins.earn", 50, nil, "game")
-    bench.playerData.saveAsync(USER)
+    bench.store.saveAsync(USER)
     bench.world.failNext("UpdateAsync", KEY, "before")
     bench.host.services.tasks.spawn(function()
-        bench.playerData.releaseAsync(session)
+        bench.store.releaseAsync(session)
     end)
     return bench, session
 end
 
-local function holdOn(session: PlayerDataTypes.Session, phase: TransactionTypes.Phase): TransactionTypes.Hold
+local function holdOn(session: KuraTypes.Session, phase: TransactionTypes.Phase): TransactionTypes.Hold
     local prepared: TransactionTypes.Prepared = {
         id = "t1",
         participants = { session.record },

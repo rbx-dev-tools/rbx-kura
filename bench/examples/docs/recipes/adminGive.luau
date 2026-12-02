@@ -1,8 +1,8 @@
 -- Recipes page: an admin gives coins to a player who may be here, on another server, or offline.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
-return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ balance: number }>)
+return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local giveCoins = coins.operation({
         name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
         category = "Admin",
@@ -10,7 +10,7 @@ return function(playerData: PlayerData.PlayerData, coins: PlayerData.Slice<{ bal
             return { balance = data.balance + amount }, data.balance + amount
         end,
     })
-    local orders = PlayerData.createOrders(playerData) -- before the first load
+    local orders = Kura.createOrders(store) -- before the first load
     -- Yields. Check who asks before calling it. The ticket id makes a retry safe.
     return function(userId: number, amount: number, ticket: string): string
         local placed = orders.apply(userId, ticket, giveCoins, amount, { by = "support" })

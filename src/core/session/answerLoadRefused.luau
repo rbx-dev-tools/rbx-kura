@@ -4,14 +4,14 @@
 -- another load of the record took over, and its session will answer. Neither does `Held`, which
 -- only the quiet load of a tool answers: the load of the player may follow. Every other reason is
 -- the answer.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local answerLoadWaits = require("./answerLoadWaits")
 
 local function answerLoadRefused(
     context: SessionTypes.Context,
-    id: PlayerDataTypes.Id,
-    reason: PlayerDataTypes.Reason,
+    id: KuraTypes.Id,
+    reason: KuraTypes.Reason,
     gaveUp: boolean
 )
     if reason == "Cancelled" and gaveUp then

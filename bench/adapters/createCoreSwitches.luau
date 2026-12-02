@@ -5,13 +5,13 @@
 -- trades, the shop) is on by default, so the module changes nothing of how value moves on these
 -- servers while its key names no channel.
 local CoreAdapterFormat = require("./CoreAdapterFormat")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local ReceiptFormat = require("../../src/modules/receipts/ReceiptFormat")
 local SwitchTypes = require("../../src/modules/switches/SwitchTypes")
 local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
 local createSwitches = require("../../src/modules/switches/createSwitches")
 
-local function createCoreSwitches(playerData: PlayerDataTypes.PlayerData): SwitchTypes.Switches
+local function createCoreSwitches(store: KuraTypes.Store): SwitchTypes.Switches
     local defaults: { [string]: boolean } = {
         [TransactionFormat.CHANNEL] = true,
         [ReceiptFormat.CHANNEL] = true,
@@ -19,7 +19,7 @@ local function createCoreSwitches(playerData: PlayerDataTypes.PlayerData): Switc
     for _, channel in CoreAdapterFormat.CHANNELS do
         defaults[channel] = true
     end
-    return createSwitches(playerData, { defaults = defaults })
+    return createSwitches(store, { defaults = defaults })
 end
 
 return createCoreSwitches

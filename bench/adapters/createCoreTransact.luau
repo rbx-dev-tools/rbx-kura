@@ -4,21 +4,21 @@
 -- of the same name; the call waits for the `Pending` to settle and says what it settled as.
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
-local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local KuraTypes = require("../../src/KuraTypes")
 local createTransactions = require("../../src/modules/transactions/createTransactions")
 local exhaustiveMatch = require("../../src/libraries/exhaustiveMatch")
 
 type CoreOperations = CoreAdapterTypes.CoreOperations
 
 local function createCoreTransact(
-    playerData: PlayerDataTypes.PlayerData,
+    store: KuraTypes.Store,
     operations: CoreOperations,
     userOf: (session: AdapterTypes.Session) -> number?
 ): (steps: { AdapterTypes.Step }) -> AdapterTypes.TransactOutcome
-    local transactions = createTransactions(playerData)
+    local transactions = createTransactions(store)
 
     return function(steps: { AdapterTypes.Step }): AdapterTypes.TransactOutcome
-        local list: { PlayerDataTypes.OperationStep } = {}
+        local list: { KuraTypes.OperationStep } = {}
         for _, step in steps do
             local userId, operation = userOf(step.session), operations[step.operation]
             if userId == nil or operation == nil then
@@ -29,7 +29,7 @@ local function createCoreTransact(
         end
         local pending = transactions.transact(list)
         pending.await()
-        local status: PlayerDataTypes.PendingStatus = pending.status()
+        local status: KuraTypes.PendingStatus = pending.status()
         if status == "done" then
             return "done"
         elseif status == "unresolved" then

@@ -9,7 +9,7 @@
 --   credits, their marks and an inbox without them.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local applyInbox = require("./applyInbox")
 local asTable = require("../../libraries/asTable")
 local deliverOutbox = require("./deliverOutbox")
@@ -20,10 +20,10 @@ local wakeSources = require("./wakeSources")
 
 local function settleSave(
     state: InboxTypes.State,
-    session: PlayerDataTypes.Session,
-    outcome: PlayerDataTypes.SaveOutcome,
+    session: KuraTypes.Session,
+    outcome: KuraTypes.SaveOutcome,
     seen: { [string]: unknown },
-    save: PlayerDataTypes.SaveContext
+    save: KuraTypes.SaveContext
 )
     if outcome ~= "Saved" then
         return

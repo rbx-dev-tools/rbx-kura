@@ -4,7 +4,7 @@
 --
 -- "ReadFailed" when the storage keeps no versions (the memory stores of Studio) or a page could
 -- not be had after its tries: a list with a hole would let an admin pick a time it does not show.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local ToolTypes = require("./ToolTypes")
@@ -23,10 +23,10 @@ end
 
 local function listVersions(
     context: SessionTypes.Context,
-    id: PlayerDataTypes.Id,
+    id: KuraTypes.Id,
     fromMs: number?,
     toMs: number?
-): PlayerDataTypes.Result<{ ToolTypes.RecordVersion }>
+): KuraTypes.Result<{ ToolTypes.RecordVersion }>
     if subjectOf(id) == nil then
         error(`listVersionsAsync: {tostring(id)} is not the id of a record`, 0)
     end

@@ -1,6 +1,6 @@
 -- What a saved write tells the module about its record, called here with a hold, a zone seen and
 -- a snapshot the spec made.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
@@ -33,7 +33,7 @@ return function(spec: SpecTypes.Spec)
         local asked = { resolved = {}, count = 0, resolve = { id = "t1", outcome = "aborted" } }
         bench.host.setZone(session, ZONE, asked)
         local inKey = { pending = future, resolved = {}, count = 0 }
-        local function save(written: boolean): PlayerDataTypes.SaveContext
+        local function save(written: boolean): KuraTypes.SaveContext
             return { session = session, revision = 7, releases = false, memory = { [ZONE] = asked }, written = written }
         end
 
@@ -60,7 +60,7 @@ return function(spec: SpecTypes.Spec)
         local future = prepared(session.record)
         local asked = { resolved = {}, count = 0, prepare = future }
         bench.host.setZone(session, ZONE, asked)
-        local save: PlayerDataTypes.SaveContext =
+        local save: KuraTypes.SaveContext =
             { session = session, revision = 7, releases = false, memory = { [ZONE] = asked }, written = true }
         settleSave(bench.state, session, "Saved", {}, save)
         local memory = readZone(bench.host.zone(session, ZONE))
@@ -75,7 +75,7 @@ return function(spec: SpecTypes.Spec)
             { session = session, prepared = prepared(session.record), phase = "prepared" }
         bench.state.holds[session.sessionId] = hold
         local inKey = { resolved = { t1 = { outcome = "applied", n = 1 } }, count = 1 }
-        local save: PlayerDataTypes.SaveContext =
+        local save: KuraTypes.SaveContext =
             { session = session, revision = 7, releases = false, memory = {}, written = false }
         settleSave(bench.state, session, "Saved", { [ZONE] = inKey }, save)
         expect.equal(hold.found, "applied")
@@ -90,7 +90,7 @@ return function(spec: SpecTypes.Spec)
             { session = session, prepared = prepared(session.record), phase = "asked", decision = "committed" }
         bench.state.holds[session.sessionId] = hold
         local inKey = { resolved = { t1 = { outcome = "aborted", n = 1 } }, count = 1 }
-        local save: PlayerDataTypes.SaveContext =
+        local save: KuraTypes.SaveContext =
             { session = session, revision = 7, releases = false, memory = {}, written = true }
         settleSave(bench.state, session, "Failed", { [ZONE] = inKey }, save)
         expect.equal(hold.found, nil, "a save that was not saved says nothing")

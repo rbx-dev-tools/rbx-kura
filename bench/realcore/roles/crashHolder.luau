@@ -14,7 +14,7 @@ local RESERVE_SECONDS = 20
 
 local function crashHolder(stage: CoreRunTypes.Stage)
     local player = CoreRunFormat.PLAYERS.crashTakeover
-    local name = stage.playerData.nameOf(player)
+    local name = stage.store.nameOf(player)
     local held = stage.load(SCENARIO, player)
     if held == nil then
         return
@@ -24,7 +24,7 @@ local function crashHolder(stage: CoreRunTypes.Stage)
     stage.snapshot(SCENARIO, "held", player)
 
     stage.wire.cut(name.store, name.key, true)
-    stage.emit(SCENARIO, "cut", { canMoveValue = stage.playerData.canMoveValue(player) })
+    stage.emit(SCENARIO, "cut", { canMoveValue = stage.store.canMoveValue(player) })
     stage.sync.mark("crash.cut")
     -- What this server goes on believing: it must never reach the key.
     stage.add(player, CoreRunFormat.STALE_COINS, "stale")

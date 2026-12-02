@@ -9,7 +9,7 @@ local LAND_THEN_RAISE: CoreRunTypes.WireStep = { kind = "landThenRaise", seconds
 
 local function erroredHolder(stage: CoreRunTypes.Stage)
     local player = CoreRunFormat.PLAYERS.erroredSave
-    local name = stage.playerData.nameOf(player)
+    local name = stage.store.nameOf(player)
     local held = stage.load(SCENARIO, player)
     if held == nil then
         return

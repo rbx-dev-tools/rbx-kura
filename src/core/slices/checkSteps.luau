@@ -5,7 +5,7 @@
 -- used twice in the slice, the reserved label "retired". Raises at the first, naming the slice and
 -- the step. What needs every slice (a source, its label, a cycle) waits for the seal
 -- (`sealDeclarations`). Returns the list, nil read as empty.
-local PlayerDataTypes = require("../../PlayerDataTypes")
+local KuraTypes = require("../../KuraTypes")
 local SliceFormat = require("./SliceFormat")
 local asTable = require("../../libraries/asTable")
 local stepName = require("./stepName")
@@ -22,8 +22,8 @@ local function checkReads(name: string, reads: unknown)
     end
 end
 
-local function checkSteps(key: string, migrations: { PlayerDataTypes.Migration }?): { PlayerDataTypes.Migration }
-    local list: { PlayerDataTypes.Migration } = migrations or {}
+local function checkSteps(key: string, migrations: { KuraTypes.Migration }?): { KuraTypes.Migration }
+    local list: { KuraTypes.Migration } = migrations or {}
     local labels: { [string]: boolean } = {}
     for version, step in list do
         local label = step.label

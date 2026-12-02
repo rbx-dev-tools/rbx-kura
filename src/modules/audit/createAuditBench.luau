@@ -5,7 +5,7 @@ local AuditTypes = require("./AuditTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local createManualPorts = require("../createManualPorts")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createPlayerData = require("../../core/store/createPlayerData")
+local createStore = require("../../core/store/createStore")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local runAudit = require("./runAudit")
 local watchPlugins = require("../../testing/watchPlugins")
@@ -22,13 +22,13 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
     local balances: { [number]: number } = {}
     local listeners = 0
 
-    local made = createPlayerData({
+    local made = createStore({
         services = createMemoryWorld().server("job"),
         game = "mygame",
         dataVersion = 1,
         environment = "test",
     })
-    local playerData, plugins = watchPlugins(made)
+    local store, plugins = watchPlugins(made)
     -- The same signal, counting who listens to it.
     local applied = table.clone(made.signals.applied)
     applied.connect = function(listener: (event: AuditTypes.Applied) -> ()): AuditTypes.Cleanup
@@ -41,9 +41,9 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
     end
     local signals = table.clone(made.signals)
     signals.applied = applied
-    playerData.signals = signals
+    store.signals = signals
 
-    local audit = runAudit(playerData, {
+    local audit = runAudit(store, {
         time = ports.clocks.time,
         spawn = ports.tasks.spawn,
         delay = ports.tasks.delay,

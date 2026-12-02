@@ -8,8 +8,8 @@
 -- A refusal before the read and a read that failed are not. A throttle code on the read pauses
 -- the views as it pauses the writes that can wait (E3).
 local BudgetFormat = require("../budget/BudgetFormat")
+local KuraTypes = require("../../KuraTypes")
 local NamingTypes = require("../naming/NamingTypes")
-local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
@@ -23,10 +23,10 @@ local readKeyFacts = require("../record/readKeyFacts")
 local tellCall = require("../health/tellCall")
 local viewRefusal = require("./viewRefusal")
 
-type Result = PlayerDataTypes.Result<PlayerDataTypes.View>
+type Result = KuraTypes.Result<KuraTypes.View>
 type Read = { value: unknown, info: ServiceTypes.KeyInfo? }
 
-local function failed(reason: PlayerDataTypes.Reason, detail: unknown): Result
+local function failed(reason: KuraTypes.Reason, detail: unknown): Result
     return { ok = false, reason = reason, detail = detail }
 end
 
@@ -56,7 +56,7 @@ local function readView(
     name: NamingTypes.Name,
     kind: NamingTypes.RecordKind?
 ): (Result, boolean)
-    local refused: PlayerDataTypes.Reason? = viewRefusal(context, views)
+    local refused: KuraTypes.Reason? = viewRefusal(context, views)
     if refused ~= nil then
         return failed(refused, nil), false
     end

@@ -1,11 +1,11 @@
 -- Recipes page: a shop that takes coins and gives an item, all or nothing.
-local PlayerData = require("../../../../src")
+local Kura = require("../../../../src")
 
 --- page
 local PRICES: { [string]: number } = { sword = 100, shield = 80 }
 
-return function(playerData: PlayerData.PlayerData, spend: PlayerData.Operation<number, number>)
-    local bag = playerData.slice({ key = "bag", default = { items = {} :: { [string]: string } } })
+return function(store: Kura.Store, spend: Kura.Operation<number, number>)
+    local bag = store.slice({ key = "bag", default = { items = {} :: { [string]: string } } })
     local add = bag.operation({
         name = "Bag.add",
         category = "Shop",
@@ -22,9 +22,9 @@ return function(playerData: PlayerData.PlayerData, spend: PlayerData.Operation<n
         if price == nil then
             return "No such item."
         end
-        local bought = playerData.applyAll({
-            playerData.step(userId, spend, price),
-            playerData.step(userId, add, { id = itemId, kind = kind }),
+        local bought = store.applyAll({
+            store.step(userId, spend, price),
+            store.step(userId, add, { id = itemId, kind = kind }),
         })
         local refused = if not bought.ok and bought.reason == "Refused" then "You cannot buy this." else "Try again."
         return if bought.ok then "Bought." else refused

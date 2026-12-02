@@ -5,7 +5,7 @@
 -- writes the newest pair and is reported; a slice that holds a move writes its newest pair; a
 -- renewal with nothing changed writes the same stored form, and a switch that turns on makes the
 -- next save encode the slice again (E10).
-local PlayerData = require("../..")
+local Kura = require("../..")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local SwitchFormat = require("../../modules/switches/SwitchFormat")
 local Testing = require("../../testing")
@@ -20,7 +20,7 @@ type Fields = { [unknown]: unknown }
 type Encodes = { [number]: number }
 
 -- One build of the game on one server of the world.
-type Build = { playerData: PlayerData.PlayerData, inventory: PlayerData.Slice<Fields> }
+type Build = { store: Kura.Store, inventory: Kura.Slice<Fields> }
 
 local function fields(value: unknown): Fields
     return asTable(value) or {}
@@ -41,19 +41,19 @@ local function startBuild(
     failingDown: boolean?
 ): Build
     local services = world.server(jobId)
-    local playerData = PlayerData.createPlayerData({
+    local store = Kura.createStore({
         services = services,
         game = "mygame",
         dataVersion = 1,
         environment = "test",
         rollout = "twoStep",
     })
-    PlayerData.createSwitches(playerData)
+    Kura.createSwitches(store)
     local counted: Encodes = encodes or {}
     local function count(version: number)
         counted[version] = (counted[version] or 0) + 1
     end
-    local v1: PlayerData.AnyCodec = {
+    local v1: Kura.AnyCodec = {
         encode = function(value: Fields): unknown
             count(1)
             return { g = value.gold }
@@ -62,7 +62,7 @@ local function startBuild(
             return { gold = fields(stored).g }
         end,
     }
-    local v2: PlayerData.AnyCodec = {
+    local v2: Kura.AnyCodec = {
         encode = function(value: Fields): unknown
             count(2)
             return { c = value.coins }
@@ -72,10 +72,10 @@ local function startBuild(
         end,
     }
     if not newer then
-        local inventory = playerData.slice<<Fields>>({ key = "inventory", default = { gold = 0 }, codec = { v1 } })
-        return { playerData = playerData, inventory = inventory }
+        local inventory = store.slice<<Fields>>({ key = "inventory", default = { gold = 0 }, codec = { v1 } })
+        return { store = store, inventory = inventory }
     end
-    local inventory = playerData.slice<<Fields>>({
+    local inventory = store.slice<<Fields>>({
         key = "inventory",
         default = { coins = 0 },
         codec = { v1, v2 },
@@ -94,14 +94,14 @@ local function startBuild(
             },
         },
     })
-    return { playerData = playerData, inventory = inventory }
+    return { store = store, inventory = inventory }
 end
 
 -- The stored inventory of a player, its codec version and its migration version.
 type Written = { stored: Fields, codec: number, version: number }
 
 local function storedOf(world: Testing.MemoryWorld, build: Build, id: number): Written
-    local name = build.playerData.nameOf(id)
+    local name = build.store.nameOf(id)
     local record = fields(world.stored(name.store, name.key))
     local meta = fields(record.meta)
     return {
@@ -112,12 +112,8 @@ local function storedOf(world: Testing.MemoryWorld, build: Build, id: number): W
 end
 
 local function switchOn(world: Testing.MemoryWorld, names: { string })
-    local name = PlayerData.buildName(
-        { game = "mygame", environment = "test", dataVersion = 1 },
-        SwitchFormat.STORE_KIND,
-        nil,
-        false
-    )
+    local name =
+        Kura.buildName({ game = "mygame", environment = "test", dataVersion = 1 }, SwitchFormat.STORE_KIND, nil, false)
     local value: { [string]: boolean } = {}
     for _, switch in names do
         value[switch] = true
@@ -128,7 +124,7 @@ end
 
 -- Loads, changes and releases a player on a build. `amount` is added to the field of that build.
 local function play(expect: SpecTypes.Expect, build: Build, id: number, field: string, amount: number)
-    local loaded = build.playerData.loadAsync(id)
+    local loaded = build.store.loadAsync(id)
     expect.truthy(loaded.ok, `loaded {id}`)
     if not loaded.ok then
         return
@@ -137,7 +133,7 @@ local function play(expect: SpecTypes.Expect, build: Build, id: number, field: s
         return { [field] = number(data[field]) + amount }
     end)
     expect.truthy(updated.ok, `updated {id}`)
-    expect.equal(build.playerData.releaseAsync(loaded.value), "Saved")
+    expect.equal(build.store.releaseAsync(loaded.value), "Saved")
 end
 
 return function(spec: SpecTypes.Spec)
@@ -147,7 +143,7 @@ return function(spec: SpecTypes.Spec)
             local world = Testing.createMemoryWorld()
             local older = startBuild(world, "older", false)
             local newer = startBuild(world, "newer", true)
-            expect.equal(newer.playerData.schema(), { inventory = { codec = 2, version = 1, switch = NEWEST_SWITCH } })
+            expect.equal(newer.store.schema(), { inventory = { codec = 2, version = 1, switch = NEWEST_SWITCH } })
             -- The older build is live: its pair is switched on, as the tool does before the next build.
             switchOn(world, { "schema.inventory.codec1.v0" })
 
@@ -166,10 +162,10 @@ return function(spec: SpecTypes.Spec)
             -- The older build reads both, and never refuses.
             play(expect, older, ALICE, "gold", 1)
             play(expect, older, BRUNO, "gold", 1)
-            local held = older.playerData.loadAsync(ALICE)
-            expect.equal(older.playerData.read(ALICE, older.inventory), { gold = 6 })
+            local held = older.store.loadAsync(ALICE)
+            expect.equal(older.store.read(ALICE, older.inventory), { gold = 6 })
             if held.ok then
-                older.playerData.releaseAsync(held.value)
+                older.store.releaseAsync(held.value)
             end
 
             -- Every server runs the newer build: the tool switches its pair on.
@@ -191,19 +187,19 @@ return function(spec: SpecTypes.Spec)
 
         -- The newer build is rolled back: the older build reads what was written before the switch.
         local older = startBuild(world, "older", false)
-        local alice = older.playerData.loadAsync(ALICE)
+        local alice = older.store.loadAsync(ALICE)
         expect.equal(alice.ok, true)
-        expect.equal(older.playerData.read(ALICE, older.inventory), { gold = 5 })
+        expect.equal(older.store.read(ALICE, older.inventory), { gold = 5 })
         -- What was written after it is refused before the lock, and left as it was.
-        local name = older.playerData.nameOf(BRUNO)
+        local name = older.store.nameOf(BRUNO)
         local before = world.stored(name.store, name.key)
-        local bruno = older.playerData.loadAsync(BRUNO)
+        local bruno = older.store.loadAsync(BRUNO)
         expect.equal(if bruno.ok then "ok" else bruno.reason, "NewerData")
         expect.equal(world.stored(name.store, name.key), before, "nothing written")
         -- The newer build, back, reads it.
         local again = startBuild(world, "newer-again", true)
-        expect.equal(again.playerData.loadAsync(BRUNO).ok, true)
-        expect.equal(again.playerData.read(BRUNO, again.inventory), { coins = 3 })
+        expect.equal(again.store.loadAsync(BRUNO).ok, true)
+        expect.equal(again.store.read(BRUNO, again.inventory), { coins = 3 })
     end)
 
     spec.test("a down that fails writes the newest pair and is reported, and the save is kept", function(expect)
@@ -226,15 +222,15 @@ return function(spec: SpecTypes.Spec)
         local encodes: Encodes = {}
         local newer = startBuild(world, "newer", true, encodes)
         switchOn(world, { "schema.inventory.codec1.v0" })
-        expect.equal(newer.playerData.loadAsync(ALICE).ok, true)
+        expect.equal(newer.store.loadAsync(ALICE).ok, true)
         newer.inventory.update(ALICE, function(): Fields?
             return { coins = 9 }
         end)
-        expect.equal(newer.playerData.saveAsync(ALICE), "Saved")
-        expect.equal(newer.playerData.saveAsync(ALICE), "Saved")
+        expect.equal(newer.store.saveAsync(ALICE), "Saved")
+        expect.equal(newer.store.saveAsync(ALICE), "Saved")
         expect.equal(encodes[1], 1, "one encode of the older entry for two saves")
         switchOn(world, { "schema.inventory.codec1.v0", NEWEST_SWITCH })
-        expect.equal(newer.playerData.saveAsync(ALICE), "Saved")
+        expect.equal(newer.store.saveAsync(ALICE), "Saved")
         expect.equal(encodes[1], 1, "the older entry is not run again")
         local written = storedOf(world, newer, ALICE)
         expect.equal(written, { stored = { c = 9 }, codec = 2, version = 1 })
@@ -243,7 +239,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a slice that holds a move writes its newest pair", function(expect)
         local world = Testing.createMemoryWorld()
         -- An older build kept the pets in their own slice.
-        local older = PlayerData.createPlayerData({
+        local older = Kura.createStore({
             services = world.server("older"),
             game = "mygame",
             dataVersion = 1,
@@ -258,7 +254,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(older.releaseAsync(loaded.value), "Saved")
         end
         local services = world.server("newer")
-        local playerData = PlayerData.createPlayerData({
+        local store = Kura.createStore({
             services = services,
             game = "mygame",
             dataVersion = 1,
@@ -266,15 +262,15 @@ return function(spec: SpecTypes.Spec)
             rollout = "twoStep",
         })
         local switched: { [string]: boolean } = { ["schema.companions.codec0.v0"] = true }
-        playerData.host.register({
+        store.host.register({
             name = "spec-switches",
             zones = {},
             switchOn = function(name: string): boolean?
                 return switched[name] == true
             end,
         })
-        playerData.retiredSlice({ key = "pets" })
-        local companions = playerData.slice<<Fields>>({
+        store.retiredSlice({ key = "pets" })
+        local companions = store.slice<<Fields>>({
             key = "companions",
             default = {},
             migrations = {
@@ -286,26 +282,26 @@ return function(spec: SpecTypes.Spec)
                 },
             },
         })
-        local name = playerData.nameOf(CLARA)
-        expect.equal(playerData.loadAsync(CLARA).ok, true)
-        expect.equal(playerData.read(CLARA, companions), { cat = true })
-        expect.equal(playerData.saveAsync(CLARA), "Saved")
+        local name = store.nameOf(CLARA)
+        expect.equal(store.loadAsync(CLARA).ok, true)
+        expect.equal(store.read(CLARA, companions), { cat = true })
+        expect.equal(store.saveAsync(CLARA), "Saved")
         local meta = fields(fields(world.stored(name.store, name.key)).meta)
         expect.equal(fields(meta.versions), { pets = 1, companions = 1 })
     end)
 
     spec.test("twoStep without the switches module is refused at the seal", function(expect)
         local world = Testing.createMemoryWorld()
-        local playerData = PlayerData.createPlayerData({
+        local store = Kura.createStore({
             services = world.server("job"),
             game = "mygame",
             dataVersion = 1,
             environment = "test",
             rollout = "twoStep",
         })
-        playerData.slice({ key = "coins", default = { balance = 0 } })
+        store.slice({ key = "coins", default = { balance = 0 } })
         local message = expect.fails(function()
-            playerData.loadAsync(ALICE)
+            store.loadAsync(ALICE)
         end)
         expect.truthy(string.find(message, 'rollout "twoStep" needs the switches module', 1, true) ~= nil, message)
     end)
