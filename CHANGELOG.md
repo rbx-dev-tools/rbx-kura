@@ -155,6 +155,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   receiver, product)` saves the receiver in the giver's record before the prompt, and
   `gifts.product(productId, transfer, argsOf)` sends the gift through the inbox when the receipt
   comes, once. Type `Gifts`.
+- **Recipes**: perks granted and taken back, with a checked example.
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.

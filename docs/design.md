@@ -4946,3 +4946,7 @@ the record.
   wait between gifts writes the cooldown of the recipes page with its `allow` refusal.
 - *The debit moves nothing*: the buyer paid Robux. The game declares the transfer, as for any
   gift, so the credit is its own operation, checked and audited like the others.
+
+**Two recipes of the same wave.** Two more rows of the parity table needed no call, only a page:
+perks granted and revoked (a slice and two operations, the recipe `perks`), and cooldowns (the
+recipe `cooldowns`, below). Both are on the recipes page with a fixture its specs run.

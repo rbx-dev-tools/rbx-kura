@@ -97,6 +97,52 @@ end
 
 `beforeSave` runs when a save takes its snapshot, so the new stamp and the coins paid at the load are in the same write: a crash before it loses both, and the next load pays again, once.
 
+## Perks granted and taken back
+
+A perk is a flag a player owns: a faster walk, a title, a lobby room. Granting it and taking it back are both operations, so the [audit](../modules/audit-and-switches.md#audit-events) and `changed` see each one:
+
+<!-- example: recipes/perks -->
+```luau
+type Perks = { owned: { [string]: boolean } }
+
+-- Call it before any player is loaded.
+return function(playerData: PlayerData.PlayerData)
+    local perks = playerData.slice<<Perks>>({ key = "perks", default = { owned = {} } })
+    -- `data` is a private copy an operation may change in place and return.
+    local grant = perks.operation({
+        name = "Perks.grant",
+        category = "Perks",
+        run = function(data, perk: string): (Perks?, string?)
+            if data.owned[perk] then
+                return nil, "AlreadyOwned"
+            end
+            data.owned[perk] = true
+            return data, nil
+        end,
+    })
+    -- Taken back by an admin, a refund or the end of an event: an operation too, so the audit
+    -- and `changed` see it.
+    local revoke = perks.operation({
+        name = "Perks.revoke",
+        category = "Perks",
+        run = function(data, perk: string): (Perks?, string?)
+            if not data.owned[perk] then
+                return nil, "NotOwned"
+            end
+            data.owned[perk] = nil
+            return data, nil
+        end,
+    })
+    local function has(userId: number, perk: string): boolean
+        local held = playerData.read(userId, perks)
+        return held ~= nil and held.owned[perk] == true
+    end
+    return { grant = grant, revoke = revoke, has = has }
+end
+```
+
+`playerData.apply(userId, perks.grant, "vip")` refuses a perk the player owns with the detail `"AlreadyOwned"`, and `revoke` one they do not own with `"NotOwned"`; nothing changes then. A perk that comes with a game pass belongs to the [game-pass module](../modules/game-passes.md), which never stores what a free trial unlocks. A perk sold as a developer product is a grant of the [receipts module](../modules/receipts.md), which must never refuse for good: give a player who owns the perk already something else instead.
+
 ## A purchase in a shop
 
 <!-- example: recipes/shopPurchase -->
