@@ -5,8 +5,10 @@
 -- (`bench/cloud/task/realcore.luau`) builds the `Engine` from the real services, through the core's
 -- own `createRobloxServices`, so every module of this folder is plain Luau and runs in Lune on the
 -- simulated servers as well.
+local NamingTypes = require("../../src/core/naming/NamingTypes")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
+local SharedTypes = require("../../src/modules/shared/SharedTypes")
 
 export type Id = PlayerDataTypes.Id
 
@@ -47,6 +49,9 @@ export type Event = {
 
 -- The one slice of the run.
 export type Progress = { coins: number, visits: { string } }
+
+-- The value of the `shared` scenario: a counter every role adds to (requirement P6).
+export type Counter = { count: number }
 
 -- What the wire does to one `UpdateAsync` of a key: "landThenRaise" lets the write land and makes
 -- the call raise, "hold" keeps the call back for some seconds before it is sent.
@@ -103,6 +108,10 @@ export type Stage = {
     -- Yields until the core fired the signal for this record, with this value when one is given,
     -- or `seconds` passed.
     awaitSignal: (name: string, id: Id, seconds: number, value: string?) -> boolean,
+    -- The counter of the `shared` scenario, its one operation, and where its key is.
+    counter: SharedTypes.Shared<Counter>,
+    hatch: SharedTypes.Operation<nil, nil, Counter>,
+    counterName: NamingTypes.Name,
 }
 
 -- One scenario as one role plays it.

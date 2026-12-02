@@ -10,6 +10,7 @@ local giftCoins = require("./giftCoins")
 local mintItem = require("./mintItem")
 local pickUpItem = require("./pickUpItem")
 local tradeItem = require("./tradeItem")
+local useShared = require("./useShared")
 local writeNote = require("./writeNote")
 
 local gameActions: { [string]: GameContextTypes.Action } = {
@@ -23,6 +24,8 @@ local gameActions: { [string]: GameContextTypes.Action } = {
     buy = buyProduct,
     mint = mintItem,
     note = writeNote,
+    -- The shared values of the game (capability `shared`): only asked for by scenarios.
+    shared = useShared,
 }
 
 return gameActions

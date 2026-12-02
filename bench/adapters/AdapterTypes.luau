@@ -90,6 +90,29 @@ export type Target = {
 -- Sends a transfer of `gameTransfers` from a session to another record (capability `transfers`).
 export type Send = (session: Session, target: Target, transfer: string, args: GameTypes.OperationArgs) -> boolean
 
+-- Capability `shared` (requirement P6, design 34): the shared values of the test game, a guild
+-- (its bank and its members) and a counter of eggs. `applyFor` makes an operation of the guild
+-- from the session's record ("deposit", "withdraw", "join", "leave"); `apply` adds one to the
+-- counter from the server. Each answers the refusal at once, or nil when it was accepted, and
+-- then calls `settled` once with "done", or "failed:<reason>" or "unresolved:<reason>".
+export type SharedPort = {
+    applyFor: (
+        session: Session,
+        operation: string,
+        args: GameTypes.OperationArgs,
+        settled: (result: string) -> ()
+    ) -> string?,
+    apply: (settled: (result: string) -> ()) -> string?,
+}
+
+-- Where the shared values of the test game are kept, and how the checker reads one.
+export type SharedLayout = {
+    guild: { store: string, key: string },
+    eggs: { store: string, key: string },
+    -- The game's value a shared key holds, nil when it holds none or is not a shared record.
+    read: (value: unknown) -> { [unknown]: unknown }?,
+}
+
 -- One operation the library applied, as its audit module reports it (requirements A4, I2).
 export type AuditEvent = {
     userId: number,
@@ -148,6 +171,8 @@ export type Library = {
     view: ((userId: number) -> ViewAnswer)?,
     -- The records of a player beyond the profile (capability `records`).
     records: GameTypes.RecordsPort?,
+    -- Capability `shared`: the shared values of the test game (P6).
+    shared: SharedPort?,
 }
 
 -- What the library last wrote, when it records it in the key (requirement E1).
@@ -246,6 +271,8 @@ export type Adapter = {
     -- Capability `records` (N7, N8): where the records beyond the profile are kept, and how to
     -- read the index of a profile and the members of a world, for the invariants of N8.
     records: RecordsLayout?,
+    -- Capability `shared` (P6): where the shared values are kept, for `checkShared`.
+    shared: SharedLayout?,
     -- Starts the library on one server. It runs in a thread of that server.
     boot: (server: WorldTypes.Server, options: BootOptions) -> Library,
 }

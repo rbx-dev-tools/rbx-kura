@@ -58,6 +58,7 @@ local function readGameData(value: unknown): GameTypes.GameData?
         refunds = numbers(fields.refunds),
         notes = texts(fields.notes),
         migrations = flags(fields.migrations),
+        guild = if typeof(fields.guild) == "string" then fields.guild else nil,
     }
 end
 

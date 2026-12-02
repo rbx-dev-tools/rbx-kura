@@ -8,8 +8,10 @@ local CoreRunTypes = require("./CoreRunTypes")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
+local SharedFormat = require("../../src/modules/shared/SharedFormat")
 local buildName = require("../../src/core/naming/buildName")
 local createPlayerData = require("../../src/core/store/createPlayerData")
+local createShared = require("../../src/modules/shared/createShared")
 local createSync = require("./createSync")
 local createWire = require("./createWire")
 local describeRecord = require("./describeRecord")
@@ -92,6 +94,20 @@ local function createStage(
     })
     local default: CoreRunTypes.Progress = { coins = 0, visits = {} }
     local progress = playerData.slice({ key = CoreRunFormat.SLICE_KEY, default = default })
+    -- Before any record is loaded, as every module (design 34).
+    local counter = createShared(playerData, {
+        kind = CoreRunFormat.SHARED_KIND,
+        default = { count = 0 } :: CoreRunTypes.Counter,
+        flushSeconds = CoreRunFormat.SHARED_FLUSH_SECONDS,
+        readSeconds = CoreRunFormat.SHARED_READ_SECONDS,
+    })
+    local hatch = counter.operation({
+        name = "Counter.add",
+        run = function(data, _: nil)
+            data.count += 1
+            return data, nil
+        end,
+    })
 
     local naming: NamingTypes.Context = {
         game = CoreRunFormat.GAME,
@@ -100,6 +116,12 @@ local function createStage(
         testRun = options.runId,
     }
     local sync = createSync(engine, buildName(naming, CoreRunFormat.SYNC_KIND, nil, false).store)
+    local counterName = buildName(
+        naming,
+        SharedFormat.STORE_PREFIX .. CoreRunFormat.SHARED_KIND,
+        { kind = "world", id = CoreRunFormat.SHARED_ID },
+        false
+    )
 
     local scenarios: { [Id]: string } = { [CoreRunFormat.WORLD_ID] = "handoff" }
     for scenario, userId in CoreRunFormat.PLAYERS do
@@ -275,6 +297,9 @@ local function createStage(
         read = read,
         snapshot = snapshot,
         awaitSignal = awaitSignal,
+        counter = counter,
+        hatch = hatch,
+        counterName = counterName,
     }
 end
 

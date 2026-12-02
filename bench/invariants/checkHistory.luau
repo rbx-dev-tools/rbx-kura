@@ -17,6 +17,7 @@ local checkRenewalBudget = require("./checkRenewalBudget")
 local checkRestart = require("./checkRestart")
 local checkSavedOnKey = require("./checkSavedOnKey")
 local checkSchema = require("./checkSchema")
+local checkShared = require("./checkShared")
 local checkShutdown = require("./checkShutdown")
 local checkStaleServing = require("./checkStaleServing")
 local checkStoreRefusals = require("./checkStoreRefusals")
@@ -60,6 +61,7 @@ local CHECKS: { InvariantTypes.Check } = {
     checkTeleports,
     checkRestart,
     checkViews,
+    checkShared,
     checkAwayTimes,
     measureDataLost,
     checkLossless,

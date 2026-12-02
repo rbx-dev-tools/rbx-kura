@@ -38,6 +38,13 @@ local CoreAdapterFormat = {
     DROP_KIND = "Game.item",
     PICK_UP_TRANSFER = "pickUp",
     DECISION_STORE = "bench.decisions",
+    -- The shared values of the test game (capability `shared`, design 34): one guild, its bank and
+    -- its members, which holds at most `GUILD_MAX_MEMBERS`, and one counter of eggs.
+    GUILD_KIND = "guild",
+    GUILD_ID = "g1",
+    GUILD_MAX_MEMBERS = 6,
+    EGGS_KIND = "eggs",
+    EGGS_ID = "eggs",
     UNLOCKED_STATES = UNLOCKED_STATES,
     -- One change of the game in this many goes as a mixed `applyAll` (requirement A19, design
     -- 29.4): an update step that copies the data, then the operation on what it left.

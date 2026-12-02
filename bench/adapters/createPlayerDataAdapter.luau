@@ -44,6 +44,8 @@ local createBenchServices = require("./createBenchServices")
 local createCoreModules = require("./createCoreModules")
 local createCoreRecords = require("./createCoreRecords")
 local createCoreRecordsLayout = require("./createCoreRecordsLayout")
+local createCoreShared = require("./createCoreShared")
+local createCoreSharedLayout = require("./createCoreSharedLayout")
 local createCoreSwitches = require("./createCoreSwitches")
 local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
@@ -168,12 +170,13 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         end
         -- The modules that move value (design 11.3, 11.4): gifts and chest deposits through the
         -- inbox, trades through a transaction, dropped items kept in their owner's record.
-        local modules = if unlocked
-            then nil
-            else createCoreModules(server, playerData, operations, function(session: AdapterTypes.Session): number?
-                local held = bySession[session]
-                return if held ~= nil and current[held.userId] == held then held.userId else nil
-            end)
+        local function userOfSession(session: AdapterTypes.Session): number?
+            local held = bySession[session]
+            return if held ~= nil and current[held.userId] == held then held.userId else nil
+        end
+        local modules = if unlocked then nil else createCoreModules(server, playerData, operations, userOfSession)
+        -- The shared values of the test game (P6, design 34), which move value with the records.
+        local shared = if unlocked then nil else createCoreShared(playerData, operations, userOfSession)
 
         -- The changes the game made on this server, which picks those that go as mixed steps.
         local applies = 0
@@ -434,6 +437,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
             transact = if modules then modules.transact else nil,
             drops = if modules then modules.drops else nil,
             records = records,
+            shared = shared,
         }
     end
 
@@ -453,6 +457,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
                 records = true,
                 twoStep = true,
                 awayTime = true,
+                shared = true,
             },
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
@@ -470,6 +475,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
         decisions = if unlocked then nil else CoreAdapterFormat.DECISION_STORE,
         records = if unlocked then nil else createCoreRecordsLayout(naming),
+        shared = if unlocked then nil else createCoreSharedLayout(naming),
         tools = if unlocked
             then {}
             else {

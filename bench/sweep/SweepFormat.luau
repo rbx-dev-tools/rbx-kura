@@ -39,6 +39,7 @@ return table.freeze({
         "reserveKept50",
         "quickRejoinEveryStep",
         "viewWhileHeld",
+        "sharedBank",
         "soup",
     }),
     -- Workers started when `--jobs` is not given: one per core, at most this many.
