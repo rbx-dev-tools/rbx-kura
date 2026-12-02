@@ -60,18 +60,27 @@ return function(
         sessionLost = "You joined another server.",
     })
 
-    coins.observe(function(userId, data)
-        local player = Players:GetPlayerByUserId(userId)
+    -- Each loaded player gets leaderstats, kept up to date, removed when their session ends.
+    store.observe(function(id)
+        local player = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
         if player == nil then
-            return
+            return nil
         end
-        local leaderstats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+        local leaderstats = Instance.new("Folder")
         leaderstats.Name = "leaderstats"
-        leaderstats.Parent = player
-        local shown = leaderstats:FindFirstChild("Coins") or Instance.new("IntValue")
+        local shown = Instance.new("IntValue")
         shown.Name = "Coins"
-        shown.Value = data.balance
         shown.Parent = leaderstats
+        leaderstats.Parent = player
+        local stop = coins.observe(function(changedId, data)
+            if changedId == id then
+                shown.Value = data.balance
+            end
+        end)
+        return function()
+            stop()
+            leaderstats:Destroy()
+        end
     end)
 
     --- piece buy

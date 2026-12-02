@@ -47,6 +47,19 @@ local function createFakeRoblox(world: TestingTypes.MemoryWorld, jobId: string):
             end
             return nil
         end
+        -- Destroys the instance and everything under it.
+        instance.Destroy = function(self: any)
+            for _, other in table.clone(instances) do
+                if other.Parent == self then
+                    other:Destroy()
+                end
+            end
+            local index = table.find(instances, self)
+            if index ~= nil then
+                table.remove(instances, index)
+            end
+            self.Parent = nil
+        end
         table.insert(instances, instance)
         return instance
     end
@@ -164,6 +177,16 @@ local function createFakeRoblox(world: TestingTypes.MemoryWorld, jobId: string):
             local leaderstats = player and player:FindFirstChild("leaderstats")
             local value = leaderstats and leaderstats:FindFirstChild(name)
             return value and value.Value
+        end,
+        leaderstatsOf = function(userId: number): number
+            local count = 0
+            for _, instance in instances do
+                local parent = instance.Parent
+                if instance.Name == "leaderstats" and parent ~= nil and parent.UserId == userId then
+                    count += 1
+                end
+            end
+            return count
         end,
         prompt = function(userId: number)
             prompt.Triggered.fire(playerOf(userId))

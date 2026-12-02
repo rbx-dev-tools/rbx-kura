@@ -58,18 +58,27 @@ Kura.bindPlayers(store, {
     sessionLost = "You joined another server.",
 })
 
-coins.observe(function(userId, data)
-    local player = Players:GetPlayerByUserId(userId)
+-- Each loaded player gets leaderstats, kept up to date, removed when their session ends.
+store.observe(function(id)
+    local player = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
     if player == nil then
-        return
+        return nil
     end
-    local leaderstats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+    local leaderstats = Instance.new("Folder")
     leaderstats.Name = "leaderstats"
-    leaderstats.Parent = player
-    local shown = leaderstats:FindFirstChild("Coins") or Instance.new("IntValue")
+    local shown = Instance.new("IntValue")
     shown.Name = "Coins"
-    shown.Value = data.balance
     shown.Parent = leaderstats
+    leaderstats.Parent = player
+    local stop = coins.observe(function(changedId, data)
+        if changedId == id then
+            shown.Value = data.balance
+        end
+    end)
+    return function()
+        stop()
+        leaderstats:Destroy()
+    end
 end)
 
 while true do
@@ -91,7 +100,8 @@ Press Play and wait a minute: the leaderboard shows 10 coins, then 20. Stop, pre
 - **A slice** is one part of a player's data, owned by one feature: here the coins. It has a key and a default. A new player starts with the default, `{ balance = 0 }`.
 - **An operation** is a named change of a slice. Its `run` function gets the current data and returns the new data. It must not wait, and it must not read anything but its arguments: the library may run it twice to check it. `store.apply(userId, earn, 10)` runs it on one player, at once, in memory; the library saves a few seconds later.
 - **`bindPlayers`** loads the data of each player who joins and saves it when they leave. While a server holds a player's data, no other server can change it. If the data cannot be loaded, or another server takes the player over, the player is sent away with the message you gave.
-- **`coins.observe`** calls your function with the coins of each player as soon as they are loaded, then after every change.
+- **`store.observe`** calls your function once for each player loaded, and calls what it returns when that player's session ends (they leave, or another server takes them). The leaderstats are built there once and destroyed in that cleanup.
+- **`coins.observe`** calls its function with the coins of every player loaded, at once, then after every change. Inside `store.observe` the player is already loaded, so their coins show at once; the function keeps only the changes of its own player, and `stop()` ends it with the session.
 - **When the server shuts down**, the library saves every player. There is nothing to write.
 
 ## 3. An inventory and a shop
@@ -410,18 +420,27 @@ Every step put together, as the tests of the library run it:
         return Enum.ProductPurchaseDecision[receipts.process(receiptInfo)]
     end
 
-    coins.observe(function(userId, data)
-        local player = Players:GetPlayerByUserId(userId)
+    -- Each loaded player gets leaderstats, kept up to date, removed when their session ends.
+    store.observe(function(id)
+        local player = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
         if player == nil then
-            return
+            return nil
         end
-        local leaderstats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+        local leaderstats = Instance.new("Folder")
         leaderstats.Name = "leaderstats"
-        leaderstats.Parent = player
-        local shown = leaderstats:FindFirstChild("Coins") or Instance.new("IntValue")
+        local shown = Instance.new("IntValue")
         shown.Name = "Coins"
-        shown.Value = data.balance
         shown.Parent = leaderstats
+        leaderstats.Parent = player
+        local stop = coins.observe(function(changedId, data)
+            if changedId == id then
+                shown.Value = data.balance
+            end
+        end)
+        return function()
+            stop()
+            leaderstats:Destroy()
+        end
     end)
 
     local SWORD_PRICE = 100
