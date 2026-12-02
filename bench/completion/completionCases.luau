@@ -367,6 +367,21 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = { "handle", "handleWith", "process", "processBound", "products" }, exact = true },
             },
             {
+                marker = "inbox",
+                what = "the calls of the transfers module, `withdraw` among them (design 32.5)",
+                expect = { items = { "outgoing", "parked", "send", "transfer", "withdraw" }, exact = true },
+            },
+            {
+                marker = "withdraw.refused",
+                what = "a refused `withdraw` answers a reason of the one union",
+                expect = { items = { "detail", "ok", "reason" }, exact = true },
+            },
+            {
+                marker = "passes",
+                what = "the calls of the game-pass module, `observe` among them (design 32.5)",
+                expect = { items = { "active", "observe", "onOwned", "owns", "refresh", "status" }, exact = true },
+            },
+            {
                 marker = "update.data",
                 what = "`data` in `update`, not annotated",
                 expect = { items = COINS, exact = true, hover = COINS_TYPE },

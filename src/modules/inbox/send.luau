@@ -117,6 +117,7 @@ local function send(
     local control = createPending(`{from}>{key}`, state.host.services.tasks.resume, state.raise)
     local source = sourceOf(state, session)
     source.pendings[key] = control
+    source.unsent[key] = true
     requestSave(state, source)
     deliverOutbox(state, source)
     return control.pending

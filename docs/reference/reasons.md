@@ -43,11 +43,15 @@ local function adviceFor(reason: PlayerData.Reason): Advice
         return "tell"
     elseif reason == "NotListed" or reason == "TooMany" then
         return "tell"
+    elseif reason == "TooLate" then
+        return "tell"
     elseif reason == "Releasing" or reason == "Closing" or reason == "Cancelled" or reason == "Left" then
         return "ignore"
     elseif reason == "SaveUnknown" or reason == "NotOwned" or reason == "ReloadFailed" then
         return "ignore"
     elseif reason == "Duplicate" or reason == "AlreadyDropped" then
+        return "ignore"
+    elseif reason == "Withdrawn" then
         return "ignore"
     elseif reason == "Invalid" or reason == "TooLarge" or reason == "SeveralRecords" then
         return "fix"
@@ -159,6 +163,8 @@ A teleport also answers `NotLoaded`, `Releasing`, `Closing` and `Busy`.
 | `SessionEnded` | The sender's session ended before the delivery was confirmed. The status is `"unresolved"`. | Tell the player it is on its way. **Never give it back**: it is delivered at the sender's next load if the debit was saved. |
 | `AlreadyDropped` | The item is on the ground already. | Ignore. |
 | `NotOnGround` | The item is no longer on the ground. | Tell the player someone took it. |
+| `Withdrawn` | The sender took the transfer back (`inbox.withdraw`): its debit was given back. | Ignore. |
+| `TooLate` | A withdrawal of a transfer that has left the sender, or is no longer in its outbox. | Tell the player it is on its way. |
 | `Aborted` | The trade was aborted and nothing changed; `detail` says why. | Tell both players; they may try again. |
 
 A transfer whose target record was erased also settles as `"unresolved"`, with `Erased`: the entry stays in the sender's record.

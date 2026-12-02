@@ -16,6 +16,7 @@ local resolveLoad = require("./resolveLoad")
 local send = require("./send")
 local settleSave = require("./settleSave")
 local transfer = require("./transfer")
+local withdraw = require("./withdraw")
 
 local function createInbox(
     playerData: PlayerDataTypes.PlayerData,
@@ -87,6 +88,9 @@ local function createInbox(
         end,
         outgoing = function(id: PlayerDataTypes.Id): { [string]: InboxTypes.Delivery }
             return zoneOf(id, InboxFormat.ZONE_OUTBOX)
+        end,
+        withdraw = function(id: PlayerDataTypes.Id, key: string): PlayerDataTypes.Result<nil>
+            return withdraw(state, id, key)
         end,
     }
     -- The state is returned for the modules built on this one (dropped items) and for specs.

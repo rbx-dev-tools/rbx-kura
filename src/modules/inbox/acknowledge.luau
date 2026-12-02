@@ -21,6 +21,7 @@ local function acknowledge(state: InboxTypes.State, source: InboxTypes.Source, e
         host.setZone(source.session, InboxFormat.ZONE_OUTBOX, outbox)
     end
     source.durable[key] = nil
+    source.unsent[key] = nil
     source.attempts[entry.to] = nil
     source.retryAt[entry.to] = nil
     local control = source.pendings[key]

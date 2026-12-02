@@ -40,6 +40,7 @@ end
 | `owns(userId, name)` | bought: the record holds the grant of the pass, or the last check says `Owned`. Never true in a trial |
 | `active(userId, name)` | bought, or in a trial now |
 | `refresh(userId)` | checks every pass again, grants what is now bought, and returns the statuses. Yields |
+| `observe(userId, name, listener)` | calls `listener(status, active)` at once, then each time either changes for that player: a purchase or a trial seen by a check, a revocation, a failed check, the end of the session (`"Unknown"`, `false`). Returns the function that stops it |
 
 ## How it keeps the promise
 
@@ -47,6 +48,7 @@ end
 - The permanent good is granted only on `Owned`. The operation and the pass id, kept in the record's zone `passes`, are one change of memory, so they reach the key in the same write: the good is granted once per record, on any server. A trial converted to a purchase grants it at the next `refresh`.
 - A check that raises is tried again (1, 2, then 4 seconds apart). After the last try the status is `Unknown`, which neither grants nor takes away: a pass whose grant the record holds stays owned while the platform cannot be reached. A failed check is never read as "not owned".
 - The good is a paid one: the game's `allow` hooks are not asked about it, as for a receipt.
+- `observe` tells what `status` and `active` answer, after every check (the one of the load, each `refresh`) and when the session ends, and only when one of them changed. A revoked pass is told by its status (`"None"`); `active` stays true while the record holds the grant of the pass, since the module never takes a bought good back (a refund goes through the receipts, T6). A listener may be connected before the player arrives: it hears `"Unknown"`, `false` first.
 - A grant the library refuses (the slice is reserved by a trade, the value would be too large, or the function that gives the arguments of the good raised or yielded: it runs through the yield check) is reported and tried again while the player stays and the pass is still owned: 2, 5, 15, 30, then 60 seconds apart. After the last try the good waits for the next load or `refresh`. Such a failure never stops the check of the other passes.
 
 ## Before `GetPassOwnershipAsync` is available

@@ -194,6 +194,13 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   the counters; absent, they are printed as before.
 - **What a game sees of its saves** (A32): `playerData.saveInfo(id)` answers `savedAt`, `outcome`,
   `dirty` and `bytes` for a record this server holds, read only. Type `SaveInfo`.
+- **Withdrawing a transfer** (T3): `inbox.withdraw(id, key)` takes back a transfer of
+  `outgoing` that has not left its sender and gives back its debit; the send settles as
+  `"failed"` with the new reason `Withdrawn`. Refused with the new reason `TooLate` once its
+  delivery started, so a transfer is credited once or given back once, never both.
+- **Watching a pass** (T7): `passes.observe(userId, name, listener)` calls
+  `listener(status, active)` at once, then each time either changes for that player: after each
+  check and at the end of the session. `refresh` now tells those listeners too.
 
 ### Fixed
 

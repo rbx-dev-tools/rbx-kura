@@ -56,6 +56,8 @@ export type Reason =
     | "SessionEnded"
     | "AlreadyDropped"
     | "NotOnGround"
+    | "Withdrawn" -- the sender took the transfer back before it left (design 32.5)
+    | "TooLate" -- the transfer has left the sender, or is not in its outbox: no withdrawal
     -- The transactions module.
     | "Aborted" -- the transaction was aborted and nothing changed; `detail` says why
 

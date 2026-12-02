@@ -9,6 +9,7 @@ local function sourceOf(state: InboxTypes.State, session: PlayerDataTypes.Sessio
         local created: InboxTypes.Source = {
             session = session,
             durable = {},
+            unsent = {},
             pendings = {},
             attempts = {},
             retryAt = {},

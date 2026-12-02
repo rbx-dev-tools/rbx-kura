@@ -83,6 +83,10 @@ local function explain(result: PlayerDataTypes.Result<number>): string
         return "already on the ground"
     elseif reason == "NotOnGround" then
         return "no longer on the ground"
+    elseif reason == "Withdrawn" then
+        return "you took it back"
+    elseif reason == "TooLate" then
+        return "it is already on its way"
     elseif reason == "Aborted" then
         return "the trade did not happen"
     elseif reason == "PluginFailed" then

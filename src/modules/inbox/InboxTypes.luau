@@ -73,6 +73,9 @@ export type Source = {
     session: PlayerDataTypes.Session,
     -- Keys of the outbox entries a saved write of this session carried, or the load found.
     durable: { [string]: boolean },
+    -- Keys of the outbox entries this session sent and has not started to deliver: the only ones
+    -- `withdraw` may take back (design 32.5).
+    unsent: { [string]: boolean },
     pendings: { [string]: PlayerDataTypes.PendingControl<nil> },
     -- Per target: failed tries in a row, and the local clock before which it is not tried again.
     attempts: { [string]: number },
@@ -114,6 +117,9 @@ export type Inbox = {
     parked: (id: PlayerDataTypes.Id) -> { [string]: Delivery },
     -- Transfers of a held record not yet acknowledged, by key.
     outgoing: (id: PlayerDataTypes.Id) -> { [string]: Delivery },
+    -- Takes back a transfer of `outgoing` that has not left the sender, and gives back what its
+    -- debit took. Never yields. "TooLate" once its delivery started (design 32.5).
+    withdraw: (id: PlayerDataTypes.Id, key: string) -> PlayerDataTypes.Result<nil>,
 }
 
 export type DepositSeen = {

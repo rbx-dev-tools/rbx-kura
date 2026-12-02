@@ -162,6 +162,66 @@ return function(spec: SpecTypes.Spec)
         expect.equal(a.game.balance(USER), GOOD)
     end)
 
+    spec.test("observe tells the state at once, then each change, and the end of the session", function(expect)
+        local world = createMemoryWorld()
+        local answers: { Answer } = { "none" }
+        local a = startServer(world, "a", answers)
+        local seen: { string } = {}
+        local stop = a.passes.observe(USER, "vip", function(status: GamePassTypes.Status, active: boolean)
+            table.insert(seen, `{status} {active}`)
+        end)
+        expect.equal(seen, { "Unknown false" }, "called at once, before any load")
+        expect.truthy(load(world, a))
+        expect.equal(seen, { "Unknown false", "None false" }, "the check of the load")
+        a.passes.refresh(USER)
+        expect.equal(#seen, 2, "a check that changes nothing tells nothing")
+        answers[1] = "trial"
+        a.passes.refresh(USER)
+        answers[1] = "owned"
+        a.passes.refresh(USER)
+        expect.equal(seen, { "Unknown false", "None false", "Trial true", "Owned true" })
+        -- A listener of another player hears nothing of this one.
+        local other = a.passes.observe(USER + 1, "vip", function(_: GamePassTypes.Status, _: boolean)
+            table.insert(seen, "another player")
+        end)
+        expect.equal(seen[5], "another player", "told at once of its own player")
+        leave(a)
+        world.advance(5)
+        expect.equal(seen[6], "Unknown false", "the end of the session")
+        expect.equal(#seen, 6, "never of another player")
+        stop()
+        other()
+        local b = startServer(world, "b", answers)
+        expect.truthy(load(world, b))
+        expect.equal(#seen, 6, "a stopped listener is not called")
+        expect.fails(function()
+            b.passes.observe(USER, "unknown", function(_: GamePassTypes.Status, _: boolean) end)
+        end)
+    end)
+
+    spec.test("a revoked pass is told by its status, and stays active while the record holds it", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "a")
+        local owned = true
+        local passes = createGamePasses(game.playerData, {
+            passes = { badge = VIP },
+            check = function(_: number, _: number): GamePassTypes.Ownership
+                return { owned = owned, active = owned }
+            end,
+        })
+        local seen: { string } = {}
+        passes.observe(USER, "badge", function(status: GamePassTypes.Status, active: boolean)
+            table.insert(seen, `{status} {active}`)
+        end)
+        local result = game.startLoad(USER)
+        world.advance(1)
+        local loaded = result()
+        expect.truthy(loaded ~= nil and loaded.ok)
+        owned = false
+        passes.refresh(USER)
+        expect.equal(seen, { "Unknown false", "Owned true", "None true" }, "the record keeps the pass (T7)")
+    end)
+
     spec.test("a pass is declared with a pass id, and a good only for a declared pass", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")

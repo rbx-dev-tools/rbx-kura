@@ -206,6 +206,23 @@ return function(services: PlayerData.Services, userId: number)
         return --[[@receipt.wrong="ten"]]10
     end)
     local _process = receipts.--[[@receipts]]process
+    -- The transfers module: a transfer that has not left is taken back (T3, design 32.5).
+    local inbox = PlayerData.createInbox(playerData)
+    local withdrawn = inbox.--[[@inbox]]withdraw(userId, "player/u1234567891#1")
+    if not withdrawn.ok then
+        local _late = withdrawn.--[[@withdraw.refused]]reason
+    end
+    -- The game-pass module: the status of a pass told at once and on each change (T7, design 32.5).
+    local passes = PlayerData.createGamePasses(playerData, {
+        passes = { vip = 1234567 },
+        check = function(_, _)
+            return { owned = false, active = false }
+        end,
+    })
+    local stopPasses = passes.--[[@passes]]observe(userId, "vip", function(status, active)
+        local _unlocked = active and status == "Owned"
+    end)
+    stopPasses()
 
     local stopListening = coinsSlice.changed(function(_, new, old, operation)
         local _moved = new.--[[@changed.new]]balance - old.balance

@@ -9,7 +9,9 @@
 -- and the seconds until the next try is due.
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
+local PlayerDataTypes = require("../../PlayerDataTypes")
 local acknowledge = require("./acknowledge")
+local asTable = require("../../libraries/asTable")
 local deliverEntry = require("./deliverEntry")
 local entryKey = require("./entryKey")
 local nextBackoff = require("../../libraries/nextBackoff")
@@ -28,6 +30,13 @@ local function giveUp(state: InboxTypes.State, source: InboxTypes.Source, entry:
     end
 end
 
+-- Whether the entry is still in the outbox in memory: one withdrawn while an earlier deposit of
+-- this pass yielded is in the list read before it, and must not leave.
+local function isWaiting(host: PlayerDataTypes.Host, source: InboxTypes.Source, key: string): boolean
+    local current: { [unknown]: unknown }? = asTable(host.zone(source.session, InboxFormat.ZONE_OUTBOX))
+    return current ~= nil and current[key] ~= nil
+end
+
 local function deliverRound(state: InboxTypes.State, source: InboxTypes.Source): (boolean, boolean, number)
     local host = state.host
     local services = host.services
@@ -37,12 +46,13 @@ local function deliverRound(state: InboxTypes.State, source: InboxTypes.Source):
     local outbox = readDeliveries(host.zone(source.session, InboxFormat.ZONE_OUTBOX))
     for _, entry in sortedEntries(outbox, true) do
         local target = entry.to
-        if handled[target] or source.blocked[target] then
+        local key = entryKey(target, entry.seq)
+        if handled[target] or source.blocked[target] or not isWaiting(host, source, key) then
             continue
         end
         handled[target] = true
         remaining = true
-        if not source.durable[entryKey(target, entry.seq)] then
+        if not source.durable[key] then
             continue
         end
         local due = source.retryAt[target]
@@ -52,6 +62,8 @@ local function deliverRound(state: InboxTypes.State, source: InboxTypes.Source):
             continue
         end
 
+        -- From here the entry may reach its target: it can no longer be withdrawn (design 32.5).
+        source.unsent[key] = nil
         local answer = deliverEntry(state, entry)
         if answer == "Delivered" then
             acknowledge(state, source, entry)
