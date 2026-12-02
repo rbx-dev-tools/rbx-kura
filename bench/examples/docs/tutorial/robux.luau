@@ -1,5 +1,6 @@
 -- Getting started, step 4: the shop of step 3, and a developer product that sells coins for
 -- Robux. Its pieces are the lines the page shows as new.
+local ReceiptsModule = require("../../../../modules/receipts")
 local TutorialTypes = require("./TutorialTypes")
 
 -- The Roblox globals are parameters, `any`: see `TutorialTypes.Script`.
@@ -18,7 +19,7 @@ return function(
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local _storage = game:GetService("ServerStorage") -- shown: local ServerStorage = game:GetService("ServerStorage")
     local Kura = library -- shown: local Kura = require(ServerStorage.Packages.Kura)
-    local Receipts = require("../../../../modules/receipts") -- shown: local Receipts = require(ServerStorage.Packages.Receipts)
+    local Receipts = ReceiptsModule -- shown: local Receipts = require(ServerStorage.Packages.Receipts)
 
     local store = Kura.createStore({ storeName = "mygame" })
     --- piece receipts
@@ -76,18 +77,27 @@ return function(
     end
     --- end piece
 
-    coins.observe(function(userId, data)
-        local player = Players:GetPlayerByUserId(userId)
+    -- Each loaded player gets leaderstats, kept up to date, removed when their session ends.
+    store.observe(function(id)
+        local player = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
         if player == nil then
-            return
+            return nil
         end
-        local leaderstats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+        local leaderstats = Instance.new("Folder")
         leaderstats.Name = "leaderstats"
-        leaderstats.Parent = player
-        local shown = leaderstats:FindFirstChild("Coins") or Instance.new("IntValue")
+        local shown = Instance.new("IntValue")
         shown.Name = "Coins"
-        shown.Value = data.balance
         shown.Parent = leaderstats
+        leaderstats.Parent = player
+        local stop = coins.observe(function(changedId, data)
+            if changedId == id then
+                shown.Value = data.balance
+            end
+        end)
+        return function()
+            stop()
+            leaderstats:Destroy()
+        end
     end)
 
     local SWORD_PRICE = 100

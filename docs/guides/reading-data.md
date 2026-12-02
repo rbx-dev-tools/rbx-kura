@@ -39,7 +39,9 @@ local stop = coins.observe(function(userId, data)
 end)
 ```
 
-`observe` is the one call a display needs: it runs for the players already loaded, for each player loaded later, and after every change. It is where the leaderboard of the tutorial is updated. To show data on the client, send it from there through a RemoteEvent; the [recipes](recipes.md#a-display-on-the-client) show a client display and a client script.
+`observe` is the one call a display needs: it runs for the players already loaded, for each player loaded later, and after every change. To show data on the client, send it from there through a RemoteEvent; the [recipes](recipes.md#a-display-on-the-client) show a client display and a client script.
+
+A display that has instances of its own pairs it with `store.observe`, which calls a function once per loaded player and calls what that function returns when the player's session ends. The leaderstats of the [tutorial](../getting-started.md#2-your-first-saved-value) are built there once, kept up to date by a `coins.observe` that keeps the changes of that player, and destroyed by the cleanup. The player is loaded when that function runs, so `coins.observe` shows their coins at once. The pattern is the `observe` of littensy's [Charm](https://github.com/littensy/charm): per entry, build once, keep up to date, clean up when the entry goes.
 
 ## React to a change: `changed`
 

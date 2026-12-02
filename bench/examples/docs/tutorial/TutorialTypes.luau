@@ -29,6 +29,9 @@ export type FakeServer = {
     leave: (userId: number) -> (),
     -- What the leaderboard of a player shows for a stat; nil when it shows nothing.
     stat: (userId: number, name: string) -> number?,
+    -- How many leaderstats folders exist under the Player of a user, gone or not: one while the
+    -- session is held, none once it ended.
+    leaderstatsOf: (userId: number) -> number,
     -- The player triggers the shop's ProximityPrompt.
     prompt: (userId: number) -> (),
     -- The client of a player fires a RemoteEvent of ReplicatedStorage.
