@@ -261,6 +261,11 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   read, never a blind set, and keeps the key's user ids and attributes. The API key comes from
   `ROBLOX_API_KEY` or `--api-key` and is never printed.
 - **`applied` says where a change came from**: the event carries `origin`.
+- **What the library stores in a record** ([Sessions](docs/concepts/sessions.md#what-the-library-stores-in-your-record)):
+  every field it writes besides the game's slices, its bound and the requirement that needs it,
+  with the sizes `lune run overhead` measures: 445 bytes in a fresh record of the core, 714
+  after a typical hour with receipts, gifts and an order, 431 KiB (10.5 % of a key) with every
+  module on and every bound full. Nothing stored changes.
 
 ### Refusing unknown slices (A21)
 
@@ -287,6 +292,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 ### Fixed
 
+- `Testing.checkDeclarations` refuses a slice named like a zone of the orders (`orders`,
+  `ordersDone`, `ordersRefused`, `hold`), transactions (`tx`) and gifts (`giftIntents`) modules,
+  as it did for the other modules: such a slice failed later, when the module was turned on.
 - A view of a slot or a member record decodes only the slices of its kind, as its load does,
   instead of filling the slices of the profile from their defaults.
 

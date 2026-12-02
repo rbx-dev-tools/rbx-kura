@@ -40,6 +40,18 @@ In the bench's test game, `giftThenCrash` duplicated a gift in 39 seeds of 40 (3
 
 This library's [transfers module](modules/transfers.md) puts the debit and an outgoing entry in the same write of the sender, then delivers the credit exactly once. On the same scenarios, on a stand-in for the core, it showed no violation in 320 runs ([Transfers, proof](transfers.md#results)).
 
+## What each keeps in a record
+
+Measured as the JSON length a data store counts, with `lune run overhead` ([bench](bench.md#record-overhead)); ProfileStore's record is built from its code, with the purchase-id list its guide keeps in `Data`.
+
+| Record | ProfileStore | This library |
+|---|---:|---:|
+| Fresh, a player's first load | 310 bytes | 445 bytes |
+| Typical, after an hour with 3 purchases (and, for this library, gifts and an order) | 435 bytes | 714 bytes |
+| Worst, every bound full | 7.4 KiB (100 purchase ids, 100 global updates) | 431 KiB, 10.5 % of a key |
+
+Both take less than a kilobyte of a typical record. The 135 bytes more of a fresh record are `lastSession`, the writer of the last write and the service's clock, which ProfileStore does not keep. The worst cases differ because this library bounds what ProfileStore leaves to the game: transfers, support orders, refunds and once-only grants live in its zones with a stated bound each, where a ProfileStore game keeps its own in `Data`, with whatever bound it chose.
+
 ## The 60-second setting, in one line
 
 A shorter auto-save shrinks every window bounded by the save interval (crash loss from 270 s to 62 s, stale holder from 236 s to 11 s) at the price of five times as many saves, and changes nothing that is not bounded by it: the takeover of a live holder that cannot write, the long outage, and transfers.

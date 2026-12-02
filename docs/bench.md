@@ -35,6 +35,7 @@ lune run realcore -- simulate                   the core on real servers, from s
 lune run realcore                               the core on real Roblox servers (needs a key)
 lune run immutability                           the immutability study in Lune (docs/immutability.md)
 lune run immutability -- cloud                  the same study on real servers (needs a key)
+lune run overhead                               what each library keeps in a record (Record overhead)
 ```
 
 - `replay` prints every violation and the measures of the run, and writes the whole history to
@@ -1300,6 +1301,71 @@ writes a heartbeat saves are those of idle players, whose budget is idle too; wh
 tight, the players are active and their renewals carry changes. The heartbeat is not built (the
 report of mission 84 says why); the counts stay, for a real game to measure its own share.
 
+## Record overhead
+
+`lune run overhead` (`bench/overhead`) measures what a library keeps in a player's record besides
+the game's slices, with the length a data store counts against the 4 MiB of a key: the length of
+the value's JSON (requirements, section 0), through the emulation of `HttpService:JSONEncode`
+(`bench/fakes/encodeRobloxJson`). It takes a second and its figures are the same on every machine.
+
+- **The library's records are the ones it wrote.** A memory world with job ids of the length of a
+  GUID and user ids of ten digits; a slice of coins. *Fresh*: a game with the core only, a player
+  loaded for the first time and saved once. *Typical*: the core with receipts, the inbox and
+  orders, a player and a friend on one server for an hour: 3 purchases, 2 gifts sent, 2 received,
+  one support order applied, measured while the record is held. *Worst*: the typical record with
+  each zone replaced by one at its bound, entries of the stored shape the module types give
+  (`buildWorst`): 500 purchase ids, 20 outgoing and 100 incoming transfers, 100 parked, 100
+  orders of 2000 bytes, 500 done and 50 refused, a hold, a transaction of four participants and
+  20 outcomes, 5 slots. The zones no bound limits are taken at stated counts: 1000 partners in
+  `sent` and `applied`, 50 markers, 10 gift products, 20 passes, 20 items on the ground. The
+  arguments of a transfer are those of the hour (`{ amount = 50 }`): the inbox bounds the count of
+  its entries, not their size, so a game whose transfers carry more adds that many bytes per entry.
+- **ProfileStore's records are built from its code, never by running it**
+  (`profileStoreRecord`): the upstream shape of 1.0.3, read in
+  `bench/reference/profilestore/ProfileStore.luau` with the lines cited in the file, without the
+  two fields Scribe's patch adds (`Generation`, `WriteIndex`). *Typical* adds the purchase-id list
+  its [developer-products guide](https://madstudioroblox.github.io/ProfileStore/devproducts/) keeps
+  in `Data.PurchaseIdCache`, with the same 3 purchases; *worst* fills that list to the guide's 100,
+  a `ForceLoadSession` and 100 global updates of the same gift. Purchase ids are taken as 32
+  characters for both libraries.
+
+Run on 2026-12-02:
+
+| Library | Case | Record | Game's slices | Library | Share of 4 MiB |
+|---|---|---:|---:|---:|---:|
+| this library | fresh | 466 | 21 | 445 | 0.011 % |
+| this library | typical | 737 | 23 | 714 | 0.017 % |
+| this library | worst | 441419 | 23 | 441396 | 10.524 % |
+| ProfileStore | fresh | 331 | 21 | 310 | 0.007 % |
+| ProfileStore | typical | 458 | 23 | 435 | 0.010 % |
+| ProfileStore | worst | 7617 | 23 | 7594 | 0.181 % |
+
+Where the bytes go. Fresh: `meta.clock` 123, `meta.written` 123, `meta.owner` 88,
+`meta.lastSession` 80, `format` 11, braces 20. The typical hour adds `meta.receipts` 124,
+`meta.ordersDone` 40, `meta.applied` 35, `meta.sent` 32, and the clock grows to 157 once a write
+folded the stamp of the owner's. The worst case, largest first:
+
+| Field | Bytes | Share of 4 MiB | What bounds it |
+|---|---:|---:|---|
+| `meta.orders` | 204011 | 4.864 % | 100 orders of 2000 bytes (T3, the tunables of C1) |
+| `meta.ordersRefused` | 104059 | 2.481 % | the last 50 refused, whole (design 33.1, decided) |
+| `meta.applied` | 25012 | 0.596 % | no bound: 1000 partners taken |
+| `meta.sent` | 25009 | 0.596 % | no bound: 1000 partners taken |
+| `meta.ordersDone` | 21407 | 0.510 % | 500 ids (T3) |
+| `meta.receipts` | 19405 | 0.463 % | 500 ids (`RECEIPTS_KEPT`) |
+| `meta.parked` | 16011 | 0.382 % | no bound: one inbox's worth taken |
+| `meta.inbox` | 16010 | 0.382 % | 100 entries (T3) |
+| `meta.outbox` | 3211 | 0.077 % | 20 entries |
+| everything else | 7261 | 0.173 % | markers, transaction, ground, passes, gift intents, slots, core fields |
+
+ProfileStore keeps 135 bytes less than the core in a fresh record. The core's extra bytes are
+the guarantees ProfileStore does not give: `lastSession` (E1, a save that landed and raised is
+recognised), `written` (I5, who made the last write) and the service's stamp in `clock` (A20);
+the session id itself, a GUID and a counter, appears in `owner`, `lastSession` and `clock`. Its
+worst case is small because it bounds nothing a game builds on it: transfers, orders, refunds
+and once-only grants live in the game's `Data` with whatever bound the game chose, and its
+global updates have none.
+
 ## Known limits
 
 - **The services are models.** Latency is a uniform draw; errors are injected, never emergent;
@@ -1354,6 +1420,7 @@ bench/game                          the test game and the platform
 bench/invariants                    the checks
 bench/scenarios                     the scenario runner and the stories
 bench/sweep                         the sweep: its workers, its summary, its fingerprints, countSaves
+bench/overhead                      the record overhead: the list of stored fields, the measures
 bench/reference/profilestore        the baseline library (third-party)
 bench/spec                          the tiny spec runner and its helpers, its fixtures in fixtures/
 bench/libraries                     small helpers of the bench that know nothing of it
