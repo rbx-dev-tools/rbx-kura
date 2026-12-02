@@ -41,11 +41,9 @@ export type CheckMigrationsOptions = {
     folder: string,
     files: SnapshotFiles,
     json: Json,
-    -- The options of A21, as the game sets them on its instance: a sample that holds a slice or a
-    -- field the build does not declare then fails. A slice's own `unknownFields` is read from its
-    -- declaration. "keep" when absent.
+    -- The option of A21, as the game sets it on its instance: a sample that holds a slice the
+    -- build does not declare then fails. "keep" when absent.
     unknownSlices: ControlTypes.UnknownKeys?,
-    unknownFields: ControlTypes.UnknownKeys?,
 }
 
 -- The numbers of one other slice in a `v<m>.json` file: where it stood when the file was written.
