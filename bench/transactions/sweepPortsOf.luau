@@ -1,4 +1,4 @@
--- The ports of `sweepTransactions` on one server: short sessions through the quiet load of the core
+-- The ports of `sweepTransactionsAsync` on one server: short sessions through the quiet load of the core
 -- (`openSweepSession`), the decision store the transactions module of that server writes, and the
 -- clock of the server. The one copy the trade scenarios (`createTradeNode`) and the sweep tool of
 -- the core's adapter (`createCoreSweep`) both build their sweep on.

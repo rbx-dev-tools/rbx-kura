@@ -6,7 +6,7 @@
 -- cannot read it before `loaded`. The two states of a teleport are one for the game. A session
 -- that ended leaves no trace: the server keeps nothing per id once a session is over, so "None"
 -- covers a record never loaded here, a released one and a load that stopped. `released` says how
--- a session ended, and `loadAsync` and `waitForLoad` why a load stopped.
+-- a session ended, and `loadAsync` and `waitForLoadAsync` why a load stopped.
 local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")

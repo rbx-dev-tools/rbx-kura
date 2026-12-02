@@ -63,7 +63,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "subjectOf",
                         "teleportAsync",
                         "viewAsync",
-                        "waitForLoad",
+                        "waitForLoadAsync",
                     },
                     exact = true,
                 },
@@ -266,7 +266,7 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "forPlayer",
                 what = "the calls bound to one player (A24)",
                 expect = {
-                    items = { "apply", "applyAll", "edit", "read", "step", "userId", "waitForLoad" },
+                    items = { "apply", "applyAll", "edit", "read", "step", "userId", "waitForLoadAsync" },
                     exact = true,
                 },
             },
@@ -403,7 +403,10 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "receipts",
                 what = "the calls of the receipts module",
-                expect = { items = { "handle", "handleWith", "process", "processBound", "products" }, exact = true },
+                expect = {
+                    items = { "handle", "handleWith", "processAsync", "processBoundAsync", "products" },
+                    exact = true,
+                },
             },
             {
                 marker = "inbox",
@@ -418,7 +421,7 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "passes",
                 what = "the calls of the game-pass module, `observe` among them (design 32.5)",
-                expect = { items = { "active", "observe", "onOwned", "owns", "refresh", "status" }, exact = true },
+                expect = { items = { "active", "observe", "onOwned", "owns", "refreshAsync", "status" }, exact = true },
             },
             {
                 marker = "gifts",
@@ -438,16 +441,19 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "orders",
                 what = "the calls of the orders module (design 33.1)",
-                expect = { items = { "apply", "hold", "lift", "list", "refund" }, exact = true },
+                expect = {
+                    items = { "applyAsync", "holdAsync", "liftAsync", "listAsync", "refundAsync" },
+                    exact = true,
+                },
             },
             {
                 marker = "orders.refused",
-                what = "`result.` of a refused `orders.apply`",
+                what = "`result.` of a refused `orders.applyAsync`",
                 expect = { items = { "detail", "ok", "reason" }, exact = true },
             },
             {
                 marker = "orders.args",
-                what = "arguments of the wrong type to `orders.apply` are a type error",
+                what = "arguments of the wrong type to `orders.applyAsync` are a type error",
                 expect = { error = "Expected this to be 'number', but got 'string'" },
             },
             {
@@ -603,7 +609,7 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "transactions",
                 what = "the calls of the transactions module",
-                expect = { items = { "busy", "outcome", "step", "transact" }, exact = true },
+                expect = { items = { "busy", "outcomeAsync", "step", "transact" }, exact = true },
             },
             {
                 marker = "step.wrong",

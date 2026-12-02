@@ -50,7 +50,7 @@ local function readSharedAsync(state: SharedTypes.State, sharedId: string): Answ
     end
     local inFlight = state.reading[sharedId]
     if inFlight ~= nil then
-        return inFlight.await()
+        return inFlight.awaitAsync()
     end
     local gate = createGate<<Answer>>(services.tasks.resume)
     state.reading[sharedId] = gate

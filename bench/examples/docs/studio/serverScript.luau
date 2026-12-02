@@ -12,7 +12,7 @@ return function(game: any)
     local store = Kura.createStore({ storeName = "mygame" })
     declareCoins(store) -- every slice, operation and module, before any player is loaded
 
-    Kura.bindPlayers(store, {
+    Kura.bindPlayersAsync(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })

@@ -14,7 +14,7 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local orders = Orders.create(store) -- before the first load
     -- Yields. Check who asks before calling it. The ticket id makes a retry safe.
     return function(userId: number, amount: number, ticket: string): string
-        local placed = orders.apply(userId, ticket, giveCoins, amount, { by = "support" })
+        local placed = orders.applyAsync(userId, ticket, giveCoins, amount, { by = "support" })
         if not placed.ok then
             -- "Duplicate": this ticket is in the record already, from an earlier try.
             if placed.reason ~= "Duplicate" then

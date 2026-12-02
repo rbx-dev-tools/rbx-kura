@@ -1,6 +1,6 @@
 -- The versions a record's key keeps (requirement X2, design 32.8): `ListVersionsAsync`, every
 -- page, oldest first, between two times in milliseconds (nil: no bound), each page tried again
--- after a pause while it raises (`readPages`). Read only. Yields.
+-- after a pause while it raises (`readPagesAsync`). Read only. Yields.
 --
 -- "ReadFailed" when the storage keeps no versions (the memory stores of Studio) or a page could
 -- not be had after its tries: a list with a hole would let an admin pick a time it does not show.
@@ -9,7 +9,7 @@ local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local ToolTypes = require("./ToolTypes")
 local nameRecord = require("../naming/nameRecord")
-local readPages = require("../../libraries/readPages")
+local readPagesAsync = require("../../libraries/readPages")
 local subjectOf = require("../naming/subjectOf")
 
 local function bound(value: number?, what: string): number
@@ -40,7 +40,7 @@ local function listVersions(
         return { ok = false, reason = "ReadFailed", detail = "this storage keeps no versions" }
     end
     local name = nameRecord(context.naming, id, services.server.isStudio)
-    local read = readPages<<ServiceTypes.VersionInfo>>(function()
+    local read = readPagesAsync<<ServiceTypes.VersionInfo>>(function()
         return list(name.store, name.key, minMs, maxMs)
     end, services.tasks.wait, services.random.next)
     if not read.complete then

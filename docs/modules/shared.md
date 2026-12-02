@@ -128,10 +128,10 @@ Each kind is created once per server, before the first load, like every module: 
 
 ## Two paths
 
-| Call | Promise | For |
-|---|---|---|
-| `shared.applyFor(userId, sharedId, operation, args)` | **Exactly once.** The operation is first written as an intent in the player's record, with what leaves the record (`take`), in one change. Once a save carried it, the intent is sent; the answer runs `give` or `giveBack` on the record and removes the intent, in one change. A crash anywhere leaves the intent in the record: the next load sends it again, and the key recognises it. | Everything that moves value with a player: deposits, withdrawals, joining a guild that has a seat limit. |
-| `shared.apply(sharedId, operation, args)` | **At most once.** Kept in the server's memory and sent within `flushSeconds`. A server that crashes first loses it. | What a server counts on its own, where losing a few on a crash is fine: a global counter, a statistic. |
+| Call | Yields | Promise | For |
+|---|---|---|---|
+| `shared.applyFor(userId, sharedId, operation, args)` | no | **Exactly once.** The operation is first written as an intent in the player's record, with what leaves the record (`take`), in one change. Once a save carried it, the intent is sent; the answer runs `give` or `giveBack` on the record and removes the intent, in one change. A crash anywhere leaves the intent in the record: the next load sends it again, and the key recognises it. | Everything that moves value with a player: deposits, withdrawals, joining a guild that has a seat limit. |
+| `shared.apply(sharedId, operation, args)` | no | **At most once.** Kept in the server's memory and sent within `flushSeconds`. A server that crashes first loses it. | What a server counts on its own, where losing a few on a crash is fine: a global counter, a statistic. |
 
 Both answer a `Pending` at once and never yield. It settles `done` when the key applied the operation, `failed` with the reason when it refused (`Refused`, with what `run` returned as `detail`; `Erased`; `TooLarge`), and `unresolved` when it cannot tell: the session ended first (`SessionEnded`, the next load finishes it), or the key forgot whether it applied it (`Unresolved`, see below).
 

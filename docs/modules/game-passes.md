@@ -52,7 +52,7 @@ return function(
     -- A purchase, or the start of a trial: PromptGamePassPurchaseFinished fires for both.
     local function purchaseFinished(userId: number, done: boolean)
         if done then
-            passes.refresh(userId)
+            passes.refreshAsync(userId)
         end
     end
 
@@ -67,13 +67,13 @@ end
 
 On a server, `check` calls `MarketplaceService:GetPassOwnershipAsync(player, passId)`, and `PromptGamePassPurchaseFinished` calls `purchaseFinished(player.UserId, done)`. The spec next to the fixture plays a trial, then its purchase: the bonus is on during the trial, and the sword is granted once, at the purchase.
 
-| Call | Answers |
-|---|---|
-| `status(userId, name)` | `"Owned"`, `"Trial"`, `"None"`, or `"Unknown"` while the check has not answered or failed every try |
-| `owns(userId, name)` | bought: the record holds the grant of the pass, or the last check says `Owned`. Never true in a trial |
-| `active(userId, name)` | bought, or in a trial now |
-| `refresh(userId)` | checks every pass again, grants what is now bought, and returns the statuses. Yields |
-| `observe(userId, name, listener)` | calls `listener(status, active)` at once, then each time either changes for that player: a purchase or a trial seen by a check, a revocation, a failed check, the end of the session (`"Unknown"`, `false`). Returns the function that stops it |
+| Call | Yields | Answers |
+|---|---|---|
+| `status(userId, name)` | no | `"Owned"`, `"Trial"`, `"None"`, or `"Unknown"` while the check has not answered or failed every try |
+| `owns(userId, name)` | no | bought: the record holds the grant of the pass, or the last check says `Owned`. Never true in a trial |
+| `active(userId, name)` | no | bought, or in a trial now |
+| `refreshAsync(userId)` | yes | checks every pass again, grants what is now bought, and returns the statuses |
+| `observe(userId, name, listener)` | no | calls `listener(status, active)` at once, then each time either changes for that player: a purchase or a trial seen by a check, a revocation, a failed check, the end of the session (`"Unknown"`, `false`). Returns the function that stops it |
 
 ## How it keeps the promise
 
@@ -82,7 +82,7 @@ On a server, `check` calls `MarketplaceService:GetPassOwnershipAsync(player, pas
 - A check that raises is tried again (1, 2, then 4 seconds apart). After the last try the status is `Unknown`, which neither grants nor takes away: a pass whose grant the record holds stays owned while the platform cannot be reached. A failed check is never read as "not owned".
 - The good is a paid one: the game's `allow` hooks are not asked about it, as for a receipt.
 - `observe` tells what `status` and `active` answer, after every check (the one of the load, each `refresh`) and when the session ends, and only when one of them changed. A revoked pass is told by its status (`"None"`); `active` stays true while the record holds the grant of the pass, since the module never takes a bought good back (a refund goes through the receipts). A listener may be connected before the player arrives: it hears `"Unknown"`, `false` first.
-- A grant the library refuses (the slice is reserved by a trade, the value would be too large, or the function that gives the arguments of the good raised or yielded: it runs through the yield check) is reported and tried again while the player stays and the pass is still owned: 2, 5, 15, 30, then 60 seconds apart. After the last try the good waits for the next load or `refresh`. Such a failure never stops the check of the other passes.
+- A grant the library refuses (the slice is reserved by a trade, the value would be too large, or the function that gives the arguments of the good raised or yielded: it runs through the yield check) is reported and tried again while the player stays and the pass is still owned: 2, 5, 15, 30, then 60 seconds apart. After the last try the good waits for the next load or `refreshAsync`. Such a failure never stops the check of the other passes.
 
 ## Before `GetPassOwnershipAsync` is available
 

@@ -3,7 +3,7 @@
 -- conditional write, so two servers that start together never lose a name. A store name that is
 -- new while others are listed for the same environment (Studio, the test world, live servers) is
 -- a rename, and reported; on a live server without `acknowledgedReset` naming the new store name
--- nothing is written and the answer is `Refused`, which fails the start (`bindPlayers`). Studio
+-- nothing is written and the answer is `Refused`, which fails the start (`bindPlayersAsync`). Studio
 -- and the test world list and report, never refuse: their names never stop a live server.
 --
 -- A store that cannot be reached is tried again (`MANIFEST_RETRY_SECONDS`); after the last try

@@ -88,7 +88,7 @@ local function settleSave(
         local decision: TransactionTypes.DecisionState? = hold.decision
         if decision ~= nil and resolveInMemory(state, hold, decision) then
             host.services.tasks.spawn(function()
-                host.save(session)
+                host.saveAsync(session)
             end)
         end
     end

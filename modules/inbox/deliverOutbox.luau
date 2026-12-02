@@ -22,7 +22,7 @@ local function run(state: InboxTypes.State, source: InboxTypes.Source)
         if not progressed and not source.stirred then
             local wake = createWake(services.tasks.resume)
             source.wake = wake
-            wake.awaitFor(services.tasks.delay, wait)
+            wake.awaitForAsync(services.tasks.delay, wait)
             if source.wake == wake then
                 source.wake = nil
             end

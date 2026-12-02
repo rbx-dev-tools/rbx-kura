@@ -10,7 +10,7 @@
 --   })
 --   passes.onOwned("vip", grantVipSword, function(passId) return { passId = passId } end)
 --   MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player)
---       passes.refresh(player.UserId)
+--       passes.refreshAsync(player.UserId)
 --   end)
 --   local stop = passes.observe(userId, "vip", function(status, active) end)
 --
@@ -240,7 +240,7 @@ local function createGamePasses(store: Kura.Store, config: GamePassTypes.Config)
                 return host.apply(session, operation.name, args, nil, "receipt")
             end
         end,
-        refresh = refreshAndTell,
+        refreshAsync = refreshAndTell,
         status = status,
         owns = owns,
         active = isActive,

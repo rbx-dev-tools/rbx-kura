@@ -1,7 +1,7 @@
 -- The calls of an instance bound to one player (requirement A24): what `forPlayer(player)`
 -- returns, so a script that holds a Player reads, applies and waits for that player's record
 -- without passing `player.UserId` to each call. The smallest set that covers a script's daily
--- work: `read`, `apply`, the steps of `applyAll` and `applyAll` itself, and `waitForLoad`.
+-- work: `read`, `apply`, the steps of `applyAll` and `applyAll` itself, and `waitForLoadAsync`.
 -- Every call goes through the instance, with the same rules and answers.
 --
 -- `applyAll` refuses with `SeveralRecords` a step built for another id, so a step made with the
@@ -35,8 +35,8 @@ local function createPlayerHandle(store: KuraTypes.Store, userId: number): KuraT
             end
             return store.applyAll(steps)
         end,
-        waitForLoad = function(maxSeconds: number?): KuraTypes.Result<KuraTypes.Session>
-            return store.waitForLoad(userId, maxSeconds)
+        waitForLoadAsync = function(maxSeconds: number?): KuraTypes.Result<KuraTypes.Session>
+            return store.waitForLoadAsync(userId, maxSeconds)
         end,
     }
 end

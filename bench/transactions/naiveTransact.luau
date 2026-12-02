@@ -73,7 +73,7 @@ local function naiveTransact(core: TransferTypes.Core, steps: { KuraTypes.Operat
             local saved = false
             if run(host, leg.session, leg.future) then
                 for _ = 1, TradeFormat.NAIVE_SAVE_TRIES do
-                    saved = host.save(leg.session) == "Saved"
+                    saved = host.saveAsync(leg.session) == "Saved"
                     if saved or not host.isHeld(leg.session) then
                         break
                     end

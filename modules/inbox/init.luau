@@ -10,7 +10,7 @@
 -- through the entry of Kura, as a third-party plug-in would (design 11.1).
 local InboxTypes = require("@self/InboxTypes")
 local createInbox = require("@self/createInbox")
-local sweepOutbox = require("@self/sweepOutbox")
+local sweepOutboxAsync = require("@self/sweepOutbox")
 
 export type Delivery = InboxTypes.Delivery
 export type OperationRef = InboxTypes.OperationRef
@@ -32,5 +32,5 @@ return table.freeze({
     -- Gifts and every other transfer from one record to another, through the inbox (T3).
     create = createInbox,
     -- For a tool: delivers what an outbox left behind (T3).
-    sweepOutbox = sweepOutbox,
+    sweepOutboxAsync = sweepOutboxAsync,
 })

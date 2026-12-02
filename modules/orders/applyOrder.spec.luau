@@ -27,7 +27,7 @@ end
 
 local function list(stage: TransferTypes.Stage, node: TransferTypes.Node): OrdersTypes.OrdersView
     local listed = awaitOn(stage, node, 10, function(): KuraTypes.Result<OrdersTypes.OrdersView>
-        return node.orders.list(1001)
+        return node.orders.listAsync(1001)
     end)
     assert(listed ~= nil and listed.ok, "the list failed")
     return listed.value
@@ -81,7 +81,7 @@ return function(spec: SpecTypes.Spec)
             a.core.host.setZone(a.sessions[1001], "receipts", { ["purchase-1"] = 1 })
             local function refund(purchase: string): KuraTypes.Result<nil>?
                 return awaitOn(stage, b, 10, function(): KuraTypes.Result<nil>
-                    return b.orders.refund(
+                    return b.orders.refundAsync(
                         1001,
                         purchase,
                         namedOperation("Coins.giveGift"),

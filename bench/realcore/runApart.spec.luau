@@ -81,7 +81,7 @@ local function endsOnGate(tasks: ServiceTypes.Tasks, resume: LibraryTypes.Resume
             tasks.wait(1)
             gate.open("released")
         end)
-        return `done after {gate.await()}`
+        return `done after {gate.awaitAsync()}`
     end
 end
 
@@ -106,7 +106,7 @@ return function(spec: SpecTypes.Spec)
         local createFlag: (resume: LibraryTypes.Resume) -> LibraryTypes.Gate<boolean> = createGate
         local seen = engine.run(function(): string
             local gate = createFlag(engine.tasks.resume)
-            local arrived = gate.awaitFor(engine.tasks.delay, 2)
+            local arrived = gate.awaitForAsync(engine.tasks.delay, 2)
             return `arrived: {tostring(arrived)}`
         end)
         expect.equal(seen.ended, true)

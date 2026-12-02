@@ -29,7 +29,7 @@ local function callWithin<R>(
         end
         answered.open(true)
     end)
-    answered.awaitFor(delay, seconds)
+    answered.awaitForAsync(delay, seconds)
     return answer
 end
 

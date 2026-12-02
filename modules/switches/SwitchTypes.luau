@@ -42,7 +42,7 @@ export type Switches = {
     -- Called when the answer of `get` changes for a name, at the read that shows it.
     onChanged: (listener: (name: string, on: boolean) -> ()) -> Cleanup,
     -- Reads now. Yields. Returns whether the read succeeded.
-    refresh: () -> boolean,
+    refreshAsync: () -> boolean,
     -- Ends the polling.
     stop: () -> (),
 }

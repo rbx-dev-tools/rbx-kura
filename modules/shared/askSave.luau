@@ -31,7 +31,7 @@ local function askSave(state: SharedTypes.State, session: Kura.Session)
     host.services.tasks.spawn(function()
         local outcome: Kura.SaveOutcome = "Saved"
         while outcome == "Saved" and host.isHeld(session) and unsent(state, session) do
-            outcome = host.save(session)
+            outcome = host.saveAsync(session)
         end
         state.saving[id] = nil
     end)

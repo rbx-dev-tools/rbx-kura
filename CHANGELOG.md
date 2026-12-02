@@ -30,6 +30,22 @@ What changes for a game that uses the library. The requirements have their own c
 - **Studio with no API access fails at once** with `storage = "roblox"`: the load is refused
   with `ReadFailed`, its `detail` `Studio API access is off`, instead of `Timeout` after about
   96 s of retries, and one warning says how to turn access on.
+- **Every function that yields ends with `Async`**, as in Roblox, and no other does. Renamed with
+  no alias:
+  - core: `store.waitForLoad` and `forPlayer(player).waitForLoad` to `waitForLoadAsync`,
+    `bindPlayers` to `bindPlayersAsync`, `readPages` to `readPagesAsync`, `Pending.await` to
+    `awaitAsync`;
+  - for modules: `host.save` to `host.saveAsync`, and the `await` and `awaitFor` of a `Gate` to
+    `awaitAsync` and `awaitForAsync`;
+  - receipts: `process` and `processBound` to `processAsync` and `processBoundAsync`;
+  - game passes and switches: `refresh` to `refreshAsync`;
+  - trades: `transactions.outcome` to `outcomeAsync`, `sweepTransactions` to
+    `sweepTransactionsAsync`;
+  - transfers: `Inbox.sweepOutbox` to `sweepOutboxAsync`;
+  - orders: `apply`, `hold`, `lift`, `refund` and `list` to `applyAsync`, `holdAsync`,
+    `liftAsync`, `refundAsync` and `listAsync`;
+  - tools: `placeCloudOrder` and `refundCloudOrder` to `placeCloudOrderAsync` and
+    `refundCloudOrderAsync`.
 - **Migration steps typed by the game.** What a step reads (`old` of `up` and `move`, `sources`,
   the value `down` gets, the slices `totals` count) is typed `any` instead of `unknown`: annotate
   it with your own type of the old format, `up = function(old: InventoryV1)`, and its fields are

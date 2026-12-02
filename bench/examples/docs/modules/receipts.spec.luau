@@ -12,7 +12,7 @@ return function(spec: SpecTypes.Spec)
         local shop = declareShop(store)
         expect.truthy(store.loadAsync(USER).ok)
         local function buy(purchaseId: string, productId: number): string
-            return shop.receipts.process({ PurchaseId = purchaseId, PlayerId = USER, ProductId = productId })
+            return shop.receipts.processAsync({ PurchaseId = purchaseId, PlayerId = USER, ProductId = productId })
         end
         expect.equal(buy("p1", 1234567890), "PurchaseGranted")
         expect.equal(buy("p1", 1234567890), "PurchaseGranted")

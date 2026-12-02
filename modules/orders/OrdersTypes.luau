@@ -69,7 +69,7 @@ export type OrdersView = {
 }
 
 -- A refund of a purchase (T6), by the name of its operation: what the refund webhook hands to
--- the order tool over Open Cloud (`refundCloudOrder`).
+-- the order tool over Open Cloud (`refundCloudOrderAsync`).
 export type Refund = {
     -- The purchase id the receipts module recorded at the grant.
     purchase: string,
@@ -126,7 +126,7 @@ export type Orders = {
     -- failed or could not be confirmed (try again with the same id).
     --
     -- `apply`: the owner runs `operation` with `args`, once, all or nothing.
-    apply: <A, R>(
+    applyAsync: <A, R>(
         id: Kura.Id,
         orderId: string,
         operation: Kura.Operation<A, R>,
@@ -134,11 +134,11 @@ export type Orders = {
         from: Sender
     ) -> Kura.Result<nil>,
     -- `hold`: value stops moving out of the record until a `lift`; the player plays on.
-    hold: (id: Kura.Id, orderId: string, from: Sender) -> Kura.Result<nil>,
-    lift: (id: Kura.Id, orderId: string, from: Sender) -> Kura.Result<nil>,
+    holdAsync: (id: Kura.Id, orderId: string, from: Sender) -> Kura.Result<nil>,
+    liftAsync: (id: Kura.Id, orderId: string, from: Sender) -> Kura.Result<nil>,
     -- The order a refund ends as (T6), with the id "refund/<purchase>": a refund delivered twice
     -- is one order, and one of a purchase the record never granted is refused with "NotGranted".
-    refund: <A, R>(
+    refundAsync: <A, R>(
         id: Kura.Id,
         purchase: string,
         operation: Kura.Operation<A, R>,
@@ -147,7 +147,7 @@ export type Orders = {
     ) -> Kura.Result<nil>,
     -- What the key holds of the record's orders, from a fresh read. Yields. "ReadFailed",
     -- "Corrupt", "WrongKind". A record that does not exist has no order.
-    list: (id: Kura.Id) -> Kura.Result<OrdersView>,
+    listAsync: (id: Kura.Id) -> Kura.Result<OrdersView>,
 }
 
 return nil

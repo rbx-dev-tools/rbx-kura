@@ -11,7 +11,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local StoreTypes = require("./StoreTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
-local bindPlayers = require("./bindPlayers")
+local bindPlayersAsync = require("./bindPlayers")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayersPort = require("../../testing/createPlayersPort")
@@ -197,10 +197,10 @@ local function run(story: Story, cut: Cut?): Ending
         end
     end)
     local game = createCoinsGame(world, "job-a")
-    local services = game.store.host.services -- the instance's: what bindPlayers reads
+    local services = game.store.host.services -- the instance's: what bindPlayersAsync reads
     local players = createPlayersPort(services.tasks.spawn)
     services.players = players.port
-    bindPlayers(game.store, MESSAGES)
+    bindPlayersAsync(game.store, MESSAGES)
     local held, mostHeld = 0, 0
     game.store.signals.loaded.connect(function()
         held += 1

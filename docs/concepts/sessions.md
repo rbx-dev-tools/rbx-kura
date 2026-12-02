@@ -1,6 +1,6 @@
 # Sessions
 
-A **session** is one server's hold on one player's data, from the moment it loads that data to the moment it saves it for the last time and lets it go. While a server holds a player's data, it is the only server that can change it: another server that tries to save over it is refused by the data store itself. `bindPlayers` opens a session when a player joins and closes it when they leave, so most games never touch a session directly.
+A **session** is one server's hold on one player's data, from the moment it loads that data to the moment it saves it for the last time and lets it go. While a server holds a player's data, it is the only server that can change it: another server that tries to save over it is refused by the data store itself. `bindPlayersAsync` opens a session when a player joins and closes it when they leave, so most games never touch a session directly.
 
 This page says what a session means for your game: what is saved and when, what happens when a player changes server, what an outage does, and how to measure the time a player was away.
 
@@ -34,7 +34,7 @@ When a player joins server B while server A still holds their data (a teleport, 
 
 If A has crashed, B waits until A has clearly stopped saving (about 35 seconds with the default period), measured on B's own clock, then takes the data. A server that is alive keeps saving every period, so it is never taken over by mistake, whatever the clocks of the two servers say.
 
-A load that cannot finish in time (about 90 seconds by default) gives up: the player is sent away with the message you gave `bindPlayers`, and nothing of their data was changed. A failed load never writes a default over existing data.
+A load that cannot finish in time (about 90 seconds by default) gives up: the player is sent away with the message you gave `bindPlayersAsync`, and nothing of their data was changed. A failed load never writes a default over existing data.
 
 Rejoining the **same** server is handled on that server: the new load waits for the save already on its way.
 

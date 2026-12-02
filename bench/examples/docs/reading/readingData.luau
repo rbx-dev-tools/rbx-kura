@@ -42,7 +42,7 @@ return function(
     --- piece wait
     -- Yields until this server holds the player, or 10 seconds pass.
     local function balanceWhenLoaded(player): number?
-        local loaded = store.waitForLoad(player.UserId, 10)
+        local loaded = store.waitForLoadAsync(player.UserId, 10)
         if not loaded.ok then
             return nil -- loaded.reason says why: "Timeout", "Left", ...
         end

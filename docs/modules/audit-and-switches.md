@@ -65,7 +65,7 @@ The key is `switches` in the store `<storeName>.switches`, for example `mygame.s
 
 | Switch | Effect when off |
 |---|---|
-| `shop` | `receipts.process` answers `NotProcessedYet`. |
+| `shop` | `receipts.processAsync` answers `NotProcessedYet`. |
 | `gifts` | Transfers of the channel `gifts`, the default, and pick-ups of dropped items that use it, answer `Closed`. |
 | `deposits`, or any channel you name | Transfers declared with that channel answer `Closed`. |
 | `trades` | New trades answer `Closed`. |
@@ -84,7 +84,7 @@ The key is `switches` in the store `<storeName>.switches`, for example `mygame.s
 | `get(name)` | no | The switch as last read. |
 | `readable()`, `age()` | no | Whether the last read is recent enough to be believed, and its age in seconds. |
 | `onChanged(listener)` | no | Called when the answer of `get` changes for a name. |
-| `refresh()` | yes | Reads now; answers whether the read succeeded. |
+| `refreshAsync()` | yes | Reads now; answers whether the read succeeded. |
 | `stop()` | no | Ends the polling. |
 
 ### What is guaranteed, and the limits
@@ -131,12 +131,12 @@ local sink = Audit.createAnalyticsSink(store, {
 
 `Audit.create(store, sink, config?)`, on the services of the instance (its clocks, tasks, reports, job id and build). `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults.
 
-| Call | What it does |
-|---|---|
-| `emit(event)` | Adds an event the core does not see (a support order). Never yields, never raises. |
-| `flush()` | Hands what is waiting to the sink now. |
-| `stats()` | `emitted`, `sent`, `dropped`, `lostBatches`, `lostEvents`, `waiting`. |
-| `stop()` | Stops listening. What waits is not sent. |
+| Call | Yields | What it does |
+|---|---|---|
+| `emit(event)` | no | Adds an event the core does not see (a support order). Never yields, never raises. |
+| `flush()` | no | Hands what is waiting to the sink now. |
+| `stats()` | no | `emitted`, `sent`, `dropped`, `lostBatches`, `lostEvents`, `waiting`. |
+| `stop()` | no | Stops listening. What waits is not sent. |
 
 `Audit.createAnalyticsSink(store, config?)`: logs to the AnalyticsService of the services of the instance, or to `config.analytics`; `currencies` maps the name of an amount among the valuables to a currency name (one left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
 

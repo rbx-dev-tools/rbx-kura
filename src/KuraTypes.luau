@@ -258,7 +258,7 @@ export type PlayerHandle = {
     step: <A, R>(operation: Operation<A, R>, args: A) -> Step,
     edit: <T>(slice: Slice<T>, edit: (data: T) -> T?) -> Step,
     applyAll: (steps: { Step }) -> StepsResult,
-    waitForLoad: (maxSeconds: number?) -> Result<Session>,
+    waitForLoadAsync: (maxSeconds: number?) -> Result<Session>,
 }
 
 export type Store = {
@@ -293,7 +293,7 @@ export type Store = {
     saveAsync: (id: Id) -> SaveOutcome,
     loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> Result<Session>,
     -- `reason` says why, for `released` and the `beforeSave` hooks (A30): "Released" when omitted,
-    -- "Left" for a player who left (as `bindPlayers` does).
+    -- "Left" for a player who left (as `bindPlayersAsync` does).
     releaseAsync: (session: Session, reason: GameReleaseReason?) -> SaveOutcome,
     -- Reads a record without taking it (A17): one read of the key, never a write, kept
     -- `viewSeconds` for every caller of this server. Yields, unless this server holds the record,
@@ -307,14 +307,14 @@ export type Store = {
     -- not happen the reason is a `TeleportRefusal`, and the player keeps a session here: the same
     -- one, or the record loaded again (`loaded` fires, `sessionOf` gives the new session).
     -- `cancelled` says that the player left meanwhile: nothing is loaded again for a player who
-    -- is gone. On `TeleportInitFailed` for a player this call sent, `bindPlayers` loads the record
+    -- is gone. On `TeleportInitFailed` for a player this call sent, `bindPlayersAsync` loads the record
     -- again; a game that binds its players itself calls `loadAsync` there.
     teleportAsync: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> Result<nil>,
     -- Yields until this server holds the record of an id, and answers its session (A23), or why
     -- not: the reason its load was refused with, `Left` (its loader gave it up because the player
-    -- left, as `bindPlayers` does), `Timeout` once `maxSeconds` passed, `Closing`. Never polls.
+    -- left, as `bindPlayersAsync` does), `Timeout` once `maxSeconds` passed, `Closing`. Never polls.
     -- Without a time limit, it waits until a load of the id answers.
-    waitForLoad: (id: Id, maxSeconds: number?) -> Result<Session>,
+    waitForLoadAsync: (id: Id, maxSeconds: number?) -> Result<Session>,
     -- The session this server holds for an id, nil when it holds none.
     sessionOf: (id: Id) -> Session?,
     -- Where the record of an id stands on this server (A29), and while it is "Loading", what the
@@ -385,7 +385,7 @@ export type Store = {
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,
     -- Lists the store names of this instance in the manifest of the game, and says whether they
-    -- changed (N5). Yields. `bindPlayers` calls it first and fails the start on `Refused`.
+    -- changed (N5). Yields. `bindPlayersAsync` calls it first and fails the start on `Refused`.
     checkManifestAsync: () -> NamingTypes.ManifestSeen,
     -- What a module is built on (design 11.1). A game that loads no module never reads it.
     host: Host,

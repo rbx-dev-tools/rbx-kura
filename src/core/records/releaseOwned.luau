@@ -25,7 +25,7 @@ local function releaseOwned(context: SessionTypes.Context, userId: number, reaso
         end
     end
     for _, gate in gates do
-        if gate.await().outcome ~= "Saved" then
+        if gate.awaitAsync().outcome ~= "Saved" then
             saved = false
         end
     end

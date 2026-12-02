@@ -178,7 +178,7 @@ export type Transactions = {
     transact: (steps: { Kura.OperationStep }) -> Kura.Pending<nil>,
     -- What the records of a transaction hold about it, read fresh. Yields. For a transaction that
     -- settled as `unresolved`.
-    outcome: (id: string, ids: { Kura.Id }) -> Outcome?,
+    outcomeAsync: (id: string, ids: { Kura.Id }) -> Outcome?,
     -- Whether a transaction reserves a slice of a held record now.
     busy: (id: Kura.Id, slice: string?) -> boolean,
 }

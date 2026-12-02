@@ -13,7 +13,7 @@ local createNode = require("../transfers/createNode")
 local naiveTransact = require("./naiveTransact")
 local registerTransactions = require("../../modules/transactions/registerTransactions")
 local sweepPortsOf = require("./sweepPortsOf")
-local sweepTransactions = require("../../modules/transactions/sweepTransactions")
+local sweepTransactionsAsync = require("../../modules/transactions/sweepTransactions")
 
 -- Sets a slice to a whole value: what the naive transaction writes with.
 local function adopt(_: unknown, args: unknown): (unknown, unknown)
@@ -95,7 +95,7 @@ local function createTradeNode(
         plugin = plugin,
         transact = transact,
         sweep = function(ids: { string }): TransactionTypes.SweepReport
-            return sweepTransactions(ports, ids)
+            return sweepTransactionsAsync(ports, ids)
         end,
     }
 end

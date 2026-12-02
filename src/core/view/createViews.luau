@@ -71,7 +71,7 @@ local function createViews(context: SessionTypes.Context): (id: KuraTypes.Id) ->
         end
         local flight = views.inFlight[path]
         if flight ~= nil then
-            return flight.await()
+            return flight.awaitAsync()
         end
         local gate = createGate<<Result>>(services.tasks.resume)
         views.inFlight[path] = gate

@@ -83,11 +83,11 @@ return function(spec: SpecTypes.Spec)
         local given: { [string]: unknown } = {
             createStore = Kura.createStore,
             createRobloxServices = Kura.createRobloxServices,
-            bindPlayers = Kura.bindPlayers,
+            bindPlayersAsync = Kura.bindPlayersAsync,
             perItem = Kura.perItem,
             createRobloxTextFilter = Kura.createRobloxTextFilter,
             erasurePatterns = Kura.erasurePatterns,
-            readPages = Kura.readPages,
+            readPagesAsync = Kura.readPagesAsync,
             loadTesting = Kura.loadTesting,
             readRecord = Kura.plugin.readRecord,
         }
@@ -117,8 +117,8 @@ return function(spec: SpecTypes.Spec)
         for _, module in MODULES do
             expect.equal(type(creates[module]), "function", `{module}.create`)
         end
-        expect.equal(type(Inbox.sweepOutbox), "function", "the tool of the inbox")
-        expect.equal(type(Transactions.sweepTransactions), "function", "the tool of the transactions")
+        expect.equal(type(Inbox.sweepOutboxAsync), "function", "the tool of the inbox")
+        expect.equal(type(Transactions.sweepTransactionsAsync), "function", "the tool of the transactions")
         expect.equal(type(Audit.createAnalyticsSink), "function", "the sink of the audit")
     end)
 

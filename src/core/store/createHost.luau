@@ -197,14 +197,14 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
             local owner = if by ~= nil and table.find(context.plugins, by) ~= nil then by else nil
             return trySteps(context, session, steps, mode, counterpart, owner)
         end,
-        save = function(handle: Handle): KuraTypes.SaveOutcome
+        saveAsync = function(handle: Handle): KuraTypes.SaveOutcome
             local session = sessionBy(handle)
             local lane = if session ~= nil then session.lane else nil
             if lane == nil then
                 return "NotOwned"
             end
             -- The lane takes the snapshot when the call it starts or queues leaves: after this.
-            return lane.ask("save").await().outcome
+            return lane.ask("save").awaitAsync().outcome
         end,
         allow = function(handle: Handle, channel: string): KuraTypes.Reason?
             for _, plugin in context.plugins do

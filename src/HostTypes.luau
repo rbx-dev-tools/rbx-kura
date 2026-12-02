@@ -132,7 +132,7 @@ export type Host = {
     -- Before any record is loaded: a session loaded earlier never met the plug-in.
     register: (plugin: Plugin) -> (),
     -- Seals the declarations of the slices now, as the first load would (A15, design 31.13): a
-    -- slice declared later raises, naming `what` and the game's line that called. `bindPlayers`
+    -- slice declared later raises, naming `what` and the game's line that called. `bindPlayersAsync`
     -- calls it first, so a slice declared after it fails whether or not a player came yet.
     sealDeclarations: (what: string) -> (),
     -- Whether this core calls the member of `Plugin` of that name. A module that cannot keep its
@@ -199,7 +199,7 @@ export type Host = {
         by: Plugin?
     ) -> Tried,
     -- Yields. The outcome of a save whose snapshot is taken after the call.
-    save: (session: Session) -> SaveOutcome,
+    saveAsync: (session: Session) -> SaveOutcome,
     -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.
     allow: (session: Session, channel: string) -> Reason?,
     -- True once the shutdown began.

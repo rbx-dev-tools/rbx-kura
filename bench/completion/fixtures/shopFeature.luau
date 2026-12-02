@@ -255,7 +255,7 @@ return function(services: Kura.Services, userId: number)
     receipts.handle(1234567891, earn, function(_)
         return --[[@receipt.wrong="ten"]]10
     end)
-    local _process = receipts.--[[@receipts]]process
+    local _process = receipts.--[[@receipts]]processAsync
     -- The transfers module: a transfer that has not left is taken back (T3, design 32.5).
     local inbox = Inbox.create(store)
     local withdrawn = inbox.--[[@inbox]]withdraw(userId, "player/u1234567891#1")
@@ -282,11 +282,11 @@ return function(services: Kura.Services, userId: number)
     end
     -- Support orders on a record held anywhere or by nobody, applied once by its owner (design 33.1).
     local orders = Orders.create(store)
-    local placed = orders.--[[@orders]]apply(userId, "ticket-1", earn, --[[@orders.args="ten", { by = "support" })]]100, { by = "support" })
+    local placed = orders.--[[@orders]]applyAsync(userId, "ticket-1", earn, --[[@orders.args="ten", { by = "support" })]]100, { by = "support" })
     if not placed.ok then
         local _refused = placed.--[[@orders.refused]]reason
     end
-    local _held = orders.hold(userId, "ticket-2", { --[[@orders.from=bye = "support" })]]by = "support", note = "chargeback" })
+    local _held = orders.holdAsync(userId, "ticket-2", { --[[@orders.from=bye = "support" })]]by = "support", note = "chargeback" })
     local function _show(view: Orders.OrdersView)
         local _pending = view.--[[@orders.view]]pending
     end
@@ -314,7 +314,7 @@ return function(services: Kura.Services, userId: number)
     if guild ~= nil then
         local _bank = guild.--[[@shared.read]]bank
     end
-    local settled = deposited.await()
+    local settled = deposited.awaitAsync()
     if not settled.ok then
         local _why = settled.--[[@shared.refused]]reason
     end

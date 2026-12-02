@@ -44,7 +44,7 @@ unmark it; they move no total and no unique item. The debit of `transfer` takes 
 |---|---|
 | The debit is durable before the credit (T1) | `send` runs the debit, takes the next sequence number of the pair and adds the outbox entry in one change of memory, so one write. `deliverRound` takes an entry to its target only once a saved write of the source carried it, or the load found it in the key. |
 | Delivered exactly once (T3, E2) | `decideDeposit` refuses an entry at or below `applied[source]` and one already in the inbox. `applyDelivery` credits and sets `applied[source]` in one change of memory; `mergeInbox` drops the entry from the inbox in the write that carries both. |
-| Strictly in sequence (T3, E2) | `deliverRound` handles the lowest entry of each pair and no other; the next one waits for a confirmed delivery. `sweepOutbox` does the same and stops a pair at the first deposit that is not confirmed. |
+| Strictly in sequence (T3, E2) | `deliverRound` handles the lowest entry of each pair and no other; the next one waits for a confirmed delivery. `sweepOutboxAsync` does the same and stops a pair at the first deposit that is not confirmed. |
 | A credit that cannot be applied blocks nothing and loses nothing (T3) | `applyDelivery` parks it in `meta.parked` with `applied` advanced. A credit refused for a reason that passes (value that cannot move, slice held by a transaction, release under way) is not parked: it waits, and its pair with it. |
 | Quotas (T3) | `decideDeposit`: entries in an inbox, entries of one sender among them. `send`: entries in an outbox. |
 | Bounded memory (T3) | `forgetSent` and `forgetApplied` forget old partners behind `sentFloor` and `appliedFloor`; `decideDeposit` refuses an entry of a forgotten source at or below the floor with `TooOld` and a new source past 200 with `InboxFull` (design 11.3, "Bounded memory"). |
@@ -82,7 +82,7 @@ of it:
 | `apply(session, operation, args, counterpart, origin)` | A named operation applied to the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, and a reason when refused. The counterpart goes to the audit; `origin` is `debit` for the send and `credit` for the delivery, which no `allow` hook is asked about. |
 | `sessionOf`, `isHeld`, `canMoveValue`, `ended` | The session this server holds on a record, whether it is still held, the lease check, and a signal when a session ends. |
 | `recordOf`, `locate` | The name of a record, `"<kind>/<key>"`, and where it is stored. |
-| `save(session)` | `saveAsync` by handle: the outcome of a save whose snapshot is taken after the call. |
+| `saveAsync(session)` | The `saveAsync` of the store, by handle: the outcome of a save whose snapshot is taken after the call. |
 | `allow(session, channel)` | The switch of the channel (X1), answered by the switches module when the game loads it. The sender's rate limit (E6) will answer through the same call. |
 
 `Result`, `Pending`, the session handle and what an operation moved are the core's types
@@ -208,7 +208,7 @@ no transaction.
   run against the specs and a short sweep.
 - **Gifts and deposits of the main bench through `inbox.send`**, once the adapter interface of the
   bench has a transfer.
-- **The tool `tools/sweepOutbox`** over Open Cloud. The function exists (`sweepOutbox`); the tool
+- **The tool `tools/sweepOutbox`** over Open Cloud. The function exists (`sweepOutboxAsync`); the tool
   that reads a list of keys does not.
 - **Support orders** (X4) to apply a parked credit, and the return of an entry to its sender when
   the target is erased (not in version 1): today such an entry stays in the outbox and its

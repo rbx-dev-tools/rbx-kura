@@ -82,7 +82,8 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
         rest.server.spawn(function()
             if transactions ~= nil then
                 for _, trade in stage.trades do
-                    late[trade.id] = transactions.outcome(trade.pending.id, { trade.seller, trade.buyer }) or "none"
+                    late[trade.id] = transactions.outcomeAsync(trade.pending.id, { trade.seller, trade.buyer })
+                        or "none"
                 end
             end
             asked = true

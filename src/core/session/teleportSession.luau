@@ -80,7 +80,7 @@ local function teleportSession(
     local collectable = awaitCollectable(context, session, unbounded)
     local outcome: SessionTypes.SaveOutcome? = nil
     if collectable and stateOf(session) == "Teleporting" then
-        outcome = lane.ask("teleport").await().outcome
+        outcome = lane.ask("teleport").awaitAsync().outcome
     end
     local state = stateOf(session)
     if state == "Teleporting" then

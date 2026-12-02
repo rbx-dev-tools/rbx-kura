@@ -38,7 +38,7 @@ export type Reason =
     | "Unresolved" -- a plug-in could not settle what the record held
     | "OtherMode" -- the record belongs to an instance of another mode (C3)
     | "Held" -- a quiet load found a holder that lives, or a session of this server (`LoadMode`)
-    | "Left" -- the player left before their record was loaded (`waitForLoad`)
+    | "Left" -- the player left before their record was loaded (`waitForLoadAsync`)
     -- The core, on a view (A17).
     | "ReadFailed" -- the one read of a view raised or gave no answer in time: nothing was kept
     -- The core, on the records of a player (N7, N8).
@@ -129,7 +129,7 @@ export type Pending<R> = {
     status: () -> PendingStatus,
     result: () -> Result<R>?,
     -- Yields until it settles.
-    await: () -> Result<R>,
+    awaitAsync: () -> Result<R>,
     -- Calls `listener` once it settles, at once when it already has.
     settled: (listener: (result: Result<R>) -> ()) -> LibraryTypes.Cleanup,
 }

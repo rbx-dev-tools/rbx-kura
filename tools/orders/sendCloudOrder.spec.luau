@@ -13,9 +13,9 @@ local cloudStamp = require("./cloudStamp")
 local createFakeCloud = require("./createFakeCloud")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local decodeJson = require("../../bench/cloud/decodeJson")
-local placeCloudOrder = require("./placeCloudOrder")
+local placeCloudOrderAsync = require("./placeCloudOrder")
 local placeOrder = require("../../modules/orders/placeOrder")
-local refundCloudOrder = require("./refundCloudOrder")
+local refundCloudOrderAsync = require("./refundCloudOrder")
 local serde = require("@lune/serde")
 
 local API_KEY = "test-key-0000-not-a-real-key"
@@ -114,7 +114,7 @@ return function(spec: SpecTypes.Spec)
         local cloud = createFakeCloud(API_KEY)
         local attributes: { [string]: unknown } = { source = "game" }
         cloud.put(KEY, heldRecord(), { "users/1234567890" }, attributes)
-        local result = placeCloudOrder(call(cloud), give(100, "support"), "ticket-2")
+        local result = placeCloudOrderAsync(call(cloud), give(100, "support"), "ticket-2")
         expect.equal(result, { ok = true, value = nil })
         local entry = cloud.entries[KEY]
         local expected = inGame(heldRecord(), "ticket-2", supportOrder(give(100, "support")))
@@ -141,7 +141,7 @@ return function(spec: SpecTypes.Spec)
         meta.owner = { epoch = 3, renewCount = 8 }
         meta.written = { build = "1", server = "job-a", place = 1234567890, at = 1_800_000_000, owner = true }
         cloud.put(KEY, released, { "users/1234567890" }, nil)
-        expect.equal(placeCloudOrder(call(cloud), give(5, "support"), "ticket-3"), { ok = true, value = nil })
+        expect.equal(placeCloudOrderAsync(call(cloud), give(5, "support"), "ticket-3"), { ok = true, value = nil })
         local clock = dig(cloud.entries[KEY].value, "meta", RecordFormat.CLOCK_ZONE)
         -- The entry was revision 1 of the fake, stamped one second after its made-up date.
         expect.equal(clock, { sessions = 3, ownerWrite = 1_800_000_001 })
@@ -150,7 +150,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("an absent record is created as a server creates it, and only if still absent", function(expect)
         local cloud = createFakeCloud(API_KEY)
-        expect.equal(placeCloudOrder(call(cloud), give(5, "events"), "event-1"), { ok = true, value = nil })
+        expect.equal(placeCloudOrderAsync(call(cloud), give(5, "events"), "event-1"), { ok = true, value = nil })
         expect.equal(cloud.requests[2].method, "POST")
         local expected = inGame(nil, "event-1", supportOrder(give(5, "events")))
         expect.equal(comparable(cloud.entries[KEY].value), comparable(expected))
@@ -173,7 +173,7 @@ return function(spec: SpecTypes.Spec)
                 cloud.put(key, saved, { "users/1234567890" }, nil)
             end
         end
-        expect.equal(placeCloudOrder(call(cloud), give(100, "support"), "ticket-2"), { ok = true, value = nil })
+        expect.equal(placeCloudOrderAsync(call(cloud), give(100, "support"), "ticket-2"), { ok = true, value = nil })
         expect.equal(writes(cloud), 2, "one refused, one written")
         expect.equal(
             dig(cloud.entries[KEY].value, "meta", "orders", "ticket-2", "seq"),
@@ -193,7 +193,7 @@ return function(spec: SpecTypes.Spec)
         cloud.beforeWrite = function(key: string)
             cloud.put(key, heldRecord(), {}, nil)
         end
-        local result = placeCloudOrder(call(cloud), give(1, "support"), "ticket-2")
+        local result = placeCloudOrderAsync(call(cloud), give(1, "support"), "ticket-2")
         expect.equal(result.ok, false)
         expect.equal(if result.ok then nil else result.reason, "SaveFailed")
         expect.equal(writes(cloud), 5)
@@ -202,12 +202,12 @@ return function(spec: SpecTypes.Spec)
     spec.test("a duplicate is refused, pending or done, with nothing written", function(expect)
         local cloud = createFakeCloud(API_KEY)
         cloud.put(KEY, heldRecord(), {}, nil)
-        local pending = placeCloudOrder(call(cloud), give(1, "support"), "ticket-1")
+        local pending = placeCloudOrderAsync(call(cloud), give(1, "support"), "ticket-1")
         expect.equal(pending, { ok = false, reason = "Duplicate", detail = "AlreadyThere" })
-        local done = placeCloudOrder(call(cloud), give(1, "support"), "ticket-0")
+        local done = placeCloudOrderAsync(call(cloud), give(1, "support"), "ticket-0")
         expect.equal(done, { ok = false, reason = "Duplicate", detail = "AlreadyDone" })
-        expect.equal(placeCloudOrder(call(cloud), give(1, "support"), "ticket-2"), { ok = true, value = nil })
-        local again = placeCloudOrder(call(cloud), give(1, "support"), "ticket-2")
+        expect.equal(placeCloudOrderAsync(call(cloud), give(1, "support"), "ticket-2"), { ok = true, value = nil })
+        local again = placeCloudOrderAsync(call(cloud), give(1, "support"), "ticket-2")
         expect.equal(again, { ok = false, reason = "Duplicate", detail = "AlreadyThere" }, "a retry counts as placed")
         expect.equal(writes(cloud), 1)
     end)
@@ -216,8 +216,8 @@ return function(spec: SpecTypes.Spec)
         local cloud = createFakeCloud(API_KEY)
         cloud.put(KEY, heldRecord(), {}, nil)
         local refund: OrdersTypes.Refund = { purchase = "p-77", operation = "Shop.takeBack", by = "refunds" }
-        expect.equal(refundCloudOrder(call(cloud), refund), { ok = true, value = nil })
-        expect.equal(refundCloudOrder(call(cloud), refund).ok, false, "delivered twice")
+        expect.equal(refundCloudOrderAsync(call(cloud), refund), { ok = true, value = nil })
+        expect.equal(refundCloudOrderAsync(call(cloud), refund).ok, false, "delivered twice")
         expect.equal(dig(cloud.entries[KEY].value, "meta", "orders", "refund/p-77", "purchase"), "p-77")
     end)
 
@@ -226,11 +226,11 @@ return function(spec: SpecTypes.Spec)
         local limited = call(cloud)
         limited.limits = { maxPending = 100, maxPerSender = 1, maxBytes = 2000 }
         cloud.put(KEY, heldRecord(), {}, nil)
-        local full = placeCloudOrder(limited, give(1, "support"), "ticket-2")
+        local full = placeCloudOrderAsync(limited, give(1, "support"), "ticket-2")
         expect.equal(if full.ok then nil else full.reason, "TooMany")
-        local empty = placeCloudOrder(call(cloud), { kind = "apply", by = "support" }, "x")
+        local empty = placeCloudOrderAsync(call(cloud), { kind = "apply", by = "support" }, "x")
         expect.equal(if empty.ok then nil else empty.reason, "Invalid")
-        local huge = placeCloudOrder(call(cloud), give(1, string.rep("x", 3000)), "x")
+        local huge = placeCloudOrderAsync(call(cloud), give(1, string.rep("x", 3000)), "x")
         expect.equal(if huge.ok then nil else huge.reason, "TooLarge")
         expect.equal(writes(cloud), 0)
     end)
@@ -253,7 +253,7 @@ return function(spec: SpecTypes.Spec)
         for _, case in cases do
             cloud.put(KEY, case.value, {}, nil)
             local before = cloud.entries[KEY]
-            local result = placeCloudOrder(call(cloud), give(1, "support"), "ticket-2")
+            local result = placeCloudOrderAsync(call(cloud), give(1, "support"), "ticket-2")
             expect.equal(if result.ok then nil else result.reason, case.reason)
             expect.equal(cloud.entries[KEY], before, "untouched")
         end
@@ -269,7 +269,7 @@ return function(spec: SpecTypes.Spec)
             end
             return nil
         end
-        local result = placeCloudOrder(call(cloud), give(1, "support"), "ticket-2")
+        local result = placeCloudOrderAsync(call(cloud), give(1, "support"), "ticket-2")
         expect.equal(if result.ok then nil else result.reason, "SaveFailed")
         expect.equal(writes(cloud), 1)
     end)
@@ -286,7 +286,7 @@ return function(spec: SpecTypes.Spec)
                     end
                     return nil
                 end
-                local result = placeCloudOrder(call(cloud), give(1, "support"), `t-{status}-{method}`)
+                local result = placeCloudOrderAsync(call(cloud), give(1, "support"), `t-{status}-{method}`)
                 local detail = if result.ok then "" else tostring(result.detail)
                 expect.equal(result.ok, false)
                 expect.equal(string.find(detail, API_KEY, 1, true), nil, `{status} on {method}`)
@@ -296,7 +296,7 @@ return function(spec: SpecTypes.Spec)
         cloud.intercept = nil
         local wrong = call(cloud)
         wrong.apiKey = "another-key-also-not-real"
-        local refused = placeCloudOrder(wrong, give(1, "support"), "t-401")
+        local refused = placeCloudOrderAsync(wrong, give(1, "support"), "t-401")
         expect.equal(if refused.ok then nil else refused.reason, "SaveFailed")
     end)
 end

@@ -44,8 +44,8 @@ local function createPending(
         return connected
     end
 
-    local function await(): Result
-        arrived.await()
+    local function awaitAsync(): Result
+        arrived.awaitAsync()
         local result = held
         if result == nil then
             error("a pending was resumed before it settled", 0)
@@ -61,7 +61,7 @@ local function createPending(
         result = function(): Result?
             return held
         end,
-        await = await,
+        awaitAsync = awaitAsync,
         settled = settled,
     }
     return { pending = pending, settle = settle }

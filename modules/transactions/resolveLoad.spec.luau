@@ -254,7 +254,7 @@ return function(spec: SpecTypes.Spec)
                 return { ok = false, reason = "NotConfirmed", slices = {} }
             end
             -- The save answers, and the session no longer holds its record when it does.
-            host.save = function(_: KuraTypes.Session): KuraTypes.SaveOutcome
+            host.saveAsync = function(_: KuraTypes.Session): KuraTypes.SaveOutcome
                 saves += 1
                 held = false
                 return "Saved"

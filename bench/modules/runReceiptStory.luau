@@ -87,7 +87,7 @@ local function runReceiptStory(seed: number, steps: number): { string }
     local function deliver(userId: number, purchaseId: string, answerLoss: number)
         local server = servers[where[userId]]
         if
-            server.receipts.process({ PurchaseId = purchaseId, PlayerId = userId, ProductId = PRODUCT })
+            server.receipts.processAsync({ PurchaseId = purchaseId, PlayerId = userId, ProductId = PRODUCT })
             == "PurchaseGranted"
         then
             acknowledged[purchaseId] = true

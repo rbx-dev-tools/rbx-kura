@@ -25,7 +25,7 @@ return function(spec: SpecTypes.Spec)
         forget()
         local awaited: KuraTypes.Result<nil>? = nil
         local waiter = coroutine.create(function()
-            awaited = pending.await()
+            awaited = pending.awaitAsync()
         end)
         coroutine.resume(waiter)
         expect.equal(awaited, nil, "still waiting")
@@ -42,7 +42,7 @@ return function(spec: SpecTypes.Spec)
             after = result
         end)
         expect.truthy(after ~= nil, "a listener that comes late is called at once")
-        expect.truthy(pending.await().ok, "await after the fact returns at once")
+        expect.truthy(pending.awaitAsync().ok, "await after the fact returns at once")
         expect.equal(#raised, 0)
     end)
 

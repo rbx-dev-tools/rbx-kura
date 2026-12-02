@@ -39,7 +39,7 @@ export type GamePasses = {
     -- Checks every declared pass of a held record again, and grants the permanent goods now
     -- owned. Yields. Done by itself when a record is loaded; a game calls it again on
     -- PromptGamePassPurchaseFinished, which fires for a trial as for a purchase.
-    refresh: (userId: number) -> { [string]: Status },
+    refreshAsync: (userId: number) -> { [string]: Status },
     -- The status of the last check of this session; `Unknown` before it answered.
     status: (userId: number, name: string) -> Status,
     -- Whether the player may use what the pass unlocks now: bought, granted in the record, or in

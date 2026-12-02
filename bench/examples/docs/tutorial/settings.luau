@@ -97,13 +97,13 @@ return function(
     local settings = store.slice({ key = "settings", default = { music = true } })
     --- end piece
 
-    Kura.bindPlayers(store, {
+    Kura.bindPlayersAsync(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })
 
     MarketplaceService.ProcessReceipt = function(receiptInfo)
-        return if receipts.process(receiptInfo) == "PurchaseGranted"
+        return if receipts.processAsync(receiptInfo) == "PurchaseGranted"
             then Enum.ProductPurchaseDecision.PurchaseGranted
             else Enum.ProductPurchaseDecision.NotProcessedYet
     end

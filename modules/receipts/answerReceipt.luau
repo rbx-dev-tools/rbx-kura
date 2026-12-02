@@ -31,7 +31,7 @@ local function answerReceipt(context: ReceiptTypes.Context, receipt: ReceiptType
         if host.sessionOf(host.recordOf(receipt.PlayerId)) ~= session or host.closing() then
             return answer
         end
-        host.save(session)
+        host.saveAsync(session)
         answer = processReceipt(context, receipt)
     end
     return answer

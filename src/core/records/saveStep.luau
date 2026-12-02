@@ -9,7 +9,7 @@ local function saveStep(context: SessionTypes.Context, session: SessionTypes.Ses
     if lane == nil or session.state ~= "Held" or context.held[session.id] ~= session then
         return "NotLoaded"
     end
-    local outcome = lane.ask("save").await().outcome
+    local outcome = lane.ask("save").awaitAsync().outcome
     if outcome == "Saved" then
         return nil
     elseif outcome == "Failed" then

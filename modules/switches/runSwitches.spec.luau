@@ -179,7 +179,7 @@ return function(spec: SpecTypes.Spec)
         bench.latency(0.1)
         local done = false
         bench.ports.tasks.spawn(function()
-            bench.switches.refresh()
+            bench.switches.refreshAsync()
             done = true
         end)
         bench.ports.advance(1)

@@ -97,7 +97,7 @@ return function(store: Kura.Store)
             elseif trade.status() == "failed" then
                 print(`trade {trade.id}: nothing changed ({result.reason})`)
             else
-                -- "unresolved": ask `transactions.outcome` later, never undo it yourself.
+                -- "unresolved": ask `transactions.outcomeAsync` later, never undo it yourself.
                 print(`trade {trade.id}: not known yet`)
             end
         end)
@@ -290,7 +290,7 @@ end
 |---|---|---|
 | `step(id, operation, args)` | no | One step, for the list `transact` takes: a named operation of the game on the record of `id`. `args` is checked against what the operation takes, under both type solvers. |
 | `transact(steps)` | no | All the steps or none. Answers a `Pending`. |
-| `outcome(id, ids)` | yes | For a trade that settled as `"unresolved"`: `"applied"`, `"aborted"`, or `nil` while no record says. `id` is the pending's `id`, `ids` the participants. |
+| `outcomeAsync(id, ids)` | yes | For a trade that settled as `"unresolved"`: `"applied"`, `"aborted"`, or `nil` while no record says. `id` is the pending's `id`, `ids` the participants. |
 | `busy(id, slice?)` | no | Whether a trade reserves a slice of a held record now. |
 
 What can be refused with nothing written is refused at once, with status `"failed"`: a record that is not held (`NotLoaded`), one whose value cannot move (`NotConfirmed`), one already in a trade (`Busy`), a closed switch (`Closed`), no participant or too many (`Invalid`), an operation that refuses its step (`Refused`). A trade that fails later is `"failed"` with `Aborted`.
@@ -312,4 +312,4 @@ The result is reported from what the participants hold, never from the decision 
 - One trade at a time per record, up to four participants.
 - While a trade is pending, every change of a slice it reserves is refused with `Busy`, a gain included: game code that earns coins into a reserved slice must take that answer and try again a second later. A gift that arrives meanwhile waits in the inbox and is credited afterwards.
 - A `beforeSave` collector of a reserved slice is not called until the trade is resolved.
-- The decision key of a trade whose server died is removed by the next load of each of its records; one whose records never load again stays until `Transactions.sweepTransactions`, a function for a tool, is given it. Nothing runs the sweep unattended yet.
+- The decision key of a trade whose server died is removed by the next load of each of its records; one whose records never load again stays until `Transactions.sweepTransactionsAsync`, a function for a tool, is given it. Nothing runs the sweep unattended yet.

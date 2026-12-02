@@ -1,4 +1,4 @@
--- Answers the callers of `waitForLoad` waiting on one id (requirement A23), or one of them: the
+-- Answers the callers of `waitForLoadAsync` waiting on one id (requirement A23), or one of them: the
 -- session once loaded, the reason a load was refused for, `Left`, or `Timeout`. Each caller is
 -- answered once, its time limit cancelled, and its thread woken through `tasks.resume` (E12).
 -- Never yields.

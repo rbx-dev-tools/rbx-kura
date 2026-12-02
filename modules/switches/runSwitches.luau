@@ -165,7 +165,7 @@ local function runSwitches(
         readable = readable,
         age = age,
         onChanged = changed.connect,
-        refresh = refresh,
+        refreshAsync = refresh,
         stop = function()
             stopped = true
         end,

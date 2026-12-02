@@ -8,7 +8,7 @@ type Coins = { balance: number }
 local ALICE, BOB = 1234567890, 1234567891
 
 return function(spec: SpecTypes.Spec)
-    spec.test("read, observe, changed, waitForLoad and viewAsync answer what the page says", function(expect)
+    spec.test("read, observe, changed, waitForLoadAsync and viewAsync answer what the page says", function(expect)
         local world = Testing.createMemoryWorld()
         local store = Kura.createStore({ services = world.server("server-a"), storeName = "docs" })
         local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })

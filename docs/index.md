@@ -69,7 +69,7 @@ local earn = coins.operation({
     end,
 })
 
-store.loadAsync(player.UserId) -- in a game, `bindPlayers` loads each player who joins
+store.loadAsync(player.UserId) -- in a game, `bindPlayersAsync` loads each player who joins
 store.apply(player.UserId, earn, 10)
 ```
 

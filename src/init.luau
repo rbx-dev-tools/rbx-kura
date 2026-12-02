@@ -21,7 +21,7 @@ local RecordTypes = require("@self/core/record/RecordTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
 local TestingTypes = require("@self/testing/TestingTypes")
 local advice = require("@self/advice")
-local bindPlayers = require("@self/core/store/bindPlayers")
+local bindPlayersAsync = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
 local callGame = require("@self/libraries/callGame")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
@@ -35,7 +35,7 @@ local noYield = require("@self/libraries/noYield")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 local pluginSurface = require("@self/core/plugin/pluginSurface")
-local readPages = require("@self/libraries/readPages")
+local readPagesAsync = require("@self/libraries/readPages")
 local reconcileRecords = require("@self/core/records/reconcileRecords")
 local serializers = require("@self/serializers/serializers")
 local subjectOf = require("@self/core/naming/subjectOf")
@@ -157,7 +157,7 @@ return {
     -- The services over the engine with the game's own sinks, for `services` in the options:
     -- `createRobloxServices({ count = ..., fail = ..., log = ... })`.
     createRobloxServices = createRobloxServices,
-    bindPlayers = bindPlayers,
+    bindPlayersAsync = bindPlayersAsync,
     -- What a game does about a reason: retry, tell, ignore, fix or operator (A13).
     advice = advice,
     buildName = buildName,
@@ -182,7 +182,7 @@ return {
     noYield = noYield,
     callGame = callGame,
     -- Every page of a data store listing, with a retry per page (ListKeysAsync, ListVersionsAsync).
-    readPages = readPages,
+    readPagesAsync = readPagesAsync,
     -- The text filter of the engine, for a game that builds its services itself (E11).
     createRobloxTextFilter = createRobloxTextFilter,
     -- What a module builds on beyond the store and its host (design 11.1): the stored record and

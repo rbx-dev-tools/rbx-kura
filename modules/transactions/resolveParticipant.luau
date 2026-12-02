@@ -16,7 +16,7 @@ local function resolveParticipant(
         return
     end
     if resolveInMemory(state, hold, decision) then
-        state.host.save(hold.session)
+        state.host.saveAsync(hold.session)
     end
 end
 

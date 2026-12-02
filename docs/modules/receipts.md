@@ -87,13 +87,13 @@ local declareShop = require(ServerStorage.Game.shop) -- the module above
 
 local store = Kura.createStore({ storeName = "mygame" })
 local shop = declareShop(store) -- before any player is loaded
-Kura.bindPlayers(store, {
+Kura.bindPlayersAsync(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
 
 game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
-    return if shop.receipts.process(receiptInfo) == "PurchaseGranted"
+    return if shop.receipts.processAsync(receiptInfo) == "PurchaseGranted"
         then Enum.ProductPurchaseDecision.PurchaseGranted
         else Enum.ProductPurchaseDecision.NotProcessedYet
 end
@@ -107,16 +107,16 @@ end
 |---|---|---|
 | `handle(productId, operation, argsOf)` | no | Grants the product by applying `operation` to the buyer, with the arguments `argsOf(receipt)` returns. Returns the function that removes this handler. |
 | `handleWith(productId, grant)` | no | Grants it with a function of yours, `grant(receipt)`, which returns whether it granted. For a purchase that is not one operation on the buyer. Returns the function that removes this handler. |
-| `process(receipt)` | yes | What you give to `ProcessReceipt`. Answers the name of the decision, `"PurchaseGranted"` or `"NotProcessedYet"`, since the library names no Roblox global. |
-| `processBound(receipt)` | yes | What you give to the per-product handlers of `BindReceiptHandler`. Answers in the terms of `Enum.ReceiptDecision`, `"Processed"` or `"NotProcessedYet"`. |
+| `processAsync(receipt)` | yes | What you give to `ProcessReceipt`. Answers the name of the decision, `"PurchaseGranted"` or `"NotProcessedYet"`, since the library names no Roblox global. |
+| `processBoundAsync(receipt)` | yes | What you give to the per-product handlers of `BindReceiptHandler`. Answers in the terms of `Enum.ReceiptDecision`, `"Processed"` or `"NotProcessedYet"`. |
 | `products()` | no | The products that have a handler, for the filter of `BindReceiptHandler`. |
 
-`process` and `processBound` read and write the same purchase ids of the record, so a purchase delivered through one and then the other is granted once: a game can move from `ProcessReceipt` to bound handlers, or use both. Bind after every `handle`; without the filter, the handler catches every developer product no other handler claims.
+`processAsync` and `processBoundAsync` read and write the same purchase ids of the record, so a purchase delivered through one and then the other is granted once: a game can move from `ProcessReceipt` to bound handlers, or use both. Bind after every `handle`; without the filter, the handler catches every developer product no other handler claims.
 
 <!-- example: modules/receiptsBound -->
 ```luau
 MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receiptInfo)
-    return if receipts.processBound(receiptInfo) == "Processed"
+    return if receipts.processBoundAsync(receiptInfo) == "Processed"
         then Enum.ReceiptDecision.Processed
         else Enum.ReceiptDecision.NotProcessedYet
 end, receipts.products())

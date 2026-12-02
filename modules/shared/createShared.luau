@@ -252,7 +252,7 @@ local function createShared<T>(store: Kura.Store, definition: SharedTypes.Defini
             if state.forget == nil then
                 error(`shared {kind}: forgetAsync needs forget to be declared`, 0)
             end
-            return applyServer(state, sharedId, SharedFormat.FORGET_OPERATION, userId).await()
+            return applyServer(state, sharedId, SharedFormat.FORGET_OPERATION, userId).awaitAsync()
         end,
         eraseAsync = function(sharedId: string): Kura.Result<nil>
             return eraseShared(state, sharedId)

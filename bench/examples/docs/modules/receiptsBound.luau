@@ -6,7 +6,7 @@ local Receipts = require("../../../../modules/receipts")
 return function(MarketplaceService: any, Enum: RobloxEnums, receipts: Receipts.Receipts)
     --- page
     MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receiptInfo)
-        return if receipts.processBound(receiptInfo) == "Processed"
+        return if receipts.processBoundAsync(receiptInfo) == "Processed"
             then Enum.ReceiptDecision.Processed
             else Enum.ReceiptDecision.NotProcessedYet
     end, receipts.products())

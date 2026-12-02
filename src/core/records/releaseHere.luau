@@ -17,10 +17,10 @@ local function releaseHere(
     local release = startRelease(context, session, reason)
     if release == nil then
         -- Still loading: it ends by itself, or holds the record, within the bound of a load.
-        session.ended.awaitFor(context.services.tasks.delay, context.times.loadTimeout)
+        session.ended.awaitForAsync(context.services.tasks.delay, context.times.loadTimeout)
         return if stateOf(session) == "Ended" then nil else "Busy"
     end
-    local outcome = release.await().outcome
+    local outcome = release.awaitAsync().outcome
     if outcome == "Saved" or outcome == "NotOwned" then
         -- NotOwned: the record was taken from this session, which holds nothing any more; the
         -- fence that follows finds out who holds it now.

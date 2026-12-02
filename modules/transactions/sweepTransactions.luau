@@ -6,7 +6,7 @@ local TransactionTypes = require("./TransactionTypes")
 local sweepTransaction = require("./sweepTransaction")
 local exhaustiveMatch = Kura.plugin.exhaustiveMatch
 
-local function sweepTransactions(ports: TransactionTypes.SweepPorts, ids: { string }): TransactionTypes.SweepReport
+local function sweepTransactionsAsync(ports: TransactionTypes.SweepPorts, ids: { string }): TransactionTypes.SweepReport
     local report: TransactionTypes.SweepReport = { removed = {}, left = {}, absent = {} }
     for _, id in ids do
         local result: TransactionTypes.SweepResult = sweepTransaction(ports, id)
@@ -23,4 +23,4 @@ local function sweepTransactions(ports: TransactionTypes.SweepPorts, ids: { stri
     return report
 end
 
-return sweepTransactions
+return sweepTransactionsAsync

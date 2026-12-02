@@ -42,7 +42,7 @@ local function createGate<T>(resume: LibraryTypes.Resume): LibraryTypes.Gate<T>
         end
     end
 
-    local function await(): T
+    local function awaitAsync(): T
         if not opened then
             park()
             coroutine.yield()
@@ -51,7 +51,7 @@ local function createGate<T>(resume: LibraryTypes.Resume): LibraryTypes.Gate<T>
         return held :: T
     end
 
-    local function awaitFor(delay: LibraryTypes.Delay, seconds: number): T?
+    local function awaitForAsync(delay: LibraryTypes.Delay, seconds: number): T?
         if opened then
             return held
         end
@@ -75,8 +75,8 @@ local function createGate<T>(resume: LibraryTypes.Resume): LibraryTypes.Gate<T>
             return held
         end,
         open = open,
-        await = await,
-        awaitFor = awaitFor,
+        awaitAsync = awaitAsync,
+        awaitForAsync = awaitForAsync,
     }
 end
 

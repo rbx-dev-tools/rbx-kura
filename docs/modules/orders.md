@@ -34,17 +34,17 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     -- Each call yields, and answers a Result.
     local function refund(userId: number, purchaseId: string, coinsGiven: number)
         -- `purchaseId`: the PurchaseId the receipts module granted. `args` is checked against the operation.
-        return orders.refund(userId, purchaseId, refundPack, coinsGiven, { by = "refunds" })
+        return orders.refundAsync(userId, purchaseId, refundPack, coinsGiven, { by = "refunds" })
     end
     local function hold(userId: number, ticket: string, note: string)
-        return orders.hold(userId, ticket, { by = "support", note = note })
+        return orders.holdAsync(userId, ticket, { by = "support", note = note })
     end
     local function lift(userId: number, ticket: string)
-        return orders.lift(userId, ticket, { by = "support" })
+        return orders.liftAsync(userId, ticket, { by = "support" })
     end
     -- What the key holds: what waits, what the owner refused and why, and the hold.
     local function review(userId: number): { string }
-        local listed = orders.list(userId)
+        local listed = orders.listAsync(userId)
         if not listed.ok then
             return { `unreadable: {listed.reason}` }
         end
@@ -70,11 +70,11 @@ Every server that may hold a player's record must create the module, since the o
 
 ## The three kinds
 
-| Call, kind | What the owner does |
-|---|---|
-| `orders.apply(id, orderId, operation, args, from)`, `apply` | Runs `operation` with `args`, on its own memory, all or nothing, like any operation. `applied` fires with `origin = "order"`. The game's `allow` hooks are not asked: support decided. |
-| `orders.hold(id, orderId, from)`, `hold` | Value stops moving out of the record: `canMoveValue` answers false and a move of value is refused with `OnHold`, until a `lift`. |
-| `orders.lift(id, orderId, from)`, `lift` | Ends the hold. |
+| Call, kind | Yields | What the owner does |
+|---|---|---|
+| `orders.applyAsync(id, orderId, operation, args, from)`, `apply` | yes | Runs `operation` with `args`, on its own memory, all or nothing, like any operation. `applied` fires with `origin = "order"`. The game's `allow` hooks are not asked: support decided. |
+| `orders.holdAsync(id, orderId, from)`, `hold` | yes | Value stops moving out of the record: `canMoveValue` answers false and a move of value is refused with `OnHold`, until a `lift`. |
+| `orders.liftAsync(id, orderId, from)`, `lift` | yes | Ends the hold. |
 
 `from` says who sends the order and why: `{ by = "support", note = "ticket 4521" }`. The quota of a sender counts on `by`. An order keeps the name of its operation, not the handle: the server that applies it finds the operation among those its build declares, so `args` must be a value a data store keeps. The arguments are checked against the operation's type where the call is written.
 
@@ -103,11 +103,11 @@ Each call yields and answers a `Result`. The `orderId` is yours: a ticket number
 
 The bounds are options of `Orders.create(store, { maxPending, maxPerSender, maxBytes })`.
 
-`orders.list(id)` reads the key itself, never the cache: the orders pending, the orders the owner refused with their reason, and the hold. An order the owner cannot apply (its operation is unknown to the build, returns nil or raises) is **refused**: kept with its reason for this list, and never tried again. One refused for a reason that passes (value cannot move, a transaction holds the slice) waits for the next save, and the orders after it wait too, so a hold and its lift keep their order.
+`orders.listAsync(id)` reads the key itself, never the cache: the orders pending, the orders the owner refused with their reason, and the hold. An order the owner cannot apply (its operation is unknown to the build, returns nil or raises) is **refused**: kept with its reason for this list, and never tried again. One refused for a reason that passes (value cannot move, a transaction holds the slice) waits for the next save, and the orders after it wait too, so a hold and its lift keep their order.
 
 ## Refunds
 
-A refund comes from the refund webhook, outside the game. The endpoint hands it to a tool that calls `orders.refund(id, purchase, operation, args, from)`, where `purchase` is the `PurchaseId` the webhook names. The order's id is `refund/<purchase>`, so a refund delivered twice is one order. The owner first looks for the purchase id among the purchases the receipts module granted: a refund of a purchase the record never granted is refused with `NotGranted`, recorded and does nothing.
+A refund comes from the refund webhook, outside the game. The endpoint hands it to a tool that calls `orders.refundAsync(id, purchase, operation, args, from)`, where `purchase` is the `PurchaseId` the webhook names. The order's id is `refund/<purchase>`, so a refund delivered twice is one order. The owner first looks for the purchase id among the purchases the receipts module granted: a refund of a purchase the record never granted is refused with `NotGranted`, recorded and does nothing.
 
 ## Placing an order from outside the game
 
@@ -122,7 +122,7 @@ lune run order -- 1234567890 mygame.players.production.v1 1234567890 hold null t
 
 `<store>` is the store of the player's records, as the game's naming names it (`<storeName>`); the key is `u<userId>`, or the one `--key` gives (a tester's profile, a world). `<operation>` is the name of a declared operation, or `hold` or `lift` with `null` arguments. `--by <sender>` sets the sender the quotas count (`support` by default), `--note <text>` the note. The key may also come from `--api-key`; it is sent in a request header and never printed. The command exits with 0 when the order is in the record (placed, or `Duplicate`: already there), 1 when it was refused or failed (run it again with the same order id), 2 when the command cannot be read.
 
-A game's own Lune tool calls the functions behind it: `placeCloudOrder(call, request, orderId)` and `refundCloudOrder(call, refund)` (`tools/orders`), where `call` holds the transport (`liveTransport()` of `bench/cloud`), the API key, the target (`universeId`, `store`, `key`), the stamp of the write (`cloudStamp(os.time())`) and, when the game changed them, the limits given to `createOrders`.
+A game's own Lune tool calls the functions behind it: `placeCloudOrderAsync(call, request, orderId)` and `refundCloudOrderAsync(call, refund)` (`tools/orders`), where `call` holds the transport (`liveTransport()` of `bench/cloud`), the API key, the target (`universeId`, `store`, `key`), the stamp of the write (`cloudStamp(os.time())`) and, when the game changed them, the limits given to `createOrders`.
 
 **The record is the one a server would have written.** The tool runs the transform the calls of a server run, `orderTransform`, on the value it reads, and answers with the same reasons. What changes is the write: Open Cloud has no `UpdateAsync`, so the tool reads the entry with its etag, runs the transform, and writes back only if the entry is still the one it read (an update conditioned on the etag, or a creation that fails when the key exists). Never a blind set. When a server saved the record in between, the write is refused and the tool reads again, up to 5 times. The user ids and attributes of the key are sent back with the value, since an update clears those it does not carry. A record that cannot be read (`Corrupt`, `NewerData`) or is erased is never written. Its writes carry `meta.written = { build = "order-tool", server = "open-cloud", place = 0 }`, so a reader sees where the last write came from.
 

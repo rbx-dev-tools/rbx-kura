@@ -8,11 +8,11 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 
 | Call | Answers |
 |---|---|
-| `apply`, `applyAll`, `slice.update`, `loadAsync`, `waitForLoad`, `teleportAsync`, `viewAsync`, `createRecordAsync`, `deleteRecordAsync` | a `Result` |
+| `apply`, `applyAll`, `slice.update`, `loadAsync`, `waitForLoadAsync`, `teleportAsync`, `viewAsync`, `createRecordAsync`, `deleteRecordAsync` | a `Result` |
 | `drops.drop`, `drops.takeBack`, `playerText.entry` | a `Result` |
-| `inbox.send`, `drops.pickUp`, `transactions.transact` | a `Pending`: `status()` is `"pending"`, `"done"`, `"failed"` (nothing changed) or `"unresolved"` (not known yet), and `result()`, `await()` or `settled(listener)` give the `Result` |
+| `inbox.send`, `drops.pickUp`, `transactions.transact` | a `Pending`: `status()` is `"pending"`, `"done"`, `"failed"` (nothing changed) or `"unresolved"` (not known yet), and `result()`, `awaitAsync()` or `settled(listener)` give the `Result` |
 | `saveAsync`, `releaseAsync` | a save outcome, not a `Result`: `"Saved"`, `"NotOwned"`, `"Failed"` (the write cannot have landed) or `"Unknown"` (it may have) |
-| `receipts.process` | `"PurchaseGranted"` or `"NotProcessedYet"` |
+| `receipts.processAsync` | `"PurchaseGranted"` or `"NotProcessedYet"` |
 
 ## Handling a reason
 
@@ -80,16 +80,16 @@ The last column starts with what `Kura.advice` answers for the reason, capitalis
 | Reason | When | What the game does |
 |---|---|---|
 | `Cancelled` | The load was given up: its caller cancelled it (the player left), or a newer load of the record replaced it. | Ignore. |
-| `Timeout` | The record was not obtained within 90 seconds: the data stores fail, or Studio has no access to them. From `waitForLoad`: also its `maxSeconds` passed, and the load may still come. | Tell the player to rejoin; `bindPlayers` does, with `loadFailed`. |
+| `Timeout` | The record was not obtained within 90 seconds: the data stores fail, or Studio has no access to them. From `waitForLoadAsync`: also its `maxSeconds` passed, and the load may still come. | Tell the player to rejoin; `bindPlayersAsync` does, with `loadFailed`. |
 | `Corrupt` | The record, or a slice of it, cannot be read: a record of an older format, a stored form a data store refuses, one that does not decode, or one its validator refuses. The warning names the slice. | Operator: nothing was reset. |
 | `NewerData` | The record holds a slice at a serializer version or a migration version above the lists this build declares: a newer build wrote it. | Tell the player to rejoin, to land on an up-to-date server. |
 | `MigrationFailed` | A migration step raised, or produced a value its validator (or the slice's) refuses. The warning names the slice and the step. | Operator: correct the migration; nothing was written. |
 | `UnknownKeys` | Opt-in, with `unknownSlices` set to `"refuse"`: the record holds a slice this build does not declare (a slice removed by mistake, a record a newer build wrote). The warning names the slice. A field of a slice is not searched: a slice that must refuse one has a strict `validate` ([recipe](../guides/recipes.md#a-strict-shape-for-a-slice)), and its load is then `Corrupt`. | Operator: nothing was written, not even a release; declare the slice again, or retire it with a move. |
 | `Erased` | The record was erased, or the shared key (`eraseAsync`): every later operation on it is refused. | Tell the player. |
-| `Unresolved` | A module could not settle what the record held (a trade whose decision cannot be read). A trade whose outcome is not known yet answers it too. A shared operation whose writer the key forgot (`maxWriters`) while it may have landed: it is not applied again. | Retry later. For a trade, ask `transactions.outcome`; never undo it yourself. |
+| `Unresolved` | A module could not settle what the record held (a trade whose decision cannot be read). A trade whose outcome is not known yet answers it too. A shared operation whose writer the key forgot (`maxWriters`) while it may have landed: it is not applied again. | Retry later. For a trade, ask `transactions.outcomeAsync`; never undo it yourself. |
 | `OtherMode` | An `unlocked` instance met a record of the session mode. | Fix: give each instance its own `storeName`. |
 | `Held` | A tool's load (`loadAsync(id, nil, "quiet")`) found a server that uses the record. | Retry later: a tool never takes a record from players. |
-| `Left` | `waitForLoad`: the player left this server before their record was loaded. | Ignore: the next server loads it. |
+| `Left` | `waitForLoadAsync`: the player left this server before their record was loaded. | Ignore: the next server loads it. |
 | `ReadFailed` | `viewAsync`: its one read raised or gave no answer in time. Nothing was kept: the next view reads again. A view also answers the reasons of a load (`NewerData`, `Corrupt`, `Erased`, `MigrationFailed`, `UnknownKeys`, `OtherMode`). | Retry later. |
 
 ### A teleport
@@ -100,7 +100,7 @@ The last column starts with what `Kura.advice` answers for the reason, capitalis
 | `SaveUnknown` | That write may have landed. The data is read-only until the next write tells. | Ignore: the library settles it, then the session goes on or the record is loaded again. |
 | `NotOwned` | Another server took the record meanwhile. The session is over. | Ignore: the player is on that server, or `sessionLost` sends them away. |
 | `SendFailed` | Saved and released, then your `send` function raised (`detail` is its error). The record was loaded again here. | Tell the player the teleport failed. |
-| `ReloadFailed` | The same, and the record could not be loaded again: `sessionLost` fired. | Ignore: `bindPlayers` sends the player away. |
+| `ReloadFailed` | The same, and the record could not be loaded again: `sessionLost` fired. | Ignore: `bindPlayersAsync` sends the player away. |
 
 A teleport also answers `NotLoaded`, `Releasing`, `Closing` and `Busy`.
 

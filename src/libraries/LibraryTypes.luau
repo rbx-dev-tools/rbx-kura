@@ -25,9 +25,9 @@ export type Gate<T> = {
     -- Opens the gate and resumes every waiter, in the order they came. Later calls do nothing.
     open: (value: T) -> (),
     -- Yields until the gate opens.
-    await: () -> T,
+    awaitAsync: () -> T,
     -- Yields until the gate opens or `seconds` passed; nil when the time ran out first.
-    awaitFor: (delay: Delay, seconds: number) -> T?,
+    awaitForAsync: (delay: Delay, seconds: number) -> T?,
 }
 
 -- One key's lane: at most one call in flight and one queued. `ask` returns the gate of the call
@@ -45,7 +45,7 @@ export type Pages<T> = {
     AdvanceToNextPageAsync: (self: Pages<T>) -> (),
 }
 
--- What `readPages` gives: every item of the pages it could read, in order, and why it stopped
+-- What `readPagesAsync` gives: every item of the pages it could read, in order, and why it stopped
 -- early, if it did. `failure` is the error of the last try of the page that could not be had.
 export type PagesRead<T> = {
     items: { T },
