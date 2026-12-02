@@ -209,7 +209,6 @@ local function createPlayerData(config: PlayerDataTypes.Config): PlayerDataTypes
         erased.doubleRun = own.doubleRun
         erased.replayCheck = own.replayCheck
         erased.validateEveryWrite = own.validateEveryWrite
-        erased.unknownFields = own.unknownFields
         erased.site = callerSite()
         local entry = declareSlice(context.slices, erased)
         -- The writing mode of an operation is resolved over its slice's (design 18.1).
