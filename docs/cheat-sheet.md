@@ -12,11 +12,12 @@ type Coins = { balance: number }
 local coins = store.slice<<Coins>>({
     key = "coins", -- one part of every player's data
     default = { balance = 0 }, -- what a new player starts with
+    -- what a player can buy, trade or lose
     valuables = {
         coins = function(data)
             return data.balance
         end,
-    }, -- what a player can buy, trade or lose
+    },
 })
 
 local earn = coins.operation({ -- a named change
