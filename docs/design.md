@@ -50,7 +50,7 @@ is at the end of that list.
 29. [Version 8: what games need](#29-version-8-what-games-need)
 30. [Codec and migration lists](#30-codec-and-migration-lists)
 31. [The developer surface after three adoptions](#31-the-developer-surface-after-three-adoptions)
-32. [Parity with other libraries](#32-parity-with-other-libraries)
+. [Orders and staged rollouts](#33-orders-and-staged-rollouts)
 
 ## 1. Principles
 
@@ -1816,7 +1816,7 @@ environment: `{ [name]: boolean }`. Written by a tool, never by a game server.
 **Protocol.** Each server reads it every `SWITCH_POLL_SECONDS`, with a fresh read (6.5): a cached
 value would add the cache window to the delay. A read that failed is tried again after
 `SWITCH_RETRY_SECONDS` (5). `switches.get(name)` is synchronous, from the last read. Base names: `shop`, `readOnly`. With transfers: `gifts`,
-`trades`, `deposits`. Pending migrations use `migration.<slice>/<name>`; version 9 replaces them by one switch per slice and pair of versions, `schema.<slice>.codec<c>.v<m>` (30.5).
+`trades`, `deposits`. With `rollout = "twoStep"`, one switch per slice and pair of versions, `schema.<slice>.codec<c>.v<m>`, says which pair a save writes (30.5, 33.2); it replaced the `migration.<slice>/<name>` switches of version 8. The module hands the core `switchOn`, which answers nil while the switches cannot be read.
 
 **Failure behaviour.** Until the first successful read, and after `SWITCH_STALE_SECONDS` without
 one, every switch is closed. That age is not a timer: it is computed at each call, from the
@@ -3682,9 +3682,9 @@ requirements so that no later row takes it.
 Version 9 of the requirements (S2 to S6, S8, S9), decided by the owner on 2026-12-01: the owner
 reviewed this proposal on 2026-12-01 and accepted it with the answers of 30.11. **The three parts of
 30.10 are built** (the record meta, the lists and the load, 30.12; moves, their order, the seal and
-retired slices, 30.13; the testing API and the recipe page, 30.14). It replaces the codec and
-migration bullets of section 10, section 24.2 (record migrations) and the codecs of Roblox
-datatypes in `modules/codecs`. What the owner decided, in short:
+retired slices, 30.13; the testing API and the recipe page, 30.14), and so is the two-step
+write pair of 30.5 (33.2). It replaces the codec and migration bullets of section 10, section 24.2
+(record migrations) and the codecs of Roblox datatypes in `modules/codecs`. What the owner decided, in short:
 
 1. The library ships no codec of a Roblox datatype. The ten (`vector2`, `vector3`, `cframe`,
    `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange`, `brickColor`) leave the public
@@ -5369,3 +5369,56 @@ that limits itself (X4).
 **Decided: the reason for a time with no version.** `Invalid` with a detail, the reason of a value
 the store does not accept, rather than a new reason: a match on `Reason` ended by
 `exhaustiveMatch` in a game keeps compiling.
+
+## 33. Orders and staged rollouts
+
+### 33.2 The two-step deployment: what is built, and the choices it made
+
+Built on 2026-12-02 (branch `feat/two-step`): `rollout = "twoStep"` and the write pair of 30.5, as
+written there. `ControlTypes.Rollout` takes `"twoStep"`; `writePair` chooses the pair of each slice,
+`encodePair` writes a live value in an older pair (the `down` of each step above it, on a copy,
+then that pair's codec entry), `pairSwitch` names the switch, and `encodeSlices` keeps the pair with
+each stored form. `schema()` names the switch of each newest pair. `checkMigrations` writes each
+loaded sample back in the older pairs and loads it again (`checkWayBack`). The refusals at
+declaration (`down` on a move, and on the step after a label a move reads) were built with part 2
+(30.13). Specs: `writePair.spec`, `twoStep.spec` (two builds on the memory world, a rollback, a
+failing `down`, a slice that holds a move, E10), `checkMigrations.spec`, and the example of the page
+"Deploying a format change".
+
+Points section 30 left open, each settled by the smallest choice consistent with it:
+
+- **How the core reads the switches.** The core does not require the switches module: a plug-in
+  hook, `Plugin.switchOn(name) -> boolean?`, which the switches module registers and which answers
+  nil while the switches cannot be read (before the first read, or stale). One plug-in at most
+  answers it. The check "`twoStep` needs the switches module" runs at the seal (30.6), not when the
+  instance is created: the module is created on the instance, after it, before the first load.
+- **Which switched pair is newest.** The higher migration version first, then the higher codec
+  version. The pairs builds write only grow in both numbers, so any order the pairs of real builds
+  allow gives the same answer.
+- **Switches that cannot be read.** 30.5 says a stale or unreadable store writes the older pair,
+  but with every switch closed the rule "no pair switched on: the newest pair" would write the
+  newest. So `switchOn` answers nil there, not false, and a save then writes the pair this server
+  last chose for the slice while the switches could be read (kept on the registry), else the pair
+  the record held when it was loaded (`Prepared.held`, then the pair of the last confirmed write),
+  when this build can write it, else the newest pair. The one case left that writes the newest pair
+  is a new player saved by a server that never read the switches.
+- **A `down` that fails.** Any failure of the older pair (a `down` or the older codec entry that
+  raises or yields, A12, or a form a data store refuses) writes the newest pair, and the save warns
+  and counts `slices.down.failed`. Every later save tries the older pair again, and reports again
+  while it fails. A yield in a `down` is such a failure, not a failed save.
+- **The numbers of a save** come from the pair of each form it writes; the session keeps the
+  numbers of its live values (`Session.versions`, `codecs`, the newest pair), which `info` (A31)
+  gives. A form is reused (E10) only in the pair it was written in, so a switch that turns on makes
+  the next save encode the slice again, and a renewal in the same pair writes the same bytes.
+- **Not moved by the rollout**: `exportAsync` (X5) gives the stored form of the newest pair, "at the
+  versions of this build" as its contract says; the size checks of E7 measure the newest form; the
+  unlocked mode (C3) writes only the slices a session changed, so a switch that turns on does not
+  rewrite an unchanged slice there.
+- **The way back in `checkMigrations`.** "The previous pair" is taken as every pair the history
+  shows a build wrote: the codec number and the version of each kept `v<m>.json` of the slice, but
+  the newest pair and the pairs this build cannot write. A rollback may meet any of them. The value
+  is written in that pair, through the game's JSON, and loaded again with `prepareLoad` on a record
+  that holds that slice alone, and must come back the same.
+- **The bench** keeps `rollout = "atOnce"`: its adapters create no switches module, and the
+  scenarios `sliceRenamedDuringRollout`, `rollbackAfterPartialMigration` and `placesPublishedApart`
+  keep what they measured.

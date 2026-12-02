@@ -277,8 +277,12 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   last entry, and a load decodes with the entry of the stored version. `PlayerData.AnyCodec` is the
   type of an entry; annotate each entry with it (the old solver takes the type of the first entry
   for a list written inline).
-- **`rollout`**, an option of the instance: `"atOnce"`, the default and the only value taken yet,
-  writes every slice at the end of both its lists.
+- **`rollout`**, an option of the instance: `"atOnce"`, the default, writes every slice at the end
+  of both its lists. `"twoStep"` (with the switches module) writes each slice in the newest pair of
+  versions whose switch `schema.<slice>.codec<c>.v<m>` is on, through the `down` of the steps above
+  it, so the previous build reads every record until a tool switches the new pairs on; a `down`
+  that fails writes the newest pair and is reported ([Deploying a format
+  change](docs/guides/deploying-a-format-change.md)).
 - **Removed: `recordMigration` and the type `RecordMigration`.** Moves of data between slices are
   steps of the slice that receives them.
 - **Moves between slices** (part 2): a step `{ reads = { <slice> = "<label>" }, move = ... }` of
@@ -292,7 +296,7 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   data leaves the record with the next save, and its migration version is kept one above its list
   so an older build refuses the record. A transaction an older build prepared on the old key
   still applies on the slice that received it.
-- **`schema()`**: the newest pair of versions of every slice.
+- **`schema()`**: the newest pair of versions of every slice, with the name of its switch.
 - **Removed: the ten codecs of Roblox datatypes** (part 3): `codecs.vector2`, `vector3`, `cframe`,
   `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange` and `brickColor`. The library keeps
   `record`, `array`, `map`, `bytes`, `compact` and `plain`. The same code, with the same stored
@@ -303,7 +307,8 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `Testing.snapshot(options)` keeps the stored form of the samples of every slice under each codec
   entry and at each migration version in the game's repository, and fails on an entry edited,
   removed or swapped; `Testing.checkMigrations(options)` loads every kept sample through the
-  current build. The game hands in its file and JSON functions ([Studio and
+  current build, and writes each loaded value back in every older pair the files show and loads
+  it again, so a `down` that loses something fails. The game hands in its file and JSON functions ([Studio and
   testing](docs/guides/studio-and-testing.md#snapshots-and-past-records)).
 
 ### Known limits
