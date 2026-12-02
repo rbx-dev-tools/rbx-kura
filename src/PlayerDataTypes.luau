@@ -237,6 +237,14 @@ export type RecordInfo = {
     -- When the key was created, and its last write this server saw. Nil when no key info came.
     created: number?,
     updated: number?,
+    -- The record format, and the migration version and the codec version of each slice this build
+    -- declares (S2, S4): in a session, the numbers its data is at and every save writes.
+    format: number,
+    versions: { [string]: number },
+    codecs: { [string]: number },
+    -- The user ids and the metadata of the key info, as the last write carried them (N6).
+    userIds: { number },
+    metadata: { [string]: unknown },
 }
 
 -- The calls of an instance bound to one player's profile (A24), from `forPlayer(player)`: each is

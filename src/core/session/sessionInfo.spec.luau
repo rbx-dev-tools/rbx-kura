@@ -4,6 +4,7 @@ local PlayerDataTypes = require("../../PlayerDataTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local createPlayerData = require("../store/createPlayerData")
 local writeRecord = require("../record/writeRecord")
 
 local USER = 1234567890
@@ -111,6 +112,48 @@ return function(spec: SpecTypes.Spec)
         local heard = listen(a.playerData)
         expect.truthy(a.playerData.loadAsync(USER).ok)
         expect.equal(heard, { { isNew = false, sessions = 4 } })
+    end)
+
+    spec.test("the numbers of each slice and the key info are read, and cannot be written", function(expect)
+        local world = createMemoryWorld()
+        world.put(
+            STORE,
+            KEY,
+            writeRecord({
+                format = 2,
+                data = { level = 3 },
+                meta = { owner = { epoch = 1, renewCount = 4 }, versions = { level = 1 } },
+                zones = {},
+            })
+        )
+        local playerData = createPlayerData(world.server("a"), { game = "spec", dataVersion = 1, environment = "test" })
+        playerData.slice({
+            key = "level",
+            default = { value = 0 },
+            migrations = {
+                {
+                    up = function(old: unknown): unknown
+                        return old
+                    end,
+                },
+                {
+                    up = function(old: unknown): unknown
+                        return { value = old }
+                    end,
+                },
+            },
+        })
+        expect.truthy(playerData.loadAsync(USER).ok)
+        local info = infoOf(playerData)
+        expect.equal(info.format, 2)
+        expect.equal(info.versions, { level = 2 })
+        expect.equal(info.codecs, { level = 0 })
+        expect.equal(info.userIds, { USER })
+        expect.equal(info.metadata, {})
+        local refused = pcall(function()
+            info.versions.level = 0
+        end)
+        expect.equal(refused, false, "the numbers are frozen")
     end)
 
     spec.test("a plug-in may not claim the zone of the clock", function(expect)

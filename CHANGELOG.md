@@ -167,6 +167,8 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   session of the record only, and its count of sessions; `info(id)` answers them for a record held
   here with `created` and `updated`, the service's times. Type `RecordInfo`. A listener of `loaded`
   that takes only the id still works.
+  `info` also gives the record `format`, the `versions` and `codecs` of each slice, and the
+  `userIds` and `metadata` of the key info, read only.
 
 ### Fixed
 

@@ -186,7 +186,20 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "info",
                 what = "what a game knows of a record it holds (A31)",
-                expect = { items = { "created", "isNew", "sessions", "updated" }, exact = true },
+                expect = {
+                    items = {
+                        "codecs",
+                        "created",
+                        "format",
+                        "isNew",
+                        "metadata",
+                        "sessions",
+                        "updated",
+                        "userIds",
+                        "versions",
+                    },
+                    exact = true,
+                },
             },
             {
                 marker = "result",

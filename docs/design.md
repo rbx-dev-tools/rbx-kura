@@ -4923,6 +4923,11 @@ export type RecordInfo = {
     sessions: number,
     created: number?,
     updated: number?,
+    format: number, -- RecordFormat.FORMAT
+    versions: { [string]: number }, -- per declared slice, as the saves write them
+    codecs: { [string]: number },
+    userIds: { number }, -- the key info's, as the last write carried them
+    metadata: { [string]: unknown },
 }
 loaded: Signal<Id, boolean, number> -- id, isNew, sessions
 info: (id: Id) -> RecordInfo? -- no yield; nil when no session is held here
@@ -4952,10 +4957,21 @@ info: (id: Id) -> RecordInfo? -- no yield; nil when no session is held here
 - **`info` and `loaded`.** `loaded` fires with the two facts, so a starter screen needs no second
   call; a listener that takes only the id is still a listener under both solvers. `info(id)`
   answers from memory, frozen, and nil when this server holds no session for the id.
+- **The numbers of each slice** (row 65 of the parity table). The record format 2 keeps one
+  migration version and one codec version per slice (30.1); a session holds them as its load
+  prepared them (`session.versions`, `session.codecs`), which is what its saves write. `info`
+  gives those, not the numbers the key held before the load: they are the numbers the data in
+  memory is at, and the key holds them from the first save. A slice this build does not declare
+  is not listed: its numbers stay in the key, which a view of a newer build reads. The format is
+  `RecordFormat.FORMAT`, since a load refuses any other.
+- **The key info** carried (`carryKeyInfo`): the user ids and the metadata of the last write, or
+  of the read the record was adopted on, copied once into `KeyFacts`. A copy, frozen: nothing a
+  game does with it reaches the key, and the core never writes metadata of its own.
 
 **Proofs.** `sessionInfo.spec.luau`: a created record is new, the next load on another server is
 not and counts 2, with `created` kept and `updated` moved by the service's clock; a quiet load
 does not count and the next player load is new; an acquisition that landed and raised counts
 once; a record from before the zone with epoch 3 counts 4 and is not new; a plug-in cannot claim
-the zone. The completion case `info` under both solvers, and the fixture types `loaded`'s
-arguments.
+the zone; the numbers of a slice migrated at the load (1 stored, 2 after), its codec, the user
+id the first write gave the key, and a frozen `versions`. The completion case `info` under both
+solvers, and the fixture types `loaded`'s arguments.

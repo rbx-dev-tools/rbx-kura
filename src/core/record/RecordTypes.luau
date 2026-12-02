@@ -53,9 +53,9 @@ export type Record = {
 -- load, a tool's quiet load excepted; a record from before the zone starts from its epoch.
 export type Clock = { sessions: number }
 
--- What the service's key info said of the key at the last write or read this server saw, in
--- seconds on the service's clock (A31).
-export type KeyFacts = { created: number, updated: number }
+-- What the service's key info said of the key at the last write or read this server saw (A31):
+-- its times in seconds on the service's clock, and the user ids and metadata it carries.
+export type KeyFacts = { created: number, updated: number, userIds: { number }, metadata: { [string]: unknown } }
 
 -- Why a stored value is not a record this build can hold: not a record of this library, or one
 -- written by a newer format.
