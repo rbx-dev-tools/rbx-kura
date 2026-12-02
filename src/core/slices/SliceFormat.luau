@@ -1,4 +1,12 @@
 -- Limits of the slices (design 5.2).
+local ENGINE_HINTS: { [string]: string } = {
+    Vector3 = "Keep numbers ({ x = 1, y = 2, z = 3 })",
+    Vector2 = "Keep numbers ({ x = 1, y = 2 })",
+    Color3 = "Keep numbers ({ r = 1, g = 0.5, b = 0 })",
+    EnumItem = "Keep its Name, a string",
+}
+table.freeze(ENGINE_HINTS)
+
 return table.freeze({
     -- The largest encoded size of a slice that declares none, in bytes (E7).
     SLICE_MAX_BYTES = 262144,
@@ -27,4 +35,10 @@ return table.freeze({
     -- Counted when a save could not write a slice in its older pair (a `down` or an older serializer
     -- entry that failed) and wrote its newest pair instead.
     COUNT_DOWN_FAILED = "slices.down.failed",
+    -- How a refused Roblox value of a slice with no serializer can be kept instead, by `typeof`
+    -- name (explainEngineValue); a datatype not listed gets ENGINE_HINT.
+    ENGINE_HINTS = ENGINE_HINTS,
+    ENGINE_HINT = "Keep numbers and strings",
+    ENGINE_SERIALIZER = "give the slice serializer = { serialize = function(value) ... end, deserialize = function(stored) ... end }",
+    ENGINE_INSTANCE = "save its name or an id, not the Instance",
 })

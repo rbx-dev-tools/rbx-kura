@@ -14,6 +14,7 @@
 -- is built only on the way back from a refusal, so a value that passes pays nothing for it.
 local LibraryTypes = require("./LibraryTypes")
 local asTable = require("./asTable")
+local formatPath = require("./formatPath")
 local isFiniteNumber = require("./isFiniteNumber")
 
 type Walk = {
@@ -102,7 +103,8 @@ function check(value: unknown, walk: Walk, depth: number): string?
     elseif type(value) == "buffer" then
         return if walk.refuseBuffers then "a buffer, which this value refuses" else nil
     end
-    return `a {type(value)}`
+    -- `typeof` names a Roblox datatype or an Instance ("a Vector3"), where `type` says "userdata".
+    return `a {typeof(value)}`
 end
 
 local function isStorable(value: unknown, options: LibraryTypes.StorableOptions?): (boolean, string?)
@@ -120,16 +122,7 @@ local function isStorable(value: unknown, options: LibraryTypes.StorableOptions?
         trail = trail,
     }, 1)
     if problem ~= nil and trail ~= nil and #trail > 0 then
-        local path = ""
-        for index = #trail, 1, -1 do
-            local key = trail[index]
-            if type(key) == "number" then
-                path ..= `[{key}]`
-            else
-                path ..= if path == "" then tostring(key) else `.{tostring(key)}`
-            end
-        end
-        problem = `{path}: {problem}`
+        problem = `{formatPath(trail)}: {problem}`
     end
     return problem == nil, problem
 end

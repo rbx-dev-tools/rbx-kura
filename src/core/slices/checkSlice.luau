@@ -24,6 +24,7 @@ local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local containsBuffer = require("../../libraries/containsBuffer")
 local estimateBytes = require("../../libraries/estimateBytes")
+local explainEngineValue = require("./explainEngineValue")
 local isStorable = require("../../libraries/isStorable")
 local measureBytes = require("../../libraries/measureBytes")
 
@@ -49,7 +50,9 @@ local function checkSlice(entry: SliceTypes.Entry, value: unknown, whole: boolea
         maxDepth = SliceFormat.MAX_DEPTH,
     })
     if not storable then
-        return "Invalid", `slice "{entry.key}" holds {problem or "a value a data store refuses"}`
+        -- A Roblox value in a slice with no serializer gets a message that says what to write.
+        local engine = if encode == nil then explainEngineValue(entry.key, value) else nil
+        return "Invalid", engine or `slice "{entry.key}" holds {problem or "a value a data store refuses"}`
     end
     local bytes = if known ~= nil then estimateBytes(stored, known) else measureBytes(stored, entry.encodeJson)
     if bytes > entry.maxBytes and known ~= nil and entry.encodeJson ~= nil then
