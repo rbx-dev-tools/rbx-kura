@@ -67,7 +67,7 @@ local function moduleZones(): { [string]: boolean }
             return { owned = false, active = false }
         end,
     })
-    createTransactions(playerData.host, {
+    createTransactions(playerData, {
         decisions = {
             update = function(_: string, _: (stored: unknown) -> unknown) end,
             remove = function(_: string) end,
