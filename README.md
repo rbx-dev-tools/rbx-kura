@@ -4,8 +4,9 @@ Data for Roblox games, players, worlds, regions or indexes, that does not lose o
 
 > **Version 0.1.0, before 1.0.** The API a game writes against is final for 0.1
 > ([`CHANGELOG.md`](CHANGELOG.md)), and the table below says what is ready to use
-> today and what is still hardening. Nothing is published to Wally or pesde yet,
-> and no game with live players runs on it yet: start with a game in development.
+> today and what is not done yet. It installs from this repository's git tags with pesde,
+> never from a registry, and no game with live players runs on it yet: start with a game in
+> development.
 
 Documentation: <https://rbx-dev-tools.github.io/rbx-playerdata/>
 
