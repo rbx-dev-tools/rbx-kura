@@ -159,6 +159,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `"LoadStopped"`), and a `beforeSave` hook gets it with `last`. `releaseAsync(session, reason?)`
   takes `"Left"` or `"Released"`; `bindPlayers` gives `"Left"`. A function stored where
   `(Session) -> SaveOutcome` is expected now needs a wrapper under LuauSolverV2.
+- **The shutdown, told to the game** (E4): `playerData.closing()` and `signals.closing`, fired once
+  when the shutdown begins, before the plug-ins and the releases, so a game stops starting a shop
+  or a trade that would be refused with `"Closing"`.
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.

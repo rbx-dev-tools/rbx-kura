@@ -25,6 +25,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "beforeSave",
                         "canMoveValue",
                         "checkManifestAsync",
+                        "closing",
                         "edit",
                         "eraseAsync",
                         "forPlayer",
@@ -346,6 +347,23 @@ local cases: { CompletionTypes.Fixture } = {
                 what = "`request` in the `allow` hook of a slice, not annotated",
                 expect = {
                     items = { "args", "counterpart", "id", "operation", "origin", "record", "slice" },
+                    exact = true,
+                },
+            },
+            {
+                marker = "signals",
+                what = "the signals of the instance, the shutdown among them (E4)",
+                expect = {
+                    items = {
+                        "applied",
+                        "canMoveValueChanged",
+                        "closing",
+                        "loaded",
+                        "released",
+                        "saveResolved",
+                        "saved",
+                        "sessionLost",
+                    },
                     exact = true,
                 },
             },

@@ -234,6 +234,9 @@ export type PlayerDataSignals = {
     -- "Saved", "Requested" (another server asked for the record), "NotOwned" or "Unknown".
     -- Then why the session ended (A30): how the release's write ended does not change it.
     released: Signal<Id, string, EndReason>,
+    -- The server began to shut down (E4, design 32.1): fired once, before any plug-in is told and
+    -- any record released, so the game stops starting work that a call would refuse with `Closing`.
+    closing: Signal<()>,
     applied: Signal<Applied>,
 }
 
@@ -286,6 +289,9 @@ export type PlayerData = {
     forPlayer: (player: unknown) -> PlayerHandle,
     -- Whether value may leave the record now (A9).
     canMoveValue: (id: Id) -> boolean,
+    -- True once the server began to shut down, for good (E4): loads, teleports and moves of value
+    -- are refused with `Closing` from then. `signals.closing` tells the moment.
+    closing: () -> boolean,
 
     -- These three yield.
     saveAsync: (id: Id) -> SaveOutcome,

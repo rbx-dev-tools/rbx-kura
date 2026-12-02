@@ -379,6 +379,7 @@ sequenceDiagram
     participant D as DataStore
     R->>L: BindToClose
     Note over L: closing: new loads answer Closing, value stops moving
+    L->>G: signals.closing, closing() is true
     Note over L: modules hand over (beforeClose), 5 s at most
     loop every session, in parallel
         L->>G: beforeSave collectors, last time
@@ -389,7 +390,7 @@ sequenceDiagram
     L-->>R: returns when all ended (25 s max)
 ```
 
-**What happens.** The closing mark is final: from here every load answers `Closing`, and every move of value is refused with `Closing`. The modules are told first (an audit flushes its last batch). Then every session is released as in section 4, all at once, including loads still running and releases already on their way. Every call and every wait is cut to what is left of 25 seconds, so the callback returns before Roblox stops waiting.
+**What happens.** The closing mark is final: from here every load answers `Closing`, and every move of value is refused with `Closing`. The game is told at once, by `signals.closing` (and `playerData.closing()` answers true), so it stops opening a shop or a trade; its `beforeSave` hooks get the reason `"Shutdown"` with the last save. The modules are told next (an audit flushes its last batch). Then every session is released as in section 4, all at once, including loads still running and releases already on their way. Every call and every wait is cut to what is left of 25 seconds, so the callback returns before Roblox stops waiting.
 
 #### An announced restart (`ServerRestartScheduled`)
 

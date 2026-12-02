@@ -333,6 +333,9 @@ local function createPlayerData(
             local session = context.held[id]
             return session ~= nil and moveRefusal(context, session, nil) == nil
         end,
+        closing = function(): boolean
+            return context.closing
+        end,
         saveAsync = saveAsync,
         loadAsync = loadAsync,
         releaseAsync = releaseAsync,

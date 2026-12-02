@@ -1,10 +1,12 @@
 -- Who resumes the threads of the game that wait on the library (requirement E12, design 23.3):
 -- the thread `BindToClose` called comes back from the engine's own wait, and a thread parked in
 -- `releaseAsync` is woken through the tasks port, never by a `coroutine.resume` of the library.
+-- The game is told the shutdown began (E4, design 32.1): `closing()` and `signals.closing`.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
+local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayerData = require("../store/createPlayerData")
 
@@ -126,5 +128,57 @@ return function(spec: SpecTypes.Spec)
         -- its polls, which are waits of the engine.
         expect.equal(taker.lastWake[waiter], "wait")
         expect.equal(#world.failures, 0)
+    end)
+    spec.test("the game is told the shutdown began, once, before any plug-in and any release", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local playerData = game.playerData
+        local order: { string } = {}
+        playerData.host.register({
+            name = "watcher",
+            zones = {},
+            beforeClose = function()
+                table.insert(order, "plug-in")
+            end,
+        })
+        playerData.signals.closing.connect(function()
+            table.insert(order, `game closing={playerData.closing()} state={playerData.state(USER_ID)}`)
+            -- Work the game would start now is refused: it stops starting it.
+            local refused = playerData.loadAsync(1234567891)
+            table.insert(order, if refused.ok then "loaded" else refused.reason)
+        end)
+        playerData.signals.released.connect(function(_id, _how, reason)
+            table.insert(order, `released {reason}`)
+        end)
+        expect.truthy(playerData.loadAsync(USER_ID).ok, "loaded")
+        expect.equal(playerData.closing(), false)
+        world.close("job-a")
+        world.advance(5)
+        world.close("job-a")
+        world.advance(5)
+        expect.equal(order, {
+            "game closing=true state=Held",
+            "Closing",
+            "plug-in",
+            "released Shutdown",
+        }, "once, first")
+        expect.equal(playerData.closing(), true, "for good")
+        expect.equal(#world.failures, 0)
+    end)
+
+    spec.test("a closing listener that raises or yields is reported and stops nothing", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        game.playerData.signals.closing.connect(function()
+            error("broken listener")
+        end)
+        game.playerData.signals.closing.connect(function()
+            coroutine.yield()
+        end)
+        expect.truthy(game.playerData.loadAsync(USER_ID).ok, "loaded")
+        world.close("job-a")
+        world.advance(5)
+        expect.equal(game.playerData.state(USER_ID), "None", "released all the same")
+        expect.equal(#world.failures, 2, "both reported")
     end)
 end

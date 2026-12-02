@@ -4907,7 +4907,7 @@ The API parity table compares the calls a game finds in the libraries it could h
 the calls of this one. Each subsection here builds one or more of its missing rows, with the same
 shape as section 31: a requirement, the smallest design that answers it, and what it leaves out.
 
-### 32.1 The lifecycle of a session as the game sees it (A29, A30)
+### 32.1 The lifecycle of a session as the game sees it (A29, A30, E4)
 
 **Where a record stands.** A game could ask `sessionOf(id)`, which is nil both while a record
 loads and after its session ended, so a script could not tell "not yet" from "gone", nor see that
@@ -4959,3 +4959,17 @@ checked when called, since a `Requested` given by a game would make a teleport a
 This is the one narrow change of this subsection: `releaseAsync` takes a second, optional
 argument, so a call is unchanged, but under LuauSolverV2 the function itself no longer fits a
 field typed `(Session) -> SaveOutcome`; the bench's sweep of transactions wraps it.
+
+**The shutdown, told to the game.** The modules heard of a shutdown (`host.closing()`, a
+plug-in's `beforeClose`), and the game did not: it learned it from a call answering `Closing`,
+after it had opened a shop or begun a trade. `playerData.closing()` answers `context.closing`,
+true from the start of `closeSessions` and for good, and `signals.closing` fires once, right
+after the mark is set and before anything yields: before the plug-ins are told, the callers of
+`waitForLoad` answered and any record released. The game hears first because its listener is
+synchronous and costs the shutdown nothing, while `closePlugins` may wait several seconds; a
+listener that wants to save something does it through `beforeSave`, whose last call comes with
+`Shutdown`. It is a signal of the instance, like the others, so a listener is game code (A12):
+one that yields or raises is reported and the shutdown goes on. A restart announced (E8) is no
+shutdown and fires nothing: the players who stay keep playing. `beforeClose` stays for the
+modules, which may yield there; the game has no such hook, since the time of `BindToClose` belongs
+to the releases.

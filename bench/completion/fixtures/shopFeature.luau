@@ -216,6 +216,12 @@ return function(services: PlayerData.Services, userId: number)
     if releasing ~= nil then
         playerData.releaseAsync(releasing, --[[@release.wrong="Shutdown")]]"Left")
     end
+    -- The shutdown, told to the game (E4): the signals, and the flag.
+    local closingSignal = playerData.signals.--[[@signals]]closing
+    local stopClosing = closingSignal.connect(function()
+        local _closing: boolean = playerData.closing()
+    end)
+    stopClosing()
     -- Where the record stands on this server (A29): two unions of literals, annotated, since the
     -- old solver widens the literals a call gives to an unannotated local.
     local recordState: PlayerData.RecordState, loadPhase: PlayerData.LoadPhase? = playerData.state(userId)
