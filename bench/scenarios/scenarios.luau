@@ -54,6 +54,7 @@ local slotLifecycle = require("./stories/slotLifecycle")
 local soup = require("./stories/soup")
 local stolenReleasedThenOldWrites = require("./stories/stolenReleasedThenOldWrites")
 local switchOffDuringTrade = require("./stories/switchOffDuringTrade")
+local switchesUnreadable = require("./stories/switchesUnreadable")
 local teleportInitFailed = require("./stories/teleportInitFailed")
 local teleportSaveFailed = require("./stories/teleportSaveFailed")
 local teleportSaveUnknown = require("./stories/teleportSaveUnknown")
@@ -120,6 +121,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     sameItemTwoTrades,
     orphanTransaction,
     switchOffDuringTrade,
+    switchesUnreadable,
     conservationAudit,
     valueCreatingBug,
     corruptSlice,

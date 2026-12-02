@@ -41,11 +41,13 @@ local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
 local createBenchServices = require("./createBenchServices")
+local createCoreAudit = require("./createCoreAudit")
 local createCoreModules = require("./createCoreModules")
 local createCoreRecords = require("./createCoreRecords")
 local createCoreRecordsLayout = require("./createCoreRecordsLayout")
 local createCoreSwitches = require("./createCoreSwitches")
 local createPlayerData = require("../../src/core/store/createPlayerData")
+local createRateLimit = require("../../plugins/rateLimit/createRateLimit")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
 local declareCoreOperations = require("./declareCoreOperations")
 local declareCoreSlice = require("./declareCoreSlice")
@@ -55,6 +57,7 @@ local readCoreStored = require("./readCoreStored")
 local readCoreWorld = require("./readCoreWorld")
 local readGameData = require("../game/readGameData")
 local rollOutCore = require("./rollOutCore")
+local setCoreSwitch = require("./setCoreSwitch")
 local sweepCore = require("./sweepCore")
 local tamperCoreRecord = require("./tamperCoreRecord")
 
@@ -87,12 +90,15 @@ type Held = {
 -- default, which freezes every value handed out; false turns it off (docs/values.md compares the
 -- two). The bench marks its servers as the test world, which forces the freeze (C4): with false,
 -- the servers are left unmarked so the option is taken as set, as on a live server.
--- `renewSeconds` is the option of the core: nil keeps its default period.
+-- `renewSeconds` is the option of the core: nil keeps its default period. `withModules` runs the
+-- switches and the audit on every server of the session mode (capabilities `switches` and `audit`).
 local function createPlayerDataAdapter(
     mode: ControlTypes.Mode,
     freezeValues: boolean?,
-    renewSeconds: number?
+    renewSeconds: number?,
+    withModules: boolean?
 ): AdapterTypes.Adapter
+    local modulesOn = withModules == true and mode ~= "unlocked"
     local unlocked = mode == "unlocked"
     local naming: NamingTypes.Context = {
         game = CoreAdapterFormat.GAME,
@@ -128,7 +134,7 @@ local function createPlayerDataAdapter(
                 },
         })
         -- A build that writes in two steps asks the switches which pair each slice is saved in.
-        if options.build.rollout == "twoStep" then
+        if options.build.rollout == "twoStep" or modulesOn then
             createCoreSwitches(playerData)
         end
         local gameSlice = declareCoreSlice(playerData, options.build)
@@ -154,6 +160,14 @@ local function createPlayerDataAdapter(
 
     local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
         local _, playerData, gameSlice, operations, records = start(server, options)
+        local auditSink = options.audit
+        if modulesOn and auditSink ~= nil then
+            createCoreAudit(playerData, gameSlice, auditSink)
+        end
+        -- The plug-in `rateLimit` (E6) on the gifts and the chest deposits a player sends.
+        if modulesOn then
+            createRateLimit(playerData, { operations = CoreAdapterFormat.LIMITED_OPERATIONS })
+        end
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The hooks of the last load of each player, and the loads the game asked for that are
@@ -444,7 +458,7 @@ local function createPlayerDataAdapter(
     end
 
     return {
-        name = `rbx-playerdata core ({mode} mode)`,
+        name = if modulesOn then `rbx-playerdata core ({mode} mode, modules)` else `rbx-playerdata core ({mode} mode)`,
         capabilities = if unlocked
             then { schema = true, view = true }
             else {
@@ -459,6 +473,8 @@ local function createPlayerDataAdapter(
                 records = true,
                 twoStep = true,
                 awayTime = true,
+                switches = modulesOn,
+                audit = modulesOn,
             },
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
@@ -494,6 +510,11 @@ local function createPlayerDataAdapter(
                     end
                     return rollOutCore(server, naming, declared(build), if back then declared(back) else nil)
                 end,
+                setSwitch = if modulesOn
+                    then function(server: WorldTypes.Server, channel: string, on: boolean): boolean
+                        return setCoreSwitch(server, naming, channel, on)
+                    end
+                    else nil,
             },
         boot = boot,
     }

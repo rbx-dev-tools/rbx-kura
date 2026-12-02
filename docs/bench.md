@@ -371,7 +371,9 @@ Adapters today:
   one tool is the sweep of orphan transactions (capability `sweep`, `sweepCore`):
   `sweepTransactions` of the module through the quiet load, on the decision keys it is handed, on
   the same ports as the trade scenarios (`sweepPortsOf`). It has no audit, no other tool and no
-  limit yet: the scenarios that need one of those are not applicable to it.
+  limit: the scenarios that need one of those are not applicable to it, and run on `playerdata-modules`.
+- `--adapter playerdata-modules`: the same core in the session mode with its modules on every server, through their public calls: the switches (`createSwitches`, capability `switches`, the tool `setSwitch` writing the key with `setCoreSwitch`), the audit (`createAudit`, capability `audit`: the game's slice declares its coins as a total, batches every second) and the plug-in `rateLimit` on the debits of gifts and deposits (`CoreAdapterFormat.LIMITED_OPERATIONS`). `switchOffDuringTrade`, `conservationAudit` and `valueCreatingBug` run on it; in `tradeSpam` seed 1 the plug-in lets 10 of the 900 deposits through (the burst) where the plain adapter sends 100 (the outbox quota), with 260 commits instead of 429.
+- `--adapter playerdata-renew20` and `playerdata-renew30`: the core with the option `renewSeconds` at 20 and 30 s, for the lease and renewal scenarios (see "The renewal period" below).
 - `createPlayerDataAdapter("unlocked")` (`--adapter playerdata-unlocked`): the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
   refuses. The game plays on whatever `canMoveValue` says, since the data holds no value the mode
@@ -652,6 +654,7 @@ capabilities without which it is not run.
 | `sameItemTwoTrades` | T2, I1 | transactions | Two players buy the same item from a third at the same instant, and half the time the server then crashes: the item ends in one place and each trade is whole or absent. |
 | `orphanTransaction` | T6, T2 | transactions, sweep | A server crashes in the middle of a trade; one of the two players comes back, the other never does, and a day later the sweep runs: no record may stay prepared. |
 | `switchOffDuringTrade` | X1, T2 | switches, transactions | The switch of the trades is turned off while players of two servers keep asking for trades: once it has taken effect, no trade goes through until it is on again. |
+| `switchesUnreadable` | S3, X1 | twoStep | During a two-step rollout one server of the new build cannot read the switch key for two to five minutes, past the two minutes after which every switch is closed, while the pair of the new build is switched on: it keeps the pair it last wrote (`switchOn` answers nothing while the switches are unreadable) and lets no value move until a read succeeds; the old server is then drained. Without the rule that keeps the last pair, seeds 2 and 4 write the new pair before it is switched on (S3). |
 | `conservationAudit` | A4, I2 | audit | Ten minutes of ordinary play on two servers, with one change of server and no failure: the coins the audit reported add up to what the store holds. |
 | `valueCreatingBug` | I3 | audit | One server runs a build whose earns give a thousand coins that nothing accounts for: the audit must show it within a day. |
 | `corruptSlice` | I4 |  | The coins of a stored profile are replaced by text; the player joins a server, then another: the record must stay as it is, and nobody plays on it. |
