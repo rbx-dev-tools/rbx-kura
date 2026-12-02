@@ -17,6 +17,7 @@ type Value =
     | ControlTypes.Writes
     | ControlTypes.StorageOption
     | ControlTypes.Rollout
+    | ControlTypes.UnknownKeys
 
 local function checked(name: string, option: ControlTypes.Option, value: unknown): Value
     local kind: ControlTypes.Kind = option.kind
@@ -46,6 +47,10 @@ local function checked(name: string, option: ControlTypes.Option, value: unknown
         end
     elseif kind == "rollout" then
         if value == "atOnce" or value == "twoStep" then
+            return value
+        end
+    elseif kind == "unknownKeys" then
+        if value == "keep" or value == "refuse" then
             return value
         end
     else
@@ -104,6 +109,8 @@ local function resolveOptions(
         then "roblox"
         elseif values.storage == "memory" then "memory"
         else "auto"
+    local unknownSlices: ControlTypes.UnknownKeys = if values.unknownSlices == "refuse" then "refuse" else "keep"
+    local unknownFields: ControlTypes.UnknownKeys = if values.unknownFields == "refuse" then "refuse" else "keep"
     local rollout: ControlTypes.Rollout = if values.rollout == "twoStep" then "twoStep" else "atOnce"
     return {
         mode = mode,
@@ -124,6 +131,8 @@ local function resolveOptions(
         viewEntries = amount("viewEntries"),
         viewReadsPerMinute = amount("viewReadsPerMinute"),
         storage = storage,
+        unknownSlices = unknownSlices,
+        unknownFields = unknownFields,
     }
 end
 
