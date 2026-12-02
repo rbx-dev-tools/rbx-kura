@@ -58,7 +58,7 @@ the option "writes" takes a writes, not cloned
 Some options are **development checks**: they catch a bug of the game before a player meets it. In Studio and under the test world (`createMemoryWorld`) they are **forced** on, whatever you wrote. Turning one off there is ignored, with one warning for each option of an instance:
 
 ```text
-the option freezeValues = false is ignored in studio: this check stays on there (C4)
+the option freezeValues = false is ignored in studio: this check stays on there
 ```
 
 On a live server your value is used. What decides is where the code runs, as the services say it, not the store name you give. "As set" in the table means Studio uses your value like a live server.
@@ -94,7 +94,7 @@ On a live server your value is used. What decides is where the code runs, as the
 The rules the records of this instance follow.
 
 - `"session"`: one server owns a record at a time, and value is protected. **Keep it** for anything a player owns.
-- `"unlocked"`: no owner and no lease, for data with no value, such as settings. A save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. `canMoveValue` is always false, and a slice with `valuables` or a module that moves value is refused.
+- `"unlocked"`: no owner, for data with no value, such as settings. A save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. `canMoveValue` is always false, and a slice with `valuables` or a module that moves value is refused.
 
 An `unlocked` instance never takes a record a `session` instance wrote (the load answers `OtherMode`): a game that uses both gives each instance its own `game` prefix.
 
@@ -108,7 +108,7 @@ What `run` and `edit` are given.
 **Change it** to `"clone"` for a big slice. On a live server a copy of an inventory of 2,000 items cost 4.5 to 6.4 ms per operation, against a few microseconds for manual clones; on ordinary slices it costs under 60 µs. Studio tells you which slice: a copy over about 1 ms warns once.
 
 ```text
-a write of slice "bag" took 4.80 ms in copy mode: declare it with writes = "clone" and clone along the path each operation changes (A10)
+a write of slice "bag" took 4.80 ms in copy mode: declare it with writes = "clone" and clone along the path each operation changes
 ```
 
 A plain `update` follows its slice's setting; an operation may set its own.
@@ -127,9 +127,9 @@ The share of each request budget (the server's and the experience's) left to you
 
 ### `renewSeconds`
 
-The renewal period, in seconds: how often a session saves its records and renews its hold on them. **10 by default**, accepted **from 10 to 30**; `createStore` raises on any other value. The rest of the session follows from it: the lease is three periods (a server whose saves fail stops letting value leave five seconds before its end), a save waiting for the request budget waits two periods at most, the second save before an announced restart comes one period ahead, and a load gives up 60 seconds after the lease of the server it waits for.
+The renewal period, in seconds: how often a session saves its records and renews its hold on them. **10 by default**, accepted **from 10 to 30**; `createStore` raises on any other value. The rest of the session follows from it: a server holds a player for three periods after its last save landed (a server whose saves fail stops letting value leave five seconds before that ends), a save waiting for the request budget waits two periods at most, the second save before an announced restart comes one period ahead, and a load gives up 60 seconds after the hold of the server it waits for would end.
 
-| Renewal every | Writes per player per minute | Share of the experience's writes on a full server ([bench](../bench.md#the-renewal-period)) | Lost at worst by a crash | A crashed server's players load again after |
+| Renewal every | Writes per player per minute | Share of the experience's writes on a full server | Lost at worst by a crash | A crashed server's players load again after |
 |---|---|---|---|---|
 | **10 s** (default) | 6 | 26.3 % | about 10 s | about 35 s |
 | 20 s | 3 | 12.9 % | about 20 s | about 70 s |
@@ -137,7 +137,7 @@ The renewal period, in seconds: how often a session saves its records and renews
 
 A longer period writes less and leaves more of the budget to your game, and loses more on a crash and makes the players of a crashed server wait longer to load. A normal handover (a teleport, a server change, a shutdown) waits for none of this: the holder is asked for the record and gives it, in 1.2 to 1.6 seconds as measured between live servers. **Leave it** at 10 unless your game makes many data store requests of its own (then raise [`budgetReserve`](#budgetreserve) first) or a player's progress between two saves is cheap to lose.
 
-Under 10 seconds the renewals of a full server would take more than the 35 % of the writes a player brings that the library allows itself (E10); over 30 seconds no bench run proves it yet. Servers of two periods may run side by side, during an update that changes it: each writes its lease in the record, and a server that waits for a record waits the longer of its own lease and the holder's (scenario `renewalPeriodMixed`).
+Under 10 seconds the renewals of a full server would take more than the 35 % of the writes a player brings that the library allows itself; over 30 seconds no test proves it yet. Servers of two periods may run side by side, during an update that changes it: each writes how long it holds in the record, and a server that waits for a record waits the longer of its own hold and the holder's.
 
 ### `debug`
 
@@ -194,11 +194,11 @@ Where the records of this instance live, chosen once when the instance is made a
 - `"auto"`: Roblox's data stores. In Studio the instance first makes one probing read; when its error says Studio has no access to the data stores (API access off, or a place never published), the instance uses **memory stores** for the life of the server, and says so once: a warning that names the cause, the answer of `store.storage()`, and an event `storage` of the log at the level `info`. A throttle or an outage in Studio is no reason: the data stores stay. On a live server nothing is probed.
 - `"roblox"`: Roblox's data stores, whatever Studio says. Without access a load then fails as it would in an outage.
 - `"memory"`: memory stores, in-process tables, in Studio and tests: **every Play starts from the defaults**, and nothing is kept when the server stops. On a live server it raises when the instance is made.
-- `"readOnly"`: the real records, loaded from Roblox's data stores, and **nothing ever written** there: no lease, no save, no release. A record a live server holds loads at once, without asking that server for it. Changes live in memory and are dropped when the server stops. For a Studio session that looks at live data, or a test that must not touch it. On a live server it raises when the instance is made, as `"memory"` does: the players' changes would be lost.
+- `"readOnly"`: the real records, loaded from Roblox's data stores, and **nothing ever written** there: no hold taken, no save, no release. A record a live server holds loads at once, without asking that server for it. Changes live in memory and are dropped when the server stops. For a Studio session that looks at live data, or a test that must not touch it. On a live server it raises when the instance is made, as `"memory"` does: the players' changes would be lost.
 
 ```text
-memory stores in use (Studio API access is off): nothing is saved to Roblox's data stores, and the data of this server lasts until it stops (A18)
-read-only storage (storage = "readOnly"): records are read from Roblox's data stores and never written, and the changes of this server last until it stops (A18)
+memory stores in use (Studio API access is off): nothing is saved to Roblox's data stores, and the data of this server lasts until it stops
+read-only storage (storage = "readOnly"): records are read from Roblox's data stores and never written, and the changes of this server last until it stops
 ```
 
 Memory stores start empty at every server start, and two instances of one server share them. **Leave it** at `"auto"`, and turn Studio access on (Game Settings, Security) when a test must keep data between sessions.
@@ -215,9 +215,9 @@ These fields describe a declaration; they are not trade-offs.
 
 - `storeName` is the name of the data store of the instance, used as is: its records live in the store of that name, and every other store of the instance derives from it, `<storeName>.world`, `<storeName>.quarantine`, `<storeName>.own.u<userId>` for slots and member records, `<storeName>.decisions` for trades. It holds letters, digits, underscores and dashes, and `createStore` refuses one too long for `<storeName>.quarantine` to fit in the 50 characters of a data store name (39 characters at most). A new name starts every record from its default: that is how a game resets its data before release.
   **Studio is the game's choice.** The library adds no suffix and refuses nothing in Studio: a game that keeps Studio apart from its live data says so in the name, `storeName = if RunService:IsStudio() then "PlayerData-studio" else "PlayerData"`. Deployments in separate experiences never share a store; deployments that share one experience give each its own name.
-- `testers` isolates players by configuration (N4), by user id: `{ [1234567890] = { tester = "qa" } }` gives that player another profile under the same id, in the same store, on a live server as in Studio. No code change.
-- `acknowledgedReset` states a reset on a live server (N5): a string, the new `storeName`. The library keeps the store names a game has used in a manifest (the fixed store `kura.manifest`), for live servers, Studio and tests apart; on a live server, a `storeName` the manifest does not list while it lists others fails the start in `bindPlayers` until `acknowledgedReset` names it. Studio and tests report the new name and go on. A second store of the same game (a settings store beside the players' one, a store per place) is a new name too: its first live start names it in `acknowledgedReset`, and `acknowledgedReset = storeName` states that every name the expression gives is wanted.
-- `kinds` declares the records a player has beside the profile (N7): `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. A slice says which kind holds it with `kind = "slot"` or `kind = "member"`; a slice with no `kind` is held by profiles and world records. See [Several records per player](api.md#several-records-per-player).
+- `testers` isolates players by configuration, by user id: `{ [1234567890] = { tester = "qa" } }` gives that player another profile under the same id, in the same store, on a live server as in Studio. No code change.
+- `acknowledgedReset` states a reset on a live server: a string, the new `storeName`. The library keeps the store names a game has used in a manifest (the fixed store `kura.manifest`), for live servers, Studio and tests apart; on a live server, a `storeName` the manifest does not list while it lists others fails the start in `bindPlayers` until `acknowledgedReset` names it. Studio and tests report the new name and go on. A second store of the same game (a settings store beside the players' one, a store per place) is a new name too: its first live start names it in `acknowledgedReset`, and `acknowledgedReset = storeName` states that every name the expression gives is wanted.
+- `kinds` declares the records a player has beside the profile: `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. A slice says which kind holds it with `kind = "slot"` or `kind = "member"`; a slice with no `kind` is held by profiles and world records. See [Several records per player](api.md#several-records-per-player).
 - `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createStore` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `Kura.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#the-package)). `bindPlayers` and the modules use the services of the instance; a game that needs them itself (the ports of the switches or the audit) reads `store.host.services`.
 
 Each module takes its own settings in its `create` call: see [receipts](../modules/receipts.md), [transfers](../modules/transfers.md), [trades](../modules/trades.md), [audit and switches](../modules/audit-and-switches.md) and [player text](../modules/player-text.md).
@@ -235,12 +235,12 @@ What a load does with a record that holds a slice this build does not declare, l
 
 ### `freshOnJoin`
 
-A player who joins starts from the defaults of every slice, and keeps what they do across teleports between the game's servers (A34). For a test place that shares the store of the live places: `freshOnJoin = game.PlaceId == DEV_PLACE_ID`.
+A player who joins starts from the defaults of every slice, and keeps what they do across teleports between the game's servers. For a test place that shares the store of the live places: `freshOnJoin = game.PlaceId == DEV_PLACE_ID`.
 
 - **A join clears the record in the key**: the load that takes the player's profile writes it with no slice, so what they had there before is gone (the versions Roblox keeps of the key still hold it). Turn it on only where that is wanted.
 - **A teleport keeps everything**: the write of a teleport through `teleportAsync` marks the record, and the destination's load keeps it as it is. A teleport that fails after its release loads the data again on this server, with everything.
 - **A slot or a member record follows the profile** this server holds: cleared at its first load in a visit, kept after a teleport of that visit. Loaded with no profile held here, it is kept.
-- The zones of the modules (purchases granted, transfers, trades, orders) are not slices and stay. A tool's quiet load and a world record are never cleared. Refused with `mode = "unlocked"`.
+- The zones of the modules (purchases granted, transfers, trades, orders) are not slices and stay. A tool's load (`"quiet"` mode) and a world record are never cleared. Refused with `mode = "unlocked"`.
 
 ## Options of a shared kind
 

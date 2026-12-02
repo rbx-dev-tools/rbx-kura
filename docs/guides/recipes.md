@@ -118,7 +118,7 @@ return function(store: Kura.Store, welcome: (userId: number, visits: number) -> 
 end
 ```
 
-`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `store.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation with a `marker` (A26), since a welcome can fail half way.
+`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `store.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation with a `marker`, since a welcome can fail half way.
 
 ## Cooldowns
 
@@ -501,7 +501,7 @@ The next load finds no record and starts from the `studio` value of each slice. 
 
 ## Reset or erase a player
 
-An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a quiet load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids and the markers (`marker`), so it never grants a purchase or a starter pack twice.
+An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a tool's load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids and the markers (`marker`), so it never grants a purchase or a starter pack twice.
 
 <!-- example: recipes/eraseOnRequest -->
 ```luau
@@ -686,7 +686,7 @@ end
 
 A key that holds nothing now is refused with `Erased`, since Roblox's automatic erasure leaves no mark: when you know the player was not erased, pass `{ notErased = true }`.
 
-A restore is also refused with `Busy` while value is on its way in the record: a gift sent and not yet confirmed, a credit waiting in the key, or an undecided trade. The old data would not show the debit of a gift whose credit is still to come. The next session of the player delivers what waits; restore once they left. Roblox keeps one version per key and per UTC hour, so a restore picks an hour, not a moment ([requirements, section 0](../requirements.md#0-platform-constraints)).
+A restore is also refused with `Busy` while value is on its way in the record: a gift sent and not yet confirmed, a credit waiting in the key, or an undecided trade. The old data would not show the debit of a gift whose credit is still to come. The next session of the player delivers what waits; restore once they left. Roblox keeps one version per key and per UTC hour, so a restore picks an hour, not a moment.
 
 ## Read a record in Studio
 

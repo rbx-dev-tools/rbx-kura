@@ -1,6 +1,6 @@
 # Player text
 
-For any game that saves text a player wrote: a name, a sign, a message left for others. It keeps the promise of requirement E11: **text a player wrote is shown to others only through the filter of the moment, and a stored record never holds filtered text.**
+For any game that saves text a player wrote: a name, a sign, a message left for others. Its promise: **text a player wrote is shown to others only through the filter of the moment, and saved data never holds filtered text.**
 
 !!! note "One fact still to measure"
     Whether `TextService:FilterStringAsync` accepts an author who is not in the server, and which `Enum.TextFilterContext` stored public text needs, is measured by the conformance case `filterAbsentAuthor` (a Luau execution task has no player); its result is not in the requirements yet. Until it is, the module filters in `PublicChat` by default; the option `context` changes it.
@@ -60,7 +60,7 @@ end
 - `FilterStringAsync` is called once per text and author, then `GetNonChatStringForBroadcastAsync` for everyone or `GetNonChatStringForUserAsync` once per viewer. Results are kept in a cache of the server for 5 minutes, so a change of the filter reaches a long-lived server.
 - On a failure nothing is shown, the count `playerText.filterFailed` goes up, and the filter is not asked again for that text for 30 seconds.
 
-Filtering yields, and the core never does (A1): that is why it is a module, outside the core.
+Filtering yields, and the core never does: that is why it is a module, outside the core.
 
 ## Limits
 

@@ -15,7 +15,7 @@ local earnCoins = CoinsSlice.operation({
 local result = store.apply(userId, earnCoins, 25) -- `apply(userId, earnCoins, "ten")` is a type error
 ```
 
-`run` takes the current value and the arguments, and returns the new value and a result. Returning `nil` as the new value refuses the operation: nothing changes, and the call answers `{ ok = false, reason = "Refused", detail = <the result> }`. An operation that can refuse states its results, `run = function(data, amount: number): (Coins?, number)`: under LuauSolverV2 the results of a function are taken from its first `return`, and `nil` there is not a `Coins` ([design 9.4](../design.md#94-completion-and-type-errors-under-both-solvers)). `run` must be pure and must not yield; a yield refuses the call with `Yielded`. What it is given depends on the writing mode of its slice (`writes`). In `"copy"`, the default, it gets a private copy it may change in place and return: the library then gives every table it did not change back its old identity, so the copy costs nothing downstream, but the copy itself costs about 60 µs on ordinary slices and milliseconds on an inventory of thousands of items. In `"clone"`, for such a big slice, it gets the frozen value and clones along the path it changes (`table.clone`); a forgotten clone raises. In Studio, a copy over about 1 ms warns, naming the slice. In Studio and in tests each operation also runs twice and must give the same result twice, and each save replays what was applied since the last one (`doubleRun`, `replayCheck`): a clock, a random number or outside state read by `run` is reported.
+`run` takes the current value and the arguments, and returns the new value and a result. Returning `nil` as the new value refuses the operation: nothing changes, and the call answers `{ ok = false, reason = "Refused", detail = <the result> }`. An operation that can refuse states its results, `run = function(data, amount: number): (Coins?, number)`: under LuauSolverV2 the results of a function are taken from its first `return`, and `nil` there is not a `Coins`. `run` must be pure and must not yield; a yield refuses the call with `Yielded`. What it is given depends on the writing mode of its slice (`writes`). In `"copy"`, the default, it gets a private copy it may change in place and return: the library then gives every table it did not change back its old identity, so the copy costs nothing downstream, but the copy itself costs about 60 µs on ordinary slices and milliseconds on an inventory of thousands of items. In `"clone"`, for such a big slice, it gets the frozen value and clones along the path it changes (`table.clone`); a forgotten clone raises. In Studio, a copy over about 1 ms warns, naming the slice. In Studio and in tests each operation also runs twice and must give the same result twice, and each save replays what was applied since the last one (`doubleRun`, `replayCheck`): a clock, a random number or outside state read by `run` is reported.
 
 ## Operations with no arguments
 
@@ -38,9 +38,9 @@ local result = store.apply(userId, claimDaily) -- `apply(userId, claimDaily, 1)`
 It is an operation in every other way: the same `once`, `category` and `writes`, the same `step(userId, claimDaily)` in `applyAll`, and the same events. An `operation` whose `run` ignores its arguments still works, but the old type solver then does not know its arguments are nil and asks for one at the call.
 
 
-## Once per record
+## Once per player
 
-A starter pack, a code, the gains of the first visit: a record gets them once, ever. Give the operation a `marker`, the name the record keeps once it applied. An application whose marker the record holds is refused with `Duplicate`, and its `detail` is the name: on this server, on another, at the next visit.
+A starter pack, a code, the gains of the first visit: a player gets them once, ever. Give the operation a `marker`, the name the player's data keeps once it applied. An application whose marker the player's data holds is refused with `Duplicate`, and its `detail` is the name: on this server, on another, at the next visit.
 
 ```luau
 local redeemCode = CoinsSlice.operation({
@@ -63,7 +63,7 @@ if not result.ok and result.reason == "Duplicate" then
 end
 ```
 
-The marker is set in the same change as the grant, and saved by the same write: a crash loses both or neither. A marker is never removed, so keep it for what happens once in the life of a record; what comes back (a daily reward) keeps its own stamp in the slice. Declare every operation with a marker before the first load.
+The marker is set in the same change as the grant, and saved by the same write: a crash loses both or neither. A marker is never removed, so keep it for what happens once in the life of a player's data; what comes back (a daily reward) keeps its own stamp in the slice. Declare every operation with a marker before the first load.
 
 
 ## Why name them
@@ -71,9 +71,9 @@ The marker is set in the same change as the grant, and saved by the same write: 
 An `update` is enough for most changes. An operation is what you use when the change matters to the economy, because a name and a pure function let the library do things a free-form edit does not allow:
 
 - **See value leave.** The library runs the `valuables` of the slice before and after. A change that lowers an amount, or drops a unique item, is a move of value: it needs value free to move on this server, or the answer is `"NotConfirmed"`. Amounts are measured, not declared, so an operation cannot claim to move an amount it did not move.
-- **Count and audit.** Every applied operation produces an event with its name, its category and the measured deltas of each total (the `applied` signal, and the audit module). That is what feeds analytics, economy events and a later investigation.
+- **Count and audit.** Every applied operation produces an event with its name, its category and the measured change of each valuable (the `applied` signal, and the audit module). That is what feeds analytics, economy events and a later investigation.
 - **Apply once.** An operation can declare `once`, a function of its arguments that gives an id. Modules that keep ids (receipts, the inbox) use it so a purchase or a delivery is granted at most once.
-- **Cross keys.** A gift is two operations paired as a transfer (a debit on the sender, a credit on the receiver), and a trade is a list of operations on several records. The modules carry them; the operations stay the same.
+- **Cross keys.** A gift is two operations paired as a transfer (a debit on the sender, a credit on the receiver), and a trade is a list of operations on several players. The modules carry them; the operations stay the same.
 
 ## Several slices at once
 
@@ -86,7 +86,7 @@ local bought = store.applyAll({
 })
 ```
 
-`applyAll` is synchronous, works on one player's record, and is all or nothing: each step runs on what the steps before it made, and if one refuses, no step is kept and the result carries that step's reason and detail. Whether value leaves is measured on the whole change: an item that moves from one slice to another has not left the record.
+`applyAll` is synchronous, works on one player's data, and is all or nothing: each step runs on what the steps before it made, and if one refuses, no step is kept and the result carries that step's reason and detail. Whether value leaves is measured on the whole change: an item that moves from one slice to another has not left the player.
 
 A step can also be a plain update, built by `edit`, so a change of several slices needs no operation to be named first:
 
@@ -113,4 +113,4 @@ An update step keeps every rule of `update`: the slice's validator and size limi
 | Appears in analytics and audit | no | yes, with its name and measured deltas |
 | Yields | never | never |
 
-A game that declares no total never meets any of this: every change is an ordinary change.
+A game that declares no `valuables` never meets any of this: every change is an ordinary change.

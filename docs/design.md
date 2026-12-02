@@ -1566,7 +1566,7 @@ in the order it was added and the first reason wins; a plug-in's `changeBlocked`
 them in an `update`, and after the `run` of an operation, so the first to refuse names the reason.
 `signals.applied` is the hook after: the
 `Applied` event of an operation. A plugin is a folder of `plugins/` built on these two and
-nothing else (`plugins/rateLimit`, E6); `docs/concepts/writing-a-module.md` says when a rule is a
+nothing else (`plugins/rateLimit`, E6); `docs/guides/writing-a-plugin.md` says when a rule is a
 hook, a plugin or a module. The yield check of these hooks comes with `callGame` (20.3).
 
 ### 11.2 Receipts (T5, T6)

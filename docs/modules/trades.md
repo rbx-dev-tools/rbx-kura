@@ -1,6 +1,6 @@
 # Trades
 
-For what must change in several records or not at all: a trade between two players, or between a player and a world record. The promise is T2: **a trade is all or nothing.** Ready to use: the protocol is proved on the bench under every fault it injects ([the proof](../transactions.md)), and the decisions go to a store the library keeps for you.
+For what must change in several records or not at all: a trade between two players, or between a player and a world record. Its promise: **a trade is all or nothing.** Ready to use: it is tested on the simulation under every failure it injects ([the proof](../transactions.md)), and the decisions go to a store the library keeps for you.
 
 ## What a game writes
 

@@ -1,6 +1,6 @@
 # Transfers and dropped items
 
-For games where value passes from one player or key to another: gifts, messages, items dropped for someone else to pick up, deposits into a world record. The promises are T1 (**the debit is durable before the credit**), T3 (**delivered exactly once**) and I1 (**a unique item is in one place**).
+For games where value passes from one player or key to another: gifts, messages, items dropped for someone else to pick up, deposits into a world record. Its promises: **what leaves the sender is saved before it reaches the receiver**, a transfer is **delivered exactly once**, and **a unique item is in one place**.
 
 A **transfer** pairs a debit operation on the sender with a credit operation on the receiver. The receiver may be on this server, on another, or offline: the credit is applied by whichever server next holds their record.
 
