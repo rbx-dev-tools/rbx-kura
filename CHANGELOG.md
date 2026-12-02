@@ -3,7 +3,7 @@
 What changes for a game that uses the library. The requirements have their own changelog in
 [`docs/requirements.md`](docs/requirements.md#changelog).
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-02)
 
 The first API a game writes against. Nothing is published to a registry, and nothing will be: the
 core and each module are packages a game installs from git with pesde, at one tag
