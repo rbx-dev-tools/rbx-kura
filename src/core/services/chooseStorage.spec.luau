@@ -91,9 +91,9 @@ return function(spec: SpecTypes.Spec)
         world.advance(200)
         local answered = result
         expect.truthy(answered ~= nil and not answered.ok, "the load is refused")
-        -- The reason a game gets: `Timeout`, the record not obtained within 90 seconds, which the
-        -- reasons page gives for failing data stores and for a Studio with no access alike.
-        expect.equal(if answered ~= nil and not answered.ok then answered.reason else nil, "Timeout")
+        -- A permanent error is not retried: the load is refused with `ReadFailed`, its detail the cause.
+        expect.equal(if answered ~= nil and not answered.ok then answered.reason else nil, "ReadFailed")
+        expect.equal(if answered ~= nil and not answered.ok then answered.detail else nil, "Studio API access is off")
         expect.equal(store.storage(), "roblox", "never switched to memory")
         expect.equal(memoryWarnings(world), 0)
         expect.equal(world.stored("spec", "u1234567890"), nil, "nothing written")

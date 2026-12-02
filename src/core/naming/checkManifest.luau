@@ -8,6 +8,8 @@
 --
 -- A store that cannot be reached is tried again (`MANIFEST_RETRY_SECONDS`); after the last try
 -- the answer is `Unchecked`, reported, and the start goes on: the loads meet the same outage.
+-- Studio without access to the data stores is no outage (A18): `noAccess` says so, with its own
+-- warning, and the answer is `Unchecked` at once.
 local ControlTypes = require("../control/ControlTypes")
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
@@ -21,7 +23,8 @@ local function checkManifest(
     services: ServiceTypes.Services,
     context: NamingTypes.Context,
     environment: ControlTypes.Environment,
-    acknowledgedReset: string?
+    acknowledgedReset: string?,
+    noAccess: ((message: string) -> string?)?
 ): NamingTypes.ManifestSeen
     -- The main store: every other store of the instance derives from its name.
     local stores = { buildName(context, NamingFormat.PLAYER_KIND, nil).store }
@@ -46,6 +49,9 @@ local function checkManifest(
         end)
         if failure ~= nil then
             problem = failure.message
+            if noAccess ~= nil and noAccess(problem) ~= nil then
+                return { outcome = "Unchecked", changed = false }
+            end
         end
         local answered: NamingTypes.ManifestSeen? = seen
         if failure == nil and answered ~= nil then

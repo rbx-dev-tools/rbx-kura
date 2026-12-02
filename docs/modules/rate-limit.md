@@ -9,7 +9,7 @@ Each player has a bucket of tokens, `burst` deep and refilled at `perMinute`. An
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-RateLimit = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/rateLimit" }
+RateLimit = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/rateLimit" }
 ```
 
 and require it beside the core: `local RateLimit = require(ServerStorage.Packages.RateLimit)`.

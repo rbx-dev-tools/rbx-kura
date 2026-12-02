@@ -13,9 +13,9 @@ Kura is one package for the core and one per module, installed from git with [pe
 
 ```toml
 [dependencies]
-Kura = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "src" }
-Receipts = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/receipts" }
-Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/inbox" }
+Kura = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "src" }
+Receipts = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/receipts" }
+Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/inbox" }
 ```
 
 Run `pesde install`, then put the folder it writes in ServerStorage under the name `Packages` in your Rojo project file:

@@ -7,8 +7,8 @@ Two modules for every game in production: one to turn a feature off while it is 
 Each module is a package of its own ([Installation](../installation.md)). Add the ones you use to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-Switches = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/switches" }
-Audit = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/audit" }
+Switches = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/switches" }
+Audit = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/audit" }
 ```
 
 and require them beside the core: `local Switches = require(ServerStorage.Packages.Switches)`, `local Audit = require(ServerStorage.Packages.Audit)`.

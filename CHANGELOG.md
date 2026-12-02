@@ -7,6 +7,8 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Added
 
+- `lune run release -- <version>` sets the version of every package at once, and the pages show
+  the current one without being edited ([Releasing](CONTRIBUTING.md#releasing)).
 - `Kura.advice(reason)` and the type `Kura.Advice` (`"retry"`, `"tell"`, `"ignore"`, `"fix"` or
   `"operator"`): what a game does about a refusal, so a game no longer copies the function of
   [Reasons](docs/reference/reasons.md).
@@ -25,6 +27,9 @@ What changes for a game that uses the library. The requirements have their own c
   in its longest form, and one too long fails there with the name and the option to shorten. The
   store of a player's slots and member records is now checked with the longest tester name of
   `testers`: before, a long tester name made the first slot fail instead.
+- **Studio with no API access fails at once** with `storage = "roblox"`: the load is refused
+  with `ReadFailed`, its `detail` `Studio API access is off`, instead of `Timeout` after about
+  96 s of retries, and one warning says how to turn access on.
 - **Migration steps typed by the game.** What a step reads (`old` of `up` and `move`, `sources`,
   the value `down` gets, the slices `totals` count) is typed `any` instead of `unknown`: annotate
   it with your own type of the old format, `up = function(old: InventoryV1)`, and its fields are

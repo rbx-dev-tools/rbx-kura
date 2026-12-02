@@ -3567,6 +3567,13 @@ above, and why:
   `server.isStudio` is true, the fake engine of the Studio layer included, where the read answers
   and the choice is `roblox`.
 
+**Lack of access is not retried** (2026-12-02, run m116). Retried as an outage, a refused call
+held a player 96 s and then answered `Timeout`. `createNoAccessCheck`, one per instance, takes
+the message of a call that raised and, in Studio only, answers the cause of a
+`StorageFormat.NO_ACCESS` text and warns once with the fix. `acquireRecord` then stops with
+`ReadFailed` and the cause as detail (`loadAsync` and `waitForLoad` carry it, `bindPlayers`
+kicks with `loadFailed`), and `checkManifest` answers `Unchecked` without a retry.
+
 ### 29.3 Several records per player: slots and member records (N7, N8, N6)
 
 **The question.** A save slot is "player × slot name"; a player's record inside a world is

@@ -7,10 +7,10 @@ For any game that sells developer products. Its promise: **a purchase is never l
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-Receipts = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/receipts" }
+Receipts = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/receipts" }
 # Only for gifts bought for another player, below, with the inbox they are sent through.
-Gifts = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/gifts" }
-Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/inbox" }
+Gifts = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/gifts" }
+Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/inbox" }
 ```
 
 and require it beside the core: `local Receipts = require(ServerStorage.Packages.Receipts)`.

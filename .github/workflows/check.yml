@@ -8,6 +8,7 @@ name: check
 on:
   push:
     branches: ["**"]
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -36,6 +37,17 @@ jobs:
 
       - name: Specs
         run: lune run spec
+
+      # One version for every package (CONTRIBUTING.md, "Releasing").
+      - name: One version in every manifest
+        if: ${{ !cancelled() }}
+        run: lune run release -- --check
+
+      - name: The tag is the version
+        if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
+        env:
+          TAG: ${{ github.ref_name }}
+        run: lune run release -- --check --tag "$TAG"
 
   analysis:
     runs-on: ubuntu-latest

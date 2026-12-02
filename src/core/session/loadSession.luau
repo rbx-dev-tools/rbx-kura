@@ -1,5 +1,5 @@
 -- Loads a record and takes its session (design 7.2, 7.6). Yields. Returns the held session, or
--- nil and the reason. Nothing is keyed by a Player: a session is found by the path of its record.
+-- nil, the reason and, when there is more to say, its detail. Nothing is keyed by a Player: a session is found by the path of its record.
 --
 -- A load that finds this server still holding or releasing the same record (a quick return, a
 -- departure not handled yet) releases that session and waits for it, instead of asking the key
@@ -40,16 +40,16 @@ local function loadSession(
     id: SessionTypes.Id,
     cancelled: (() -> boolean)?,
     mode: KuraTypes.LoadMode
-): (SessionTypes.Session?, KuraTypes.Reason?)
+): (SessionTypes.Session?, KuraTypes.Reason?, string?)
     local services = context.services
     if context.closing then
-        return nil, "Closing"
+        return nil, "Closing", nil
     elseif sealOrRefuse(context, `the first load, of {id}`) then
-        return nil, "MigrationFailed"
+        return nil, "MigrationFailed", nil
     end
     local session = createSession(context, id)
     if mode == "quiet" and context.sessions[session.path] ~= nil then
-        return nil, "Held"
+        return nil, "Held", nil
     end
 
     -- One session per record on this server: the earlier one goes first.
@@ -71,10 +71,10 @@ local function loadSession(
     end
     context.sessions[session.path] = session
 
-    local stopped: KuraTypes.Reason? = acquireRecord(context, session, cancelled, mode)
+    local stopped: KuraTypes.Reason?, detail: string? = acquireRecord(context, session, cancelled, mode)
     if stopped ~= nil then
         endSession(context, session, stopped, "NotOwned")
-        return nil, stopped
+        return nil, stopped, detail
     end
 
     session.state = "Held"
@@ -145,7 +145,7 @@ local function loadSession(
         if release ~= nil then
             release.await()
         end
-        return nil, late
+        return nil, late, nil
     end
 
     context.held[id] = session
@@ -170,7 +170,7 @@ local function loadSession(
         -- The callers of `waitForLoad` (A23), once every binder ran.
         answerLoadWaits(context, id, { ok = true, value = session.handle }, nil)
     end
-    return session, nil
+    return session, nil, nil
 end
 
 return loadSession

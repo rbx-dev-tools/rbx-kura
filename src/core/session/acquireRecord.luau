@@ -8,7 +8,8 @@
 -- Every decision that ends the load is taken on a fresh read (design 6.5): a write 1 that cancels
 -- without waiting may have looked at a cached value, so the loop reads again before it believes
 -- it. A call that fails is never read as "held": it is tried again, and no takeover follows from
--- an error. The observation of a holder starts again whenever any of its three fields changed,
+-- an error. The one exception is Studio without access to the data stores (A18): no retry can
+-- succeed, so the load stops at once with "ReadFailed" and the cause as its detail. The observation of a holder starts again whenever any of its three fields changed,
 -- and its clock is read after the read returned (P3).
 --
 -- A quiet load (`KuraTypes.LoadMode`) asks nothing of a holder: it watches it, takes the
@@ -46,7 +47,7 @@ local function acquireRecord(
     session: SessionTypes.Session,
     cancelled: (() -> boolean)?,
     mode: KuraTypes.LoadMode
-): KuraTypes.Reason?
+): (KuraTypes.Reason?, string?)
     local services = context.services
     local clocks, tasks = services.clocks, services.tasks
     local started = readStamp(clocks)
@@ -70,9 +71,9 @@ local function acquireRecord(
 
     while true do
         if context.closing then
-            return "Closing"
+            return "Closing", nil
         elseif session.superseded or (cancelled ~= nil and cancelled()) then
-            return "Cancelled"
+            return "Cancelled", nil
         elseif
             clocks.clock() - started.clock
             >= math.max(
@@ -81,7 +82,7 @@ local function acquireRecord(
                     + SessionFormat.LOAD_TIMEOUT_BEYOND_LEASE_SECONDS
             )
         then
-            return "Timeout"
+            return "Timeout", nil
         end
         local input: SessionTypes.AcquireInput = {
             sessionId = session.sessionId,
@@ -95,13 +96,17 @@ local function acquireRecord(
             end,
             fresh = clearing,
         }
-        local fresh = readFresh(context, session.name, SessionFormat.CALL_TIMEOUT_SECONDS)
+        local fresh, problem = readFresh(context, session.name, SessionFormat.CALL_TIMEOUT_SECONDS)
         if fresh == nil then
+            local cause = if problem ~= nil then context.noAccess(problem) else nil
+            if cause ~= nil then
+                return "ReadFailed", cause
+            end
             retry()
             continue
         elseif context.closing then
             -- The shutdown began while the read was away: nothing more is sent.
-            return "Closing"
+            return "Closing", nil
         end
         local record, seen = context.transforms.acquire(input, foldClock(fresh.value, fresh.info))
         local keyInfo: ServiceTypes.KeyInfo? = nil
@@ -126,6 +131,12 @@ local function acquireRecord(
             local answer = callWithin(tasks.spawn, tasks.delay, tasks.resume, SessionFormat.CALL_TIMEOUT_SECONDS, call)
             tellCall(context, answer)
             local saw = last.seen
+            if answer.status == "raised" then
+                local cause = context.noAccess(answer.failure.message)
+                if cause ~= nil then
+                    return "ReadFailed", cause
+                end
+            end
             if answer.status ~= "returned" or saw == nil then
                 -- It may have landed: the next turn carries the same session id and finds out.
                 retry()
@@ -156,7 +167,7 @@ local function acquireRecord(
                 -- Decided on this fresh read: a refusal inside write 1 cancels and reads again.
                 quarantineRecord(context, session, fresh, seen.detail or "the stored value is not a record")
             end
-            return seen.reason or "Corrupt"
+            return seen.reason or "Corrupt", nil
         elseif seen.outcome == "Acquired" and prepared ~= nil then
             session.epoch = seen.epoch
             session.sessions = seen.sessions or 0
@@ -195,13 +206,13 @@ local function acquireRecord(
                     durations = { load = clocks.clock() - started.clock },
                 })
             end
-            return nil
+            return nil, nil
         end
         local holder = seen.holder
         if holder ~= nil and (observation == nil or not sameHolder(observation.holder, holder)) then
             if mode == "quiet" and observation ~= nil then
                 -- It renewed, or another server took the record: somebody lives there.
-                return "Held"
+                return "Held", nil
             end
             observation = { holder = holder, since = readStamp(clocks) }
         end

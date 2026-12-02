@@ -19,6 +19,9 @@ return table.freeze({
         -- `DataStoreService` raises it from `GetDataStore` itself, which the probe calls.
         table.freeze({ text = "publish this place", cause = "the place is not published" }),
     }),
+    -- What a game does about such a refusal, said once by `createNoAccessCheck`.
+    NO_ACCESS_FIX = "Turn on Game Settings > Security > Enable Studio Access to API Services"
+        .. " (a place never published must be published first).",
     -- How long the probe waits for its read, in seconds: the time any call of the core is given
     -- (`SessionFormat.CALL_TIMEOUT_SECONDS`). A read with no answer keeps Roblox's data stores.
     PROBE_TIMEOUT_SECONDS = 20,

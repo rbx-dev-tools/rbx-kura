@@ -1,6 +1,6 @@
 # API reference
 
-The public API of version 0.1.0, as a game uses it from the entry of the core, `require(ServerStorage.Packages.Kura)`, and the entry of each module it installed ([Installation](../installation.md)). The types in `src/KuraTypes.luau` and `src/ResultTypes.luau` are the authority; [Getting started](../getting-started.md) builds a game with them step by step, and [the example game](../guides/example-game.md) puts the same game in one module the specs run.
+The public API of version {{ kura.version }}, as a game uses it from the entry of the core, `require(ServerStorage.Packages.Kura)`, and the entry of each module it installed ([Installation](../installation.md)). The types in `src/KuraTypes.luau` and `src/ResultTypes.luau` are the authority; [Getting started](../getting-started.md) builds a game with them step by step, and [the example game](../guides/example-game.md) puts the same game in one module the specs run.
 
 A **record** is what one data store key holds: a player's profile (all their slices), and, for games that use them, a save slot, a player's record inside a world, or a world record. Most calls take the `id` of a record: for a player's profile it is just their `UserId`. A **session** is this server's hold on a record ([Sessions](../concepts/sessions.md)).
 

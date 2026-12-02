@@ -9,7 +9,7 @@ Since 2026-12-02 a player may try a pass for free, for a whole session and at le
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-GamePasses = { repo = "rbx-dev-tools/rbx-kura", rev = "v0.1.0", path = "modules/gamePasses" }
+GamePasses = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/gamePasses" }
 ```
 
 and require it beside the core: `local GamePasses = require(ServerStorage.Packages.GamePasses)`.

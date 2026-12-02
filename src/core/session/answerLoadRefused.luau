@@ -12,12 +12,13 @@ local function answerLoadRefused(
     context: SessionTypes.Context,
     id: KuraTypes.Id,
     reason: KuraTypes.Reason,
-    gaveUp: boolean
+    gaveUp: boolean,
+    detail: string?
 )
     if reason == "Cancelled" and gaveUp then
         answerLoadWaits(context, id, { ok = false, reason = "Left" }, nil)
     elseif reason ~= "Cancelled" and reason ~= "Held" then
-        answerLoadWaits(context, id, { ok = false, reason = reason }, nil)
+        answerLoadWaits(context, id, { ok = false, reason = reason, detail = detail }, nil)
     end
 end
 
