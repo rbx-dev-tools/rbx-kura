@@ -97,6 +97,10 @@ export type Facts = {
     -- last restore. Their data went back on purpose: what they received or were granted since that
     -- version is gone with it (X2), which is neither a broken transfer nor a lost receipt.
     restoredAt: { [number]: number },
+    -- The sequence numbers of the joins that start their player from the defaults, on a server
+    -- whose build has `freshOnJoin` (A34): every join there but a teleport arrival. Each player of
+    -- one is also in `erasedAt`, since what they had is gone on purpose.
+    freshJoins: { [number]: boolean },
     -- The stores at rest, for the checks that read keys no event names: the records of a player
     -- beyond the profile (N8). Absent from facts a spec builds by hand.
     backend: DataStoreTypes.Backend?,

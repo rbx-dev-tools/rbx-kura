@@ -36,9 +36,9 @@ local function restPass(world: WorldTypes.World, platform: GameTypes.Platform, a
         end
     end
 
-    -- The bugs of a build are fixed by the time the players come back.
+    -- The bugs of a build are fixed by the time the players come back, and the pass clears nothing.
     local build = table.clone(platform.newestBuild())
-    build.brokenValidate, build.leak = false, 0
+    build.brokenValidate, build.leak, build.freshOnJoin = false, 0, false
     local users: { number } = {}
     for _, key in world.backend.keys(adapter.store) do
         local userId = adapter.userOf(key)

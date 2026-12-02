@@ -30,6 +30,14 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
     local builds: { [string]: InvariantTypes.ServerBuild } = {}
     local erasedAt: { [number]: number } = {}
     local restoredAt: { [number]: number } = {}
+    -- Under `freshOnJoin` (A34): the servers whose build has it, where each player is on their way
+    -- to through a teleport, and the joins that start the player from the defaults.
+    local freshServers: { [string]: boolean } = {}
+    local arriving: { [number]: string } = {}
+    local freshJoins: { [number]: boolean } = {}
+    -- The Player object of each player's last join: a join of the same one is the same visit,
+    -- loaded again after a `TeleportInitFailed`.
+    local instances: { [number]: string } = {}
     local restAt = result.seconds
     -- The event `rest`, once reached: what follows is the rest pass, whose writes only make the
     -- settled state (and the decision keys left), and which no other fact sees.
@@ -106,6 +114,22 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
                 steps = steps,
                 seq = event.seq,
             }
+        elseif event.kind == "freshOnJoin" and server then
+            freshServers[server] = true
+        elseif event.kind == "teleport" and event.result == "arrive" and event.user and event.detail then
+            arriving[event.user] = event.detail
+        elseif event.kind == "join" and server and event.user then
+            -- A join that is no teleport arrival starts from the defaults on purpose: what the
+            -- player had is gone as after an erasure, neither lost data nor a broken transfer.
+            local sameVisit = event.id ~= nil and instances[event.user] == event.id
+            if freshServers[server] and arriving[event.user] ~= server and not sameVisit then
+                freshJoins[event.seq] = true
+                erasedAt[event.user] = event.seq
+            end
+            arriving[event.user] = nil
+            if event.id ~= nil then
+                instances[event.user] = event.id
+            end
         elseif event.kind == "tool" and event.id == "erase" and event.result == "done" and event.user then
             erasedAt[event.user] = event.seq
         elseif event.kind == "tool" and event.id == "restore" and event.result == "done" and event.user then
@@ -196,6 +220,7 @@ local function readFacts(result: ScenarioTypes.RunResult): InvariantTypes.Facts
         builds = builds,
         erasedAt = erasedAt,
         restoredAt = restoredAt,
+        freshJoins = freshJoins,
         backend = result.world.backend,
         holderAt = function(user: number, seq: number): string?
             local holder: string? = nil

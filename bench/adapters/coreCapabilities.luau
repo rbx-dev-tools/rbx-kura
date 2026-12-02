@@ -23,6 +23,7 @@ local function coreCapabilities(unlocked: boolean, modulesOn: boolean): { [strin
         repair = true,
         passes = true,
         shared = true,
+        freshOnJoin = true,
         switches = modulesOn,
         audit = modulesOn,
     }

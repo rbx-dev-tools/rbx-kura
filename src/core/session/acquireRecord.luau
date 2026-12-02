@@ -22,6 +22,7 @@ local SessionTypes = require("./SessionTypes")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local foldClock = require("../record/foldClock")
+local freshRule = require("./freshRule")
 local kindOf = require("../naming/kindOf")
 local logStep = require("../report/logStep")
 local nextBackoff = require("../../libraries/nextBackoff")
@@ -51,6 +52,8 @@ local function acquireRecord(
     local started = readStamp(clocks)
     local observation: SessionTypes.Observation? = nil
     local failures, polls = 0, 0
+    -- Decided once, before the first read: the visit a slot follows is the profile's at this moment.
+    local clearing = freshRule(context, session, mode)
 
     local function retry()
         failures += 1
@@ -90,6 +93,7 @@ local function acquireRecord(
             prepare = function(record)
                 return prepareLoad(context.slices, record, services.server.isStudio, kindOf(session.id))
             end,
+            fresh = clearing,
         }
         local fresh = readFresh(context, session.name, SessionFormat.CALL_TIMEOUT_SECONDS)
         if fresh == nil then

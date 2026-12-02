@@ -56,6 +56,10 @@ local function createGame(
         result = if build.acknowledgedReset then "reset" else nil,
         detail = table.concat(build.migrations, ","),
     })
+    if build.freshOnJoin and adapter.capabilities.freshOnJoin then
+        -- Every join here but a teleport arrival starts from the defaults (A34, `readFacts`).
+        history.record({ kind = "freshOnJoin", server = server.name })
+    end
     server.spawn(function()
         context.library = adapter.boot(server, {
             build = build,

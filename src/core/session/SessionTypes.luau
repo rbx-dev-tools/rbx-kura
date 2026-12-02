@@ -302,6 +302,12 @@ export type WriteRate = { start: number, count: number, warned: boolean }
 -- What a call that reads a key answers.
 export type Read = { value: unknown, info: ServiceTypes.KeyInfo? }
 
+-- How write 1 of a load under `freshOnJoin` clears the slices of the record it takes (design
+-- 35.4): "handoff", a player's profile, cleared unless its release was a teleport's, and then
+-- stamped with `visit`, the session id of this load; "visit", a slot or a member record,
+-- cleared unless it started fresh in `visit`, the visit of the profile this server holds.
+export type FreshRule = { by: "handoff" | "visit", visit: string }
+
 export type AcquireInput = {
     -- Made before the first call and kept for every retry.
     sessionId: string,
@@ -315,6 +321,9 @@ export type AcquireInput = {
     request: boolean,
     written: RecordTypes.Written,
     prepare: (record: RecordTypes.Record) -> SliceTypes.Prepared,
+    -- Under `freshOnJoin`, how the record this load takes is cleared to the defaults of its
+    -- slices (design 35.4); nil for no clearing: the option off, a quiet load, a world record.
+    fresh: FreshRule?,
 }
 
 export type AcquireSeen = {
@@ -363,6 +372,9 @@ export type SaveInput = {
     removed: { string }?,
     -- Whether this save releases the record: saving and releasing are one write (P4).
     release: boolean,
+    -- Whether this release is the write of a teleport: the released owner is marked `handoff`
+    -- (design 35.4).
+    handoff: boolean,
     -- The revisions of the releases this session sent, this one included.
     releaseRevisions: { [number]: boolean },
     -- The last revision this session saw saved.

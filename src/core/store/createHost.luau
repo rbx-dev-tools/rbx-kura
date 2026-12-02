@@ -58,6 +58,8 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
             end
             if zone == RecordFormat.CLOCK_ZONE then
                 error(`the plug-in "{plugin.name}" names the zone "{zone}", the clock of the core (A31)`, 0)
+            elseif zone == RecordFormat.FRESH_ZONE then
+                error(`the plug-in "{plugin.name}" names the zone "{zone}", the visit of the core (A34)`, 0)
             end
         end
         if #plugin.zones > 0 and plugin.merge == nil then

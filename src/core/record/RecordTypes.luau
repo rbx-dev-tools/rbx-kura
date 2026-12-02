@@ -12,7 +12,17 @@ export type Owner = {
     -- whatever its own period. Absent in a record written before it was stored, and when nobody
     -- holds the record.
     lease: number?,
+    -- True when the write that released the record was a teleport's (design 35.4): the player
+    -- is on their way to another server of the game, whose load keeps their data under
+    -- `freshOnJoin`. Absent while the record is held, and after any other release.
+    handoff: boolean?,
 }
+
+-- The zone `meta.fresh` (design 35.4), written by write 1 only, under `freshOnJoin`: the visit
+-- the slices of the record started from their defaults in, named by the session id of the load
+-- that cleared the player's profile when they joined. A teleport keeps it; a slot or a member
+-- record is cleared again when its visit is not the one of the profile held.
+export type Fresh = { visit: string }
 
 -- The last write of an owner, so an owner can recognise its own write after an error (E1).
 export type LastSession = { session: string, revision: number }

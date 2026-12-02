@@ -41,6 +41,12 @@ export type Config = {
     -- records read from Roblox and never written (no lease, no save, no release), changes kept in
     -- memory and dropped, in Studio and tests only. Never memory nor readOnly on a live server.
     storage: ControlTypes.StorageOption?,
+    -- A player who joins starts from the defaults of every slice (design 35.4): the load that
+    -- takes their record clears its slices, unless the record was released by a teleport of one
+    -- of the game's servers, so what they do is kept across teleports. A slot or a member record
+    -- follows the profile this server holds. The game decides where, for a test place:
+    -- `freshOnJoin = game.PlaceId == DEV_PLACE_ID`. Off by default; refused with "unlocked".
+    freshOnJoin: boolean?,
     -- A fresh read before every write that may commit (design 6.5). Off by default.
     freshReadBeforeWrite: boolean?,
     -- How new codec entries and migration steps reach the stored data (S3, design 30.5): "atOnce",
