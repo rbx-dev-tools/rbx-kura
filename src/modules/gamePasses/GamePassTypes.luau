@@ -48,6 +48,15 @@ export type GamePasses = {
     -- Whether the pass is bought: its permanent good was granted in the record, or the last check
     -- says `Owned`. Never true for a trial.
     owns: (userId: number, name: string) -> boolean,
+    -- Calls `listener(status, active)` at once with what `status` and `active` answer, then each
+    -- time either changes for this player: a check after a purchase, a revocation, a failed
+    -- check, the end of the session (`Unknown`, false). Returns the function that stops it
+    -- (design 32.5).
+    observe: (
+        userId: number,
+        name: string,
+        listener: (status: Status, active: boolean) -> ()
+    ) -> PlayerDataTypes.Cleanup,
 }
 
 return nil

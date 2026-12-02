@@ -331,6 +331,11 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = { "detail", "ok", "reason" }, exact = true },
             },
             {
+                marker = "passes",
+                what = "the calls of the game-pass module, `observe` among them (design 32.5)",
+                expect = { items = { "active", "observe", "onOwned", "owns", "refresh", "status" }, exact = true },
+            },
+            {
                 marker = "update.data",
                 what = "`data` in `update`, not annotated",
                 expect = { items = COINS, exact = true, hover = COINS_TYPE },

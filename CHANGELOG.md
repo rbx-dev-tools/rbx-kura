@@ -167,6 +167,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `outgoing` that has not left its sender and gives back its debit; the send settles as
   `"failed"` with the new reason `Withdrawn`. Refused with the new reason `TooLate` once its
   delivery started, so a transfer is credited once or given back once, never both.
+- **Watching a pass** (T7): `passes.observe(userId, name, listener)` calls
+  `listener(status, active)` at once, then each time either changes for that player: after each
+  check and at the end of the session. `refresh` now tells those listeners too.
 
 ### Fixed
 

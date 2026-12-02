@@ -12,6 +12,7 @@
 --   MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player)
 --       passes.refresh(player.UserId)
 --   end)
+--   local stop = passes.observe(userId, "vip", function(status, active) end)
 --
 -- Every pass of a record is checked when it is loaded and when the game asks. `Owned` grants the
 -- permanent good once per record: the operation and the pass id in the zone `passes` are one
@@ -22,14 +23,23 @@
 -- neither grants nor takes away.
 local GamePassFormat = require("./GamePassFormat")
 local GamePassTypes = require("./GamePassTypes")
+local LibraryTypes = require("../../libraries/LibraryTypes")
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local callGame = require("../../libraries/callGame")
 local checkPass = require("./checkPass")
+local createSignal = require("../../libraries/createSignal")
 local mergePasses = require("./mergePasses")
 local nextBackoff = require("../../libraries/nextBackoff")
 local readPasses = require("./readPasses")
 
 type Session = PlayerDataTypes.Session
+
+-- Instantiated through a typed variable: one solver does not infer a pack from the call.
+local createChanges: (
+    raise: (message: string) -> (),
+    yielded: ((message: string) -> ())?
+) -> LibraryTypes.Signal<number, string, GamePassTypes.Status, boolean> =
+    createSignal
 
 local function createGamePasses(
     playerData: PlayerDataTypes.PlayerData,
@@ -39,6 +49,22 @@ local function createGamePasses(
     local services = host.services
     local states: { [string]: GamePassTypes.SessionState } = {}
     local grants: { [string]: GamePassTypes.Grant } = {}
+    -- What `observe` last told of each player and pass, "<status> <active>"; absent for `Unknown`
+    -- and not active, the answer for a player with no session (design 32.5).
+    local told: { [string]: string } = {}
+    local changes = createChanges(services.report.fail, nil)
+    local function tell(userId: number, name: string, current: GamePassTypes.Status, active: boolean)
+        local key = `{userId} {name}`
+        local now = if current == "Unknown" and not active then nil else `{current} {active}`
+        if told[key] ~= now then
+            if now == nil then
+                told[key] = nil
+            else
+                told[key] = now
+            end
+            changes.fire(userId, name, current, active)
+        end
+    end
     for name, passId in config.passes do
         if type(passId) ~= "number" or passId % 1 ~= 0 or passId <= 0 then
             error(`gamePasses: the pass "{name}" needs a pass id, got {tostring(passId)}`, 2)
@@ -59,6 +85,12 @@ local function createGamePasses(
         if state ~= nil then
             for _, cancel in state.retries do
                 cancel()
+            end
+        end
+        local userId = session.id
+        if type(userId) == "number" then
+            for name in config.passes do
+                tell(userId, name, "Unknown", false)
             end
         end
     end)
@@ -160,12 +192,25 @@ local function createGamePasses(
         return readPasses(host.zone(session, GamePassFormat.ZONE))[tostring(config.passes[name])] == true
     end
 
+    local function isActive(userId: number, name: string): boolean
+        return owns(userId, name) or status(userId, name) == "Trial"
+    end
+
+    -- A check, then what changed told to the listeners of `observe` (design 32.5).
+    local function refreshAndTell(userId: number): { [string]: GamePassTypes.Status }
+        local statuses = refresh(userId)
+        for name in config.passes do
+            tell(userId, name, status(userId, name), isActive(userId, name))
+        end
+        return statuses
+    end
+
     -- Every record loaded here is checked at once, so what a trial unlocks is recomputed at each
     -- load and never carried over from one.
     playerData.observe(function(id: PlayerDataTypes.Id): PlayerDataTypes.Cleanup?
         if type(id) == "number" then
             services.tasks.spawn(function()
-                refresh(id)
+                refreshAndTell(id)
             end)
         end
         return nil
@@ -199,11 +244,25 @@ local function createGamePasses(
                 return host.apply(session, operation.name, args, nil, "receipt")
             end
         end,
-        refresh = refresh,
+        refresh = refreshAndTell,
         status = status,
         owns = owns,
-        active = function(userId: number, name: string): boolean
-            return owns(userId, name) or status(userId, name) == "Trial"
+        active = isActive,
+        observe = function(
+            userId: number,
+            name: string,
+            listener: (status: GamePassTypes.Status, active: boolean) -> ()
+        ): PlayerDataTypes.Cleanup
+            local current: GamePassTypes.Status = status(userId, name)
+            local stop = changes.connect(
+                function(changed: number, pass: string, now: GamePassTypes.Status, active: boolean)
+                    if changed == userId and pass == name then
+                        listener(now, active)
+                    end
+                end
+            )
+            listener(current, isActive(userId, name))
+            return stop
         end,
     }
 end

@@ -4948,3 +4948,23 @@ is lost before, the record goes on from its last save, where the entry is still 
 is delivered once. Withdrawing an entry after its deposit started (DataKeep can, since its
 receiver reads a shared list) would need the receiver's owner to agree, a second protocol across
 keys: not built, and listed as left.
+
+**Watching a pass (T7).** Other libraries hand a game an event when a player's ownership of a
+pass changes during a session. `passes.observe(userId, name, listener)` calls
+`listener(status, active)` at once with what `status` and `active` answer, then each time either
+changes for that player, and returns the function that stops it, the shape of the core's
+`observe`. The module keeps, per player and pass, the pair it last told, and fires one signal of
+the module after every check (the load's and each `refresh`) and at the end of the session, only
+when the pair changed; listeners filter by player and pass. The pair of a player with no session
+is `Unknown`, false, and is not kept, so what the module holds grows with the players present.
+
+**Choices.** The listener gets both answers: `status` says what the last check saw, `active`
+what the game may unlock, and they differ in the cases that matter (a failed check of a bought
+pass is `Unknown` and active). The library never polls the platform: a change is seen when the
+game asks (`PromptGamePassPurchaseFinished` calls `refresh`) or at the next load, since no event
+tells a revocation or the end of a trial (section 0). A revoked pass is told by its status;
+`active` stays true while the record holds the grant of the pass, since the module never takes a
+bought good back (a refund goes through T6). The first call runs in the caller's thread, so an
+error there reaches the game; the later ones run as the core's signals do, and an error goes to
+the report port. A listener may be connected before the player arrives, and hears `Unknown`,
+false first.
