@@ -182,6 +182,8 @@ export type AuditBench = {
     -- Applies an operation, as the core's `applied` signal tells it.
     apply: (id: number, coins: number) -> (),
     listening: () -> boolean,
+    -- Tells the audit that a session ended, as the core does after its release.
+    endSession: () -> (),
 }
 
 -- The data of the test record: coins, and how many times each purchase was granted.
