@@ -22,6 +22,9 @@ local PAGES: { string } = {
     "docs/guides/deploying-a-format-change.md",
     "docs/guides/studio-and-testing.md",
     "docs/guides/troubleshooting.md",
+    "docs/guides/migrations.md",
+    "docs/guides/reading-data.md",
+    "docs/guides/writing-a-plugin.md",
 }
 table.freeze(PAGES)
 
