@@ -23,7 +23,8 @@ local HOOKS: AdapterTypes.SessionHooks = {
 }
 
 local function restPass(world: WorldTypes.World, platform: GameTypes.Platform, adapter: AdapterTypes.Adapter)
-    local sweep = sweepOf(world, adapter)
+    -- The sweep is a tool: it declares the build a tool rolled out, which reads the records.
+    local sweep = sweepOf(world, adapter, platform.deployedBuild())
     if not adapter.capabilities.sweep or sweep == nil then
         return
     end

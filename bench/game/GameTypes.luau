@@ -149,6 +149,11 @@ export type Platform = {
     -- The newest build a game started with (the highest data version, then the most migrations):
     -- what a player coming back finds.
     newestBuild: () -> Build,
+    -- The build a tool of the scenario rolled out last, or rolled back to (`rollOut`): the one
+    -- every server runs, and the one the tools declare. The default build when no tool rolled one
+    -- out.
+    deployedBuild: () -> Build,
+    deploy: (build: Build) -> (),
     -- Where the real player is, or nil.
     whereIs: (userId: number) -> string?,
     -- The player connects to a server. Returns at once; the load runs on the server.

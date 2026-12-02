@@ -107,6 +107,7 @@ local function createStage(
                 local rollOut = tools.rollOut
                 local name = if back then "rollBack" else "rollOut"
                 local pair = `codec{build.codecs}.v{#build.migrations}`
+                platform.deploy(back or build)
                 return runTool(name, nil, pair, rollOut and function(server: WorldTypes.Server): boolean
                     return rollOut(server, build, back)
                 end)
@@ -119,7 +120,7 @@ local function createStage(
                 end)
             end,
             sweep = function(): boolean
-                return runTool("sweep", nil, nil, sweepOf(world, adapter))
+                return runTool("sweep", nil, nil, sweepOf(world, adapter, platform.deployedBuild()))
             end,
         },
         tamper = function(userId: number, change: (data: { [unknown]: unknown }) -> ())

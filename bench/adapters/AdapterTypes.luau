@@ -199,7 +199,9 @@ export type Tools = {
     -- Capability `sweep`: finishes what records nobody holds left hanging, undelivered transfers
     -- and undecided transactions (requirements T3, T6). `ids` are the keys of the store
     -- `decisions` of the adapter, what the tool would list there; none for a library without it.
-    sweep: ((server: WorldTypes.Server, ids: { string }) -> boolean)?,
+    -- `build` is the build the tool declares: the one a tool rolled out (`deployedBuild`), which
+    -- reads every record; an older one would be refused those a newer build wrote.
+    sweep: ((server: WorldTypes.Server, ids: { string }, build: GameTypes.Build) -> boolean)?,
 }
 
 export type Adapter = {

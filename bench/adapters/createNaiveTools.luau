@@ -2,6 +2,7 @@
 -- regard for the server that holds the record, and the servers never read the switches or the
 -- tester list. They exist to prove that the invariants of the tools bite.
 local AdapterTypes = require("./AdapterTypes")
+local GameTypes = require("../game/GameTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local asTable = require("../../src/libraries/asTable")
 local createTemplate = require("../game/createTemplate")
@@ -54,7 +55,7 @@ local function createNaiveTools(profileStore: string): AdapterTypes.Tools
         isolate = function(server: WorldTypes.Server, userId: number, on: boolean): boolean
             return setFlag(server, "testers", tostring(userId), on)
         end,
-        sweep = function(_: WorldTypes.Server, _: { string }): boolean
+        sweep = function(_: WorldTypes.Server, _: { string }, _: GameTypes.Build): boolean
             return true
         end,
     }

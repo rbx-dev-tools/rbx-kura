@@ -20,6 +20,8 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
     -- The newest build a game started with: the highest data version, then the most migrations,
     -- then the later one.
     local newest: GameTypes.Build? = nil
+    -- The build a tool last rolled out, or rolled back to.
+    local deployed: GameTypes.Build? = nil
     local platform = {}
 
     function platform.gameOf(name: string, build: GameTypes.Build?): GameTypes.Game
@@ -44,6 +46,14 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
 
     function platform.newestBuild(): GameTypes.Build
         return newest or createBuild()
+    end
+
+    function platform.deploy(build: GameTypes.Build)
+        deployed = build
+    end
+
+    function platform.deployedBuild(): GameTypes.Build
+        return deployed or createBuild()
     end
 
     function platform.whereIs(userId: number): string?

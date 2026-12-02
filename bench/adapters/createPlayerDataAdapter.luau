@@ -41,7 +41,6 @@ local ReceiptTypes = require("../../src/modules/receipts/ReceiptTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildName = require("../../src/core/naming/buildName")
 local createBenchServices = require("./createBenchServices")
-local createBuild = require("../game/createBuild")
 local createCoreModules = require("./createCoreModules")
 local createCoreRecords = require("./createCoreRecords")
 local createCoreRecordsLayout = require("./createCoreRecordsLayout")
@@ -465,8 +464,8 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         tools = if unlocked
             then {}
             else {
-                sweep = function(server: WorldTypes.Server, ids: { string }): boolean
-                    local services, playerData = start(server, { build = createBuild() })
+                sweep = function(server: WorldTypes.Server, ids: { string }, build: GameTypes.Build): boolean
+                    local services, playerData = start(server, { build = build })
                     return sweepCore(server, playerData, services, ids)
                 end,
                 rollOut = function(server: WorldTypes.Server, build: GameTypes.Build, back: GameTypes.Build?): boolean
