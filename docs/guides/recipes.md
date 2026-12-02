@@ -586,6 +586,8 @@ end
 
 A key that holds nothing now is refused with `Erased`, since Roblox's automatic erasure leaves no mark: when you know the player was not erased, pass `{ notErased = true }`.
 
+A restore is also refused with `Busy` while value is on its way in the record: a gift sent and not yet confirmed, a credit waiting in the key, or an undecided trade. The old data would not show the debit of a gift whose credit is still to come. The next session of the player delivers what waits; restore once they left. Roblox keeps one version per key and per UTC hour, so a restore picks an hour, not a moment ([requirements, section 0](../requirements.md#0-platform-constraints)).
+
 ## Read a record in Studio
 
 <!-- example: recipes/readStudioRecord -->

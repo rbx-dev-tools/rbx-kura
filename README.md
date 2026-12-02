@@ -61,6 +61,9 @@ negative ids, accepted in the `studio` environment only
 | Gifts (the inbox) | value from one record to another, delivered exactly once | specs and scenarios on the core ([`docs/transfers.md`](docs/transfers.md)) |
 | Values and codecs | values frozen by default, buffers, the codec combinators, an opt-in compact codec; codecs of Roblox types as a [recipe page](docs/guides/roblox-codecs.md) | [`docs/values.md`](docs/values.md) |
 | Testing entry | the memory world with failure injection, `checkDeclarations`, `checkGameCode`, the snapshot test and `checkMigrations`, for a game's own Lune specs | the specs of the example game and of every page's examples run on it |
+| Orders, holds and refunds | an order placed from any server or over Open Cloud is applied once by the owner of the record; a hold stops value leaving; a refund is an order, refused with `NotGranted` for a purchase never granted ([module page](docs/modules/orders.md)) | specs; bench scenarios `ordersWhilePlaying` and `refund` under injected faults |
+| Support tools of requirements section 7 | restore from a past version, export and erasure on request, the repair of a corrupt record ([recipes](docs/guides/recipes.md)) | specs; bench scenarios `restoreWhileHeld`, `erasureWhileHeld`, `repairWhileLoading`; a case for restore and erasure in the core suite on live servers, first run at the merge on main |
+| Game passes | a permanent good only on a pass bought, never on a free trial; `observe` of a pass ([module page](docs/modules/game-passes.md)) | specs; bench scenario `passTrials` |
 | User documentation | a step-by-step tutorial, every option and reason, each module, recipes, troubleshooting | each code block is a fixture the specs run or `lune run analyze` checks ([`bench/examples/docs`](bench/examples/docs)) |
 
 **Still hardening** (written and specified, signatures may still move)
@@ -68,9 +71,6 @@ negative ids, accepted in the `studio` environment only
 | Part | State |
 |---|---|
 | Trades (transactions), dropped items | run on the core in their own scenarios ([`docs/transactions.md`](docs/transactions.md)); the game supplies the decision store |
-| Orders, holds and refunds | built on 2026-12-02 ([module page](docs/modules/orders.md)): an order placed from any server is applied once by the owner; a refund is an order, refused with `NotGranted` for a purchase never granted; specs only, no bench scenario yet |
-| Support tools of requirements section 7 | restore from a past version, export and erasure on request, the repair of a corrupt record ([recipes](docs/guides/recipes.md)); specs only |
-| Game passes | a permanent good only on a pass bought, never on a free trial; `observe` of a pass; specs only |
 | Audit events, switches, player text, the `rateLimit` plug-in | specs only; no game runs on them yet |
 | The `unlocked` mode | specs and bench scenarios; for data with no value |
 | The renewal period | a constant (10 s), not an option yet |

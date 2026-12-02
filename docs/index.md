@@ -38,7 +38,7 @@ Version 0.1.0, before 1.0. The API a game writes against is the one these pages 
 | Core, session mode: slices, operations, sessions, the handover, teleports, signals | **ready to use** | specs, the [fault-injection bench](bench.md), [live Roblox servers](requirements.md#0-platform-constraints) through Open Cloud, [Studio playtests](https://github.com/rbx-dev-tools/rbx-playerdata/tree/test/studio) with real clients |
 | [Receipts](modules/receipts.md), [gifts](modules/transfers.md), values and codecs, the [testing entry](guides/studio-and-testing.md#test-your-game-in-lune) | **ready to use** | specs and the bench, in Lune |
 | [Trades](modules/trades.md), [dropped items](modules/transfers.md#dropped-items), [audit and switches](modules/audit-and-switches.md), [player text](modules/player-text.md), the `rateLimit` plug-in, the `unlocked` mode | still hardening: signatures may move | specs, and bench scenarios for some |
-| Refunds, game passes, support tools | not started | |
+| [Orders, holds and refunds](modules/orders.md), [game passes](modules/game-passes.md), [support tools](guides/recipes.md) | **ready to use** | specs and the bench, in Lune; restore and erasure have a case in the suite on live servers, first run at the merge on main |
 
 A Studio test with several players is [refused in this version](guides/studio-and-testing.md#test-players-in-studio): play solo.
 

@@ -288,6 +288,13 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 ### Fixed
 
+- Gifts: a record erased and created again restarted the numbers of its pairs at 1, and a player
+  who had received from the old record dropped the gifts of the new one as already applied. The
+  numbers of a pair now start at the creation time of the source key, and an entry stores the
+  number it follows. Entries written before keep working.
+- `eraseAsync` and `restoreAsync` answered `Busy` for ever for a player who had once traded: the
+  outcomes the transactions zone keeps were read as value on its way. Only a pending transaction is.
+
 - A view of a slot or a member record decodes only the slices of its kind, as its load does,
   instead of filling the slices of the profile from their defaults.
 

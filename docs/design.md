@@ -1624,7 +1624,10 @@ of applied ids, so what a record remembers is one number per partner.
 1. **Debit, in memory.** `send` checks `canMoveValue`, the switch for the transfer's channel, the
    player's rate limit (E6) and `OUTBOX_MAX_ENTRIES`. It runs the debit; the totals' differences
    become `amounts`. In the same change of memory: `sent[target] + 1` gives `seq`, and the entry
-   `outbox["<target>#<seq>"]` is added. A refusal settles the `Pending` at once.
+   `outbox["<target>#<seq>"]` is added, with `after`, the `seq` it follows (0 for the first). The
+   first `seq` of a pair is the creation time of the source key in milliseconds, plus one: a
+   record erased and created again never reuses a number a target applied from the old record.
+   A refusal settles the `Pending` at once.
 2. **Debit durable (T1).** A save is asked for at once. Nothing leaves the source until that save
    is `Saved`: the debit and the outgoing entry are then in the key, in one write.
 3. **Deposit, strictly in sequence.** An entry is sent to its target only when **every entry
