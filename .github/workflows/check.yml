@@ -74,11 +74,11 @@ jobs:
 
       - name: Formatting
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: stylua --check src tools bench .lune
+        run: stylua --check src modules tools bench .lune
 
       - name: Lints
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: selene src tools bench .lune
+        run: selene src modules tools bench .lune
 
   commits:
     runs-on: ubuntu-latest
