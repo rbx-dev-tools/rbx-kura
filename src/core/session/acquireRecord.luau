@@ -3,6 +3,7 @@
 -- is due. Yields until the record is acquired or the load stops. Returns nil when acquired, with
 -- the session filled, or the reason it stopped: "Closing", "Cancelled", "Timeout", or a refusal
 -- of the record ("Corrupt", "NewerData", "MigrationFailed", "Erased").
+-- A record refused as "Corrupt" goes to quarantine first (`quarantineRecord`, I4).
 --
 -- Every decision that ends the load is taken on a fresh read (design 6.5): a write 1 that cancels
 -- without waiting may have looked at a cached value, so the loop reads again before it believes
@@ -23,6 +24,7 @@ local kindOf = require("../naming/kindOf")
 local logStep = require("../report/logStep")
 local nextBackoff = require("../../libraries/nextBackoff")
 local prepareLoad = require("../slices/prepareLoad")
+local quarantineRecord = require("./quarantineRecord")
 local readFresh = require("./readFresh")
 local readStamp = require("../../libraries/readStamp")
 local stampWritten = require("../record/stampWritten")
@@ -127,6 +129,10 @@ local function acquireRecord(
                 services.report.warn(`the load of {session.name.key} is refused ({seen.reason}): {seen.detail}`)
             end
             logStep(context, "acquire", session, { outcome = seen.reason or "Corrupt" })
+            if seen.reason == nil or seen.reason == "Corrupt" then
+                -- Decided on this fresh read: a refusal inside write 1 cancels and reads again.
+                quarantineRecord(context, session, fresh, seen.detail or "the stored value is not a record")
+            end
             return seen.reason or "Corrupt"
         elseif seen.outcome == "Acquired" and prepared ~= nil then
             session.epoch = seen.epoch

@@ -9,14 +9,21 @@
 -- mark of X5 and removes its key (`eraseRecord`): "Held" while another server holds it, "Busy"
 -- while value is on its way. It erases that one record: the profile of a player with slots or
 -- member records is erased after them (design 31.9).
+-- It also removes the quarantine copy of the record.
+--
+-- `readQuarantineAsync(id)` and `restoreAsync(id, record)` are the repair of a record a load
+-- refused as `Corrupt` (I4, design 32.4): read the copy, write a fixed record in place of the
+-- corrupt one (`readQuarantine`, `restoreRecord`).
 local PlayerDataTypes = require("../../PlayerDataTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
 local eraseRecord = require("../records/eraseRecord")
 local loadRefusal = require("../records/loadRefusal")
 local loadSession = require("../session/loadSession")
+local readQuarantine = require("../records/readQuarantine")
 local releaseHere = require("../records/releaseHere")
 local resetSession = require("./resetSession")
+local restoreRecord = require("../records/restoreRecord")
 local subjectOf = require("../naming/subjectOf")
 
 type Id = PlayerDataTypes.Id
@@ -79,7 +86,25 @@ local function createAdminApi(
         return { ok = true, value = nil }
     end
 
-    return { resetAsync = resetAsync, eraseAsync = eraseAsync }
+    local function restoreAsync(id: Id, record: unknown): Result<nil>
+        if context.closing then
+            return { ok = false, reason = "Closing" }
+        end
+        local refused: PlayerDataTypes.Reason?, detail = restoreRecord(context, id, record)
+        if refused ~= nil then
+            return { ok = false, reason = refused, detail = detail }
+        end
+        return { ok = true, value = nil }
+    end
+
+    return {
+        resetAsync = resetAsync,
+        eraseAsync = eraseAsync,
+        readQuarantineAsync = function(id: Id): Result<PlayerDataTypes.QuarantineCopy?>
+            return readQuarantine(context, id)
+        end,
+        restoreAsync = restoreAsync,
+    }
 end
 
 return createAdminApi

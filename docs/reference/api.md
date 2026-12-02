@@ -74,6 +74,8 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `createRecordAsync(id)`, `deleteRecordAsync(id)`, `listRecords(userId)`, `listMembers(worldId)`, `idOf`, `subjectOf` | | The records of a player beyond the profile: [Several records per player](#several-records-per-player). |
 | `resetAsync(id)` | yes | Sets every slice of one record back to what a new record starts with (A28): through its session when this server holds it, then saved; else by a quiet load, the reset and a release. Answers the outcome of the save. Refused with `Held` while another server holds it, and with a plug-in's reason while a slice is reserved. The zones stay: purchase ids, markers, transfers on their way. Each slice fires `changed`, with no operation. |
 | `eraseAsync(id)` | yes | Erases one record for good (X5): released here if held here, fenced with the erasure mark, its key removed. `Held` while another server holds it, `Busy` while value is on its way. A player's slots and member records are erased before the profile, which lists them ([recipe](../guides/recipes.md#reset-or-erase-a-player)). |
+| `readQuarantineAsync(id)` | yes | The quarantine copy of a record a load refused as `Corrupt` (I4): `{ store, key, raw, detail, version, updatedTime, at, server }`, `raw` being the stored value as the data store gave it. Nil when there is none; `ReadFailed` when the read failed. `eraseAsync` also removes the copy ([recipe](../guides/recipes.md#repair-a-corrupt-record)). |
+| `restoreAsync(id, record)` | yes | Puts a fixed record in place of a corrupt one (I4), in one conditional write, then removes the copy. `Invalid` when `record` would not load, or when the key no longer holds a value refused as `Corrupt` (nothing is written over a record that loads); `SaveFailed` when the write gave no answer. The owner is cleared, so the next load takes the record at once. |
 
 ## The slice handle
 
@@ -126,6 +128,7 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 | `sessionLost` | Another server holds the record; this session ended. |
 | `released` | The session was released, with how: `Saved`, `Requested`, `NotOwned` or `Unknown`. |
 | `applied` | An operation was applied, with its measured deltas, its arguments (`args`) and the value it left (`data`). |
+| `corrupt` | A load was refused as `Corrupt`, with the id and what is wrong, once per refused load, after the raw value went to quarantine (I4). For monitoring. |
 
 ## Testing in Lune
 

@@ -151,6 +151,10 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Reset and erase** (A28, X5): `resetAsync(id)` puts one record back to its defaults, through its
   session or a quiet load, refused with `Held` while another server holds it; `eraseAsync(id)`
   fences one record with the erasure mark and removes its key. The zones survive a reset.
+- **Corrupt records** (I4): a load refused as `Corrupt` copies the raw value once to a quarantine
+  key (store `quarantine`) and fires `signals.corrupt(id, detail)`; the record's key is never
+  written. `readQuarantineAsync(id)` reads the copy, `restoreAsync(id, record)` puts a fixed record
+  back, and `eraseAsync` now removes the copy too. Type `QuarantineCopy`.
 - **Port types** (A8): the entry exports `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`,
   `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, the log types,
   `RobloxEngine`, `RobloxOptions` and `LoadMode`: a game's own stores need no require under `core/`.

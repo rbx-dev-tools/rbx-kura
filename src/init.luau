@@ -81,6 +81,7 @@ export type View = PlayerDataTypes.View
 export type StorageState = ServiceTypes.StorageState
 export type StorageOption = ControlTypes.StorageOption
 export type Applied = PlayerDataTypes.Applied
+export type QuarantineCopy = PlayerDataTypes.QuarantineCopy
 export type Request = PlayerDataTypes.Request
 export type AllowHook = PlayerDataTypes.AllowHook
 export type Pending<R> = PlayerDataTypes.Pending<R>

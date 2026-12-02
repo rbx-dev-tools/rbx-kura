@@ -351,6 +351,10 @@ export type Transforms = {
     save: (input: SaveInput, value: unknown) -> (RecordTypes.Record?, SaveSeen),
 }
 
+-- What became of the quarantine copy of a record a load refused as `Corrupt` (I4, design 32.4):
+-- written now, kept from an earlier load, not written, or nothing to copy (the key held nothing).
+export type QuarantineOutcome = "Written" | "Kept" | "Failed" | "Empty"
+
 -- What one hook answered (`askHook`): the reason it gave, and whether it raised instead.
 export type HookAnswer = { reason: PlayerDataTypes.Reason?, raised: boolean }
 

@@ -366,6 +366,47 @@ end
 
 An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the templates of `generateErasureTemplates` ([Several records per player](../reference/api.md#several-records-per-player)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
 
+## Repair a corrupt record
+
+A load refused as `Corrupt` copied the raw value of the record to a quarantine key before it answered, left the record's own key as it was, and fired `signals.corrupt`. Nothing is ever reset to defaults: report the signal to your monitoring, then an admin reads the copy and either restores a fixed record or erases it.
+
+<!-- example: recipes/repairCorrupt -->
+```luau
+-- At startup: every refused load is reported to the game's monitoring.
+local function watchCorrupt(playerData: PlayerData.PlayerData, report: (message: string) -> ())
+    return playerData.signals.corrupt.connect(function(id, detail)
+        report(`corrupt record {id}: {detail}`)
+    end)
+end
+
+-- Yields. From an admin tool: `fix` gets the raw value the load refused and returns the repaired
+-- record, or nil to erase the record instead.
+local function repairPlayer(
+    playerData: PlayerData.PlayerData,
+    userId: number,
+    fix: (raw: unknown, detail: string) -> unknown?
+): string
+    local read = playerData.readQuarantineAsync(userId)
+    if not read.ok then
+        return `Not read: {read.reason}, try again later.`
+    elseif read.value == nil then
+        return "No copy in quarantine."
+    end
+    local fixed = fix(read.value.raw, read.value.detail)
+    if fixed == nil then
+        local erased = playerData.eraseAsync(userId)
+        return if erased.ok then "Erased." else `Not erased: {erased.reason}.`
+    end
+    local restored = playerData.restoreAsync(userId, fixed)
+    if not restored.ok then
+        return `Not restored: {restored.reason} {tostring(restored.detail)}`
+    end
+    return "Restored."
+end
+```
+
+`restoreAsync` writes only a record that loads, and only over a value a load still refuses as `Corrupt`: a record that loads again (fixed by someone else, or by a new build) is never overwritten. The copy is written once per record, whatever the number of loads tried; the key always holds the newest value. `eraseAsync` removes the record and its copy.
+
 ## Read a record in Studio
 
 <!-- example: recipes/readStudioRecord -->
