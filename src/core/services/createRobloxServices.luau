@@ -26,6 +26,9 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
     local httpService = game:GetService("HttpService")
     local warn: (message: string) -> () = engine.warn or print
     local count = if options then options.count else nil
+    -- The game's own sinks (X3): its logger gets the errors and the events instead of the output.
+    local fail = if options then options.fail else nil
+    local log = if options then options.log else nil
 
     -- GetAsync with UseCache = false: the value the service holds, not the one this server cached.
     local uncached = engine.Instance.new("DataStoreGetOptions")
@@ -176,6 +179,10 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
                 warn("[playerdata] " .. message)
             end,
             fail = function(message: string)
+                if fail ~= nil then
+                    fail(message)
+                    return
+                end
                 warn("[playerdata] error: " .. message)
             end,
             count = function(name: string, amount: number)
@@ -185,6 +192,10 @@ local function createRobloxServices(engine: Engine, options: Options?): ServiceT
             end,
             -- One line per event, which `LogService.MessageOut` sees (X7).
             log = function(event: ServiceTypes.LogEvent)
+                if log ~= nil then
+                    log(event)
+                    return
+                end
                 local level: ServiceTypes.LogLevel = event.level
                 if level == "warn" or level == "error" then
                     warn(event.message)

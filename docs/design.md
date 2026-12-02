@@ -4948,3 +4948,16 @@ it is, the loads it stops make `"Outage"`. The calls of the records of N7 (index
 fence and removal of a key) and the probe of A18 are not told: they are rare and each answers
 its own caller. The health is per instance and per server; the experience's view is the
 collector's, from the counters (X3).
+
+**The game's sinks** (X3). `createRobloxServices` took `count` from the game and printed
+everything else: an error caught in a listener, a collector or a resumed thread went to `warn`
+with `[playerdata] error: `, and the events of X7 to `print` and `warn`, where a game with its own
+logger (an analytics service, a webhook, a ring buffer for support) could not reach them without
+wrapping the services by hand. `RobloxOptions` now takes `fail(message)` and `log(event)` next to
+`count`. A sink given replaces the output for what it receives, as `count` does: the game's logger
+decides whether it also prints, and nothing is told twice. `report.warn`, the advice of the
+library to the developer (a slow copy, a large record), stays on the output: it is for the person
+at Studio, and a game that wants it too wraps the services as before. The core already hands each
+event of the log over in a thread of its own, so a sink may yield; `fail` is called where the
+error was caught, and a game sink that yields there holds nothing of the protocol, since every
+caller of `report.fail` has already finished the step it reports.
