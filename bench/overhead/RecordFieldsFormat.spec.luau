@@ -155,6 +155,14 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
+    spec.test("the page of the docs lists every field", function(expect)
+        local page = fs.readFile("docs/concepts/sessions.md")
+        for _, field in RecordFieldsFormat.FIELDS do
+            local row = "| `" .. field.path .. "` |"
+            expect.truthy(string.find(page, row, 1, true), `{field.path} in docs/concepts/sessions.md`)
+        end
+    end)
+
     spec.test("the records measured hold only listed fields", function(expect)
         local paths = listed()
         local typical = playHour()

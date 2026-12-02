@@ -1,7 +1,7 @@
 -- Every field the library writes into a stored record besides the game's slices (`data`), with
 -- what it holds, its bound, the requirement that needs it and when it is absent. The spec next to
 -- this file fails when a zone is added to the code without its entry here, or when an entry names
--- a zone the code no longer has. docs/concepts/record-overhead.md prints the same table.
+-- a zone the code no longer has. docs/concepts/sessions.md prints the same table.
 local OverheadTypes = require("./OverheadTypes")
 
 local FIELDS: { OverheadTypes.Field } = {
