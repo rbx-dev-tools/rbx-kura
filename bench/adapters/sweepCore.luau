@@ -4,13 +4,11 @@
 -- started there with the slice and the operations of the test game: the load of a short session
 -- resolves the transaction a record is prepared for, by the module registered here on its host,
 -- and may have to apply its steps. Yields. True when no key was left for a later sweep.
-local CoreAdapterFormat = require("./CoreAdapterFormat")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local TradeTypes = require("../transactions/TradeTypes")
 local WorldTypes = require("../sim/WorldTypes")
-local createCoreDecisions = require("./createCoreDecisions")
-local createTransactions = require("../../src/modules/transactions/createTransactions")
+local registerTransactions = require("../../src/modules/transactions/registerTransactions")
 local sweepPortsOf = require("../transactions/sweepPortsOf")
 local sweepTransactions = require("../../src/modules/transactions/sweepTransactions")
 
@@ -20,9 +18,10 @@ local function sweepCore(
     services: ServiceTypes.Services,
     ids: { string }
 ): boolean
-    local decisions = createCoreDecisions(server, CoreAdapterFormat.DECISION_STORE)
-    -- Created for its plug-in on the host; the tool starts no transaction.
-    createTransactions(playerData.host, { decisions = decisions })
+    -- Created for its plug-in on the host and its built-in decision store; the tool starts no
+    -- transaction.
+    local _, state = registerTransactions(playerData.host)
+    local decisions = state.decisions
     local core: TradeTypes.SweepCore = {
         host = playerData.host,
         services = services,

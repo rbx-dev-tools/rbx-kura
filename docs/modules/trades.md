@@ -1,9 +1,6 @@
 # Trades
 
-!!! warning "Still hardening"
-    The transactions module is written, specified and proved on the bench on the core of the library ([the proof](../transactions.md)). No game runs on it yet, its signatures may still move, and the game supplies its decision store, because the data store port of the core has no removal yet.
-
-For what must change in several records or not at all: a trade between two players, or between a player and a world record. The promise is T2: **a trade is all or nothing.**
+For what must change in several records or not at all: a trade between two players, or between a player and a world record. The promise is T2: **a trade is all or nothing.** Ready to use: the protocol is proved on the bench under every fault it injects ([the proof](../transactions.md)), and the decisions go to a store the library keeps for you.
 
 ## What a game writes
 
@@ -16,16 +13,15 @@ local PlayerData = require(game:GetService("ServerStorage").PlayerData)
 type Coins = { balance: number }
 type Swords = { owned: { [string]: boolean } }
 
--- `decisions` is the store of the next section; the call below gives it its type.
-return function(playerData: PlayerData.PlayerData, decisions)
-    -- Before any player is loaded. Note the argument: the host of the instance.
-    local transactions = PlayerData.createTransactions(playerData.host, { decisions = decisions })
+return function(playerData: PlayerData.PlayerData)
+    -- Before any player is loaded. The decisions go to the built-in store.
+    local transactions = PlayerData.createTransactions(playerData)
 
-    local coins = playerData.slice({ key = "coins", default = { balance = 0 } })
+    local coins = playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
     coins.total("coins", function(data)
         return data.balance
     end)
-    local swords = playerData.slice({ key = "swords", default = { owned = {} :: { [string]: boolean } } })
+    local swords = playerData.slice<<Swords>>({ key = "swords", default = { owned = {} } })
     swords.uniques(function(data)
         return data.owned
     end)
@@ -67,6 +63,7 @@ return function(playerData: PlayerData.PlayerData, decisions)
 
     -- Both players are on this server. Never yields.
     local function sell(sellerId: number, buyerId: number, swordId: string, price: number): PlayerData.Pending<nil>
+        -- Each step is checked against its operation: `pay` takes a number, `giveSword` a table.
         local trade = transactions.transact({
             transactions.step(sellerId, giveSword, { id = swordId }),
             transactions.step(buyerId, takeSword, { id = swordId }),
@@ -86,56 +83,190 @@ return function(playerData: PlayerData.PlayerData, decisions)
         return trade
     end
 
-    return { transactions = transactions, sell = sell, coins = coins, swords = swords, earn = earn, take = takeSword }
+    return {
+        transactions = transactions,
+        sell = sell,
+        coins = coins,
+        swords = swords,
+        pay = pay,
+        earn = earn,
+        give = giveSword,
+        take = takeSword,
+    }
 end
 ```
 
-### The decision store
+### Where the decisions are kept
 
-Each trade is decided by one write in a key of its own, outside the records. The game provides the three calls over a data store:
+Each trade is decided by one write in a key of its own, outside the records. **The library keeps that key for you**: a data store of the instance, named by the naming function like the stores of the records (`<game>.decisions.<environment>.v<dataVersion>`, `mygame.decisions.prod.v1` in production). It goes through the storage the instance chose, so a Studio with no access to the data stores keeps its decisions in memory with its records. A key holds the names of the records of one trade and who decided, never game data, and is removed once every record is resolved.
 
-<!-- example: modules/decisionStore -->
+A game that wants its decisions somewhere else gives a `DecisionStore` of its own, `{ update, remove, read }`, as `config.decisions`: `update(id, transform)` is a compare and set (`UpdateAsync`, where a transform that returns nil writes nothing), `remove(id)` a removal, `read(id)` what the service holds now, never a cached value. Every call yields and may raise. It must be durable for as long as a player may stay away: a MemoryStore is not (its items expire after 45 days at most, and the service promises no durability).
+
+## Recipe: a trade window
+
+Two players of one server open a window, each puts swords and coins in it, and the trade runs when both have accepted the same offers. A new offer withdraws both acceptances, so nobody accepts what they have not seen. The steps are built from both offers: each sword is given by one side and taken by the other, and each side's coins are paid and earned.
+
+<!-- example: modules/tradeWindow -->
 ```luau
 local PlayerData = require(game:GetService("ServerStorage").PlayerData)
 
-local isStudio: boolean = game:GetService("RunService"):IsStudio()
-local environment: "studio" | "production" = if isStudio then "studio" else "production"
--- A store of its own, named per environment, so Studio never writes a production decision.
-local name = PlayerData.buildName(
-    { game = "mygame", environment = environment, dataVersion = 1 },
-    "decisions",
-    nil,
-    isStudio
-)
-local store = game:GetService("DataStoreService"):GetDataStore(name.store)
-local uncached = Instance.new("DataStoreGetOptions")
-uncached.UseCache = false
-
--- Every call yields and may raise, as the service does.
-return {
-    -- A transform that returns nil writes nothing.
-    update = function(id: string, transform: (stored: unknown) -> unknown)
-        store:UpdateAsync(id, function(stored: unknown)
-            return transform(stored)
-        end)
-    end,
-    remove = function(id: string)
-        store:RemoveAsync(id)
-    end,
-    -- What the service holds now, never a cached value.
-    read = function(id: string): unknown
-        return (store:GetAsync(id, uncached))
-    end,
+type Coins = { balance: number }
+type Swords = { owned: { [string]: boolean } }
+-- What one side puts in the window.
+type Offer = { swords: { string }, coins: number }
+type Window = {
+    players: { number },
+    offers: { [number]: Offer },
+    accepted: { [number]: boolean },
+    -- Set once both accepted: the window no longer changes.
+    trade: PlayerData.Pending<nil>?,
 }
+
+return function(playerData: PlayerData.PlayerData)
+    local transactions = PlayerData.createTransactions(playerData)
+    local coins = playerData.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
+    local swords = playerData.slice<<Swords>>({ key = "swords", default = { owned = {} } })
+    local pay = coins.operation({
+        name = "Coins.pay",
+        run = function(data, amount: number): (Coins?, string?)
+            if data.balance < amount then
+                return nil, "NotEnough"
+            end
+            return { balance = data.balance - amount }, nil
+        end,
+    })
+    local earn = coins.operation({
+        name = "Coins.earn",
+        run = function(data, amount: number)
+            return { balance = data.balance + amount }, nil
+        end,
+    })
+    local give = swords.operation({
+        name = "Swords.give",
+        run = function(data, sword: { id: string }): (Swords?, string?)
+            if not data.owned[sword.id] then
+                return nil, "NotOwned"
+            end
+            data.owned[sword.id] = nil
+            return data, nil
+        end,
+    })
+    local take = swords.operation({
+        name = "Swords.take",
+        run = function(data, sword: { id: string })
+            data.owned[sword.id] = true
+            return data, nil
+        end,
+    })
+
+    -- By user id: both players of a window point to it.
+    local windows: { [number]: Window } = {}
+
+    local function close(window: Window)
+        for _, userId in window.players do
+            windows[userId] = nil
+        end
+    end
+
+    local function open(a: number, b: number): boolean
+        if a == b or windows[a] ~= nil or windows[b] ~= nil then
+            return false
+        end
+        local window: Window = {
+            players = { a, b },
+            offers = { [a] = { swords = {}, coins = 0 }, [b] = { swords = {}, coins = 0 } },
+            accepted = {},
+        }
+        windows[a], windows[b] = window, window
+        return true
+    end
+
+    -- A new offer withdraws both acceptances: nobody accepts what they have not seen.
+    local function offer(userId: number, offered: Offer): boolean
+        local window = windows[userId]
+        if window == nil or window.trade ~= nil then
+            return false
+        end
+        window.offers[userId] = offered
+        window.accepted = {}
+        return true
+    end
+
+    -- The second acceptance starts the trade. Never yields.
+    local function accept(userId: number): PlayerData.Pending<nil>?
+        local window = windows[userId]
+        if window == nil or window.trade ~= nil then
+            return nil
+        end
+        window.accepted[userId] = true
+        local a, b = window.players[1], window.players[2]
+        if not (window.accepted[a] and window.accepted[b]) then
+            return nil
+        end
+        local steps: { PlayerData.OperationStep } = {}
+        for _, side in { { a, b }, { b, a } } do
+            local from, to = side[1], side[2]
+            local given = window.offers[from]
+            for _, swordId in given.swords do
+                table.insert(steps, transactions.step(from, give, { id = swordId }))
+                table.insert(steps, transactions.step(to, take, { id = swordId }))
+            end
+            if given.coins > 0 then
+                table.insert(steps, transactions.step(from, pay, given.coins))
+                table.insert(steps, transactions.step(to, earn, given.coins))
+            end
+        end
+        -- Every step happens in both records, or none does. A refusal (a sword sold meanwhile,
+        -- not enough coins) settles at once as "failed", with nothing written.
+        local trade = transactions.transact(steps)
+        window.trade = trade
+        trade.settled(function()
+            close(window)
+        end)
+        return trade
+    end
+
+    local function cancel(userId: number)
+        local window = windows[userId]
+        if window ~= nil and window.trade == nil then
+            close(window)
+        end
+    end
+    -- A player who leaves cancels the window; a trade already started finishes without them.
+    playerData.signals.released.connect(function(id)
+        if type(id) == "number" then
+            cancel(id)
+        end
+    end)
+
+    return {
+        open = open,
+        offer = offer,
+        accept = accept,
+        cancel = cancel,
+        -- For the button: greyed while a trade still reserves this player's coins or swords.
+        canTrade = function(userId: number): boolean
+            return windows[userId] == nil and not transactions.busy(userId)
+        end,
+        coins = coins,
+        swords = swords,
+        earn = earn,
+        take = take,
+    }
+end
 ```
+
+- `transact` never yields: the button handler calls `accept` directly. What can be refused with nothing written (a sword sold meanwhile, not enough coins, a player who left) settles at once as `"failed"`.
+- `transactions.busy(userId)` greys the button while an earlier trade still reserves the player's coins or swords: usually a fraction of a second.
+- The window lives in the memory of the server, the trade in the records. A server that crashes during the trade loses the window, never half a trade: the next load of each record finishes it.
 
 ## The calls
 
-`createTransactions(playerData.host, config)` registers the module, **before any player is loaded**. It takes the **host** of the instance, not the instance. `config.decisions` is required; `channel` (`"trades"`), `abortSeconds` (20), `outcomesKept` (20) and `maxParticipants` (4) have defaults.
+`createTransactions(playerData, config?)` registers the module, **before any player is loaded**. Every member of `config` is optional: `decisions` (the built-in store), `channel` (`"trades"`), `abortSeconds` (20), `outcomesKept` (20) and `maxParticipants` (4) have defaults.
 
 | Call | Yields | What it does |
 |---|---|---|
-| `step(id, operation, args)` | no | One step, for the list `transact` takes. |
+| `step(id, operation, args)` | no | One step, for the list `transact` takes: a named operation of the game on the record of `id`. `args` is checked against what the operation takes, under both type solvers. |
 | `transact(steps)` | no | All the steps or none. Answers a `Pending`. |
 | `outcome(id, ids)` | yes | For a trade that settled as `"unresolved"`: `"applied"`, `"aborted"`, or `nil` while no record says. `id` is the pending's `id`, `ids` the participants. |
 | `busy(id, slice?)` | no | Whether a trade reserves a slice of a held record now. |
@@ -159,4 +290,4 @@ The result is reported from what the participants hold, never from the decision 
 - One trade at a time per record, up to four participants.
 - While a trade is pending, every change of a slice it reserves is refused with `Busy`, a gain included: game code that earns coins into a reserved slice must take that answer and try again a second later. A gift that arrives meanwhile waits in the inbox and is credited afterwards.
 - A `beforeSave` collector of a reserved slice is not called until the trade is resolved.
-- The decision key of a trade whose server died stays in the store: nothing sweeps it unattended, and the sweep function and the type `DecisionStore` are not exported by the main entry yet.
+- The decision key of a trade whose server died is removed by the next load of each of its records; one whose records never load again stays until `sweepTransactions`, a function for a tool, is given it. Nothing runs the sweep unattended yet.

@@ -32,6 +32,7 @@ local CALLS: { [string]: string | false } = {
     ["src/modules/inbox/deposit.luau"] = "src/modules/inbox/depositTransform.luau",
     ["src/modules/orders/placeOrder.luau"] = "src/modules/orders/orderTransform.luau",
     ["src/modules/receipts/createReceiptBench.luau"] = false, -- a port of the bench: passes it on
+    ["src/modules/transactions/createDecisionStore.luau"] = false, -- a decision key, not a record
     ["src/testing/interceptCalls.luau"] = false, -- a port of the specs: passes it on
 }
 

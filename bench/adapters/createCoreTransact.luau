@@ -5,7 +5,6 @@
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
-local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
 local createTransactions = require("../../src/modules/transactions/createTransactions")
 local exhaustiveMatch = require("../../src/libraries/exhaustiveMatch")
 
@@ -14,10 +13,9 @@ type CoreOperations = CoreAdapterTypes.CoreOperations
 local function createCoreTransact(
     playerData: PlayerDataTypes.PlayerData,
     operations: CoreOperations,
-    userOf: (session: AdapterTypes.Session) -> number?,
-    decisions: TransactionTypes.DecisionStore
+    userOf: (session: AdapterTypes.Session) -> number?
 ): (steps: { AdapterTypes.Step }) -> AdapterTypes.TransactOutcome
-    local transactions = createTransactions(playerData.host, { decisions = decisions })
+    local transactions = createTransactions(playerData)
 
     return function(steps: { AdapterTypes.Step }): AdapterTypes.TransactOutcome
         local list: { PlayerDataTypes.OperationStep } = {}

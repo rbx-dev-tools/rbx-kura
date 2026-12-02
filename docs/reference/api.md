@@ -17,7 +17,7 @@ The public API of version 0.1.0, as a game uses it from the one entry `require(S
 | `createGifts(playerData, receipts, inbox)` | [Gifts bought for another player](../modules/receipts.md#gifts-bought-for-another-player): the receiver saved before the prompt, the gift sent once through the inbox. |
 | `createDrops(playerData, inbox, config?)` | [Dropped items](../modules/transfers.md#dropped-items), built on the inbox. |
 | `createOrders(playerData, config?)` | [Orders](../modules/orders.md): what an admin, a tool or a system asks of a record held anywhere or by nobody, applied once by its owner. `place(id, request, orderId)` adds an order (`apply` an operation, `hold` value, `lift` the hold), `refund(id, refund)` the order a refund ends as, `list(id)` what the key holds of them. Each yields and answers a `Result`. |
-| `createTransactions(playerData.host, config)` | [Trades](../modules/trades.md) between records this server holds, all or nothing. |
+| `createTransactions(playerData, config?)` | [Trades](../modules/trades.md) between records this server holds, all or nothing, decided in a store the library keeps. |
 | `createSwitches(playerData, ports, config?)` | [Switches](../modules/audit-and-switches.md#switches): features turned off live. |
 | `createAudit(playerData, ports, sink, config?)`, `createAnalyticsSink(analytics, config?)` | [Audit events](../modules/audit-and-switches.md#audit-events): one event per operation applied, handed to a sink in batches. |
 | `createPlayerText(playerData, config)`, `createRobloxTextFilter(textService, contexts)` | [Player text](../modules/player-text.md): stored raw, filtered at display. |

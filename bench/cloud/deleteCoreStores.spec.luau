@@ -12,6 +12,7 @@ local OWN = {
     "rbxpd-ci.player.test.v1.rgh-1234567890-1",
     "rbxpd-ci.world.test.v1.rgh-1234567890-1",
     "rbxpd-ci.sync.test.v1.rgh-1234567890-1",
+    "rbxpd-ci.decisions.test.v1.rgh-1234567890-1",
 }
 
 local function encode(text: string): string
@@ -61,9 +62,10 @@ return function(spec: SpecTypes.Spec)
             `{STORES}/{OWN[1]}`,
             `{STORES}/{OWN[2]}`,
             `{STORES}/{OWN[3]}`,
+            `{STORES}/{OWN[4]}`,
             `{STORES}/rbxpd-ci.quarantine.test.v1.rgh-1234567890-1`,
         }, "another run, another environment, another game and the other suite are never touched")
-        expect.equal(#cleanup.deleted, 4)
+        expect.equal(#cleanup.deleted, 5)
         expect.equal(cleanup.failed, {})
     end)
 

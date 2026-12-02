@@ -170,7 +170,7 @@ local function createPlayerDataAdapter(mode: ControlTypes.Mode, freezeValues: bo
         -- inbox, trades through a transaction, dropped items kept in their owner's record.
         local modules = if unlocked
             then nil
-            else createCoreModules(server, playerData, operations, function(session: AdapterTypes.Session): number?
+            else createCoreModules(playerData, operations, function(session: AdapterTypes.Session): number?
                 local held = bySession[session]
                 return if held ~= nil and current[held.userId] == held then held.userId else nil
             end)

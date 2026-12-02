@@ -4,6 +4,7 @@ local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local bufferOf = require("../../../bench/spec/bufferOf")
 local findStored = require("../../../bench/transfers/findStored")
+local operationNamed = require("../../../bench/libraries/operationNamed")
 local readGround = require("./readGround")
 local runOnStage = require("../../../bench/transfers/runOnStage")
 local shaped = require("../../../bench/transfers/shaped")
@@ -173,8 +174,8 @@ return function(spec: SpecTypes.Spec)
                 local sword = start(stage, a)
                 local losing = a.drops.kind({
                     name = "Bag.lost",
-                    drop = { name = "Bag.give" },
-                    restore = { name = "Bag.restore" },
+                    drop = operationNamed("Bag.give", "bag"),
+                    restore = operationNamed("Bag.restore", "bag"),
                     transfer = a.hand,
                 })
                 a.drops.drop(1001, losing, sword, { id = sword })

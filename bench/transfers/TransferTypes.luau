@@ -71,7 +71,7 @@ export type Node = {
     bonus: InboxTypes.Transfer,
     hand: InboxTypes.Transfer,
     letter: InboxTypes.Transfer,
-    items: DropTypes.Kind,
+    items: DropTypes.Kind<unknown>,
     -- The sessions this server took, by user id.
     sessions: { [number]: PlayerDataTypes.Session },
 }
@@ -171,7 +171,7 @@ export type Report = {
     counters: { [string]: number },
 }
 
-export type BagTransfers = { hand: InboxTypes.Transfer, items: DropTypes.Kind }
+export type BagTransfers = { hand: InboxTypes.Transfer, items: DropTypes.Kind<unknown> }
 
 export type CoinTransfers = { gift: InboxTypes.Transfer, bonus: InboxTypes.Transfer }
 

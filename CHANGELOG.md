@@ -290,6 +290,19 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   `meta.clock.ownerWrite` and `written.owner` stay. The time away is absent on a first session
   or when no owner write was folded.
 
+### Trades and dropped items ready to use
+
+- **`createTransactions(playerData, config?)`** takes the instance, like every other module, and
+  `config` is optional. The decisions go to a store the library keeps: a data store of the
+  instance, `<game>.decisions.<env>.v<n>`, through the storage the instance chose; a game no
+  longer writes a `DecisionStore`, and may still pass one as `config.decisions`.
+- **`transactions.step(id, operation, args)`** checks `args` against what the operation takes,
+  under both type solvers.
+- **Dropped items**: `drops.kind` gives a `Kind<A>`, and `drops.drop(id, kind, item, args)` checks
+  `args` against what the `drop` and `restore` operations of the kind take.
+- The plug-in interface names a store of a module (`host.storeName(kind)`).
+- Recipe: a two-player trade window ([Trades](docs/modules/trades.md#recipe-a-trade-window)).
+
 ### Fixed
 
 - `Testing.checkDeclarations` refuses a slice named like a zone of the orders (`orders`,
@@ -392,6 +405,6 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 ### Known limits
 
 - The renewal period is a constant (10 seconds), not an option.
-- Trades, dropped items, audit, switches, player text and the `unlocked` mode are written and
-  tested on the core, and still hardening.
+- Audit, switches, player text and the `unlocked` mode are written and tested on the core, and
+  still hardening.
 - No game with players has run on the library yet.
