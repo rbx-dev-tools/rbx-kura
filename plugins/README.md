@@ -8,4 +8,4 @@ Each folder is one plugin, publishable as its own package. It requires the libra
 |---|---|---|
 | [`rateLimit`](rateLimit/createRateLimit.luau) | A token bucket per player on the operations a game names; refused with `Limited` | E6 |
 
-How to write one: [Writing a small module](../docs/concepts/writing-a-module.md).
+How to write one: [Writing a plug-in](../docs/guides/writing-a-plugin.md).
