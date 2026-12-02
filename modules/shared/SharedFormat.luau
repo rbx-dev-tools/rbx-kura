@@ -10,6 +10,7 @@ local OPTIONS: { [string]: boolean } = {
     readSeconds = true,
     maxPending = true,
     maxIntents = true,
+    storeName = true,
 }
 table.freeze(OPTIONS)
 

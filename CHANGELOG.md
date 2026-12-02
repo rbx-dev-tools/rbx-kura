@@ -10,9 +10,21 @@ What changes for a game that uses the library. The requirements have their own c
 - `Kura.advice(reason)` and the type `Kura.Advice` (`"retry"`, `"tell"`, `"ignore"`, `"fix"` or
   `"operator"`): what a game does about a refusal, so a game no longer copies the function of
   [Reasons](docs/reference/reasons.md).
+- **Store names you choose.** `createStore` takes `storeNames = { world = ..., quarantine = ...,
+  own = ... }`: the full names of the stores Kura derives from `storeName` (the records of
+  worlds, the copies of records a load refused as corrupt, and a player's slots and member
+  records), each used as is, so `.quarantine` no longer costs eleven of the fifty characters. A
+  store left out keeps `<storeName>.<kind>`. The switches, the transactions and a shared kind take
+  `storeName` in their own settings for their store. Two stores of an instance may not share a
+  name. The type is `Kura.StoreNames`; `parseName(name, context)` reads a chosen name back, and
+  `generateErasureTemplates(manifest, testers, storeNames)` takes the chosen names by store name.
 
 ### Changed
 
+- **Every store name is checked at `createStore`.** Each name derived from `storeName` is checked
+  in its longest form, and one too long fails there with the name and the option to shorten. The
+  store of a player's slots and member records is now checked with the longest tester name of
+  `testers`: before, a long tester name made the first slot fail instead.
 - **Migration steps typed by the game.** What a step reads (`old` of `up` and `move`, `sources`,
   the value `down` gets, the slices `totals` count) is typed `any` instead of `unknown`: annotate
   it with your own type of the old format, `up = function(old: InventoryV1)`, and its fields are

@@ -145,11 +145,12 @@ export type Host = {
     -- The store and key of a kind of data that is not a record of this instance (the shared mode,
     -- design 34.3), in the stores of this server's context: `buildName` with that store kind.
     nameStore: (storeKind: string, subject: NamingTypes.Subject?) -> NamingTypes.Name,
-    -- The data store a module keeps keys of its own in, outside every record, named by the naming
-    -- function from the context of the instance (N3): "<game>.<kind>.<env>.v<n>", then the place
-    -- and the test run. Raises on a kind that is not a part of a name. Reached through
+    -- The data store a module keeps keys of its own in, outside every record (N3): `chosen`, the
+    -- name the game gave it in the module's configuration, used as is, or `<storeName>.<kind>`.
+    -- Raises on a kind or a name that is not a part of a name, on a name over 50 characters, and
+    -- on a chosen name another store of the instance already has. Reached through
     -- `services.dataStores`, it follows the storage the instance chose (A18).
-    storeName: (kind: string) -> string,
+    storeName: (kind: string, chosen: string?) -> string,
     -- The session this server holds on a record, from `loaded` until a release is asked for.
     sessionOf: (record: string) -> Session?,
     -- Whether that very session still holds its record: from `resolveOnLoad` until its end.

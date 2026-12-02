@@ -28,6 +28,9 @@ export type Definition<T> = {
     maxPending: number?,
     -- Intents waiting per player record and kind, beyond which `applyFor` answers `Limited`.
     maxIntents: number?,
+    -- The data store of the kind, chosen by the game and used as is (N3), with the characters of
+    -- `storeName`. Absent: `<storeName>.shared-<kind>`.
+    storeName: string?,
 }
 
 -- An operation of the shared value, declared on the handle (`shared.operation`), where T is known.

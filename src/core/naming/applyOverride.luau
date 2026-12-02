@@ -8,6 +8,7 @@ local function applyOverride(context: NamingTypes.Context, override: NamingTypes
     end
     return {
         storeName = context.storeName,
+        names = context.names,
         tester = override.tester,
         -- The context of one player: it isolates nobody else.
         testers = nil,

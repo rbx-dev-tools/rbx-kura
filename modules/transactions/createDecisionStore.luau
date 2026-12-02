@@ -1,7 +1,8 @@
 -- The decision store a game gets when it passes none (design 11.4, "The built-in decision
--- store"): one data store of the instance, named by the naming function (`host.storeName`, N3),
--- reached through the data store port of the instance, so it follows the storage the instance
--- chose (Roblox's data stores, or the memory stores of a Studio with no access, A18).
+-- store"): one data store of the instance, the one the game names in `storeName` or else the one
+-- the naming function gives (`host.storeName`, N3), reached through the data store port of the
+-- instance, so it follows the storage the instance chose (Roblox's data stores, or the memory
+-- stores of a Studio with no access, A18).
 --
 -- A data store and not a MemoryStore: a commit decision must outlive every participant that holds
 -- the future state, for as long as that player stays away, and a MemoryStore item expires after
@@ -14,8 +15,8 @@ local Kura = require("./roblox_packages/Kura")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 
-local function createDecisionStore(host: Kura.Host): (TransactionTypes.DecisionStore, string)
-    local name = host.storeName(TransactionFormat.DECISION_KIND)
+local function createDecisionStore(host: Kura.Host, chosen: string?): (TransactionTypes.DecisionStore, string)
+    local name = host.storeName(TransactionFormat.DECISION_KIND, chosen)
     local dataStores = host.services.dataStores
     local count = host.services.report.count
     local store: Kura.DataStore? = nil

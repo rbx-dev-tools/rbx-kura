@@ -67,6 +67,31 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(not erased(templates, nameRecord(context, "plot-17", false)), "a world record")
     end)
 
+    spec.test("a store name with a chosen own store gets the template of that name", function(expect)
+        local names: NamingTypes.StoreNames = { own = "mg-o", quarantine = "mg-q" }
+        local context: NamingTypes.Context = {
+            storeName = "mygame",
+            names = names,
+            testers = { [TESTER] = { tester = "fresh" } },
+        }
+        -- An old store name of the manifest kept the default names.
+        local manifest = manifestOf({ "mygame", "mygame-v0" })
+        local templates = generateErasureTemplates(manifest, { "fresh" }, { mygame = names })
+        expect.equal(templates.stores, {
+            "mg-o.tfresh.u{UserId}",
+            "mg-o.u{UserId}",
+            "mygame-v0.own.tfresh.u{UserId}",
+            "mygame-v0.own.u{UserId}",
+        })
+        for _, userId in { PLAYER, TESTER } do
+            for _, id in { `slot/u{userId}.s1`, `member/u{userId}.wplot-17` } do
+                local name = nameRecord(context, id, false)
+                expect.equal(string.sub(name.store, 1, 5), "mg-o.", name.store)
+                expect.truthy(erased(templates, name), `{name.store}/{name.key}`)
+            end
+        end
+    end)
+
     spec.test("past the 100 templates of an experience the generation is refused", function(expect)
         local stores: { string } = {}
         for version = 1, 33 do

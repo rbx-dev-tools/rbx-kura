@@ -77,6 +77,7 @@ export type RecordVersion = module.RecordVersion
 export type RestoreOptions = module.RestoreOptions
 export type Member = module.Member
 export type ErasureTemplates = module.ErasureTemplates
+export type StoreNames = module.StoreNames
 export type NamedStep = module.NamedStep
 export type StepsMode = module.StepsMode
 export type Tried = module.Tried

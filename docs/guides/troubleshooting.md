@@ -98,7 +98,7 @@ settings step 1 reads "settng", which is not a declared slice
 ## 4. An unknown option or field
 
 ```text
-createStore: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, debug, detectYields, doubleRun, freezeValues, freshOnJoin, freshReadBeforeWrite, kinds, maxBytes, mode, refuseBuffers, renewSeconds, replayCheck, rollout, services, storage, storeName, strictUpdates, testers, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
+createStore: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, debug, detectYields, doubleRun, freezeValues, freshOnJoin, freshReadBeforeWrite, kinds, maxBytes, mode, refuseBuffers, renewSeconds, replayCheck, rollout, services, storage, storeName, storeNames, strictUpdates, testers, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:
@@ -213,5 +213,5 @@ To know it while it happens, read `store.health()` or listen to `store.signals.h
 | `the operation "Coins.earn" is declared twice` | Operation names are unique in the game. |
 | `late slice: "pets" at Pets.luau:4 is declared after the first load, of 1234567890 at Main.server.luau:30`, or `... after bindPlayers at Main.server.luau:12` | Every slice is declared before the first load, the first view and `bindPlayers`, which check the moves between slices once. Require the file that declares it before the call the message names. |
 | `the slice "coins" was not declared on this instance` | A handle of another instance: pass the handle this instance returned. |
-| `the store name "..." is too long: the longest store name derived from it, "....quarantine", is over 50 characters` | Shorten `storeName` to 39 characters at most. |
+| `the store name "..." derives names over 50 characters, the longest a data store name may be: "..." (choose a shorter storeNames.quarantine, or shorten storeName)` | Each name listed is too long. Give that store a short name of your own in `storeNames` ([Options](../reference/options.md#what-is-not-an-option)), or shorten `storeName`. |
 | `the user id must be a whole number that is not negative, got -1` | A Studio test with several players: [play solo](studio-and-testing.md#test-players-in-studio). |

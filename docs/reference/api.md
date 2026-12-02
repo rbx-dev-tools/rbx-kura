@@ -12,11 +12,11 @@ A **record** is what one data store key holds: a player's profile (all their sli
 | `createRobloxServices(options?)` | The services over the engine the script runs on, which `createStore` builds itself when given none. A game calls it only to hand over its own sinks, and gives the result as `services`. In Lune, where there is no engine, it raises. |
 | `bindPlayers(store, messages?)` | The default link between players and sessions, over the services of the instance: load on arrival, release on departure, send away on a failed load or a lost session, with `messages.loadFailed` and `messages.sessionLost` (a default text each when absent). |
 | `advice(reason)` | What a game does about a refusal, a `Kura.Advice`: `"retry"`, `"tell"`, `"ignore"`, `"fix"` or `"operator"` ([Reasons](reasons.md#handling-a-reason)). Pure, never yields. |
-| `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. |
+| `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. `parseName(name, context?)` reads the stores named in `storeNames` only when given the context that names them (`{ storeName, names = storeNames }`). |
 | `perItem(items, count)` | An amount summed over the items of a list, for the `valuables` of a slice: each frozen item keeps what it adds, so an operation counts only the items it made. Kept for its cost: on 2,000 items a full count takes 235 µs on a live server, the cached one 36 µs. |
 | `idOf(subject)`, `subjectOf(id)` | The id of a record from its subject, and back: `{ kind = "player", userId }`, `{ kind = "world", id }`, `{ kind = "slot", userId, slot }`, `{ kind = "member", userId, world }`. A number stays a player and a plain string a world. |
 | `serializers` | The combinators of the `serializer` of a slice: `record`, `array`, `map`, `bytes` for binary data, and the opt-in `compact` form with `plain`. No serializer of a Roblox type: a game copies them from [Serializers for Roblox types](../guides/roblox-serializers.md). |
-| `generateErasureTemplates(manifest, testers?)` | Every template to declare for Roblox's automatic erasure: the key templates of `erasurePatterns`, and one data store template per store of players, `<game>.own.<env>.v<n>.u{UserId}` (and `.t<tester>` before the user id for each tester name), which names the store of every slot and member record of a player. Raises past the 100 templates an experience may declare. |
+| `generateErasureTemplates(manifest, testers?, storeNames?)` | Every template to declare for Roblox's automatic erasure: the key templates of `erasurePatterns`, and one data store template per store of players, `<storeName>.own.u{UserId}` (and `.t<tester>` before the user id for each tester name), which names the store of every slot and member record of a player. A store name you gave `storeNames` is passed with them, `{ [storeName] = storeNames }`, so its template starts with your `own`. Raises past the 100 templates an experience may declare. |
 | `reconcileRecords(index, keys)` | The repair tool for the index of a player's save slots: the keys a listing of a player's own store found (`readPages` over `ListKeysAsync`) against the index of the profile as stored. Answers `{ unlisted, missing }`: keys no entry names, and `ready` entries with no key. Writes nothing. |
 | `createRobloxTextFilter(textService, contexts)` | The text filter of the engine, for the [player text](../modules/player-text.md) module of a game that builds its services itself. |
 | `loadTesting()` | The entry `testing` below, loaded on demand: the main entry never loads it otherwise. |
@@ -75,7 +75,7 @@ Tools that run in Lune over Open Cloud, outside any Roblox server, live in `tool
 
 ## Configuration
 
-`createStore` takes `storeName`, and optionally `testers`, `acknowledgedReset`, `kinds` and the options. Every option, with the scopes it can be set at, its default and what Studio does with it, is in [Options](options.md).
+`createStore` takes `storeName`, and optionally `storeNames`, `testers`, `acknowledgedReset`, `kinds` and the options. Every option, with the scopes it can be set at, its default and what Studio does with it, is in [Options](options.md).
 
 An unknown name, in the configuration or in a declaration, raises with the names that are known, so a typo never keeps a default silently.
 

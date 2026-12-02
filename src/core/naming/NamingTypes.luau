@@ -5,12 +5,22 @@ export type Context = {
     -- The name the game gives its store (`storeName`), used as is: the main store of the instance
     -- has that name, and every other store derives from it in `buildName`.
     storeName: string,
+    -- The names the game chose for the stores derived from `storeName` (`storeNames`, N3). A kind
+    -- it leaves out is named `<storeName>.<kind>`.
+    names: StoreNames?,
     -- An isolated profile for one player (N4).
     tester: string?,
     -- The players the configuration isolates (N4), by user id: `nameRecord` names their records
     -- with `applyOverride`. Only on the context of a server, never on one `parseName` read.
     testers: { [number]: Override }?,
 }
+
+-- The names a game may choose for the stores the core derives from `storeName` (N3), each the
+-- full name used as is, with the character rule of `storeName`: `world`, the records of worlds;
+-- `quarantine`, the copies of records a load refused as corrupt (I4), kept for an operator;
+-- `own`, the start of the store of one player's slots and member records, which `buildName`
+-- closes with the tester and the user id (N7). A kind left out keeps `<storeName>.<kind>`.
+export type StoreNames = { world: string?, quarantine: string?, own: string? }
 
 -- The kinds of records (N7): a player's profile, a world, a save slot of a player, and what a
 -- player has in one world (a member record). A slot and a member record live in the player's own

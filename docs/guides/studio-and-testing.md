@@ -40,7 +40,7 @@ local store = Kura.createStore({
 
 | You want to | Do |
 |---|---|
-| Reset **every** player, before release | Change `storeName`. A new name is a new, empty data store; the old one stays as it was. |
+| Reset **every** player, before release | Change `storeName`. A new name is a new, empty data store; the old one stays as it was. If you named derived stores yourself (`storeNames`), change those names too: they do not follow `storeName`. |
 | Reset **one** player in Studio | [Reset a player in Studio](recipes.md#reset-a-player-in-studio) |
 | Reset or erase **one** player in a live game (support, a deletion request) | [Reset or erase a player](recipes.md#reset-or-erase-a-player) |
 | Start from the defaults at every Play | `storage = "memory"` |

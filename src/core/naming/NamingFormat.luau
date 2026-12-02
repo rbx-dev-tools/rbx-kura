@@ -18,6 +18,9 @@ return table.freeze({
     -- The store of one player's other records, slots and member records (N7): its name ends with
     -- the user id, so one data store template names every such store (N6).
     OWN_KIND = "own",
+    -- The kinds whose store a game may name itself (`storeNames`, N3), in the order a message
+    -- lists them.
+    CHOSEN_KINDS = table.freeze({ "world", "quarantine", "own" }),
     SLOT_PREFIX = "s",
     -- The kinds written before the separator of the id of a slot or a member record (N7).
     SLOT_KIND = "slot",

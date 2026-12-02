@@ -156,6 +156,9 @@ export type Config = {
     -- Where the decisions are written. When absent, the built-in store: a data store of the
     -- instance named by the naming function, "<game>.decisions.<env>.v<n>" (design 11.4).
     decisions: DecisionStore?,
+    -- The name of the built-in decision store, chosen by the game and used as is (N3), with the
+    -- characters of `storeName`. Absent: `<storeName>.decisions`. Unused with `decisions`.
+    storeName: string?,
     -- The switch that closes transactions (X1). "trades" when absent.
     channel: string?,
     abortSeconds: number?,

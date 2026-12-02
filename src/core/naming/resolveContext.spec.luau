@@ -1,0 +1,43 @@
+-- Requirement N3: the names a game chooses for the derived stores (`storeNames`) are checked when
+-- the instance is created: a store the core does not name, a name that is not one, and two stores
+-- with one name are refused, so no two kinds of data ever share a data store.
+local SpecTypes = require("../../../bench/spec/SpecTypes")
+local resolveContext = require("./resolveContext")
+
+return function(spec: SpecTypes.Spec)
+    spec.test("chosen names are kept as given, and absent ones left to the defaults", function(expect)
+        local context = resolveContext("mygame", nil, nil, { quarantine = "q", own = "mygame_o" })
+        expect.equal(context.names, { quarantine = "q", own = "mygame_o" })
+        expect.equal(resolveContext("mygame", nil, nil, nil).names, nil)
+    end)
+
+    spec.test("two stores with one name are refused", function(expect)
+        local same = expect.fails(function()
+            resolveContext("mygame", nil, nil, { world = "data", quarantine = "data" })
+        end, "two chosen names equal")
+        expect.truthy(string.find(same, "every store needs a name of its own", 1, true) ~= nil, same)
+        local main = expect.fails(function()
+            resolveContext("mygame", nil, nil, { quarantine = "mygame" })
+        end, "a chosen name equal to storeName")
+        expect.truthy(string.find(main, "the name of storeName", 1, true) ~= nil, main)
+    end)
+
+    spec.test("a store the core does not name and a name that is not one are refused", function(expect)
+        local unknown = expect.fails(function()
+            resolveContext("mygame", nil, nil, { player = "p" })
+        end, "the main store is storeName")
+        expect.truthy(string.find(unknown, "world, quarantine, own", 1, true) ~= nil, unknown)
+        expect.fails(function()
+            resolveContext("mygame", nil, nil, { quarantine = "my.q" })
+        end, "a separator")
+        expect.fails(function()
+            resolveContext("mygame", nil, nil, { quarantine = "" })
+        end, "an empty name")
+        expect.fails(function()
+            resolveContext("mygame", nil, nil, { quarantine = 3 })
+        end, "not a string")
+        expect.fails(function()
+            resolveContext("mygame", nil, nil, "q")
+        end, "not a table")
+    end)
+end

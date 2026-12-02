@@ -1,13 +1,11 @@
 -- The kinds of records an instance declares (`Config.kinds`, N7), checked at creation: only
--- `slot` and `member`, each with whole bounds of at least one, and a naming context whose store
--- names leave room for the player's own store of the longest user id, so a game whose prefix is
--- too long fails at creation and not at its first slot (design 29.3). Nil when none is declared.
+-- `slot` and `member`, each with whole bounds of at least one. Nil when none is declared; the
+-- length of the store of a player's own records is checked with the other names, by
+-- `checkDerivedNames` (design 29.3).
 local NamingFormat = require("../naming/NamingFormat")
-local NamingTypes = require("../naming/NamingTypes")
 local RecordsFormat = require("./RecordsFormat")
 local RecordsTypes = require("./RecordsTypes")
 local asTable = require("../../libraries/asTable")
-local buildName = require("../naming/buildName")
 
 local function bound(kind: string, field: string, value: unknown, default: number): number
     if value == nil then
@@ -31,7 +29,7 @@ local function fieldsOf(kind: string, value: unknown, allowed: string): { [unkno
     return fields
 end
 
-local function resolveKinds(value: unknown, naming: NamingTypes.Context): RecordsTypes.Kinds?
+local function resolveKinds(value: unknown): RecordsTypes.Kinds?
     if value == nil then
         return nil
     end
@@ -56,9 +54,6 @@ local function resolveKinds(value: unknown, naming: NamingTypes.Context): Record
     if kinds.slot == nil and kinds.member == nil then
         return nil
     end
-    -- Raises when the longest store of a player's own records passes the length of a name.
-    local longest: NamingTypes.Subject = { kind = "slot", userId = NamingFormat.LONGEST_USER_ID, slot = "x" }
-    buildName(naming, NamingFormat.OWN_KIND, longest)
     return kinds
 end
 
