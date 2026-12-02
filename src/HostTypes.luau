@@ -141,6 +141,9 @@ export type Host = {
     -- game cannot place.
     recordOf: (id: Id) -> string,
     locate: (record: string) -> NamingTypes.Name?,
+    -- The store and key of a kind of data that is not a record of this instance (the shared mode,
+    -- design 34.3), in the stores of this server's context: `buildName` with that store kind.
+    nameStore: (storeKind: string, subject: NamingTypes.Subject?) -> NamingTypes.Name,
     -- The data store a module keeps keys of its own in, outside every record, named by the naming
     -- function from the context of the instance (N3): "<game>.<kind>.<env>.v<n>", then the place
     -- and the test run. Raises on a kind that is not a part of a name. Reached through

@@ -19,6 +19,7 @@ export type Owner =
     | "gifts"
     | "gamePasses"
     | "drops"
+    | "shared"
 
 -- One field the library writes into a stored record, with what keeps it there. `path` is
 -- "format", "meta.<name>" or "meta.<zone>". Every field is a string for people: the table of the

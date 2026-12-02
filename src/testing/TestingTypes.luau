@@ -97,8 +97,9 @@ export type FailOp =
     | "ListVersionsAsync"
     | "GetVersionAtTimeAsync"
 
--- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`).
-export type ModuleName = "receipts" | "inbox" | "orders" | "transactions" | "gifts" | "drops" | "gamePasses"
+-- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`, and
+-- `MODULE_ZONE_PREFIXES` for a zone per kind).
+export type ModuleName = "receipts" | "inbox" | "orders" | "transactions" | "gifts" | "drops" | "gamePasses" | "shared"
 
 -- What a seeded story does to the next write of a key: nothing special, or one of the faults above.
 export type StoryFault = FailWhen | "none"

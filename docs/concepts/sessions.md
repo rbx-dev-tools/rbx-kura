@@ -57,6 +57,7 @@ Every field, who writes it, and why it is there. A field is absent while it is e
 | `meta.giftIntents` | gifts | per gift product, the receiver chosen before the prompt | one per gift product | A33 | while no gift is being bought |
 | `meta.passes` | game passes | the passes whose good was granted | one per pass | T7 | before the first pass |
 | `meta.ground` | drops | the record's items lying on the ground | no bound: one per item dropped, back after 300 s | T1, I1 | while nothing is on the ground |
+| `meta.shared.<kind>` | shared | per shared kind, the writer id, the next sequence number and the intents | one per kind, 20 intents | P6 | before the first `applyFor` on the kind |
 
 The list is the one in `bench/overhead/RecordFieldsFormat.luau`, and a spec fails when the code writes a zone the list does not have. ProfileStore, for comparison, keeps about 310 bytes in a fresh profile and 435 with the purchase-id list its guide puts in `Data` ([comparison](../comparison.md#what-each-keeps-in-a-record)).
 

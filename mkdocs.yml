@@ -151,6 +151,7 @@ nav:
       - Game passes: modules/game-passes.md
       - Transfers and dropped items: modules/transfers.md
       - Orders, holds and refunds: modules/orders.md
+      - Shared data (guilds, counters): modules/shared.md
       - Trades (hardening): modules/trades.md
       - Audit and switches: modules/audit-and-switches.md
       - Player text: modules/player-text.md

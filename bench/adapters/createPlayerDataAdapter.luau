@@ -49,6 +49,8 @@ local createCoreModules = require("./createCoreModules")
 local createCorePasses = require("./createCorePasses")
 local createCoreRecords = require("./createCoreRecords")
 local createCoreRecordsLayout = require("./createCoreRecordsLayout")
+local createCoreShared = require("./createCoreShared")
+local createCoreSharedLayout = require("./createCoreSharedLayout")
 local createCoreSwitches = require("./createCoreSwitches")
 local createCoreTools = require("./createCoreTools")
 local createOrders = require("../../src/modules/orders/createOrders")
@@ -197,12 +199,13 @@ local function createPlayerDataAdapter(
         end
         -- The modules that move value (design 11.3, 11.4): gifts and chest deposits through the
         -- inbox, trades through a transaction, dropped items kept in their owner's record.
-        local modules = if unlocked
-            then nil
-            else createCoreModules(playerData, operations, function(session: AdapterTypes.Session): number?
-                local held = bySession[session]
-                return if held ~= nil and current[held.userId] == held then held.userId else nil
-            end)
+        local function userOfSession(session: AdapterTypes.Session): number?
+            local held = bySession[session]
+            return if held ~= nil and current[held.userId] == held then held.userId else nil
+        end
+        local modules = if unlocked then nil else createCoreModules(playerData, operations, userOfSession)
+        -- The shared values of the test game (P6, design 34), which move value with the records.
+        local shared = if unlocked then nil else createCoreShared(playerData, operations, userOfSession)
 
         -- The changes the game made on this server, which picks those that go as mixed steps.
         local applies = 0
@@ -463,6 +466,7 @@ local function createPlayerDataAdapter(
             transact = if modules then modules.transact else nil,
             drops = if modules then modules.drops else nil,
             records = records,
+            shared = shared,
             refreshPasses = refreshPasses,
         }
     end
@@ -494,6 +498,7 @@ local function createPlayerDataAdapter(
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
         decisions = if unlocked then nil else CoreAdapterFormat.DECISION_STORE,
         records = if unlocked then nil else createCoreRecordsLayout(naming),
+        shared = if unlocked then nil else createCoreSharedLayout(naming),
         tools = if unlocked then {} else coreTools(),
         boot = boot,
     }

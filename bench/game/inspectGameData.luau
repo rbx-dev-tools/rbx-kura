@@ -20,6 +20,9 @@ local function inspectGameData(raw: unknown): Inspection
     for _, name in GameFormat.OPTIONAL_LISTS do
         declared[name] = true
     end
+    for _, name in GameFormat.OPTIONAL_FIELDS do
+        declared[name] = true
+    end
     for name in fields do
         if typeof(name) == "string" and declared[name] == nil then
             table.insert(inspection.unknown, name)

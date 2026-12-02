@@ -14,6 +14,7 @@ local checkOwners = require("./checks/checkOwners")
 local checkRecords = require("./checks/checkRecords")
 local checkReleaseRequest = require("./checks/checkReleaseRequest")
 local checkRenewals = require("./checks/checkRenewals")
+local checkShared = require("./checks/checkShared")
 local checkSupport = require("./checks/checkSupport")
 local checkTrade = require("./checks/checkTrade")
 local checkUnlocked = require("./checks/checkUnlocked")
@@ -35,6 +36,7 @@ local CHECKS: { [string]: Check } = {
     crashTakeover = checkCrashTakeover,
     renewals = checkRenewals,
     budgetHold = checkBudgetHold,
+    shared = checkShared,
     support = checkSupport,
     unlocked = checkUnlocked,
 }

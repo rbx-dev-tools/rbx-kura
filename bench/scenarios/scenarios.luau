@@ -52,6 +52,9 @@ local sameItemTwoTrades = require("./stories/sameItemTwoTrades")
 local scopedIdPlayer = require("./stories/scopedIdPlayer")
 local serverCrash = require("./stories/serverCrash")
 local serverLosesDataStore = require("./stories/serverLosesDataStore")
+local sharedBank = require("./stories/sharedBank")
+local sharedCounter = require("./stories/sharedCounter")
+local sharedMembers = require("./stories/sharedMembers")
 local shutdownDuringPurchase = require("./stories/shutdownDuringPurchase")
 local shutdownFiftyPlayers = require("./stories/shutdownFiftyPlayers")
 local sliceRenamedDuringRollout = require("./stories/sliceRenamedDuringRollout")
@@ -109,6 +112,9 @@ local scenarios: { ScenarioTypes.Scenario } = {
     teleportSaveUnknown,
     teleportInitFailed,
     viewWhileHeld,
+    sharedBank,
+    sharedCounter,
+    sharedMembers,
     awayTimeSkewedClocks,
     ordinaryActionSpam,
     tradeSpam,

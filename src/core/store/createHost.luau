@@ -111,6 +111,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             return recordName(context.naming, id, isStudio)
         end,
         locate = locate,
+        nameStore = function(storeKind: string, subject: NamingTypes.Subject?): NamingTypes.Name
+            return buildName(context.naming, storeKind, subject, isStudio)
+        end,
         storeName = function(kind: string): string
             return buildName(context.naming, kind, nil, isStudio).store
         end,

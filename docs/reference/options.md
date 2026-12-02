@@ -232,5 +232,17 @@ What a load does with a record that holds a slice this build does not declare, l
 
 **Turn it on** to find a slice removed by mistake, or a record another build wrote, in Studio and in your specs first. With places published apart, or a deployment in two steps, a refusing build turns away the records a newer build wrote: that is what the option asks for ([Deploying a format change](../guides/deploying-a-format-change.md#refusing-what-the-build-does-not-declare)).
 
-
 **A closed shape for one slice** is not an option: the type says which fields a slice has, but types are erased at run time, so a game that wants to refuse a stored value with a field it does not know gives that slice a strict `validate` ([A strict shape for a slice](../guides/recipes.md#a-strict-shape-for-a-slice)). A load whose slice fails its `validate` is refused as `Corrupt` or `MigrationFailed`, never reset.
+
+## Options of a shared kind
+
+`createShared(playerData, definition)` ([shared data](../modules/shared.md)) takes its own options, next to `kind` and `default`. An unknown field raises at the call.
+
+| Option | Default | What it bounds |
+|---|---|---|
+| `maxBytes` | 100000 | The size of the shared value. An operation that would pass it is refused inside the write with `TooLarge`. |
+| `maxWriters` | 1000 | The writers whose log a key keeps. The one silent longest is forgotten first; an operation of a forgotten writer that may have landed answers `Unresolved`. |
+| `flushSeconds` | 6 | The least time between two writes of one key by one server: every operation that waited goes in the next one. |
+| `readSeconds` | 30 | How long `readAsync` answers from what this server saw before it reads the key again. |
+| `maxPending` | 200 | Operations of `apply` waiting for one key on one server. Past it, `apply` answers `Limited`. |
+| `maxIntents` | 20 | Intents of `applyFor` waiting in one record for one kind. Past it, `applyFor` answers `Limited`. |

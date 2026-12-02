@@ -4,6 +4,7 @@ local GamePassTypes = require("../../src/modules/gamePasses/GamePassTypes")
 local RecordFieldsFormat = require("./RecordFieldsFormat")
 local RecordFormat = require("../../src/core/record/RecordFormat")
 local RecordsFormat = require("../../src/core/records/RecordsFormat")
+local SharedFormat = require("../../src/modules/shared/SharedFormat")
 local SpecTypes = require("../spec/SpecTypes")
 local TestingFormat = require("../../src/testing/TestingFormat")
 local asTable = require("../../src/libraries/asTable")
@@ -17,6 +18,7 @@ local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local createOrders = require("../../src/modules/orders/createOrders")
 local createPlayerData = require("../../src/core/store/createPlayerData")
 local createReceipts = require("../../src/modules/receipts/createReceipts")
+local createShared = require("../../src/modules/shared/createShared")
 local createTransactions = require("../../src/modules/transactions/createTransactions")
 local encodeRobloxJson = require("../fakes/encodeRobloxJson")
 local fs = require("@lune/fs")
@@ -33,13 +35,20 @@ local function listed(): { [string]: boolean }
     return paths
 end
 
+-- A zone as the list names it: a zone a module names per kind (`shared.guild`, or the bare prefix
+-- a format declares) stands for all its kinds, as `shared.<kind>`.
+local function asListed(zone: string): string
+    local prefix = SharedFormat.ZONE_PREFIX
+    return if string.sub(zone, 1, #prefix) == prefix then `{prefix}<kind>` else zone
+end
+
 -- Every zone name a `*Format.luau` of the library declares: a constant whose name says ZONE.
 local function declaredZones(): { string }
     local zones: { string } = {}
     for _, path in listSources("src") do
         if string.sub(path, -11) == "Format.luau" then
             for zone in string.gmatch(fs.readFile(path), '[%w_]*ZONE[%w_]*%s*=%s*"([^"]+)"') do
-                table.insert(zones, zone)
+                table.insert(zones, asListed(zone))
             end
         end
     end
@@ -76,10 +85,11 @@ local function moduleZones(): { [string]: boolean }
             end,
         },
     })
+    createShared(playerData, { kind = "guild", default = { bank = 0 } })
     local zones: { [string]: boolean } = {}
     for _, plugin in plugins do
         for _, zone in plugin.zones do
-            zones[zone] = true
+            zones[asListed(zone)] = true
         end
     end
     return zones
@@ -150,8 +160,11 @@ return function(spec: SpecTypes.Spec)
         for _, owned in TestingFormat.MODULE_ZONES do
             names[owned.zone] = true
         end
+        for _, owned in TestingFormat.MODULE_ZONE_PREFIXES do
+            names[asListed(owned.prefix)] = true
+        end
         for zone in moduleZones() do
-            expect.truthy(names[zone], `{zone} is in TestingFormat.MODULE_ZONES`)
+            expect.truthy(names[zone], `{zone} is in TestingFormat.MODULE_ZONES or MODULE_ZONE_PREFIXES`)
         end
     end)
 

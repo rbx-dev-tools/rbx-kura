@@ -42,7 +42,7 @@ hide:
 
     __Receipts, gifts and trades__
 
-    Developer product receipts, gifts between players and trades are optional modules. Turn on only what your game needs.
+    Developer product receipts, gifts between players, trades and guild banks are optional modules. Turn on only what your game needs.
 
 -   :material-flask:{ .pd-features__icon .pd-features__icon--teal }
 

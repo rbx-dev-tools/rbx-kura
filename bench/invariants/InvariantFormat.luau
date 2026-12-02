@@ -10,6 +10,8 @@ local OUTFLOWS: { [string]: boolean } = {
     drop = true,
     depositItem = true,
     depositCoins = true,
+    -- Coins put into the shared bank of a guild (design 34).
+    bankDeposit = true,
 }
 -- The requirement a refused load answers to, by the reason the load was refused with.
 local REFUSALS: { [string]: string } = {

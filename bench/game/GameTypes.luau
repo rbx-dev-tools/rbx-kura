@@ -29,6 +29,10 @@ export type GameData = {
     -- The migrations a game that migrates by hand ran on this profile, by name. A library that
     -- keeps that list itself leaves this one empty.
     migrations: { [string]: boolean },
+    -- The id of the join that made the player a member of the guild, on a library with the
+    -- capability `shared`: set by the player's side of a join and cleared by a leave (design 34).
+    -- Absent elsewhere, so the profiles of the other libraries keep their shape.
+    guild: string?,
 }
 
 -- The world chest: a key no player owns, written by whichever server a player deposits from.
@@ -42,6 +46,8 @@ export type OperationArgs = {
     id: string?,
     amount: number?,
     text: string?,
+    -- The player an operation of a shared value names (a guild join or leave).
+    user: number?,
 }
 
 -- A named operation (requirement A4): changes `data` in place and returns true, or refuses,

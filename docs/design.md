@@ -51,6 +51,7 @@ is at the end of that list.
 30. [Codec and migration lists](#30-codec-and-migration-lists)
 31. [The developer surface after three adoptions](#31-the-developer-surface-after-three-adoptions)
 . [Orders and staged rollouts](#33-orders-and-staged-rollouts)
+34. [The shared mode](#34-the-shared-mode)
 
 ## 1. Principles
 
@@ -5784,3 +5785,274 @@ reads: the unknown field of a zone is ignored.
 **Left.** 40 seeds of the scenario; the measurement on the real service (`keyInfoInTransform`).
 The field `revisionCreateTime` of an Open Cloud entry was measured on 2026-12-02 (section 0 of
 the requirements).
+
+## 34. The shared mode
+
+Requirement P6, deferred since version 1 (29.7). Data several servers write at once with no
+single owner: a guild (its members, its bank), a global counter (eggs hatched), a custom
+leaderboard, the pot of a world event. Version 8 moved world state, a player's part of a world
+and the reading of an absent player elsewhere (a `session` world record, a member record, a view),
+so what is left is small, and this section keeps it small: three uses, one key per shared value,
+no new protocol for ownership.
+
+### 34.1 The shape
+
+A shared value is **one key that every server writes with `UpdateAsync`, through operations run
+inside the transform** on what the key holds, never on what a server read before. There is no
+owner, no epoch and no lease on the shared key: the service serialises the writes of one key
+(a write commits only if the key was not written since the transform read it, section 0, Q8), so
+two servers can never both spend the same coin of a bank, and an operation needs no lock to see
+the current value. What the shared mode adds is what makes that safe under the faults of the
+bench:
+
+- **Applied once.** A write that landed and raised, a frozen server's write that lands late, a
+  retry: each operation carries `(writer, seq)`, and the key keeps, per writer, the last `seq` it
+  applied. A replay is answered from that log and changes nothing (34.4).
+- **Value under the player's lease.** Value enters or leaves a shared value only paired with a
+  change of a player's record, which the player's `session` holds (P1 to P3) and which moves value
+  only while its lease is confirmed (P2). The change of the player's record and an intent are one
+  change of memory, the intent is sent only once a save carried it, and its answer is applied to
+  the record once (34.5). This is the "intent in the player's own record first, then the shared
+  key" of 29.7.
+
+**Why no lease on the shared key.** P6 asked for "a short lease per key, so value never leaves
+two servers at once". That lease protects a value a server holds in memory and spends from
+there. The shared mode never spends from memory: a withdrawal is decided by the transform, on the
+value the key holds at the instant it commits, and a refusal (not enough coins) is decided there
+too. A lease would cost a holder, a takeover wait (P3) and a release on every server that touches
+a guild, for nothing the transform does not already give. The lease that matters is the
+player's: the coins that leave a player for the bank leave a record held under a confirmed lease
+(P2), exactly as a transfer does (T1).
+
+**Convergent, not last writer wins.** An operation is a pure function of the current value and
+its arguments: `bank += amount`, `members[id] = true`, `count += 1`. It need not commute with
+the others, since the service applies them one at a time; it must be written as a change, never
+as "set what I read", which is the lost update this mode exists to avoid. Nothing is ordered by a
+clock: the order is the order of commits, and each value carries a logical `version`, one more at
+every write, which the log of writers is bounded by (34.4). A map of "last writer wins" is an
+operation that compares a version the game keeps in the value, never a date (lessons of
+server-sync, P6).
+
+### 34.2 The API
+
+A module, as the inbox is, because the player half lives in a zone of the player's record and
+the plug-in interface (11.1) already gives what it needs: a zone, `afterSave`, `resolveOnLoad`,
+`host.apply`, `beforeClose`.
+
+```lua
+type Guild = { bank: number, members: { [string]: boolean } }
+local guilds = PlayerData.createShared(playerData, {
+    kind = "guild",                          -- the store: one per kind (34.3)
+    default = { bank = 0, members = {} } :: Guild,
+})
+-- On the handle, where T is known: no annotation on `guild` or `args` (9.4).
+local deposit = guilds.operation({
+    name = "Guild.deposit",
+    run = function(guild, args: { amount: number })
+        guild.bank += args.amount
+        return guild, nil
+    end,
+})
+local withdraw = guilds.operation({
+    name = "Guild.withdraw",
+    run = function(guild, args: { amount: number })
+        if guild.bank < args.amount then
+            return nil, "Poor"                -- refused: nothing changes
+        end
+        guild.bank -= args.amount
+        return guild, nil
+    end,
+})
+-- The side of each on the player's record: operations of the player instance, same arguments.
+guilds.withPlayer(deposit, { take = takeCoins, giveBack = giveCoins })
+guilds.withPlayer(withdraw, { give = giveCoins })
+guilds.forget(function(guild, userId) guild.members[tostring(userId)] = nil return guild end)
+
+guilds.applyFor(player.UserId, guildId, deposit, { amount = 50 })  -- Pending<nil>, never yields
+guilds.apply("eggs", hatched, nil)                                    -- no player: the server writes
+local guild = guilds.read(guildId)                                    -- cached, frozen, never yields
+local fresh = guilds.readAsync(guildId)                               -- Result<T>, yields when stale
+```
+
+- `operation({ name, run })`: `run` is pure and never yields (A12), on a private copy, as an
+  operation of a slice. Nil refuses, its second result is the `detail` of the `Refused` (it must
+  be storable: it is kept in the key for a replay).
+- `withPlayer(operation, { take?, give?, giveBack? })`: the side of an operation on the player's
+  record, operations of the player instance run with the same arguments: `take` with the intent,
+  in one change (a move of value out of the player, refused unless `canMoveValue`), `give` once
+  the shared write applied, `giveBack` once it was refused. A call of its own rather than fields
+  of `operation`: LuauSolverV2 types no parameter of `run` when the same table holds a field read
+  from a local (`take = game.spend`), measured with luau-lsp 1.69.0 (requirements, section 0).
+- `applyFor(id, sharedId, operation, args)`: the player path (34.5). Exactly once, across
+  crashes. Settles `done` when the shared write applied and `give` ran; `failed` with `Refused`
+  and the operation's detail, or with the reason `take` answered; `unresolved` with
+  `SessionEnded` when the session ended first (the next load of the record finishes it).
+- `apply(sharedId, operation, args)`: the server path, for what no player owns (a counter, an
+  event pot fed by the server). At most once: an operation still queued when the server crashes
+  is lost, and one that was sent may or may not have landed. An operation with `take`, `give` or
+  `giveBack` raises there: value never enters a shared value from nowhere.
+- `read(sharedId)`: the value this server last saw, frozen, nil when it never saw the key.
+  `readAsync(sharedId)`: the same when seen less than `readSeconds` ago (30), otherwise one read
+  without the cache (`getFresh`), shared by every caller in flight. An absent key reads as the
+  default: a shared value has no creation, the game keeps existence in the value if it needs it.
+- `forget(fn)` and `forgetAsync(sharedId, userId)`, `eraseAsync(sharedId)`: erasure (34.8).
+- Options: `kind` (letters, digits, `_` and `-`), `default`, `maxBytes` (the bound of the value,
+  100 000 bytes), `maxWriters` (the bound of the log, 1 000), `flushSeconds` (the least time
+  between two writes of one key by one server, 6), `readSeconds` (30), `maxPending` (operations
+  waiting per key on a server, and intents per player and kind, 200 and 20). An unknown option
+  is refused (C2).
+
+An `unlocked` instance refuses the module, as every module that moves value (C3, 18.2).
+
+### 34.3 The stored form and the name
+
+The store is `<game>.shared-<kind>.<env>.v<dataVersion>` (with the place and test run parts of
+11.7, through `buildName`), the key the id the game gives, built as a world's key (`w<id>`). The
+stores of a shared kind follow the game, environment and data version of the instance, so a
+change that renames the profile store renames them too, and the manifest (N5) watches the
+profile store for both.
+
+```
+{
+    shared = 1,                 -- the format: neither a session nor an unlocked record
+    version = 42,               -- one more at every write that changed the value or the log
+    data = { ... },             -- the game's value, as stored (no codec)
+    writers = {                 -- the log: per writer, the last seq applied, the version it
+        ["8f0c..."] = {         -- wrote at, and the refusals of its last write by seq
+            seq = 17, at = 41, refused = { ["16"] = "Poor" },
+        },
+    },
+    floor = 12,                 -- the highest `at` of a writer the bound evicted
+    erased = nil,               -- true once erased (34.8): no data, every write refused
+}
+```
+
+Writers are random ids (a GUID per instance and kind for the server path, a GUID kept in the
+player's zone for the player path): the key names no player through the log. The value has no
+codec and no migration: a stored value is filled from `default` for the fields it lacks
+(`fillFromDefault`) and validated by the validator inferred from `default` (`inferValidator`), as
+a slice with no codec. A change of shape that is not an added field is a new kind.
+
+### 34.4 The write: one transform per key, the log of writers
+
+A server keeps, per key, the operations waiting to be sent: those of its own writer and the
+intents of the players it holds whose save carried them. One `UpdateAsync` carries all of them,
+grouped by writer, each with its `seq`, its operation's name, its arguments and `seen`, the
+version this server had seen of the key when the operation was made. The transform
+(`sharedTransform`, pure) walks the writers in a fixed order and, for each operation in `seq`
+order:
+
+1. `seq` at or below the writer's `seq` in the log: applied before. Its answer is the refusal the
+   log holds for it, or applied. Nothing changes.
+2. The writer is not in the log, the operation was sent before (a retry) and `floor` is above its
+   `seen`: it may have landed and its writer been evicted since. Its answer is `Unknown`, it is not
+   applied, and the game is told (`unresolved`). The bound makes this need `maxWriters` other
+   writers between a write and its retry: it is reported, never guessed.
+3. Otherwise `run` on a copy of the value, with the size and validator checks of a slice: a
+   refusal, a raise (`Raised`, with the stack), a value that is not storable or valid (`Invalid`)
+   or too large (`TooLarge`) refuses this operation alone, and the next one runs on the value as
+   it was.
+
+The writer's entry then holds the highest `seq` of the call, `at` the new version, and the
+refusals its owner may still ask for: every call carries `ack`, the highest `seq` whose answer
+the writer keeps for good (for a player, the intents below the lowest one a saved snapshot of the
+record still holds; for the server path, every answer it settled), and the log forgets the
+refusals at or below it. Without `ack`, an intent answered `Refused` in memory, then a new intent
+sent after a save that still carried the first one waiting, then a crash, would read "applied"
+at the next load: the refusal would have gone with the second call.
+When the log has more than `maxWriters` entries, the oldest by `at` go, and `floor` keeps the
+highest `at` evicted. A call where every operation was answered from the log writes nothing (the
+transform cancels); a cancelled transform may have read this server's cache (6.5), but the cache
+only ever shows a past value, and an operation applied in the past is applied now.
+
+**Sending.** One write in flight per key and server; the next one leaves `flushSeconds` after the
+previous one left, with everything that waits then (a burst of a hundred deposits on one server
+costs one write). The first operation on a quiet key leaves at once. A failed call (`Failed`,
+`Unknown`, a throttle) keeps the operations, marks them sent, and is tried again after a
+back-off (`nextBackoff`, from `flushSeconds` to 60 s), so an outage costs one attempt a minute per
+key and server. The write draws on the server's `UpdateAsync` budget, and waits while that budget
+is below the floor the saves of the sessions keep (E3, `BudgetFormat`): a shared key never delays
+a player's save. A confirmed call settles each operation and puts the value it wrote in the cache
+of `read`.
+
+### 34.5 The player path
+
+The zone `shared.<kind>` of the player's record (an owner zone: memory wins at the merge):
+`{ writer = <GUID>, next = <seq>, intents = { [seq] = { key, operation, args, seen } } }`.
+
+1. `applyFor` refuses at once, changing nothing: `NotLoaded`, `NotConfirmed` (an operation with
+   `take`, while value may not leave), `Limited` (`maxPending` intents), `Invalid` (arguments a
+   data store refuses), what `take` answers. Otherwise, in one change of memory: `take` runs
+   (`host.apply`, origin `debit`), and the intent joins the zone with the next `seq`. A save is
+   asked for at once.
+2. Once a save that carried the intent is `Saved` (`afterSave`), it joins the queue of its key.
+   Never before: an intent a crash lost was never sent, and the coins `take` took were lost with
+   it, in the same write.
+3. The answer, while the session is held, is applied in one change: `give` (origin `credit`) or
+   `giveBack` (origin `credit` too: no `allow` hook refuses it), and the intent leaves the zone.
+   The next save carries both. A crash before that save loses both, and step 4 does them again.
+4. At a load (`resolveOnLoad`), the intents the record holds join the queue as retries (they may
+   have been sent by the server that held the record). The log answers them as step 1 of 34.4
+   does, and step 3 applies the answer once. A load does not wait for them: the player plays, and
+   `give` lands a round trip later.
+5. A release writes the intents still waiting; its `afterSave` sends those not sent yet, so a
+   deposit reaches the bank even when the player leaves at once. Their answer is applied at the
+   next load of the record.
+
+Why `ack` is enough: a player's intents are sent only after a save carried them, by the server
+that holds the record, and `ack` comes from what a saved snapshot holds. A server that held it
+before and lost it (P1) may replay an older call with an older `ack`, and read "applied" for an
+intent the log forgot; the change it makes then is in its memory only, which its writes can
+never save (P1). The record the key keeps is answered by its holder.
+
+### 34.6 Faults
+
+| Fault | What happens |
+|---|---|
+| Conflict (two servers write the key at once) | The service runs the transform again on the new value; the transform is pure, and the log answers what the first run applied |
+| Throttle, `Failed` | The operations stay queued, the call is tried again after a back-off |
+| A write that lands and raises (`Unknown`) | The retry finds the writer's `seq` in the log: answered, not applied again |
+| Frozen server | Its write in flight lands when it lands, its retry is answered from the log; its players' records are taken elsewhere, and `take` is refused once its lease lapsed (P2). Its intents are carried by the new holder, from the record |
+| Crash | Server path: what was queued is lost, what was sent landed once or never. Player path: the intents are in the record, finished at its next load |
+| Outage | Operations wait, bounded by `maxPending` per key (`Limited` beyond), tried once a minute; a player's intents wait in the record |
+| Shutdown | `beforeClose` sends what waits, within the plug-in's few seconds; the releases then write the intents still waiting |
+
+### 34.7 Budget and size
+
+Each server writes a key at most once every `flushSeconds`: with 50 servers on one guild, about
+eight writes a second on the key at the worst, and conflicts cost the service reruns, not this
+server's budget. The documented limit of writes per key (4 MB a minute) is unconfirmed (section
+0): a value is bounded by `maxBytes` (100 000) and the log by `maxWriters` (about 60 bytes an
+entry), so a key stays under 200 KB. What one key cannot carry (a guild of thousands, a counter
+written by every server every second) is the game's to split: several keys, one per shard, each
+its own `sharedId`, read and added by the game. Reads cost one `GetAsync` per key per
+`readSeconds` on a server that asks.
+
+### 34.8 Erasure (X5)
+
+A shared key names no player but in the game's value (a member list, a leaderboard). No erasure
+template can name it (its key holds no user id, section 0), so it goes through the webhook path
+of X5: the game's handler calls `forgetAsync(sharedId, userId)` for the keys the player's record
+names (read before the record is erased), which runs the `forget` the kind declared, as an
+operation of the server path, and waits for its answer; then `eraseAsync` of the player. The
+intents of the player's zone go with the record. `eraseAsync(sharedId)` empties a whole key (a
+disbanded guild): the key keeps `{ shared = 1, erased = true, version }`, every later write is
+refused with `Erased`, and its versions expire after 30 days (section 0).
+
+### 34.9 What it does not do
+
+- No value moves between two shared keys, and none leaves a shared key but to a player's record.
+- No push between servers (no MessagingService, P5): a server sees another's write at its next
+  write or read, at most `readSeconds` later for a read.
+- No codec, no migration of a shared value; no ordered leaderboard service (a top list is an
+  operation over a bounded value).
+- Not for a world's state (a `session` world record, T4) nor for reading another player (a view,
+  A17).
+- The server path is at most once: a game that must count every event across crashes sends it
+  through a player's record (`applyFor`).
+
+**Credits.** The intent first in the owner's record, sent after its save and applied once by a
+sequence number, is the inbox's own (11.3). The per-writer sequence number answered from a log
+is the delivery of operation-based replicated data types (Shapiro et al., 2011), here with the
+service as the one replica. The owner's research notes were not reachable from this worktree:
+no idea of another library's code is taken here.

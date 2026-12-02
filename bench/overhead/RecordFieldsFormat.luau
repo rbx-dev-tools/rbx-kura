@@ -213,6 +213,14 @@ local FIELDS: { OverheadTypes.Field } = {
         requirement = "T1, I1: a dropped item exists once",
         empty = "while nothing lies on the ground",
     },
+    {
+        path = "meta.shared.<kind>",
+        owner = "shared",
+        holds = "per shared kind, the record's writer id, its next sequence number and its intents",
+        bound = "one per kind; 20 intents (`maxIntents`), about 90 bytes plus the arguments each",
+        requirement = "P6: value moves between a record and a shared key exactly once",
+        empty = "before the player's first `applyFor` on that kind",
+    },
 }
 for _, field in FIELDS do
     table.freeze(field)

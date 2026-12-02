@@ -110,6 +110,17 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 ### Added after the first draft of 0.1.0
 
+- **Shared data: guilds and counters** ([module page](docs/modules/shared.md), design 34).
+  `createShared(playerData, { kind, default })` gives a value several servers write at once,
+  in a key of its own with no lease: a guild, a global counter, a custom leaderboard. Its
+  operations are pure and run inside the write; each is applied once per writer and sequence
+  number. `applyFor(userId, sharedId, operation, args)` goes through an intent in the player's
+  record and is exactly once; `withPlayer(operation, { take, give, giveBack })` moves coins or
+  items with it, whole. `apply(sharedId, operation, args)` is at most once, from the server.
+  `read`, `readAsync`, `forget`, `forgetAsync` and `eraseAsync` complete it; the options are
+  `maxBytes`, `maxWriters`, `flushSeconds`, `readSeconds`, `maxPending` and `maxIntents`. An
+  `unlocked` instance refuses it.
+
 - **The request budget.** With the `Enum` global given to `createRobloxServices`, the library
   reads the budget of the server and keeps its own writes within a share of what the players
   bring; `budgetReserve` (0.5 by default) is the share left to the game. Under pressure a

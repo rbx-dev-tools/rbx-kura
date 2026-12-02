@@ -64,6 +64,7 @@ return table.freeze({
         "renewals",
         "unlocked",
         "budgetHold",
+        "shared",
         "support",
     }),
     -- Events that belong to no scenario: the start, the end, what the library reported.
@@ -158,6 +159,18 @@ return table.freeze({
     -- A view answered from what a server kept does not yield; a read of the service takes tens of
     -- milliseconds at least.
     KEPT_VIEW_SECONDS = 0.01,
+    -- The `shared` scenario (requirement P6): the kind and the id of the counter, the roles that
+    -- write it at once, how many additions each makes and how far apart, and how long the role
+    -- that reads it waits for the others. Its key is read again at most a second after it was seen.
+    SHARED = "shared",
+    SHARED_KIND = "ctr",
+    SHARED_ID = "c1",
+    SHARED_ROLES = table.freeze({ "A", "B", "C" }),
+    SHARED_WRITES = 5,
+    SHARED_GAP_SECONDS = 0.3,
+    SHARED_FLUSH_SECONDS = 1,
+    SHARED_READ_SECONDS = 1,
+    SHARED_WAIT_SECONDS = 120,
     -- Saved by the holder of `support`, and what the restore to now must bring back.
     SUPPORT_COINS = 17,
 

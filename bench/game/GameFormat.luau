@@ -26,6 +26,8 @@ return table.freeze({
     CHEST_ATTEMPTS = 3,
     -- The fields of the data a profile may lack: a list the game reads as empty when absent.
     OPTIONAL_LISTS = table.freeze({ "ground" }),
+    -- The other fields a profile may lack: the guild of a library with the capability `shared`.
+    OPTIONAL_FIELDS = table.freeze({ "guild" }),
     -- The actions a turn picks from, with their weights. The order is the order of the draw.
     ACTIONS = table.freeze({
         table.freeze({ name = "earn", weight = 50 }),

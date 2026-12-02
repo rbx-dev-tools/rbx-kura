@@ -6,6 +6,7 @@ local InboxFormat = require("../modules/inbox/InboxFormat")
 local OrdersFormat = require("../modules/orders/OrdersFormat")
 local ReceiptFormat = require("../modules/receipts/ReceiptFormat")
 local RecordsTypes = require("../core/records/RecordsTypes")
+local SharedFormat = require("../modules/shared/SharedFormat")
 local TestingTypes = require("./TestingTypes")
 local TransactionFormat = require("../modules/transactions/TransactionFormat")
 
@@ -33,10 +34,20 @@ for _, entry in MODULE_ZONES do
 end
 table.freeze(MODULE_ZONES)
 
+-- The zones a module names per kind the game declares (A15): `shared.<kind>` for the shared mode.
+local MODULE_ZONE_PREFIXES: { { module: TestingTypes.ModuleName, prefix: string } } = {
+    { module = "shared", prefix = SharedFormat.ZONE_PREFIX },
+}
+for _, entry in MODULE_ZONE_PREFIXES do
+    table.freeze(entry)
+end
+table.freeze(MODULE_ZONE_PREFIXES)
+
 local SNAPSHOT_KINDS: RecordsTypes.KindsConfig = { slot = {}, member = {} }
 
 return table.freeze({
     MODULE_ZONES = MODULE_ZONES,
+    MODULE_ZONE_PREFIXES = MODULE_ZONE_PREFIXES,
     -- The instance the declarations are loaded on.
     CHECK_GAME = "check",
     CHECK_SERVER = "declarations",

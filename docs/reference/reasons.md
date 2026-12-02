@@ -115,13 +115,13 @@ The last column starts with the advice of `adviceFor` above:
 | `NotLoaded` | This server holds no session for the id. | Retry once the player is loaded (`observe`, `signals.loaded`); show nothing meanwhile. |
 | `Releasing` | The session is being released, or a teleport of it is under way. From a teleport: a release was asked for meanwhile (the player left), and the player was not sent. | Ignore: the player is leaving. |
 | `Closing` | The server is shutting down. An announced restart closes nothing: every record is saved at the announcement and again shortly before the time, and the sessions go on until the real shutdown. | Ignore: the next server loads the record. |
-| `Refused` | The operation or the edit returned `nil`; `detail` is the second result of the operation. | Tell the player why (not enough coins). |
+| `Refused` | The operation or the edit returned `nil`; `detail` is the second result of the operation. From a shared operation (`createShared`): its `run` refused inside the write, and `detail` is what it returned. | Tell the player why (not enough coins). |
 | `NotConfirmed` | Value would move and this server's ownership is not confirmed ([When value can move](../concepts/moving-value.md)). | Retry shortly; grey out the button with `canMoveValue`. |
 | `Busy` | A trade reserves the slice until it is decided. From a teleport: a reserved slice still had something to collect after a few seconds, so nothing was written and the session goes on. | Retry in a second. |
 | `Closed` | A switch is off or cannot be read, or a plug-in or an `allow` hook of yours says the feature is closed. | Tell the player it is closed for now. |
-| `Limited` | A rate limit: the `rateLimit` plug-in, or an `allow` hook of yours. From `viewAsync`: the read budget the loads need, the views' reads a minute, or a throttle code a few seconds ago; nothing was sent. | Tell the player to slow down. |
+| `Limited` | A rate limit: the `rateLimit` plug-in, or an `allow` hook of yours. From `viewAsync`: the read budget the loads need, the views' reads a minute, or a throttle code a few seconds ago; nothing was sent. From a shared kind: `maxPending` operations wait for the key on this server, or `maxIntents` intents in the record. | Tell the player to slow down. |
 | `Invalid` | The new value does not pass the validator of the slice, or a data store would not take it. A transfer or a drop with arguments that cannot be stored, a trade with no participant or more than four, and a player text that is not UTF-8 answer it too. | Fix the operation; for a player's text, tell the player. |
-| `TooLarge` | The slice would pass its `maxBytes`, or a player's text its `maxLength`. | Fix: raise the limit or keep less. For a text, tell the player to shorten it. |
+| `TooLarge` | The slice would pass its `maxBytes`, a shared value its own `maxBytes` (the operation is refused inside the write), or a player's text its `maxLength`. | Fix: raise the limit or keep less. For a text, tell the player to shorten it. |
 | `Duplicate` | An operation that declares a `marker` was applied to a record that holds that marker already (`detail` is its name), or a step of `applyAll` repeats one (A26). An `allow` hook of yours may use it too. | Ignore: it is done already. Tell the player it was claimed. |
 | `SeveralRecords` | The steps of `applyAll` name more than one player. | Fix: move value between players with [transfers](../modules/transfers.md) or [trades](../modules/trades.md). |
 | `Raised` | Game code raised. `detail` holds `kind`, `message` and `traceback`. | Fix the function the traceback names. |
@@ -137,8 +137,8 @@ The last column starts with the advice of `adviceFor` above:
 | `NewerData` | The record holds a slice at a codec version or a migration version above the lists this build declares: a newer build wrote it. | Tell the player to rejoin, to land on an up-to-date server. |
 | `MigrationFailed` | A migration step raised, or produced a value its validator (or the slice's) refuses. The warning names the slice and the step. | Operator: correct the migration; nothing was written. |
 | `UnknownKeys` | Opt-in, with `unknownSlices` set to `"refuse"` (A21): the record holds a slice this build does not declare (a slice removed by mistake, a record a newer build wrote). The warning names the slice. A field of a slice is not searched: a slice that must refuse one has a strict `validate` ([recipe](../guides/recipes.md#a-strict-shape-for-a-slice)), and its load is then `Corrupt`. | Operator: nothing was written, not even a release; declare the slice again, or retire it with a move. |
-| `Erased` | The record was erased. | Tell the player. |
-| `Unresolved` | A module could not settle what the record held (a trade whose decision cannot be read). A trade whose outcome is not known yet answers it too. | Retry later. For a trade, ask `transactions.outcome`; never undo it yourself. |
+| `Erased` | The record was erased, or the shared key (`eraseAsync`): every later operation on it is refused. | Tell the player. |
+| `Unresolved` | A module could not settle what the record held (a trade whose decision cannot be read). A trade whose outcome is not known yet answers it too. A shared operation whose writer the key forgot (`maxWriters`) while it may have landed: it is not applied again. | Retry later. For a trade, ask `transactions.outcome`; never undo it yourself. |
 | `OtherMode` | An `unlocked` instance met a record of the session mode. | Fix: give each instance its own `game` prefix. |
 | `Held` | A quiet load (`loadAsync(id, nil, "quiet")`) found a server that uses the record. | Retry later: a tool never takes a record from players. |
 | `Left` | `waitForLoad`: the player left this server before their record was loaded. | Ignore: the next server loads it. |
@@ -163,7 +163,7 @@ A teleport also answers `NotLoaded`, `Releasing`, `Closing` and `Busy`.
 | `SameRecord` | A transfer from a record to itself. | Tell the player; better, do not offer it. |
 | `NoTarget` | The target of a transfer cannot be named. | Fix the id you pass. |
 | `OutboxFull` | 20 transfers of the sender are not acknowledged yet. | Tell the player to wait. |
-| `SessionEnded` | The sender's session ended before the delivery was confirmed. The status is `"unresolved"`. | Tell the player it is on its way. **Never give it back**: it is delivered at the sender's next load if the debit was saved. |
+| `SessionEnded` | The sender's session ended before the delivery was confirmed, or before a shared operation of `applyFor` was answered. The status is `"unresolved"`. | Tell the player it is on its way. **Never give it back**: it is delivered at the sender's next load if the debit was saved. |
 | `AlreadyDropped` | The item is on the ground already. | Ignore. |
 | `NotOnGround` | The item is no longer on the ground. | Tell the player someone took it. |
 | `Withdrawn` | The sender took the transfer back (`inbox.withdraw`): its debit was given back. | Ignore. |

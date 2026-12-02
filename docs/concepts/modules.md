@@ -9,6 +9,7 @@ The core knows ownership, conditional writes, slices and operations, and nothing
 | [Transfers and dropped items](../modules/transfers.md) | Games with gifts, items another player can pick up, deposits into another key | T1, T3, T4, I1 |
 | [Orders](../modules/orders.md) | Any game with support, event rewards, compensations, codes or refunds: a change asked for a player who may be anywhere | T3, T6, X4 |
 | [Trades](../modules/trades.md) | Games where two players exchange items, all or nothing | T2, T6 |
+| [Shared data](../modules/shared.md) | Games with guilds, clans or global counters: a value several servers write at once, with no owner | P6 |
 | [Audit events](../modules/audit-and-switches.md#audit-events) | Every game in production, to see its economy | A4, I2, I5 |
 | [Switches](../modules/audit-and-switches.md#switches) | Every game in production, to turn a feature off live | X1 |
 
@@ -32,6 +33,7 @@ local receipts = PlayerData.createReceipts(playerData)
 | inbox | `createInbox`, and `sweepOutbox` for a tool |
 | drops | `createDrops` |
 | transactions | `createTransactions`, and `sweepTransactions` for a tool |
+| shared | `createShared` |
 | audit | `createAudit`, `createAnalyticsSink`, `mapEconomyEvents` |
 | switches | `createSwitches` |
 | player text | `createPlayerText`, `createRobloxTextFilter` |

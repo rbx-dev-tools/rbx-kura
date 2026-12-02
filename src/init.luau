@@ -22,6 +22,7 @@ local PlayerDataTypes = require("@self/PlayerDataTypes")
 local PlayerTextTypes = require("@self/modules/playerText/PlayerTextTypes")
 local ReceiptTypes = require("@self/modules/receipts/ReceiptTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
+local SharedTypes = require("@self/modules/shared/SharedTypes")
 local SwitchTypes = require("@self/modules/switches/SwitchTypes")
 local TransactionTypes = require("@self/modules/transactions/TransactionTypes")
 local bindPlayers = require("@self/core/store/bindPlayers")
@@ -40,6 +41,7 @@ local createPlayerText = require("@self/modules/playerText/createPlayerText")
 local createReceipts = require("@self/modules/receipts/createReceipts")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
 local createRobloxTextFilter = require("@self/core/services/createRobloxTextFilter")
+local createShared = require("@self/modules/shared/createShared")
 local createSwitches = require("@self/modules/switches/createSwitches")
 local createTransactions = require("@self/modules/transactions/createTransactions")
 local erasurePatterns = require("@self/core/naming/erasurePatterns")
@@ -158,6 +160,11 @@ export type Drops = DropTypes.Drops
 export type PlayerText = PlayerTextTypes.PlayerText
 export type TextEntry = PlayerTextTypes.Entry
 export type Audit = AuditTypes.Audit
+-- Data several servers write at once (P6, design 34): a guild, a counter.
+export type Shared<T> = SharedTypes.Shared<T>
+export type SharedDefinition<T> = SharedTypes.Definition<T>
+export type SharedOperation<A, R, T> = SharedTypes.Operation<A, R, T>
+export type SharedOperationDefinition<T, A, R> = SharedTypes.OperationDefinition<T, A, R>
 export type AuditSink = AuditTypes.Sink
 -- What the tools of the package take and answer (`sweepOutbox`, `sweepTransactions`).
 export type InboxLimits = InboxTypes.Limits
@@ -206,6 +213,8 @@ return {
     createTransactions = createTransactions,
     -- For a tool: clears orphan transactions (T6).
     sweepTransactions = sweepTransactions,
+    -- Data several servers write at once with no owner: a guild, a global counter (P6, design 34).
+    createShared = createShared,
     -- Features a game turns off live (X1).
     createSwitches = createSwitches,
     -- Items dropped on the ground and picked up by someone else (T1); built on the inbox.
