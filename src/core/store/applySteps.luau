@@ -43,6 +43,7 @@ local askAllow = require("./askAllow")
 local callGame = require("../../libraries/callGame")
 local changeRefusal = require("../session/changeRefusal")
 local classifyFlow = require("../operations/classifyFlow")
+local countMarkers = require("../operations/countMarkers")
 local failureVerb = require("../../libraries/failureVerb")
 local findEditLowered = require("./findEditLowered")
 local keepMarkers = require("../operations/keepMarkers")
@@ -182,6 +183,11 @@ local function applySteps(
             held = known
             if not decided and (marked[markerName] or known[markerName] ~= nil) then
                 return refuseStep("Duplicate", markerName, index, planned, { kind = "rule" }), results, applied
+            end
+            -- The zone is bounded: past `MAX_MARKERS` a new marker is refused, so the grant is
+            -- never given without the marker that keeps it from being given twice.
+            if not decided and countMarkers(known, marked) >= MarkerFormat.MAX_MARKERS then
+                return refuseStep("TooMany", markerName, index, planned, { kind = "rule" }), results, applied
             end
             marked[markerName] = true
         end

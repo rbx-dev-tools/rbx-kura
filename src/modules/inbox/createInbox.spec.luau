@@ -4,8 +4,7 @@ local TransferFormat = require("../../../bench/transfers/TransferFormat")
 local TransferGameTypes = require("../../../bench/transfers/TransferGameTypes")
 local TransferTypes = require("../../../bench/transfers/TransferTypes")
 local findStored = require("../../../bench/transfers/findStored")
-local pairKey = require("../../../bench/transfers/pairKey")
-local pairNumber = require("../../../bench/transfers/pairNumber")
+local numberOf = require("../../../bench/transfers/numberOf")
 local readBalance = require("../../../bench/transfers/readBalance")
 local runOnStage = require("../../../bench/transfers/runOnStage")
 local shaped = require("../../../bench/transfers/shaped")
@@ -16,11 +15,13 @@ local MAIL: TransferGameTypes.Mail = { wrote = {}, letters = {} }
 
 return function(spec: SpecTypes.Spec)
     spec.test("on one server the credit goes to memory and the target's save confirms it", function(expect)
+        local first = 0
         local world = runOnStage(1, function(stage)
             local a = stage.node("A")
             startPair(stage, a, a)
             local gift = stage.gift(a, 1001, 1002, 30)
             assert(gift ~= nil, "no gift")
+            first = numberOf(gift)
             expect.equal(readBalance(a, 1001), 70, "the debit is in memory at once")
             expect.equal(readBalance(a, 1002), 0, "nothing reaches the target before the source's save")
             expect.equal(gift.status(), "pending")
@@ -33,20 +34,22 @@ return function(spec: SpecTypes.Spec)
         end)
         local source, target = findStored(world, "player/u1001"), findStored(world, "player/u1002")
         assert(source ~= nil and target ~= nil, "no source")
-        expect.equal(source.sent, { ["player/u1002"] = pairNumber(world, "player/u1001", 1) })
+        expect.equal(source.sent, { ["player/u1002"] = first })
         expect.equal(source.outbox, {})
-        expect.equal(target.applied, { ["player/u1001"] = pairNumber(world, "player/u1001", 1) })
+        expect.equal(target.applied, { ["player/u1001"] = first })
         expect.equal(target.inbox, {}, "the key's inbox was never used")
         expect.equal(shaped(COINS, target.record.data.coins).balance, 30)
     end)
 
     spec.test("on another server the entry goes to the key and its owner credits it", function(expect)
+        local second = 0
         local world = runOnStage(2, function(stage)
             local a, b = stage.node("A"), stage.node("B")
             startPair(stage, a, b)
             local gift = stage.gift(a, 1001, 1002, 30)
             local letter = stage.letter(a, 1001, 1002)
             assert(gift ~= nil and letter ~= nil, "no gift")
+            second = numberOf(letter)
             stage.sleep(2)
             expect.equal(gift.status(), "done", "done once the entry is in the target's key")
             expect.equal(readBalance(b, 1002), 0, "its owner has not saved since")
@@ -57,7 +60,7 @@ return function(spec: SpecTypes.Spec)
         end)
         local target = findStored(world, "player/u1002")
         assert(target ~= nil, "no target")
-        expect.equal(target.applied, { ["player/u1001"] = pairNumber(world, "player/u1001", 2) })
+        expect.equal(target.applied, { ["player/u1001"] = second })
         expect.equal(target.inbox, {}, "credit, mark and removal were one write")
     end)
 
@@ -72,7 +75,7 @@ return function(spec: SpecTypes.Spec)
             local waiting = findStored(stage.world, "player/u1002")
             assert(waiting ~= nil, "no waiting")
             expect.equal(waiting.record.meta.owner.sessionId, nil)
-            expect.truthy(waiting.inbox[pairKey(stage.world, "player/u1001", "player/u1001", 1)] ~= nil, "in the inbox")
+            expect.truthy(waiting.inbox[`player/u1001#{numberOf(gift)}`] ~= nil, "in the inbox")
             stage.join(b, 1002)
             expect.truthy(stage.joined(b, 1002, 30), "the record loads")
             expect.equal(readBalance(b, 1002), 30, "credited by the load")
@@ -206,7 +209,7 @@ return function(spec: SpecTypes.Spec)
             local a, b = stage.node("A"), stage.node("B")
             startPair(stage, a, nil)
             local heal = stage.world.faults.add({ kind = "error", op = "UpdateAsync", key = "u1002" })
-            stage.gift(a, 1001, 1002, 30)
+            local gift = stage.gift(a, 1001, 1002, 30)
             stage.sleep(3)
             stage.leave(a, 1001)
             stage.sleep(3)
@@ -217,50 +220,43 @@ return function(spec: SpecTypes.Spec)
             stage.sleep(2)
             local target = findStored(stage.world, "player/u1002")
             expect.truthy(
-                target ~= nil and target.inbox[pairKey(stage.world, "player/u1001", "player/u1001", 1)] ~= nil,
+                target ~= nil and target.inbox[`player/u1001#{numberOf(gift)}`] ~= nil,
                 "delivered by the load"
             )
         end)
     end)
 
     spec.test("a credit this build cannot apply is parked, and the pair goes on", function(expect)
+        local bonusKey, afterNumber = "", 0
         local world = runOnStage(8, function(stage)
             local a, b = stage.node("A"), stage.node("B", { knowsBonus = false })
             startPair(stage, a, b)
-            stage.bonus(a, 1001, 1002, 20)
+            bonusKey = `player/u1001#{numberOf(stage.bonus(a, 1001, 1002, 20))}`
             local after = stage.gift(a, 1001, 1002, 7)
+            afterNumber = numberOf(after)
             stage.sleep(25)
             expect.equal(readBalance(b, 1002), 7, "the gift after it arrived")
             expect.equal(after and after.status(), "done")
             local parked = b.inbox.parked(1002)
-            expect.truthy(
-                parked[pairKey(stage.world, "player/u1001", "player/u1001", 1)] ~= nil,
-                "parked under its key"
-            )
+            expect.truthy(parked[bonusKey] ~= nil, "parked under its key")
             expect.equal(b.core.counters["inbox.parked"], 1)
         end)
         local target = findStored(world, "player/u1002")
         assert(target ~= nil, "no target")
-        expect.equal(
-            target.applied,
-            { ["player/u1001"] = pairNumber(world, "player/u1001", 2) },
-            "applied moved past the parked entry"
-        )
-        expect.equal(
-            target.parked[pairKey(world, "player/u1001", "player/u1001", 1)].amounts,
-            { coins = 20 },
-            "its value is kept"
-        )
+        expect.equal(target.applied, { ["player/u1001"] = afterNumber }, "applied moved past the parked entry")
+        expect.equal(target.parked[bonusKey].amounts, { coins = 20 }, "its value is kept")
         expect.equal(target.inbox, {})
     end)
 
     spec.test("a transfer whose session ends unconfirmed is unresolved, and still in the key", function(expect)
+        local giftKey = ""
         local world = runOnStage(9, function(stage)
             local a = stage.node("A")
             startPair(stage, a, nil)
             local heal = stage.world.faults.add({ kind = "error", op = "UpdateAsync", key = "u1002" })
             local gift = stage.gift(a, 1001, 1002, 30)
             assert(gift ~= nil, "no gift")
+            giftKey = `player/u1002#{numberOf(gift)}`
             stage.sleep(3)
             stage.leave(a, 1001)
             stage.sleep(5)
@@ -269,10 +265,7 @@ return function(spec: SpecTypes.Spec)
             heal()
         end)
         local source = findStored(world, "player/u1001")
-        expect.truthy(
-            source ~= nil and source.outbox[pairKey(world, "player/u1001", "player/u1002", 1)] ~= nil,
-            "the next owner delivers it"
-        )
+        expect.truthy(source ~= nil and source.outbox[giftKey] ~= nil, "the next owner delivers it")
     end)
 
     spec.test("in tests, a credit that does not give what the debit took raises", function(expect)

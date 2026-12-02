@@ -4,7 +4,8 @@
 --
 -- A credit that cannot be applied (its operation is unknown to this build, refuses or raises) is
 -- parked, with `applied` advanced just the same: the pair is not blocked and the value is not
--- lost. A credit refused for a reason that passes (value cannot move, a transaction holds the
+-- lost (while `parked` holds fewer than `parkedMaxEntries`; past it the entry waits in the inbox).
+-- A credit refused for a reason that passes (value cannot move, a transaction holds the
 -- slice) is left for later, and nothing changes.
 --
 -- The caller gives the entries of one source in ascending order, each with a sequence number
@@ -16,6 +17,7 @@ local asTable = require("../../libraries/asTable")
 local checkCredit = require("./checkCredit")
 local entryKey = require("./entryKey")
 local readCounters = require("./readCounters")
+local storedDelivery = require("./storedDelivery")
 
 local function applyDelivery(
     state: InboxTypes.State,
@@ -30,11 +32,26 @@ local function applyDelivery(
     end
 
     local applied = readCounters(host.zone(session, InboxFormat.ZONE_APPLIED))
+    local parked: { [unknown]: unknown } = table.clone(asTable(host.zone(session, InboxFormat.ZONE_PARKED)) or {})
+    if not credit.ok then
+        local count = 0
+        for _ in parked do
+            count += 1
+        end
+        if count >= state.limits.parkedMaxEntries then
+            -- `parked` is full: the entry waits in the inbox, its pair stopped, until support
+            -- empties the zone. Nothing is lost and the zone stays bounded.
+            host.services.report.count("inbox.parkedFull", 1)
+            return "Later"
+        end
+    end
     applied[entry.from] = math.max(applied[entry.from] or 0, entry.seq)
+    local credited = state.creditedAt[session.sessionId] or {}
+    credited[entry.from] = host.services.clocks.clock()
+    state.creditedAt[session.sessionId] = credited
     host.setZone(session, InboxFormat.ZONE_APPLIED, applied)
     if not credit.ok then
-        local parked: { [unknown]: unknown } = table.clone(asTable(host.zone(session, InboxFormat.ZONE_PARKED)) or {})
-        parked[entryKey(entry.from, entry.seq)] = entry
+        parked[entryKey(entry.from, entry.seq)] = storedDelivery(entry)
         host.setZone(session, InboxFormat.ZONE_PARKED, parked)
         host.services.report.count("inbox.parked", 1)
         host.log("transfer", session, { outcome = "Parked", operation = entry.operation, counterpart = entry.from })

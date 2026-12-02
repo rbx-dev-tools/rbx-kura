@@ -29,9 +29,9 @@ return table.freeze({
     -- among them.
     ORDERS_MAX_PENDING = 100,
     ORDERS_MAX_PER_SENDER = 10,
-    -- The size of one order as stored (JSON). With the quota, it bounds the zone to a few hundred
-    -- kilobytes of the four megabytes of a key (E7).
-    ORDER_MAX_BYTES = 2000,
+    -- The size of one order as stored (JSON). With the quota, it bounds the zone to 50 KB of the
+    -- four megabytes of a key (E7, tunable C1): an order names an operation and small arguments.
+    ORDER_MAX_BYTES = 500,
     -- Order ids remembered as done per record, the rule of the receipts: a tool does not send
     -- this many orders to one player in the time it may retry one.
     DONE_KEPT = 500,

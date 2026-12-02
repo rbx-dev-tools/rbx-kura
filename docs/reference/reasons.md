@@ -67,7 +67,7 @@ local function adviceFor(reason: Kura.Reason): Advice
         return "fix"
     elseif reason == "OtherMode" or reason == "WrongKind" then
         return "fix"
-    elseif reason == "NotGranted" then
+    elseif reason == "NotGranted" or reason == "TooOld" then
         return "operator"
     elseif reason == "Corrupt" or reason == "MigrationFailed" or reason == "UnknownKeys" then
         return "operator"
@@ -170,6 +170,7 @@ A teleport also answers `NotLoaded`, `Releasing`, `Closing` and `Busy`.
 | `NotOnGround` | The item is no longer on the ground. | Tell the player someone took it. |
 | `Withdrawn` | The sender took the transfer back (`inbox.withdraw`): its debit was given back. | Ignore. |
 | `TooLate` | A withdrawal of a transfer that has left the sender, or is no longer in its outbox. | Tell the player it is on its way. |
+| `TooOld` | A transfer whose target forgot its sender (no transfer from it for 30 days) and whose number is at or below the target's floor: the target cannot tell whether it applied it. The entry stays in the sender's outbox, never credited twice. | Operator: support finds whether the target has it, then removes the entry or delivers it by an order. |
 | `Aborted` | The trade was aborted and nothing changed; `detail` says why. | Tell both players; they may try again. |
 
 A transfer whose target record was erased also settles as `"unresolved"`, with `Erased`: the entry stays in the sender's record.
@@ -189,7 +190,7 @@ The calls of the orders module (`apply`, `hold`, `lift`, `refund`) also answer `
 |---|---|---|
 | `WrongKind` | The slice belongs to another kind of record than the record's, or the id names a kind the instance does not declare in `kinds`. | Fix: read a slot's slices on the slot's id, and declare the kind. |
 | `NotListed` | A slot or a member record the index of the profile does not list as `ready`: never created, being deleted, or the profile is not held here. | Tell the player that save does not exist; create it with `createRecordAsync`. |
-| `TooMany` | The player has as many records of that kind as `kinds` allows. | Tell the player to delete one first. |
+| `TooMany` | The player has as many records of that kind as `kinds` allows; or a grant with a `marker` met a record that keeps 200 markers already (`detail` is the marker), or a drop met 50 items of the record on the ground (`detail` is `"ground"`). | Tell the player to delete one first, or to pick up an item; a game that names more than 200 markers per player is a bug. |
 
 `createRecordAsync` and `deleteRecordAsync` also answer `NotLoaded` (the profile is not held here), `Busy` (value is in flight) and `Held` (another server lives on the record).
 

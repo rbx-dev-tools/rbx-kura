@@ -20,7 +20,8 @@ local ZONES = { InboxFormat.ZONE_OUTBOX, InboxFormat.ZONE_INBOX, InboxFormat.ZON
 local function readCoreTransit(zones: { [string]: unknown }): { [string]: boolean }
     local waiting: { [string]: boolean } = {}
     for _, zone in ZONES do
-        for _, delivery in readDeliveries(zones[zone]) do
+        -- Only the arguments are read: which record holds the zone does not matter here.
+        for _, delivery in readDeliveries(zones[zone], "", zone == InboxFormat.ZONE_OUTBOX) do
             local args = asTable(delivery.args)
             local id = if args then args.id else nil
             if type(id) == "string" then

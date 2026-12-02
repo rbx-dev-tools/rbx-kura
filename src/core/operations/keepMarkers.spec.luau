@@ -51,6 +51,22 @@ return function(spec: SpecTypes.Spec)
         expect.equal(world.failures, {})
     end)
 
+    spec.test("past MAX_MARKERS a new marker is refused with TooMany and the grant is not given", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "job-a")
+        local _, redeem = declareGrants(game)
+        expect.truthy(game.store.loadAsync(USER_ID).ok, "loaded")
+        for index = 1, MarkerFormat.MAX_MARKERS do
+            expect.truthy(game.store.apply(USER_ID, redeem, `C{index}`).ok, "under the bound")
+        end
+        local over = game.store.apply(USER_ID, redeem, "ONEMORE")
+        expect.equal(over, { ok = false, reason = "TooMany", detail = "Code.ONEMORE" })
+        expect.equal(game.balance(USER_ID), 10 * MarkerFormat.MAX_MARKERS, "the refused grant gave nothing")
+        local again = game.store.apply(USER_ID, redeem, "C1")
+        expect.equal(again, { ok = false, reason = "Duplicate", detail = "Code.C1" }, "a kept one is still refused")
+        expect.equal(world.failures, {})
+    end)
+
     spec.test("the markers are saved with the grant, and hold on another server", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")

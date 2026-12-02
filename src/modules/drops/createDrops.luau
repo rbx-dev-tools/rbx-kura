@@ -24,6 +24,7 @@ local function createDrops(store: KuraTypes.Store, inbox: InboxTypes.Inbox, conf
         kinds = {},
         ground = {},
         returnSeconds = (config and config.returnSeconds) or DropFormat.DROP_RETURN_SECONDS,
+        maxItems = (config and config.maxItems) or DropFormat.GROUND_MAX_ITEMS,
     }
 
     host.register({

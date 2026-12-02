@@ -8,12 +8,13 @@ local asTable = require("../../src/libraries/asTable")
 local checkTransfers = require("./checkTransfers")
 local createPending = require("../../src/libraries/createPending")
 local deposit = require("../../src/modules/inbox/deposit")
+local limitsOf = require("../../src/modules/inbox/limitsOf")
 local resumeNow = require("../spec/resumeNow")
 local runInWorld = require("../spec/runInWorld")
 local runOnStage = require("./runOnStage")
 
 local A, B = "player/u1001", "player/u1002"
-local LIMITS: InboxTypes.Limits = { inboxMaxEntries = 100, inboxMaxPerSender = 10, outboxMaxEntries = 20 }
+local LIMITS: InboxTypes.Limits = limitsOf({ inboxMaxEntries = 100, inboxMaxPerSender = 10 })
 
 local function gift(seq: number, id: string, amount: number): InboxTypes.Delivery
     return {

@@ -27,7 +27,7 @@ local function withdraw(state: InboxTypes.State, fromId: KuraTypes.Id, key: stri
         return { ok = false, reason = "NotLoaded" }
     end
     local stored: { [unknown]: unknown } = asTable(host.zone(session, InboxFormat.ZONE_OUTBOX)) or {}
-    local entry = readDelivery(stored[key])
+    local entry = readDelivery(stored[key], key, session.record, true)
     local source = state.sources[session.sessionId]
     if entry == nil or source == nil or not source.unsent[key] then
         return { ok = false, reason = "TooLate" }

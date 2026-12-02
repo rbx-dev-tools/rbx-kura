@@ -11,7 +11,8 @@
 -- An operation refused for a reason that passes (the lease is not confirmed, a transaction holds
 -- the slice) leaves the order for later, and nothing changes. Refused for any other reason (the
 -- operation is unknown to this build, returned nil, raised), the order is done with its reason
--- kept in `ordersRefused`, so a tool reads it and it is never tried again.
+-- kept in `ordersRefused` as a summary (kind, sender, operation, reason, time), so a tool reads it
+-- and it is never tried again.
 local KuraTypes = require("../../KuraTypes")
 local OrdersFormat = require("./OrdersFormat")
 local OrdersTypes = require("./OrdersTypes")
@@ -43,7 +44,14 @@ local function refuse(
 ): OrdersTypes.ApplyOutcome
     local number = markDone(host, session, id)
     local refused = readRefused(host.zone(session, OrdersFormat.ZONE_REFUSED))
-    refused[id] = { order = order, reason = reason, number = number }
+    refused[id] = {
+        kind = order.kind,
+        by = order.by,
+        operation = order.operation,
+        reason = reason,
+        at = host.services.clocks.time(),
+        number = number,
+    }
     local numbers: { [string]: number } = {}
     for refusedId, entry in refused do
         numbers[refusedId] = entry.number

@@ -20,6 +20,8 @@ local MODULE_ZONES: { { module: TestingTypes.ModuleName, zone: string } } = {
     { module = "inbox", zone = InboxFormat.ZONE_OUTBOX },
     { module = "inbox", zone = InboxFormat.ZONE_PARKED },
     { module = "inbox", zone = InboxFormat.ZONE_INBOX },
+    { module = "inbox", zone = InboxFormat.ZONE_SENT_FLOOR },
+    { module = "inbox", zone = InboxFormat.ZONE_APPLIED_FLOOR },
     { module = "orders", zone = OrdersFormat.ZONE_ORDERS },
     { module = "orders", zone = OrdersFormat.ZONE_DONE },
     { module = "orders", zone = OrdersFormat.ZONE_REFUSED },
