@@ -2,6 +2,14 @@
 
 Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. `Kura.Reason` is one closed union of every reason, and this page lists them all.
 
+```lua
+store.apply(userId, spend, 10)  --> { ok = true, value = 90, data = { balance = 90 } }
+store.apply(userId, spend, 500) --> { ok = false, reason = "Refused", detail = 90 }
+store.apply(otherId, spend, 10) --> { ok = false, reason = "NotLoaded" }
+```
+
+`reason` says why, from the list below; `detail` is there when there is more to say, here what the operation returned with its refusal.
+
 A refusal changes nothing. A mistake in the program (an undeclared operation, a slice declared twice) **raises** instead: see [Troubleshooting](../guides/troubleshooting.md).
 
 ## Which calls answer what

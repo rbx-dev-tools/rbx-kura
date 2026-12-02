@@ -1,8 +1,114 @@
 # API reference
 
-The public API of version {{ kura.version }}, as a game uses it from the entry of the core, `require(ServerStorage.Packages.Kura)`, and the entry of each module it installed ([Installation](../installation.md)). The types in `src/KuraTypes.luau` and `src/ResultTypes.luau` are the authority; [Getting started](../getting-started.md) builds a game with them step by step, and [the example game](../guides/example-game.md) puts the same game in one module the specs run.
+Every public call of the library. Start with the cheat sheet: the calls a game uses most, each with what it answers. The tables after it list everything else.
 
-A **record** is what one data store key holds: a player's profile (all their slices), and, for games that use them, a save slot, a player's record inside a world, or a world record. Most calls take the `id` of a record: for a player's profile it is just their `UserId`. A **session** is this server's hold on a record ([Sessions](../concepts/sessions.md)).
+## Cheat sheet
+
+<!-- example: reference/cheatSheet -->
+```luau
+-- One store per game, created once, before anything else.
+local store = Kura.createStore({ storeName = "mygame" })
+
+-- A slice: a key and a default. A new player starts with the default.
+type Coins = { balance: number }
+local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
+
+-- An operation: a named change. It returns the new data, then a result; nil refuses.
+local earn = coins.operation({
+    name = "Coins.earn",
+    run = function(data, amount: number)
+        return { balance = data.balance + amount }, data.balance + amount
+    end,
+})
+local spend = coins.operation({
+    name = "Coins.spend",
+    run = function(data, amount: number): (Coins?, number)
+        if data.balance < amount then
+            return nil, data.balance -- refused: not enough coins
+        end
+        return { balance = data.balance - amount }, data.balance - amount
+    end,
+})
+
+-- A change of shape after release: a migration step, appended to the list, never edited.
+type BagV0 = { gold: number? }
+local bag = store.slice<<{ coins: number }>>({
+    key = "bag",
+    default = { coins = 0 },
+    migrations = {
+        {
+            up = function(old: BagV0)
+                return { coins = old.gold or 0 }
+            end,
+        },
+    },
+})
+
+-- The modules a game turns on, right after the store.
+local receipts = Receipts.create(store) -- developer products
+local inbox = Inbox.create(store) -- gifts between players
+local orders = Orders.create(store) -- admin changes to any player
+
+-- Display: called for every loaded player, then after every change.
+coins.observe(function(id, data)
+    print(id, data.balance) -- 1234567890 0, then 1234567890 100...
+end)
+-- React: the new value, the old one, and the operation that made it.
+coins.changed(function(id, new, old, operation)
+    print(id, old.balance, "->", new.balance, operation) -- 1234567890 0 -> 100 Coins.earn
+end)
+-- Just before each save: hand over state the game keeps outside its data.
+store.beforeSave(function(_id, _last) end) -- play time, ammo on a tool...
+
+-- Load each player who joins, save and release each player who leaves. Last line of setup.
+Kura.bindPlayersAsync(store)
+
+-- In your game code, for one player who joined:
+local function play(player: Player)
+    local userId = player.UserId
+    -- Wait until their data is loaded (yields).
+    print(store.waitForLoadAsync(userId, 10)) --> { ok = true, value = session }
+    -- Change.
+    print(store.apply(userId, earn, 100)) --> { ok = true, value = 100, data = { balance = 100 } }
+    -- Refused: nothing changes, and `detail` is what `run` returned second.
+    print(store.apply(userId, spend, 500)) --> { ok = false, reason = "Refused", detail = 100 }
+    -- Several changes, all or nothing.
+    print(store.applyAll({ store.step(userId, spend, 10), store.step(userId, earn, 1) }))
+    --> { ok = true, value = { 90, 91 }, data = { { balance = 91 }, { balance = 91 } } }
+    -- Read now, from memory; nil when the player is not loaded.
+    print(store.read(userId, coins)) --> { balance = 91 }
+    -- Save now (yields). The library also saves on its own, every 10 seconds and at the end.
+    print(store.saveAsync(userId)) --> "Saved"
+end
+```
+
+| Call | Yields | What it is for | Page |
+|---|---|---|---|
+| `Kura.createStore({ storeName })` | no | The store of your game, one per game. | [Getting started](../getting-started.md) |
+| `store.slice({ key, default })` | no | A part of each player's data, with what a new player starts with. | [Getting started](../getting-started.md) |
+| `slice.operation({ name, run })` | no | A named change; `run` returns the new data and a result, `nil` refuses. | [Operations](../concepts/operations.md) |
+| `store.apply(id, operation, args)` | no | Runs an operation: `{ ok = true, value, data }` or `{ ok = false, reason, detail }`. | [Operations](../concepts/operations.md) |
+| `store.applyAll({ store.step(...), ... })` | no | Several changes of one player, all or nothing. | [Recipes](../guides/recipes.md#daily-reward) |
+| `store.read(id, slice)` | no | The data now, from memory; `nil` when the player is not loaded. | [Reading data](../guides/reading-data.md) |
+| `slice.observe(fn)`, `store.observe(fn)` | no | A display: every loaded player, then every change. | [Reading data](../guides/reading-data.md#follow-every-change-observe) |
+| `slice.changed(fn)` | no | Logs and achievements: the new value, the old one, the operation. | [Reading data](../guides/reading-data.md#react-to-a-change-changed) |
+| `store.waitForLoadAsync(id, seconds)` | yes | Waits for the load of a player who just joined. | [Reading data](../guides/reading-data.md#wait-for-a-player-to-load-waitforloadasync) |
+| `Kura.bindPlayersAsync(store)` | yes | Loads each player who joins, saves and releases each who leaves. | [Getting started](../getting-started.md) |
+| `store.beforeSave(fn)` | no | Hands over state kept outside the data just before each save. | [The instance](#the-instance) |
+| `store.saveAsync(id)` | yes | Saves now; the library also saves on its own. | [Sessions](../concepts/sessions.md#saves) |
+| `Receipts.create(store)` | no | Developer products: the purchase id saved with the grant. | [Receipts](../modules/receipts.md) |
+| `Inbox.create(store)` | no | Gifts between players, online or not. | [Gifts and dropped items](../modules/transfers.md) |
+| `Orders.create(store)` | no | An admin change to any player, wherever they are. | [Orders](../modules/orders.md) |
+| `Shared.create(store, definition)` | no | A guild or a global counter that several servers write. | [Shared data](../modules/shared.md) |
+| `serializer = { serialize, deserialize }` |  | A slice stored in another form, such as a Roblox type. | [Saving Roblox types](../guides/roblox-serializers.md) |
+| `migrations = { { up = ... } }` |  | A change of shape after release. | [Migrations](../guides/migrations.md) |
+| `storage = "memory"`, `freshOnJoin = true` |  | Test data that starts from the defaults. | [Testing and resetting](../guides/studio-and-testing.md) |
+
+A game requires the core as `require(ServerStorage.Packages.Kura)` and each module it installed by its own name, `require(ServerStorage.Packages.Receipts)` ([Installation](../installation.md)). The types in `src/KuraTypes.luau` and `src/ResultTypes.luau` are the authority; [the example game](../guides/example-game.md) puts a whole game in one module the specs run.
+
+## Records and ids
+
+This is the public API of version {{ kura.version }}. A **record** is what one data store key holds: a player's profile (all their slices), and, for games that use them, a save slot, a player's record inside a world, or a world record. Most calls take the `id` of a record: for a player's profile it is just their `UserId`. A **session** is this server's hold on a record ([Sessions](../concepts/sessions.md)).
 
 ## The core
 
@@ -14,7 +120,7 @@ A **record** is what one data store key holds: a player's profile (all their sli
 | `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. `parseName(name, context?)` reads the stores named in `storeNames` only when given the context that names them (`{ storeName, names = storeNames }`). |
 | `perItem(items, count)` | An amount summed over the items of a list, for the `valuables` of a slice: each frozen item keeps what it adds, so an operation counts only the items it made. Kept for its cost: on 2,000 items a full count takes 235 µs on a live server, the cached one 36 µs. |
 | `idOf(subject)`, `subjectOf(id)` | The id of a record from its subject, and back: `{ kind = "player", userId }`, `{ kind = "world", id }`, `{ kind = "slot", userId, slot }`, `{ kind = "member", userId, world }`. A number stays a player and a plain string a world. |
-| `serializers` | The combinators of the `serializer` of a slice: `record`, `array`, `map`, `bytes` for binary data, and the opt-in `compact` form with `plain`. No serializer of a Roblox type: a game copies them from [Serializers for Roblox types](../guides/roblox-serializers.md). |
+| `serializers` | The combinators of the `serializer` of a slice: `record`, `array`, `map`, `bytes` for binary data, and the opt-in `compact` form with `plain`. No serializer of a Roblox type ships: see [Saving Roblox types](../guides/roblox-serializers.md). |
 | `erasurePatterns(storeNames)`, `generateErasureTemplates(storeNames, chosen?)` | Every template to declare for Roblox's automatic erasure, from the store names of players the game ever used in a live place (`{ "PlayerData" }`): the key template `u{UserId}` of each (`erasurePatterns`), and one data store template per store name, `<storeName>.own.u{UserId}`, which names the store of every slot and member record of a player. A store name you gave `storeNames` is passed with them in `chosen`, `{ [storeName] = storeNames }`, so its template starts with your `own`. Raises past the 100 templates an experience may declare. |
 | `containsBuffer(value)` | Whether a value holds a buffer anywhere: `validate = function(value) return not Kura.containsBuffer(value) end` keeps buffers out of a slice. |
 | `loadTesting()` | The entry `testing` below, loaded on demand: the main entry never loads it otherwise. |
@@ -22,6 +128,7 @@ A **record** is what one data store key holds: a player's profile (all their sli
 
 `createRobloxServices(options?)` takes in `options`: `engine`, the engine to run over (`{ game, task, Instance, Enum?, warn? }`, for a spec with a fake one; the globals of the script when absent); `build`, what the game calls its build (the place version when absent); `count(name, amount)`, which receives the library's counters (saves, retries, refusals); and the game's own sinks, `fail(message)`, which receives every error the library catches (a listener, a collector or a resumed thread that raised, with its stack), and `log(event)`, which receives the structured events of the log (`setDebug`, [`debug`](options.md#debug)). A sink given replaces the output for what it receives; absent, errors go to `warn` prefixed `[kura] error: ` and events are printed one line each. With sinks:
 
+<!-- example: reference/robloxSinks -->
 ```luau
 local store = Kura.createStore({
     services = Kura.createRobloxServices({ log = sendToMyLogger }),
@@ -57,7 +164,7 @@ A second entry, `testing` (`Kura.loadTesting()`), is loaded only when a game's s
 
 | Export | What it is |
 |---|---|
-| `createMemoryWorld()` | One simulated experience for the game's own specs: `server(jobId)` gives the services of one more server over shared stores and one clock; `advance`, `failNext(op, key, "before" | "after")`, `stop`, `freeze`, `thaw`, `setOutage`, `close`, `players(jobId)` (players that join and leave a server, for `bindPlayersAsync`), and what the servers reported (`warnings`, `failures`, `counts`, `logs`). |
+| `createMemoryWorld()` | One simulated experience for the game's own specs: `server(jobId)` gives the services of one more server over shared stores and one clock; `advance`, `failNext(op, key, when)` (`"before"` or `"after"`), `stop`, `freeze`, `thaw`, `setOutage`, `close`, `players(jobId)` (players that join and leave a server, for `bindPlayersAsync`), and what the servers reported (`warnings`, `failures`, `counts`, `logs`). |
 | `checkDeclarations(declare)` | Runs the declarations of the game on a test instance and raises on a collision, naming both declarations. |
 | `checkGameCode(declare, samples?)` | Calls each function of the game once through the yield check, then plays one visit on the memory world, and raises with every function that yields or raises where the library calls it. |
 | `snapshot(options)` | The snapshot test: keeps `<folder>/<slice>/serializer<n>.json` for each serializer entry and `v<m>.json` for each migration version, written when missing if `writeMissing`, never again; fails on an entry edited, removed or swapped, or a step removed. `options` is `{ declare, folder, files, json, samples?, writeMissing }`. |
@@ -105,7 +212,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `info(id)` | no | What this server knows of the record it holds for an id, frozen, or `nil` when it holds none: `isNew` (this session is the record's first player session), `sessions` (the player sessions it had, this one included; a tool's load does not count, and a record from before the count starts from its acquisitions), `cleared` (the load of this session cleared the record under `freshOnJoin`), `created` and `updated` (seconds on the clock of the data store service, from its key info: the creation of the key and the last write of this session that landed): dates to show, never a duration to compute against `os.time`. The time away: `loaded`, the service's stamp of the write that took the record for this session, `lastOwnerWrite`, the stamp of the last save of the session before, and `awaySeconds`, their difference, never below 0, over the true time away by one renewal period at most and never under; each `nil` when the record cannot say (a first session, a tool's load, the `unlocked` mode), never guessed. `format`, and `versions` and `serializers`, the migration version and the serializer version of each slice this build declares, as the data in memory is at and every save writes them; `userIds` and `metadata`, what the key info carries. `holder` is `nil` here: this server holds the record. Read only. |
 | `observe(bind)` | no | Calls `bind` for every held session, now and later; what it returns runs when the session ends. |
 | `nameOf(id)` | no | The store and key of a record. |
-| `allow(hook)` | no | Asks `hook` before every operation and plain update of the game, and before the debits and restores of the modules (`request.origin`); a reason it returns refuses the call. Also asked about a credit, a purchase grant and a support order, with `request.mandatory = true`: the core applies them whatever the hooks say, and a reason returned is ignored (counted `allow.ignored`). Returns the function that removes it ([Writing a plug-in](../guides/writing-a-plugin.md)). |
+| `allow(hook)` | no | Asks `hook` before every operation and plain update of the game, and before the debits and restores of the modules (`request.origin`); a reason it returns refuses the call. Also asked about a credit, a purchase grant and a support order, with `request.mandatory = true`: the core applies them whatever the hooks say, and a reason returned is ignored (counted `allow.ignored`). Returns the function that removes it: a rule of your game ([Operations](../concepts/operations.md)), or a [plug-in](../guides/writing-a-plugin.md). |
 | `beforeSave(hook)` | no | Calls `hook(id, last, reason)` before each save of a record this server holds, while it is held: what the hook changes goes through `apply`, `update` or `applyAll`, fires `changed`, and is in that save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), run once when it is asked for, and `reason` then says why, as `released` will. Never yields; what it returns removes the hook. |
 | `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
 | `storage()` | no | Where the records of this instance live: `"roblox"`, Roblox's data stores, or `"memory"`, memory stores chosen at its start in Studio when Studio has no access to the data stores ([`storage`](options.md#storage)); `"probing"` in the instants its one probing read takes. Never `"memory"` on a live server. |
@@ -130,7 +237,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `reconcile` | `true` fills inside nested tables too at each load, from the default: a field added later inside `settings` reaches old records. Off by default, when a field the record holds is never filled inside, so an item a player sold never comes back ([Adding a field](../guides/migrations.md#adding-a-field-needs-nothing)). |
 | `valuables` | What a player can buy, trade or lose, by name: `valuables = { coins = function(data) return data.balance end }`. A function that gives a number is an amount: lowered only through an operation, refused while value cannot move, counted by audit. One that gives a set of ids `{ [string]: boolean }` holds unique items: none dropped without an operation. What it gives on the default fixes its kind; a name adds up across slices and is what audit and `applied` report. Write `slice<<T>>({ ... })` for a slice with valuables, so `data` is typed under both solvers. Refused by an `unlocked` store. |
 | `migrations` | The steps that change the shape of this slice over time, an append-only list (see [A migration step](#a-migration-step)). |
-| `serializer` | How the slice is stored when plain JSON is not enough: one `Kura.Serializer<T>`, or an append-only list of them annotated `Kura.AnySerializer` when the stored form changes. Saves write with the last entry; a load reads with the entry that wrote the stored form. [Serializers for Roblox types](../guides/roblox-serializers.md). |
+| `serializer` | How the slice is stored when plain JSON is not enough: one `Kura.Serializer<T>`, or an append-only list of them annotated `Kura.AnySerializer` when the stored form changes. Saves write with the last entry; a load reads with the entry that wrote the stored form. [Saving Roblox types](../guides/roblox-serializers.md). |
 | `kind` | `"slot"` or `"member"` for a slice held by a save slot or by a player's record in a world, a kind the store declares in `kinds`. Absent: the slice is held by the player's profile (and by world records). |
 | options | The [options](options.md) a slice may set (`writes`, `maxBytes`, `freezeValues`...). |
 
@@ -164,7 +271,7 @@ What `slice` returns carries every call that takes a function of the slice's dat
 
 ## Several records per player
 
-A game that sells save slots, or whose worlds keep something per player, declares the kinds it uses in `kinds` and the slices each kind holds (`slice({ key, default, kind = "slot" })`; a slice with no `kind` is held by profiles and world records, as before). A slot and a member record are records of their own, with their own session, lock and saves, stored in the player's own store `<game>.own.<env>.v<n>.u<userId>` under the key `s<slot>` or `w<world>`, which one data store template erases (`generateErasureTemplates`).
+A game that sells save slots, or whose worlds keep something per player, declares the kinds it uses in `kinds` and the slices each kind holds (`slice({ key, default, kind = "slot" })`; a slice with no `kind` is held by profiles and world records, as before). A slot and a member record are records of their own, with their own session, lock and saves, stored in the player's own store `<storeName>.own.u<userId>` under the key `s<slot>` or `w<world>`, which one data store template erases (`generateErasureTemplates`).
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -175,9 +282,7 @@ A crash at any step leaves an entry that says what was under way: the next load 
 
 ## Results
 
-Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. `Reason` is one closed union of all of them (`Kura.Reason`): when each one happens, and what a game does about it, is in [Reasons](reasons.md).
-
-[Reasons](reasons.md#handling-a-reason) says what a game does about each one. A game names the few reasons it treats in its own way. Match on `result.reason`, never on the table: the old solver narrows a tag only.
+Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. `Reason` is one closed union of all of them (`Kura.Reason`): when each one happens, and what a game does about it, is in [Reasons](reasons.md). A game names the few reasons it treats in its own way. Match on `result.reason`, never on the table: the old solver narrows a tag only.
 
 ## Save outcomes
 

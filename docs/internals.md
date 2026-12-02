@@ -16,6 +16,27 @@ These pages are for people who work on the library itself, or who want to check 
 
 ## Fields of a saved record
 
+A player's record, with one slice `coins`, after a few saves (the session ids are shortened):
+
+```json
+{
+  "format": 2,
+  "data": { "coins": { "balance": 250 } },
+  "meta": {
+    "owner": { "sessionId": "a#1", "epoch": 1, "renewCount": 3, "lease": 30 },
+    "lastSession": { "session": "a#1", "revision": 3 },
+    "written": { "owner": true },
+    "clock": {
+      "sessions": 1,
+      "holder": { "session": "a#1", "place": 1234567890, "since": 1800000000 },
+      "ownerWrite": 1800000009
+    }
+  }
+}
+```
+
+`data` holds the slices of the game, each by its key, in its stored form. Everything else is the library's: the guide pages show only `data` and the field of `meta` a call touches.
+
 Every field the library writes beside the slices of a game, who writes it, and the requirement that needs it. A field is absent while it is empty, so a record pays only for what it uses. The list is the one in `bench/overhead/RecordFieldsFormat.luau`: a spec fails when the code writes a field this table does not have. How much room it takes in all is on the page [Sessions](concepts/sessions.md).
 
 | Field | Written by | What it holds | Bound | Needed by | Absent |
