@@ -545,6 +545,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `RESTART_SAVE_LEAD_SECONDS` | 10 | How long before the time of an announced restart every record is saved a second time (E8, 23.6): one renewal period, so the save lands before that time on a slow data store and with a wall clock that disagrees with the platform's. Nothing is released then. Not measured on the platform. |
 | `RELEASE_GIVE_UP_SECONDS` | 25 | A release that cannot land is abandoned; the lease then ends by itself. |
 | `CLOSE_BUDGET_SECONDS` | 25 | Of the 30 s of `BindToClose`. |
+| `RELEASE_WRITE_SECONDS` | 10 | What a release keeps for its write when it waits for a reserved slice; the wait is also bounded by one renewal period (7.2). |
 | `CLOSE_POLL_SECONDS` | 0.1 | Between two looks of the shutdown at the sessions it waits for (23.3): the most the close of a server is late on its last release. |
 | `IMMEDIATE_WRITES_PER_MINUTE` | 6, burst 3 | Per player, for the gestures that write at once (E6). |
 | `BREAKER_WINDOW_SECONDS`, `BREAKER_MIN_LOADS`, `BREAKER_RATE`, `BREAKER_COOLDOWN_SECONDS` | 60, 20, 0.3, 300 | I4: above this rate of refused loads, the code is what is wrong. |
@@ -810,12 +811,36 @@ the session of a new one (scenario `rejoinOldPlayerReferenced`).
 
 **A release and the collectors.** The save that releases is the last call of the `beforeSave`
 collectors, and a slice a plug-in reserves is not collected (11.1). So the first write of a
-release waits while a reserved slice has collectors, at most `RESERVED_RELEASE_SECONDS` (5 s, the
-time a shutdown gives the plug-ins) and never longer than the release has left
-(`awaitCollectable`). The session is `Releasing` meanwhile: value cannot move, data read only, nothing
-sent, so the wait lets nothing out and is a later release in the terms of the model. A slice still
-reserved when the wait runs out is skipped and counted (`collect.reserved`); a later try of the
-same release collects it if it is free by then, and calls no other collector a second time.
+release waits while a reserved slice has collectors (`awaitCollectable`). The session is
+`Releasing` meanwhile: value cannot move, data read only, nothing sent, so the wait lets nothing
+out and is a later release in the terms of the model. A slice still reserved when the wait runs
+out is skipped and counted (`collect.reserved`); a later try of the same release collects it if it
+is free by then, and calls no other collector a second time.
+
+**How long a release waits for a decision** (2026-12-02). A reservation stands for a transaction
+in flight (11.4), and ends when its decision reaches memory; a release that goes before that
+writes the record still prepared, which T2 forbids of a release written after its own server
+decided. The wait is as long as two bounds allow, and no constant:
+
+- *The lease*: at most one renewal period (`times.reservedWait`, the option `renewSeconds`). The
+  session was renewed at most a period ago; after a period of waiting it still has its write time
+  (below) before a taker may take the record, which waits the lease and its margin:
+  `renew + reservedWait + RELEASE_WRITE_SECONDS <= lease + TAKEOVER_MARGIN_SECONDS` at every
+  period of the range (spec `SessionFormat.spec`).
+- *The budget*: the wait stops while the release still has `RELEASE_WRITE_SECONDS` (10 s) of what
+  it may take, `RELEASE_GIVE_UP_SECONDS` (25 s) from its start, or what a shutdown has left of its
+  `CLOSE_BUDGET_SECONDS` (25 s). Ten seconds are two tries of the write and the back-off between
+  them on a data store that answers in up to 3 s, and a margin.
+
+So a release waits up to 10 s at the default period, and up to 15 s at 20 s or 30 s; in a
+shutdown, a release that starts after the plug-ins (5 s) still waits up to 10 s. The constant of
+5 s it replaced was the time a shutdown gives the plug-ins, which says nothing of how long a
+decision takes. On a slow data store (every call 1 to 3 s, `restartAnnouncedSlowStore`) a trade
+prepared one second before a shutdown has its second prepare and its abort still on the way:
+seed 5 at 20 s had the abort in memory 5.5 s after the release began, seed 9 at 30 s 4.7 s after
+plus the answer of the call, and both releases wrote the record still prepared. Nothing was lost,
+since the next owner read the abort from the decision key, but T2 was broken. A teleport waits
+the same way (23.1).
 
 ### 7.3 The local lease (P2)
 
@@ -1909,6 +1934,14 @@ events to the economy events of `AnalyticsService` (source when the totals rise,
 fall), which is enough for a modest game. A large economy gives a sink that posts to its collector,
 where the checks of I3 run. `meta.written` on every record is the part of I5 that needs no sink.
 
+**The audit at shutdown** (2026-12-02). Its `beforeClose` sends what waits, but operations are still
+applied after it: the steps of a trade decided while its participants release (11.4, step 3) enter
+the memory each release then writes. The audit used to stop at its `beforeClose` and drop their
+events without a later batch to count the hole, so the collector and the store disagreed on both
+players of the trade (I2, `restartAnnouncedSlowStore` with modules, seeds 2 to 5, 18 breaches).
+It now keeps them, and from the shutdown on sends what waits each time a session ends
+(`host.ended`), before that session's player is gone and before `BindToClose` returns.
+
 ### 11.6 Switches (X1)
 
 **Store.** One key, `switches`, in a global store named by the naming function for the
@@ -2809,7 +2842,7 @@ says which step stopped:
 1. Stop value moving and make the profile read-only (`update` and `apply` answer `Releasing`, the
    reason of a session that releases). The session is `Teleporting`.
 2. Wait for a slice a plug-in reserves and a `beforeSave` collector feeds, as a release does
-   (`awaitCollectable`, 7.2), for `RESERVED_RELEASE_SECONDS` at most: the write of step 3 is the
+   (`awaitCollectable`, 7.2), for one renewal period at most: the write of step 3 is the
    last call of the collectors and is tried once, so a slice it had to skip would lose what they
    held. A slice still reserved then cancels the teleport with `Busy`: nothing was written and
    the session is `Held` again.

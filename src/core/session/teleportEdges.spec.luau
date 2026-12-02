@@ -1,6 +1,7 @@
 -- What overtakes a teleport (design 23.1): a release asked for while its write is away, and a
 -- slice a plug-in reserves while its collectors still hold something for the last save.
 local KuraTypes = require("../../KuraTypes")
+local SessionFormat = require("./SessionFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
@@ -166,7 +167,7 @@ return function(spec: SpecTypes.Spec)
                 sends += 1
             end)
         end)
-        world.advance(6)
+        world.advance(SessionFormat.RENEW_PERIOD_SECONDS + 1)
         expect.equal(reasonOf(answer.result), "Busy")
         expect.equal(sends, 0, "the player is not sent")
         expect.equal(world.counts["teleport.reserved"], 1)

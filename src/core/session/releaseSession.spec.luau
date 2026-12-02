@@ -2,6 +2,7 @@
 -- their last call, so a slice a plug-in reserves is waited for, and collected by a later try when
 -- the first one had to go without it.
 local KuraTypes = require("../../KuraTypes")
+local SessionFormat = require("./SessionFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
@@ -27,10 +28,11 @@ type Stage = {
 }
 
 -- A loaded record with 10 coins, a collector that holds 7 more coins for the save and one that
--- writes a note, and a plug-in that reserves what the spec says.
-local function stage(): Stage
+-- writes a note, and a plug-in that reserves what the spec says, and that takes `closeSeconds` to
+-- close when given.
+local function stage(renewSeconds: number?, closeSeconds: number?): Stage
     local world = createMemoryWorld()
-    local game = createCoinsGame(world, "a")
+    local game = createCoinsGame(world, "a", nil, renewSeconds)
     local store = game.store
     local reserved: string? = nil
     store.host.register({
@@ -38,6 +40,11 @@ local function stage(): Stage
         zones = {},
         changeBlocked = function(_: Session, slice: string): KuraTypes.Reason?
             return if slice == reserved then "Busy" else nil
+        end,
+        beforeClose = function()
+            if closeSeconds ~= nil then
+                store.host.services.tasks.wait(closeSeconds)
+            end
         end,
     })
     local empty: Notes = { text = "" }
@@ -126,11 +133,43 @@ return function(spec: SpecTypes.Spec)
         local made = stage()
         made.reserve("coins")
         local answer = made.release()
-        made.world.advance(4.8)
-        expect.equal(answer(), nil)
+        made.world.advance(SessionFormat.RENEW_PERIOD_SECONDS - 0.2)
+        expect.equal(answer(), nil, "a release waits up to one renewal period")
         made.world.advance(0.4)
-        expect.equal(answer(), "Saved", "after five seconds")
+        expect.equal(answer(), "Saved", "and no more")
         expect.equal(made.collected, { coins = 0, notes = 1 })
+        expect.equal(made.world.counts["collect.reserved"], 1)
+        expect.equal(reloaded(made.world), 10)
+    end)
+
+    spec.test("at a longer period, the wait stops while the release still has time for its write", function(expect)
+        -- 20 s: the period would allow 20 s, the 25 s a release has allow 15.
+        local made = stage(20)
+        made.reserve("coins")
+        local answer = made.release()
+        local most = SessionFormat.RELEASE_GIVE_UP_SECONDS - SessionFormat.RELEASE_WRITE_SECONDS
+        made.world.advance(most - 0.2)
+        expect.equal(answer(), nil, "longer than at the default period")
+        -- A decision that comes this late still reaches the write (bench, seed 5 of
+        -- `restartAnnouncedSlowStore` at 20 s: 5.5 s after the release began).
+        made.reserve(nil)
+        made.world.advance(0.2)
+        expect.equal(answer(), "Saved")
+        expect.equal(made.world.counts["collect.reserved"], nil, "nothing was skipped")
+        expect.equal(reloaded(made.world), 17)
+    end)
+
+    spec.test("in a shutdown, the wait keeps the release its write within the budget", function(expect)
+        -- A plug-in that takes all the time a shutdown gives the plug-ins: the releases of the
+        -- shutdown start after it.
+        local made = stage(20, SessionFormat.PLUGIN_CLOSE_SECONDS + 1)
+        made.reserve("coins")
+        made.world.close("a")
+        local budget = SessionFormat.CLOSE_BUDGET_SECONDS - SessionFormat.RELEASE_WRITE_SECONDS
+        made.world.advance(budget - 0.2)
+        expect.equal(made.game.store.host.isHeld(made.session), true, "the release still waits")
+        made.world.advance(0.4)
+        expect.equal(made.game.store.host.isHeld(made.session), false, "then goes, with its write time left")
         expect.equal(made.world.counts["collect.reserved"], 1)
         expect.equal(reloaded(made.world), 10)
     end)
@@ -140,7 +179,7 @@ return function(spec: SpecTypes.Spec)
         made.reserve("coins")
         local answer = made.release()
         made.world.failNext("UpdateAsync", KEY, "before")
-        made.world.advance(5.2)
+        made.world.advance(SessionFormat.RENEW_PERIOD_SECONDS + 0.2)
         expect.equal(answer(), nil, "the first try was sent after the wait, and failed")
         expect.equal(made.collected, { coins = 0, notes = 1 })
         made.reserve(nil)

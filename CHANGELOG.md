@@ -360,6 +360,12 @@ definition):
 
 ### Fixed
 
+- A release waits for a slice a trade reserves up to one renewal period, while it keeps 10 s for
+  its write, instead of 5 s: on a slow data store a trade prepared just before a shutdown was
+  decided after the release had gone, and the record was written still prepared (the next server
+  resolved it; nothing was lost). A teleport waits the same way.
+- Audit: the events of a trade decided while its players release at a shutdown were dropped; they
+  now leave as each session of the shutdown ends.
 - Gifts: a record erased and created again restarted the numbers of its pairs at 1, and a player
   who had received from the old record dropped the gifts of the new one as already applied. The
   numbers of a pair now start at the creation time of the source key, and an entry stores the
