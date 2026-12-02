@@ -1,6 +1,6 @@
 -- The part of an update that runs game code (requirement A12): the edit, in the slice's writing
 -- mode and with the double run when it is on (`runWrite`), the slice's validator and codec
--- through `checkSlice`, and its totals and uniques. `update` calls it through `callGame`, so a
+-- through `checkSlice`, and its valuables. `update` calls it through `callGame`, so a
 -- raise or a yield in any of them refuses the update with nothing changed, and decides itself
 -- what to keep. An edit that returns the value it was given changes nothing (design 20.5).
 local OperationTypes = require("../operations/OperationTypes")
@@ -8,7 +8,7 @@ local SliceTypes = require("../slices/SliceTypes")
 local StoreTypes = require("./StoreTypes")
 local checkSlice = require("../slices/checkSlice")
 local deepFreeze = require("../../libraries/deepFreeze")
-local measureTotals = require("../slices/measureTotals")
+local measureValuables = require("../slices/measureValuables")
 local runWrite = require("../operations/runWrite")
 
 local function runEdit(
@@ -30,18 +30,21 @@ local function runEdit(
         deepFreeze(new)
     end
     edited.refusal, edited.detail = checkSlice(entry, new)
-    if edited.refusal ~= nil or (next(entry.totals) == nil and entry.uniques == nil) then
+    if edited.refusal ~= nil or next(entry.valuables) == nil then
         return edited
     end
-    local before, after = measureTotals(entry, old), measureTotals(entry, new)
-    for name, amount in before.totals do
-        if (after.totals[name] or 0) < amount then
-            edited.lowered = `the total "{name}"`
+    local before, after = measureValuables(entry, old), measureValuables(entry, new)
+    for name, amount in before.amounts do
+        if (after.amounts[name] or 0) < amount then
+            edited.lowered = `the valuable "{name}"`
         end
     end
-    for unique in before.uniques do
-        if not after.uniques[unique] then
-            edited.lowered = `the unique item "{unique}"`
+    for name, held in before.uniques do
+        local kept = after.uniques[name] or {}
+        for unique in held do
+            if not kept[unique] then
+                edited.lowered = `the unique item "{unique}" of "{name}"`
+            end
         end
     end
     return edited

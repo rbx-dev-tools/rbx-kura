@@ -10,7 +10,7 @@
 -- once, through the yield check: for every slice, on its sample (`samples[key]`, else its Studio
 -- value, else its default), the validator, the last codec entry (encode, then decode of what it
 -- encoded: the sample is of the newest shape, which only the last entry writes), each migration
--- step and its validator, each total and the unique list. A step is written for an older shape and
+-- step and its validator, each valuable. A step is written for an older shape and
 -- may raise on the current sample: only its yield is a failure. Then it plays one visit on the memory world (a
 -- load, an update of each slice to its sample, a save, a release, a load on a second server), so
 -- every hook, listener, collector, binder and plug-in the game registered runs once where the
@@ -46,10 +46,8 @@ local function checkGameCode(declare: (store: KuraTypes.Store) -> (), samples: {
         return value
     end
 
-    -- What the game declares on the handle of each slice, and the handle itself for the visit.
+    -- The handle of each slice, for the visit.
     local handles: { [string]: KuraTypes.Slice<unknown> } = {}
-    local totalsOf: { [string]: { [string]: (data: unknown) -> number } } = {}
-    local uniquesOf: { [string]: (data: unknown) -> { [string]: boolean } } = {}
 
     local declared = table.clone(store)
     declared.slice = function<T>(definition: KuraTypes.SliceDefinition<T>): KuraTypes.Slice<T>
@@ -58,17 +56,7 @@ local function checkGameCode(declare: (store: KuraTypes.Store) -> (), samples: {
         -- T is erased for the lists of declarations, as it is for the registry.
         table.insert(definitions, (definition :: unknown) :: Definition)
         handles[key] = (handle :: unknown) :: KuraTypes.Slice<unknown>
-        totalsOf[key] = {}
-        local watched = table.clone(handle)
-        watched.total = function(name: string, measure: (data: T) -> number)
-            handle.total(name, measure)
-            totalsOf[key][name] = (measure :: unknown) :: (data: unknown) -> number -- T erased, as above
-        end
-        watched.uniques = function(list: (data: T) -> { [string]: boolean })
-            handle.uniques(list)
-            uniquesOf[key] = (list :: unknown) :: (data: unknown) -> { [string]: boolean } -- T erased, as above
-        end
-        return watched
+        return handle
     end
     declare(declared)
 
@@ -104,12 +92,9 @@ local function checkGameCode(declare: (store: KuraTypes.Store) -> (), samples: {
                 try(`{step}: its validate`, false, check, migrated)
             end
         end
-        for name, total in totalsOf[key] do
-            try(`{slice} total "{name}"`, true, total, deepCopy(sample))
-        end
-        local uniques = uniquesOf[key]
-        if uniques ~= nil then
-            try(`{slice} uniques`, true, uniques, deepCopy(sample))
+        local valuables: { [string]: KuraTypes.Valuable<unknown> } = definition.valuables or {}
+        for name, valuable in valuables do
+            try(`{slice} valuable "{name}"`, true, valuable, deepCopy(sample))
         end
     end
     -- One visit, so the hooks run where the library calls them; the library reports what fails.

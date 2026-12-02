@@ -126,7 +126,7 @@ local sink = Kura.createAnalyticsSink(store, {
 | `stats()` | `emitted`, `sent`, `dropped`, `lostBatches`, `lostEvents`, `waiting`. |
 | `stop()` | Stops listening. What waits is not sent. |
 
-`createAnalyticsSink(store, config?)`: logs to the AnalyticsService of the services of the instance, or to `config.analytics`; `currencies` maps a total name to a currency name (a total left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
+`createAnalyticsSink(store, config?)`: logs to the AnalyticsService of the services of the instance, or to `config.analytics`; `currencies` maps the name of an amount among the valuables to a currency name (one left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
 
 ### What is guaranteed, and the limits
 

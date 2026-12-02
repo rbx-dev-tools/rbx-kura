@@ -1,8 +1,8 @@
 -- The typed handle of a declared slice (requirements A2, A16): its key, its default, and every call
--- that takes a function of the slice's data. Those calls live on the handle because there T is
--- already known, so Luau types the parameters of the function the game writes with no annotation,
--- under both solvers; as generics of a call on the instance, neither solver infers them (design
--- 9.4).
+-- that takes a function of the slice's data, but its valuables, which its definition holds (design
+-- 35.4). Those calls live on the handle because there T is already known, so Luau types the
+-- parameters of the function the game writes with no annotation, under both solvers; as generics
+-- of a call on the instance, neither solver infers them (design 9.4).
 --
 -- The registries keep declarations with their types erased. Every cast in this file is that one
 -- step, in one direction or the other, and each value that comes back was checked at run time
@@ -20,8 +20,6 @@ local carryData = require("../../libraries/carryData")
 local carryTypes = require("../../libraries/carryTypes")
 local checkNames = require("../control/checkNames")
 local declareOperation = require("../operations/declareOperation")
-local declareTotal = require("../slices/declareTotal")
-local declareUniques = require("../slices/declareUniques")
 local observeSlice = require("./observeSlice")
 local turnOnMarkers = require("../operations/turnOnMarkers")
 local update = require("./update")
@@ -112,28 +110,9 @@ local function createSliceHandle<T>(
         return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
     end
 
-    -- An unlocked instance holds no value (C3): it has no lease to keep a move of value behind.
-    local function refuseValue(what: string)
-        if context.mode == "unlocked" then
-            error(`{what} of slice "{key}" declares value: an unlocked instance holds none (C3)`, 0)
-        end
-    end
-
     return {
         key = key,
         default = default,
-        total = function(name: string, measure: (data: T) -> number)
-            refuseValue(`the total "{tostring(name)}"`)
-            -- The measure is given values of its own slice, which are T.
-            local erased = (measure :: unknown) :: (data: unknown) -> number
-            declareTotal(entry, name, erased, context.loads > 0)
-        end,
-        uniques = function(list: (data: T) -> { [string]: boolean })
-            refuseValue("the uniques")
-            -- The list is given values of its own slice, which are T.
-            local erased = (list :: unknown) :: (data: unknown) -> { [string]: boolean }
-            declareUniques(entry, erased, context.loads > 0)
-        end,
         operation = operation,
         action = action,
         update = updateSlice,

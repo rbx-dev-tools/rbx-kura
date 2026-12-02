@@ -3,6 +3,7 @@
 -- debit took out (I1). Returns what does not match, or nil.
 local InboxTypes = require("./InboxTypes")
 local KuraTypes = require("../../KuraTypes")
+local mergeLists = require("../../libraries/mergeLists")
 
 local function checkCredit(entry: InboxTypes.Delivery, applied: KuraTypes.Moved): string?
     for total, amount in entry.amounts do
@@ -17,14 +18,15 @@ local function checkCredit(entry: InboxTypes.Delivery, applied: KuraTypes.Moved)
         end
     end
     local carried: { string } = entry.uniques or {}
-    if #applied.uniquesOut > 0 then
-        return `the credit took the unique item "{applied.uniquesOut[1]}" out`
-    elseif #carried ~= #applied.uniquesIn then
-        return `the credit brought {#applied.uniquesIn} unique items in, the debit took {#carried}`
+    local came, went = mergeLists(applied.uniquesIn), mergeLists(applied.uniquesOut)
+    if #went > 0 then
+        return `the credit took the unique item "{went[1]}" out`
+    elseif #carried ~= #came then
+        return `the credit brought {#came} unique items in, the debit took {#carried}`
     end
     -- Both lists are sorted.
     for index, id in carried do
-        if applied.uniquesIn[index] ~= id then
+        if came[index] ~= id then
             return `the unique item "{id}" of the debit did not come in`
         end
     end

@@ -31,8 +31,7 @@ return function(spec: SpecTypes.Spec)
                 strictUpdates = false,
             })
             local empty: Coins = { balance = 0 }
-            local coins = store.slice({ key = "coins", default = empty })
-            coins.total("coins", balanceOf)
+            local coins = store.slice<<Coins>>({ key = "coins", default = empty, valuables = { coins = balanceOf } })
             local earn = coins.operation({
                 name = "Coins.earn",
                 run = function(data: Coins, amount: number): (Coins?, number)
@@ -74,21 +73,14 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(string.find(refused, '"maxbytes"', 1, true) ~= nil, refused)
     end)
 
-    spec.test("an unlocked instance refuses a total or uniques declared on a slice", function(expect)
+    spec.test("an unlocked instance refuses a slice that declares valuables", function(expect)
         local world = createMemoryWorld()
         local store = createStore({ services = world.server("job-a"), storeName = "spec", mode = "unlocked" })
         local empty: Coins = { balance = 0 }
-        local coins = store.slice({ key = "coins", default = empty })
         local message = expect.fails(function()
-            coins.total("coins", balanceOf)
+            store.slice<<Coins>>({ key = "coins", default = empty, valuables = { coins = balanceOf } })
         end)
         expect.truthy(string.find(message, "unlocked", 1, true) ~= nil, message)
-        local unique = expect.fails(function()
-            coins.uniques(function(_)
-                return {}
-            end)
-        end)
-        expect.truthy(string.find(unique, "unlocked", 1, true) ~= nil, unique)
         local settings = store.slice({ key = "settings", default = { music = true } })
         expect.equal(settings.key, "settings", "a slice with no value is accepted")
     end)
@@ -186,8 +178,7 @@ return function(spec: SpecTypes.Spec)
             local started = startInstance("live", nil)
             local store = started.store
             local start: Coins = { balance = 50 }
-            local coins = store.slice({ key = "coins", default = start })
-            coins.total("coins", balanceOf)
+            local coins = store.slice<<Coins>>({ key = "coins", default = start, valuables = { coins = balanceOf } })
             store.loadAsync(USER)
             for round = 1, 2 do
                 local lowered = coins.update(USER, function(data: Coins): Coins?
@@ -199,7 +190,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(store.read(USER, coins), { balance = 30 })
             local warned = 0
             for _, warning in started.world.warnings do
-                if string.find(warning, 'slice "coins" lowered the total "coins"', 1, true) ~= nil then
+                if string.find(warning, 'slice "coins" lowered the valuable "coins"', 1, true) ~= nil then
                     warned += 1
                 end
             end

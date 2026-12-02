@@ -41,10 +41,8 @@ return function(spec: SpecTypes.Spec)
             return data.items
         end
         local none: Bag = { items = {} }
-        local bag = game.store.slice({ key = "bag", default = none })
-        bag.uniques(held)
-        local bank = game.store.slice({ key = "bank", default = none })
-        bank.uniques(held)
+        local bag = game.store.slice<<Bag>>({ key = "bag", default = none, valuables = { items = held } })
+        local bank = game.store.slice<<Bag>>({ key = "bank", default = none, valuables = { items = held } })
         local function put(data: Bag, id: string): (Bag?, boolean)
             if data.items[id] then
                 return nil, false

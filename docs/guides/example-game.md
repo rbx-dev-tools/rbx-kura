@@ -32,26 +32,33 @@ local function createExampleGame(services: Kura.Services?)
     local inbox = Kura.createInbox(store)
 
     -- Coins: a slice is a key and a default, and `<<Coins>>` gives it a named type. The balance is
-    -- value, so it is declared as a total: the library then knows when coins leave a record.
+    -- value, so it is one of its valuables: the library then knows when coins leave a record.
     local coins = store.slice<<Coins>>({
         key = "coins",
         default = { balance = 0 },
         studio = { balance = 10000 }, -- what a new profile starts with in Studio
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
     })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
 
-    -- The inventory: each item has an id of its own, declared as unique, so an item can never be
-    -- in two records at once.
-    local inventory = store.slice<<Inventory>>({ key = "inventory", default = { items = {} } })
-    inventory.uniques(function(data)
-        local held: { [string]: boolean } = {}
-        for id in data.items do
-            held[id] = true
-        end
-        return held
-    end)
+    -- The inventory: each item has an id of its own, a valuable that gives a set of ids, so an item
+    -- can never be in two records at once.
+    local inventory = store.slice<<Inventory>>({
+        key = "inventory",
+        default = { items = {} },
+        valuables = {
+            items = function(data)
+                local held: { [string]: boolean } = {}
+                for id in data.items do
+                    held[id] = true
+                end
+                return held
+            end,
+        },
+    })
 
     -- Operations: pure functions of the data and of their arguments. `data` needs no annotation;
     -- the arguments do, and so do the results of an operation that can refuse (nil refuses).
@@ -175,7 +182,7 @@ What is new compared with the tutorial:
 
 - **Types.** `Coins`, `Item` and `Inventory` are named and exported, so other modules of the game can use them. `store.slice<<Coins>>(...)` gives the slice that type.
 - **`studio`** gives a new player 10,000 coins in Studio only, which makes testing a shop easier.
-- **Unique items.** Each item of the inventory has an id of its own, and `inventory.uniques` declares those ids. The library then makes sure an item can never be in two players' data at once, even through a trade or a gift.
+- **Unique items.** Each item of the inventory has an id of its own, and the valuable `items` of the inventory gives those ids. The library then makes sure an item can never be in two players' data at once, even through a trade or a gift.
 - **Categories.** `category` labels an operation for analytics and the audit.
 - **`explain`** turns a reason into a message for the player, as step 6 of the tutorial does.
 

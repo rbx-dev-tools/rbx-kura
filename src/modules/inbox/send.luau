@@ -21,6 +21,7 @@ local deepCopy = require("../../libraries/deepCopy")
 local deliverOutbox = require("./deliverOutbox")
 local entryKey = require("./entryKey")
 local isStorable = require("../../libraries/isStorable")
+local mergeLists = require("../../libraries/mergeLists")
 local readCounters = require("./readCounters")
 local refusedPending = require("../../libraries/refusedPending")
 local requestSave = require("./requestSave")
@@ -111,7 +112,7 @@ local function send(
         operation = transfer.credit,
         args = carried,
         amounts = amounts,
-        uniques = if #debit.uniquesOut > 0 then table.clone(debit.uniquesOut) else nil,
+        uniques = if next(debit.uniquesOut) ~= nil then mergeLists(debit.uniquesOut) else nil,
     }
     local key = entryKey(to, seq)
     outbox[key] = entry

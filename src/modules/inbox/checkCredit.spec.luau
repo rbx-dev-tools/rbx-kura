@@ -15,8 +15,16 @@ local function entry(amounts: { [string]: number }, uniques: { string }?): Inbox
     }
 end
 
+-- What a credit moved, its unique ids under the valuable "swords" (design 35.4).
 local function applied(deltas: { [string]: number }, uniquesIn: { string }, uniquesOut: { string }): KuraTypes.Moved
-    return { ok = true, value = nil, deltas = deltas, uniquesIn = uniquesIn, uniquesOut = uniquesOut, balances = {} }
+    return {
+        ok = true,
+        value = nil,
+        deltas = deltas,
+        uniquesIn = if #uniquesIn > 0 then { swords = uniquesIn } else {},
+        uniquesOut = if #uniquesOut > 0 then { swords = uniquesOut } else {},
+        balances = {},
+    }
 end
 
 return function(spec: SpecTypes.Spec)

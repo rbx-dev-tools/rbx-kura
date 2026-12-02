@@ -1,6 +1,5 @@
--- The handle of a slice (requirements A2, A3, I1, A16): its totals and uniques are declared on it,
--- once and before the first load, and a definition that still holds them is refused, since Luau
--- would let the extra field through and the game would lose its moves of value.
+-- The handle of a slice (requirements A2, A16): the calls that take a function of its data, the
+-- refusal of a misspelt option, and a move into a slice with an amount that declares no totals.
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
@@ -10,35 +9,6 @@ type Bag = { items: { [string]: boolean } }
 local USER_ID = 1234567890
 
 return function(spec: SpecTypes.Spec)
-    spec.test("a total is named once, measures a number, and is declared before the first load", function(expect)
-        local game = createCoinsGame(createMemoryWorld(), "job-a")
-        expect.fails(function()
-            game.coins.total("coins", function(data)
-                return data.balance
-            end)
-        end, "a total declared twice")
-        expect.fails(function()
-            game.coins.total("", function(data)
-                return data.balance
-            end)
-        end, "a total with no name")
-        expect.fails(function()
-            game.coins.total("nan", function()
-                return 0 / 0
-            end)
-        end, "a measure that gives no number")
-        game.coins.total("doubled", function(data)
-            return data.balance * 2
-        end)
-        game.store.loadAsync(USER_ID)
-        local message = expect.fails(function()
-            game.coins.total("late", function(data)
-                return data.balance
-            end)
-        end, "a total declared after the first load")
-        expect.truthy(string.find(message, "after the first load", 1, true), message)
-    end)
-
     spec.test("a slice declared after the first load raises as late, naming the slice and the load", function(expect)
         local game = createCoinsGame(createMemoryWorld(), "job-a")
         game.store.loadAsync(USER_ID)
@@ -99,82 +69,44 @@ return function(spec: SpecTypes.Spec)
         expect.equal(world.failures, {})
     end)
 
-    spec.test("uniques are declared once and before the first load", function(expect)
-        local game = createCoinsGame(createMemoryWorld(), "job-a")
-        local none: Bag = { items = {} }
-        local bag = game.store.slice({ key = "bag", default = none })
-        bag.uniques(function(data)
-            return data.items
-        end)
-        expect.fails(function()
-            bag.uniques(function(data)
-                return data.items
-            end)
-        end, "uniques declared twice")
-        local box = game.store.slice({ key = "box", default = none })
-        game.store.loadAsync(USER_ID)
-        expect.fails(function()
-            box.uniques(function(data)
-                return data.items
-            end)
-        end, "uniques declared after the first load")
-    end)
-
-    spec.test("a total declared on a slice a move without totals writes is refused at the first load", function(expect)
-        local game = createCoinsGame(createMemoryWorld(), "job-a")
-        local none: Bag = { items = {} }
-        game.store.retiredSlice({ key = "oldBag" })
-        local bag = game.store.slice({
-            key = "bag",
-            default = none,
-            migrations = {
-                {
-                    label = "renameBag",
-                    reads = { oldBag = "retired" },
-                    move = function(_: unknown, sources: { [string]: unknown }): unknown
-                        return sources.oldBag
-                    end,
-                },
-            },
-        })
-        bag.total("items", function(_)
-            return 0
-        end)
-        local message = expect.fails(function()
-            game.store.loadAsync(USER_ID)
-        end, "the move would move value uncounted")
-        expect.truthy(
-            string.find(message, "bag step 1 moves into a slice that declares totals, and declares none", 1, true),
-            message
-        )
-    end)
-
-    spec.test("a definition that still holds totals or uniques is refused", function(expect)
-        local game = createCoinsGame(createMemoryWorld(), "job-a")
-        local none: Bag = { items = {} }
-        local message = expect.fails(function()
-            game.store.slice({
-                key = "old",
+    spec.test(
+        "an amount declared on a slice a move without totals writes is refused at the first load",
+        function(expect)
+            local game = createCoinsGame(createMemoryWorld(), "job-a")
+            local none: Bag = { items = {} }
+            game.store.retiredSlice({ key = "oldBag" })
+            game.store.slice<<Bag>>({
+                key = "bag",
                 default = none,
-                totals = {
-                    items = function(): number
+                migrations = {
+                    {
+                        label = "renameBag",
+                        reads = { oldBag = "retired" },
+                        move = function(_: unknown, sources: { [string]: unknown }): unknown
+                            return sources.oldBag
+                        end,
+                    },
+                },
+                valuables = {
+                    items = function(_: Bag): number
                         return 0
                     end,
                 },
             })
-        end, "totals in the definition")
-        expect.truthy(string.find(message, "declare them on its handle", 1, true), message)
-        local older = expect.fails(function()
-            game.store.slice({
-                key = "older",
-                default = none,
-                uniques = function(data: Bag): { [string]: boolean }
-                    return data.items
-                end,
-            })
-        end, "uniques in the definition")
-        expect.truthy(string.find(older, "declare them on its handle", 1, true), older)
-    end)
+            local message = expect.fails(function()
+                game.store.loadAsync(USER_ID)
+            end, "the move would move value uncounted")
+            expect.truthy(
+                string.find(
+                    message,
+                    "bag step 1 moves into a slice that declares amounts, and declares no totals",
+                    1,
+                    true
+                ),
+                message
+            )
+        end
+    )
 
     spec.test("a misspelt option of a slice or of an operation is refused, not ignored", function(expect)
         local game = createCoinsGame(createMemoryWorld(), "job-a")

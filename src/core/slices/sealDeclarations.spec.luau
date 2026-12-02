@@ -6,7 +6,6 @@ local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local declareRetired = require("./declareRetired")
 local declareSlice = require("./declareSlice")
-local declareTotal = require("./declareTotal")
 local sealDeclarations = require("./sealDeclarations")
 
 type Migration = KuraTypes.Migration
@@ -172,19 +171,21 @@ return function(spec: SpecTypes.Spec)
                 end,
                 says = "inventory step 3 drops what wallet step 1 moves, and cannot declare a way back",
             },
-            ["no totals into a slice with totals"] = {
+            ["no totals into a slice with an amount"] = {
                 declare = function(registry)
                     declareSlice(registry, { key = "inventory", default = {}, migrations = INVENTORY })
-                    local wallet = declareSlice(registry, {
+                    declareSlice(registry, {
                         key = "wallet",
                         default = {},
                         migrations = moveFrom({ inventory = "coinsRenamed" }),
+                        valuables = {
+                            coins = function(_: unknown): number
+                                return 0
+                            end,
+                        },
                     })
-                    declareTotal(wallet, "coins", function(): number
-                        return 0
-                    end, false)
                 end,
-                says = "wallet step 1 moves into a slice that declares totals, and declares none",
+                says = "wallet step 1 moves into a slice that declares amounts, and declares no totals",
             },
             ["a cycle"] = {
                 declare = function(registry)

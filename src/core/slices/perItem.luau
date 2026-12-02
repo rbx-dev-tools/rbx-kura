@@ -1,18 +1,20 @@
--- A total declared per item, with its cache (requirement A10, design 19.3): `items` gives the item
--- table of a value of the slice, `count` what one item adds to the total. The result is the
--- function a slice declares as a total, on its handle:
+-- An amount counted per item, with its cache (requirement A10, design 19.3, 35.4): `items` gives
+-- the item table of a value of the slice, `count` what one item adds to the amount. The result is
+-- a function a slice gives among its valuables:
 --
---   bag.total("materials", perItem(function(data: Bag) return data.items end, function(item: Item)
+--   valuables = { materials = perItem(function(data: Bag) return data.items end, function(item: Item)
 --       return if item.kind == "material" then item.count else 0
---   end))
+--   end) }
 --
--- Each frozen item keeps its count in a weak cache, and a frozen item table its sum: a value is
--- immutable and an item a change did not touch keeps its identity (copy mode restores it), so only
--- the new items are counted. On an inventory of 2,000 items the full pass of a total costs 235 us
--- on a live server and the cached one 36 us (requirements, section 0). A table that is not frozen
--- whole by the library (`deepFrozen`: a slice whose freeze a live game turned off, an item an
--- operation just made, a table the game froze itself with `table.freeze`, which is shallow) is
--- counted every time, so the cache can never hold a count that changed. `items` and `count` must be pure.
+-- Kept for its cost alone: each frozen item keeps its count in a weak cache, and a frozen item
+-- table its sum: a value is immutable and an item a change did not touch keeps its identity (copy
+-- mode restores it), so only the new items are counted. On an inventory of 2,000 items the full
+-- pass of an amount costs 235 us on a live server and the cached one 36 us (requirements, section
+-- 0). A set of unique ids has no such helper: it is built whole at each call. A table that is not
+-- frozen whole by the library (`deepFrozen`: a slice whose freeze a live game turned off, an item
+-- an operation just made, a table the game froze itself with `table.freeze`, which is shallow) is
+-- counted every time, so the cache can never hold a count that changed. `items` and `count` must
+-- be pure.
 local LibraryFormat = require("../../libraries/LibraryFormat")
 local asTable = require("../../libraries/asTable")
 local deepFrozen = require("../../libraries/deepFrozen")

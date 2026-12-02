@@ -40,9 +40,10 @@ export type Moved = {
     -- The second result of the operation.
     value: unknown,
     deltas: { [string]: number },
-    uniquesIn: { string },
-    uniquesOut: { string },
-    -- The declared totals of the slice after the operation.
+    -- Valuable name -> the unique ids that came in, and that went out, sorted (design 35.4).
+    uniquesIn: { [string]: { string } },
+    uniquesOut: { [string]: { string } },
+    -- The amounts of the slice after the operation, by valuable name.
     balances: { [string]: number },
 }
 

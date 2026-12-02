@@ -7,15 +7,20 @@ type Bag = { swords: { [string]: { dropped: boolean } } }
 
 return function(store: Kura.Store, inbox: Kura.Inbox)
     local drops = Kura.createDrops(store, inbox) -- before any player is loaded
-    local bag = store.slice<<Bag>>({ key = "bag", default = { swords = {} } })
-    -- A dropped sword stays in the record, so it stays listed here.
-    bag.uniques(function(data)
-        local held: { [string]: boolean } = {}
-        for id in data.swords do
-            held[id] = true
-        end
-        return held
-    end)
+    local bag = store.slice<<Bag>>({
+        key = "bag",
+        default = { swords = {} },
+        valuables = {
+            -- A dropped sword stays in the record, so it stays listed here.
+            swords = function(data)
+                local held: { [string]: boolean } = {}
+                for id in data.swords do
+                    held[id] = true
+                end
+                return held
+            end,
+        },
+    })
     -- Marks a sword as dropped, or not. It moves no value: the sword stays in the record.
     local function mark(name: string, dropped: boolean)
         return bag.operation({

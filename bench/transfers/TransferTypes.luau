@@ -19,8 +19,7 @@ export type Pending = KuraTypes.Pending<nil>
 export type SliceDefinition = {
     key: string,
     default: unknown,
-    totals: { [string]: (data: unknown) -> number }?,
-    uniques: ((data: unknown) -> { [string]: boolean })?,
+    valuables: { [string]: KuraTypes.Valuable<unknown> }?,
 }
 
 export type OperationDefinition = {

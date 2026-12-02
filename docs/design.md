@@ -1202,12 +1202,13 @@ local CoinsSlice = store.slice<<Coins>>({
     key = "coins",
     default = { balance = 0 },
     studio = { balance = 10000 },
+    -- What is value (A3, design 35.4): lowered only through an operation.
+    valuables = {
+        coins = function(data)
+            return data.balance
+        end,
+    },
 })
-
--- The quantity that is value (A3), declared on the handle before the first load.
-CoinsSlice.total("coins", function(data)
-    return data.balance
-end)
 
 return CoinsSlice
 ```
@@ -1306,7 +1307,8 @@ annotation (requirement A16). What each solver infers was measured with luau-lsp
 language server (section 0 of the requirements), and decided four things:
 
 - **Every call that takes a function of a slice's data is a method of the slice's handle**:
-  `operation`, `update`, `changed`, `beforeSave`, `total` and `uniques`. Neither solver types the
+  `operation`, `update`, `changed` and `beforeSave` (`total` and `uniques` were, until they became
+  the `valuables` of the definition, 35.4). Neither solver types the
   parameters of a function from a generic of the same call: with `store.operation({ slice,
   run = function(data, ...) })`, the old solver lost the types of the fields the body used
   (`balance: any`) and LuauSolverV2 reported an error, even now and then with `data` annotated;
@@ -2604,23 +2606,22 @@ exactly what plain Luau uses, and they would be silently wrong.
 A total declared with `perItem(items, count)` keeps a weak cache from each frozen item table to
 what it adds, and from a frozen item list to its sum. Since a table is immutable and an unchanged
 item keeps its identity, only new tables are counted: 235 µs to 36 µs for the full pass on the
-inventory of 2,000 items. The declaration stays a function of the slice, so `measureTotals`, the
-registry and the types are unchanged:
+inventory of 2,000 items. The declaration stays a function of the slice, so `measureValuables`,
+the registry and the types are unchanged (written in `valuables` since 35.4):
 
 ```luau
-bag.total(
-    "materials",
-    Kura.perItem(function(data: Bag)
+valuables = {
+    materials = Kura.perItem(function(data: Bag)
         return data.items
     end, function(item: Item)
         return if item.kind == "material" then item.count else 0
-    end)
-)
+    end),
+}
 ```
 
 A table that is not frozen (a slice whose freeze a live game turned off) is counted every time, so
-the cache is sound whatever the options. A total written as a plain function keeps the full pass,
-and so do `uniques`.
+the cache is sound whatever the options. An amount written as a plain function keeps the full
+pass, and so does a set of ids.
 
 ### 19.4 Checking only new tables
 
@@ -4186,7 +4187,7 @@ slice declared after the seal raises, as a total declared after a load does toda
 | a move reads its own slice | `wallet step 1 reads wallet itself` |
 | a `down` on the step after a label a move reads | `inventory step 3 drops what wallet step 1 moves, and cannot declare a way back` |
 | a cycle | the message of 30.2 |
-| `totals` missing on a move into a slice with totals | `wallet step 1 moves into a slice that declares totals, and declares none` |
+| `totals` missing on a move into a slice with an amount among its valuables | `wallet step 1 moves into a slice that declares amounts, and declares no totals` |
 | `rollout = "twoStep"` without the switches module | `rollout "twoStep" needs the switches module, which turns on the pairs a build writes` |
 
 **Where a failure surfaces.** In Studio and in tests, the seal raises, naming the step and the
@@ -6114,3 +6115,55 @@ Roblox. Changes live in memory and are dropped with the server. Listing versions
 are reads and go to Roblox. It is refused on a live server, as `"memory"` is: the changes of its
 players would be lost. `"memory"` stays in-process tables, so every Play starts from the
 defaults; the docs say so.
+
+### 35.4 Valuables
+
+`total(name, measure)` and `uniques(list)` left the slice handle for one optional field of the
+slice definition, `valuables`, a table of names to pure functions of the slice's data:
+
+```luau
+local bag = store.slice<<Bag>>({
+    key = "bag",
+    default = { coins = 0, swords = {} },
+    valuables = {
+        coins = function(data) return data.coins end,
+        swords = function(data) return data.swords end,
+    },
+})
+```
+
+Put in `valuables` what a player can buy, trade or lose; leave everything else out.
+
+- **Two kinds, fixed at the declaration.** A function that gives a number is an *amount*: lowered
+  only through an operation (A3), a change that lowers it is gated while value cannot move, and
+  audit counts it. One that gives a set of ids `{ [string]: boolean }` (the ids set to true are
+  held) holds *unique items* (I1): none dropped without an operation, none held by two valuables
+  of the slice. `declareValuables` calls each function once on the default, through the yield
+  check (A12), and what it gives fixes the kind; `measureValuables` raises when a later call gives
+  the other kind, or a value of neither, and when one id is held under two names of the slice.
+  It runs inside the game call of the change, so the raise refuses it with nothing kept.
+- **A name adds up across slices.** The registry keeps the kind of each name
+  (`valuableKinds`), and a slice that declares a name with the other kind is refused. What moved
+  is reported by name: `deltas` and `balances` for the amounts, as before, and `uniquesIn` and
+  `uniquesOut` now map each unique valuable to the ids that came in and went out, sorted. Audit
+  events carry the same maps, and `applyAll` still nets the amounts by name and the ids across
+  slices, so an item that moves from one slice to another under one name has not left. A module
+  that carries ids from one record to another (the inbox) merges the lists (`mergeLists`) and
+  keeps its stored form, a flat list of ids.
+- **Declared with the slice, so never late.** The old handle calls had to come before the first
+  load; a field of the definition cannot come late, and the seal sees the kinds when it checks
+  that a move into a slice with an amount declares its `totals` (S6). An `unlocked` instance
+  refuses a slice with `valuables` (C3).
+- **`perItem` is kept, for its cost alone.** On an inventory of 2,000 items a full pass costs
+  235 µs on a live server and 36 µs with the cache per frozen item (section 0); an amount summed
+  over items is still written `perItem(items, count)`, now inside `valuables`. A set of ids has
+  no helper: it is built whole at each call, as `uniques` was.
+- **Typing.** This is the one function of a slice's data that is not a method of its handle
+  (A16), and the measures of section 0 shape it. A valuable is typed `(data: T) -> any`, with the
+  kind checked at run time: under the old solver a function annotated `-> number`, inline or
+  named, is not taken for `-> number | { [string]: boolean }` in a table given to a generic
+  call. `data` is typed under both solvers when the call names the slice's type,
+  `slice<<T>>({ ... })`; with no type named, LuauSolverV2 failed to solve such calls in several
+  specs of this repository, the error sometimes on a later `slice` call of the same file, while
+  one call alone in the completion fixture analysed clean (`valuables.untyped`). The docs
+  therefore write `slice<<T>>` for every slice that has valuables.

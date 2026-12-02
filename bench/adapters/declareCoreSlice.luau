@@ -79,6 +79,11 @@ local function runOn(kind: string, name: string): ((value: unknown) -> unknown)?
     end
 end
 
+-- The coins a player holds: what the adapter with its modules declares as a valuable.
+local function coinsOf(data: GameTypes.GameData): number
+    return data.coins
+end
+
 local function step(name: string): KuraTypes.Migration
     return {
         label = name,
@@ -90,7 +95,11 @@ local function step(name: string): KuraTypes.Migration
     }
 end
 
-local function declareCoreSlice(store: KuraTypes.Store, build: GameTypes.Build): KuraTypes.Slice<GameTypes.GameData>
+local function declareCoreSlice(
+    store: KuraTypes.Store,
+    build: GameTypes.Build,
+    withValuables: boolean
+): KuraTypes.Slice<GameTypes.GameData>
     local migrations: { KuraTypes.Migration } = {}
     local renames = false
     for _, name in build.migrations do
@@ -133,6 +142,8 @@ local function declareCoreSlice(store: KuraTypes.Store, build: GameTypes.Build):
         end,
         migrations = migrations,
         codec = if #codecs > 0 then codecs else nil,
+        -- The coins, on every server of the adapter with its modules (`startCoreModules`).
+        valuables = if withValuables then { coins = coinsOf } else nil,
     })
 end
 

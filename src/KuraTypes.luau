@@ -65,6 +65,7 @@ export type AnyCodec = DeclarationTypes.AnyCodec
 export type RetiredSliceDefinition = DeclarationTypes.RetiredSliceDefinition
 export type Schema = DeclarationTypes.Schema
 export type SliceDefinition<T> = DeclarationTypes.SliceDefinition<T>
+export type Valuable<T> = DeclarationTypes.Valuable<T>
 
 -- What an operation is declared with, on the handle of its slice (`slice.operation`).
 export type OperationDefinition<T, A, R> = {
@@ -105,18 +106,12 @@ export type ActionDefinition<T, R> = {
 -- The typed handle of a declared slice (requirement A16). Every call that takes a function of the
 -- slice's data is a method of the handle, where T is already known: Luau then types the
 -- parameters of that function with no annotation, under both solvers. Neither solver infers them
--- when T is a generic of the same call (design 9.4). `default` only carries the type: the
--- registry of the instance holds the declaration.
+-- when T is a generic of the same call (design 9.4); the valuables of a slice, in its definition,
+-- are typed when the call names T, `slice<<T>>(...)` (design 35.4). `default` only carries the
+-- type: the registry of the instance holds the declaration.
 export type Slice<T> = {
     key: string,
     default: T,
-    -- A quantity that is value: lowering it moves value (A3). Declared before the first load.
-    -- A total summed over the items of a list is measured with `perItem`, which caches what each
-    -- frozen item adds (A10). Refused by an `unlocked` instance, which holds no value (C3).
-    total: (name: string, measure: (data: T) -> number) -> (),
-    -- The ids of the unique items held (I1): dropping one is a move of value. Declared before the
-    -- first load, once.
-    uniques: (list: (data: T) -> { [string]: boolean }) -> (),
     operation: <A, R>(definition: OperationDefinition<T, A, R>) -> Operation<A, R, T>,
     -- An operation with no arguments: `apply(id, action)` (A25).
     action: <R>(definition: ActionDefinition<T, R>) -> Operation<nil, R, T>,
@@ -182,16 +177,17 @@ export type Request = {
 -- rule, a closed feature ("Closed"). Never yields. One that raises is reported and refuses nothing.
 export type AllowHook = (request: Request) -> Reason?
 
--- What an applied operation moved, measured from the declared totals and uniques (A4).
+-- What an applied operation moved, measured from the valuables of its slice (A4, design 35.4).
 export type Applied = {
     id: Id,
     operation: string,
     category: string?,
     slice: string,
-    -- Total name -> difference.
+    -- Valuable name -> difference, for the amounts that moved (design 35.4).
     deltas: { [string]: number },
-    uniquesIn: { string },
-    uniquesOut: { string },
+    -- Valuable name -> the unique ids that came in, and that went out, sorted (design 35.4).
+    uniquesIn: { [string]: { string } },
+    uniquesOut: { [string]: { string } },
     once: string?,
     -- The record and the session the operation was applied in.
     record: string,
@@ -200,7 +196,7 @@ export type Applied = {
     counterpart: string?,
     -- Where the change came from (A14): "order" for a support order its owner applied (33.1).
     origin: Origin,
-    -- The declared totals of the slice after the operation.
+    -- The amounts of the slice after the operation, by valuable name.
     balances: { [string]: number },
     -- The arguments the operation was given, and the value of its slice it left, frozen (A22).
     args: unknown,

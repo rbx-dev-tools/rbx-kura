@@ -9,10 +9,15 @@ type Swords = { owned: { [string]: boolean } } -- sword id -> true
 return function(store: Kura.Store)
     local inbox = Kura.createInbox(store) -- before any player is loaded
 
-    local coins = store.slice({ key = "coins", default = { balance = 0 } })
-    coins.total("coins", function(data)
-        return data.balance
-    end)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
     -- The debit lowers the sender. It refuses what the sender cannot give.
     local giveCoins = coins.operation({
         name = "Coins.give",
@@ -36,10 +41,15 @@ return function(store: Kura.Store)
     local coinGift = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
 
     -- Items that exist once: the library follows each id from one record to the other.
-    local swords = store.slice({ key = "swords", default = { owned = {} :: { [string]: boolean } } })
-    swords.uniques(function(data)
-        return data.owned
-    end)
+    local swords = store.slice<<Swords>>({
+        key = "swords",
+        default = { owned = {} },
+        valuables = {
+            swords = function(data)
+                return data.owned
+            end,
+        },
+    })
     local giveSword = swords.operation({
         name = "Swords.give",
         category = "Gift",

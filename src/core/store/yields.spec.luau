@@ -1,5 +1,5 @@
 -- Yield detection (requirement A12, design 20.3), one case per kind of game function the library
--- calls: a yield in `run`, an edit, a validator, a codec, a total, a unique list, `once` or a
+-- calls: a yield in `run`, an edit, a validator, a codec, an amount, a set of ids, `once` or a
 -- migration refuses the call with `Yielded` and leaves the slice as it was; a yielding collector
 -- leaves its slice as it was and is reported; a yielding listener, `applied` or `allow` hook is
 -- reported and refuses nothing. The game function yields with `coroutine.yield`, which is what
@@ -35,6 +35,16 @@ local function yieldingSlice(armed: { on: boolean, part: string }): KuraTypes.Sl
             pause("validate")
             return type(value) == "table"
         end,
+        valuables = {
+            coins = function(data: Wallet): number
+                pause("totals")
+                return data.balance
+            end,
+            items = function(_: Wallet): { [string]: boolean }
+                pause("uniques")
+                return {}
+            end,
+        },
         codec = {
             encode = function(value: Wallet): unknown
                 pause("encode")
@@ -48,30 +58,13 @@ local function yieldingSlice(armed: { on: boolean, part: string }): KuraTypes.Sl
     }
 end
 
--- The total and the unique list of that slice, declared on its handle, which yield the same way.
-local function declareValue(slice: KuraTypes.Slice<Wallet>, armed: { on: boolean, part: string })
-    slice.total("coins", function(data)
-        if armed.on and armed.part == "totals" then
-            coroutine.yield()
-        end
-        return data.balance
-    end)
-    slice.uniques(function(_)
-        if armed.on and armed.part == "uniques" then
-            coroutine.yield()
-        end
-        return {}
-    end)
-end
-
 return function(spec: SpecTypes.Spec)
-    spec.test("a yield in run, an edit, a validator, a codec, a total, a unique list or once refuses", function(expect)
+    spec.test("a yield in run, an edit, a validator, a codec, an amount, a set of ids or once refuses", function(expect)
         for _, part in { "run", "edit", "validate", "encode", "totals", "uniques", "once" } do
             local armed = { on = false, part = part }
             local started = startInstance("live", nil)
             local store = started.store
             local slice = store.slice(yieldingSlice(armed))
-            declareValue(slice, armed)
             local earn = slice.operation({
                 name = "Wallet.earn",
                 run = function(data: Wallet, amount: number): (Wallet?, nil)

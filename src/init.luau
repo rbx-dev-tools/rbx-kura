@@ -192,7 +192,7 @@ return {
     subjectOf = subjectOf,
     -- What a listing of a player's own store finds that the index does not say, and the reverse (N8).
     reconcileRecords = reconcileRecords,
-    -- A total summed over the items of a list, cached per frozen item (A10, design 19.3).
+    -- An amount summed over the items of a list, cached per frozen item (A10, design 19.3, 35.4).
     perItem = perItem,
     -- Ends a match on `result.reason`: a reason the match forgot is an error of the analysis (A13).
     exhaustiveMatch = exhaustiveMatch,

@@ -70,7 +70,7 @@ The marker is set in the same change as the grant, and saved by the same write: 
 
 An `update` is enough for most changes. An operation is what you use when the change matters to the economy, because a name and a pure function let the library do things a free-form edit does not allow:
 
-- **See value leave.** The library runs the totals (and uniques) declared on the slice's handle before and after. A change that lowers a total, or drops a unique item, is a move of value: it needs value free to move on this server, or the answer is `"NotConfirmed"`. Amounts are measured, not declared, so an operation cannot claim to move an amount it did not move.
+- **See value leave.** The library runs the `valuables` of the slice before and after. A change that lowers an amount, or drops a unique item, is a move of value: it needs value free to move on this server, or the answer is `"NotConfirmed"`. Amounts are measured, not declared, so an operation cannot claim to move an amount it did not move.
 - **Count and audit.** Every applied operation produces an event with its name, its category and the measured deltas of each total (the `applied` signal, and the audit module). That is what feeds analytics, economy events and a later investigation.
 - **Apply once.** An operation can declare `once`, a function of its arguments that gives an id. Modules that keep ids (receipts, the inbox) use it so a purchase or a delivery is granted at most once.
 - **Cross keys.** A gift is two operations paired as a transfer (a debit on the sender, a credit on the receiver), and a trade is a list of operations on several records. The modules carry them; the operations stay the same.
@@ -102,14 +102,14 @@ local edited = store.applyAll({
 })
 ```
 
-An update step keeps every rule of `update`: the slice's validator and size limit, the `allow` hooks, the freeze of the value, the replay check, and value that leaves through operations. What the update steps of one change lower on the whole (a total, or a unique item no step brings back) is an error in Studio and tests, and in production is counted, reported, and needs value free to move. `changed` fires once per slice, after every step passed. The result holds, in order, each operation's result and each update's new value.
+An update step keeps every rule of `update`: the slice's validator and size limit, the `allow` hooks, the freeze of the value, the replay check, and value that leaves through operations. What the update steps of one change lower on the whole (an amount, or a unique item no step brings back) is an error in Studio and tests, and in production is counted, reported, and needs value free to move. `changed` fires once per slice, after every step passed. The result holds, in order, each operation's result and each update's new value.
 
 ## Updates and operations
 
 | | `update` | `apply` an operation |
 |---|---|---|
 | Shape | any edit function, at the call site | a named pure function, declared once |
-| May lower a total | no: an error in Studio and tests; applied, counted and reported in production | yes, if value can move |
+| May lower a valuable | no: an error in Studio and tests; applied, counted and reported in production | yes, if value can move |
 | Appears in analytics and audit | no | yes, with its name and measured deltas |
 | Yields | never | never |
 

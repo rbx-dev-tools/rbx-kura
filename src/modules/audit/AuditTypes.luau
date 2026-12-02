@@ -20,11 +20,12 @@ export type OperationEvent = {
     id: Id,
     record: string,
     deltas: { [string]: number },
-    -- The totals of the slice after the operation. Absent from an event a module could not give
-    -- them for.
+    -- The amounts of the slice after the operation, by valuable name. Absent from an event a module
+    -- could not give them for.
     balances: { [string]: number }?,
-    uniquesIn: { string },
-    uniquesOut: { string },
+    -- Valuable name -> the unique ids that came in, and that went out, sorted (design 35.4).
+    uniquesIn: { [string]: { string } },
+    uniquesOut: { [string]: { string } },
     -- The other record of a transfer or of a transaction.
     counterpart: string?,
     once: string?,

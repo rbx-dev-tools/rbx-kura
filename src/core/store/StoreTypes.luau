@@ -47,7 +47,8 @@ export type Planned = {
 export type EditFlow = {
     slice: string,
     deltas: { [string]: number },
-    uniquesOut: { string },
+    -- Valuable name -> the unique ids that went out, sorted.
+    uniquesOut: { [string]: { string } },
 }
 
 -- What `applySteps` does with steps that were accepted. "keep": they change memory and the
@@ -78,7 +79,7 @@ export type Edited = {
     changed: boolean,
     refusal: SliceTypes.CheckRefusal?,
     detail: string?,
-    -- What the update lowers, in words, when it lowers a declared total or drops a unique item.
+    -- What the update lowers, in words, when it lowers an amount or drops a unique item (35.4).
     lowered: string?,
 }
 

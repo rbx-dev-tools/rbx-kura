@@ -26,6 +26,9 @@ export type Definition = {
     doubleRun: boolean?,
     replayCheck: boolean?,
     validateEveryWrite: boolean?,
+    -- What a player can buy, trade or lose, by name (A3, I1, design 35.4): each function gives an
+    -- amount or a set of ids, its type erased.
+    valuables: { [string]: KuraTypes.Valuable<unknown> }?,
     -- The kind of record that holds the slice (N7); nil for a profile and a world record.
     kind: NamingTypes.RecordKind?,
 }
@@ -43,9 +46,8 @@ export type Entry = {
     -- Where a value the inferred validator refuses first differs from the default (A2); nil for a
     -- validator the game gave, which says only yes or no.
     explain: ((value: unknown) -> string?)?,
-    -- Declared on the handle after the slice, before the first load (`declareTotal`, `declareUniques`).
-    totals: { [string]: (data: unknown) -> number },
-    uniques: ((data: unknown) -> { [string]: boolean })?,
+    -- Its valuables by name, declared with the slice (`declareValuables`, design 35.4).
+    valuables: { [string]: Valuable },
     -- The steps of the slice, in order: the position of a step is its version (S2).
     migrations: { KuraTypes.Migration },
     -- Every codec entry, oldest first: a load decodes with the entry of the stored codec version,
@@ -151,6 +153,9 @@ export type Registry = {
     -- What sealed the declarations, for the error of a slice declared later (A15): "the first
     -- load, of 1234567890 at Main.server:12", "bindPlayers at Main.server:9", "checkMigrations".
     sealedBy: string?,
+    -- The kind of each valuable name any slice declares (design 35.4): a name adds up across
+    -- slices, so it has one kind in the whole registry. Nil until a slice declares one.
+    valuableKinds: { [string]: ValuableKind }?,
     -- The JSON encoder of the services, handed to every slice declared here.
     encodeJson: ((value: unknown) -> string)?,
     -- Whether the game code of the slices runs through the yield check (A12): on when nil.
@@ -210,8 +215,17 @@ export type UnknownKey = { slice: string }
 -- length of its JSON, once a save measured it (`recordBytes`).
 export type StoredForm = { live: unknown, stored: unknown, pair: Pair, bytes: number? }
 
--- What the declared totals and uniques give for one value of a slice.
-export type Measure = { totals: { [string]: number }, uniques: { [string]: boolean } }
+-- What a valuable measures (design 35.4): an amount, lowered only through an operation, or a set
+-- of unique ids, none dropped without an operation and none held twice. The first call, on the
+-- default, fixes it, and it never changes.
+export type ValuableKind = "amount" | "unique"
+
+-- A valuable as the registry keeps it: the game's function, its type erased, and its kind.
+export type Valuable = { kind: ValuableKind, measure: (data: unknown) -> unknown }
+
+-- What the valuables of a slice give for one of its values: each amount by name, and the ids each
+-- unique valuable holds, by name.
+export type Measure = { amounts: { [string]: number }, uniques: { [string]: { [string]: boolean } } }
 
 -- The size of a value of a slice that is not a table, kept with that value: a string is compared
 -- by value, so one pair per slice and session serves every edit of the other slices.
