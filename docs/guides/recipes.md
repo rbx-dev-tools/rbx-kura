@@ -1,8 +1,8 @@
 # Recipes
 
-What a game does every day, each in a few lines. Every block on this page is analysed under both Luau type solvers and run by the specs of the library.
+What a game does every day, each in a few lines you can copy: rewards, a shop, gifts, a leaderboard, a display, and the tools support needs. Every block on this page is analysed under both Luau type solvers and run by the specs of the library.
 
-A recipe is a function that takes what it needs, or a few lines of your server script. In both, `store` is your instance, `Kura` the module, `coins`, `earn` and `spend` the slice and the operations of [the setup](#the-setup), and `game` and `task` the engine's. Call each once, with your other declarations, **before any player is loaded**.
+A recipe is a function that takes what it needs, or a few lines of your server script. In both, `store` is your store, `Kura` the module, and `coins`, `earn` and `spend` the slice and the operations of [the setup](#the-setup) below. Call each once, with your other declarations, **before any player is loaded**.
 
 ## The setup
 
@@ -43,7 +43,9 @@ local function declareCoins(store: Kura.Store)
 end
 ```
 
-## Daily reward
+## Rewards and progress
+
+### Daily reward
 
 <!-- example: recipes/dailyReward -->
 ```luau
@@ -75,9 +77,41 @@ return function(store: Kura.Store, earn: Kura.Operation<number, number>)
 end
 ```
 
+=== "Answer"
+
+    ```lua
+    -- The first claim of the day: one result per step, in order (`claim` returns no value),
+    -- and in `data` the value each step left in its slice.
+    { ok = true, value = { [2] = 100 }, data = { { lastDay = 20833 }, { balance = 100 } } }
+    -- A second claim the same day: nothing changed, and `step` says which step refused.
+    {
+        ok = false,
+        reason = "Refused",
+        detail = "AlreadyClaimed",
+        step = {
+            index = 1,
+            operation = "Daily.claim",
+            slice = "daily",
+            cause = { kind = "refused", result = "AlreadyClaimed" },
+        },
+    }
+    ```
+
+=== "Stored before"
+
+    ```json
+    { "data": { "coins": { "balance": 0 }, "daily": { "lastDay": 0 } } }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 100 }, "daily": { "lastDay": 20833 } } }
+    ```
+
 The function it returns refuses a second claim on the same day with `Refused`. A server's clock is never used here: a calendar day needs a date, and the service gives only stamps, so "now" is `info.loaded` (the service's stamp of the write that took the record), or `info.updated` on a first session, and the reward changes at midnight UTC of that stamp. A session that crosses midnight claims again at its next load.
 
-## Offline earnings
+### Offline earnings
 
 <!-- example: recipes/offlineEarnings -->
 ```luau
@@ -104,7 +138,7 @@ end
 
 `awaySeconds` comes from two stamps of the data store service, the write that took the record for this session and the last save of the session before, so two servers whose clocks differ by an hour pay the same. It is over the true time away by one renewal period at most (a crash), never under, and `nil` on a first visit or when the record cannot say. Each session is told its own time away, so every second is paid once; a crash before the first save loses the payment with the session, and the next load does not pay it again. See [Time away and offline earnings](../concepts/sessions.md#time-away-and-offline-earnings).
 
-## A first visit
+### A first visit
 
 <!-- example: recipes/firstVisit -->
 ```luau
@@ -121,7 +155,7 @@ end
 
 `isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `store.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation that checks a field of its slice ([Once per player](../concepts/operations.md#once-per-player)), since a welcome can fail half way.
 
-## Cooldowns
+### Cooldowns
 
 An action a player may repeat only after a wait: a chest once an hour, an emote every ten seconds. The slice holds, per action, the time it is allowed again; an `allow` hook refuses the action with `"Limited"` before it runs, and the action and the start of its wait are one `applyAll`:
 
@@ -185,7 +219,7 @@ end
 
 **The clock.** The wait is kept in the record, so a player who leaves and joins another server finds it there, and that server compares the stored time with its own `now`. `os.time` differs from one server to another (requirements, section 0), and only the data store service's stamps are one clock for every server. Pass `now` a clock every server shares; with `os.time`, `peek` clamps the wait to its full length, so a server whose clock is behind never makes a wait longer, and one whose clock is ahead shortens it by that offset at most.
 
-## Perks granted and taken back
+### Perks granted and taken back
 
 A perk is a flag a player owns: a faster walk, a title, a lobby room. Granting it and taking it back are both operations, so the [audit](../modules/audit-and-switches.md#audit-events) and `changed` see each one:
 
@@ -229,7 +263,9 @@ end
 
 `store.apply(userId, perks.grant, "vip")` refuses a perk the player owns with the detail `"AlreadyOwned"`, and `revoke` one they do not own with `"NotOwned"`; nothing changes then. A perk that comes with a game pass belongs to the [game-pass module](../modules/game-passes.md), which never stores what a free trial unlocks. A perk sold as a developer product is a grant of the [receipts module](../modules/receipts.md), which must never refuse for good: give a player who owns the perk already something else instead.
 
-## A purchase in a shop
+## Buying and giving
+
+### A purchase in a shop
 
 <!-- example: recipes/shopPurchase -->
 ```luau
@@ -264,7 +300,7 @@ end
 
 `applyAll` runs both steps on one player, all or nothing. If the items exist once (a numbered pet, a unique skin), give their ids in the [`valuables`](../modules/transfers.md) of the slice so the library can follow each id.
 
-## A developer product
+### A developer product
 
 <!-- example: recipes/developerProduct -->
 ```luau
@@ -292,7 +328,7 @@ end
 
 More in [Receipts](../modules/receipts.md).
 
-## A gift to a friend
+### A gift to a friend
 
 <!-- example: recipes/giftToFriend -->
 ```luau
@@ -327,7 +363,7 @@ end
 
 More in [Transfers](../modules/transfers.md): the friend may be offline or on another server.
 
-## An admin gives coins
+### An admin gives coins
 
 <!-- example: recipes/adminGive -->
 ```luau
@@ -355,7 +391,9 @@ end
 
 The call takes no session and no lock: one conditional write adds the order to the player's record, wherever the player is, and whoever holds the record applies it once, by the operation it names, in the same write that removes it. A player who never played gets a record that waits for them. A hold, a lift and refunds go through the same call: see [Orders](../modules/orders.md). A support bot or a web service with no Roblox server places the same order with `lune run order` over Open Cloud: see [Placing an order from outside the game](../modules/orders.md#placing-an-order-from-outside-the-game).
 
-## A leaderboard
+## Showing data
+
+### A leaderboard
 
 <!-- example: recipes/leaderboard -->
 ```luau
@@ -385,7 +423,7 @@ end)
 
 `applied` tells you each operation that changed something, with the amounts after it, so no record is read to feed the board. It does not fire at a load nor for a plain `update`. An ordered data store is yours: name it per environment if Studio must not write the production board.
 
-## A display on the client
+### A display on the client
 
 The server sends the value at the load, at each change, and when the client asks:
 
@@ -437,7 +475,9 @@ remote:FireServer() -- ask for the current value
 
 The client is only told; it never writes data.
 
-## Settings on any server: the `unlocked` mode
+## Other kinds of data
+
+### Settings on any server: the `unlocked` mode
 
 Data with no value (a volume, a language, a key binding) needs no lock: an instance in the [`unlocked` mode](../reference/options.md#mode) loads a record on any server at once, and a player who changes server never waits for it.
 
@@ -475,62 +515,7 @@ end
 
 Two servers may hold the record at the same time; a save writes only the slices its server changed, and the last such save wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. The instance refuses anything that moves value (`valuables`, receipts, transfers), so keep coins and items in the instance of the `session` mode.
 
-## Reset a player in Studio
-
-Stop the playtest, then in the command bar (the session needs [a universe](studio-and-testing.md#studio-setup)):
-
-<!-- example: recipes/resetStudioPlayer -->
-```luau
-local Kura = require(game:GetService("ServerStorage").Packages.Kura)
-
--- The same `storeName` as your `createStore` in Studio. The last argument says "this is
--- Studio", which lets the negative ids of a local playtest name a key.
-local name = Kura.buildName(
-    { storeName = "mygame-studio" },
-    "player",
-    { kind = "player", userId = 1234567890 },
-    true
-)
-game:GetService("DataStoreService"):GetDataStore(name.store):RemoveAsync(name.key)
-print("reset", name.store, name.key)
-```
-
-The next load finds no record and starts from the default of each slice. To reset everyone at once, change `storeName`.
-
-## Reset or erase a player
-
-An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a tool's load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids, so it never grants a purchase twice; a field of a slice that says a starter pack was claimed goes back to its default with the slice.
-
-<!-- example: recipes/eraseOnRequest -->
-```luau
--- Yields. Call it from the tool or the webhook handler that receives the request.
-local function erasePlayer(store: Kura.Store, userId: number): string
-    -- A player's slots and member records go first, while the profile still lists them.
-    local loaded = store.loadAsync(userId, nil, "quiet")
-    if loaded.ok then
-        for _, listed in store.listRecords(userId) do
-            local erased = store.eraseAsync(listed.id)
-            if not erased.ok then
-                return `Not erased: {erased.reason}, try again later.`
-            end
-        end
-    end
-    local erased = store.eraseAsync(userId)
-    if not erased.ok then
-        return `Not erased: {erased.reason}, try again later.` -- "Held": playing on another server
-    end
-    return "Erased."
-end
-
-local function resetPlayer(store: Kura.Store, userId: number): string
-    local reset = store.resetAsync(userId)
-    return if reset.ok then `Reset (save: {reset.value}).` else `Not reset: {reset.reason}.`
-end
-```
-
-An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the templates of `generateErasureTemplates` ([Several records per player](../reference/api.md#several-records-per-player)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
-
-## A strict shape for a slice
+### A strict shape for a slice
 
 A slice keeps the fields its stored value has, even those its type does not name: a field an old build left, or a newer build added, stays in the value and is saved again. A game that wants one slice closed gives it a strict `validate`. Types are erased at run time, so the validator is the one place that says which fields exist, an optional field (`lastDaily: number?`) and a nested record (`pet`) included. A stored value that fails it refuses the load as `Corrupt`, or as `MigrationFailed` when a step of this load produced it, and is never reset to the default.
 
@@ -590,7 +575,90 @@ end
 
 A game may use `t.strictInterface` from the `t` library instead of writing the validator by hand; nothing here runs it, since the repository holds no third-party library. To refuse a slice no build declares, rather than a field, set `unknownSlices = "refuse"` ([options](../reference/options.md#unknownslices)).
 
-## Repair a corrupt record
+## Moving players
+
+### Teleport a player
+
+Teleport through the library, so a player is never sent while their data is unsaved, and the destination finds the record free:
+
+<!-- example: recipes/teleport -->
+```luau
+local result = store.teleportAsync(player.UserId, function()
+    TeleportService:TeleportAsync(placeId, { player })
+end, function()
+    return player.Parent == nil -- the player left meanwhile
+end)
+if not result.ok then
+    -- "SaveFailed", "SaveUnknown", "SendFailed"...: the player stays, with a session here
+    print("teleport refused:", result.reason)
+end
+```
+
+The record is saved and released in one write, and your function runs only once that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`bindPlayersAsync` follows it, and loads the record again on `TeleportService.TeleportInitFailed`). `Busy` means a transaction of the player (a trade) was still undecided after a few seconds: nothing was written, try again. Nothing of value goes in `TeleportData`.
+
+**A restart announced ahead of time** needs no code. When `game.ServerRestartScheduled` fires, the library saves every record at once, and again shortly before the announced time. Sessions stay open, since a restart may come late: the real shutdown is handled as any other (`BindToClose`). Move your players when the event fires if you want them elsewhere before it.
+
+## Support tools
+
+### Reset or erase a player
+
+An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a tool's load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids, so it never grants a purchase twice; a field of a slice that says a starter pack was claimed goes back to its default with the slice.
+
+<!-- example: recipes/eraseOnRequest -->
+```luau
+-- Yields. Call it from the tool or the webhook handler that receives the request.
+local function erasePlayer(store: Kura.Store, userId: number): string
+    -- A player's slots and member records go first, while the profile still lists them.
+    local loaded = store.loadAsync(userId, nil, "quiet")
+    if loaded.ok then
+        for _, listed in store.listRecords(userId) do
+            local erased = store.eraseAsync(listed.id)
+            if not erased.ok then
+                return `Not erased: {erased.reason}, try again later.`
+            end
+        end
+    end
+    local erased = store.eraseAsync(userId)
+    if not erased.ok then
+        return `Not erased: {erased.reason}, try again later.` -- "Held": playing on another server
+    end
+    return "Erased."
+end
+
+local function resetPlayer(store: Kura.Store, userId: number): string
+    local reset = store.resetAsync(userId)
+    return if reset.ok then `Reset (save: {reset.value}).` else `Not reset: {reset.reason}.`
+end
+```
+
+=== "Answer"
+
+    ```lua
+    store.resetAsync(userId) --> { ok = true, value = "Saved" }   -- the outcome of its save
+    store.eraseAsync(userId) --> { ok = true }
+    -- While the player plays on another server, both answer:
+    { ok = false, reason = "Held" }
+    ```
+
+=== "Stored before"
+
+    ```json
+    { "data": { "coins": { "balance": 100 }, "daily": { "lastDay": 20833 } }, "meta": { "receipts": { "4f2a9c1e": 1 } } }
+    ```
+
+=== "After resetAsync"
+
+    ```json
+    { "data": { "coins": { "balance": 0 }, "daily": { "lastDay": 0 } }, "meta": { "receipts": { "4f2a9c1e": 1 } } }
+    ```
+
+=== "After eraseAsync"
+
+    The key holds nothing: `GetAsync` answers `nil`. A player who joins again starts from the defaults.
+
+An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the templates of `generateErasureTemplates` ([Several records per player](../reference/api.md#several-records-per-player)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
+
+### Repair a corrupt record
 
 A load refused as `Corrupt` copied the raw value of the record to a quarantine key before it answered, left the record's own key as it was, and fired `signals.corrupt`. Nothing is ever reset to defaults: report the signal to your monitoring, then an admin reads the copy and either restores a fixed record or erases it.
 
@@ -627,7 +695,7 @@ end
 
 `repairCorruptAsync` writes only a record that loads, and only over a value a load still refuses as `Corrupt`: a record that loads again (fixed by someone else, or by a new build) is never overwritten. The copy is written once per record, whatever the number of loads tried; the key always holds the newest value. `eraseAsync` removes the record and its copy.
 
-## Export a player's data
+### Export a player's data
 
 A request to see one's data is answered with `exportAsync`: every record of the player, the profile then the slots and member records it lists, each slice in its stored form, the plain tables a data store keeps, so `HttpService:JSONEncode` takes it whatever the serializers decode to. It reads and never takes: the player may be playing on any server, and a record held elsewhere gives what that server last saved.
 
@@ -650,7 +718,7 @@ local function exportPlayer(store: Kura.Store, userId: number, encode: (unknown)
 end
 ```
 
-## Restore a player
+### Restore a player
 
 When a bug or an exploit spoiled a player's data, an admin brings back the version their record held before it. `listVersionsAsync` gives the times Roblox kept, one per hour; `restoreAsync` reads the version current at the chosen time, migrates it as a load would, and puts it in the record through a session, so no server ever writes over it. The purchase ids of now stay, so nothing paid is granted again. A restore never takes a record a server holds: the player leaves first.
 
@@ -685,42 +753,3 @@ end
 A key that holds nothing now is refused with `Erased`, since Roblox's automatic erasure leaves no mark: when you know the player was not erased, pass `{ notErased = true }`.
 
 A restore is also refused with `Busy` while value is on its way in the record: a gift sent and not yet confirmed, a credit waiting in the key, or an undecided trade. The old data would not show the debit of a gift whose credit is still to come. The next session of the player delivers what waits; restore once they left. Roblox keeps one version per key and per UTC hour, so a restore picks an hour, not a moment.
-
-## Read a record in Studio
-
-<!-- example: recipes/readStudioRecord -->
-```luau
-local Kura = require(game:GetService("ServerStorage").Packages.Kura)
-
--- A place file opened from disk has no universe: give the session the ids of your experience.
-game:SetUniverseId(1234567890)
-game:SetPlaceId(1234567890)
-
-local name = Kura.buildName({ storeName = "mygame" }, "player", { kind = "player", userId = 1234567890 }, true)
-local record = game:GetService("DataStoreService"):GetDataStore(name.store):GetAsync(name.key)
--- { format = 2, data = { coins = ..., ... }, meta = { owner = ..., ... } }, or nil
-print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))
-```
-
-It reads the record of the `studio` stores, in the stored form: what each serializer encodes. A read may be served from the cache for a few seconds.
-
-## Teleport a player
-
-Teleport through the library, so a player is never sent while their data is unsaved, and the destination finds the record free:
-
-<!-- example: recipes/teleport -->
-```luau
-local result = store.teleportAsync(player.UserId, function()
-    TeleportService:TeleportAsync(placeId, { player })
-end, function()
-    return player.Parent == nil -- the player left meanwhile
-end)
-if not result.ok then
-    -- "SaveFailed", "SaveUnknown", "SendFailed"...: the player stays, with a session here
-    print("teleport refused:", result.reason)
-end
-```
-
-The record is saved and released in one write, and your function runs only once that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`bindPlayersAsync` follows it, and loads the record again on `TeleportService.TeleportInitFailed`). `Busy` means a transaction of the player (a trade) was still undecided after a few seconds: nothing was written, try again. Nothing of value goes in `TeleportData`.
-
-**A restart announced ahead of time** needs no code. When `game.ServerRestartScheduled` fires, the library saves every record at once, and again shortly before the announced time. Sessions stay open, since a restart may come late: the real shutdown is handled as any other (`BindToClose`). Move your players when the event fires if you want them elsewhere before it.

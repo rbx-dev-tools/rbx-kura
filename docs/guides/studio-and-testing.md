@@ -1,6 +1,15 @@
 # Testing and resetting
 
-Studio is where a bug of your game should show. Lune specs are where you test what Studio cannot make happen: a save that fails, an outage, a crashed server. This page starts with what every developer asks first: where the test data goes, and how to start over.
+The quickest test setup: a store that keeps its data in memory.
+
+<!-- example: studio/memoryPlay -->
+```luau
+-- Every Play starts from the defaults, and nothing is written to Roblox's data stores.
+local store = Kura.createStore({ storeName = "mygame", storage = "memory" })
+local coins = store.slice({ key = "coins", default = { balance = 0 } })
+```
+
+Press Play, earn coins, stop, press Play again: the coins are back to 0. Nothing ever reaches Roblox's data stores. It is for Studio only: a live server refuses it (`createStore` raises), so publish with `storage = if RunService:IsStudio() then "memory" else "auto"`, or without the option. This page shows where test data goes, how to start over, what Studio checks for you, and how to test your game in Lune, where you can make a save fail, the data stores go down or a server crash.
 
 ## Where your test data lives
 
@@ -34,6 +43,22 @@ local store = Kura.createStore({
 })
 ```
 
+A join with `freshOnJoin` on:
+
+=== "Stored before the join"
+
+    ```json
+    { "data": { "coins": { "balance": 50 } }, "meta": {} }
+    ```
+
+=== "Stored after the first save"
+
+    ```json
+    { "data": { "coins": { "balance": 0 } }, "meta": { "fresh": { "visit": "the id of this session" } } }
+    ```
+
+`store.info(player.UserId).cleared` is `true` for that session, and the output logs it. `meta.fresh` names the visit, so a teleport to another place of the game keeps what the player did since.
+
 `freshOnJoin` clears a player's data when they **join** the place where it is on, and keeps what they do across **teleports** between the game's servers, so a test of a multi-place flow starts fresh once and then behaves like the live game. It clears the data in the store the place uses: if your test place shares the store of the live game, as in this example, a tester who joins it loses their live progress (Roblox's version history of the key still holds it). Give the test place its own store name when that matters. Purchases granted and gifts on their way are not data of a slice and are never cleared. Details: [Options](../reference/options.md#freshonjoin).
 
 ## Starting over
@@ -41,12 +66,34 @@ local store = Kura.createStore({
 | You want to | Do |
 |---|---|
 | Reset **every** player, before release | Change `storeName`. A new name is a new, empty data store; the old one stays as it was. If you named derived stores yourself (`storeNames`), change those names too: they do not follow `storeName`. |
-| Reset **one** player in Studio | [Reset a player in Studio](recipes.md#reset-a-player-in-studio) |
+| Reset **one** player in Studio | [Reset a player in Studio](#reset-a-player-in-studio) |
 | Reset or erase **one** player in a live game (support, a deletion request) | [Reset or erase a player](recipes.md#reset-or-erase-a-player) |
 | Start from the defaults at every Play | `storage = "memory"` |
 | Start from the defaults at every join of a test place | `freshOnJoin` |
 
 After release, a store name is never changed again: a new name starts every player from the defaults, and the old records stay where they were. Change the shape of the data with a [migration](migrations.md) instead.
+
+### Reset a player in Studio
+
+Stop the playtest, then in the command bar (the session needs [a universe](#studio-setup)):
+
+<!-- example: recipes/resetStudioPlayer -->
+```luau
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+
+-- The same `storeName` as your `createStore` in Studio. The last argument says "this is
+-- Studio", which lets the negative ids of a local playtest name a key.
+local name = Kura.buildName(
+    { storeName = "mygame-studio" },
+    "player",
+    { kind = "player", userId = 1234567890 },
+    true
+)
+game:GetService("DataStoreService"):GetDataStore(name.store):RemoveAsync(name.key)
+print("reset", name.store, name.key)
+```
+
+The next load finds no record and starts from the default of each slice. To reset everyone at once, change `storeName`.
 
 ## Studio setup
 
@@ -74,10 +121,28 @@ Kura.bindPlayersAsync(store, {
 })
 ```
 
+### Read a record in Studio
+
+<!-- example: recipes/readStudioRecord -->
+```luau
+local Kura = require(game:GetService("ServerStorage").Packages.Kura)
+
+-- A place file opened from disk has no universe: give the session the ids of your experience.
+game:SetUniverseId(1234567890)
+game:SetPlaceId(1234567890)
+
+local name = Kura.buildName({ storeName = "mygame" }, "player", { kind = "player", userId = 1234567890 }, true)
+local record = game:GetService("DataStoreService"):GetDataStore(name.store):GetAsync(name.key)
+-- { format = 2, data = { coins = ..., ... }, meta = { owner = ..., ... } }, or nil
+print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))
+```
+
+It reads the record as it is stored: what each serializer encodes, with the `meta` fields of the library. A read may be served from the cache for a few seconds.
+
 ## What Studio does differently
 
 - **Studio uses the store you name.** The library adds no suffix in Studio: name another store there to keep the data apart, as above.
-- **A new player starts with `default`**, as anywhere. To start richer in Studio, pick the default there: `default = if RunService:IsStudio() then { balance = 10000 } else { balance = 0 }`. A player who has data keeps it: [reset them](recipes.md#reset-a-player-in-studio) to start over.
+- **A new player starts with `default`**, as anywhere. To start richer in Studio, pick the default there: `default = if RunService:IsStudio() then { balance = 10000 } else { balance = 0 }`. A player who has data keeps it: [reset them](#reset-a-player-in-studio) to start over.
 - **Every development check is on**, whatever the options say ([options](../reference/options.md#forced-in-studio-and-tests)):
 
 | Check | What it catches | What you see |
