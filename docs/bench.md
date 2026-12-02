@@ -1318,13 +1318,18 @@ Scenarios run at 20 s and at 30 s: `clockSkew`, `frozenServer`, `frozenServerBuf
 `fullServerRenewals`, `lostReleaseMessage`, `renewalFailing`, `renewalPeriodMixed`,
 `reserveKept50`, `reserveKept100`, `serverCrash`, `stolenReleasedThenOldWrites`,
 `unnoticedDeparture`, `restartAnnounced`, `restartAnnouncedSlowStore`, `shutdownFiftyPlayers`,
-`gameUpdate`, `massDepartures` and `soup`. RESULT30
+`gameUpdate`, `massDepartures` and `soup`. Violations: none, except one at 30 s, seed 9 of
+`restartAnnouncedSlowStore` (T2): a trade prepared one second before the shutdown, its abort
+written 4.7 s after the release began on the slow store, and the release, which waits 5 s for the
+decision to reach memory, wrote the record still prepared. Nothing was lost: the next holder read
+the abort from the decision key and resolved it. Seed 9 passes at 10 s and at 20 s; the wait of a
+release for a decision is not tied to the period, and stays open.
 
 | Period | Share of the experience's writes (`fullServerRenewals`) | Of the server's requests | Data lost at worst | Slowest load after a crash or freeze |
 |---|---|---|---|---|
 | 10 s | 26.3 % | 16.6 % | about 10 s | about 35 s |
 | 20 s | 12.9 % | 8.1 % | 17 s | 67 to 70 s |
-| 30 s | 8.6 % | 5.4 % | 32.7 s (`renewalFailing`) | about 100 s |
+| 30 s | 8.6 % | 5.4 % | 32.7 s (`renewalFailing`) | about 100 s (142.5 s once in `soup`) |
 
 The two ends of the range: under 10 s the renewals of a full server alone take more than the 35 %
 of a player's writes the library allows itself (E10); over 30 s the wait of a crashed server's
