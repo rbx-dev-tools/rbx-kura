@@ -1,25 +1,10 @@
 # Audit and switches
 
-Two modules for every game in production: one to turn a feature off while it is live, one to see the economy. Both are created **before any player is loaded**.
-
-## Installing it
-
-Each module is a package of its own ([Installation](../installation.md)). Add the ones you use to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
-
-```toml
-Switches = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/switches" }
-Audit = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/audit" }
-```
-
-and require them beside the core: `local Switches = require(ServerStorage.Packages.Switches)`, `local Audit = require(ServerStorage.Packages.Audit)`.
+Two modules for every game in production: one to turn a feature off while it is live, one to see the economy. Both are created **before any player is loaded**, and each is a package of its own ([installing them](#installing-them)).
 
 ## Switches
 
-One key of a global store holds `{ [name]: boolean }`, written by a tool and never by a game server. Each server reads it every 30 seconds, and `switches.get(name)` answers at once from the last read.
-
-### What a game writes
-
-The module below is given your instance: the switches run on its services and read the store its naming gives them.
+A switch turns a feature off on every server, without publishing the game again. `store` is your store:
 
 <!-- example: modules/switches -->
 ```luau
@@ -42,6 +27,20 @@ return function(store: Kura.Store)
     end
     return { switches = switches, coinsPerRound = coinsPerRound }
 end
+```
+
+### What it answers, what it stores
+
+| You call | It answers |
+|---|---|
+| `switches.get("doubleCoins")` | `false`: the key does not name it, so it takes its default. Never yields |
+| `switches.get("shop")` once the tool below wrote `shop = false`, within 30 seconds | `false`, and `onChanged` was called with `"shop", false` |
+| `switches.get("unknown")`, a name neither the key nor `defaults` sets | `false`: a switch nobody set is off |
+
+The switches live in one key, `switches` of the store `mygame.switches`, written by a tool and never by a game server. Each server reads it every 30 seconds. After the tool below, it holds:
+
+```json
+{ "shop": false, "gifts": true, "trades": true }
 ```
 
 To turn a feature off, a tool writes the whole value. In Studio, the command bar will do:
@@ -77,7 +76,7 @@ The key is `switches` in the store `<storeName>.switches`, for example `mygame.s
 
 ### The calls
 
-`Switches.create(store, config?)`, on the services of the instance: the key `switches` of the store `config.storeName`, or `<storeName>.switches` when absent, read without the cache. `config.defaults` is what a switch is while the key does not name it; `config.blockMovesWhenUnreadable` (true by default) refuses moves of value while the key cannot be read.
+`Switches.create(store, config?)`, on the services of the store: the key `switches` of the store `config.storeName`, or `<storeName>.switches` when absent, read without the cache. `config.defaults` is what a switch is while the key does not name it; `config.blockMovesWhenUnreadable` (true by default) refuses moves of value while the key cannot be read.
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -95,13 +94,19 @@ The key is `switches` in the store `<storeName>.switches`, for example `mygame.s
 
 ## Audit events
 
-Every [named operation](../concepts/operations.md) that is applied produces one event, in memory, at no request cost: the operation's name, its category and the id of its one application when the settings give them, the record, the difference and the balance of each total, the unique items in and out, the other record of a transfer, the build, the server and the time.
+The audit tells you where the economy's value comes from and where it goes. The smallest use logs every coin that moves to Roblox's economy analytics (`store` is your store, and the slice that holds the coins names a valuable `coins`):
 
-### What a game writes
+<!-- example: modules/analyticsSink -->
+```luau
+-- Logs to AnalyticsService.
+local sink = Audit.createAnalyticsSink(store, {
+    currencies = { coins = "Coins" }, -- total name -> currency name; others are not logged
+})
+```
 
-In the two blocks below, `Kura` is the module, `store` your instance, and `game` the engine's.
+Each operation that moved coins becomes an economy event of `AnalyticsService`: a source when the coins rose, a sink when they fell.
 
-For a large economy, a **sink** that posts the batches to your own collector (turn on HTTP requests in the game's settings):
+For a large economy, a **sink** of your own posts the batches to your own collector (turn on HTTP requests in the game's settings):
 
 <!-- example: modules/audit -->
 ```luau
@@ -125,19 +130,30 @@ local audit = Audit.create(store, collector, {
 })
 ```
 
-For a modest game, the sink of `AnalyticsService`: each total that moved becomes an economy event, a source when it rose and a sink when it fell.
+### What the sink receives
 
-<!-- example: modules/analyticsSink -->
-```luau
--- Logs to AnalyticsService.
-local sink = Audit.createAnalyticsSink(store, {
-    currencies = { coins = "Coins" }, -- total name -> currency name; others are not logged
-})
+The player earns 10 coins through `Coins.earn`. At the next flush (every 60 seconds), `send` gets one batch:
+
+```json
+{
+  "server": "a", "build": "test", "sequence": 1, "dropped": 0,
+  "events": [
+    {
+      "operation": "Coins.earn", "category": "Gameplay",
+      "id": 1234567890, "record": "player/u1234567890",
+      "deltas": { "coins": 10 }, "balances": { "coins": 10 },
+      "uniquesIn": {}, "uniquesOut": {},
+      "server": "a", "build": "test", "at": 1800000000
+    }
+  ]
+}
 ```
+
+One event per [named operation](../concepts/operations.md) applied, built in memory at no request cost: what moved under each valuable (`deltas`), the amounts after (`balances`), the unique items in and out, the category and the id of one application when the settings give them (`once`), and for a transfer the other record. Nothing is stored in the player's record.
 
 ### The calls
 
-`Audit.create(store, sink, config?)`, on the services of the instance (its clocks, tasks, reports, job id and build). `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults. `config.category` maps an operation name to its category (`"Shop"`), and `config.once` an operation name to a function of its arguments that gives the id of one application (a receipt): the event carries both; an operation left out has neither, and a `once` that raises gives none (counted `audit.once.failed`).
+`Audit.create(store, sink, config?)`, on the services of the store (its clocks, tasks, reports, job id and build). `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults. `config.category` maps an operation name to its category (`"Shop"`), and `config.once` an operation name to a function of its arguments that gives the id of one application (a receipt): the event carries both; an operation left out has neither, and a `once` that raises gives none (counted `audit.once.failed`).
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -154,3 +170,14 @@ local sink = Audit.createAnalyticsSink(store, {
 - Batches of one server are numbered, and each says how many events were dropped before it, so a gap is visible to the collector.
 - **The audit detects; it guarantees nothing.** A batch that raises or is not answered for in 30 seconds is lost and not sent again, and a crash loses up to one flush period.
 - A plain `update` is no operation: it produces no event.
+
+## Installing them
+
+Each module is a package of its own ([Installation](../installation.md)). Add the ones you use to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+
+```toml
+Switches = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/switches" }
+Audit = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/audit" }
+```
+
+and require them beside the core: `local Switches = require(ServerStorage.Packages.Switches)`, `local Audit = require(ServerStorage.Packages.Audit)`.

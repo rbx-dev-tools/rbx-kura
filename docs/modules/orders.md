@@ -2,7 +2,55 @@
 
 For any game that runs support, event rewards, compensations, codes or refunds: something outside the player's session asks for a change of their record. The player may be on this server, on another one, or offline. Its promises: an order is **applied exactly once**, **support acts without conflicting with the game**, and **a refund applies once, and never to a purchase the player was not granted**.
 
-An **order** is a request left in the player's record. Whoever holds the record applies it, once, by the operation it names. The caller needs no session and no lock: it never waits for the player, and never takes the record from the server they play on.
+## The smallest order
+
+Support gives 100 coins to a player, wherever they are (install the package first, [below](#installing-it)). `store` is your store and `coins` a slice `{ balance: number }`:
+
+<!-- example: modules/giveCoinsOrder -->
+```luau
+local orders = Orders.create(store) -- before any player is loaded, on every server
+
+local giveCoins = coins.operation({
+    name = "Coins.give",
+    run = function(data, amount: number)
+        return { balance = data.balance + amount }, nil
+    end,
+})
+
+-- From a support command, on any server. Yields. The player may be here, elsewhere, or offline.
+local function compensate(userId: number, ticket: string): Kura.Result<nil>
+    return orders.applyAsync(userId, ticket, giveCoins, 100, { by = "support", note = "lost coins" })
+end
+```
+
+### What it answers, what it stores
+
+| You call | It answers |
+|---|---|
+| `compensate(1234567890, "ticket-4521")` | `{ ok = true }`: the order is in the player's record |
+| the same again (a retry after a timeout) | `{ ok = false, reason = "Duplicate", detail = "AlreadyThere" }`: already placed, which counts as done |
+
+The player is offline. Their record right after the call, then after their next load:
+
+```json
+{
+  "data": {},
+  "meta": {
+    "orders": {
+      "ticket-4521": {
+        "kind": "apply", "operation": "Coins.give", "args": 100,
+        "by": "support", "note": "lost coins", "seq": 1
+      }
+    }
+  }
+}
+```
+
+```json
+{ "data": { "coins": { "balance": 100 } }, "meta": { "ordersDone": { "ticket-4521": 1 } } }
+```
+
+An **order** is a request left in the player's record (`meta.orders`). Whoever holds the record applies it, once, by the operation it names, and keeps its id in `meta.ordersDone` (the last 500), so the same id is never applied twice. The caller needs no session and no lock: it never waits for the player, and never takes the record from the server they play on.
 
 ## Installing it
 
@@ -14,7 +62,11 @@ Orders = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modu
 
 and require it beside the core: `local Orders = require(ServerStorage.Packages.Orders)`.
 
-## What a tool writes
+Every server that may hold a player's record must create the module, since the owner is who applies an order. A server that only sends orders creates it too.
+
+## A support tool: refunds, holds, review
+
+A tool with more to do: take back what a refunded pack gave, hold a record during an investigation, and list what waits:
 
 <!-- example: modules/supportTool -->
 ```luau
@@ -65,8 +117,6 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
 end
 ```
 
-Every server that may hold a player's record must create the module, since the owner is who applies an order. A server that only sends orders creates it too.
-
 ## The three kinds
 
 | Call, kind | Yields | What the owner does |
@@ -85,7 +135,7 @@ Every server that may hold a player's record must create the module, since the o
 - **The player is on a server**: at that server's next save, within a save period (10 seconds); the write after it carries the change and removes the order.
 - **A crash between the two**: the change was only in memory, and the order is still in the key. The next owner applies it, once.
 
-The change and the removal of the order go out in the same write, with the order's id among the ids done. An id is never applied twice: the record keeps the last 500 ids done, the rule of the receipts.
+The change and the removal of the order go out in the same write, with the order's id added to `meta.ordersDone`.
 
 ## What the calls answer
 
@@ -107,6 +157,26 @@ The bounds are options of `Orders.create(store, { maxPending, maxPerSender, maxB
 ## Refunds
 
 A refund comes from the refund webhook, outside the game. The endpoint hands it to a tool that calls `orders.refundAsync(id, purchase, operation, args, from)`, where `purchase` is the `PurchaseId` the webhook names. The order's id is `refund/<purchase>`, so a refund delivered twice is one order. The owner first looks for the purchase id among the purchases the receipts module granted: a refund of a purchase the record never granted is refused with `NotGranted`, recorded and does nothing.
+
+The record after the support tool above held it (`hold(USER, "ticket-1", "chargeback")`) and sent a refund of a purchase it never granted (`refund(USER, "purchase-1", 100)`), once its owner applied both:
+
+```json
+{
+  "data": { "coins": { "balance": 0 } },
+  "meta": {
+    "hold": { "order": "ticket-1", "by": "support", "note": "chargeback" },
+    "ordersDone": { "ticket-1": 1, "refund/purchase-1": 2 },
+    "ordersRefused": {
+      "refund/purchase-1": {
+        "kind": "apply", "operation": "Shop.refundPack", "by": "refunds",
+        "reason": "NotGranted", "number": 2, "at": 1800000000
+      }
+    }
+  }
+}
+```
+
+`meta.hold` stays until a `lift`; `meta.ordersRefused` keeps the last 50 refusals for `listAsync`.
 
 ## Placing an order from outside the game
 

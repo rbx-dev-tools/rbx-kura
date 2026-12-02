@@ -2,6 +2,67 @@
 
 For any game that sells developer products. Its promise: **a purchase is never lost and never granted twice.**
 
+## The smallest shop
+
+A whole server Script that sells 100 coins for Robux (install the package first, [below](#installing-it)):
+
+<!-- example: modules/receiptsSmallest -->
+```luau
+local ServerStorage = game:GetService("ServerStorage")
+local Kura = require(ServerStorage.Packages.Kura)
+local Receipts = require(ServerStorage.Packages.Receipts)
+
+local COINS_100 = 1234567890 -- the id of your developer product
+
+local store = Kura.createStore({ storeName = "mygame" })
+local receipts = Receipts.create(store) -- before any player is loaded
+
+local coins = store.slice({ key = "coins", default = { balance = 0 } })
+local addCoins = coins.operation({
+    name = "Coins.add",
+    run = function(data, amount: number)
+        return { balance = data.balance + amount }, nil
+    end,
+})
+
+-- Buying the product runs `addCoins` on the buyer, with 100.
+receipts.handle(COINS_100, addCoins, function(_receipt)
+    return 100
+end)
+
+Kura.bindPlayersAsync(store, {
+    loadFailed = "Your data could not be loaded. Please rejoin.",
+    sessionLost = "You joined another server.",
+})
+
+-- Roblox calls this for every purchase, and again until it answers PurchaseGranted.
+game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
+    return if receipts.processAsync(receiptInfo) == "PurchaseGranted"
+        then Enum.ProductPurchaseDecision.PurchaseGranted
+        else Enum.ProductPurchaseDecision.NotProcessedYet
+end
+```
+
+### What it answers, what it stores
+
+| You call | It answers |
+|---|---|
+| `receipts.processAsync(receiptInfo)`, for the purchase `"a1b2c3"` of `COINS_100` | `"PurchaseGranted"`, once the save that holds the coins and the purchase id is done |
+| the same receipt again (Roblox asks again after a crash or a timeout) | `"PurchaseGranted"`, and grants nothing |
+| a receipt of a buyer who is not on this server, or of a product with no handler | `"NotProcessedYet"`: Roblox asks again later |
+
+The buyer's record before and after, as JSON (the session fields of `meta` left out):
+
+```json
+{ "data": { "coins": { "balance": 0 } }, "meta": {} }
+```
+
+```json
+{ "data": { "coins": { "balance": 100 } }, "meta": { "receipts": { "a1b2c3": 1 } } }
+```
+
+`meta.receipts` holds the purchase ids already granted, each with its order of arrival (1, 2, 3...), the last 500 of them. The coins and the id are one change, saved in one write: there is never a moment where one is saved without the other.
+
 ## Installing it
 
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
@@ -15,9 +76,9 @@ Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modul
 
 and require it beside the core: `local Receipts = require(ServerStorage.Packages.Receipts)`.
 
-## What a game writes
+## Several products, and a pack
 
-A ModuleScript declares the products. Each is bound to a grant, and a grant is a [named operation](../concepts/operations.md):
+A game with more products declares them in a ModuleScript. Each product is bound to a grant, and a grant is a [named operation](../concepts/operations.md). A pack that changes two slices is one `applyAll`:
 
 <!-- example: modules/receipts -->
 ```luau
@@ -100,7 +161,7 @@ end
 
 ## The calls
 
-`Receipts.create(store, config?)` registers the module, **before any player is loaded**. `config.kept` is how many purchase ids a record remembers (500 by default). `config.retrySaves` (0 by default) is how many times the same call saves again, 10 seconds apart, when the save of a granted purchase fails, while this server holds the record and is not closing; 0 answers `NotProcessedYet` at once and leaves the retry to the platform. A retry only saves: the grant is already in memory with its purchase id, so it never grants twice.
+`Receipts.create(store, config?)` registers the module, **before any player is loaded**. `config.kept` is how many purchase ids a record remembers (500 by default). `config.retrySaves` (0 by default) is how many times the same call saves again, 10 seconds apart, when the save of a granted purchase fails, while this server holds the record and is not closing; 0 answers `NotProcessedYet` at once and leaves the retry to Roblox. A retry only saves: the grant is already in memory with its purchase id, so it never grants twice.
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -110,7 +171,7 @@ end
 | `processBoundAsync(receipt)` | yes | What you give to the per-product handlers of `BindReceiptHandler`. Answers in the terms of `Enum.ReceiptDecision`, `"Processed"` or `"NotProcessedYet"`. |
 | `products()` | no | The products that have a handler, for the filter of `BindReceiptHandler`. |
 
-`processAsync` and `processBoundAsync` read and write the same purchase ids of the record, so a purchase delivered through one and then the other is granted once: a game can move from `ProcessReceipt` to bound handlers, or use both. Bind after every `handle`; without the filter, the handler catches every developer product no other handler claims.
+`processAsync` and `processBoundAsync` read and write the same purchase ids, so a purchase delivered through one and then the other is granted once: a game can move from `ProcessReceipt` to bound handlers, or use both. Bind after every `handle`; without the filter, the handler catches every developer product no other handler claims.
 
 <!-- example: modules/receiptsBound -->
 ```luau
@@ -121,13 +182,11 @@ MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, functio
 end, receipts.products())
 ```
 
-A gift bought for someone else is a `handleWith` grant that calls `inbox.send` of the inbox module (see [transfers](transfers.md)) with an empty debit. `send` asks a save at once; that save waits until the purchase id is in memory too, so the gift and its purchase id always leave in the same write.
-
-A product has one handler at a time. Binding it again replaces its handler, with the warning `receipts: the product 1234567890 had a handler, which this one replaces`, so a game that reads its product ids from place attributes binds again when they change. The function a binding returns removes that binding only: once another replaced it, it does nothing. A product with no handler is never granted: its receipt answers `NotProcessedYet`, and the platform asks again until a handler exists. A purchase already granted still answers `PurchaseGranted` after its handler was removed or replaced, because the purchase ids are checked before any handler is looked up. After a change of the products, call `BindReceiptHandler` again with the new `products()`.
+A product has one handler at a time. Binding it again replaces its handler, with the warning `receipts: the product 1234567890 had a handler, which this one replaces`, so a game that reads its product ids from place attributes binds again when they change. The function a binding returns removes that binding only: once another replaced it, it does nothing. A product with no handler is never granted: its receipt answers `NotProcessedYet`, and Roblox asks again until a handler exists. A purchase already granted still answers `PurchaseGranted` after its handler was removed or replaced, because the purchase ids are checked before any handler is looked up. After a change of the products, call `BindReceiptHandler` again with the new `products()`.
 
 ## Gifts bought for another player
 
-`Gifts.create(store, receipts, inbox)` packages that grant. The receipt names the buyer and the product, never the player the buyer chose, so the receiver is saved in the giver's record **before** the purchase prompt opens:
+A receipt names the buyer and the product, never the friend the buyer chose. So the friend is saved in the buyer's record **before** the purchase prompt opens, and the receipt sends the gift through the [inbox](transfers.md). `Gifts.create(store, receipts, inbox)` packages that:
 
 <!-- example: modules/giftProducts -->
 ```luau
@@ -166,22 +225,49 @@ local function promptGift(giverId: number, receiverId: number): Kura.Result<nil>
 end
 ```
 
+### What it answers, what it stores
+
+| You call | It answers |
+|---|---|
+| `gifts.prepareAsync(1234567890, 1234567891, GEMS_GIFT)`, before the prompt | `{ ok = true }` once the friend is saved in the buyer's record |
+| the same for a buyer with no session here | `{ ok = false, reason = "NotLoaded" }`, nothing saved, no prompt |
+| `receipts.processAsync(receiptInfo)` for the gift's purchase `"p1"` | `"PurchaseGranted"` once the purchase id and the gift on its way are saved |
+
+The buyer's record after `prepareAsync`, then after the purchase (the friend, `1234567891`, gets the gems now if online, or at their next load):
+
+```json
+{ "data": { "gems": { "count": 0 } }, "meta": { "giftIntents": { "1234567890": { "to": 1234567891 } } } }
+```
+
+```json
+{
+  "data": { "gems": { "count": 0 } },
+  "meta": {
+    "giftIntents": {},
+    "receipts": { "p1": 1 },
+    "sent": { "player/u1234567891": 1800000000001 }
+  }
+}
+```
+
+`meta.giftIntents` holds, per gift product, the friend chosen for the next purchase; `meta.sent` is the inbox's count of what this record sent to each other one ([Transfers](transfers.md) shows the friend's side).
+
 | Call | Yields | What it does |
 |---|---|---|
-| `product(productId, transfer, argsOf)` | no | Sells the product as a gift: its receipt sends `transfer` from the buyer to the receiver they chose, with the arguments `argsOf(receipt, receiverId)` returns. Binds the product in the receipts module and returns the function that removes it. |
-| `prepareAsync(giverId, receiverId, productId)` | yes | Keeps the receiver of the next purchase of the product in the giver's record and saves it. Prompt only when it answers ok. It refuses, changing nothing, with `NotLoaded`, `SameRecord`, `NoTarget`, `NotConfirmed` or the reason of a closed switch of the transfer's channel; the save answers `SaveFailed` (also when the limit of forced saves refused it), `SaveUnknown` or `NotOwned`. A newer intent for the same product replaces the older. |
-| `intended(giverId, productId)` | no | The receiver chosen for the product and not yet sent, or nil. |
+| `product(productId, transfer, argsOf)` | no | Sells the product as a gift: its receipt sends `transfer` from the buyer to the friend they chose, with the arguments `argsOf(receipt, receiverId)` returns. Binds the product in the receipts module and returns the function that removes it. |
+| `prepareAsync(giverId, receiverId, productId)` | yes | Keeps the friend for the next purchase of the product in the buyer's record and saves it. Prompt only when it answers ok. It refuses, changing nothing, with `NotLoaded`, `SameRecord`, `NoTarget`, `NotConfirmed` or the reason of a closed switch of the transfer's channel; the save answers `SaveFailed` (also when the limit of forced saves refused it), `SaveUnknown` or `NotOwned`. A newer choice for the same product replaces the older. |
+| `intended(giverId, productId)` | no | The friend chosen for the product and not yet sent, or nil. |
 
-The giver's purchase is granted once by its purchase id, and the receiver is credited once by the inbox: online here, on another server, or at their next load. A receipt with no receiver chosen grants nothing and answers `NotProcessedYet` (counted as `gifts.refused.noIntent`): a gift never goes to the buyer instead. A receipt still waiting when the giver prepares another gift of the same product goes to the newer receiver.
+A receipt with no friend chosen grants nothing and answers `NotProcessedYet` (counted as `gifts.refused.noIntent`): a gift never goes to the buyer instead. A receipt still waiting when the buyer prepares another gift of the same product goes to the newer friend.
 
 ## What is guaranteed
 
 - The purchase id and the grant are **one change of memory**, so they go out in the same write.
 - `PurchaseGranted` is answered only after that write answers `Saved`.
-- A purchase already in the receipts as last saved answers `PurchaseGranted` at once, without granting again, on this server or any other.
+- A purchase already in the saved receipts answers `PurchaseGranted` at once, without granting again, on this server or any other.
 - A save never removes a receipt the key holds: the stored receipts and those of memory are merged, keeping the most recent ones.
 - A grant that changed the memory of the record (a slice, or a gift put in the outbox) and then raised, yielded or refused keeps its purchase id with that change, and the answer is `PurchaseGranted` once saved: the purchase is never granted a second time, even half done. It is counted as `receipts.partialGrant`, with a warning.
-- No [`allow` hook](../guides/writing-a-plugin.md) of your game is asked about a grant: the player has paid.
+- No [`allow` hook](../concepts/operations.md) of your game is asked about a grant: the player has paid.
 
 ## When the answer is `NotProcessedYet`
 
@@ -203,6 +289,6 @@ A grant is answered `PurchaseGranted` under `receipts.granted`, or `receipts.rep
 - **Check before the first change.** A grant that fails after it changed the data keeps its purchase id (above), so what came after the failure is never granted. Make the grant one call (one operation, or one `applyAll`) and check everything it can refuse before its first change.
 - **A grant that refuses for good is asked for ever.** An item already owned must still give something, or the player pays for nothing.
 - The buyer must have a session on this server.
-- Refunds are not supported. Game passes have [their own module](game-passes.md).
+- Refunds go through [orders](orders.md#refunds). Game passes have [their own module](game-passes.md).
 
 The purchase id kept in the profile is ProfileStore's pattern; answering only after an awaited save is Scribe's.
