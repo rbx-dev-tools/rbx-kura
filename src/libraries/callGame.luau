@@ -2,7 +2,7 @@
 -- stack (`safeCall`), and with `detect` it runs in a coroutine made for the call, so a function
 -- that yields is found at once. A coroutine that is not dead after its first resume has yielded:
 -- the answer is a `Yielded` failure that names the function by the stack of the suspended thread,
--- and the thread is closed (`coroutine.close`, as the owner's `noYield` does), so the rest of the
+-- and the thread is closed (`coroutine.close`), so the rest of the
 -- function never runs, whoever resumes the thread later. What the engine does when it resumes a
 -- closed thread after a `task.wait` or a data store call is the conformance measurement
 -- `closedThreadResumed`; Lune does nothing and says nothing (requirements, section 0).

@@ -7,15 +7,26 @@
 local AuditFormat = require("./AuditFormat")
 local AuditTypes = require("./AuditTypes")
 local Kura = require("./roblox_packages/Kura")
+local createRobloxAnalytics = require("./createRobloxAnalytics")
 local mapEconomyEvents = require("./mapEconomyEvents")
 
 local function createAnalyticsSink(store: Kura.Store, config: AuditTypes.AnalyticsConfig?): AuditTypes.Sink
     local settings: AuditTypes.AnalyticsConfig = config or {}
     local services = store.host.services
-    local given = settings.analytics or services.analytics
+    local given = settings.analytics
     if given == nil then
-        error(AuditFormat.NO_ANALYTICS, 0)
+        local engine = Kura.plugin.findRobloxEngine()
+        if engine == nil then
+            error(AuditFormat.NO_ANALYTICS, 0)
+        end
+        local game = engine.game
+        given = createRobloxAnalytics(
+            game:GetService("AnalyticsService"),
+            game:GetService("Players"),
+            engine.Enum.AnalyticsEconomyFlowType
+        )
     end
+    assert(given ~= nil, "an analytics port, given or built")
     local analytics: AuditTypes.Analytics = given
     local count, warn = services.report.count, services.report.warn
     local warned = false

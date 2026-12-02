@@ -13,6 +13,7 @@ local KuraTypes = require("../../KuraTypes")
 local RecordsFormat = require("./RecordsFormat")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
+local announceRepair = require("./announceRepair")
 local finishDeletion = require("./finishDeletion")
 local heldSession = require("./heldSession")
 local idOf = require("../naming/idOf")
@@ -57,6 +58,7 @@ local function completeIndex(context: SessionTypes.Context, profile: SessionType
                         key,
                         if fresh.value ~= nil then { state = "ready", order = now.order } else nil
                     )
+                    announceRepair(context, profile, id, if fresh.value ~= nil then "Ready" else "Dropped")
                 end
             else
                 for try = 1, RecordsFormat.COMPLETE_TRIES do
@@ -64,8 +66,11 @@ local function completeIndex(context: SessionTypes.Context, profile: SessionType
                         break
                     end
                     local reason: KuraTypes.Reason? = finishDeletion(context, profile, owned, id)
-                    if reason == nil or reason == "Busy" then
-                        -- Done, or value on its way: the next load of the profile tries again.
+                    if reason == nil then
+                        announceRepair(context, profile, id, "Deleted")
+                        break
+                    elseif reason == "Busy" then
+                        -- Value on its way: the next load of the profile tries again.
                         break
                     elseif try < RecordsFormat.COMPLETE_TRIES then
                         context.services.tasks.wait(RecordsFormat.COMPLETE_RETRY_SECONDS)

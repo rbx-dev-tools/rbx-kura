@@ -1,8 +1,9 @@
+local Audit = require("../../../../modules/audit")
 local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
-local createRobloxAnalytics = require("../../../../src/core/services/createRobloxAnalytics")
 local createSink = require("./analyticsSink")
+local withEngineGlobals = require("../withEngineGlobals")
 
 local USER = 1234567890
 
@@ -18,10 +19,19 @@ return function(spec: SpecTypes.Spec)
                 table.insert(logged, `{flow} {amount} {currency}`)
             end,
         }
-        -- AnalyticsService as the services of a Roblox server carry it.
-        local services = world.server("a")
-        services.analytics = createRobloxAnalytics(roblox, roblox, { Source = "Source", Sink = "Sink" })
-        local sink = createSink(Kura.createStore({ services = services, storeName = "docs" }))
+        -- AnalyticsService and Players of the engine, as a Roblox server's scripts reach them.
+        local engine = {
+            GetService = function(_: unknown, _: string)
+                return roblox
+            end,
+        }
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
+        local made: { sink: Audit.Sink? } = { sink = nil }
+        withEngineGlobals(engine, { AnalyticsEconomyFlowType = { Source = "Source", Sink = "Sink" } }, function()
+            made.sink = createSink(store)
+        end)
+        local sink = made.sink
+        assert(sink ~= nil, "the sink is built over the engine")
         sink.send({
             server = "a",
             build = "test",

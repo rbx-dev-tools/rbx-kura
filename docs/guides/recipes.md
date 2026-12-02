@@ -16,7 +16,6 @@ local function declareCoins(store: Kura.Store)
     local coins = store.slice<<Coins>>({
         key = "coins",
         default = { balance = 0 },
-        studio = { balance = 10000 },
         -- Coins are value: lowering them is a move of value, which an operation does.
         valuables = {
             coins = function(data)
@@ -26,7 +25,6 @@ local function declareCoins(store: Kura.Store)
     })
     local earn = coins.operation({
         name = "Coins.earn",
-        category = "Gameplay",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,
@@ -34,7 +32,6 @@ local function declareCoins(store: Kura.Store)
     -- An operation that can refuse states its results: nil refuses, the second value says why.
     local spend = coins.operation({
         name = "Coins.spend",
-        category = "Shop",
         run = function(data, amount: number): (Coins?, number)
             if amount <= 0 or data.balance < amount then
                 return nil, data.balance
@@ -122,7 +119,7 @@ return function(store: Kura.Store, welcome: (userId: number, visits: number) -> 
 end
 ```
 
-`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `store.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation with a `marker`, since a welcome can fail half way.
+`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `store.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation that checks a field of its slice ([Once per player](../concepts/operations.md#once-per-player)), since a welcome can fail half way.
 
 ## Cooldowns
 
@@ -202,7 +199,6 @@ return function(store: Kura.Store)
     -- `data` is a private copy an operation may change in place and return.
     local grant = perks.operation({
         name = "Perks.grant",
-        category = "Perks",
         run = function(data, perk: string): (Perks?, string?)
             if data.owned[perk] then
                 return nil, "AlreadyOwned"
@@ -215,7 +211,6 @@ return function(store: Kura.Store)
     -- and `changed` see it.
     local revoke = perks.operation({
         name = "Perks.revoke",
-        category = "Perks",
         run = function(data, perk: string): (Perks?, string?)
             if not data.owned[perk] then
                 return nil, "NotOwned"
@@ -244,7 +239,6 @@ return function(store: Kura.Store, spend: Kura.Operation<number, number>)
     local bag = store.slice({ key = "bag", default = { items = {} :: { [string]: string } } })
     local add = bag.operation({
         name = "Bag.add",
-        category = "Shop",
         run = function(data, item: { id: string, kind: string }): ({ items: { [string]: string } }?, string?)
             if data.items[item.id] ~= nil then
                 return nil, "AlreadyOwned"
@@ -279,7 +273,6 @@ local COINS_500 = 1234567890 -- the id of your developer product
 local receipts = Receipts.create(store) -- before any player is loaded
 local purchase = coins.operation({
     name = "Coins.purchase",
-    category = "Purchase",
     run = function(data, amount: number)
         return { balance = data.balance + amount }, data.balance + amount
     end,
@@ -341,7 +334,6 @@ More in [Transfers](../modules/transfers.md): the friend may be offline or on an
 return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local giveCoins = coins.operation({
         name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
-        category = "Admin",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,
@@ -503,11 +495,11 @@ game:GetService("DataStoreService"):GetDataStore(name.store):RemoveAsync(name.ke
 print("reset", name.store, name.key)
 ```
 
-The next load finds no record and starts from the `studio` value of each slice. To reset everyone at once, change `storeName`.
+The next load finds no record and starts from the default of each slice. To reset everyone at once, change `storeName`.
 
 ## Reset or erase a player
 
-An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a tool's load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids and the markers (`marker`), so it never grants a purchase or a starter pack twice.
+An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a tool's load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids, so it never grants a purchase twice; a field of a slice that says a starter pack was claimed goes back to its default with the slice.
 
 <!-- example: recipes/eraseOnRequest -->
 ```luau
@@ -606,8 +598,8 @@ A load refused as `Corrupt` copied the raw value of the record to a quarantine k
 ```luau
 -- At startup: every refused load is reported to the game's monitoring.
 local function watchCorrupt(store: Kura.Store, report: (message: string) -> ())
-    return store.signals.corrupt.connect(function(id, detail)
-        report(`corrupt record {id}: {detail}`)
+    return store.signals.corrupt.connect(function(id, detail, quarantined)
+        report(`corrupt record {id}: {detail}{if quarantined then "" else " (no copy in quarantine yet)"}`)
     end)
 end
 
@@ -660,7 +652,7 @@ end
 
 ## Restore a player
 
-When a bug or an exploit spoiled a player's data, an admin brings back the version their record held before it. `listVersionsAsync` gives the times Roblox kept, one per hour; `restoreAsync` reads the version current at the chosen time, migrates it as a load would, and puts it in the record through a session, so no server ever writes over it. The purchase ids and the markers of now stay, so nothing paid or granted once is granted again. A restore never takes a record a server holds: the player leaves first.
+When a bug or an exploit spoiled a player's data, an admin brings back the version their record held before it. `listVersionsAsync` gives the times Roblox kept, one per hour; `restoreAsync` reads the version current at the chosen time, migrates it as a load would, and puts it in the record through a session, so no server ever writes over it. The purchase ids of now stay, so nothing paid is granted again. A restore never takes a record a server holds: the player leaves first.
 
 <!-- example: recipes/restoreFromVersion -->
 ```luau

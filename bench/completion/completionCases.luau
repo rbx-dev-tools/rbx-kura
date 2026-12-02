@@ -25,7 +25,6 @@ local cases: { CompletionTypes.Fixture } = {
                         "applyAll",
                         "beforeSave",
                         "canMoveValue",
-                        "checkManifestAsync",
                         "closing",
                         "edit",
                         "eraseAsync",
@@ -139,7 +138,7 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "operation.options",
                 what = "the options of `operation({ ... })` not written yet",
-                expect = { items = { "category", "once", "writes" } },
+                expect = { items = { "writes" } },
                 -- As for `slice.options`.
                 old = {},
             },
@@ -218,6 +217,7 @@ local cases: { CompletionTypes.Fixture } = {
                     items = {
                         "awaySeconds",
                         "serializers",
+                        "cleared",
                         "created",
                         "format",
                         "holder",
@@ -314,11 +314,6 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "action.result",
                 what = "the value an operation with no arguments left, from `apply(id, action)`",
                 expect = { items = COINS, exact = true, hover = "balance: number" },
-            },
-            {
-                marker = "marker.type",
-                what = "a marker that is not a name is a type error (A26)",
-                expect = { error = "Expected this to be 'string', but got 'number'" },
             },
             {
                 marker = "action.args",
@@ -554,7 +549,7 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "allow.request",
                 what = "`request` in the `allow` hook of a slice, not annotated",
                 expect = {
-                    items = { "args", "counterpart", "id", "operation", "origin", "record", "slice" },
+                    items = { "args", "counterpart", "id", "mandatory", "operation", "origin", "record", "slice" },
                     exact = true,
                 },
             },
@@ -564,6 +559,7 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = {
                     items = {
                         "applied",
+                        "beforeSaveRefused",
                         "canMoveValueChanged",
                         "closing",
                         "corrupt",

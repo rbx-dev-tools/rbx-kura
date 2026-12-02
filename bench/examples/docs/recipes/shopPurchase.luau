@@ -8,7 +8,6 @@ return function(store: Kura.Store, spend: Kura.Operation<number, number>)
     local bag = store.slice({ key = "bag", default = { items = {} :: { [string]: string } } })
     local add = bag.operation({
         name = "Bag.add",
-        category = "Shop",
         run = function(data, item: { id: string, kind: string }): ({ items: { [string]: string } }?, string?)
             if data.items[item.id] ~= nil then
                 return nil, "AlreadyOwned"

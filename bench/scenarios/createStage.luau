@@ -157,13 +157,6 @@ local function createStage(
                     return rollOut(server, build, back)
                 end)
             end,
-            isolate = function(userId: number, on: boolean): boolean
-                local isolate = tools.isolate
-                local name = if on then "isolateOn" else "isolateOff"
-                return runTool(name, userId, nil, isolate and function(server: WorldTypes.Server): boolean
-                    return isolate(server, userId, on)
-                end)
-            end,
             sweep = function(): boolean
                 return runTool("sweep", nil, nil, sweepOf(world, adapter, platform.deployedBuild()))
             end,

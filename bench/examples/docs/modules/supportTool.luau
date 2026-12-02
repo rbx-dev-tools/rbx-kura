@@ -9,7 +9,6 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     -- Takes back what a refunded pack gave, down to zero: the coins may be spent already.
     local refundPack = coins.operation({
         name = "Shop.refundPack",
-        category = "Refund",
         run = function(data, amount: number)
             return { balance = math.max(data.balance - amount, 0) }, nil
         end,

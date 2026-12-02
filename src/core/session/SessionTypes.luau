@@ -159,6 +159,8 @@ export type Session = {
     -- left them; and what the key info of the last write or read of the session said.
     sessions: number,
     isNew: boolean,
+    -- Whether the load of this session cleared the record under `freshOnJoin` (A34).
+    cleared: boolean,
     keyFacts: RecordTypes.KeyFacts?,
     -- A20 (design 29.5): whether the saves of this session are owner writes (a player's load, not
     -- a tool's quiet one); the service's stamp of its acquiring write (`loaded`) and of the last
@@ -231,9 +233,6 @@ export type Context = {
     acquired: { [string]: Session },
     -- The plug-ins, in the order they registered, and who listens to the end of a session.
     plugins: { KuraTypes.Plugin },
-    -- The `register` of the host (design 11.1), for a plug-in of the core that a declaration turns
-    -- on: the markers of A26. Set once the host exists.
-    registerPlugin: ((plugin: KuraTypes.Plugin) -> ())?,
     endListeners: { (session: KuraTypes.Session) -> () },
     -- Counts the loads of this server, for the session ids.
     loads: number,
@@ -256,7 +255,6 @@ export type Context = {
     -- Whether the `debug` events of the protocol are emitted (X7): the option, then switched live.
     debug: boolean,
     transforms: Transforms,
-    freshReadBeforeWrite: boolean,
     strictUpdates: boolean,
     -- Game code runs through the yield check (A12).
     detectYields: boolean,
@@ -325,6 +323,9 @@ export type AcquireInput = {
     -- write 1 then never leaves a release request in the key.
     request: boolean,
     written: RecordTypes.Written,
+    -- The place of this server and the time of the call, in the holder that write 1 names (A31).
+    place: number,
+    at: number,
     prepare: (record: RecordTypes.Record) -> SliceTypes.Prepared,
     -- Under `freshOnJoin`, how the record this load takes is cleared to the defaults of its
     -- slices (design 35.4); nil for no clearing: the option off, a quiet load, a world record.
@@ -348,6 +349,8 @@ export type AcquireSeen = {
     -- its first player session (A31).
     sessions: number?,
     isNew: boolean?,
+    -- When acquired: whether this write 1 cleared the record under `freshOnJoin` (A34).
+    cleared: boolean?,
     -- When a player's load acquired: the service's stamp of the last owner write before it, in
     -- seconds, when the fold can tell it (A20, design 29.5).
     ownerWrite: number?,

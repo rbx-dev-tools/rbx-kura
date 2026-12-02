@@ -12,7 +12,7 @@ local HttpService = game:GetService("HttpService")
 local ServerStorage = game:GetService("ServerStorage")
 local TextService = game:GetService("TextService")
 
-local createRobloxTextFilter = require(ServerStorage.src.core.services.createRobloxTextFilter)
+local createRobloxTextFilter = require(ServerStorage.modules.playerText.createRobloxTextFilter)
 local runOnServer = require(ServerStorage.bench.conformance.real.runOnServer)
 
 local uncached = Instance.new("DataStoreGetOptions")

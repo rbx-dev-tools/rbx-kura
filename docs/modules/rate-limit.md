@@ -58,7 +58,7 @@ end
 
 ## What is guaranteed, and the limits
 
-- It counts the game's own calls and the debits a player sends (a gift, a deposit, a drop): a gift whose debit operation is listed is limited like any gesture. An item given back to its owner spends no token, and a credit arriving is never asked about, since it completes a move that already happened ([Writing a plug-in](../guides/writing-a-plugin.md)).
+- It counts the game's own calls and the debits a player sends (a gift, a deposit, a drop): a gift whose debit operation is listed is limited like any gesture. An item given back to its owner spends no token, and a credit arriving, asked as `mandatory`, spends none, since it completes a move that already happened ([Writing a plug-in](../guides/writing-a-plugin.md)).
 - It is built on the public `allow` hook alone: it keeps nothing in the record and takes no part in the save.
 - The bucket lives in the memory of the server and is forgotten when the player's session ends: a player who changes server starts with a full bucket. It limits the pace of one session, not of an account.
 - The time is the server's own clock, which only measures durations: that is all a bucket needs.

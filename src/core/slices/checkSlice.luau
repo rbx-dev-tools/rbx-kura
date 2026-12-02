@@ -42,7 +42,6 @@ local function checkSlice(entry: SliceTypes.Entry, value: unknown, whole: boolea
     end
     local stored = if encode ~= nil then encode(value) else value
     local storable, problem = isStorable(stored, {
-        refuseBuffers = entry.refuseBuffers,
         known = known,
         heights = if known ~= nil then entry.heights else nil,
         located = validateStored,

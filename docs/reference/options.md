@@ -49,7 +49,7 @@ end
 Two mistakes raise at the declaration, so a typo never keeps a default silently:
 
 ```text
-createStore: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, debug, detectYields, ...
+createStore: "freezeValue" is not an option; known here: budgetReserve, debug, detectYields, ...
 the option "writes" takes a writes, not cloned
 ```
 
@@ -70,11 +70,9 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`mode`](#mode) | instance | `"session"` | as set |
 | [`writes`](#writes) | instance, slice, operation | `"copy"` | as set |
 | [`maxBytes`](#maxbytes) | instance, slice | 262,144 | as set |
-| [`refuseBuffers`](#refusebuffers) | instance, slice | off | as set |
 | [`budgetReserve`](#budgetreserve) | instance | 0.5 | as set |
 | [`renewSeconds`](#renewseconds) | instance | 10 | as set |
 | [`debug`](#debug) | instance | off | as set |
-| [`freshReadBeforeWrite`](#freshreadbeforewrite) | instance | off | as set |
 | [`rollout`](#rollout) | instance | `"atOnce"` | as set |
 | [`freezeValues`](#freezevalues) | instance, slice | on | forced |
 | [`detectYields`](#detectyields) | instance | on | forced |
@@ -82,8 +80,6 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`doubleRun`](#doublerun) | instance, slice | off | forced |
 | [`replayCheck`](#replaycheck) | instance, slice | off | forced |
 | [`validateEveryWrite`](#validateeverywrite) | instance, slice | off | forced |
-| [`viewSeconds`](#viewseconds) | instance | 30 | as set |
-| [`viewEntries`](#viewentries) | instance | 200 | as set |
 | [`viewReadsPerMinute`](#viewreadsperminute) | instance | 60 | as set |
 | [`storage`](#storage) | instance | `"auto"` | as set |
 | [`unknownSlices`](#unknownslices) | instance | `"keep"` | as set |
@@ -117,10 +113,6 @@ A plain `update` follows its slice's setting; an operation may set its own.
 
 The largest encoded size of one slice, in bytes of JSON. A change that passes it is refused with `TooLarge` and nothing changes. **Raise it** for a slice that holds a build or a long list. A key holds 4 MiB for all the slices together, and this version checks each slice, not their sum.
 
-### `refuseBuffers`
-
-Refuses a buffer in the stored value of a slice. A data store keeps the bytes of a buffer, but a tool that reads the stored JSON sees base64. **Turn it on** for a slice your tools must read.
-
 ### `budgetReserve`
 
 The share of each request budget (the server's and the experience's) left to your game's own data store requests. The library keeps its writes within the rest: saves with changes may use up to 95 % of a budget, pure renewals 85 %, and when the room is short the renewals stretch, up to two [renewal periods](#renewseconds) apart. 0.5 leaves your game half of what each player brings and the whole base of the experience; raise it when your game makes many requests of its own.
@@ -143,10 +135,6 @@ Under 10 seconds the renewals of a full server would take more than the 35 % of 
 
 Logs every step of the protocol (acquire, renewal, save, release, transfers) at the level `debug` through `report.log`, one line each, prefixed `[kura]`. **Turn it on** to see why a load waits or a save fails. `store.setDebug(on)` switches it live on one server.
 
-### `freshReadBeforeWrite`
-
-Reads the key without the cache before every write that may commit, which adds one read per save. It is off because a commit made from a cached value is refused and run again by the service, as measured on live servers. **Leave it off** unless you have a reason to distrust that.
-
 ### `rollout`
 
 How a new serializer entry or a new migration step reaches the stored data. `"atOnce"`, the default, writes every slice with the last entry of its serializer list and at the last step of its migration list from the first save of the new build. A server of the build before it then refuses those records with `NewerData` before it takes the lock, so nothing is written over, but a player it sends away cannot play there until it is updated. `"twoStep"` needs the switches module: each slice is written in the newest pair of versions whose switch `schema.<slice>.serializer<c>.v<m>` is on, through the `down` of the steps above it, so the build before reads every record until a tool switches on the pairs of the new one ([Deploying a format change](../guides/deploying-a-format-change.md)). **Leave `atOnce`** before release, when outdated data is wiped anyway; **turn `twoStep` on** for release.
@@ -161,7 +149,7 @@ Runs each function of the game (operations, edits, validators, serializers, valu
 
 ### `strictUpdates`
 
-A plain `update` that lowers a declared total, or drops a unique item, **raises** in the caller. Off, in production, it is applied, counted (`update.loweredTotal`) and not refused, because refusing it there would turn a missed test into a broken game. **Turn it on** if your game would rather fail the call. It also makes the defects a module finds (a gift whose credit differs from its debit, a drop that moves value) errors in the report.
+A plain `update` that lowers a declared total, or drops a unique item, **raises** in the caller. Off, in production, it is applied, counted (`update.loweredTotal`), written as an event of the log at the level `warn` each time (warned of once per slice) and not refused, because refusing it there would turn a missed test into a broken game. **Turn it on** if your game would rather fail the call. It also makes the defects a module finds (a gift whose credit differs from its debit, a drop that moves value) errors in the report.
 
 ### `doubleRun`
 
@@ -175,17 +163,9 @@ At each save, runs again what was applied since the last one, on the value saved
 
 Checks each new value of a slice whole on its stored form, with its depth and the path of what is wrong, instead of on its new tables only. A serializer that writes a form a data store refuses is then found at the edit that caused it. The load and the save validate the stored form whatever this says. **Turn it on** in production while a new serializer is young.
 
-### `viewSeconds`
-
-How long a view (`viewAsync`) is answered from the memory of this server, for every caller, before the next call reads the key again. **Raise it** for a page that many players open on one record, such as a leaderboard of profile cards; a view may be that much older than the record.
-
-### `viewEntries`
-
-How many records the views of this server keep at most; past it, the record read longest ago leaves first.
-
 ### `viewReadsPerMinute`
 
-How many reads the views of this server send in a minute at most. A view past it is refused with `Limited`. Views are refused too, whatever this says, when the server's read budget is down to what its loads need: a view never delays a load.
+How many reads the views of this server send in a minute at most. A view is answered from the memory of this server for 30 seconds, and the views keep 200 records at most, the one read longest ago leaving first: constants, not options. A view past it is refused with `Limited`. Views are refused too, whatever this says, when the server's read budget is down to what its loads need: a view never delays a load.
 
 ### `storage`
 
@@ -209,9 +189,9 @@ These fields describe a declaration; they are not trade-offs.
 
 | Where | Fields |
 |---|---|
-| instance | `storeName` (required), `storeNames`, `testers`, `acknowledgedReset`, `kinds`, `services` |
-| slice | `key` and `default` (required), `studio`, `validate`, `migrations`, `serializer`, `kind`, `valuables` |
-| operation, action | `name` and `run` (required), `category`, `once`, `marker` |
+| instance | `storeName` (required), `storeNames`, `kinds`, `services` |
+| slice | `key` and `default` (required), `validate`, `migrations`, `serializer`, `kind`, `valuables`, `reconcile` |
+| operation, action | `name` and `run` (required) |
 
 - `storeName` is the name of the data store of the instance, used as is: its records live in the store of that name, and every other store of the instance derives from it, `<storeName>.world`, `<storeName>.quarantine`, `<storeName>.own.u<userId>` for slots and member records, `<storeName>.decisions` for trades. It holds letters, digits, underscores and dashes, and `createStore` refuses it when any name derived from it would not fit in the 50 characters of a data store name, and says which name and which option to shorten (see `storeNames`). A new name starts every record from its default: that is how a game resets its data before release.
   **Studio is the game's choice.** The library adds no suffix and refuses nothing in Studio: a game that keeps Studio apart from its live data says so in the name, `storeName = if RunService:IsStudio() then "PlayerData-studio" else "PlayerData"`. Deployments in separate experiences never share a store; deployments that share one experience give each its own name.
@@ -221,11 +201,10 @@ These fields describe a declaration; they are not trade-offs.
     |---|---|---|
     | `world` | `<storeName>.world` | The records of worlds (an id that is a string). |
     | `quarantine` | `<storeName>.quarantine` | A copy of each record a load refused as corrupt, kept for an operator to read and repair; the record itself is never touched. |
-    | `own` | `<storeName>.own` | The start of the store of one player's slots and member records, `<own>[.t<tester>].u<userId>`, so one erasure template names them all. Only with `kinds`. |
+    | `own` | `<storeName>.own` | The start of the store of one player's slots and member records, `<own>.u<userId>`, so one erasure template names them all. Only with `kinds`. |
 
-    Each entry is the full name, used as is, with the characters of `storeName`: `storeNames = { world = "PD-w", quarantine = "PD-q", own = "PD-o" }`, one or two characters if you like. An entry left out keeps its default. Two stores may not share a name, nor take `storeName`. `createStore` checks every name in its longest form: the `own` store with your longest tester name and a twelve-digit user id. **A chosen name does not follow `storeName`**: if your Studio uses another `storeName`, give its derived stores other names too, `storeNames = if isStudio then { quarantine = "PDs-q" } else { quarantine = "PD-q" }`, or Studio copies land beside the live ones. A module's own store is named in the module's settings (`storeName` of [switches](../modules/audit-and-switches.md), [trades](../modules/trades.md) and [shared kinds](../modules/shared.md)).
-- `testers` isolates players by configuration, by user id: `{ [1234567890] = { tester = "qa" } }` gives that player another profile under the same id, in the same store, on a live server as in Studio. No code change.
-- `acknowledgedReset` states a reset on a live server: a string, the new `storeName`. The library keeps the store names a game has used in a manifest (the fixed store `kura.manifest`), for live servers, Studio and tests apart; on a live server, a `storeName` the manifest does not list while it lists others fails the start in `bindPlayersAsync` until `acknowledgedReset` names it. Studio and tests report the new name and go on. A second store of the same game (a settings store beside the players' one, a store per place) is a new name too: its first live start names it in `acknowledgedReset`, and `acknowledgedReset = storeName` states that every name the expression gives is wanted.
+    Each entry is the full name, used as is, with the characters of `storeName`: `storeNames = { world = "PD-w", quarantine = "PD-q", own = "PD-o" }`, one or two characters if you like. An entry left out keeps its default. Two stores may not share a name, nor take `storeName`. `createStore` checks every name in its longest form: the `own` store with a twelve-digit user id. **A chosen name does not follow `storeName`**: if your Studio uses another `storeName`, give its derived stores other names too, `storeNames = if isStudio then { quarantine = "PDs-q" } else { quarantine = "PD-q" }`, or Studio copies land beside the live ones. A module's own store is named in the module's settings (`storeName` of [switches](../modules/audit-and-switches.md), [trades](../modules/trades.md) and [shared kinds](../modules/shared.md)).
+- `reconcile = true` on a slice fills, at each load, the fields its stored value lacks inside nested tables too, from the default, as ProfileStore's `Reconcile`. Without it, only a missing top-level field gets a copy of its default. For a record such as `settings` that gains a field later; never for a table of owned items, which a deep fill gives back after the player sold one ([Adding a field](../guides/migrations.md#adding-a-field-needs-nothing)).
 - `kinds` declares the records a player has beside the profile: `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. A slice says which kind holds it with `kind = "slot"` or `kind = "member"`; a slice with no `kind` is held by profiles and world records. See [Several records per player](api.md#several-records-per-player).
 - `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createStore` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `Kura.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#the-core)). `bindPlayersAsync` and the modules use the services of the instance; a game that needs them itself (the ports of the switches or the audit) reads `store.host.services`.
 
@@ -236,7 +215,7 @@ Each module takes its own settings in its `create` call: see [receipts](../modul
 What a load does with a record that holds a slice this build does not declare, live or retired.
 
 - `"keep"`: the record loads as it is and the next save keeps the key. A build never touches what it does not know.
-- `"refuse"`: the load answers `UnknownKeys` before the lock is taken, nothing is written (not even a release request), and `bindPlayersAsync` sends the player away like any failed load. The circuit breaker counts it. The zones of the modules are not slices, and a slice renamed by a move (`retiredSlice`) is declared, so neither is unknown.
+- `"refuse"`: the load answers `UnknownKeys` before the lock is taken, nothing is written (not even a release request), and `bindPlayersAsync` sends the player away like any failed load. The zones of the modules are not slices, and a slice renamed by a move (`retiredSlice`) is declared, so neither is unknown.
 
 **Turn it on** to find a slice removed by mistake, or a record another build wrote, in Studio and in your specs first. With places published apart, or a deployment in two steps, a refusing build turns away the records a newer build wrote: that is what the option asks for ([Deploying a format change](../guides/deploying-a-format-change.md#refusing-what-the-build-does-not-declare)).
 
@@ -245,6 +224,8 @@ What a load does with a record that holds a slice this build does not declare, l
 ### `freshOnJoin`
 
 A player who joins starts from the defaults of every slice, and keeps what they do across teleports between the game's servers. For a test place that shares the store of the live places: `freshOnJoin = game.PlaceId == DEV_PLACE_ID`.
+
+- **A clearing is never silent**: the load that clears answers `info(id).cleared = true`, counts `load.cleared`, and writes an event of the log at the level `info` (step `fresh`), with `debug` off too.
 
 - **A join clears the record in the key**: the load that takes the player's profile writes it with no slice, so what they had there before is gone (the versions Roblox keeps of the key still hold it). Turn it on only where that is wanted.
 - **A teleport keeps everything**: the write of a teleport through `teleportAsync` marks the record, and the destination's load keeps it as it is. A teleport that fails after its release loads the data again on this server, with everything.

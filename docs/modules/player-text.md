@@ -55,7 +55,7 @@ end
 
 ## The calls
 
-`PlayerText.create(store, config?)`, at any time: the module registers nothing in the record. It filters with `config.filter` when given (a fake in a test), else with the text filter of the services of the instance (`TextService` in a game), and raises when there is neither; `context` (`"PublicChat"` or `"PrivateChat"`), `maxLength` (200 characters), `cacheSeconds` (300) and `maxEntries` (1,000 texts) have defaults.
+`PlayerText.create(store, config?)`, at any time: the module registers nothing in the record. It filters with `config.filter` when given (a fake in a test), else with the `TextService` of the engine the script runs on, and raises when there is neither (a spec in Lune, with no engine, gives `filter`); `context` (`"PublicChat"` or `"PrivateChat"`), `maxLength` (200 characters), `cacheSeconds` (300) and `maxEntries` (1,000 texts) have defaults.
 
 | Call | Yields | What it does |
 |---|---|---|

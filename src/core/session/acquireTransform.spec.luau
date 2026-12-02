@@ -7,7 +7,7 @@ local acquireTransform = require("./acquireTransform")
 local writeRecord = require("../record/writeRecord")
 
 local MINE, THEIRS = "job-b#4", "job-a#1"
-local WRITTEN: RecordTypes.Written = { build = "1", server = "job-b", place = 1234567890, at = 1800000000 }
+local WRITTEN: RecordTypes.Written = { owner = false }
 local HOLDER: SessionTypes.Holder = { sessionId = THEIRS, epoch = 3, renewCount = 7 }
 
 local function input(
@@ -23,6 +23,8 @@ local function input(
         due = due,
         request = quiet ~= true,
         written = WRITTEN,
+        place = 1234567890,
+        at = 1800000000,
         prepare = function(_: RecordTypes.Record): SliceTypes.Prepared
             return {
                 ok = refuse == nil,

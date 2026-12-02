@@ -21,7 +21,6 @@ export type CoinsGame = {
 local function createCoinsGame(
     world: TestingTypes.MemoryWorld,
     jobId: string,
-    freshReadBeforeWrite: boolean?,
     -- The renewal period of the instance (option `renewSeconds`), the default when nil.
     renewSeconds: number?
 ): CoinsGame
@@ -29,7 +28,6 @@ local function createCoinsGame(
     local store = createStore({
         services = services,
         storeName = "spec",
-        freshReadBeforeWrite = freshReadBeforeWrite,
         renewSeconds = renewSeconds,
     })
     local empty: Coins = { balance = 0 }

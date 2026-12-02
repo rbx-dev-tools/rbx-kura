@@ -64,10 +64,7 @@ local function checkGameCode(declare: (store: KuraTypes.Store) -> (), samples: {
     for _, definition in definitions do
         local key = definition.key
         local given = if samples ~= nil then samples[key] else nil
-        local sample = if given ~= nil
-            then given
-            elseif definition.studio ~= nil then definition.studio
-            else definition.default
+        local sample = if given ~= nil then given else definition.default
         sampleOf[key] = sample
         local slice = `slice "{key}":`
         local validate = definition.validate

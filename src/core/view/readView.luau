@@ -38,8 +38,7 @@ local function answerOf(
     info: ServiceTypes.KeyInfo?
 ): Result
     local registry = context.slices
-    local decoded =
-        decodeView(registry, context.mode, value, context.services.server.isStudio, kind, readKeyFacts(info))
+    local decoded = decodeView(registry, context.mode, value, kind, readKeyFacts(info))
     if decoded.kind == "absent" then
         return { ok = true, value = buildView(registry, false, false, {}, nil) }
     elseif decoded.kind == "found" then

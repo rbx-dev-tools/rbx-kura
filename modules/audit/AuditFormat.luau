@@ -23,6 +23,8 @@ return table.freeze({
     COUNT_DROPPED = "audit.events.dropped",
     COUNT_LOST_BATCHES = "audit.batches.lost",
     COUNT_LOST_EVENTS = "audit.events.lost",
+    -- A `once` of the settings that raised or gave no string: the event carries no id.
+    COUNT_ONCE_FAILED = "audit.once.failed",
     COUNT_ANALYTICS_FAILED = "audit.analytics.failed",
     -- What `createAnalyticsSink` raises with on a server with no AnalyticsService (a memory world).
     NO_ANALYTICS = "createAnalyticsSink: no AnalyticsService here: pass `analytics`",

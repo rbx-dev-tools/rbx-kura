@@ -129,6 +129,14 @@ export type LogStep =
     | "transfer"
     | "transaction"
     | "storage"
+    -- A value of a `beforeSave` collector refused: the slice kept as it was (A27).
+    | "collect"
+    -- A load cleared its record under `freshOnJoin` (A34).
+    | "fresh"
+    -- A plain update or a collected value lowered an amount, applied in production (A3).
+    | "lowered"
+    -- A slot or member record whose creation or deletion a load of the profile finished (N8).
+    | "repair"
 
 -- What a step adds to the fields of its session (X7).
 export type LogFields = {
@@ -202,37 +210,6 @@ export type Json = {
     encode: (value: unknown) -> string,
 }
 
--- The `Enum.TextFilterContext` a text is filtered with, by name (requirement E11).
-export type FilterContext = "PublicChat" | "PrivateChat"
-
--- What `TextService:FilterStringAsync` returns, as the player text module uses it. Both calls
--- yield, and raise when the service fails.
-export type FilteredText = {
-    -- `GetNonChatStringForBroadcastAsync`: the text as every player may see it.
-    broadcast: () -> string,
-    -- `GetNonChatStringForUserAsync`: the text as that viewer may see it.
-    forUser: (viewer: number) -> string,
-}
-
--- TextService, as the player text module uses it: `FilterStringAsync(text, author, context)`.
--- Yields, and raises when the service fails or refuses the author.
-export type TextFilter = {
-    filter: (text: string, author: number, context: FilterContext) -> FilteredText,
-}
-
--- AnalyticsService, as the default sink of the audit uses it: logs an economy event for a player
--- of this server, and nothing for one who left (`Enum.AnalyticsEconomyFlowType[flow]`).
-export type Analytics = {
-    logEconomyEvent: (
-        userId: number,
-        flow: "Source" | "Sink",
-        currency: string,
-        amount: number,
-        endingBalance: number,
-        transactionType: string,
-        itemSku: string?
-    ) -> (),
-}
 export type Services = {
     dataStores: DataStores,
     clocks: {
@@ -271,11 +248,6 @@ export type Services = {
     -- The request budget (E3). When absent (a memory world), nothing is read and no write waits
     -- for a budget.
     budget: BudgetPort?,
-    -- TextService and AnalyticsService (E11, A4): what `createPlayerText` filters with and what
-    -- the sink of `createAnalyticsSink` logs to, when the game gives none. When absent (a memory
-    -- world), those modules need one given.
-    text: TextFilter?,
-    analytics: Analytics?,
     -- Reserved. Version 1 sends and receives no message (P5).
     messaging: unknown?,
 }

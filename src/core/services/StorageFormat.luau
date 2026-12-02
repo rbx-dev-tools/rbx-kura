@@ -25,4 +25,7 @@ return table.freeze({
     -- How long the probe waits for its read, in seconds: the time any call of the core is given
     -- (`SessionFormat.CALL_TIMEOUT_SECONDS`). A read with no answer keeps Roblox's data stores.
     PROBE_TIMEOUT_SECONDS = 20,
+    -- The key the probe reads in the main store of the instance: a key no record has (a record is
+    -- `u<userId>` or `w<id>`), so the read costs nothing but itself.
+    PROBE_KEY = "kura-probe",
 })

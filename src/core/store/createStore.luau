@@ -11,18 +11,16 @@
 local ControlTypes = require("../control/ControlTypes")
 local KuraTypes = require("../../KuraTypes")
 local LibraryFormat = require("../../libraries/LibraryFormat")
-local NamingFormat = require("../naming/NamingFormat")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
+local StorageFormat = require("../services/StorageFormat")
 local addAllowHook = require("./addAllowHook")
 local addRemovable = require("../../libraries/addRemovable")
 local answerLoadRefused = require("../session/answerLoadRefused")
 local applyAll = require("./applyAll")
-local buildName = require("../naming/buildName")
 local callerSite = require("../../libraries/callerSite")
 local checkDerivedNames = require("../naming/checkDerivedNames")
-local checkManifest = require("../naming/checkManifest")
 local checkNames = require("../control/checkNames")
 local checkSliceKind = require("./checkSliceKind")
 local closeSessions = require("../session/closeSessions")
@@ -42,6 +40,7 @@ local createToolsApi = require("../tools/createToolsApi")
 local createViews = require("../view/createViews")
 local declareRetired = require("../slices/declareRetired")
 local declareSlice = require("../slices/declareSlice")
+local findReconcileTrap = require("../slices/findReconcileTrap")
 local forcedSaveRefused = require("../session/forcedSaveRefused")
 local loadRefusal = require("../records/loadRefusal")
 local loadSession = require("../session/loadSession")
@@ -80,7 +79,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
     if settings.freshOnJoin and settings.mode == "unlocked" then
         error("freshOnJoin needs the session mode: an unlocked instance has no load that takes a record (C3)", 0)
     end
-    local naming = resolveContext(config.storeName, config.testers, config.acknowledgedReset, config.storeNames)
+    local naming = resolveContext(config.storeName, config.storeNames)
     local kinds = resolveKinds(config.kinds)
     -- Every store name the instance derives, checked at once with its longest form (N3), before
     -- any request: a name too long fails here, never at the first quarantine or the first slot.
@@ -92,7 +91,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         services,
         settings.storage,
         environment,
-        buildName(naming, NamingFormat.MANIFEST_KIND, nil, isStudio)
+        { store = naming.storeName, key = StorageFormat.PROBE_KEY }
     )
     local stored: ServiceTypes.Services = table.clone(services)
     stored.dataStores = storage.dataStores
@@ -128,7 +127,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         settings = settings,
         debug = settings.debug,
         transforms = modeTransforms(settings.mode),
-        freshReadBeforeWrite = settings.freshReadBeforeWrite,
         strictUpdates = settings.strictUpdates,
         detectYields = settings.detectYields,
         slowCopyWarned = {},
@@ -159,7 +157,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         context.signals.healthChanged.fire(health)
     end)
     local host = createHost(context)
-    context.registerPlugin = host.register
     if context.kinds ~= nil then
         context.recordsBusy = {}
         host.register(createRecordsPlugin(context))
@@ -206,7 +203,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         -- T is erased for the registry; the copy carries the settings in force for the slice.
         local erased: SliceTypes.Definition = table.clone((definition :: unknown) :: SliceTypes.Definition)
         erased.maxBytes = own.maxBytes
-        erased.refuseBuffers = own.refuseBuffers
         erased.freezeValues = own.freezeValues
         erased.writes = own.writes
         erased.doubleRun = own.doubleRun
@@ -214,6 +210,12 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         erased.validateEveryWrite = own.validateEveryWrite
         erased.site = callerSite()
         local entry = declareSlice(context.slices, erased)
+        local trap = if entry.reconcile then findReconcileTrap(entry.default) else nil
+        if trap ~= nil then
+            services.report.warn(
+                `{label} sets reconcile, and its default holds "{trap}", which a load would fill again after the player lost part of it: keep it empty in the default and grant at the first visit (info(id).isNew), or put it in a slice without reconcile (A2)`
+            )
+        end
         -- The writing mode of an operation is resolved over its slice's (design 18.1).
         local function writesOf(operationDefinition: unknown): ControlTypes.Writes
             return resolveOptions(
@@ -393,9 +395,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         signals = context.signals,
         nameOf = function(id: Id)
             return nameRecord(context.naming, id, isStudio)
-        end,
-        checkManifestAsync = function()
-            return checkManifest(stored, context.naming, environment, config.acknowledgedReset, context.noAccess)
         end,
         host = host,
         storage = storage.state,

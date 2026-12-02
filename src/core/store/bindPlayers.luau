@@ -1,8 +1,7 @@
 -- The default link between the players of a server and the sessions of an instance: a player who
 -- arrives is loaded, a player who leaves is released, and a player whose load failed or whose
 -- session was lost is sent away with a message (requirements E5, P4). A game that wants another
--- policy calls `loadAsync` and `releaseAsync` itself, after `checkManifestAsync`. Yields while
--- the manifest of store names is checked (N5).
+-- policy calls `loadAsync` and `releaseAsync` itself.
 --
 -- The state is kept by user id and by visit, never by a Player object: the release of a visit
 -- takes the session that visit holds, so the handler of an old visit cannot release a new one.
@@ -49,12 +48,6 @@ local function bindPlayersAsync(store: KuraTypes.Store, given: StoreTypes.Player
     -- From here every slice is declared: one declared later raises, naming this call (A15), whether
     -- or not a player came yet. A game whose declarations cannot work together fails here in Studio.
     host.sealDeclarations("bindPlayersAsync")
-    -- The start fails before any player is loaded when the store names changed in production
-    -- and the configuration does not state the reset (N5).
-    local manifest = store.checkManifestAsync()
-    if manifest.outcome == "Refused" then
-        error("the store names changed and acknowledgedReset does not state the reset (N5): no player is loaded", 0)
-    end
     local stopLost = store.signals.sessionLost.connect(function(id: KuraTypes.Id)
         if type(id) == "number" then
             players.kick(id, messages.sessionLost)

@@ -19,6 +19,7 @@ local callGame = require("../../libraries/callGame")
 local changeRefusal = require("../session/changeRefusal")
 local commitSlice = require("./commitSlice")
 local failureVerb = require("../../libraries/failureVerb")
+local isMandatory = require("./isMandatory")
 local kindRefusal = require("../records/kindRefusal")
 local logReplay = require("./logReplay")
 local originOf = require("./originOf")
@@ -53,6 +54,7 @@ local function update(
         return refuse(reserved)
     end
     if #context.allowHooks > 0 then
+        local origin: KuraTypes.Origin = originOf(context, "game")
         local refused: KuraTypes.Reason? = askAllow(context, {
             id = id,
             record = session.handle.record,
@@ -60,7 +62,8 @@ local function update(
             operation = nil,
             args = nil,
             counterpart = nil,
-            origin = originOf(context, "game"),
+            origin = origin,
+            mandatory = isMandatory(origin),
         })
         if refused ~= nil then
             return refuse(refused)
@@ -97,7 +100,7 @@ local function update(
     end
     local lowered = edited.lowered
     if lowered ~= nil then
-        reportLowered(context, key, lowered)
+        reportLowered(context, session, key, lowered)
     end
     commitSlice(context, session, key, new, old, nil)
     logReplay(context, session, { kind = "edit", slice = key, edit = edit, writes = entry.writes, after = new })

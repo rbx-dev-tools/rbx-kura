@@ -32,7 +32,6 @@ local function createExampleGame(services: Kura.Services?)
     local coins = store.slice<<Coins>>({
         key = "coins",
         default = { balance = 0 },
-        studio = { balance = 10000 }, -- what a new profile starts with in Studio
         valuables = {
             coins = function(data)
                 return data.balance
@@ -60,14 +59,12 @@ local function createExampleGame(services: Kura.Services?)
     -- the arguments do, and so do the results of an operation that can refuse (nil refuses).
     local earn = coins.operation({
         name = "Coins.earn",
-        category = "Gameplay",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,
     })
     local spend = coins.operation({
         name = "Coins.spend",
-        category = "Shop",
         run = function(data, amount: number): (Coins?, number)
             if amount <= 0 or data.balance < amount then
                 return nil, data.balance
@@ -77,7 +74,6 @@ local function createExampleGame(services: Kura.Services?)
     })
     local addItem = inventory.operation({
         name = "Inventory.add",
-        category = "Shop",
         run = function(data, item: { id: string, kind: string }): (Inventory?, string)
             if data.items[item.id] ~= nil then
                 return nil, "AlreadyOwned"
@@ -100,7 +96,6 @@ local function createExampleGame(services: Kura.Services?)
     -- the same write. `processReceipt` is what the game gives to MarketplaceService.ProcessReceipt.
     local purchase = coins.operation({
         name = "Coins.purchase",
-        category = "Purchase",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, data.balance + amount
         end,
@@ -113,7 +108,6 @@ local function createExampleGame(services: Kura.Services?)
     -- another one, or offline. Both operations are given the same arguments.
     local give = coins.operation({
         name = "Coins.give",
-        category = "Gift",
         run = function(data, gift: { amount: number }): (Coins?, string?)
             if gift.amount <= 0 or data.balance < gift.amount then
                 return nil, "NotEnough"
@@ -123,7 +117,6 @@ local function createExampleGame(services: Kura.Services?)
     })
     local receive = coins.operation({
         name = "Coins.receive",
-        category = "Gift",
         run = function(data, gift: { amount: number })
             return { balance = data.balance + gift.amount }, nil
         end,

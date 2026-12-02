@@ -21,13 +21,17 @@ local function finishSlice(
     detect: boolean
 ): (unknown, SliceTypes.LoadRefusal?, string?)
     local key = entry.key
-    local value = fillFromDefault(stepped, entry.default)
+    local value = fillFromDefault(stepped, entry.default, entry.reconcile)
     local refused, passed = callGame(detect, entry.validate, value)
     if refused ~= nil and refused.kind == "Yielded" then
         return nil, "Yielded", `slice "{key}" yielded in its validator: {refused.traceback}`
     elseif refused ~= nil or passed ~= true then
         local explain = entry.explain
         local mismatch = if refused == nil and explain ~= nil then explain(value) else nil
+        if mismatch ~= nil and not entry.reconcile and string.find(mismatch, "%.[^:]*: .* got nothing$") ~= nil then
+            -- A field missing inside a nested table: only `reconcile` fills there (A2).
+            mismatch ..= "; a field added inside a nested table of the default is filled with reconcile = true"
+        end
         local because = if refused ~= nil
             then `: it raised {refused.traceback}`
             elseif mismatch ~= nil then ` ({mismatch})`

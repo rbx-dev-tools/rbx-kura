@@ -21,14 +21,17 @@ end
 -- A build with a record, a map and a list, with the option as given.
 local function registry(slices: ControlTypes.UnknownKeys): SliceTypes.Registry
     local built: SliceTypes.Registry = { slices = {}, order = {}, unknownSlices = slices }
-    declareSlice(built, { key = "settings", default = { audio = { music = true, volume = 1 }, name = "" } })
+    declareSlice(
+        built,
+        { key = "settings", default = { audio = { music = true, volume = 1 }, name = "" }, reconcile = true }
+    )
     declareSlice(built, { key = "pets", default = {} })
     declareSlice(built, { key = "tags", default = { "" } })
     return built
 end
 
 local function load(built: SliceTypes.Registry, data: { [string]: unknown }): SliceTypes.Prepared
-    return prepareLoad(built, recordWith(data), false)
+    return prepareLoad(built, recordWith(data))
 end
 
 return function(spec: SpecTypes.Spec)

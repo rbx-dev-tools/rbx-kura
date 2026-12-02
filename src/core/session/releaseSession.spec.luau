@@ -32,7 +32,7 @@ type Stage = {
 -- close when given.
 local function stage(renewSeconds: number?, closeSeconds: number?): Stage
     local world = createMemoryWorld()
-    local game = createCoinsGame(world, "a", nil, renewSeconds)
+    local game = createCoinsGame(world, "a", renewSeconds)
     local store = game.store
     local reserved: string? = nil
     store.host.register({

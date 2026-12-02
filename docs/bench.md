@@ -290,7 +290,7 @@ record, earns that create coins nothing accounts for). `stage.server(name, optio
 a server on one, so a scenario can deploy, roll back or run two places apart.
 
 **The tools machine.** What a library runs from outside the game servers (erasure, a refund, a
-switch, a tester override, a sweep) runs on a machine named `Tools`: it has its own handles on the
+switch, a sweep) runs on a machine named `Tools`: it has its own handles on the
 data stores, no game and no player. A scenario also uses it to leave in a key what another build or
 a bug would (`stage.tamper`). Its writes are not held to P1; `checkTools` judges what they promise.
 
@@ -319,7 +319,7 @@ run records it when it happens (`takenFromLive`, `bench/scenarios/watchTakeovers
 | `processReceipt(session, id, operation, args)` | Grants a purchase by a named operation, the way the library documents, and answers the platform |
 | `transact(steps)` | Optional (`transactions`): named operations on several profiles as one, all or nothing |
 | `send(session, target, transfer, args)` | Optional (`transfers`): a transfer of `gameTransfers` to another player's record or to a world record; true when accepted, the delivery being the library's business |
-| `tools` | Optional, each with its capability: `erase`, `refund`, `order`, `restore`, `repair`, `setSwitch`, `isolate`, `sweep`, run on the tools machine |
+| `tools` | Optional, each with its capability: `erase`, `refund`, `order`, `restore`, `repair`, `setSwitch`, `sweep`, run on the tools machine |
 | `readStored(value)` | For the checker: the player data, the lock holder, the session counter and the `lastSession` of a stored value; the ids in transit in it (outbox, inbox, orders), a transaction it is prepared for, the migrations that ran on it, the slices the game does not declare, and whether the game can read its data |
 | `world` | Optional: the store of the world records and how to read one, for a library that writes them itself |
 | `tamper(value, change)` | For scenarios: the stored value with its player data changed |
@@ -340,8 +340,7 @@ Adapters today:
   fails. With `naive-transact` its two-write "transaction" is offered as a transaction. With
   `naive-modules` it also has transfers with no sequence number (the credit is written straight
   into the target's key and tried again when the call raises), an audit, and tools that write a
-  key with no regard for its holder while the servers never read the switches or the tester
-  list. Its only purpose is to show that the invariants of the modules bite.
+  key with no regard for its holder while the servers never read the switches. Its only purpose is to show that the invariants of the modules bite.
 - `createKuraAdapter` (`--adapter kura`): the core of this repository, session mode,
   through its public API; `docs/design.md`, section 12, says how each member maps. The game reads
   through the library's `read` and acts through `apply`: each operation of `gameOperations` is
@@ -578,7 +577,7 @@ it resolved stay counted (`preparedAtRest`).
 | E3 | The library never takes the share of the request budget the game keeps | In a span a scenario brackets (`reserveStart` with the players of the server and the reserve, `reserveEnd`), the writes of the server to the profile keys in any minute fit in 20 a minute for each player less the reserve (with the writes of two more seconds: a commit is seen when it lands, a write is counted when it leaves), no request of the server meets a throttle code, and every record is still held at the end (`checkBudgetReserve`). |
 | A17 | A view never writes, never shows a state that was never saved, never delays a load | Around each view the scenario records `viewStart` and `view` (the answer, whether the record exists and is held, the data shown). A record some server viewed and none ever started to load is never written. A view answered `ok` shows a state the key held, with the same data and the same mark (no record, a holder, no holder), at some instant between `VIEW_STALE_SECONDS` (45 s: a renewal period, the cache window and the 30 s a view is kept) before it was asked and its answer. On a server whose library views, no `GetAsync` request waits in the queue of the server's budget (the fake records each wait as `queued`): views stop at the floor the loads need (`checkViews`) |
 | P6 | A shared value applies each operation once, and value moves with a record whole | `checkShared`, on the settled state. The guild keeps a ledger by move id: a deposit holds there what left the record and did not come back (`sent - received`), a withdrawal minus what the record was given; a move whose intent still waits in its record may hold nothing yet. Every ledger entry is a move of some record, the bank is the sum of its ledger and never negative. A record is a member exactly when the guild lists it, unless one of its joins or leaves still waits. The counter holds every addition that settled `done`, and no more than were accepted and not refused. |
-| A20 | A time away comes from the service's stamps, never from a server's clock | On the scenarios that record `awayWatch`, each `loaded` event carries what the library told the session (`awaySeconds`, `loaded`, `lastOwnerWrite`, capability `awayTime`). From the commits alone: the acquiring write is the last commit at or before `loaded`, and the last owner write the last commit before it that changed `lastSession`. A time away is never under the gap between their stamps, never over it by more than `AWAY_OVER_SECONDS` (a renewal period), and absent only when the session before never wrote as owner. The servers of the scenario read clocks an hour apart, so a duration from `written.at` breaks the rules by an hour (`checkAwayTimes`) |
+| A20 | A time away comes from the service's stamps, never from a server's clock | On the scenarios that record `awayWatch`, each `loaded` event carries what the library told the session (`awaySeconds`, `loaded`, `lastOwnerWrite`, capability `awayTime`). From the commits alone: the acquiring write is the last commit at or before `loaded`, and the last owner write the last commit before it that changed `lastSession`. A time away is never under the gap between their stamps, never over it by more than `AWAY_OVER_SECONDS` (a renewal period), and absent only when the session before never wrote as owner. The servers of the scenario read clocks an hour apart, so a duration from a server's clock breaks the rules by an hour (`checkAwayTimes`) |
 | S1 | Unknown slices are kept | Once a key holds a slice the game does not declare, every later write of a game server still holds it |
 | S2, S3, I4 | A refused load changes nothing | After a load refused with `MigrationFailed`, `NewerData` or `Corrupt`, no write of that server changes the player data of the key. No server writes over a record migrated by a build it does not know (S3). No session is opened on data the game cannot read, and such data is never replaced (I4) |
 | S3 | A two-step deployment never makes a record unreadable to the build its switch stands for | From the tools `rollOut` and `rollBack` (capability `twoStep`) and the pair of versions each write stored the game's data in (`StoredProfile.pair`): once a pair is switched on, no load is refused with `NewerData` until a newer pair is; no game server writes a pair above the newest one switched on (a higher serializer version or migration version), except within `SWITCH_BOUND_SECONDS` (60 s, a poll of the switches and more) of a rollback that took the newest pair off (`checkTwoStep`). That a record a build refused stays as it was is the row above |
@@ -586,7 +585,7 @@ it resolved stay counted (`preparedAtRest`).
 | X1 | A switch takes effect | No value moves through a channel more than 60 seconds after its switch was turned off (twice the poll period of the design) |
 | X5 | Erased means erased | A session opened before an erasure never writes the player's data again. What an erased player owned is neither lost data nor a broken transfer |
 | A34 | A player who joins a server with `freshOnJoin` starts from the defaults | The first load after a join on a server whose build has the option, a teleport arrival excepted, shows no earn. What the player had is then gone on purpose, as after an erasure: the loss measure starts again there, and the transfers of that player are not judged; what a teleport keeps is judged by the loss measure (`checkFreshJoins`) |
-| N1, N4, N5 | Names | A player's key reads back as that player. While a player is an isolated tester, the first load is a fresh profile and the production profile is not written. No session is opened under a new data version without a stated reset |
+| N1, N5 | Names | A player's key reads back as that player. No session is opened under a new data version without a stated reset |
 | N8 | The list of a player's records is right | For a library with the capability `records`, at rest: every key of a player's own store has an entry in the index of the profile, whatever its state (`creating` and `deleting` stand for a step under way that the next load finishes); every `ready` entry has its key; every member record is listed in the members of its world (`checkRecords`) |
 | - | Data lost | Progress the real player saw and that the next load, or the final state, does not have, in actions and in seconds of play |
 | CHECK | The run itself | No thread threw; every stored profile adds up from its own records |
@@ -684,7 +683,6 @@ capabilities without which it is not run.
 | `restoreWhileHeld` | X2, P1 | restore, teleport | An admin restores three players to the version their key kept an hour earlier while they play, move, join again at the instant of the restore or were on a server that crashed, then once nobody plays: a record a live session holds is never taken, a session older than the restore never writes over it, nothing is granted twice. |
 | `passTrials` | T7 | passes, teleport | Players try a game pass for free and the trial ends while they are away, convert a trial to a purchase then their server crashes, or buy on another server, with a quarter of the ownership checks failing. The permanent good of the pass is granted only to buyers, and to every buyer who loaded after the purchase. |
 | `scopedIdPlayer` | N1, N2 |  | A player with a ten digit id and one with a thirteen digit id, as a scoped id may be, hop between three servers: each key reads back as its player, and nothing is lost. |
-| `isolatedTester` | N4 | naming | A player is made an isolated tester by configuration, plays, and is put back: the tester starts from a fresh profile and the production profile is not touched meanwhile. |
 | `nameVersionChanged` | N5 | naming | A server starts on a build whose data version changed, with no stated reset, and a player joins it: it must not hand out an empty profile as if nothing had happened. |
 | `slotLifecycle` | N7, N8 | records | Players create, switch, edit and delete save slots, join two worlds and leave them, hop between servers, and the server of a world crashes in the middle of a creation; another server takes the world over. At rest, index, members and keys agree. |
 | `soup` | P1, P2, T1, I1, E1, E5 |  | Twenty minutes of everything at once on three servers and ten players: joins, leaves noticed or not, crashes, freezes, short outages and lost messages. |
@@ -1381,7 +1379,7 @@ the value's JSON (requirements, section 0), through the emulation of `HttpServic
   (`buildWorst`): 500 purchase ids, 20 targets in `sent` and 200 sources in `applied` with
   their floors, 20 outgoing and 100 incoming transfers, 50 parked, 100 orders of 500 bytes, 500
   done and 50 refused summaries, a hold, a transaction of four participants and 20 outcomes, 5
-  slots, 200 markers of 100 characters, 50 items on the ground. Sequence numbers have 13 digits
+  slots, 50 items on the ground. Sequence numbers have 13 digits
   (milliseconds). The zones the game's catalogue bounds are taken at stated counts: 10 gift
   products, 20 passes. The arguments of a transfer are those of the hour (`{ amount = 50 }`): the inbox bounds the count of
   its entries, not their size, so a game whose transfers carry more adds that many bytes per entry.
@@ -1398,15 +1396,15 @@ Run on 2026-12-02:
 
 | Library | Case | Record | Game's slices | Library | Share of 4 MiB |
 |---|---|---:|---:|---:|---:|
-| this library | fresh | 477 | 21 | 456 | 0.011 % |
-| this library | typical | 762 | 23 | 739 | 0.018 % |
-| this library | worst | 161424 | 23 | 161401 | 3.848 % |
+| this library | fresh | 379 | 21 | 358 | 0.009 % |
+| this library | typical | 664 | 23 | 641 | 0.015 % |
+| this library | worst | 138519 | 23 | 138496 | 3.302 % |
 | ProfileStore | fresh | 331 | 21 | 310 | 0.007 % |
 | ProfileStore | typical | 458 | 23 | 435 | 0.010 % |
 | ProfileStore | worst | 7617 | 23 | 7594 | 0.181 % |
 
-Where the bytes go. Fresh: `meta.clock` 123, `meta.written` 123, `meta.owner` 99,
-`meta.lastSession` 80, `format` 11, braces 20. The typical hour adds `meta.receipts` 124,
+Where the bytes go. Fresh: `meta.clock` 123, `meta.owner` 99, `meta.lastSession` 80,
+`meta.written` 25, `format` 11, braces 20. The typical hour adds `meta.receipts` 124,
 `meta.applied` 47, `meta.sent` 44, `meta.ordersDone` 40, and the clock grows to 147 once a write
 folded the stamp of the owner's. The worst case, largest first (mission 103 brought it down from
 441396 bytes, 10.5 %: orders capped at 500 bytes, refused orders kept as summaries, `sent`,
@@ -1415,7 +1413,6 @@ folded the stamp of the owner's. The worst case, largest first (mission 103 brou
 | Field | Bytes | Share of 4 MiB | What bounds it |
 |---|---:|---:|---|
 | `meta.orders` | 54011 | 1.288 % | 100 orders of 500 bytes (T3, the tunables of C1) |
-| `meta.markers` | 22812 | 0.544 % | 200 markers of 100 characters (`MAX_MARKERS`) |
 | `meta.ordersDone` | 21407 | 0.510 % | 500 ids (T3) |
 | `meta.receipts` | 19405 | 0.463 % | 500 ids (`RECEIPTS_KEPT`, the refund window of T6) |
 | `meta.inbox` | 12810 | 0.305 % | 100 entries (T3) |
@@ -1424,11 +1421,12 @@ folded the stamp of the owner's. The worst case, largest first (mission 103 brou
 | `meta.parked` | 6411 | 0.153 % | 50 entries (`PARKED_MAX_ENTRIES`) |
 | `meta.ground` | 3561 | 0.085 % | 50 items (`GROUND_MAX_ITEMS`) |
 | `meta.outbox` | 2571 | 0.061 % | 20 entries |
-| everything else | 4242 | 0.101 % | transaction, `sent` and the floors, passes, gift intents, slots, core fields |
+| everything else | 4149 | 0.099 % | transaction, `sent` and the floors, passes, gift intents, slots, core fields |
 
-ProfileStore keeps 146 bytes less than the core in a fresh record. The core's extra bytes are
+ProfileStore keeps 48 bytes less than the core in a fresh record. The core's extra bytes are
 the guarantees ProfileStore does not give: `lastSession` (E1, a save that landed and raised is
-recognised), `written` (I5, who made the last write) and the service's stamp in `clock` (A20);
+recognised), `written` (A20, whether the last write was the owner's) and the service's stamp in
+`clock` (A20);
 the session id itself, a GUID and a counter, appears in `owner`, `lastSession` and `clock`. Its
 worst case is small because it bounds nothing a game builds on it: transfers, orders, refunds
 and once-only grants live in the game's `Data` with whatever bound the game chose, and its
@@ -1455,7 +1453,7 @@ global updates have none.
   half way is saved (S2) because the game migrated in place.
 - **Most scenarios of the modules run on the naive adapter only, for now.** The transfer
   scenarios run on the core too (`--adapter kura`, through `inbox.send`). Refunds, switches,
-  the audit, the tester override and the sweep have no real library behind them yet:
+  the audit and the sweep have no real library behind them yet:
   `naive-modules` shows that their stories run and that their invariants bite, nothing more. Two
   bounds are the bench's own and wait for the library's parameters: 60 seconds for a switch to
   take effect, a day for the audit to show a bug.

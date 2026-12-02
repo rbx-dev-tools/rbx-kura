@@ -61,15 +61,12 @@ export type StepsMode = "keep" | "trial" | "decided"
 export type Edit = (data: unknown) -> unknown
 
 -- What one step of `applySteps` gave inside `callGame` (`runStep`): the run of the operation, the
--- check of its new value, and the id of its one application.
+-- check of its new value.
 export type Ran = {
     outcome: OperationTypes.Outcome,
     -- Why the new value is not kept, when the slice refuses it.
     refusal: SliceTypes.CheckRefusal?,
     detail: string?,
-    once: string?,
-    -- The marker the operation sets (A26), when it declares one and applied.
-    marker: string?,
 }
 
 -- What an update gave inside `callGame` (`runEdit`), before the core decides what to keep.

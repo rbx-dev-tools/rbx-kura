@@ -32,20 +32,16 @@ return function(spec: SpecTypes.Spec)
     spec.test("each option is taken at each of its scopes, the narrowest scope winning", function(expect)
         local settings = resolve({
             mode = "unlocked",
-            freshReadBeforeWrite = true,
             freezeValues = false,
             strictUpdates = true,
             maxBytes = 1000,
             budgetReserve = 0.25,
             renewSeconds = 20,
-            refuseBuffers = true,
             debug = true,
             writes = "clone",
             doubleRun = true,
             replayCheck = true,
             detectYields = false,
-            viewSeconds = 10,
-            viewEntries = 50,
             viewReadsPerMinute = 20,
             storage = "roblox",
             rollout = "atOnce",
@@ -53,13 +49,11 @@ return function(spec: SpecTypes.Spec)
         }, nil, "live")
         expect.equal(settings, {
             mode = "unlocked",
-            freshReadBeforeWrite = true,
             freezeValues = false,
             strictUpdates = true,
             maxBytes = 1000,
             budgetReserve = 0.25,
             renewSeconds = 20,
-            refuseBuffers = true,
             debug = true,
             writes = "clone",
             doubleRun = true,
@@ -67,8 +61,6 @@ return function(spec: SpecTypes.Spec)
             detectYields = false,
             rollout = "atOnce",
             validateEveryWrite = false,
-            viewSeconds = 10,
-            viewEntries = 50,
             viewReadsPerMinute = 20,
             storage = "roblox",
             unknownSlices = "refuse",
@@ -82,15 +74,14 @@ return function(spec: SpecTypes.Spec)
         expect.equal(ignored.detectYields, true, "an option of the instance only is not read from a slice")
         -- Every option that takes the slice scope, set on the slice over the instance (C2).
         local perSlice = resolve(
-            { freezeValues = true, writes = "copy", doubleRun = false, replayCheck = false, refuseBuffers = false },
-            { freezeValues = false, writes = "clone", doubleRun = true, replayCheck = true, refuseBuffers = true },
+            { freezeValues = true, writes = "copy", doubleRun = false, replayCheck = false },
+            { freezeValues = false, writes = "clone", doubleRun = true, replayCheck = true },
             "live"
         )
         expect.equal(perSlice.freezeValues, false, "the slice's freeze")
         expect.equal(perSlice.writes, "clone", "the slice's writing mode")
         expect.equal(perSlice.doubleRun, true, "the slice's double run")
         expect.equal(perSlice.replayCheck, true, "the slice's replay check")
-        expect.equal(perSlice.refuseBuffers, true, "the slice's buffers")
         expect.equal(resolve({ unknownSlices = "refuse" }, {}, "live").unknownSlices, "refuse")
         -- The writing mode of an operation over its slice's and the instance's.
         local operation = resolve({ writes = "copy" }, { writes = "clone" }, "live", { writes = "copy" })
@@ -155,7 +146,7 @@ return function(spec: SpecTypes.Spec)
             end)
         end
         expect.equal(count, 1, "once per name and instance")
-        local live = resolve({ freezeValues = false, freshReadBeforeWrite = true }, nil, "studio")
-        expect.equal(live.freshReadBeforeWrite, true, "an option that is not a check is taken as set")
+        local live = resolve({ freezeValues = false, renewSeconds = 20 }, nil, "studio")
+        expect.equal(live.renewSeconds, 20, "an option that is not a check is taken as set")
     end)
 end

@@ -69,7 +69,7 @@ local function repairCorruptRecord(
     elseif fixed.meta.erased ~= nil then
         return "Invalid", "the value carries the erasure mark"
     end
-    local prepared = prepareLoad(context.slices, fixed, isStudio, kind)
+    local prepared = prepareLoad(context.slices, fixed, kind)
     if not prepared.ok then
         return "Invalid", `the value does not load ({prepared.reason or "Corrupt"}): {prepared.detail or ""}`
     end
@@ -98,7 +98,7 @@ local function repairCorruptRecord(
                 elseif current.meta.erased ~= nil then
                     corrupt = false
                 else
-                    local now = prepareLoad(context.slices, current, isStudio, kind)
+                    local now = prepareLoad(context.slices, current, kind)
                     corrupt = not now.ok and (now.reason == nil or now.reason == "Corrupt")
                 end
                 if not corrupt then

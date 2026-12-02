@@ -29,6 +29,7 @@ local createRecord = require("../record/createRecord")
 local freshStart = require("./freshStart")
 local readClock = require("../record/readClock")
 local readRecord = require("../record/readRecord")
+local readVisit = require("../record/readVisit")
 local refuseAcquire = require("./refuseAcquire")
 
 type Input = SessionTypes.AcquireInput
@@ -61,7 +62,7 @@ end
 
 -- The session that takes the record, as the zone `meta.clock` keeps it (A31).
 local function holderOf(input: Input): RecordTypes.ClockHolder
-    return { session = input.sessionId, place = input.written.place, since = input.written.at }
+    return { session = input.sessionId, place = input.place, since = input.at }
 end
 
 -- The service's stamp of the last owner write before this acquisition (A20, design 29.5), as the
@@ -123,6 +124,12 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             zones = record.zones,
             sessions = sessions,
             isNew = input.request and sessions == 1,
+            -- Write 1 of a profile names its visit with its own session id when it clears (design 35.4);
+            -- a record it created had nothing to clear.
+            cleared = sessions > 1
+                and input.fresh ~= nil
+                and input.fresh.by == "handoff"
+                and readVisit(record.zones) == input.fresh.visit,
             -- The fold this very write 1 made.
             ownerWrite = lastOwnerWrite(input, clock),
         }
@@ -156,6 +163,7 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             zones = zones,
             sessions = sessions,
             isNew = input.request and sessions == 1,
+            cleared = cleared ~= nil,
             ownerWrite = lastOwnerWrite(input, readClock(record.zones)),
         }
         return taken, took

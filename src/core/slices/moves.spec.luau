@@ -102,7 +102,7 @@ return function(spec: SpecTypes.Spec)
             },
         })
         local stored = recordWith({ pets = { "cat", "dog" } })
-        local prepared = prepareLoad(registry, stored, false)
+        local prepared = prepareLoad(registry, stored)
         expect.equal(prepared.ok, true, prepared.detail)
         expect.equal(prepared.data, { companions = { list = { "cat", "dog" } } })
         expect.equal(prepared.versions, { pets = 1, companions = 1 })
@@ -110,15 +110,12 @@ return function(spec: SpecTypes.Spec)
         expect.equal(prepared.migrated, { "companions", "pets" })
         expect.equal(stored.data.pets, { "cat", "dog" }, "the record itself is untouched")
 
-        local fresh = prepareLoad(registry, recordWith({}), false)
+        local fresh = prepareLoad(registry, recordWith({}))
         expect.equal(fresh.data, { companions = { list = {} } }, "a new player runs no move")
         expect.equal(fresh.versions, { pets = 1, companions = 1 })
 
-        local done = prepareLoad(
-            registry,
-            recordWith({ companions = { list = { "cat" } } }, { pets = 1, companions = 1 }),
-            false
-        )
+        local done =
+            prepareLoad(registry, recordWith({ companions = { list = { "cat" } } }, { pets = 1, companions = 1 }))
         expect.equal(done.data, { companions = { list = { "cat" } } }, "a record moved already runs nothing")
         expect.equal(done.migrated, {})
     end)
@@ -126,11 +123,11 @@ return function(spec: SpecTypes.Spec)
     spec.test("an older build that still declares the slice refuses a record a move ran on", function(expect)
         local older = empty()
         declareSlice(older, { key = "pets", default = {} })
-        local prepared = prepareLoad(older, recordWith({ companions = {} }, { pets = 1, companions = 1 }), false)
+        local prepared = prepareLoad(older, recordWith({ companions = {} }, { pets = 1, companions = 1 }))
         expect.equal(prepared.reason, "NewerData")
         local newer = empty()
         declareRetired(newer, { key = "pets" }, nil)
-        expect.equal(prepareLoad(newer, recordWith({}, { pets = 2 }), false).reason, "NewerData")
+        expect.equal(prepareLoad(newer, recordWith({}, { pets = 2 })).reason, "NewerData")
     end)
 
     spec.test("a merge: two slices into one, counted by its totals", function(expect)
@@ -154,7 +151,7 @@ return function(spec: SpecTypes.Spec)
                 },
             },
         })
-        local prepared = prepareLoad(registry, recordWith({ silver = 7, gold = 2 }), false)
+        local prepared = prepareLoad(registry, recordWith({ silver = 7, gold = 2 }))
         expect.equal(prepared.ok, true, prepared.detail)
         expect.equal(prepared.data, { purse = { coins = 27 } })
         expect.equal(prepared.removed, { "silver", "gold" })
@@ -162,7 +159,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a split: the source runs to its label, the move, then the step that drops", function(expect)
         local prepared =
-            prepareLoad(shop(true, true, false), recordWith({ inventory = { items = { "sword" }, gold = 40 } }), false)
+            prepareLoad(shop(true, true, false), recordWith({ inventory = { items = { "sword" }, gold = 40 } }))
         expect.equal(prepared.ok, true, prepared.detail)
         expect.equal(prepared.data, { inventory = { items = { "sword" } }, wallet = { coins = 40 } })
         expect.equal(prepared.versions, { inventory = 2, wallet = 1 })
@@ -171,33 +168,32 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a split that drops or doubles a coin is refused by its totals", function(expect)
         local stored = recordWith({ inventory = { items = {}, gold = 40 } })
-        local doubled = prepareLoad(shop(false, true, false), stored, false)
+        local doubled = prepareLoad(shop(false, true, false), stored)
         expect.equal(doubled.reason, "MigrationFailed")
         expect.truthy(
             string.find(doubled.detail or "", 'the total "coins" was 40 before the move and is 80 after it', 1, true)
                 ~= nil,
             doubled.detail
         )
-        local lost = prepareLoad(shop(true, false, false), stored, false)
+        local lost = prepareLoad(shop(true, false, false), stored)
         expect.equal(lost.reason, "MigrationFailed")
         expect.truthy(string.find(lost.detail or "", "does not name it in loses", 1, true) ~= nil, lost.detail)
-        local declared = prepareLoad(shop(true, false, true), stored, false)
+        local declared = prepareLoad(shop(true, false, true), stored)
         expect.equal(declared.ok, true, "a loss the move declares")
         expect.equal(stored.data.inventory, { items = {}, gold = 40 }, "the record is untouched")
     end)
 
     spec.test("a slice added to the game receives a move on a record that exists", function(expect)
-        local prepared =
-            prepareLoad(shop(true, true, false), recordWith({ inventory = { items = {}, gold = 5 } }), false)
+        local prepared = prepareLoad(shop(true, true, false), recordWith({ inventory = { items = {}, gold = 5 } }))
         expect.equal(prepared.data.wallet, { coins = 5 })
-        local fresh = prepareLoad(shop(true, true, false), recordWith({}), false)
+        local fresh = prepareLoad(shop(true, true, false), recordWith({}))
         expect.equal(fresh.data, { inventory = { items = {} }, wallet = { coins = 0 } }, "a new player")
         expect.equal(fresh.migrated, {})
     end)
 
     spec.test("a move added after its source dropped what it reads is refused", function(expect)
         local stored = recordWith({ inventory = { items = {} }, wallet = { coins = 3 } }, { inventory = 2 })
-        local prepared = prepareLoad(shop(true, true, false), stored, false)
+        local prepared = prepareLoad(shop(true, true, false), stored)
         expect.equal(prepared.reason, "MigrationFailed")
         expect.truthy(
             string.find(
@@ -210,7 +206,7 @@ return function(spec: SpecTypes.Spec)
         )
         -- A wallet the record never held, beside an inventory past its label: from the default.
         local unheld =
-            prepareLoad(shop(true, true, false), recordWith({ inventory = { items = {} } }, { inventory = 2 }), false)
+            prepareLoad(shop(true, true, false), recordWith({ inventory = { items = {} } }, { inventory = 2 }))
         expect.equal(unheld.data.wallet, { coins = 0 })
     end)
 
@@ -227,7 +223,7 @@ return function(spec: SpecTypes.Spec)
             },
         }
         declareSlice(registry, { key = "new", default = {}, migrations = steps })
-        local prepared = prepareLoad(registry, recordWith({ old = { 1 } }), false)
+        local prepared = prepareLoad(registry, recordWith({ old = { 1 } }))
         expect.equal(prepared.reason, "MigrationFailed")
         expect.truthy(
             string.find(prepared.detail or "", 'slice "new" step 1 ("takeOld")', 1, true) ~= nil,

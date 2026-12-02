@@ -32,7 +32,6 @@ local function decodeView(
     registry: SliceTypes.Registry,
     mode: ControlTypes.Mode,
     value: unknown,
-    isStudio: boolean,
     kind: NamingTypes.RecordKind?,
     facts: RecordTypes.KeyFacts?
 ): ViewTypes.Decoded
@@ -47,7 +46,7 @@ local function decodeView(
     elseif record.meta.erased ~= nil then
         return refuse("Erased", nil)
     end
-    local prepared = prepareLoad(registry, record, isStudio, kind)
+    local prepared = prepareLoad(registry, record, kind)
     if not prepared.ok then
         return refuse(prepared.reason or "Corrupt", prepared.detail)
     end

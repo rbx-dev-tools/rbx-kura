@@ -71,7 +71,6 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         frozenServerBuffered = { "I1", "P1", "P2", "T1", "T2", "T3", "T4" },
         gameUpdate = { "I1", "I2", "P4", "T1", "T2", "T3" },
         giftThenCrash = { "I1", "T1", "T3" },
-        isolatedTester = { "N4", "T1", "T3" },
         lateRedelivery = { "I1", "P1", "T1", "T3" },
         lostReleaseMessage = { "I1", "P1", "P2", "T1", "T2", "T3", "T4" },
         massDepartures = { "E5", "I1", "P1", "P2", "T1", "T2", "T3", "T4" },

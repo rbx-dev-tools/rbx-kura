@@ -26,7 +26,7 @@ local function placeOrder(
     order: OrdersTypes.SupportOrder,
     limits: OrdersTypes.Limits
 ): Kura.Result<nil>
-    local written = stampWritten(services)
+    local written = stampWritten()
     local store = services.dataStores.get(place.store)
     for _ = 1, OrdersFormat.PLACE_CONFIRM_TRIES do
         local seen: OrdersTypes.PlaceSeen = {}

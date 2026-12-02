@@ -32,9 +32,9 @@ local FIELDS: { OverheadTypes.Field } = {
     {
         path = "meta.written",
         owner = "core",
-        holds = "who made the last write: build, server, place, time, whether it was the owner's",
-        bound = "one entry, about 125 bytes",
-        requirement = "I5 (who wrote a record), A20 (`owner` tells which writes the clock folds)",
+        holds = "whether the last write was the owner's",
+        bound = "one entry, about 25 bytes",
+        requirement = "A20 (`owner` tells which writes the clock folds)",
         empty = "never",
     },
     {
@@ -84,14 +84,6 @@ local FIELDS: { OverheadTypes.Field } = {
         bound = "one number",
         requirement = "X5: an erased record is never loaded again",
         empty = "unless erased",
-    },
-    {
-        path = "meta.markers",
-        owner = "markers",
-        holds = "the markers of grants a record gets once, with the time each was set",
-        bound = "200 markers (`MAX_MARKERS`, a new one past it refused with `TooMany`), names of 100 characters at most",
-        requirement = "A26: a once-only grant refused the second time",
-        empty = "while no operation declares a marker, or none applied",
     },
     {
         path = "meta.index",

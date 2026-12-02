@@ -119,13 +119,11 @@ local function resolveOptions(
     local rollout: ControlTypes.Rollout = if values.rollout == "twoStep" then "twoStep" else "atOnce"
     return {
         mode = mode,
-        freshReadBeforeWrite = flag("freshReadBeforeWrite"),
         freezeValues = flag("freezeValues"),
         strictUpdates = flag("strictUpdates"),
         maxBytes = amount("maxBytes"),
         budgetReserve = amount("budgetReserve"),
         renewSeconds = amount("renewSeconds"),
-        refuseBuffers = flag("refuseBuffers"),
         debug = flag("debug"),
         writes = writes,
         rollout = rollout,
@@ -133,8 +131,6 @@ local function resolveOptions(
         replayCheck = flag("replayCheck"),
         detectYields = flag("detectYields"),
         validateEveryWrite = flag("validateEveryWrite"),
-        viewSeconds = amount("viewSeconds"),
-        viewEntries = amount("viewEntries"),
         viewReadsPerMinute = amount("viewReadsPerMinute"),
         storage = storage,
         unknownSlices = unknownSlices,

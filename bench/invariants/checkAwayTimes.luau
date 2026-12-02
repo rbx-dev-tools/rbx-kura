@@ -15,8 +15,8 @@
 --   - it is absent only when the record could not say: a session that gave no stamp, or one whose
 --     previous session (the epoch before) never wrote as owner.
 --
--- The servers of the scenario read clocks an hour apart, so a time away computed from `written.at`
--- or any server's `os.time` breaks the first two rules by an hour.
+-- The servers of the scenario read clocks an hour apart, so a time away computed from any
+-- server's `os.time` breaks the first two rules by an hour.
 local AdapterTypes = require("../adapters/AdapterTypes")
 local InvariantFormat = require("./InvariantFormat")
 local InvariantTypes = require("./InvariantTypes")

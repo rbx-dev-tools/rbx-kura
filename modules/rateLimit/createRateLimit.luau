@@ -33,8 +33,8 @@ local function createRateLimit(store: Kura.Store, config: RateLimitTypes.Config)
         local operation = request.operation
         -- The player's own gestures: an operation of the game, or the debit of a transfer the player
         -- sends (a gift, a deposit). An item given back (`restore`) is not one; a credit arriving is
-        -- the sender's gesture, and the core never asks about it.
-        local gesture = request.origin == "game" or request.origin == "debit"
+        -- the sender's gesture, asked as mandatory, and a mandatory request never spends a token.
+        local gesture = not request.mandatory and (request.origin == "game" or request.origin == "debit")
         if operation == nil or not counted[operation] or not gesture then
             return nil
         end

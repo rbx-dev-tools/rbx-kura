@@ -146,7 +146,7 @@ local function saveSession(
             handoff = release and session.releaseReason == "Teleported",
             releaseRevisions = session.releaseRevisions,
             savedRevision = session.savedRevision,
-            written = stampWritten(services),
+            written = stampWritten(),
             owner = session.ownerWrites,
         }, forms, seconds)
     else

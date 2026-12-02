@@ -1,8 +1,8 @@
 -- What the engine does when it resumes a thread the library closed (requirement A12): `callGame`
--- closes the coroutine of a game function that yielded, with `coroutine.close`, as the owner's
--- `noYield` does, so the rest of the function never runs. The engine still holds that thread in
--- its scheduler: after a `task.wait`, or when a data store call answers, it resumes it. Lune and
--- the bench's scheduler skip a dead thread and say nothing; the engine is measured here.
+-- closes the coroutine of a game function that yielded, with `coroutine.close`, so the rest of
+-- the function never runs. The engine still holds that thread in its scheduler: after a
+-- `task.wait`, or when a data store call answers, it resumes it. Lune and the bench's
+-- scheduler skip a dead thread and say nothing; the engine is measured here.
 --
 -- For each kind of yield, a thread is parked there and closed at once, then the task waits long
 -- enough for the engine to resume it. The fields say whether the rest of the function ran, the

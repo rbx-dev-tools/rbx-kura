@@ -66,7 +66,7 @@ local function exportRecord(
     if problem ~= nil then
         return entry(id, kind, "refused", {}, "ReadFailed", problem), nil
     end
-    local decoded = decodeView(context.slices, context.mode, value, isStudio, kind)
+    local decoded = decodeView(context.slices, context.mode, value, kind)
     if decoded.kind == "absent" then
         return entry(id, kind, "absent", {}, nil, nil), nil
     elseif decoded.kind == "refused" then

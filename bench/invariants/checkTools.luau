@@ -1,11 +1,9 @@
--- X5, T6, N4 and X1: what the tools of a library promise, judged on what the game servers did
+-- X5, T6 and X1: what the tools of a library promise, judged on what the game servers did
 -- after a tool reported that it was done.
 --
 -- X5, erasure: a session that was open before the erasure never writes the player's data again.
 -- T6, refund: at rest, the refund is in the profile exactly once when the purchase was granted
 -- before it, never when the purchase is not there, or still waits in the record.
--- N4, isolated tester: while a player is isolated, the first load gives a fresh profile and no
--- game server changes the production profile.
 -- X1, switch: once a channel has been off for the bound, no value moves through it. Only moves
 -- the library itself carried are judged, since a move the game does by hand knows no switch.
 local InvariantFormat = require("./InvariantFormat")
@@ -15,9 +13,7 @@ local SimFormat = require("../sim/SimFormat")
 local checkTools: InvariantTypes.Check = function(facts, report)
     local erasedAt: { [number]: number } = {}
     local sessionSince: { [string]: number } = {}
-    local isolated: { [number]: { fresh: boolean, wrote: boolean } } = {}
     local offSince: { [string]: number } = {}
-    local held: { [string]: string } = {}
 
     local function violate(
         id: string,
@@ -38,10 +34,6 @@ local checkTools: InvariantTypes.Check = function(facts, report)
         local done = event.kind == "tool" and event.result == "done"
         if done and user and event.id == "erase" then
             erasedAt[user] = event.seq
-        elseif done and user and event.id == "isolateOn" then
-            isolated[user] = { fresh = false, wrote = false }
-        elseif done and user and event.id == "isolateOff" then
-            isolated[user] = nil
         elseif done and event.id == "switchOff" and event.detail then
             offSince[event.detail] = event.t
         elseif done and event.id == "switchOn" and event.detail then
@@ -51,20 +43,6 @@ local checkTools: InvariantTypes.Check = function(facts, report)
             continue
         elseif user and server and event.kind == "loaded" then
             sessionSince[`{server}/{user}`] = event.seq
-            local isolation = isolated[user]
-            if isolation ~= nil and not isolation.fresh then
-                isolation.fresh = true
-                if (event.amount or 0) > 0 then
-                    violate(
-                        "N4",
-                        "an isolated tester was given the production profile",
-                        event,
-                        server,
-                        user,
-                        `{event.amount} earns loaded`
-                    )
-                end
-            end
         elseif user and server and event.kind == "sessionEnd" then
             sessionSince[`{server}/{user}`] = nil
         end
@@ -103,22 +81,6 @@ local checkTools: InvariantTypes.Check = function(facts, report)
                     "by a session opened before the erasure"
                 )
             end
-            local isolation = isolated[commit.user]
-            local before = held[commit.key]
-            if isolation ~= nil and not isolation.wrote and before ~= nil and before ~= commit.dataText then
-                isolation.wrote = true
-                violate(
-                    "N4",
-                    "the production profile was written while its player was isolated",
-                    commit,
-                    commit.server,
-                    commit.user,
-                    commit.key
-                )
-            end
-        end
-        if commit ~= nil then
-            held[commit.key] = commit.dataText
         end
     end
 

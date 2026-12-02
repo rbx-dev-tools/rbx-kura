@@ -56,22 +56,7 @@ end
 local function readWritten(value: unknown): RecordTypes.Written?
     local fields = asTable(value)
     if fields ~= nil then
-        local build, server, place, at = fields.build, fields.server, fields.place, fields.at
-        if
-            type(build) == "string"
-            and type(server) == "string"
-            and type(place) == "number"
-            and type(at) == "number"
-        then
-            local owner = fields.owner
-            return {
-                build = build,
-                server = server,
-                place = place,
-                at = at,
-                owner = if type(owner) == "boolean" then owner else nil,
-            }
-        end
+        return { owner = fields.owner == true }
     end
     return nil
 end

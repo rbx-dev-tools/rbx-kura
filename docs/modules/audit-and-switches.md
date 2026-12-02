@@ -95,7 +95,7 @@ The key is `switches` in the store `<storeName>.switches`, for example `mygame.s
 
 ## Audit events
 
-Every [named operation](../concepts/operations.md) that is applied produces one event, in memory, at no request cost: the operation's name and category, the record, the difference and the balance of each total, the unique items in and out, the other record of a transfer, the build, the server and the time.
+Every [named operation](../concepts/operations.md) that is applied produces one event, in memory, at no request cost: the operation's name, its category and the id of its one application when the settings give them, the record, the difference and the balance of each total, the unique items in and out, the other record of a transfer, the build, the server and the time.
 
 ### What a game writes
 
@@ -113,8 +113,16 @@ local collector: Audit.Sink = {
         HttpService:PostAsync("https://collector.example.com/economy", HttpService:JSONEncode(batch))
     end,
 }
--- Before any player is loaded.
-local audit = Audit.create(store, collector)
+-- Before any player is loaded. The category and the id of one application of an operation
+-- are settings of the audit, by operation name.
+local audit = Audit.create(store, collector, {
+    category = { ["Coins.earn"] = "Gameplay", ["Shop.buy"] = "Shop" },
+    once = {
+        ["Shop.buy"] = function(args: { receipt: string }): string
+            return args.receipt
+        end,
+    },
+})
 ```
 
 For a modest game, the sink of `AnalyticsService`: each total that moved becomes an economy event, a source when it rose and a sink when it fell.
@@ -129,7 +137,7 @@ local sink = Audit.createAnalyticsSink(store, {
 
 ### The calls
 
-`Audit.create(store, sink, config?)`, on the services of the instance (its clocks, tasks, reports, job id and build). `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults.
+`Audit.create(store, sink, config?)`, on the services of the instance (its clocks, tasks, reports, job id and build). `config.flushSeconds` (60), `config.batchEvents` (200) and `config.bufferEvents` (2,000) have defaults. `config.category` maps an operation name to its category (`"Shop"`), and `config.once` an operation name to a function of its arguments that gives the id of one application (a receipt): the event carries both; an operation left out has neither, and a `once` that raises gives none (counted `audit.once.failed`).
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -138,7 +146,7 @@ local sink = Audit.createAnalyticsSink(store, {
 | `stats()` | no | `emitted`, `sent`, `dropped`, `lostBatches`, `lostEvents`, `waiting`. |
 | `stop()` | no | Stops listening. What waits is not sent. |
 
-`Audit.createAnalyticsSink(store, config?)`: logs to the AnalyticsService of the services of the instance, or to `config.analytics`; `currencies` maps the name of an amount among the valuables to a currency name (one left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
+`Audit.createAnalyticsSink(store, config?)`: logs to the AnalyticsService of the engine the script runs on, or to `config.analytics` (a fake in a test, where there is no engine); `currencies` maps the name of an amount among the valuables to a currency name (one left out is not logged; the platform accepts five currencies per experience), `skuOf(event)` names the item. The category of an operation is logged as its transaction type, `Gameplay` when it has none. Records of the world log nothing.
 
 ### What is guaranteed, and the limits
 

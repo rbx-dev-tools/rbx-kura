@@ -173,7 +173,7 @@ return function(spec: SpecTypes.Spec)
     )
 
     spec.test(
-        "a plain update that lowers a total on a live server is applied, counted and warned once",
+        "a plain update that lowers a total on a live server is applied, counted, logged each time, warned once",
         function(expect)
             local started = startInstance("live", nil)
             local store = started.store
@@ -195,6 +195,15 @@ return function(spec: SpecTypes.Spec)
                 end
             end
             expect.equal(warned, 1, "warned once per slice")
+            started.world.advance(1)
+            local events = 0
+            for _, event in started.world.logs do
+                if event.step == "lowered" and event.level == "warn" then
+                    events += 1
+                    expect.truthy(string.find(event.message, "slice=coins", 1, true) ~= nil, event.message)
+                end
+            end
+            expect.equal(events, 2, "an event of the log for each lowered value, debug off")
         end
     )
 end

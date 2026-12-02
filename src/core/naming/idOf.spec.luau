@@ -52,19 +52,15 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
-    spec.test("the user id closes the store name, after the tester", function(expect)
-        local context: NamingTypes.Context = {
-            storeName = "mg",
-            testers = { [PLAYER] = { tester = "fresh" } },
-        }
+    spec.test("the user id closes the store name", function(expect)
+        local context: NamingTypes.Context = { storeName = "mg" }
         local id = idOf({ kind = "slot", userId = PLAYER, slot = "1" })
         local name = nameRecord(context, id, false)
-        expect.equal(name, { store = "mg.own.tfresh.u1234567890", key = "s1" })
+        expect.equal(name, { store = "mg.own.u1234567890", key = "s1" })
         local parsed, kind, subject = parseName(name)
         expect.equal(kind, "own")
         expect.equal(subject, { kind = "slot", userId = PLAYER, slot = "1" })
-        expect.truthy(parsed ~= nil and parsed.tester == "fresh", "the tester reads back")
-        -- Another player is not isolated: no tester in their store.
+        expect.truthy(parsed ~= nil and parsed.storeName == "mg", "the store name reads back")
         local other = nameRecord(context, idOf({ kind = "member", userId = 1234567892, world = "w1" }), false)
         expect.equal(other.store, "mg.own.u1234567892")
         expect.equal(locateRecord(context, "slot/u1234567890.s1", false), name)

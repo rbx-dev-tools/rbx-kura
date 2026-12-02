@@ -16,15 +16,15 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 
 ## Handling a reason
 
-`Kura.advice(result.reason)` says what a game does about a reason, as one of five answers (`Kura.Advice`):
+The last column of the tables below starts with what a game does about a reason, one of five words:
 
-- `"retry"`: try again in a moment.
-- `"tell"`: tell the player.
-- `"ignore"`: nothing to do.
-- `"fix"`: a bug of the game. In Studio, find it and correct it.
-- `"operator"`: a person must look. Never reset the data.
+- **Retry**: try again in a moment.
+- **Tell**: tell the player.
+- **Ignore**: nothing to do.
+- **Fix**: a bug of the game. In Studio, find it and correct it.
+- **Operator**: a person must look. Never reset the data.
 
-The library keeps this complete: a reason it adds comes with its advice. A game names only the few reasons it treats in its own way. Match on `result.reason`, never on `result`: the old type solver narrows a tag only.
+The library keeps this complete: a reason it adds comes with its row here, checked by a spec. A game names only the few reasons it treats in its own way. Match on `result.reason`, never on `result`: the old type solver narrows a tag only.
 
 <!-- example: reference/useReason -->
 ```luau
@@ -36,16 +36,13 @@ return function(store: Kura.Store, buy: Kura.Operation<number, number>, show: (u
             return
         end
         -- Match on `result.reason`, never on `result`. Name the few cases the game cares
-        -- about, and let `Kura.advice` sort the others.
+        -- about; the table below says what each other one asks for.
         local reason: Kura.Reason = result.reason
-        local advice = Kura.advice(reason)
         if reason == "Refused" then
             show(userId, "You cannot buy this right now.")
-        elseif reason == "NotConfirmed" then
-            show(userId, "The shop is closed for a moment.")
-        elseif advice == "retry" then
+        elseif reason == "NotLoaded" or reason == "NotConfirmed" or reason == "Busy" then
             show(userId, "Try again in a moment.")
-        elseif advice == "fix" or advice == "operator" then
+        else
             warn(`{reason}: {tostring(result.detail)}`)
         end
     end
@@ -53,8 +50,6 @@ end
 ```
 
 ## What each reason means
-
-The last column starts with what `Kura.advice` answers for the reason, capitalised.
 
 ### A call on a record
 
@@ -70,7 +65,7 @@ The last column starts with what `Kura.advice` answers for the reason, capitalis
 | `Limited` | A rate limit: the `rateLimit` plug-in, or an `allow` hook of yours. From `viewAsync`: the read budget the loads need, the views' reads a minute, or a throttle code a few seconds ago; nothing was sent. From a shared kind: `maxPending` operations wait for the key on this server, or `maxIntents` intents in the record. | Tell the player to slow down. |
 | `Invalid` | The new value does not pass the validator of the slice, or a data store would not take it. A transfer or a drop with arguments that cannot be stored, a trade with no participant or more than four, and a player text that is not UTF-8 answer it too. | Fix the operation; for a player's text, tell the player. |
 | `TooLarge` | The slice would pass its `maxBytes`, a shared value its own `maxBytes` (the operation is refused inside the write), or a player's text its `maxLength`. | Fix: raise the limit or keep less. For a text, tell the player to shorten it. |
-| `Duplicate` | An operation that declares a `marker` was applied to a record that holds that marker already (`detail` is its name), or a step of `applyAll` repeats one. An `allow` hook of yours may use it too. | Ignore: it is done already. Tell the player it was claimed. |
+| `Duplicate` | A module's id was applied already: an order whose id the record holds (`placeAsync` of orders). An `allow` hook of yours may use it too. | Ignore: it is done already. Tell the player it was claimed. |
 | `SeveralRecords` | The steps of `applyAll` name more than one player. | Fix: move value between players with [transfers](../modules/transfers.md) or [trades](../modules/trades.md). |
 | `Raised` | Game code raised. `detail` holds `kind`, `message` and `traceback`. | Fix the function the traceback names. |
 | `Yielded` | Game code yielded where it must not. `detail` names the function by its stack. | Fix: wait before the call, not inside it. |
@@ -136,7 +131,7 @@ The calls of the orders module (`apply`, `hold`, `lift`, `refund`) also answer `
 |---|---|---|
 | `WrongKind` | The slice belongs to another kind of record than the record's, or the id names a kind the instance does not declare in `kinds`. | Fix: read a slot's slices on the slot's id, and declare the kind. |
 | `NotListed` | A slot or a member record the index of the profile does not list as `ready`: never created, being deleted, or the profile is not held here. | Tell the player that save does not exist; create it with `createRecordAsync`. |
-| `TooMany` | The player has as many records of that kind as `kinds` allows; or a grant with a `marker` met a record that keeps 200 markers already (`detail` is the marker), or a drop met 50 items of the record on the ground (`detail` is `"ground"`). | Tell the player to delete one first, or to pick up an item; a game that names more than 200 markers per player is a bug. |
+| `TooMany` | The player has as many records of that kind as `kinds` allows; or a drop met 50 items of the record on the ground (`detail` is `"ground"`). | Tell the player to delete one first, or to pick up an item. |
 
 `createRecordAsync` and `deleteRecordAsync` also answer `NotLoaded` (the profile is not held here), `Busy` (value is in flight) and `Held` (another server lives on the record).
 

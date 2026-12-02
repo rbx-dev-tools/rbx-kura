@@ -35,7 +35,6 @@ export type Signal<T...> = LibraryTypes.Signal<T...>
 -- The answers of the library, defined in `ResultTypes.luau` and named from here: every reason a
 -- call can fail with (A13), the one `Result`, what crosses a key (`Pending`), and what a save did.
 export type Reason = ResultTypes.Reason
-export type Advice = ResultTypes.Advice
 export type Result<R> = ResultTypes.Result<R>
 export type ApplyResult<R, T> = ResultTypes.ApplyResult<R, T>
 export type StepsResult = ResultTypes.StepsResult
@@ -78,16 +77,6 @@ export type OperationDefinition<T, A, R> = {
     run: (data: T, args: A) -> (T?, R),
     -- The writing mode of this operation, over its slice's.
     writes: ControlTypes.Writes?,
-    -- For analytics: "Gameplay", "Shop"...
-    category: string?,
-    -- An id that names one application of the operation. The core hands it to the listeners of
-    -- `applied`; remembering it across saves is the work of the module that needs it (receipts,
-    -- inbox), so the core alone refuses no duplicate.
-    once: ((args: A) -> string)?,
-    -- The name of a marker the record keeps for good once the operation applied (A26): "Starter",
-    -- "Code.SUMMER". An application whose marker the record holds, across servers and visits, is
-    -- refused with "Duplicate", its `detail` the name. For what a record gets once, ever.
-    marker: ((args: A) -> string)?,
 }
 
 -- An operation that takes no arguments (A25), on the handle of its slice (`slice.action`): its
@@ -99,9 +88,6 @@ export type ActionDefinition<T, R> = {
     -- Pure, as an operation's `run`; it is given no arguments.
     run: (data: T) -> (T?, R),
     writes: ControlTypes.Writes?,
-    category: string?,
-    once: (() -> string)?,
-    marker: (() -> string)?,
 }
 
 -- The typed handle of a declared slice (requirement A16). Every call that takes a function of the
@@ -170,8 +156,11 @@ export type Request = {
     args: unknown,
     -- The other record, when a module applies the operation for a transfer.
     counterpart: string?,
-    -- `game`, `debit` or `restore`: the hook is never asked about the others.
+    -- Where the change comes from: `game`, `debit`, `restore`, `credit`, `receipt` or `order`.
     origin: Origin,
+    -- A credit, a receipt grant or a support order (design 33.1): it happens whatever the hook
+    -- answers, and its answer is ignored. The hook is asked so the game's logs see it.
+    mandatory: boolean,
 }
 
 -- Accepts a request (nil) or refuses it with a reason: a rate limit ("Limited"), an anti-cheat
@@ -182,14 +171,12 @@ export type AllowHook = (request: Request) -> Reason?
 export type Applied = {
     id: Id,
     operation: string,
-    category: string?,
     slice: string,
     -- Valuable name -> difference, for the amounts that moved (design 35.7).
     deltas: { [string]: number },
     -- Valuable name -> the unique ids that came in, and that went out, sorted (design 35.7).
     uniquesIn: { [string]: { string } },
     uniquesOut: { [string]: { string } },
-    once: string?,
     -- The record and the session the operation was applied in.
     record: string,
     session: string,
@@ -227,9 +214,15 @@ export type StoreSignals = {
     applied: Signal<Applied>,
     -- The answer of `health()` changed (A32), with the new one.
     healthChanged: Signal<Health>,
-    -- A load refused as `Corrupt` (I4), with what is wrong: once per refused load, after the raw
-    -- value went to quarantine (`readQuarantineAsync`). For the game's monitoring.
-    corrupt: Signal<Id, string>,
+    -- A load refused as `Corrupt` (I4), with what is wrong: once per refused load, after the copy
+    -- of the raw value to quarantine was tried. Then whether the quarantine key holds that copy
+    -- now (`readQuarantineAsync`): false when the copy failed (the next load tries again) or the
+    -- key held nothing. For the game's monitoring.
+    corrupt: Signal<Id, string, boolean>,
+    -- A value a slice's `beforeSave` collector handed over was refused (A27): the slice, and the
+    -- reason of the check that refused it, as `slice.update` would have been refused. The slice
+    -- kept its value and the save went on.
+    beforeSaveRefused: Signal<Id, string, Reason>,
 }
 
 -- A record read with no session (requirement A17, design 29.1): a copy, frozen, that grants
@@ -296,7 +289,7 @@ export type Store = {
     -- "Left" for a player who left (as `bindPlayersAsync` does).
     releaseAsync: (session: Session, reason: GameReleaseReason?) -> SaveOutcome,
     -- Reads a record without taking it (A17): one read of the key, never a write, kept
-    -- `viewSeconds` for every caller of this server. Yields, unless this server holds the record,
+    -- 30 seconds (`ViewFormat.SECONDS`) for every caller of this server. Yields, unless this server holds the record,
     -- which is answered from memory, or the view is kept. `Limited` when the read budget is low:
     -- a view never delays a load. A load's refusals (`NewerData`, `Corrupt`, `Erased`, ...) and
     -- `ReadFailed`, which is not kept.
@@ -335,7 +328,7 @@ export type Store = {
     -- For an admin, a test or the right to erasure (A28, X5). Both yield. `resetAsync` sets every
     -- slice of one record back to what a new record starts with, through its session when this
     -- server holds it, else by a quiet load and a release; "Held" while another server holds it.
-    -- The zones stay (purchase ids, markers, transfers). Answers the outcome of the save.
+    -- The zones stay (purchase ids, transfers). Answers the outcome of the save.
     -- `eraseAsync` releases the record here, writes the erasure mark and removes the key; "Held"
     -- while another server holds it, "Busy" while value is on its way. One record: a player's
     -- slots and member records are erased before the profile.
@@ -384,9 +377,6 @@ export type Store = {
     signals: StoreSignals,
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,
-    -- Lists the store names of this instance in the manifest of the game, and says whether they
-    -- changed (N5). Yields. `bindPlayersAsync` calls it first and fails the start on `Refused`.
-    checkManifestAsync: () -> NamingTypes.ManifestSeen,
     -- What a module is built on (design 11.1). A game that loads no module never reads it.
     host: Host,
     -- Where the records of this instance live (A18): "roblox", "memory" or "readOnly", chosen once when the

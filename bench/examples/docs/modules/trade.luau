@@ -32,7 +32,6 @@ return function(store: Kura.Store)
 
     local pay = coins.operation({
         name = "Coins.pay",
-        category = "Shop",
         run = function(data, price: number): (Coins?, string?)
             if price <= 0 or data.balance < price then
                 return nil, "NotEnough"
@@ -42,7 +41,6 @@ return function(store: Kura.Store)
     })
     local earn = coins.operation({
         name = "Coins.earn",
-        category = "Shop",
         run = function(data, price: number)
             return { balance = data.balance + price }, nil
         end,

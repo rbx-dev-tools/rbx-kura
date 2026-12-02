@@ -9,7 +9,7 @@ local writeRecord = require("../../src/core/record/writeRecord")
 
 -- A stored value of the core with the template in the game's slice, held by no one.
 local function stored(): { [string]: unknown }
-    local record = createRecord("job-1234567890:1", { build = "bench", server = "A", place = 1234567890, at = 0 })
+    local record = createRecord("job-1234567890:1", { owner = false })
     record.data[CoreAdapterFormat.SLICE_KEY] = createTemplate()
     return writeRecord(record)
 end

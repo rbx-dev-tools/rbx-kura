@@ -18,7 +18,6 @@ local createStore = require("../../src/core/store/createStore")
 type Coins = StudioTypes.Coins
 type Profile = StudioTypes.Profile
 
-local NO_COINS: Coins = { balance = 0 }
 local STUDIO_COINS: Coins = { balance = StudioFormat.STUDIO_COINS }
 local NO_PROFILE: Profile = { visits = 0, secret = "" }
 
@@ -29,8 +28,9 @@ end
 -- Declared on the game's instance and again on every arrival instance.
 local COINS_SLICE: KuraTypes.SliceDefinition<Coins> = {
     key = "coins",
-    default = NO_COINS,
-    studio = STUDIO_COINS,
+    -- This game is only played in Studio, where a new profile starts rich (the recipe of
+    -- docs/reference/api.md picks the default with `RunService:IsStudio()`).
+    default = STUDIO_COINS,
     valuables = { coins = balanceOf },
 }
 local PROFILE_SLICE: KuraTypes.SliceDefinition<Profile> = { key = "profile", default = NO_PROFILE }

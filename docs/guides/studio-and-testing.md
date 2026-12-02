@@ -46,7 +46,7 @@ local store = Kura.createStore({
 | Start from the defaults at every Play | `storage = "memory"` |
 | Start from the defaults at every join of a test place | `freshOnJoin` |
 
-After release, a store name is never changed again: the library refuses to start on a live server with a new store name unless you state the reset with `acknowledgedReset` ([Options](../reference/options.md)).
+After release, a store name is never changed again: a new name starts every player from the defaults, and the old records stay where they were. Change the shape of the data with a [migration](migrations.md) instead.
 
 ## Studio setup
 
@@ -77,7 +77,7 @@ Kura.bindPlayersAsync(store, {
 ## What Studio does differently
 
 - **Studio uses the store you name.** The library adds no suffix in Studio: name another store there to keep the data apart, as above.
-- **A new player starts with the `studio` value** of each slice that gives one (`studio = { balance = 10000 }`), instead of `default`. A player who has data keeps it: [reset them](recipes.md#reset-a-player-in-studio) to start over.
+- **A new player starts with `default`**, as anywhere. To start richer in Studio, pick the default there: `default = if RunService:IsStudio() then { balance = 10000 } else { balance = 0 }`. A player who has data keeps it: [reset them](recipes.md#reset-a-player-in-studio) to start over.
 - **Every development check is on**, whatever the options say ([options](../reference/options.md#forced-in-studio-and-tests)):
 
 | Check | What it catches | What you see |

@@ -35,7 +35,6 @@
 -- `counterpart` is the other record of a transfer, when a module applies the steps: it goes to
 -- the listeners of `applied` with the session, the record and the amounts after each step.
 local KuraTypes = require("../../KuraTypes")
-local MarkerFormat = require("../operations/MarkerFormat")
 local OperationTypes = require("../operations/OperationTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
@@ -43,10 +42,9 @@ local askAllow = require("./askAllow")
 local callGame = require("../../libraries/callGame")
 local changeRefusal = require("../session/changeRefusal")
 local classifyFlow = require("../operations/classifyFlow")
-local countMarkers = require("../operations/countMarkers")
 local failureVerb = require("../../libraries/failureVerb")
 local findEditLowered = require("./findEditLowered")
-local keepMarkers = require("../operations/keepMarkers")
+local isMandatory = require("./isMandatory")
 local keepSlice = require("./keepSlice")
 local kindRefusal = require("../records/kindRefusal")
 local leaseRefusal = require("../session/leaseRefusal")
@@ -55,7 +53,6 @@ local logReplay = require("./logReplay")
 local moveRefusal = require("../session/moveRefusal")
 local originOf = require("./originOf")
 local planStep = require("./planStep")
-local readMarkers = require("../operations/readMarkers")
 local recordRefusal = require("../session/recordRefusal")
 local refuseStep = require("./refuseStep")
 local reportImpure = require("./reportImpure")
@@ -101,10 +98,6 @@ local function applySteps(
     local left: { [string]: boolean } = {}
     local flows: { StoreTypes.EditFlow } = {}
     local logged: { SessionTypes.ReplayEntry } = {}
-    -- The markers the record holds, read at the first step that names one, and those this change
-    -- sets (A26).
-    local held: { [string]: number }? = nil
-    local marked: { [string]: boolean } = {}
     for index, step in steps do
         local planned = planStep(context, step)
         local operation = planned.operation
@@ -122,6 +115,7 @@ local function applySteps(
                 args = planned.args,
                 counterpart = counterpart,
                 origin = origin,
+                mandatory = isMandatory(origin),
             })
             if refused ~= nil then
                 return refuseStep(refused, nil, index, planned, { kind = "rule" }), results, applied
@@ -132,15 +126,12 @@ local function applySteps(
         if old == nil then
             old = session.data[key]
         end
-        -- The game's `run` or edit, totals, uniques, validator, serializer and `once`, in one coroutine:
+        -- The game's `run` or edit, totals, uniques, validator, serializer, in one coroutine:
         -- what they raise or a yield is a refusal with its stack, never an error thrown through the
         -- core (A12).
         local settings: OperationTypes.WriteSettings =
             { writes = planned.writes, doubleRun = entry.doubleRun, clock = context.services.clocks.clock }
-        local once = if operation ~= nil then operation.once else nil
-        local marker = if operation ~= nil then operation.marker else nil
-        local failure, ran =
-            callGame(context.detectYields, runStep, planned.run, once, marker, entry, old, planned.args, settings)
+        local failure, ran = callGame(context.detectYields, runStep, planned.run, entry, old, planned.args, settings)
         if failure ~= nil then
             context.raise(`{planned.what} {failureVerb(failure.kind)}: {failure.traceback}`)
             return refuseStep(failure.kind, failure, index, planned, { kind = "failed", failure = failure }),
@@ -174,22 +165,6 @@ local function applySteps(
                     results,
                     applied
             end
-        end
-        -- A marker the record holds, or one an earlier step of this change sets, refuses the step
-        -- (A26). Decided steps complete what a prepare accepted: they set it and refuse nothing.
-        local markerName = ran.marker
-        if markerName ~= nil then
-            local known = held or readMarkers(session.zones[MarkerFormat.ZONE])
-            held = known
-            if not decided and (marked[markerName] or known[markerName] ~= nil) then
-                return refuseStep("Duplicate", markerName, index, planned, { kind = "rule" }), results, applied
-            end
-            -- The zone is bounded: past `MAX_MARKERS` a new marker is refused, so the grant is
-            -- never given without the marker that keeps it from being given twice.
-            if not decided and countMarkers(known, marked) >= MarkerFormat.MAX_MARKERS then
-                return refuseStep("TooMany", markerName, index, planned, { kind = "rule" }), results, applied
-            end
-            marked[markerName] = true
         end
         -- An operation answers its result, an update the value it leaves (A19).
         results[index] = if operation ~= nil then outcome.result else outcome.data
@@ -246,12 +221,10 @@ local function applySteps(
         table.insert(events, {
             id = session.id,
             operation = operation.name,
-            category = operation.category,
             slice = key,
             deltas = outcome.deltas,
             uniquesIn = outcome.uniquesIn,
             uniquesOut = outcome.uniquesOut,
-            once = ran.once,
             record = session.handle.record,
             session = session.sessionId,
             counterpart = counterpart,
@@ -266,7 +239,7 @@ local function applySteps(
     -- and tests, before anything is kept, and is counted in production.
     local loweredSlice, lowered = findEditLowered(flows, arrived)
     if loweredSlice ~= nil and lowered ~= nil then
-        reportLowered(context, loweredSlice, lowered)
+        reportLowered(context, session, loweredSlice, lowered)
     end
     local gone: { string } = {}
     for unique in left do
@@ -317,7 +290,6 @@ local function applySteps(
     for _, change in changes do
         keepSlice(context, session, change.slice, change.new)
     end
-    keepMarkers(session.zones, marked, context.services.clocks.time())
     for _, change in changes do
         tellChanged(context, session, change.slice, change.new, change.old, change.operation, change.args)
     end

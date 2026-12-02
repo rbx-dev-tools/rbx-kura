@@ -10,7 +10,6 @@ return function(store: Kura.Store)
     -- `data` is a private copy an operation may change in place and return.
     local grant = perks.operation({
         name = "Perks.grant",
-        category = "Perks",
         run = function(data, perk: string): (Perks?, string?)
             if data.owned[perk] then
                 return nil, "AlreadyOwned"
@@ -23,7 +22,6 @@ return function(store: Kura.Store)
     -- and `changed` see it.
     local revoke = perks.operation({
         name = "Perks.revoke",
-        category = "Perks",
         run = function(data, perk: string): (Perks?, string?)
             if not data.owned[perk] then
                 return nil, "NotOwned"

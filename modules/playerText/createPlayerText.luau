@@ -4,8 +4,8 @@
 -- server, bounded and with an expiry. Filtered text is never written to a record. The module
 -- registers no plug-in: it reads no zone and moves no value.
 --
--- It filters with the text port of the services of the instance (`services.text`, TextService on
--- Roblox) unless `config.filter` names another, as a spec on the memory world does.
+-- It filters with TextService of the engine the script runs on unless `config.filter` names
+-- another, as a spec in Lune does.
 --
 --   local playerText = createPlayerText(store, { maxLength = 80 })
 --   local sign = store.slice({ key = "sign", default = { text = "", author = 1 }, validate = playerText.isEntry })
@@ -14,6 +14,7 @@
 local Kura = require("./roblox_packages/Kura")
 local PlayerTextFormat = require("./PlayerTextFormat")
 local PlayerTextTypes = require("./PlayerTextTypes")
+local createRobloxTextFilter = require("./createRobloxTextFilter")
 local isEntry = require("./isEntry")
 local makeEntry = require("./makeEntry")
 local show = require("./show")
@@ -22,10 +23,15 @@ local showAsync = require("./showAsync")
 local function createPlayerText(store: Kura.Store, config: PlayerTextTypes.Config?): PlayerTextTypes.PlayerText
     local settings: PlayerTextTypes.Config = config or {}
     local services = store.host.services
-    local filter = settings.filter or services.text
+    local filter = settings.filter
     if filter == nil then
-        error(PlayerTextFormat.NO_FILTER, 0)
+        local engine = Kura.plugin.findRobloxEngine()
+        if engine == nil then
+            error(PlayerTextFormat.NO_FILTER, 0)
+        end
+        filter = createRobloxTextFilter(engine.game:GetService("TextService"), engine.Enum.TextFilterContext)
     end
+    assert(filter ~= nil, "a filter, given or built")
     local state: PlayerTextTypes.State = {
         filter = filter,
         context = settings.context or PlayerTextFormat.DEFAULT_CONTEXT,

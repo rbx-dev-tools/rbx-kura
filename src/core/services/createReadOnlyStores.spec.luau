@@ -26,7 +26,7 @@ local function writtenBy(value: unknown): { [string]: unknown }
         holder = field(field(meta, "owner"), "sessionId"),
         epoch = field(field(meta, "owner"), "epoch"),
         session = field(field(meta, "lastSession"), "session"),
-        server = field(field(meta, "written"), "server"),
+        ownerWrote = field(field(meta, "written"), "owner"),
     }
 end
 
@@ -46,7 +46,6 @@ return function(spec: SpecTypes.Spec)
         end)
         expect.equal(live.saveAsync(USER), "Saved")
         local before = writtenBy(world.stored("spec", "u1234567890"))
-        local manifest = world.stored("kura.manifest", "manifest")
 
         -- A Studio session reads it, changes it, saves it and leaves.
         local services = world.server("studio")
@@ -65,7 +64,6 @@ return function(spec: SpecTypes.Spec)
         end)
         expect.equal(studio.read(USER, coins), { balance = 105 }, "the change lives in memory")
         expect.equal(studio.saveAsync(USER), "Saved")
-        studio.checkManifestAsync()
         if loaded.ok then
             expect.equal(studio.releaseAsync(loaded.value), "Saved")
         end
@@ -73,7 +71,6 @@ return function(spec: SpecTypes.Spec)
 
         -- The live holder keeps renewing; every write since is its own, at the same epoch.
         expect.equal(writtenBy(world.stored("spec", "u1234567890")), before, "no lease, no save, no release written")
-        expect.equal(world.stored("kura.manifest", "manifest"), manifest, "the manifest is not written either")
         expect.equal(live.read(USER, liveCoins), { balance = 5 }, "the live holder kept its record")
         expect.truthy(live.sessionOf(USER) ~= nil, "and still holds it")
     end)

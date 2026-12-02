@@ -6,10 +6,6 @@ return table.freeze({
     -- changing under it: the servers that hold the record save every few minutes, so a conflict
     -- is rare and two in a row rarer.
     WRITE_TRIES = 5,
-    -- The stamp of the tool's writes in `meta.written` (I5): a build name no place version takes,
-    -- and the place 0, so a reader of the record sees the write came from outside the game.
-    BUILD = "order-tool",
-    SERVER = "open-cloud",
     -- Open Cloud names the user ids of an entry as resources.
     USER_PREFIX = "users/",
     -- What a store name and a key may hold: what the naming function writes (N1), and nothing a

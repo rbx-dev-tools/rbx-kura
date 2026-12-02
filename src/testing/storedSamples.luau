@@ -1,5 +1,5 @@
--- The samples of a live slice as a snapshot file keeps them (design 30.8): its default, its studio
--- value when it has one, then the samples the game gives for it, each encoded by the newest serializer
+-- The samples of a live slice as a snapshot file keeps them (design 30.8): its default, then the
+-- samples the game gives for it, each encoded by the newest serializer
 -- entry (as it is when the slice has none) and through the game's JSON. Answers nil when one of
 -- them does not encode, with the failure in `problems`.
 local SliceTypes = require("../core/slices/SliceTypes")
@@ -15,9 +15,6 @@ local function storedSamples(
     problems: { string }
 ): { unknown }?
     local values: { unknown } = { entry.default }
-    if entry.studio ~= nil then
-        table.insert(values, entry.studio)
-    end
     local samples: { unknown } = given or {}
     for _, sample in samples do
         table.insert(values, sample)

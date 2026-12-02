@@ -65,13 +65,11 @@ export type Row =
 -- The settings in force for an instance, or for one slice of it: every option resolved.
 export type Settings = {
     mode: Mode,
-    freshReadBeforeWrite: boolean,
     freezeValues: boolean,
     strictUpdates: boolean,
     maxBytes: number,
     budgetReserve: number,
     renewSeconds: number,
-    refuseBuffers: boolean,
     debug: boolean,
     writes: Writes,
     rollout: Rollout,
@@ -79,8 +77,6 @@ export type Settings = {
     replayCheck: boolean,
     detectYields: boolean,
     validateEveryWrite: boolean,
-    viewSeconds: number,
-    viewEntries: number,
     viewReadsPerMinute: number,
     storage: StorageOption,
     unknownSlices: UnknownKeys,

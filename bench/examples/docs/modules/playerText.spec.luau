@@ -2,6 +2,7 @@ local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local declareSigns = require("./playerText")
+local withEngineGlobals = require("../withEngineGlobals")
 
 local OWNER, VIEWER = 1234567890, 1234567891
 
@@ -21,11 +22,19 @@ return function(spec: SpecTypes.Spec)
                 }
             end,
         }
-        -- TextService as the services of a Roblox server carry it.
-        local services = world.server("a")
-        services.text = Kura.createRobloxTextFilter(textService, { PublicChat = "PublicChat" })
-        local store = Kura.createStore({ services = services, storeName = "docs" })
-        local signs = declareSigns(store)
+        -- TextService of the engine, as a Roblox server's scripts reach it.
+        local engine = {
+            GetService = function(_: unknown, _: string)
+                return textService
+            end,
+        }
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
+        local made: { signs: typeof(declareSigns(store))? } = { signs = nil }
+        withEngineGlobals(engine, { TextFilterContext = { PublicChat = "PublicChat" } }, function()
+            made.signs = declareSigns(store)
+        end)
+        local signs = made.signs
+        assert(signs ~= nil, "the module is built over the engine")
         expect.truthy(store.loadAsync(OWNER).ok)
         expect.equal(signs.showTo(OWNER, VIEWER), "")
         expect.equal(signs.write(OWNER, string.rep("a", 81)), "TooLarge")

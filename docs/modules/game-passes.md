@@ -38,7 +38,6 @@ return function(
     -- The permanent good of a pass: granted once per record, and only when the pass is bought.
     local giveSword = armory.operation({
         name = "Armory.giveSword",
-        category = "Pass",
         run = function(data, sword: string)
             local swords = table.clone(data.swords)
             table.insert(swords, sword)

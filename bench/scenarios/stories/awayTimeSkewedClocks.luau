@@ -5,8 +5,8 @@ local FIRST_PLAYER, PLAYERS = 1001, 12
 local PLAY_SECONDS = 600
 local HOUR = 3600
 
--- Servers whose wall clocks are an hour apart: a time away read from `written.at`, or from any
--- server's `os.time`, would be off by an hour, and `checkAwayTimes` judges every load against the
+-- Servers whose wall clocks are an hour apart: a time away read from any server's `os.time`
+-- would be off by an hour, and `checkAwayTimes` judges every load against the
 -- stamps the data store service gave its writes (A20). Players leave and come back on any server,
 -- coins are given to players who are away (deposits in their inbox, which must not shorten their
 -- time away), and one server crashes: its players are taken over, their time away over by one

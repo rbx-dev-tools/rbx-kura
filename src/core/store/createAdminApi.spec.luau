@@ -14,9 +14,6 @@ return function(spec: SpecTypes.Spec)
         local game = createCoinsGame(world, "job-a")
         local starter = game.coins.action({
             name = "Coins.starter",
-            marker = function(): string
-                return "Starter"
-            end,
             run = function(data)
                 return { balance = data.balance + 100 }, nil
             end,
@@ -30,8 +27,6 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.store.resetAsync(USER_ID), { ok = true, value = "Saved" })
         expect.equal(game.balance(USER_ID), 0, "back to the default")
         expect.equal(changes, { "0->100 Coins.starter", "100->0 reset" })
-        local again = game.store.apply(USER_ID, starter)
-        expect.equal(again, { ok = false, reason = "Duplicate", detail = "Starter" }, "the markers stay")
         expect.equal(world.counts["records.reset"], 1)
         expect.equal(world.failures, {}, "no value check raised: a reset is no update")
     end)

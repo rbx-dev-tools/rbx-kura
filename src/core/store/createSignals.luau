@@ -18,9 +18,11 @@ local createMoveSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, 
 local createReleasedSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, string, KuraTypes.EndReason> =
     createSignal
 local createClosingSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<()> = createSignal
-local createCorruptSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, string> = createSignal
+local createCorruptSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, string, boolean> = createSignal
 local createAppliedSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<KuraTypes.Applied> = createSignal
 local createHealthSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<KuraTypes.Health> = createSignal
+local createRefusedSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, string, KuraTypes.Reason> =
+    createSignal
 
 -- `detectYields` (A12): the library fires every signal synchronously with what it tells, so a
 -- listener that yields is reported and stopped there, whichever signal it listens to.
@@ -37,6 +39,7 @@ local function createSignals(raise: Raise, detectYields: boolean): KuraTypes.Sto
         closing = createClosingSignal(raise, yielded),
         healthChanged = createHealthSignal(raise, yielded),
         corrupt = createCorruptSignal(raise, yielded),
+        beforeSaveRefused = createRefusedSignal(raise, yielded),
     }
 end
 

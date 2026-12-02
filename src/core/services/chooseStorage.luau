@@ -1,5 +1,5 @@
--- The probe of the Studio storage fallback (requirement A18, design 29.2): one read of `probe`, the
--- key of the manifest of the game, through the port of Roblox's data stores. Yields once.
+-- The probe of the Studio storage fallback (requirement A18, design 29.2): one read of `probe`, a
+-- key of the main store no record has (`StorageFormat.PROBE_KEY`), through the port of Roblox's data stores. Yields once.
 --
 -- An error that says Studio has no access (`noAccessCause`) answers "memory" with its cause. A
 -- read that answers, a throttle code, an outage, any other error and a read with no answer in

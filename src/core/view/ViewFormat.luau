@@ -1,6 +1,7 @@
--- The figures of the views (requirement A17, design 29.1). The first three are the defaults of the
--- options `viewSeconds`, `viewEntries` and `viewReadsPerMinute` (ControlFormat); the floor is not
--- a trade-off of the game: it is what keeps a view from delaying a load.
+-- The figures of the views (requirement A17, design 29.1). How long a view is kept and how many are kept
+-- are constants, as `HealthFormat`'s are: no game tunes them. `READS_PER_MINUTE` is the default of
+-- the option `viewReadsPerMinute` (ControlFormat); the floor is not a trade-off of the game: it is
+-- what keeps a view from delaying a load.
 
 return table.freeze({
     -- A visit or a profile card reads the same record several times in a row: three renewal

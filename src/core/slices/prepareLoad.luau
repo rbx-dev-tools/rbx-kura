@@ -13,7 +13,7 @@
 --      moves between slices and their totals (S6). A slice the record does not hold starts before
 --      its first move, with nil, so a slice added to the game still receives what moves into it;
 --      a slice with no move, or whose first move has a source the record holds past its label,
---      starts from its default (or its studio value) at its last version and runs nothing (S2).
+--      starts from its default at its last version and runs nothing (S2).
 --      A record that holds no data of any declared slice, a new player, runs no step at all.
 --   6. Each live slice is filled, validated and checked as the next save would write it
 --      (`finishSlice`).
@@ -76,7 +76,6 @@ end
 local function prepareLoad(
     registry: SliceTypes.Registry,
     record: RecordTypes.Record,
-    isStudio: boolean,
     kind: NamingTypes.RecordKind?
 ): SliceTypes.Prepared
     local unsealed = sealDeclarations(registry, "a load")
@@ -175,8 +174,8 @@ local function prepareLoad(
         walk.positions[key] = start
         walk.held[key] = false
         if entry ~= nil and start == #entry.migrations then
-            -- Already at its last version: the default, or the studio value.
-            walk.values[key] = deepCopy(if isStudio and entry.studio ~= nil then entry.studio else entry.default)
+            -- Already at its last version: the default.
+            walk.values[key] = deepCopy(entry.default)
         end
     end
 
@@ -193,7 +192,7 @@ local function prepareLoad(
         local ran = walk.ran[key] or 0
         if stepped == nil then
             -- A move into a slice the record did not hold gave it nothing: its default.
-            stepped = deepCopy(if isStudio and entry.studio ~= nil then entry.studio else entry.default)
+            stepped = deepCopy(entry.default)
         end
         local value: unknown, reason: SliceTypes.LoadRefusal?, detail: string? =
             finishSlice(entry, stepped, ran, detect)

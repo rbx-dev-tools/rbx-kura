@@ -24,7 +24,6 @@ local NamingTypes = require("../../src/core/naming/NamingTypes")
 local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local buildOrder = require("../../modules/orders/buildOrder")
-local cloudStamp = require("../../tools/orders/cloudStamp")
 local createBuild = require("../game/createBuild")
 local createOrders = require("../../modules/orders/createOrders")
 local createSimCloud = require("./createSimCloud")
@@ -102,7 +101,6 @@ local function createCoreTools(naming: NamingTypes.Context, start: CoreAdapterTy
                     transport = createSimCloud(server),
                     apiKey = CLOUD_KEY,
                     target = { universeId = CLOUD_UNIVERSE, store = name.store, key = name.key },
-                    written = cloudStamp(server.clock.time()),
                 }
                 local stored = buildOrder(cloudRequest(order), nil, 1)
                 return placed(server, function(): KuraTypes.Result<nil>

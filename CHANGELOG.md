@@ -7,11 +7,25 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Added
 
+- **What the library changes on its own is visible**, with `debug` off too:
+  - `info(id).cleared` is true for a session whose load cleared the record under `freshOnJoin`;
+    the load counts `load.cleared` and writes an event of the log at the level `info` (`fresh`);
+  - each value a plain update lowers in production writes an event of the log at the level
+    `warn` (`lowered`), beside the one warning per slice;
+  - each repair a load makes of a player's index of slots or of a world's members counts
+    `records.repaired` and writes an event of the log at the level `info` (`repair`).
+- `Request.mandatory`: the `allow` hooks are now asked about a credit, a receipt grant and a
+  support order too, with `mandatory = true`; the answer is ignored, and a reason given is counted
+  (`allow.ignored`).
+- **`reconcile = true`**, a slice option off by default: a load fills the fields the stored value
+  lacks inside nested tables too, from the default, as ProfileStore's `Reconcile`. For a record
+  such as `settings` that gains a field later. A `reconcile` slice whose default holds a nested
+  table of only booleans or only numbers (the likely table of owned items) warns once when it is
+  declared ([Migrations](docs/guides/migrations.md#a-field-inside-a-nested-table-reconcile)).
+- `signals.beforeSaveRefused(id, slice, reason)`: a value a `beforeSave` collector handed over was
+  refused; the slice kept its value and the save went on.
 - `lune run release -- <version>` sets the version of every package at once, and the pages show
   the current one without being edited ([Releasing](CONTRIBUTING.md#releasing)).
-- `Kura.advice(reason)` and the type `Kura.Advice` (`"retry"`, `"tell"`, `"ignore"`, `"fix"` or
-  `"operator"`): what a game does about a refusal, so a game no longer copies the function of
-  [Reasons](docs/reference/reasons.md).
 - **Store names you choose.** `createStore` takes `storeNames = { world = ..., quarantine = ...,
   own = ... }`: the full names of the stores Kura derives from `storeName` (the records of
   worlds, the copies of records a load refused as corrupt, and a player's slots and member
@@ -19,14 +33,27 @@ What changes for a game that uses the library. The requirements have their own c
   store left out keeps `<storeName>.<kind>`. The switches, the transactions and a shared kind take
   `storeName` in their own settings for their store. Two stores of an instance may not share a
   name. The type is `Kura.StoreNames`; `parseName(name, context)` reads a chosen name back, and
-  `generateErasureTemplates(manifest, testers, storeNames)` takes the chosen names by store name.
+  `generateErasureTemplates(storeNames, chosen)` takes the chosen names by store name.
+- `Kura.containsBuffer(value)`: whether a value holds a buffer anywhere, for a slice whose stored
+  form must hold none: `validate = function(value) return not Kura.containsBuffer(value) end`.
 
 ### Changed
 
+- `signals.corrupt` gives a third value: whether the quarantine key holds the raw value now
+  (false when the copy failed; the next load tries again).
+- The circuit breaker the docs promised for corrupt loads was never built, and is no longer
+  promised: each refused load is refused on its own.
+- **A load fills only a missing top-level field from the default.** A field the record holds is no
+  longer filled inside: an item of `default = { owned = { starter = true } }` the player sold no
+  longer comes back at the next load. A field added later inside a nested table needs
+  `reconcile = true` on its slice; without it the inferred validator refuses the old record as
+  `Corrupt`, and the warning names the option.
+- **A `beforeSave` collector's value goes through the checks of `update`**: the `allow` hooks,
+  the valuables (a value that lowers an amount is refused in Studio and tests, counted and warned
+  of in production), the shape and the size. Before, only the shape and the size were checked.
 - **Every store name is checked at `createStore`.** Each name derived from `storeName` is checked
   in its longest form, and one too long fails there with the name and the option to shorten. The
-  store of a player's slots and member records is now checked with the longest tester name of
-  `testers`: before, a long tester name made the first slot fail instead.
+  store of a player's slots and member records is checked with a twelve-digit user id.
 - **Studio with no API access fails at once** with `storage = "roblox"`: the load is refused
   with `ReadFailed`, its `detail` `Studio API access is off`, instead of `Timeout` after about
   96 s of retries, and one warning says how to turn access on.
@@ -53,6 +80,43 @@ What changes for a game that uses the library. The requirements have their own c
   an unannotated step still works. Under the old type solver, declare a list whose steps take
   different types as `local steps: { Kura.Migration } = { ... }`. The `fieldsOf` helper of the
   migrations guide is gone, and the guide is rewritten.
+
+### Removed
+
+No alias and no compatibility path: no game ships yet.
+
+- **`category` and `once` of an operation**, and the same fields of the `applied` event. They
+  were read by audit only: give them to `Audit.create(store, sink, { category = { ["Shop.buy"] =
+  "Shop" }, once = { ["Shop.buy"] = function(args) return args.receipt end } })`, by operation
+  name ([Audit](docs/modules/audit-and-switches.md)).
+- **The ports `text` and `analytics` of the services**, and `Kura.createRobloxTextFilter`,
+  `Kura.TextFilter`, `Kura.FilterContext`, `Kura.FilteredText`, `Kura.Analytics`. The player text
+  module and the audit's analytics sink build their adapter over the engine themselves; a test
+  gives a fake in their settings (`filter`, `analytics`).
+- **What `meta.written` stamped besides `owner`**: the build, the server, the place and the time
+  of the last write (100 bytes less in every record). The audit events carry the build and the
+  server of each operation. For a plug-in: `stampWritten()` gives `{ owner = false }`, and the
+  order tool's `cloudStamp` is gone.
+- **The slice field `studio`**: pick the default in Studio,
+  `default = if RunService:IsStudio() then STUDIO_DEFAULT else DEFAULT`. A reset puts back the
+  default.
+- **The option `refuseBuffers`** (instance and slice): a slice refuses buffers in its validator,
+  `validate = function(value) return not Kura.containsBuffer(value) end`.
+- **Markers** (`marker` on an operation or an action, the zone `meta.markers`, `Duplicate` and
+  `TooMany` for markers). A grant a player gets once keeps a field of its slice, checked in `run`
+  ([Once per player](docs/concepts/operations.md#once-per-player)).
+- **The manifest** (`kura.manifest`, `acknowledgedReset`, `store.checkManifestAsync`):
+  `bindPlayersAsync` no longer writes a fixed store at each start. A rename is a line of your code.
+  `erasurePatterns(storeNames)` and `generateErasureTemplates(storeNames, chosen?)` take the store
+  names of players you used, instead of the manifest and the tester names.
+- **`testers`**, the per-player profile override, and the `.t<tester>` part of keys and stores.
+  Start a test place fresh with `freshOnJoin`, or give Studio another `storeName`.
+- **The options `freshReadBeforeWrite`, `viewSeconds` and `viewEntries`**: a view is kept 30
+  seconds, for 200 records at most, constants of the core.
+- **`Kura.advice` and `Kura.Advice`**: the [Reasons](docs/reference/reasons.md) page says what to
+  do about each reason.
+- **`Kura.noYield` and `Kura.reconcileRecords`**: `Kura.callGame(true, fn, ...)` answers a yield as a
+  failure.
 
 ## 0.1.0 (2026-12-02)
 

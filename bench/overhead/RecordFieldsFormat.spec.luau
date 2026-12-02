@@ -13,7 +13,6 @@ local createDrops = require("../../modules/drops/createDrops")
 local createGamePasses = require("../../modules/gamePasses/createGamePasses")
 local createGifts = require("../../modules/gifts/createGifts")
 local createInbox = require("../../modules/inbox/createInbox")
-local createMarkersPlugin = require("../../src/core/operations/createMarkersPlugin")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local createOrders = require("../../modules/orders/createOrders")
 local createReceipts = require("../../modules/receipts/createReceipts")
@@ -95,14 +94,10 @@ local function moduleZones(): { [string]: boolean }
     return zones
 end
 
--- The zones of the plug-ins of the core, which register before `watchPlugins` can see them: the
--- markers (A26) and the records of a player (N7, N8), whose plug-in owns the two zones of its format.
+-- The zones of the plug-in of the core, which registers before `watchPlugins` can see it: the
+-- records of a player (N7, N8), whose plug-in owns the two zones of its format.
 local function coreZones(): { [string]: boolean }
-    local zones: { [string]: boolean } = { [RecordsFormat.INDEX_ZONE] = true, [RecordsFormat.MEMBERS_ZONE] = true }
-    for _, zone in createMarkersPlugin().zones do
-        zones[zone] = true
-    end
-    return zones
+    return { [RecordsFormat.INDEX_ZONE] = true, [RecordsFormat.MEMBERS_ZONE] = true }
 end
 
 local function metaKeys(value: unknown): { string }

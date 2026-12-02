@@ -55,7 +55,6 @@ return function(spec: SpecTypes.Spec)
         -- that can refuse: LuauSolverV2 types them from the first `return` (design 9.4).
         local earnCoins = coinsSlice.operation({
             name = "Coins.earn",
-            category = "Gameplay",
             run = function(data, amount: number)
                 local balance = data.balance + amount
                 return { balance = balance }, balance
@@ -63,7 +62,6 @@ return function(spec: SpecTypes.Spec)
         })
         local spendCoins = coinsSlice.operation({
             name = "Coins.spend",
-            category = "Shop",
             run = function(data, amount: number): (Coins?, number)
                 if data.balance < amount then
                     return nil, data.balance

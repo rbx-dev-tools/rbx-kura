@@ -10,8 +10,8 @@
 -- older pair the files show a build wrote, and loaded again from it (`checkWayBack`, S3). A file
 -- of a slice below one of its moves, written while the source was already past the move's label,
 -- is the late move of design 30.4, named with both files.
--- Then a new record of each kind the game declares slices for is loaded, with the defaults and
--- with the studio values, and checked the same way. Declarations that cannot work together raise
+-- Then a new record of each kind the game declares slices for is loaded from the defaults, and
+-- checked the same way. Declarations that cannot work together raise
 -- first. Raises once, with every failure, each naming its file and its sample.
 local NamingTypes = require("../core/naming/NamingTypes")
 local SliceTypes = require("../core/slices/SliceTypes")
@@ -98,7 +98,7 @@ local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
             end
             for position in file.stored do
                 local where = `{file.name}, sample {position}`
-                local prepared = prepareLoad(registry, assembleRecord(file, position, kept), false, kind)
+                local prepared = prepareLoad(registry, assembleRecord(file, position, kept), kind)
                 if prepared.ok then
                     checkRoundTrips(registry, prepared.data, json, where, problems)
                     if entry ~= nil then
@@ -111,8 +111,7 @@ local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
         end
     end
 
-    -- A new record of a kind, from the defaults and from the studio values, when the game
-    -- declares slices for that kind.
+    -- A new record of a kind, from the defaults, when the game declares slices for that kind.
     local function loadNew(kind: NamingTypes.RecordKind)
         local holds = false
         for _, key in registry.order do
@@ -121,14 +120,12 @@ local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
         if not holds then
             return
         end
-        for _, studio in { false, true } do
-            local where = `a new {kind} record{if studio then " with the studio values" else ""}`
-            local prepared = prepareLoad(registry, assembleRecord(nil, 0, kept), studio, kind)
-            if prepared.ok then
-                checkRoundTrips(registry, prepared.data, json, where, problems)
-            else
-                table.insert(problems, `{where}: the load is refused ({prepared.reason}): {prepared.detail or ""}`)
-            end
+        local where = `a new {kind} record`
+        local prepared = prepareLoad(registry, assembleRecord(nil, 0, kept), kind)
+        if prepared.ok then
+            checkRoundTrips(registry, prepared.data, json, where, problems)
+        else
+            table.insert(problems, `{where}: the load is refused ({prepared.reason}): {prepared.detail or ""}`)
         end
     end
     -- A world record holds the slices a profile holds (`holdsSlice`): it would add nothing.

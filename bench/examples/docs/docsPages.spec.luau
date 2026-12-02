@@ -4,7 +4,6 @@
 -- or its Internals page lists every page.
 local ControlFormat = require("../../../src/core/control/ControlFormat")
 local DocsFormat = require("./DocsFormat")
-local Kura = require("../../../src")
 local SpecTypes = require("../../spec/SpecTypes")
 local fs = require("@lune/fs")
 local listFixtures = require("./listFixtures")
@@ -14,6 +13,8 @@ local syncPage = require("./syncPage")
 
 local REASONS = "docs/reference/reasons.md"
 local OPTIONS = "docs/reference/options.md"
+-- What a game does about a reason: the first word of the last column of the reasons page.
+local ADVICE = { retry = true, tell = true, ignore = true, fix = true, operator = true }
 -- The internal pages are left out of the sidebar and listed on this page.
 local INTERNALS = "docs/internals.md"
 
@@ -74,16 +75,15 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
-    spec.test("the reasons page explains every reason, with the advice of Kura.advice", function(expect)
+    spec.test("the reasons page explains every reason, its last column starting with what to do", function(expect)
         local page = read(REASONS)
         local all = readReasons()
         expect.truthy(#all > 30, "the union is read")
         for _, reason in all do
             local cell = string.match(page, `\n| \`{reason}\` | [^|]* | (%a+)`)
             expect.truthy(cell, `{REASONS} has no row for {reason}`)
-            -- Luau cannot tell that a text read from the union's own source is one of its members.
-            local advice = Kura.advice((reason :: unknown) :: Kura.Reason)
-            expect.equal(cell and string.lower(cell), advice, `the advice for {reason}`)
+            local word = if cell ~= nil then string.lower(cell) else ""
+            expect.truthy(ADVICE[word], `the advice for {reason}: {tostring(cell)}`)
         end
     end)
 

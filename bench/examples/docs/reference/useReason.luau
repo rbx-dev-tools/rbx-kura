@@ -13,16 +13,13 @@ return function(store: Kura.Store, buy: Kura.Operation<number, number>, show: (u
             return
         end
         -- Match on `result.reason`, never on `result`. Name the few cases the game cares
-        -- about, and let `Kura.advice` sort the others.
+        -- about; the table below says what each other one asks for.
         local reason: Kura.Reason = result.reason
-        local advice = Kura.advice(reason)
         if reason == "Refused" then
             show(userId, "You cannot buy this right now.")
-        elseif reason == "NotConfirmed" then
-            show(userId, "The shop is closed for a moment.")
-        elseif advice == "retry" then
+        elseif reason == "NotLoaded" or reason == "NotConfirmed" or reason == "Busy" then
             show(userId, "Try again in a moment.")
-        elseif advice == "fix" or advice == "operator" then
+        else
             warn(`{reason}: {tostring(result.detail)}`)
         end
     end

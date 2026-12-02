@@ -145,7 +145,7 @@ return function(
                 player,
                 if why == "NotEnough" then `You need {SWORD_PRICE} coins.` else "You have a sword already."
             )
-        elseif Kura.advice(result.reason) == "retry" then
+        elseif result.reason == "NotConfirmed" or result.reason == "Busy" then
             ShopMessage:FireClient(player, "The shop is busy for a moment. Try again.")
         else
             ShopMessage:FireClient(player, "You cannot buy right now.")

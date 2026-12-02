@@ -17,11 +17,12 @@ local function reasonOf(result: KuraTypes.Result<KuraTypes.Session>): string
     return if result.ok then "ok" else result.reason
 end
 
--- The corrupt events of an instance, as "<id> <detail>".
+-- The corrupt events of an instance, as "<id> <detail> [copy]", or "[no copy]" when the quarantine
+-- key does not hold the raw value.
 local function listen(game: createCoinsGame.CoinsGame): { string }
     local fired: { string } = {}
-    game.store.signals.corrupt.connect(function(id: KuraTypes.Id, detail: string)
-        table.insert(fired, `{id} {detail}`)
+    game.store.signals.corrupt.connect(function(id: KuraTypes.Id, detail: string, quarantined: boolean)
+        table.insert(fired, `{id} {detail} {if quarantined then "[copy]" else "[no copy]"}`)
     end)
     return fired
 end
@@ -70,6 +71,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(reasonOf(game.store.loadAsync(USER_ID)), "Corrupt")
         expect.equal(#fired, 1, "one event for one load")
         expect.truthy(string.find(fired[1], "1234567890 ", 1, true) == 1, "the id comes first")
+        expect.equal(string.sub(fired[1], -6), "[copy]", "the signal says the copy is in quarantine")
         expect.equal(world.stored(STORE, KEY), { coins = 12 }, "the key is untouched")
         local copy = asTable(world.stored(QUARANTINE, KEY))
         expect.truthy(copy ~= nil, "a copy is in quarantine")
@@ -98,6 +100,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(reasonOf(gameB.store.loadAsync(USER_ID)), "Corrupt")
         expect.equal(#firedA, 2, "each refused load fires once")
         expect.equal(#firedB, 1)
+        expect.equal(string.sub(firedB[1], -6), "[copy]", "a copy kept from an earlier load is in quarantine too")
         expect.truthy(string.find(firedA[1], 'slice "coins"', 1, true) ~= nil, "the detail names the slice")
         expect.equal(stampOf(world.stored(QUARANTINE, KEY)), first, "the first copy stays as it was")
         expect.equal(world.counts["records.quarantined"], 1, "written once")
@@ -112,12 +115,14 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
         world.put(STORE, KEY, "not a record")
+        local fired = listen(game)
         world.failNext("UpdateAsync", KEY, "before")
         -- The only UpdateAsync on this key name that a corrupt load makes is the copy: write 1
         -- is never sent for a record it refuses.
         expect.equal(reasonOf(game.store.loadAsync(USER_ID)), "Corrupt")
         expect.equal(world.stored(QUARANTINE, KEY), nil, "no copy yet")
         expect.equal(world.counts["records.quarantineFailed"], 1)
+        expect.equal(string.sub(fired[1], -9), "[no copy]", "the signal says the copy is not there")
         expect.equal(reasonOf(game.store.loadAsync(USER_ID)), "Corrupt")
         local copy = asTable(world.stored(QUARANTINE, KEY))
         expect.equal(if copy ~= nil then copy.raw else nil, "not a record")

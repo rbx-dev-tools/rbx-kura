@@ -4,7 +4,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local freshStart = require("./freshStart")
 local readVisit = require("../record/readVisit")
 
-local WRITTEN: RecordTypes.Written = { build = "1", server = "job-a", place = 1234567890, at = 1800000000 }
+local WRITTEN: RecordTypes.Written = { owner = false }
 
 local function stored(handoff: boolean?, visit: string?): RecordTypes.Record
     local zones: { [string]: unknown } = { receipts = { ["1234567890_a"] = 1 } }

@@ -12,7 +12,6 @@
 -- refused or could not be placed (try again with the same order id), 2 when the command cannot be
 -- read.
 local CloudOrderFormat = require("../tools/orders/CloudOrderFormat")
-local cloudStamp = require("../tools/orders/cloudStamp")
 local liveTransport = require("../bench/cloud/liveTransport")
 local parseOrderArgs = require("../tools/orders/parseOrderArgs")
 local placeCloudOrderAsync = require("../tools/orders/placeCloudOrder")
@@ -32,7 +31,6 @@ local result = placeCloudOrderAsync({
     transport = liveTransport(),
     apiKey = command.apiKey,
     target = command.target,
-    written = cloudStamp(os.time()),
 }, command.request, command.orderId)
 local failure = if result.ok then nil else result.reason
 local detail = if result.ok then nil else result.detail

@@ -3,8 +3,7 @@
 -- at its bound with entries of the stored shape the module's types give: 500 purchase ids, the
 -- partners `sent` and `applied` keep with their floors, a full outbox, inbox and `parked`, 100
 -- pending orders of the largest size allowed, 500 done and 50 refused, a hold, a prepared
--- transaction of four participants with 20 outcomes, slots, 200 markers of the longest name, 50
--- items on the ground, and the zones bounded by the game's catalogue at the counts
+-- transaction of four participants with 20 outcomes, slots, 50 items on the ground, and the zones bounded by the game's catalogue at the counts
 -- `OverheadFormat` states. Arguments of gifts are those of the hour (`{ amount }`): the inbox
 -- bounds the count of its entries, not their size. Pure.
 local DropFormat = require("../../modules/drops/DropFormat")
@@ -12,7 +11,6 @@ local DropTypes = require("../../modules/drops/DropTypes")
 local GiftTypes = require("../../modules/gifts/GiftTypes")
 local InboxFormat = require("../../modules/inbox/InboxFormat")
 local InboxTypes = require("../../modules/inbox/InboxTypes")
-local MarkerFormat = require("../../src/core/operations/MarkerFormat")
 local OrdersFormat = require("../../modules/orders/OrdersFormat")
 local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local OverheadFormat = require("./OverheadFormat")
@@ -141,13 +139,6 @@ local function buildWorst(typical: unknown, encode: (value: unknown) -> string):
     local tx: TransactionTypes.Zone = { pending = pending, resolved = resolved, count = 120 }
     meta[TransactionFormat.ZONE] = tx
 
-    local markers: { [string]: number } = {}
-    for n = 1, MarkerFormat.MAX_MARKERS do
-        -- Names of the longest length allowed.
-        local name = OverheadFormat.MARKER_NAME .. n
-        markers[name .. string.rep("x", MarkerFormat.MAX_NAME_LENGTH - #name)] = NOW
-    end
-    meta.markers = markers
     local intents: { [string]: GiftTypes.Intent } = {}
     for n = 1, OverheadFormat.GIFT_PRODUCTS do
         intents[tostring(OverheadFormat.PRODUCT + n)] = { to = OverheadFormat.FRIEND }

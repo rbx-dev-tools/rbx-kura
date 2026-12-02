@@ -46,11 +46,11 @@ Measured as the JSON length a data store counts; ProfileStore's profile is built
 
 | Record | ProfileStore | This library |
 |---|---:|---:|
-| Fresh, a player's first load | 310 bytes | 456 bytes |
-| Typical, after an hour with 3 purchases (and, for this library, gifts and an order) | 435 bytes | 739 bytes |
-| Worst, every bound full | 7.4 KiB (100 purchase ids, 100 global updates) | 158 KiB, 3.8 % of a key |
+| Fresh, a player's first load | 310 bytes | 358 bytes |
+| Typical, after an hour with 3 purchases (and, for this library, gifts and an order) | 435 bytes | 641 bytes |
+| Worst, every bound full | 7.4 KiB (100 purchase ids, 100 global updates) | 135 KiB, 3.3 % of a key |
 
-Both take less than a kilobyte of a typical record. The 146 bytes more of a fresh record are `lastSession`, the writer of the last write and the service's clock, which ProfileStore does not keep. The worst cases differ because this library bounds what ProfileStore leaves to the game: transfers, support orders, refunds and once-only grants live in its zones with a stated bound each, where a ProfileStore game keeps its own in `Data`, with whatever bound it chose.
+Both take less than a kilobyte of a typical record. The 48 bytes more of a fresh record are `lastSession`, whether the last write was the owner's and the service's clock, which ProfileStore does not keep. The worst cases differ because this library bounds what ProfileStore leaves to the game: transfers, support orders, refunds and once-only grants live in its zones with a stated bound each, where a ProfileStore game keeps its own in `Data`, with whatever bound it chose.
 
 ## The 60-second setting, in one line
 

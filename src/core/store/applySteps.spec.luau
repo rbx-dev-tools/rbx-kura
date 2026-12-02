@@ -271,6 +271,7 @@ return function(spec: SpecTypes.Spec)
             record = "player/u1234567890",
             slice = "coins",
             origin = "game",
+            mandatory = false,
         }, "asked as a plain update")
         refusing = false
         expect.equal(reasonOf(grant()), "ok")

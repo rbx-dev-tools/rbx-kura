@@ -22,7 +22,6 @@ return function(store: Kura.Store)
     -- The debit lowers the sender. It refuses what the sender cannot give.
     local giveCoins = coins.operation({
         name = "Coins.give",
-        category = "Gift",
         run = function(data, gift: { amount: number }): (Coins?, string?)
             if gift.amount % 1 ~= 0 or gift.amount <= 0 or data.balance < gift.amount then
                 return nil, "NotEnough"
@@ -34,7 +33,6 @@ return function(store: Kura.Store)
     -- was already taken from the sender.
     local receiveCoins = coins.operation({
         name = "Coins.receive",
-        category = "Gift",
         run = function(data, gift: { amount: number })
             return { balance = data.balance + gift.amount }, nil
         end,
@@ -53,7 +51,6 @@ return function(store: Kura.Store)
     })
     local giveSword = swords.operation({
         name = "Swords.give",
-        category = "Gift",
         run = function(data, gift: { id: string }): (Swords?, string?)
             if not data.owned[gift.id] then
                 return nil, "NotOwned"
@@ -64,7 +61,6 @@ return function(store: Kura.Store)
     })
     local receiveSword = swords.operation({
         name = "Swords.receive",
-        category = "Gift",
         run = function(data, gift: { id: string })
             data.owned[gift.id] = true
             return data, nil

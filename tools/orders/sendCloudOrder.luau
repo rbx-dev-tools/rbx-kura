@@ -23,6 +23,7 @@ local orderTransform = require("../../modules/orders/orderTransform")
 local readEntry = require("./readEntry")
 local redact = require("../../bench/cloud/redact")
 local serde = require("@lune/serde")
+local stampWritten = require("../../src/core/record/stampWritten")
 local writeEntry = require("./writeEntry")
 
 -- The version a write was conditioned on: the etag of the entry, or this for an absent one.
@@ -75,7 +76,7 @@ local function sendCloudOrder(
         end
 
         local seen: OrdersTypes.PlaceSeen = {}
-        local newValue, userIds, metadata = orderTransform(orderId, order, limits, call.written, seen)(value, info)
+        local newValue, userIds, metadata = orderTransform(orderId, order, limits, stampWritten(), seen)(value, info)
         if seen.problem ~= nil then
             return failed(`the placing transform threw: {seen.problem}`)
         elseif seen.decision == nil then

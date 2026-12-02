@@ -1,13 +1,12 @@
 -- Requirement N6 for the records of version 8 (N7): every key written for a player, the profile,
 -- a slot and a member record, matches one of the generated templates, a key template or a data
 -- store template; a world record matches none; past 100 templates the generation is refused.
-local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local generateErasureTemplates = require("./generateErasureTemplates")
 local nameRecord = require("./nameRecord")
 
-local PLAYER, TESTER = 1234567890, 1234567891
+local PLAYER, OTHER = 1234567890, 1234567891
 
 -- A template with `{UserId}` standing for any user id, as a Lua pattern.
 local function patternOf(template: string): string
@@ -29,30 +28,13 @@ local function erased(templates: NamingTypes.ErasureTemplates, name: NamingTypes
     return false
 end
 
-local function manifestOf(stores: { string }): unknown
-    local listed: { [string]: boolean } = {}
-    for _, store in stores do
-        listed[store] = true
-    end
-    return { format = NamingFormat.MANIFEST_FORMAT, names = { test = listed } }
-end
-
 return function(spec: SpecTypes.Spec)
     spec.test("every record of a player matches a template, a world record none", function(expect)
-        local context: NamingTypes.Context = {
-            storeName = "mygame",
-            testers = { [TESTER] = { tester = "fresh" } },
-        }
-        local manifest = manifestOf({ "mygame", "mygame-v2", "mygame-v2.world" })
-        local templates = generateErasureTemplates(manifest, { "fresh" })
-        expect.equal(templates.stores, {
-            "mygame-v2.own.tfresh.u{UserId}",
-            "mygame-v2.own.u{UserId}",
-            "mygame.own.tfresh.u{UserId}",
-            "mygame.own.u{UserId}",
-        })
-        expect.equal(#templates.keys, 4, "two profile stores, with and without the tester")
-        for _, userId in { PLAYER, TESTER } do
+        local context: NamingTypes.Context = { storeName = "mygame" }
+        local templates = generateErasureTemplates({ "mygame", "mygame-v2" })
+        expect.equal(templates.stores, { "mygame-v2.own.u{UserId}", "mygame.own.u{UserId}" })
+        expect.equal(#templates.keys, 2, "two profile stores")
+        for _, userId in { PLAYER, OTHER } do
             local ids: { number | string } = {
                 userId,
                 `slot/u{userId}.s1`,
@@ -69,21 +51,11 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a store name with a chosen own store gets the template of that name", function(expect)
         local names: NamingTypes.StoreNames = { own = "mg-o", quarantine = "mg-q" }
-        local context: NamingTypes.Context = {
-            storeName = "mygame",
-            names = names,
-            testers = { [TESTER] = { tester = "fresh" } },
-        }
-        -- An old store name of the manifest kept the default names.
-        local manifest = manifestOf({ "mygame", "mygame-v0" })
-        local templates = generateErasureTemplates(manifest, { "fresh" }, { mygame = names })
-        expect.equal(templates.stores, {
-            "mg-o.tfresh.u{UserId}",
-            "mg-o.u{UserId}",
-            "mygame-v0.own.tfresh.u{UserId}",
-            "mygame-v0.own.u{UserId}",
-        })
-        for _, userId in { PLAYER, TESTER } do
+        local context: NamingTypes.Context = { storeName = "mygame", names = names }
+        -- An old store name kept the default names.
+        local templates = generateErasureTemplates({ "mygame", "mygame-v0" }, { mygame = names })
+        expect.equal(templates.stores, { "mg-o.u{UserId}", "mygame-v0.own.u{UserId}" })
+        for _, userId in { PLAYER, OTHER } do
             for _, id in { `slot/u{userId}.s1`, `member/u{userId}.wplot-17` } do
                 local name = nameRecord(context, id, false)
                 expect.equal(string.sub(name.store, 1, 5), "mg-o.", name.store)
@@ -94,14 +66,14 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("past the 100 templates of an experience the generation is refused", function(expect)
         local stores: { string } = {}
-        for version = 1, 33 do
+        for version = 1, 51 do
             table.insert(stores, `mygame-v{version}`)
         end
-        -- 33 store names: 33 key templates and 33 store templates, 66.
-        expect.equal(#generateErasureTemplates(manifestOf(stores), nil).stores, 33)
+        -- 50 store names: 50 key templates and 50 store templates, 100.
+        expect.equal(#generateErasureTemplates({ table.unpack(stores, 1, 50) }).stores, 50)
         local message = expect.fails(function()
-            generateErasureTemplates(manifestOf(stores), { "fresh" })
+            generateErasureTemplates(stores)
         end)
-        expect.truthy(string.find(message, "132", 1, true) ~= nil, message)
+        expect.truthy(string.find(message, "102", 1, true) ~= nil, message)
     end)
 end

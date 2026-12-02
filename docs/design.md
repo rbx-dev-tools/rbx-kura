@@ -208,7 +208,7 @@ src/
       bindPlayers.luau              PlayerAdded and PlayerRemoving to load and release
       applySteps.luau               the steps on one session, all or nothing, with what they moved
       applyNamed.luau               one operation by name, for a module: never raises
-      askAllow.luau                 the game's allow hooks, never about a credit or a grant
+      askAllow.luau                 the game's allow hooks; a credit or a grant asked, answer ignored
       addAllowHook.luau             one list for store.allow and slice.allow
       originOf.luau                 the origin of a call, or the one host.within gives its thread
       createHost.luau               what a module is built on (11.1)
@@ -1596,10 +1596,11 @@ in their specs; receipts, inbox and drops read `host.services`.
 `store.allow(hook)` adds a hook that `askAllow` runs before every operation (in
 `applySteps`, so `apply`, `applyAll` and a module's `host.apply` alike, with its counterpart) and
 every plain `update`: a `Request` (`id`, `record`, `slice`, `operation`, `args`, `counterpart`,
-`origin`) in, a `Reason` or nil out. `origin` is `game`, or what the module says (`debit`,
-`restore`), or `receipt` in the thread of a grant (`host.within`); a `credit` and a `receipt` are
-never asked about, since a refusal there could only block a sender's entries for good, park them,
-or answer NotProcessedYet to a paid purchase at every retry. The first reason refuses the call
+`origin`, `mandatory`) in, a `Reason` or nil out. `origin` is `game`, or what the module says (`debit`,
+`restore`), or `receipt` in the thread of a grant (`host.within`); a `credit`, a `receipt` and an
+`order` are asked with `mandatory = true` and their answer is ignored (since 2026-12-03; before,
+they were not asked at all), since a refusal there could only block a sender's entries for good,
+park them, or answer NotProcessedYet to a paid purchase at every retry. The first reason refuses the call
 before anything runs; a hook that raises goes through `askHook`, is reported and refuses
 nothing. No request is built while no hook listens. `slice.allow(hook)` is that hook filtered
 on `request.slice`, in the same list: every allow hook, of the instance or of a slice, is asked

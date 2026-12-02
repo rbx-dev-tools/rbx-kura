@@ -10,7 +10,6 @@ local checkSlice = require("./checkSlice")
 local compactSerializer = require("../../serializers/compact/compactSerializer")
 local declareSlice = require("./declareSlice")
 local encodeSlices = require("./encodeSlices")
-local fillFromDefault = require("./fillFromDefault")
 local inferValidator = require("./inferValidator")
 local plainSerializer = require("../../serializers/compact/plainSerializer")
 local recordSerializer = require("../../serializers/recordSerializer")
@@ -63,16 +62,6 @@ return function(spec: SpecTypes.Spec)
             "nested.on: a boolean expected, got nothing"
         )
         expect.equal(explain(good), nil)
-    end)
-
-    spec.test("missing fields are filled from the default, the others are kept", function(expect)
-        local default = { balance = 0, nested = { on = true, level = 1 }, list = { 1 } }
-        local stored = { balance = 9, nested = { on = false }, old = "kept" }
-        expect.equal(
-            fillFromDefault(stored, default),
-            { balance = 9, nested = { on = false, level = 1 }, list = { 1 }, old = "kept" }
-        )
-        expect.equal(stored.nested, { on = false }, "the stored value is not changed")
     end)
 
     spec.test("a new value is refused when invalid, unstorable or too large", function(expect)
@@ -218,49 +207,38 @@ return function(spec: SpecTypes.Spec)
         end
     end)
 
-    spec.test(
-        "a live value holds no buffer; a serializer stores bytes as one unless the slice refuses",
-        function(expect)
-            expect.fails(function()
-                declareSlice(empty(), { key = "blob", default = { data = buffer.create(4) } })
-            end, "a default that holds a buffer, which every profile would share and could change")
-            local function anything(_: unknown): boolean
-                return true
-            end
-            local plain = declareSlice(empty(), { key = "plain", default = { data = "" }, validate = anything })
-            local reason, detail = checkSlice(plain, { data = buffer.create(8) })
-            expect.equal(reason, "Invalid", "a buffer in the live value of a slice with no serializer")
-            expect.truthy(detail and string.find(detail, "live value", 1, true), detail)
-
-            local default = { data = "" }
-            local function declare(
-                key: string,
-                serializer: SerializerTypes.Serializer<typeof(default)>,
-                refuse: boolean?
-            )
-                -- T is erased for the registry, as createStore does.
-                local erased: SliceTypes.Definition = {
-                    key = key,
-                    default = default,
-                    serializer = serializer :: any,
-                    refuseBuffers = refuse,
-                    validate = anything,
-                }
-                local registry = empty()
-                return declareSlice(registry, erased), registry
-            end
-            local packed = declare("packed", compactSerializer(plainSerializer(default)))
-            expect.equal((checkSlice(packed, { data = "x" })), nil)
-            expect.equal((checkSlice(packed, { data = buffer.create(8) })), "Invalid", "even with a serializer")
-            local bytes, registry = declare("bytes", recordSerializer(default, { data = bytesSerializer }))
-            expect.equal((checkSlice(bytes, { data = "\0\255 any bytes" })), nil, "bytes in a string")
-            local stored = asTable(encodeSlices(registry, { bytes = { data = "\0\255" } }, {}).bytes)
-            expect.equal(if stored then type(stored.data) else nil, "buffer", "stored as a buffer")
-            expect.fails(function()
-                declare("strict", recordSerializer(default, { data = bytesSerializer }), true)
-            end, "a slice that refuses buffers stored, with a serializer that stores one")
+    spec.test("a live value holds no buffer; a serializer may store bytes as one", function(expect)
+        expect.fails(function()
+            declareSlice(empty(), { key = "blob", default = { data = buffer.create(4) } })
+        end, "a default that holds a buffer, which every profile would share and could change")
+        local function anything(_: unknown): boolean
+            return true
         end
-    )
+        local plain = declareSlice(empty(), { key = "plain", default = { data = "" }, validate = anything })
+        local reason, detail = checkSlice(plain, { data = buffer.create(8) })
+        expect.equal(reason, "Invalid", "a buffer in the live value of a slice with no serializer")
+        expect.truthy(detail and string.find(detail, "live value", 1, true), detail)
+
+        local default = { data = "" }
+        local function declare(key: string, serializer: SerializerTypes.Serializer<typeof(default)>)
+            -- T is erased for the registry, as createStore does.
+            local erased: SliceTypes.Definition = {
+                key = key,
+                default = default,
+                serializer = serializer :: any,
+                validate = anything,
+            }
+            local registry = empty()
+            return declareSlice(registry, erased), registry
+        end
+        local packed = declare("packed", compactSerializer(plainSerializer(default)))
+        expect.equal((checkSlice(packed, { data = "x" })), nil)
+        expect.equal((checkSlice(packed, { data = buffer.create(8) })), "Invalid", "even with a serializer")
+        local bytes, registry = declare("bytes", recordSerializer(default, { data = bytesSerializer }))
+        expect.equal((checkSlice(bytes, { data = "\0\255 any bytes" })), nil, "bytes in a string")
+        local stored = asTable(encodeSlices(registry, { bytes = { data = "\0\255" } }, {}).bytes)
+        expect.equal(if stored then type(stored.data) else nil, "buffer", "stored as a buffer")
+    end)
 
     spec.test("a value that contains itself is refused as Invalid, not by a stack overflow", function(expect)
         local function anything(_: unknown): boolean

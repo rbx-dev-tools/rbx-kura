@@ -96,7 +96,6 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
             made.signals.applied.fire({
                 id = id,
                 operation = if coins > 0 then "Coins.earn" else "Coins.spend",
-                category = "Gameplay",
                 slice = "coins",
                 deltas = { coins = coins },
                 uniquesIn = {},
@@ -105,6 +104,7 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
                 session = "job#1",
                 origin = "game",
                 balances = { coins = balances[id] },
+                args = coins,
             })
         end,
         listening = function(): boolean

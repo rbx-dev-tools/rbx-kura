@@ -6,14 +6,27 @@ local Kura = require("./roblox_packages/Kura")
 -- changes, and a stored result would be wrong for ever.
 export type Entry = { text: string, author: number }
 
--- The filter port and what it answers, defined with the services of the core (TextService).
-export type FilterContext = Kura.FilterContext
-export type FilteredText = Kura.FilteredText
-export type TextFilter = Kura.TextFilter
+-- The `Enum.TextFilterContext` a text is filtered with, by name (requirement E11).
+export type FilterContext = "PublicChat" | "PrivateChat"
+
+-- What `TextService:FilterStringAsync` returns, as the module uses it. Both calls yield, and
+-- raise when the service fails.
+export type FilteredText = {
+    -- `GetNonChatStringForBroadcastAsync`: the text as every player may see it.
+    broadcast: () -> string,
+    -- `GetNonChatStringForUserAsync`: the text as that viewer may see it.
+    forUser: (viewer: number) -> string,
+}
+
+-- TextService, as the module uses it: `FilterStringAsync(text, author, context)`. Yields, and
+-- raises when the service fails or refuses the author.
+export type TextFilter = {
+    filter: (text: string, author: number, context: FilterContext) -> FilteredText,
+}
 
 export type Config = {
-    -- The service that filters. Absent: TextService, through the services of the instance
-    -- (`services.text`); a spec on the memory world gives a fake.
+    -- The service that filters. Absent: TextService of the engine the script runs on; a spec in
+    -- Lune, where there is no engine, gives a fake.
     filter: TextFilter?,
     -- The context text is filtered in (PlayerTextFormat.DEFAULT_CONTEXT when absent).
     context: FilterContext?,

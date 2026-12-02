@@ -19,7 +19,14 @@ end
 
 return function(spec: SpecTypes.Spec)
     spec.test("an applied operation becomes one event, with no request", function(expect)
-        local bench = createAuditBench()
+        local bench = createAuditBench({
+            category = { ["Coins.earn"] = "Gameplay" },
+            once = {
+                ["Coins.earn"] = function(amount: number): string
+                    return `earn-{amount}`
+                end,
+            },
+        })
         bench.apply(1234567890, 25)
         expect.equal(#bench.received, 0, "nothing is sent by the operation itself")
         expect.equal(bench.audit.stats().waiting, 1)
@@ -40,6 +47,7 @@ return function(spec: SpecTypes.Spec)
                     balances = { coins = 25 },
                     uniquesIn = {},
                     uniquesOut = {},
+                    once = "earn-25",
                     session = "job#1",
                     build = "318",
                     server = "job",
@@ -48,6 +56,24 @@ return function(spec: SpecTypes.Spec)
             },
         })
         expect.equal(bench.audit.stats().sent, 1)
+    end)
+
+    spec.test("an operation the settings do not name has no category and no once", function(expect)
+        local bench = createAuditBench({
+            once = {
+                ["Coins.spend"] = function(): string
+                    error("broken")
+                end,
+            },
+        })
+        bench.apply(1234567890, 25)
+        bench.apply(1234567890, -5)
+        bench.ports.advance(PERIOD)
+        local events = bench.landed[1].events
+        expect.equal(events[1].category, nil)
+        expect.equal(events[1].once, nil)
+        expect.equal(events[2].once, nil, "a once that raises gives none")
+        expect.equal(bench.ports.counts["audit.once.failed"], 1)
     end)
 
     spec.test("nothing is sent when nothing happened", function(expect)

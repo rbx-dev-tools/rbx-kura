@@ -10,7 +10,8 @@ local storedDelivery = require("./storedDelivery")
 
 local SOURCE, TARGET = "player/u1234567890", "player/u2345678901"
 local LIMITS: InboxTypes.Limits = limitsOf({ inboxMaxEntries = 4, inboxMaxPerSender = 2 })
-local WRITTEN: RecordTypes.Written = { build = "318", server = "job", place = 1234567890, at = 1796054400 }
+local WRITTEN: RecordTypes.Written = { owner = false }
+local NOW = 1796054400
 
 local function entry(seq: number, from: string?): InboxTypes.Delivery
     return {
@@ -37,7 +38,7 @@ end
 
 return function(spec: SpecTypes.Spec)
     spec.test("an absent key gets a record with no owner and the entry", function(expect)
-        local decision, record = decideDeposit(nil, entry(1), LIMITS, WRITTEN)
+        local decision, record = decideDeposit(nil, entry(1), LIMITS, NOW)
         expect.equal(decision, "Added")
         assert(record ~= nil, "no record")
         expect.equal(record.meta.owner, { epoch = 0, renewCount = 0 })
@@ -50,7 +51,7 @@ return function(spec: SpecTypes.Spec)
             inbox = { ["player/u3456789012#2"] = storedDelivery(entry(2, "player/u3456789012")) },
             sent = { x = 1 },
         })
-        local decision, record = decideDeposit(before, entry(1), LIMITS, WRITTEN)
+        local decision, record = decideDeposit(before, entry(1), LIMITS, NOW)
         expect.equal(decision, "Added")
         assert(record ~= nil, "no record")
         expect.equal(record.meta.owner, { sessionId = "job#1", epoch = 4, renewCount = 7 }, "not a sign of life")
@@ -67,69 +68,69 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("an entry at or below applied is already applied", function(expect)
         local before = stored({ applied = { [SOURCE] = 3 } })
-        expect.equal((decideDeposit(before, entry(3), LIMITS, WRITTEN)), "AlreadyApplied")
-        expect.equal((decideDeposit(before, entry(1), LIMITS, WRITTEN)), "AlreadyApplied")
-        expect.equal((decideDeposit(before, entry(4), LIMITS, WRITTEN)), "Added")
+        expect.equal((decideDeposit(before, entry(3), LIMITS, NOW)), "AlreadyApplied")
+        expect.equal((decideDeposit(before, entry(1), LIMITS, NOW)), "AlreadyApplied")
+        expect.equal((decideDeposit(before, entry(4), LIMITS, NOW)), "Added")
     end)
 
     spec.test("an entry that is in the inbox is already there", function(expect)
         local before = stored({ inbox = { [SOURCE .. "#1"] = entry(1) } })
-        local decision, record = decideDeposit(before, entry(1), LIMITS, WRITTEN)
+        local decision, record = decideDeposit(before, entry(1), LIMITS, NOW)
         expect.equal(decision, "AlreadyThere")
         expect.equal(record, nil)
     end)
 
     spec.test("the quota of one sender and the quota of the inbox refuse", function(expect)
         local twoOfOne = stored({ inbox = { [SOURCE .. "#1"] = entry(1), [SOURCE .. "#2"] = entry(2) } })
-        expect.equal((decideDeposit(twoOfOne, entry(3), LIMITS, WRITTEN)), "InboxFull")
-        expect.equal((decideDeposit(twoOfOne, entry(1, "player/u9"), LIMITS, WRITTEN)), "Added", "another sender")
+        expect.equal((decideDeposit(twoOfOne, entry(3), LIMITS, NOW)), "InboxFull")
+        expect.equal((decideDeposit(twoOfOne, entry(1, "player/u9"), LIMITS, NOW)), "Added", "another sender")
         local full: { [string]: unknown } = {}
         for index = 1, 4 do
             full[`player/u{index}#1`] = entry(1, `player/u{index}`)
         end
-        expect.equal((decideDeposit(stored({ inbox = full }), entry(1), LIMITS, WRITTEN)), "InboxFull")
+        expect.equal((decideDeposit(stored({ inbox = full }), entry(1), LIMITS, NOW)), "InboxFull")
     end)
 
     spec.test("a forgotten source at or below the floor is too old, above it is taken", function(expect)
-        local now = WRITTEN.at * 1000
+        local now = NOW * 1000
         local before = stored({ appliedFloor = now - 5000, applied = { ["player/u9"] = now - 1000 } })
-        expect.equal((decideDeposit(before, entry(now - 5000), LIMITS, WRITTEN)), "TooOld", "it may be applied")
-        expect.equal((decideDeposit(before, entry(now - 9000), LIMITS, WRITTEN)), "TooOld")
-        expect.equal((decideDeposit(before, entry(now - 4999), LIMITS, WRITTEN)), "Added", "sent after it")
+        expect.equal((decideDeposit(before, entry(now - 5000), LIMITS, NOW)), "TooOld", "it may be applied")
+        expect.equal((decideDeposit(before, entry(now - 9000), LIMITS, NOW)), "TooOld")
+        expect.equal((decideDeposit(before, entry(now - 4999), LIMITS, NOW)), "Added", "sent after it")
         local remembered = stored({ appliedFloor = now - 5000, applied = { [SOURCE] = now - 9000 } })
-        local decision = decideDeposit(remembered, entry(now - 8000), LIMITS, WRITTEN)
+        local decision = decideDeposit(remembered, entry(now - 8000), LIMITS, NOW)
         expect.equal(decision, "Added", "a source it remembers is judged by its own number")
         local waiting = stored({ appliedFloor = now - 5000, inbox = { [`{SOURCE}#{now - 6000}`] = entry(1) } })
-        local again = decideDeposit(waiting, entry(now - 6000), LIMITS, WRITTEN)
+        local again = decideDeposit(waiting, entry(now - 6000), LIMITS, NOW)
         expect.equal(again, "AlreadyThere", "an entry deposited before the floor rose is still found")
     end)
 
     spec.test("a new source past appliedMaxPartners recent ones waits, an old one does not count", function(expect)
-        local now = WRITTEN.at * 1000
+        local now = NOW * 1000
         local limits = limitsOf({ appliedMaxPartners = 2, appliedKeepSeconds = 60 })
         local full = stored({ applied = { ["player/u1"] = now - 1000, ["player/u2"] = now - 2000 } })
-        expect.equal((decideDeposit(full, entry(now), limits, WRITTEN)), "InboxFull")
-        expect.equal((decideDeposit(full, entry(now, "player/u1"), limits, WRITTEN)), "Added", "a known one")
+        expect.equal((decideDeposit(full, entry(now), limits, NOW)), "InboxFull")
+        expect.equal((decideDeposit(full, entry(now, "player/u1"), limits, NOW)), "Added", "a known one")
         local aged = stored({ applied = { ["player/u1"] = now - 1000, ["player/u2"] = now - 61000 } })
-        expect.equal((decideDeposit(aged, entry(now), limits, WRITTEN)), "Added", "one is old: it will be forgotten")
+        expect.equal((decideDeposit(aged, entry(now), limits, NOW)), "Added", "one is old: it will be forgotten")
         local queued = stored({
             applied = { ["player/u1"] = now - 1000 },
             inbox = { [`player/u3#{now - 500}`] = entry(1) },
         })
-        expect.equal((decideDeposit(queued, entry(now), limits, WRITTEN)), "InboxFull", "the inbox counts too")
+        expect.equal((decideDeposit(queued, entry(now), limits, NOW)), "InboxFull", "the inbox counts too")
     end)
 
     spec.test("an erased record and a value that is not a record take nothing", function(expect)
         -- The erasure marker is a field of `meta` like a zone is, for whoever builds the value.
         local erased = stored({ erased = 1796054400 })
-        expect.equal((decideDeposit(erased, entry(1), LIMITS, WRITTEN)), "Erased")
-        expect.equal((decideDeposit("not a record", entry(1), LIMITS, WRITTEN)), "Corrupt")
-        expect.equal((decideDeposit({ format = 2, data = {}, meta = {} }, entry(1), LIMITS, WRITTEN)), "Corrupt")
+        expect.equal((decideDeposit(erased, entry(1), LIMITS, NOW)), "Erased")
+        expect.equal((decideDeposit("not a record", entry(1), LIMITS, NOW)), "Corrupt")
+        expect.equal((decideDeposit({ format = 2, data = {}, meta = {} }, entry(1), LIMITS, NOW)), "Corrupt")
     end)
 
     spec.test("the transform writes the record, keeps the key info and records its decision", function(expect)
         local seen: InboxTypes.DepositSeen = {}
-        local transform = depositTransform(entry(1), LIMITS, WRITTEN, seen)
+        local transform = depositTransform(entry(1), LIMITS, NOW, seen)
         local info: ServiceTypes.KeyInfo = {
             Version = "v",
             CreatedTime = 0,

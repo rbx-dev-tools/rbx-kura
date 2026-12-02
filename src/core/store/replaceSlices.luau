@@ -2,7 +2,7 @@
 -- reset and a restore share. `valueOf(key)` gives the new value of each slice the record holds; a
 -- slice it gives nil for is left as it is. A slice a plug-in reserves (a transaction being
 -- decided) refuses the whole change with its reason, before anything changes. The zones are not
--- touched: the purchase ids, the markers, what is on its way. Each slice that changed fires
+-- touched: the purchase ids, what is on its way. Each slice that changed fires
 -- `changed`, with no operation, and is logged for the replay check. It is not an update: no value
 -- check refuses it. Never yields.
 local KuraTypes = require("../../KuraTypes")

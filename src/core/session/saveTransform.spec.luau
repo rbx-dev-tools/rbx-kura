@@ -6,7 +6,7 @@ local saveTransform = require("./saveTransform")
 local writeRecord = require("../record/writeRecord")
 
 local MINE = "job-a#1"
-local WRITTEN: RecordTypes.Written = { build = "1", server = "job-a", place = 1234567890, at = 1800000000 }
+local WRITTEN: RecordTypes.Written = { owner = false }
 
 local function input(revision: number, release: boolean): SessionTypes.SaveInput
     return {
