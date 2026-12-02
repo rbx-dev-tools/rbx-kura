@@ -89,13 +89,6 @@ export type SliceDefinition<T> = {
     doubleRun: boolean?,
     replayCheck: boolean?,
     validateEveryWrite: boolean?,
-    -- "refuse" turns away a record whose copy of this slice holds a field its default does not
-    -- declare, where the default has named fields (A21). Maps and lists are never searched.
-    unknownFields: ControlTypes.UnknownKeys?,
-    -- Fields the default cannot hold because their type is optional (`lastDaily: number?`), as paths
-    -- with dots for nested records: `{ "lastDaily", "pet.nickname" }`. `unknownFields = "refuse"`
-    -- skips them. A name the default already holds is an error at declaration (A21).
-    optional: { string }?,
     -- The kind of record that holds the slice (N7): "slot" or "member" for a kind the instance
     -- declares in `kinds`. Absent: the slice is held by profiles and world records, as before.
     kind: NamingTypes.RecordKind?,

@@ -35,6 +35,9 @@ local function createNodeServices(
             SetAsync = function(_: ServiceTypes.DataStore, key: string, value: unknown): string
                 return store:SetAsync(key, value)
             end,
+            RemoveAsync = function(_: ServiceTypes.DataStore, key: string): (unknown, ServiceTypes.KeyInfo?)
+                return store:RemoveAsync(key)
+            end,
         }
     end
 

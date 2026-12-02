@@ -10,7 +10,7 @@ local TestingTypes = require("../../testing/TestingTypes")
 local TransactionTypes = require("./TransactionTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
-local createTransactions = require("./createTransactions")
+local registerTransactions = require("./registerTransactions")
 
 local function createTransactionBench(change: ((host: PlayerDataTypes.Host) -> ())?): TestingTypes.TransactionBench
     local world = createMemoryWorld()
@@ -39,7 +39,7 @@ local function createTransactionBench(change: ((host: PlayerDataTypes.Host) -> (
             return keys[id]
         end,
     }
-    local transactions, state = createTransactions(host, { decisions = decisions })
+    local transactions, state = registerTransactions(host, { decisions = decisions })
     return {
         world = world,
         playerData = playerData,

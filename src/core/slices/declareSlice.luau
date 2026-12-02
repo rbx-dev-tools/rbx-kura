@@ -10,7 +10,6 @@ local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local callGame = require("../../libraries/callGame")
 local checkNewKey = require("./checkNewKey")
-local checkOptional = require("./checkOptional")
 local checkSlice = require("./checkSlice")
 local checkSteps = require("./checkSteps")
 local codecList = require("./codecList")
@@ -48,8 +47,6 @@ local function declareSlice(registry: SliceTypes.Registry, definition: SliceType
         doubleRun = definition.doubleRun == true,
         replayCheck = definition.replayCheck == true,
         validateEveryWrite = definition.validateEveryWrite == true,
-        unknownFields = if definition.unknownFields == "refuse" then "refuse" else "keep",
-        optional = checkOptional(key, definition.default, definition.optional),
         -- Weak keys: a table no value of the slice holds any more is forgotten (design 19.4).
         checked = {},
         heights = {},

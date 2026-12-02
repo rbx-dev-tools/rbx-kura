@@ -144,7 +144,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(placeCloudOrder(call(cloud), give(5, "support"), "ticket-3"), { ok = true, value = nil })
         local clock = dig(cloud.entries[KEY].value, "meta", RecordFormat.CLOCK_ZONE)
         -- The entry was revision 1 of the fake, stamped one second after its made-up date.
-        expect.equal(clock, { sessions = 3, ownerWrite = 1_800_000_001, epoch = 3 })
+        expect.equal(clock, { sessions = 3, ownerWrite = 1_800_000_001 })
         expect.equal(dig(cloud.entries[KEY].value, "meta", "written", "owner"), false)
     end)
 

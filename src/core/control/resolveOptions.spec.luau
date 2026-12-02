@@ -50,7 +50,6 @@ return function(spec: SpecTypes.Spec)
             storage = "roblox",
             rollout = "atOnce",
             unknownSlices = "refuse",
-            unknownFields = "refuse",
         }, nil, "live")
         expect.equal(settings, {
             mode = "unlocked",
@@ -73,7 +72,6 @@ return function(spec: SpecTypes.Spec)
             viewReadsPerMinute = 20,
             storage = "roblox",
             unknownSlices = "refuse",
-            unknownFields = "refuse",
         })
         local slice = resolve({ maxBytes = 1000 }, { maxBytes = 50 }, "live")
         expect.equal(slice.maxBytes, 50, "the slice's own limit")
@@ -92,8 +90,6 @@ return function(spec: SpecTypes.Spec)
         expect.equal(perSlice.doubleRun, true, "the slice's double run")
         expect.equal(perSlice.replayCheck, true, "the slice's replay check")
         expect.equal(perSlice.refuseBuffers, true, "the slice's buffers")
-        local fields = resolve({ unknownFields = "refuse" }, { unknownFields = "keep" }, "live")
-        expect.equal(fields.unknownFields, "keep", "the slice's own unknownFields wins")
         expect.equal(resolve({ unknownSlices = "refuse" }, {}, "live").unknownSlices, "refuse")
         -- The writing mode of an operation over its slice's and the instance's.
         local operation = resolve({ writes = "copy" }, { writes = "clone" }, "live", { writes = "copy" })
@@ -112,7 +108,6 @@ return function(spec: SpecTypes.Spec)
             { writes = "draft" },
             { rollout = "oneStep" },
             { unknownSlices = "drop" },
-            { unknownFields = true },
             { budgetReserve = 1 },
             { renewSeconds = 9 },
             { renewSeconds = 31 },

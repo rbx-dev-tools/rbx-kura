@@ -1,6 +1,5 @@
--- Refusing unknown slices and fields at load (requirement A21, design 29.6): each refusal with its
--- path, the places a field is not searched, a moved slice that is not unknown, `keep`, and a
--- refusal that writes nothing.
+-- Refusing unknown slices at load (requirement A21, design 29.6): the refusal with its key, a moved
+-- slice that is not unknown, `keep`, and a refusal that writes nothing.
 local ControlTypes = require("../control/ControlTypes")
 local RecordTypes = require("../record/RecordTypes")
 local SliceTypes = require("./SliceTypes")
@@ -19,16 +18,12 @@ local function recordWith(data: { [string]: unknown }): RecordTypes.Record
     return { format = 2, data = data, meta = { owner = { epoch = 1, renewCount = 0 } }, zones = {} }
 end
 
--- A build with a record, a map and a list, with the two options as given.
-local function registry(slices: ControlTypes.UnknownKeys, fields: ControlTypes.UnknownKeys): SliceTypes.Registry
+-- A build with a record, a map and a list, with the option as given.
+local function registry(slices: ControlTypes.UnknownKeys): SliceTypes.Registry
     local built: SliceTypes.Registry = { slices = {}, order = {}, unknownSlices = slices }
-    declareSlice(built, {
-        key = "settings",
-        default = { audio = { music = true, volume = 1 }, name = "" },
-        unknownFields = fields,
-    })
-    declareSlice(built, { key = "pets", default = {}, unknownFields = fields })
-    declareSlice(built, { key = "tags", default = { "" }, unknownFields = fields })
+    declareSlice(built, { key = "settings", default = { audio = { music = true, volume = 1 }, name = "" } })
+    declareSlice(built, { key = "pets", default = {} })
+    declareSlice(built, { key = "tags", default = { "" } })
     return built
 end
 
@@ -40,48 +35,21 @@ return function(spec: SpecTypes.Spec)
     spec.test("an unknown slice refuses the load with its key, and keep loads it", function(expect)
         local data: { [string]: unknown } =
             { settings = { audio = { music = true, volume = 1 }, name = "a" }, gems = { n = 3 } }
-        local prepared = load(registry("refuse", "keep"), data)
+        local prepared = load(registry("refuse"), data)
         expect.equal(prepared.ok, false)
         expect.equal(prepared.reason, "UnknownKeys")
         expect.equal(prepared.detail, 'the record holds the slice "gems", which this build does not declare')
-        local found = findUnknownKeys(recordWith(data), registry("refuse", "keep"), { kind = nil, values = {} })
-        expect.equal(found, { slice = "gems", path = "" })
-        expect.equal(load(registry("keep", "keep"), data).ok, true, "keep is today's behaviour")
+        expect.equal(findUnknownKeys(recordWith(data), registry("refuse"), nil), { slice = "gems" })
+        expect.equal(load(registry("keep"), data).ok, true, "keep is today's behaviour")
     end)
 
-    spec.test("an unknown nested field refuses the load with its slice and its path", function(expect)
-        local data: { [string]: unknown } =
-            { settings = { audio = { music = true, volume = 1, mute = false }, name = "a" } }
-        local prepared = load(registry("keep", "refuse"), data)
-        expect.equal(prepared.ok, false)
-        expect.equal(prepared.reason, "UnknownKeys")
-        expect.equal(
-            prepared.detail,
-            'slice "settings" holds the field "audio.mute", which this build does not declare'
-        )
-        local top =
-            load(registry("keep", "refuse"), { settings = { audio = { music = true, volume = 1 }, name = "", x = 1 } })
-        expect.equal(top.detail, 'slice "settings" holds the field "x", which this build does not declare')
-        expect.equal(load(registry("keep", "keep"), data).ok, true)
-    end)
-
-    spec.test("a map, a list and a slice with its own validator are not searched", function(expect)
+    spec.test("a field the default lacks is not searched, whatever the option", function(expect)
         local data: { [string]: unknown } = {
-            pets = { rex = { age = 2 }, fido = { age = 3, extra = true } },
+            settings = { audio = { music = true, volume = 1, mute = false }, name = "", x = 1 },
+            pets = { rex = { age = 2 } },
             tags = { "a", "b" },
-            settings = { audio = { music = true, volume = 1 }, name = "" },
         }
-        expect.equal(load(registry("refuse", "refuse"), data).ok, true)
-        local own: SliceTypes.Registry = { slices = {}, order = {} }
-        declareSlice(own, {
-            key = "bag",
-            default = { size = 1 },
-            validate = function(value: unknown): boolean
-                return type(value) == "table"
-            end,
-            unknownFields = "refuse",
-        })
-        expect.equal(load(own, { bag = { size = 2, more = 1 } }).ok, true)
+        expect.equal(load(registry("refuse"), data).ok, true)
     end)
 
     spec.test("a slice renamed by a move is not unknown", function(expect)
@@ -90,7 +58,6 @@ return function(spec: SpecTypes.Spec)
         declareSlice(built, {
             key = "coins",
             default = { balance = 0 },
-            unknownFields = "refuse",
             migrations = {
                 {
                     reads = { gold = "retired" },
@@ -107,7 +74,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a field the fill adds, and a slice the record lacks, are not unknown", function(expect)
-        local built = registry("refuse", "refuse")
+        local built = registry("refuse")
         expect.equal(load(built, { settings = { audio = { music = true } } }).ok, true, "filled from the default")
         expect.equal(load(built, {}).ok, true)
     end)
@@ -154,52 +121,5 @@ return function(spec: SpecTypes.Spec)
         end
         local record = readRecord(world.stored(name.store, name.key))
         expect.truthy(record ~= nil and record.data.extras ~= nil, "the unknown slice is kept through the save")
-    end)
-
-    -- A typed slice with `lastDaily: number?` and a nested `pet.nickname`, which the default leaves out.
-    local function optionalRegistry(names: { string }?): SliceTypes.Registry
-        local built: SliceTypes.Registry = { slices = {}, order = {}, unknownSlices = "keep" }
-        declareSlice(built, {
-            key = "coins",
-            default = { balance = 0, pet = { name = "" } },
-            unknownFields = "refuse",
-            optional = names,
-        })
-        return built
-    end
-
-    spec.test("an optional field the slice lists loads, and the same field unlisted refuses", function(expect)
-        local data: { [string]: unknown } = { coins = { balance = 3, lastDaily = 7, pet = { name = "a" } } }
-        expect.equal(load(optionalRegistry({ "lastDaily" }), data).ok, true)
-        local refused = load(optionalRegistry(nil), data)
-        expect.equal(refused.ok, false)
-        expect.equal(refused.detail, 'slice "coins" holds the field "lastDaily", which this build does not declare')
-        expect.equal(load(optionalRegistry({ "other" }), data).ok, false, "only the listed name is skipped")
-    end)
-
-    spec.test("an optional path with dots skips a nested field only", function(expect)
-        local listed = optionalRegistry({ "pet.nickname" })
-        local nested: { [string]: unknown } = { coins = { balance = 3, pet = { name = "a", nickname = "b" } } }
-        expect.equal(load(listed, nested).ok, true)
-        local top: { [string]: unknown } = { coins = { balance = 3, nickname = "b", pet = { name = "a" } } }
-        expect.equal(load(listed, top).ok, false, "the same name at the top is not the nested path")
-        expect.equal(load(optionalRegistry(nil), nested).ok, false)
-    end)
-
-    spec.test("an optional name the default holds, or whose record it lacks, fails at declaration", function(expect)
-        local held = expect.fails(function()
-            optionalRegistry({ "balance" })
-        end)
-        expect.truthy(
-            string.find(held, 'lists "balance" as optional, but its default already holds it', 1, true) ~= nil
-        )
-        local nested = expect.fails(function()
-            optionalRegistry({ "pet.name" })
-        end)
-        expect.truthy(string.find(nested, 'lists "pet.name"', 1, true) ~= nil)
-        local orphan = expect.fails(function()
-            optionalRegistry({ "bag.size" })
-        end)
-        expect.truthy(string.find(orphan, 'has no record "bag"', 1, true) ~= nil)
     end)
 end

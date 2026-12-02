@@ -144,6 +144,11 @@ return function(spec: SpecTypes.Spec)
         expect.equal(host.locate("player/wplot-17"), nil, "a key of another kind")
         expect.equal(host.locate("guild/g1"), nil)
         expect.equal(host.locate("nothing"), nil)
+        expect.equal(host.storeName("decisions"), "spec.decisions.test.v1", "a store of a module")
+        expect.equal(
+            string.find(tostring(select(2, pcall(host.storeName, "a.b"))), "may only hold", 1, true) ~= nil,
+            true
+        )
         expect.equal(host.sessionOf("player/u1234567890"), nil, "nothing is loaded")
     end)
 

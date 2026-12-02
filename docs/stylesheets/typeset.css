@@ -1,0 +1,240 @@
+/* The text of a page, as VitePress sets it: 16px on a 28px line, a column of about 690px, solid
+ * headings, soft code blocks with rounded corners, callouts with no border. Colours are the
+ * variables of extra.css. */
+
+.md-content__inner {
+  max-width: 37.6rem;
+  margin: 0 auto 2.4rem;
+  padding: 1.6rem 1.6rem 0;
+}
+.md-typeset {
+  font-size: 0.8rem;
+  line-height: 1.75;
+  font-feature-settings: "kern", "liga", "calt";
+}
+.md-typeset p,
+.md-typeset ul,
+.md-typeset ol {
+  margin: 0.8em 0;
+}
+.md-typeset h1 {
+  margin: 0 0 0.8rem;
+  color: var(--pd-text);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.md-typeset h2 {
+  margin: 2.4rem 0 0.8rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--pd-divider);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.33;
+  letter-spacing: -0.02em;
+}
+.md-typeset h3 {
+  margin: 1.6rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+.md-typeset h4 {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.md-typeset .headerlink {
+  color: var(--pd-text-2);
+}
+.md-typeset a {
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color 0.25s;
+}
+.md-typeset a:hover {
+  color: var(--pd-brand-hover);
+}
+.md-typeset :is(h1, h2, h3, h4) a.headerlink {
+  text-decoration: none;
+}
+.md-content__button {
+  color: var(--pd-text-2);
+}
+
+/* ── Code ──────────────────────────────────────────────────────────────── */
+.md-typeset code,
+.md-typeset kbd,
+.md-typeset pre {
+  font-feature-settings: "calt" 0;
+}
+.md-typeset :not(pre) > code {
+  padding: 0.15rem 0.3rem;
+  border-radius: 0.2rem;
+  background-color: var(--pd-inline-code-bg);
+  color: var(--pd-brand);
+  font-size: 0.875em;
+}
+.md-typeset a > code {
+  color: inherit;
+}
+.md-typeset pre {
+  font-size: 1em;
+  line-height: 1.7;
+}
+.md-typeset pre > code {
+  font-size: 0.875em;
+}
+.md-typeset pre > code {
+  padding: 1rem 1.2rem;
+  border-radius: 0.4rem;
+}
+.md-typeset .highlight,
+.md-typeset .highlighttable {
+  margin: 0.8rem 0;
+}
+.md-typeset .md-code__content {
+  border-radius: 0.4rem;
+}
+.md-typeset .md-code__nav {
+  background: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.md-typeset :hover > .md-code__nav {
+  background: none;
+  opacity: 1;
+}
+.md-typeset .md-code__button {
+  color: var(--pd-text-2);
+}
+/* The language in the corner of a block, as VitePress shows it; the copy button replaces it on
+   hover. */
+.md-typeset .highlight > pre::after {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.6rem;
+  color: var(--pd-text-2);
+  font-size: 0.6rem;
+  font-family: var(--md-text-font-family);
+  font-weight: 500;
+  transition: opacity 0.25s;
+}
+.md-typeset .highlight:hover > pre::after {
+  opacity: 0;
+}
+.md-typeset .language-luau.highlight > pre::after {
+  content: "luau";
+}
+.md-typeset .language-lua.highlight > pre::after {
+  content: "lua";
+}
+.md-typeset .language-sh.highlight > pre::after {
+  content: "sh";
+}
+.md-typeset .language-json.highlight > pre::after {
+  content: "json";
+}
+
+/* ── Tables ────────────────────────────────────────────────────────────── */
+.md-typeset table:not([class]) {
+  border: 1px solid var(--pd-divider);
+  border-radius: 0.4rem;
+  box-shadow: none;
+  font-size: 0.7rem;
+  line-height: 1.6;
+}
+.md-typeset table:not([class]) th {
+  background-color: var(--pd-bg-soft);
+  color: var(--pd-text);
+  font-weight: 600;
+}
+.md-typeset table:not([class]) :is(th, td) {
+  padding: 0.4rem 0.8rem;
+  border-top: 1px solid var(--pd-divider);
+  vertical-align: middle;
+}
+.md-typeset table:not([class]) :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--pd-divider);
+}
+.md-typeset table:not([class]) code {
+  word-break: normal;
+}
+
+/* ── Callouts: no border, no icon, a soft colour ───────────────────────── */
+.md-typeset :is(.admonition, details) {
+  border: none;
+  border-radius: 0.4rem;
+  box-shadow: none;
+  padding: 0.8rem 0.8rem 0.4rem;
+  background-color: var(--pd-bg-soft);
+  color: var(--pd-text);
+  font-size: 0.7rem;
+  line-height: 1.7;
+}
+.md-typeset :is(.admonition, details) > :is(.admonition-title, summary) {
+  margin: 0 0 0.4rem;
+  padding: 0;
+  border: none;
+  background: none !important;
+  color: inherit;
+  font-weight: 600;
+}
+.md-typeset :is(.admonition, details) > :is(.admonition-title, summary)::before {
+  display: none;
+}
+.md-typeset details > summary {
+  padding-right: 1.6rem;
+}
+.md-typeset :is(.admonition, details) a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration-color: currentcolor;
+}
+.md-typeset :is(.admonition, details) a:hover {
+  color: var(--pd-brand);
+}
+.md-typeset :is(.admonition, details) > :last-child {
+  margin-bottom: 0.4rem;
+}
+.md-typeset :is(.admonition, details):is(.tip, .hint, .success, .check, .done) {
+  background-color: var(--pd-brand-soft);
+}
+.md-typeset :is(.admonition, details):is(.warning, .caution, .attention) {
+  background-color: rgb(234 179 8 / 14%);
+}
+.md-typeset :is(.admonition, details):is(.danger, .error, .failure, .fail, .missing, .bug) {
+  background-color: rgb(244 63 94 / 14%);
+}
+.md-typeset :is(.admonition, details):is(.note, .info, .todo, .abstract, .summary, .tldr) {
+  background-color: rgb(100 108 255 / 12%);
+}
+
+/* ── Footer ────────────────────────────────────────────────────────────── */
+.md-footer {
+  border-top: 1px solid var(--pd-divider);
+}
+.md-footer__inner {
+  max-width: 50rem;
+}
+.md-footer__link {
+  color: var(--pd-text);
+}
+.md-footer__title {
+  color: var(--pd-brand);
+  font-weight: 500;
+}
+.md-footer-meta {
+  background-color: var(--pd-bg);
+  color: var(--pd-text-2);
+}
+.md-footer-meta__inner {
+  justify-content: center;
+}
+.md-copyright {
+  width: 100%;
+  text-align: center;
+  font-size: 0.7rem;
+}

@@ -10,6 +10,7 @@ local PlayerDataTypes = require("../../src/PlayerDataTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local buildName = require("../../src/core/naming/buildName")
 local createPlayerData = require("../../src/core/store/createPlayerData")
+local createStageTrade = require("./createStageTrade")
 local createSync = require("./createSync")
 local createWire = require("./createWire")
 local describeRecord = require("./describeRecord")
@@ -105,6 +106,9 @@ local function createStage(
         key = CoreRunFormat.SETTINGS_KEY,
         default = { volume = 0, by = "" },
     })
+    local trade = if options.role == CoreRunFormat.TRADE_ROLE
+        then createStageTrade(playerData, progress, services)
+        else nil
 
     local naming: NamingTypes.Context = {
         game = CoreRunFormat.GAME,
@@ -114,7 +118,8 @@ local function createStage(
     }
     local sync = createSync(engine, buildName(naming, CoreRunFormat.SYNC_KIND, nil, false).store)
 
-    local scenarios: { [Id]: string } = { [CoreRunFormat.WORLD_ID] = "handoff" }
+    local scenarios: { [Id]: string } =
+        { [CoreRunFormat.WORLD_ID] = "handoff", [CoreRunFormat.TRADE_WORLD_ID] = "trade" }
     for scenario, userId in CoreRunFormat.PLAYERS do
         scenarios[userId] = scenario
     end
@@ -290,6 +295,7 @@ local function createStage(
         read = read,
         snapshot = snapshot,
         awaitSignal = awaitSignal,
+        trade = trade,
     }
 end
 

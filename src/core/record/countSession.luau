@@ -3,12 +3,8 @@
 -- readable clock starts from `epoch`, the acquisitions it had before (tools' included), so a record
 -- played before the zone existed is never taken for a new one. `holder` is the session that takes
 -- the record now (A31, row 20 of the parity table). The other fields of the zone, a newer build's,
--- are kept. Pure: write 1 runs it at each run.
---
--- A quiet load moves the epoch of the fold on (A20, design 33.3) when the fold was up to date with
--- the record: its session writes no owner write, so the last owner write stays the one folded, and
--- the next player load can still tell its time away. A build that does not fold never moves it,
--- and the time away after its session is then absent.
+-- are kept. Pure: write 1 runs it at each run. A quiet load writes no owner write, so the last
+-- owner write stays the one folded, and the next player load can still tell its time away.
 local RecordFormat = require("./RecordFormat")
 local RecordTypes = require("./RecordTypes")
 local asTable = require("../../libraries/asTable")
@@ -25,9 +21,6 @@ local function countSession(
     local stamped: { [unknown]: unknown } = table.clone(asTable(zones[RecordFormat.CLOCK_ZONE]) or {})
     stamped.sessions = sessions
     stamped.holder = holder
-    if not counted and clock ~= nil and clock.epoch == epoch then
-        stamped.epoch = epoch + 1
-    end
     local next = table.clone(zones)
     next[RecordFormat.CLOCK_ZONE] = stamped
     return next, sessions

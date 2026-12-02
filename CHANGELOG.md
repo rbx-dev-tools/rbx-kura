@@ -261,26 +261,55 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   read, never a blind set, and keeps the key's user ids and attributes. The API key comes from
   `ROBLOX_API_KEY` or `--api-key` and is never printed.
 - **`applied` says where a change came from**: the event carries `origin`.
+- **What the library stores in a record** ([Sessions](docs/concepts/sessions.md#what-the-library-stores-in-your-record)):
+  every field it writes besides the game's slices, its bound and the requirement that needs it,
+  with the sizes `lune run overhead` measures: 445 bytes in a fresh record of the core, 714
+  after a typical hour with receipts, gifts and an order, 431 KiB (10.5 % of a key) with every
+  module on and every bound full. Nothing stored changes.
+- **The documentation site** has a new home page and a look close to VitePress, still built by
+  MkDocs Material from `docs/` in place.
 
-### Refusing unknown slices and fields (A21)
+### Refusing unknown slices (A21)
 
-- Two opt-in options, `unknownSlices` on the instance and `unknownFields` on the instance or a
-  slice, each `"keep"` (default, unchanged) or `"refuse"`. A load of a record that holds a slice
-  or a field the build does not declare then answers the new reason `UnknownKeys`, with the slice
-  and the path, before the lock; nothing is written. Maps, lists and slices with their own
-  `validate` are not searched. A `match` over `Reason` ended by `exhaustiveMatch` needs the new
-  branch.
-- `Testing.checkMigrations` takes the same two options: an old sample that holds a field the
-  build dropped without a migration fails there, with the slice and the path.
-- A slice lists the fields its default cannot hold (a typed `lastDaily: number?`) in
-  `optional = { "lastDaily", "pet.nickname" }`, paths with dots for nested records: `unknownFields`
-  skips them. A listed name the default already holds raises at declaration. Nothing can warn a
-  game that turns the option on and forgets the list (types are erased at run time).
+- One opt-in option, `unknownSlices` on the instance, `"keep"` (default, unchanged) or
+  `"refuse"`. A load of a record that holds a slice the build does not declare then answers the
+  new reason `UnknownKeys`, with the slice, before the lock; nothing is written. A `match` over
+  `Reason` ended by `exhaustiveMatch` needs the new branch.
+- `Testing.checkMigrations` takes the same option: an old sample that holds a slice the build no
+  longer declares fails there, with the slice.
+- A game that wants the fields of one slice closed gives it a strict `validate`: see the recipe
+  "A strict shape for a slice".
 - The "Daily reward" recipe takes its day from the stamp of the data store service
   (`info.loaded`), not from `os.time()`.
 
+### Removed before 1.0
+
+- `unknownFields` (instance and slice) and the slice field `optional` (A21, field part), with
+  `Testing.checkMigrations`'s `fields` option: they restated in strings what the Luau type says,
+  which no tool checks. A slice that must refuse a field it does not declare has a strict
+  `validate` (it refuses the load as `Corrupt` or `MigrationFailed`, never resets).
+- `meta.clock.epoch` (A20): it only detected a build older than A20 writing between two sessions.
+  `meta.clock.ownerWrite` and `written.owner` stay. The time away is absent on a first session
+  or when no owner write was folded.
+
+### Trades and dropped items ready to use
+
+- **`createTransactions(playerData, config?)`** takes the instance, like every other module, and
+  `config` is optional. The decisions go to a store the library keeps: a data store of the
+  instance, `<game>.decisions.<env>.v<n>`, through the storage the instance chose; a game no
+  longer writes a `DecisionStore`, and may still pass one as `config.decisions`.
+- **`transactions.step(id, operation, args)`** checks `args` against what the operation takes,
+  under both type solvers.
+- **Dropped items**: `drops.kind` gives a `Kind<A>`, and `drops.drop(id, kind, item, args)` checks
+  `args` against what the `drop` and `restore` operations of the kind take.
+- The plug-in interface names a store of a module (`host.storeName(kind)`).
+- Recipe: a two-player trade window ([Trades](docs/modules/trades.md#recipe-a-trade-window)).
+
 ### Fixed
 
+- `Testing.checkDeclarations` refuses a slice named like a zone of the orders (`orders`,
+  `ordersDone`, `ordersRefused`, `hold`), transactions (`tx`) and gifts (`giftIntents`) modules,
+  as it did for the other modules: such a slice failed later, when the module was turned on.
 - A view of a slot or a member record decodes only the slices of its kind, as its load does,
   instead of filling the slices of the profile from their defaults.
 
@@ -378,6 +407,6 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 ### Known limits
 
 - The renewal period is a constant (10 seconds), not an option.
-- Trades, dropped items, audit, switches, player text and the `unlocked` mode are written and
-  tested on the core, and still hardening.
+- Audit, switches, player text and the `unlocked` mode are written and tested on the core, and
+  still hardening.
 - No game with players has run on the library yet.

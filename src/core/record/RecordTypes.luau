@@ -61,10 +61,9 @@ export type Record = {
 -- `holder` is the session write 1 last gave the record to, with its place and the date its server
 -- read on its own clock when it took it (`written.at`): a date for people, never for a duration.
 -- `ownerWrite` (A20, design 29.5) is the service's stamp, in seconds, of the last owner write a
--- later write folded (`foldClock`), and `epoch` the epoch of the session that made it, moved on by
--- each quiet session of a build that folds (`countSession`): both nil before the first fold.
+-- later write folded (`foldClock`): nil before the first fold.
 export type ClockHolder = { session: string, place: number, since: number }
-export type Clock = { sessions: number, holder: ClockHolder?, ownerWrite: number?, epoch: number? }
+export type Clock = { sessions: number, holder: ClockHolder?, ownerWrite: number? }
 
 -- What the service's key info said of the key at the last write or read this server saw (A31):
 -- its times in seconds on the service's clock, and the user ids and metadata it carries.

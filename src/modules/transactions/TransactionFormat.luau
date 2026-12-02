@@ -27,6 +27,9 @@ return table.freeze({
     -- it remembers. One zone, so that one merge sees both.
     ZONE = "tx",
     PLUGIN_NAME = "transactions",
+    -- The store kind of the built-in decision store, given to the naming function (N3):
+    -- "<game>.decisions.<env>.v<n>".
+    DECISION_KIND = "decisions",
     -- The default switch of a transaction (X1).
     CHANNEL = "trades",
 

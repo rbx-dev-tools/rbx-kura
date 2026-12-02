@@ -98,7 +98,7 @@ settings step 1 reads "settng", which is not a declared slice
 ## 4. An unknown option or field
 
 ```text
-createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, renewSeconds, replayCheck, rollout, services, storage, strictUpdates, testRun, testers, unknownFields, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
+createPlayerData: "freezeValue" is not an option; known here: acknowledgedReset, budgetReserve, dataVersion, debug, detectYields, doubleRun, environment, freezeValues, freshReadBeforeWrite, game, kinds, maxBytes, mode, place, refuseBuffers, renewSeconds, replayCheck, rollout, services, storage, strictUpdates, testRun, testers, unknownSlices, validateEveryWrite, viewEntries, viewReadsPerMinute, viewSeconds, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:

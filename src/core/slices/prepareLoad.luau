@@ -18,9 +18,8 @@
 --   6. Each live slice is filled, validated and checked as the next save would write it
 --      (`finishSlice`).
 --   7. Every retired slice is in `removed`, at one above its list: the next save removes its data.
---   8. With `unknownSlices` or `unknownFields` on "refuse", a slice or a field this build does not
---      declare refuses the load as "UnknownKeys" (A21, `findUnknownKeys`), on the copy, before
---      anything is written.
+--   8. With `unknownSlices` on "refuse", a slice this build does not declare refuses the load as
+--      "UnknownKeys" (A21, `findUnknownKeys`), on the copy, before anything is written.
 --
 -- One failed step refuses the load with "MigrationFailed" (S2, S5, S6). A slice is never reset
 -- to its default. Slices this build does not declare are not looked at, nor are their numbers. A
@@ -203,14 +202,9 @@ local function prepareLoad(
             table.insert(migrated, key)
         end
     end
-    local unknown = findUnknownKeys(record, registry, { kind = kind, values = data })
+    local unknown = findUnknownKeys(record, registry, kind)
     if unknown ~= nil then
-        return refuse(
-            "UnknownKeys",
-            if unknown.path == ""
-                then `the record holds the slice "{unknown.slice}", which this build does not declare`
-                else `slice "{unknown.slice}" holds the field "{unknown.path}", which this build does not declare`
-        )
+        return refuse("UnknownKeys", `the record holds the slice "{unknown.slice}", which this build does not declare`)
     end
     for _, key in retiredKeys do
         if (storedVersions[key] or 0) ~= versions[key] or record.data[key] ~= nil then
