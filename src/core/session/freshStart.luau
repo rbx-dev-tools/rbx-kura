@@ -1,5 +1,5 @@
 -- The record a load under `freshOnJoin` takes (design 35.4): the stored one with no slice, no
--- migration version and no codec version, so every declared slice starts from its default, and
+-- migration version and no serializer version, so every declared slice starts from its default, and
 -- the zone `meta.fresh` naming the visit; or nil when the record is kept as it is. Pure: write 1
 -- runs it at each run.
 --
@@ -26,7 +26,7 @@ local function freshStart(rule: SessionTypes.FreshRule?, record: RecordTypes.Rec
     zones[RecordFormat.FRESH_ZONE] = fresh
     local meta = table.clone(record.meta)
     meta.versions = nil
-    meta.codecs = nil
+    meta.serializers = nil
     return { format = record.format, data = {}, meta = meta, zones = zones }
 end
 

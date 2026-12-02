@@ -17,7 +17,7 @@ local function stored(handoff: boolean?, visit: string?): RecordTypes.Record
         meta = {
             owner = { epoch = 3, renewCount = 7, handoff = handoff },
             versions = { coins = 2 },
-            codecs = { coins = 1 },
+            serializers = { coins = 1 },
             written = WRITTEN,
         },
         zones = zones,
@@ -35,7 +35,7 @@ return function(spec: SpecTypes.Spec)
         if cleared ~= nil then
             expect.equal(cleared.data, {}, "every slice goes, those of other places too")
             expect.equal(cleared.meta.versions, nil)
-            expect.equal(cleared.meta.codecs, nil)
+            expect.equal(cleared.meta.serializers, nil)
             expect.equal(readVisit(cleared.zones), "job-b#1", "the visit is this load's")
             expect.equal(cleared.zones.receipts, { ["1234567890_a"] = 1 }, "the zones of the modules stay")
             expect.equal(cleared.meta.owner.epoch, 3, "the owner is write 1's to change")

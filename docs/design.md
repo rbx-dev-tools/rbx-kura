@@ -6133,7 +6133,7 @@ finds the mark: the player stays, nothing is cleared.
 
 **Clearing.** `freshRule` decides the rule once per load, `freshStart` applies it inside write 1,
 in the branch that takes the record only (never a record another server holds, never the write of
-a release request): the record taken has no slice, no migration version and no codec version, so
+a release request): the record taken has no slice, no migration version and no serializer version, so
 every declared slice starts from its default and slices of other places go too. The key is
 written cleared by write 1 itself, so a crash right after loses nothing the player did. The zones
 of the modules stay (purchases granted, transfers, transactions, orders): they are facts of the
