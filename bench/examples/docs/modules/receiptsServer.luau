@@ -1,9 +1,9 @@
 -- Receipts page: the server Script that wires the shop module to the engine.
 local declare = require("./receipts")
 
--- `game` and `Enum` are `any` here: the standard platform the analysis runs on knows no Roblox
+-- `game` is `any` here: the standard platform the analysis runs on knows no Roblox
 -- global. The library finds the engine itself.
-return function(game: any, Enum: any)
+return function(game: any, Enum: RobloxEnums)
     --- page
     local _storage = game -- shown: local ServerStorage = game:GetService("ServerStorage")
     local Kura = require("../../../../src") -- shown: local Kura = require(ServerStorage.Packages.Kura)
@@ -17,7 +17,9 @@ return function(game: any, Enum: any)
     })
 
     game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
-        return Enum.ProductPurchaseDecision[shop.receipts.process(receiptInfo)]
+        return if shop.receipts.process(receiptInfo) == "PurchaseGranted"
+            then Enum.ProductPurchaseDecision.PurchaseGranted
+            else Enum.ProductPurchaseDecision.NotProcessedYet
     end
     --- end
 end

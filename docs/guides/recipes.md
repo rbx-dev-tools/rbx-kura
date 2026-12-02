@@ -89,12 +89,16 @@ local PER_SECOND, MAX_AWAY_SECONDS = 1, 8 * 3600
 -- Call it before any player is loaded.
 return function(store: Kura.Store, earn: Kura.Operation<number, number>)
     -- At each load, the time away the data store service measured is paid, once per session.
-    return store.observe(function(userId)
-        local info = store.info(userId)
+    return store.observe(function(id)
+        -- World records are observed too, and their id is a string.
+        if type(id) ~= "number" then
+            return nil
+        end
+        local info = store.info(id)
         local away = if info ~= nil then info.awaySeconds else nil
         -- Nil on a first visit, or when the record cannot say: nothing is guessed.
         if away ~= nil then
-            store.apply(userId, earn, math.floor(math.min(away, MAX_AWAY_SECONDS) * PER_SECOND))
+            store.apply(id, earn, math.floor(math.min(away, MAX_AWAY_SECONDS) * PER_SECOND))
         end
         return nil
     end)
@@ -287,7 +291,9 @@ end)
 
 game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
     -- "PurchaseGranted" once that write is saved, else "NotProcessedYet": Roblox asks again.
-    return Enum.ProductPurchaseDecision[receipts.process(receiptInfo)]
+    return if receipts.process(receiptInfo) == "PurchaseGranted"
+        then Enum.ProductPurchaseDecision.PurchaseGranted
+        else Enum.ProductPurchaseDecision.NotProcessedYet
 end
 ```
 
@@ -396,22 +402,22 @@ The server sends the value at the load, at each change, and when the client asks
 local Players = game:GetService("Players")
 local remote = game:GetService("ReplicatedStorage").CoinsChanged -- a RemoteEvent
 
-local function show(userId: Kura.Id, balance: number)
-    local player = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+local function show(id: Kura.Id, balance: number)
+    local player = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
     if player ~= nil then
         remote:FireClient(player, balance)
     end
 end
 
 -- Every change after the load.
-coins.changed(function(userId, new)
-    show(userId, new.balance)
+coins.changed(function(id, new)
+    show(id, new.balance)
 end)
 -- The value at the load, which fires no `changed`.
-store.observe(function(userId)
-    local held = store.read(userId, coins)
+store.observe(function(id)
+    local held = store.read(id, coins)
     if held ~= nil then
-        show(userId, held.balance)
+        show(id, held.balance)
     end
     return nil
 end)
@@ -451,7 +457,7 @@ type Settings = { music: number, language: string }
 
 return function(services: Kura.Services)
     -- A second instance beside the game's, for data with no value: no owner and no lease, so a
-    -- player who changes server never waits for it. Its own `game` prefix: an unlocked instance
+    -- player who changes server never waits for it. Its own `storeName`: an unlocked instance
     -- never takes a record of the session mode.
     local settingsData = Kura.createStore({
         services = services,

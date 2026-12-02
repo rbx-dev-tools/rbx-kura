@@ -21,7 +21,7 @@ Keep Studio data apart from the live game's by giving Studio its own store name,
 ```luau
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
-local Kura = require(ServerStorage.Kura)
+local Kura = require(ServerStorage.Packages.Kura)
 
 local TEST_PLACE_ID = 1234567890 -- the id of your test place
 

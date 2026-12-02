@@ -202,7 +202,9 @@ local exampleGame = createExampleGame()
 
 exampleGame.start()
 MarketplaceService.ProcessReceipt = function(receipt)
-    return Enum.ProductPurchaseDecision[exampleGame.processReceipt(receipt)]
+    return if exampleGame.processReceipt(receipt) == "PurchaseGranted"
+        then Enum.ProductPurchaseDecision.PurchaseGranted
+        else Enum.ProductPurchaseDecision.NotProcessedYet
 end
 ```
 

@@ -93,7 +93,9 @@ Kura.bindPlayers(store, {
 })
 
 game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
-    return Enum.ProductPurchaseDecision[shop.receipts.process(receiptInfo)]
+    return if shop.receipts.process(receiptInfo) == "PurchaseGranted"
+        then Enum.ProductPurchaseDecision.PurchaseGranted
+        else Enum.ProductPurchaseDecision.NotProcessedYet
 end
 ```
 
@@ -114,11 +116,13 @@ end
 <!-- example: modules/receiptsBound -->
 ```luau
 MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, function(receiptInfo)
-    return Enum.ReceiptDecision[receipts.processBound(receiptInfo)]
+    return if receipts.processBound(receiptInfo) == "Processed"
+        then Enum.ReceiptDecision.Processed
+        else Enum.ReceiptDecision.NotProcessedYet
 end, receipts.products())
 ```
 
-A gift bought for someone else is a `handleWith` grant that calls `inbox.send` of the [transfers](transfers.md) module with an empty debit. `send` asks a save at once; that save waits until the purchase id is in memory too, so the gift and its purchase id always leave in the same write.
+A gift bought for someone else is a `handleWith` grant that calls `inbox.send` of the inbox module (see [transfers](transfers.md)) with an empty debit. `send` asks a save at once; that save waits until the purchase id is in memory too, so the gift and its purchase id always leave in the same write.
 
 A product has one handler at a time. Binding it again replaces its handler, with the warning `receipts: the product 1234567890 had a handler, which this one replaces`, so a game that reads its product ids from place attributes binds again when they change. The function a binding returns removes that binding only: once another replaced it, it does nothing. A product with no handler is never granted: its receipt answers `NotProcessedYet`, and the platform asks again until a handler exists. A purchase already granted still answers `PurchaseGranted` after its handler was removed or replaced, because the purchase ids are checked before any handler is looked up. After a change of the products, call `BindReceiptHandler` again with the new `products()`.
 

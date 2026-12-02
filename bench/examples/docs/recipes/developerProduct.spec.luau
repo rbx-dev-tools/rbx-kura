@@ -18,7 +18,8 @@ return function(spec: SpecTypes.Spec)
                 return marketplace
             end,
         }
-        local enum = { ProductPurchaseDecision = { PurchaseGranted = "granted", NotProcessedYet = "not yet" } }
+        -- `any`: a plain table stands for the enums, whose types only the engine can make.
+        local enum: any = { ProductPurchaseDecision = { PurchaseGranted = "granted", NotProcessedYet = "not yet" } }
         developerProduct(store, shared.coins, game, enum)
         expect.truthy(store.loadAsync(USER).ok)
         local processReceipt = marketplace.ProcessReceipt

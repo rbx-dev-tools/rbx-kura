@@ -7,7 +7,7 @@ type Settings = { music: number, language: string }
 
 return function(services: Kura.Services)
     -- A second instance beside the game's, for data with no value: no owner and no lease, so a
-    -- player who changes server never waits for it. Its own `game` prefix: an unlocked instance
+    -- player who changes server never waits for it. Its own `storeName`: an unlocked instance
     -- never takes a record of the session mode.
     local settingsData = Kura.createStore({
         services = services,

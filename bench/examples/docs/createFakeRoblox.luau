@@ -117,7 +117,8 @@ local function createFakeRoblox(world: TestingTypes.MemoryWorld, jobId: string):
         end,
     }
     local Instance = { new = newInstance }
-    local Enum = {
+    -- `any`: a plain table stands for the enums, whose types only the engine can make.
+    local Enum: any = {
         ProductPurchaseDecision = { PurchaseGranted = "PurchaseGranted", NotProcessedYet = "NotProcessedYet" },
     }
     local function warn(message: string)

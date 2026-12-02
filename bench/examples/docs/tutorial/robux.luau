@@ -3,12 +3,12 @@
 local ReceiptsModule = require("../../../../modules/receipts")
 local TutorialTypes = require("./TutorialTypes")
 
--- The Roblox globals are parameters, `any`: see `TutorialTypes.Script`.
+-- The Roblox globals are parameters: see `TutorialTypes.Script`.
 return function(
     game: any,
     task: any,
     Instance: any,
-    Enum: any,
+    Enum: RobloxEnums,
     warn: (message: string) -> (),
     workspace: any,
     library: TutorialTypes.Library
@@ -73,7 +73,9 @@ return function(
 
     --- piece process
     MarketplaceService.ProcessReceipt = function(receiptInfo)
-        return Enum.ProductPurchaseDecision[receipts.process(receiptInfo)]
+        return if receipts.process(receiptInfo) == "PurchaseGranted"
+            then Enum.ProductPurchaseDecision.PurchaseGranted
+            else Enum.ProductPurchaseDecision.NotProcessedYet
     end
     --- end piece
 

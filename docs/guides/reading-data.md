@@ -32,9 +32,9 @@ The table it answers is **frozen**: changing a field raises an error. Change dat
 ```luau
 -- Called with the coins of every player held now, of every player loaded later, and after
 -- every change. What it returns stops it.
-local stop = coins.observe(function(userId, data)
-    if type(userId) == "number" then
-        show(userId, data.balance)
+local stop = coins.observe(function(id, data)
+    if type(id) == "number" then
+        show(id, data.balance)
     end
 end)
 ```

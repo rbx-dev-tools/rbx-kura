@@ -5,12 +5,12 @@
 local TutorialTypes = require("../tutorial/TutorialTypes")
 local createExampleGame = require("./exampleGame")
 
--- The Roblox globals are parameters, `any`: see `TutorialTypes.Script`.
+-- The Roblox globals are parameters: see `TutorialTypes.Script`.
 return function(
     game: any,
     task: any,
     Instance: any,
-    Enum: any,
+    Enum: RobloxEnums,
     warn: (message: string) -> (),
     _workspace: any,
     library: TutorialTypes.Library
@@ -24,7 +24,9 @@ return function(
 
     exampleGame.start()
     MarketplaceService.ProcessReceipt = function(receipt)
-        return Enum.ProductPurchaseDecision[exampleGame.processReceipt(receipt)]
+        return if exampleGame.processReceipt(receipt) == "PurchaseGranted"
+            then Enum.ProductPurchaseDecision.PurchaseGranted
+            else Enum.ProductPurchaseDecision.NotProcessedYet
     end
     --- end
 end

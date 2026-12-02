@@ -2,12 +2,12 @@
 -- coins, all or nothing. Its pieces are the lines the page shows as new.
 local TutorialTypes = require("./TutorialTypes")
 
--- The Roblox globals are parameters, `any`: see `TutorialTypes.Script`.
+-- The Roblox globals are parameters: see `TutorialTypes.Script`.
 return function(
     game: any,
     task: any,
     Instance: any,
-    Enum: any,
+    Enum: RobloxEnums,
     warn: (message: string) -> (),
     workspace: any,
     library: TutorialTypes.Library

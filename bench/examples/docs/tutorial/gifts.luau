@@ -4,12 +4,12 @@ local InboxModule = require("../../../../modules/inbox")
 local ReceiptsModule = require("../../../../modules/receipts")
 local TutorialTypes = require("./TutorialTypes")
 
--- The Roblox globals are parameters, `any`: see `TutorialTypes.Script`.
+-- The Roblox globals are parameters: see `TutorialTypes.Script`.
 return function(
     game: any,
     task: any,
     Instance: any,
-    Enum: any,
+    Enum: RobloxEnums,
     warn: (message: string) -> (),
     workspace: any,
     library: TutorialTypes.Library
@@ -105,7 +105,9 @@ return function(
     })
 
     MarketplaceService.ProcessReceipt = function(receiptInfo)
-        return Enum.ProductPurchaseDecision[receipts.process(receiptInfo)]
+        return if receipts.process(receiptInfo) == "PurchaseGranted"
+            then Enum.ProductPurchaseDecision.PurchaseGranted
+            else Enum.ProductPurchaseDecision.NotProcessedYet
     end
 
     -- Each loaded player gets leaderstats, kept up to date, removed when their session ends.
