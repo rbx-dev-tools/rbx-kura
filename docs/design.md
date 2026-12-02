@@ -2744,8 +2744,8 @@ fires `applied` with no delta, so a module that counts applications (receipts) s
   The list with what each means is in `docs/reference/api.md`. `Moved.reason`, `Tried.reason`, the
   plug-ins' `allow`, `moveBlocked` and `changeBlocked`, and every internal refusal are typed
   with it, so a reason cannot be added anywhere without being added here. One union, so a game
-  matching on `result.reason` ends with `exhaustiveMatch(result.reason)` and both solvers report a
-  missing branch. The old solver narrows the tag and not the table, so the match is on
+  matching on `result.reason` ends with `exhaustiveMatch(result.reason)`, a helper of its own
+  (35.5), and both solvers report a missing branch. The old solver narrows the tag and not the table, so the match is on
   `result.reason`, never on `result`. `bench/fixtures/matchEveryReason.luau` is that match;
   `lune run analyze` writes it again once per branch with that branch removed and requires each
   copy to be reported, under both solvers.
@@ -6114,3 +6114,54 @@ Roblox. Changes live in memory and are dropped with the server. Listing versions
 are reads and go to Roblox. It is refused on a live server, as `"memory"` is: the changes of its
 players would be lost. `"memory"` stays in-process tables, so every Play starts from the
 defaults; the docs say so.
+
+### 35.4 A fresh start on join
+
+`freshOnJoin` (A34), an option of the instance, off by default: a player who **joins** starts from
+the defaults of every slice of the store, and what they do is **kept across teleports** between
+the game's servers. The game decides where, typically a test place that shares the store of the
+live places: `freshOnJoin = game.PlaceId == DEV_PLACE_ID`.
+
+**Telling a join from a teleport.** `TeleportData` comes from the client and proves nothing (N2),
+so the record says it. The write of a teleport (E9) is a release: when `releaseReason` is still
+`Teleported`, `saveTransform` marks the released owner `handoff = true`. Any other release (a
+departure, a release asked for meanwhile, the shutdown, a request from another server) leaves no
+mark, and write 1 of the next owner writes a new owner with none, so the mark lives from the
+teleport's write to the next acquisition. A teleport that fails after its release
+(`SendFailed`, `TeleportInitFailed`, an unknown write that had landed) is loaded again here and
+finds the mark: the player stays, nothing is cleared.
+
+**Clearing.** `freshRule` decides the rule once per load, `freshStart` applies it inside write 1,
+in the branch that takes the record only (never a record another server holds, never the write of
+a release request): the record taken has no slice, no migration version and no codec version, so
+every declared slice starts from its default and slices of other places go too. The key is
+written cleared by write 1 itself, so a crash right after loses nothing the player did. The zones
+of the modules stay (purchases granted, transfers, transactions, orders): they are facts of the
+record and clearing them would break exactly once. A quiet load (a tool's) and a world record are
+never cleared, and a record refused at load (`Corrupt`, `NewerData`) is still refused.
+
+**Slots and member records** (N7) are records of their own, loaded later and maybe on another
+server. The profile cleared on a join names its visit in the zone `meta.fresh`, `{ visit }`, the
+session id of that load, which teleports carry. A slot or a member record loaded while this server
+holds the profile of its player is cleared unless its own zone names the same visit, and then
+names it: a slot reset in the first place of a visit keeps what the player did in it after a
+teleport, and a slot from an earlier visit starts fresh. Loaded with no profile held, or with a
+profile that did not start fresh, it is kept: its visit is unknown.
+
+**Limits.** A teleport whose player never arrives and who leaves the departure before
+`TeleportInitFailed` leaves the mark: that player's next join keeps the data of their last visit,
+once. Write 1 does not compare the time of the release with its own clock (no duration is ever
+computed across clocks, A20). `mode = "unlocked"` is refused with the option at creation: it has
+no write that takes a record.
+
+Specs: `freshStart.spec` (the rules, pure), `freshOnJoin.spec` (a join clears, a teleport keeps,
+a failed teleport reloads with the data, a slot follows the profile's visit, a quiet load clears
+nothing), `saveTransform.spec` (the mark on a teleport's release only). Scenario
+`teleportFreshOnJoin` of the bench.
+
+### 35.5 `exhaustiveMatch` leaves the entry
+
+The entry exports what a game cannot write itself. `exhaustiveMatch` is three lines, so it left
+the entry: the library keeps it in `src/libraries` for its own matches, and the page
+[Reasons](reference/reasons.md#handling-a-reason) shows the helper a game copies where it matches
+on `result.reason`.

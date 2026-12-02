@@ -63,6 +63,7 @@ local soup = require("./stories/soup")
 local stolenReleasedThenOldWrites = require("./stories/stolenReleasedThenOldWrites")
 local switchOffDuringTrade = require("./stories/switchOffDuringTrade")
 local switchesUnreadable = require("./stories/switchesUnreadable")
+local teleportFreshOnJoin = require("./stories/teleportFreshOnJoin")
 local teleportInitFailed = require("./stories/teleportInitFailed")
 local teleportSaveFailed = require("./stories/teleportSaveFailed")
 local teleportSaveUnknown = require("./stories/teleportSaveUnknown")
@@ -111,6 +112,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     teleportSaveFailed,
     teleportSaveUnknown,
     teleportInitFailed,
+    teleportFreshOnJoin,
     viewWhileHeld,
     sharedBank,
     sharedCounter,

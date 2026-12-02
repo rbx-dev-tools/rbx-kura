@@ -104,7 +104,7 @@ return function(spec: SpecTypes.Spec)
                 expect.equal(result.missing, "teleport")
             end
         end
-        expect.equal(found, 4)
+        expect.equal(found, 5)
     end)
 
     spec.test("each teleport scenario plays its case on the core, and breaches nothing", function(expect)

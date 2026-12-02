@@ -126,6 +126,7 @@ local function createKuraAdapter(
             rollout = options.build.rollout,
             budgetReserve = options.budgetReserve,
             renewSeconds = options.build.renewSeconds or renewSeconds,
+            freshOnJoin = if unlocked then nil else options.build.freshOnJoin,
             viewReadsPerMinute = options.viewReadsPerMinute,
             -- Slots and member records (N7, N8): an unlocked instance holds no value and no lease,
             -- so it keeps to profiles.

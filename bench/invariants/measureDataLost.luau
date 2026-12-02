@@ -27,8 +27,8 @@ local measureDataLost: InvariantTypes.Check = function(facts, report)
 
     for _, event in facts.events do
         local user, amount = event.user, event.amount
-        if user and facts.erasedAt[user] == event.seq then
-            -- Erased on purpose: what the player had is not lost data.
+        if user and (facts.erasedAt[user] == event.seq or facts.freshJoins[event.seq]) then
+            -- Erased, or cleared by a join under `freshOnJoin`, on purpose: not lost data.
             seen[user] = nil
         elseif user and amount and not event.ghost then
             if event.kind == "loaded" then

@@ -94,6 +94,10 @@ export type Build = {
     -- The renewal period the build sets, for a library that has the option (`renewSeconds`): nil
     -- keeps the adapter's. Only the core reads it.
     renewSeconds: number?,
+    -- A player who joins a server of this build starts from the defaults, and keeps what they do
+    -- across teleports (A34), for a library that has the option (`freshOnJoin`, capability
+    -- `freshOnJoin`). Only the core reads it.
+    freshOnJoin: boolean,
 }
 
 -- What becomes of a teleport once the game calls TeleportService: the player arrives at the other
@@ -208,6 +212,7 @@ export type BuildChanges = {
     brokenValidate: boolean?,
     leak: number?,
     renewSeconds: number?,
+    freshOnJoin: boolean?,
 }
 
 export type Inspection = {

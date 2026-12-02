@@ -25,6 +25,7 @@ local function input(revision: number, changed: { [string]: boolean }?): Session
             return (versions.settings or 0) > 2
         end,
         release = false,
+        handoff = false,
         releaseRevisions = {},
         savedRevision = 0,
         written = WRITTEN,

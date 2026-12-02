@@ -49,7 +49,6 @@ return function(spec: SpecTypes.Spec)
             createRobloxServices = Kura.createRobloxServices,
             bindPlayers = Kura.bindPlayers,
             perItem = Kura.perItem,
-            exhaustiveMatch = Kura.exhaustiveMatch,
             createReceipts = Kura.createReceipts,
             createInbox = Kura.createInbox,
             createTransactions = Kura.createTransactions,

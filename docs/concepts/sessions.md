@@ -36,6 +36,7 @@ Every field, who writes it, and why it is there. A field is absent while it is e
 | `meta.lastSession` | core | the session and revision of the owner's last write | one entry, about 80 bytes | E1 | before the first owner write |
 | `meta.written` | core | who made the last write: build, server, place, time, whether the owner | one entry, about 125 bytes | I5, A20 | never |
 | `meta.clock` | core | the count of sessions, the holder, the service's stamp of the last owner write | one entry, about 160 bytes | A31, A20 | never once a player loaded it |
+| `meta.fresh` | core | the visit the slices started from their defaults in, under `freshOnJoin` | one entry, about 50 bytes | A34 (a slot follows the visit of its profile) | unless `freshOnJoin` cleared the record |
 | `meta.release` | core | a request to the holder to save and release | one entry, about 125 bytes | P4 | while no server asks |
 | `meta.versions` | core | the migration version of each slice | one number per slice | S2, S3 | while no slice has a migration |
 | `meta.codecs` | core | the codec version of each slice | one number per slice | S4 | while no slice has a codec |

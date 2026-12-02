@@ -76,6 +76,9 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
     local environment: ControlTypes.Environment = readEnvironment(services.server)
     local warnedOptions: { [string]: boolean } = {}
     local settings = resolveOptions(config, nil, nil, environment, warnedOptions, services.report.warn)
+    if settings.freshOnJoin and settings.mode == "unlocked" then
+        error("freshOnJoin needs the session mode: an unlocked instance has no load that takes a record (C3)", 0)
+    end
     local naming = resolveContext(config.storeName, config.testers, config.acknowledgedReset)
     -- The storage is chosen once, before any load (A18): every call of the instance, and of the
     -- modules built on its host, goes through this port. The services the game gave are left as

@@ -13,8 +13,8 @@ git submodule ([Getting started](docs/getting-started.md)).
 `require(ServerStorage.Kura)` gives everything a game uses:
 
 - **Core**: `createStore(options)`, `createRobloxServices(options?)`,
-  `bindPlayers(store, messages?)`, `perItem(items, count)`, `exhaustiveMatch(reason)`,
-  `buildName`, `parseName`, `erasurePatterns(manifest, testers?)`, `readPages(list, wait, draw)`,
+  `bindPlayers(store, messages?)`, `perItem(items, count)`, `buildName`,
+  `parseName`, `erasurePatterns(manifest, testers?)`, `readPages(list, wait, draw)`,
   `noYield(fn, ...)` and `callGame(detect, fn, ...)`.
 - **Modules**, each created on the instance: `createReceipts`, `createGamePasses`, `createInbox`,
   `createDrops`, `createTransactions`, `createSwitches`, `createAudit` with `createAnalyticsSink`
@@ -446,6 +446,16 @@ Every call that takes a function of a slice's data is a method of the handle `sl
   current build, and writes each loaded value back in every older pair the files show and loads
   it again, so a `down` that loses something fails. The game hands in its file and JSON functions ([Studio and
   testing](docs/guides/studio-and-testing.md#snapshots-and-past-records)).
+
+### Fresh start on join, and a smaller entry (design 35.4, 35.5)
+
+- **`freshOnJoin`**, an option of the store (A34): a player who joins starts from the defaults of
+  every slice, and keeps what they do across teleports between the game's servers. The game sets
+  it where it wants it: `freshOnJoin = game.PlaceId == DEV_PLACE_ID`. The load that takes the
+  profile clears its slices in the key, unless a teleport released it; a slot or a member record
+  follows the profile this server holds. Refused with `mode = "unlocked"`.
+- **Removed: `exhaustiveMatch` from the entry.** A game that ends its matches with it writes the
+  three lines of [Reasons](docs/reference/reasons.md#handling-a-reason) itself.
 
 ### Known limits
 

@@ -16,7 +16,7 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 
 ## Handling a reason
 
-Match on `result.reason`, never on `result`: the old type solver narrows a tag only. End the match with `Kura.exhaustiveMatch(reason)`, and a reason your game forgot is an error of the analysis under both solvers, today and when the library adds one. This function sorts every reason by what a game does about it:
+Match on `result.reason`, never on `result`: the old type solver narrows a tag only. End the match with a call to a three-line helper of your own, `exhaustiveMatch`, whose argument is `never`: a reason your game forgot is then an error of the analysis under both solvers, today and when the library adds one. The library does not export it, so a game copies it where it matches. This function sorts every reason by what a game does about it:
 
 <!-- example: reference/adviceFor -->
 ```luau
@@ -25,6 +25,12 @@ local Kura = require(game:GetService("ServerStorage").Kura)
 -- "retry": try again in a moment. "tell": tell the player. "ignore": nothing to do.
 -- "fix": a bug of the game. "operator": a person must look, and the data stays as it is.
 type Advice = "retry" | "tell" | "ignore" | "fix" | "operator"
+
+-- Called after the last case: its argument is `never` once every case is handled, so a reason
+-- added to the union and to no branch is an error of the analysis, under both solvers.
+local function exhaustiveMatch(value: never): never
+    error(`no case for {tostring(value)}`)
+end
 
 local function adviceFor(reason: Kura.Reason): Advice
     if reason == "NotLoaded" or reason == "NotConfirmed" or reason == "Busy" then
@@ -66,7 +72,7 @@ local function adviceFor(reason: Kura.Reason): Advice
     elseif reason == "Corrupt" or reason == "MigrationFailed" or reason == "UnknownKeys" then
         return "operator"
     end
-    return Kura.exhaustiveMatch(reason)
+    return exhaustiveMatch(reason)
 end
 ```
 

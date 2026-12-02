@@ -315,7 +315,16 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "config.options",
                 what = "the options of `createStore({ services = services, ... })` not written yet",
                 expect = {
-                    items = { "mode", "freezeValues", "strictUpdates", "writes", "maxBytes", "debug", "detectYields" },
+                    items = {
+                        "mode",
+                        "freezeValues",
+                        "strictUpdates",
+                        "writes",
+                        "maxBytes",
+                        "debug",
+                        "detectYields",
+                        "freshOnJoin",
+                    },
                 },
                 -- The old solver's autocomplete offers no field of the options table, though the
                 -- call is not generic. A misspelt option is refused when the instance is created.

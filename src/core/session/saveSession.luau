@@ -149,6 +149,8 @@ local function saveSession(
             end,
             removed = session.removed,
             release = release,
+            -- A release asked for meanwhile replaced the reason: only a teleport's write marks it.
+            handoff = release and session.releaseReason == "Teleported",
             releaseRevisions = session.releaseRevisions,
             savedRevision = session.savedRevision,
             written = stampWritten(services),
