@@ -42,6 +42,12 @@ A second entry, `testing` (`require(PlayerData.testing)` in a game, `src/testing
 
 The game hands in its files and its JSON (`SnapshotFiles`: `read(path)`, nil when missing, `write(path, contents)`, `list(folder)`; `Json`: `encode`, `decode`), so the entry loads nothing of Lune. A buffer in a stored form is kept as `{ "$buffer": "<base64>" }`. [Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records) shows the spec of a game.
 
+Tools that run in Lune over Open Cloud, outside any Roblox server, live in `tools/` of the repository and in neither entry:
+
+| Function | What it is |
+|---|---|
+| `placeCloudOrder(call, request, orderId)`, `refundCloudOrder(call, refund)` (`tools/orders`) | [Placing an order from outside the game](../modules/orders.md#placing-an-order-from-outside-the-game): what `orders.place` and `orders.refund` do, through the data store entries of Open Cloud, with the same transform and the same answers. `call` is `{ transport, apiKey, target = { universeId, store, key }, written, limits? }`; `cloudStamp(os.time())` gives `written`. `lune run order` is their command line. |
+
 ## Configuration
 
 `createPlayerData` takes `game` and `dataVersion`, and optionally `environment`, `place`, `testRun` and the options. Every option, with the scopes it can be set at, its default and what Studio does with it, is in [Options](options.md).
