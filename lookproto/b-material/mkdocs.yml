@@ -1,0 +1,132 @@
+# Prototype B: stock MkDocs Material reading docs/ in place. Only the home page differs:
+# home_page.py serves ../home-b.md for docs/index.md.
+site_name: rbx-playerdata
+site_description: Player data for Roblox games that does not lose or duplicate what players own.
+site_url: https://rbx-dev-tools.github.io/rbx-playerdata/
+repo_url: https://github.com/rbx-dev-tools/rbx-playerdata
+repo_name: rbx-dev-tools/rbx-playerdata
+edit_uri: edit/main/docs/
+copyright: MPL-2.0. A community library, not affiliated with Roblox Corporation.
+
+docs_dir: ../../docs
+site_dir: site
+# Pages open from disk too (file://), for the zip.
+use_directory_urls: false
+
+strict: true
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+  anchors: warn
+
+hooks:
+  - ../../docs-hooks/repo_links.py
+  - home_page.py
+
+theme:
+  name: material
+  custom_dir: overrides
+  language: en
+  icon:
+    logo: material/database-lock
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light
+
+markdown_extensions:
+  - tables
+  - toc:
+      permalink: true
+  - admonition
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - attr_list
+  - md_in_html
+
+plugins:
+  - search
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/rbx-dev-tools/rbx-playerdata
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Guides:
+      - Guides:
+          - The example game: guides/example-game.md
+          - Recipes: guides/recipes.md
+          - Studio and testing: guides/studio-and-testing.md
+          - Codecs for Roblox types: guides/roblox-codecs.md
+          - Deploying a format change: guides/deploying-a-format-change.md
+          - Troubleshooting: guides/troubleshooting.md
+      - Concepts:
+          - Order of execution: concepts/order-of-execution.md
+          - Sessions and the lease: concepts/sessions.md
+          - When value can move: concepts/moving-value.md
+          - Named operations: concepts/operations.md
+          - Modules as plug-ins: concepts/modules.md
+          - Writing a small module: concepts/writing-a-module.md
+      - Guarantees:
+          - What is promised: guarantees.md
+          - Compared with ProfileStore: comparison.md
+  - Modules:
+      - Receipts: modules/receipts.md
+      - Game passes: modules/game-passes.md
+      - Transfers and dropped items: modules/transfers.md
+      - Orders, holds and refunds: modules/orders.md
+      - Trades (hardening): modules/trades.md
+      - Audit and switches (hardening): modules/audit-and-switches.md
+      - Player text (hardening): modules/player-text.md
+  - Reference:
+      - API: reference/api.md
+      - Options: reference/options.md
+      - Reasons: reference/reasons.md
+  - Internals:
+      - Requirements: requirements.md
+      - Design of the core: design.md
+      - The bench: bench.md
+      - Baseline, ProfileStore: bench-baseline.md
+      - Transfers, proof: transfers.md
+      - Immutability, a study: immutability.md
+      - Values, buffers and codecs: values.md
+      - Studio tests: studio.md
+      - Transactions, proof: transactions.md

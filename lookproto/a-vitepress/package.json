@@ -1,0 +1,13 @@
+{
+  "name": "rbx-playerdata-look-a",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare-content": "node prepare.mjs",
+    "build": "node prepare.mjs && vitepress build",
+    "preview": "vitepress preview --port 4173"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

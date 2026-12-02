@@ -1,0 +1,60 @@
+/* Prototype B: stock Material, one brand colour and the home hero. Nothing else. */
+:root,
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #0f766e;
+  --md-primary-fg-color--light: #14b8a6;
+  --md-primary-fg-color--dark: #115e59;
+  --md-accent-fg-color: #0d9488;
+}
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #134e4a;
+  --md-accent-fg-color: #2dd4bf;
+  --md-typeset-a-color: #5eead4;
+}
+
+.pd-hero {
+  text-align: center;
+  padding: 2.5rem 0 1.5rem;
+}
+.pd-hero h1 {
+  font-size: 3rem;
+  font-weight: 800;
+  margin-bottom: 0.2rem;
+  color: var(--md-primary-fg-color);
+}
+[data-md-color-scheme="slate"] .pd-hero h1 {
+  color: #2dd4bf;
+}
+.pd-hero h1 .headerlink {
+  display: none;
+}
+.pd-hero__text {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0 0 0.8rem;
+}
+.pd-hero > p:not(.pd-hero__text) {
+  max-width: 38rem;
+  margin-left: auto;
+  margin-right: auto;
+  color: var(--md-default-fg-color--light);
+}
+.pd-hero .md-button {
+  margin: 0.4rem 0.2rem;
+}
+
+/* Four feature cards on one row on a wide screen. */
+.md-typeset .grid.cards {
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+/* Dark: buttons in the light teal, the header stays deep. */
+[data-md-color-scheme="slate"] .md-typeset .md-button {
+  color: #5eead4;
+  border-color: #5eead4;
+}
+[data-md-color-scheme="slate"] .md-typeset .md-button--primary {
+  color: #042f2e;
+  background-color: #2dd4bf;
+  border-color: #2dd4bf;
+}
