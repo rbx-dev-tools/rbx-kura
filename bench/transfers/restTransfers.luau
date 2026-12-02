@@ -37,7 +37,8 @@ end
 
 local function restTransfers(stage: TransferTypes.Stage): boolean
     local world = stage.world
-    -- By index: a clone of the list would lose the generic calls of the orders module (old solver).
+    -- The nodes as they are now: a node added on the way is not one of them. By index: the old
+    -- solver drops the generic members of a node from a clone of the list.
     for index = 1, #stage.nodes do
         local node = stage.nodes[index]
         if node.server.status() == "running" then
@@ -47,7 +48,6 @@ local function restTransfers(stage: TransferTypes.Stage): boolean
         end
     end
     stage.sleep(RELEASE_SECONDS)
-    -- By index: a clone of the list would lose the generic calls of the orders module (old solver).
     for index = 1, #stage.nodes do
         local node = stage.nodes[index]
         node.server.crash()

@@ -24,7 +24,6 @@ local function createWire(services: ServiceTypes.Services): CoreRunTypes.Wire
             return known
         end
         local inner = services.dataStores.get(name)
-        local remove = inner.RemoveAsync
         local port: ServiceTypes.DataStore = {
             UpdateAsync = function(_, key: string, transform: ServiceTypes.Transform): (unknown, ServiceTypes.KeyInfo?)
                 local path = `{name}/{key}`
@@ -49,12 +48,17 @@ local function createWire(services: ServiceTypes.Services): CoreRunTypes.Wire
             SetAsync = function(_, key: string, value: unknown): string
                 return inner:SetAsync(key, value)
             end,
-            -- The removal of an erasure (requirement X5), when the port of the server has one.
-            RemoveAsync = if remove ~= nil
-                then function(_, key: string): (unknown, ServiceTypes.KeyInfo?)
-                    return remove(inner, key)
+            -- The decision key of a trade, removed by its coordinator (design 11.4).
+            RemoveAsync = function(_, key: string): (unknown, ServiceTypes.KeyInfo?)
+                if cut[`{name}/{key}`] then
+                    error(CoreRunFormat.CUT_ERROR, 0)
                 end
-                else nil,
+                local remove = inner.RemoveAsync
+                if remove == nil then
+                    error("the data store port of this server has no RemoveAsync", 0)
+                end
+                return remove(inner, key)
+            end,
         }
         ports[name] = port
         return port

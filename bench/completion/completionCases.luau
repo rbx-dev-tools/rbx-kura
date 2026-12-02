@@ -505,6 +505,36 @@ local cases: { CompletionTypes.Fixture } = {
             },
         },
     },
+    {
+        path = "bench/completion/fixtures/tradeFeature.luau",
+        cases = {
+            {
+                marker = "transactions",
+                what = "the calls of the transactions module",
+                expect = { items = { "busy", "outcome", "step", "transact" }, exact = true },
+            },
+            {
+                marker = "step.wrong",
+                what = "a step given what its operation does not take is a type error",
+                expect = { error = "string" },
+            },
+            {
+                marker = "trade.result",
+                what = "`result.` in `settled` of a trade: `ok` until it is checked",
+                expect = { items = { "ok" } },
+            },
+            {
+                marker = "drops",
+                what = "the calls of the dropped items",
+                expect = { items = { "drop", "kind", "onGround", "pickUp", "takeBack" }, exact = true },
+            },
+            {
+                marker = "drop.wrong",
+                what = "a drop given what the operations of its kind do not take is a type error",
+                expect = { error = "number" },
+            },
+        },
+    },
     -- The example game of the getting started page: no mark, it must analyse clean as it is.
     { path = "bench/examples/docs/game/exampleGame.luau", cases = {} },
     {

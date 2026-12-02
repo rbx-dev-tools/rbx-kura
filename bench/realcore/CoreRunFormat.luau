@@ -10,7 +10,8 @@ local PLAYERS: { [string]: number } = {
     crashTakeover = 1234567894,
     taskEnd = 1234567895,
     view = 1234567896,
-    support = 1234567897,
+    trade = 1234567897,
+    support = 1234567898,
 }
 table.freeze(PLAYERS)
 
@@ -58,6 +59,7 @@ return table.freeze({
         "view",
         "leaseUnconfirmed",
         "crashTakeover",
+        "trade",
         "renewals",
         "budgetHold",
         "support",
@@ -89,6 +91,14 @@ return table.freeze({
     PLAYERS = PLAYERS,
     -- The second record of the hand-over: a record of the world, named by a string.
     WORLD_ID = "chest",
+    -- The trade: the role that plays it, the world record that sells, what the player is given
+    -- first and what it pays, and how long the coordinator is given to remove the decision key
+    -- once the trade settled.
+    TRADE_ROLE = "C",
+    TRADE_WORLD_ID = "stall",
+    TRADE_COINS = 30,
+    TRADE_PRICE = 12,
+    DECISION_WAIT_SECONDS = 15,
     SLICE_KEY = "progress",
 
     -- A role stops starting scenarios when less than their need is left of this. Open Cloud stops

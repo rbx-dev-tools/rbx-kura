@@ -5,8 +5,8 @@
 -- The module is a plug-in of the core and knows it only through `PlayerDataTypes.Host`, the
 -- interface every module is built on (design 11.1). Sessions, results, pendings, steps and the
 -- plug-in itself are the core's types; what is declared here is the module's own. The decision
--- key lives outside the records, behind `DecisionStore`, because the data store port of the core
--- has no removal.
+-- key lives outside the records, behind `DecisionStore`: the built-in one over the data store port
+-- of the instance (`createDecisionStore`), or one the game gives.
 local PlayerDataTypes = require("../../PlayerDataTypes")
 
 -- Any handle that carries the name of a declared operation: the core's `Operation<A, R>` does.
@@ -140,6 +140,8 @@ export type State = {
     -- The plug-in the module registered: what the core runs its decided steps for.
     plugin: PlayerDataTypes.Plugin,
     decisions: DecisionStore,
+    -- The name of the data store of the built-in decision store; nil when the game gave its own.
+    decisionStore: string?,
     raise: (message: string) -> (),
     limits: Limits,
     -- By session id.
@@ -151,7 +153,9 @@ export type State = {
 }
 
 export type Config = {
-    decisions: DecisionStore,
+    -- Where the decisions are written. When absent, the built-in store: a data store of the
+    -- instance named by the naming function, "<game>.decisions.<env>.v<n>" (design 11.4).
+    decisions: DecisionStore?,
     -- The switch that closes transactions (X1). "trades" when absent.
     channel: string?,
     abortSeconds: number?,
@@ -160,8 +164,13 @@ export type Config = {
 }
 
 export type Transactions = {
-    -- One step, for the list `transact` takes.
-    step: (id: PlayerDataTypes.Id, operation: OperationRef, args: unknown) -> PlayerDataTypes.OperationStep,
+    -- One step, for the list `transact` takes: a named operation of the game on the record of
+    -- `id`, and what it is given, checked against the operation's own argument.
+    step: <A, R, T>(
+        id: PlayerDataTypes.Id,
+        operation: PlayerDataTypes.Operation<A, R, T>,
+        args: A
+    ) -> PlayerDataTypes.OperationStep,
     -- All the steps or none of them. Never yields: the `Pending` settles later.
     transact: (steps: { PlayerDataTypes.OperationStep }) -> PlayerDataTypes.Pending<nil>,
     -- What the records of a transaction hold about it, read fresh. Yields. For a transaction that

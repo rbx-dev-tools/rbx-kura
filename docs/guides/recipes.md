@@ -488,6 +488,66 @@ end
 
 An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the templates of `generateErasureTemplates` ([Several records per player](../reference/api.md#several-records-per-player)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
 
+## A strict shape for a slice
+
+A slice keeps the fields its stored value has, even those its type does not name: a field an old build left, or a newer build added, stays in the value and is saved again. A game that wants one slice closed gives it a strict `validate`. Types are erased at run time, so the validator is the one place that says which fields exist, an optional field (`lastDaily: number?`) and a nested record (`pet`) included. A stored value that fails it refuses the load as `Corrupt`, or as `MigrationFailed` when a step of this load produced it, and is never reset to the default.
+
+<!-- example: recipes/strictShape -->
+```luau
+type Pet = { name: string, nickname: string? }
+type Profile = { balance: number, lastDaily: number?, pet: Pet }
+
+-- Luau refines `type(value) == "table"` to `table`, a type it will neither index nor iterate:
+-- the cast says what the check just proved.
+local function asTable(value: unknown): { [unknown]: unknown }?
+    if type(value) == "table" then
+        return value :: { [unknown]: unknown }
+    end
+    return nil
+end
+
+-- A pet: a `name`, an optional `nickname`, and no other field.
+local function isPet(value: unknown): boolean
+    local pet = asTable(value)
+    if pet == nil then
+        return false
+    end
+    for key in pet do
+        if key ~= "name" and key ~= "nickname" then
+            return false
+        end
+    end
+    return type(pet.name) == "string" and (pet.nickname == nil or type(pet.nickname) == "string")
+end
+
+-- A profile: a `balance`, an optional `lastDaily`, a `pet`, and no other field. A load whose
+-- stored value fails it is refused as `Corrupt` or `MigrationFailed`, and never reset.
+local function isProfile(value: unknown): boolean
+    local profile = asTable(value)
+    if profile == nil then
+        return false
+    end
+    for key in profile do
+        if key ~= "balance" and key ~= "lastDaily" and key ~= "pet" then
+            return false
+        end
+    end
+    return type(profile.balance) == "number"
+        and (profile.lastDaily == nil or type(profile.lastDaily) == "number")
+        and isPet(profile.pet)
+end
+
+return function(playerData: PlayerData.PlayerData)
+    return playerData.slice<<Profile>>({
+        key = "profile",
+        default = { balance = 0, pet = { name = "" } },
+        validate = isProfile,
+    })
+end
+```
+
+A game may use `t.strictInterface` from the `t` library instead of writing the validator by hand; nothing here runs it, since the repository holds no third-party library. To refuse a slice no build declares, rather than a field, set `unknownSlices = "refuse"` ([options](../reference/options.md#unknownslices)).
+
 ## Repair a corrupt record
 
 A load refused as `Corrupt` copied the raw value of the record to a quarantine key before it answered, left the record's own key as it was, and fired `signals.corrupt`. Nothing is ever reset to defaults: report the signal to your monitoring, then an admin reads the copy and either restores a fixed record or erases it.

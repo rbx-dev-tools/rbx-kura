@@ -1,0 +1,179 @@
+/* The home page (docs/index.md on overrides/home.html), laid out as a VitePress home: a hero
+ * with the name in a gradient and the logo on a soft glow, then four feature cards. */
+
+.md-content__inner:has(.pd-home) {
+  max-width: 57.6rem;
+  margin: 0 auto 3.2rem;
+  padding: 0;
+  padding-top: 0;
+}
+.md-content__inner:has(.pd-home)::before {
+  display: none;
+}
+
+/* ── Hero ──────────────────────────────────────────────────────────────── */
+.pd-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  padding: 3.2rem 0 1.6rem;
+}
+.pd-hero__main {
+  flex: 0 1 30rem;
+}
+.md-typeset .pd-hero h1 {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: var(--pd-hero-gradient);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  font-size: 2.8rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.md-typeset .pd-hero h1 .headerlink {
+  display: none;
+}
+.md-typeset .pd-hero__text {
+  margin: 0;
+  color: var(--pd-text);
+  font-size: 2.8rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.md-typeset .pd-hero__tagline {
+  margin: 0.6rem 0 0;
+  color: var(--pd-text-2);
+  font-size: 1.2rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.md-typeset .pd-hero .md-button {
+  margin: 1.6rem 0.6rem 0 0;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 1.2rem;
+  background-color: var(--pd-bg-mute);
+  color: var(--pd-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 2rem;
+  text-decoration: none;
+}
+.md-typeset .pd-hero .md-button:hover {
+  background-color: var(--pd-divider);
+}
+.md-typeset .pd-hero .md-button--primary {
+  background-color: var(--pd-button-bg);
+  color: var(--pd-on-brand);
+}
+.md-typeset .pd-hero .md-button--primary:hover {
+  background-color: var(--pd-button-hover);
+  color: var(--pd-on-brand);
+}
+.pd-hero__image {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+}
+.pd-hero__image::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16rem;
+  height: 16rem;
+  border-radius: 50%;
+  background: var(--pd-glow);
+  filter: blur(68px);
+  opacity: 0.5;
+  transform: translate(-50%, -50%);
+}
+[data-md-color-scheme="slate"] .pd-hero__image::before {
+  opacity: 0.35;
+}
+.md-typeset .pd-hero__image p {
+  margin: 0;
+}
+.md-typeset .pd-hero__image img {
+  position: relative;
+  width: 16rem;
+}
+@media screen and (max-width: 60em) {
+  .pd-hero {
+    flex-direction: column-reverse;
+    text-align: center;
+  }
+  .md-typeset .pd-hero h1,
+  .md-typeset .pd-hero__text {
+    font-size: 1.8rem;
+  }
+  .md-typeset .pd-hero__image img {
+    width: 9rem;
+  }
+}
+
+/* ── Feature cards ─────────────────────────────────────────────────────── */
+.md-typeset .pd-features.grid.cards {
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.8rem;
+  margin: 1.6rem 0 0;
+}
+.md-typeset .pd-features.grid.cards > ul > li {
+  padding: 1.2rem;
+  border: none;
+  border-radius: 0.6rem;
+  background-color: var(--pd-bg-soft);
+  box-shadow: none;
+  font-size: 0.7rem;
+  line-height: 1.7;
+  color: var(--pd-text-2);
+}
+.md-typeset .pd-features.grid.cards > ul > li > p {
+  margin: 0;
+}
+.md-typeset .pd-features.grid.cards > ul > li > p:nth-child(2) {
+  margin: 1rem 0 0.4rem;
+  color: var(--pd-text);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.md-typeset .pd-features__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.3rem;
+  vertical-align: top;
+  background-color: var(--pd-bg-mute);
+}
+[data-md-color-scheme="slate"] .md-typeset .pd-features__icon {
+  background-color: var(--pd-divider);
+}
+.md-typeset .pd-features__icon svg {
+  width: 1.2rem;
+  max-height: 1.2rem;
+}
+
+/* ── Below the cards ───────────────────────────────────────────────────── */
+.pd-home-body {
+  margin-top: 1.6rem;
+}
+.pd-features__icon--blue {
+  color: #3b82f6;
+}
+.pd-features__icon--orange {
+  color: #f97316;
+}
+.pd-features__icon--green {
+  color: #65a30d;
+}
+.pd-features__icon--teal {
+  color: #14b8a6;
+}

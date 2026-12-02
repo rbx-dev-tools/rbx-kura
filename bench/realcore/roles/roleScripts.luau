@@ -1,5 +1,5 @@
--- What each role plays, in order. A and B play every scenario against each other; C only joins
--- as the second taker of `crashTakeover`. All three then hold records of their own for the
+-- What each role plays, in order. A and B play every scenario against each other; C plays the
+-- trade alone, then joins as the second taker of `crashTakeover`. All three then hold records of their own for the
 -- `renewals` measurement, at the same time, which is the last thing C does: its task ends on a
 -- release, in its main thread (`runRole`). D measures the budgets and E plays the support tools,
 -- each alone. `needs` is the time a script may take, in seconds: a
@@ -20,6 +20,7 @@ local requestTaker = require("./requestTaker")
 local supportHolder = require("./supportHolder")
 local taskEndHolder = require("./taskEndHolder")
 local taskEndWatcher = require("./taskEndWatcher")
+local tradeHolder = require("./tradeHolder")
 local viewHolder = require("./viewHolder")
 local viewWatcher = require("./viewWatcher")
 
@@ -44,6 +45,7 @@ local roleScripts: { [string]: { CoreRunTypes.RoleScript } } = {
         { scenario = CoreRunFormat.TASK_END, needs = 50, run = taskEndWatcher },
     },
     C = {
+        { scenario = "trade", needs = 60, run = tradeHolder },
         { scenario = "crashTakeover", needs = 100, run = crashTaker },
         { scenario = CoreRunFormat.RENEWALS, needs = 60, run = renewalsHolder },
     },

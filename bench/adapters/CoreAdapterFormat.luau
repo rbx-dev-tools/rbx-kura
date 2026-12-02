@@ -1,4 +1,9 @@
 -- Constants of the adapter of this repository's core (`createPlayerDataAdapter`).
+local TransactionFormat = require("../../src/modules/transactions/TransactionFormat")
+local buildName = require("../../src/core/naming/buildName")
+
+local GAME = "bench"
+local DATA_VERSION = 1
 
 -- The channel of the core's `allow` each transfer of `gameTransfers` goes through, which the
 -- switch of that name closes (X1, design 11.6). Typed as a map: it is indexed by any name.
@@ -20,8 +25,8 @@ table.freeze(UNLOCKED_STATES)
 
 local CoreAdapterFormat = {
     -- The game prefix and the data version of the naming context (design 11.7).
-    GAME = "bench",
-    DATA_VERSION = 1,
+    GAME = GAME,
+    DATA_VERSION = DATA_VERSION,
     -- The one slice the test game's data lives in.
     SLICE_KEY = "game",
     -- Where a build that renames the slice keeps it, and the migration that moves it there, a move
@@ -33,11 +38,16 @@ local CoreAdapterFormat = {
     PRODUCT = 501,
     CHANNELS = CHANNELS,
     -- The kind of dropped item of the test game and the transfer of its pick-up (drops module),
-    -- and the store of the decision keys of the transactions module, which the naming function
-    -- does not name yet (docs/transactions.md).
+    -- and the store of the decision keys the built-in decision store of the transactions module
+    -- names for this game (design 11.4).
     DROP_KIND = "Game.item",
     PICK_UP_TRANSFER = "pickUp",
-    DECISION_STORE = "bench.decisions",
+    DECISION_STORE = buildName(
+        { game = GAME, environment = "test", dataVersion = DATA_VERSION },
+        TransactionFormat.DECISION_KIND,
+        nil,
+        false
+    ).store,
     UNLOCKED_STATES = UNLOCKED_STATES,
     -- One change of the game in this many goes as a mixed `applyAll` (requirement A19, design
     -- 29.4): an update step that copies the data, then the operation on what it left.

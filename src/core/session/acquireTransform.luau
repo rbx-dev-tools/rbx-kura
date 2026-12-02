@@ -64,11 +64,10 @@ local function holderOf(input: Input): RecordTypes.ClockHolder
 end
 
 -- The service's stamp of the last owner write before this acquisition (A20, design 29.5), as the
--- fold left it in the stored value: nil for a tool's quiet load, and when the fold is not up to
--- date with the epoch the record had before this acquisition (a session of a build that does not
--- fold came between, and its stamp is missing): never guessed.
-local function lastOwnerWrite(input: Input, clock: RecordTypes.Clock?, before: number): number?
-    if not input.request or clock == nil or clock.epoch ~= before then
+-- fold left it in the stored value: nil for a tool's quiet load, and when no owner write was ever
+-- folded (a first session): never guessed.
+local function lastOwnerWrite(input: Input, clock: RecordTypes.Clock?): number?
+    if not input.request or clock == nil then
         return nil
     end
     return clock.ownerWrite
@@ -121,8 +120,8 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             zones = record.zones,
             sessions = sessions,
             isNew = input.request and sessions == 1,
-            -- The fold this very write 1 made, against the epoch the record had before it.
-            ownerWrite = lastOwnerWrite(input, clock, owner.epoch - 1),
+            -- The fold this very write 1 made.
+            ownerWrite = lastOwnerWrite(input, clock),
         }
         return nil, adopted
     end
@@ -144,7 +143,7 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             zones = zones,
             sessions = sessions,
             isNew = input.request and sessions == 1,
-            ownerWrite = lastOwnerWrite(input, readClock(record.zones), owner.epoch),
+            ownerWrite = lastOwnerWrite(input, readClock(record.zones)),
         }
         return taken, took
     end

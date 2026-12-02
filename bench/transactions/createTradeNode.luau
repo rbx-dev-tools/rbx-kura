@@ -1,14 +1,17 @@
 -- One simulated server of the transaction scenarios: the node of the transfer scenarios (the
 -- core of the library, the transfers module, the coins and the bag of the test game), with the
--- transactions module registered on the same host, or the naive transaction in its place.
+-- transactions module registered on the same host, or the naive transaction in its place. The
+-- module keeps its decisions in its built-in store, as a game that passes none does, over the
+-- fake data stores of the server and their faults.
 local PlayerDataTypes = require("../../src/PlayerDataTypes")
+local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
 local TransactionTypes = require("../../src/modules/transactions/TransactionTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createDecisionStore = require("./createDecisionStore")
 local createNode = require("../transfers/createNode")
-local createTransactions = require("../../src/modules/transactions/createTransactions")
 local naiveTransact = require("./naiveTransact")
+local registerTransactions = require("../../src/modules/transactions/registerTransactions")
 local sweepPortsOf = require("./sweepPortsOf")
 local sweepTransactions = require("../../src/modules/transactions/sweepTransactions")
 
@@ -30,6 +33,7 @@ local function createTradeNode(
 ): TradeTypes.Node
     local base = createNode(world, name)
     local core = base.core
+    -- What the naive transaction and its sweep use; the module makes its own.
     local decisions = createDecisionStore(base.server, world)
     core.operation({ name = "Coins.adopt", slice = "coins", run = adopt })
     core.operation({ name = "Bag.adopt", slice = "bag", run = adopt })
@@ -60,12 +64,18 @@ local function createTradeNode(
         if change ~= nil then
             change(host)
         end
-        local made, madeState = createTransactions(host, {
-            decisions = decisions,
+        local made, madeState = registerTransactions(host, {
             maxParticipants = options and options.maxParticipants,
             abortSeconds = options and options.abortSeconds,
         })
+        if madeState.decisionStore ~= TradeFormat.DECISION_STORE then
+            error(
+                `the built-in decision store is "{madeState.decisionStore}", the scenarios read "{TradeFormat.DECISION_STORE}"`,
+                0
+            )
+        end
         transactions, state = made, madeState
+        decisions = madeState.decisions
         transact = made.transact
     else
         transact = function(steps: { PlayerDataTypes.OperationStep }): TradeTypes.Pending

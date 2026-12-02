@@ -246,31 +246,31 @@ local mutants: { TradeTypes.Mutant } = {
         new = "state.holds[session.sessionId] = nil",
     },
 
-    -- createTransactions
-    { file = "createTransactions", old = "if not host.supports(hook) then", new = "if false then" },
+    -- registerTransactions
+    { file = "registerTransactions", old = "if not host.supports(hook) then", new = "if false then" },
     -- Ordinary game code changes a reserved slice, and a committed step then refuses.
     {
-        file = "createTransactions",
+        file = "registerTransactions",
         old = 'return if reserves(state.holds[session.sessionId], slice) then "Busy" else nil',
         new = "return nil",
     },
     {
-        file = "createTransactions",
+        file = "registerTransactions",
         old = "        state.holds[session.sessionId] = nil\n    end)",
         new = "    end)",
     },
     {
-        file = "createTransactions",
+        file = "registerTransactions",
         old = "while state.active > 0 and waited < TransactionFormat.CLOSE_SECONDS do",
         new = "while false do",
     },
     {
-        file = "createTransactions",
+        file = "registerTransactions",
         old = "while state.active > 0 and waited < TransactionFormat.CLOSE_SECONDS do",
         new = "while waited < TransactionFormat.CLOSE_SECONDS do",
     },
     {
-        file = "createTransactions",
+        file = "registerTransactions",
         old = "return mergeTransaction(stored, memory, state.limits.outcomesKept)",
         new = "return mergeTransaction(memory, memory, state.limits.outcomesKept)",
     },

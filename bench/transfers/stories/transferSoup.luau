@@ -14,7 +14,7 @@ local scenario: TransferTypes.Scenario = {
         local nodes: { TransferTypes.Node } = { stage.node("A"), stage.node("B"), stage.node("C") }
         local home: { [number]: TransferTypes.Node } = {}
         local bags: { [number]: { string } } = {}
-        -- By server name: a table keyed by the node would compare its generic calls (old solver).
+        -- By node name: the old solver refuses a table keyed by a type with generic members.
         local ground: { [string]: { string } } = {}
         for _, node in nodes do
             ground[node.name] = {}

@@ -141,6 +141,11 @@ export type Host = {
     -- game cannot place.
     recordOf: (id: Id) -> string,
     locate: (record: string) -> NamingTypes.Name?,
+    -- The data store a module keeps keys of its own in, outside every record, named by the naming
+    -- function from the context of the instance (N3): "<game>.<kind>.<env>.v<n>", then the place
+    -- and the test run. Raises on a kind that is not a part of a name. Reached through
+    -- `services.dataStores`, it follows the storage the instance chose (A18).
+    storeName: (kind: string) -> string,
     -- The session this server holds on a record, from `loaded` until a release is asked for.
     sessionOf: (record: string) -> Session?,
     -- Whether that very session still holds its record: from `resolveOnLoad` until its end.

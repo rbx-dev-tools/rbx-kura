@@ -26,9 +26,6 @@ export type Definition = {
     doubleRun: boolean?,
     replayCheck: boolean?,
     validateEveryWrite: boolean?,
-    unknownFields: ControlTypes.UnknownKeys?,
-    -- Fields the default cannot hold because their type is optional (A21), as paths: "lastDaily", "pet.nickname".
-    optional: { string }?,
     -- The kind of record that holds the slice (N7); nil for a profile and a world record.
     kind: NamingTypes.RecordKind?,
 }
@@ -70,10 +67,6 @@ export type Entry = {
     -- Each new value is checked whole on its stored form, with its depth and the path of what is
     -- wrong (I6, design 20.4), instead of on its new tables only.
     validateEveryWrite: boolean,
-    -- Whether a field of the stored value the default does not declare refuses the load (A21).
-    unknownFields: ControlTypes.UnknownKeys,
-    -- The paths `unknownFields = "refuse"` does not search: the optional fields of the slice (A21).
-    optional: { [string]: boolean },
     -- The frozen tables of this slice's values already checked, with their estimated size in
     -- bytes (design 19.4): weak, so a table no value holds any more is forgotten.
     checked: { [unknown]: number },
@@ -208,13 +201,8 @@ export type Prepared = {
     removed: { string }?,
 }
 
--- What `findUnknownKeys` looks at besides the record (A21): the kind of the record (N7), and the
--- value of each live slice once the steps ran, as the load will hold it.
-export type UnknownKeysOptions = { kind: NamingTypes.RecordKind?, values: { [string]: unknown } }
-
--- The slice a load found unknown, or the slice holding a field it does not declare, and the path
--- of that field in the value ("" for a slice no one declares).
-export type UnknownKey = { slice: string, path: string }
+-- The slice a load found in the record that no one declares (A21).
+export type UnknownKey = { slice: string }
 
 -- What a slice became in a write: the live value that was encoded, the stored form its codec gave,
 -- and the pair of versions it was written in (design 30.5). While the live value is that same table

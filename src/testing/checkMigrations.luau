@@ -30,8 +30,7 @@ local sliceKeys = require("./sliceKeys")
 local stepName = require("../core/slices/stepName")
 
 local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
-    local registry =
-        declaredRegistry(options.declare, { slices = options.unknownSlices, fields = options.unknownFields })
+    local registry = declaredRegistry(options.declare, options.unknownSlices)
     local unsealed = sealDeclarations(registry, "checkMigrations")
     local seal = registry.seal
     if unsealed ~= nil or seal == nil then
