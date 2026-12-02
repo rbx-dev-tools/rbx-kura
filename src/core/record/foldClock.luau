@@ -1,8 +1,7 @@
 -- The fold of requirement A20 (design 29.5), the first step of every transform of the library on a
 -- record: when the stored value was written by an owner (`meta.written.owner`, set by write 2 of a
 -- player's session), the zone `meta.clock` takes the service's stamp of that write, the
--- `UpdatedTime` of the key info the transform was given, and the epoch of the session that made
--- it. Otherwise the value is returned as it is. So the stamp of an owner write enters the record
+-- `UpdatedTime` of the key info the transform was given. Otherwise the value is returned as it is. So the stamp of an owner write enters the record
 -- at the next write, whoever makes it, and a write of a third party (a deposit while the player is
 -- away) never passes for the owner's.
 --
@@ -34,7 +33,6 @@ local function foldClock(stored: unknown, info: ServiceTypes.KeyInfo?): unknown
         clock.sessions = epoch
     end
     clock.ownerWrite = updated / 1000
-    clock.epoch = epoch
     local foldedMeta = table.clone(meta)
     foldedMeta[RecordFormat.CLOCK_ZONE] = clock
     local folded = table.clone(fields)
