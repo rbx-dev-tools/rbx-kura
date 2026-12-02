@@ -4899,3 +4899,63 @@ the first arrival.
 **Why on the host.** `bindPlayers` is built on the instance's public calls and its host, as a
 module is; a seal on the instance would be one more public call that only the loader needs.
 Totals and uniques declared late keep their own message, which already names the slice.
+
+## 32. Parity with other libraries
+
+The rows of the API parity table no requirement covered yet, one subsection each.
+
+### 32.2 What a game can know about a record (A31)
+
+Two of the owner's games compute `isFirstSession = SessionLoadCount <= 1`, and the libraries they
+left (ProfileStore and its kin) hand a profile its first session time and its count of sessions.
+Item 31 of 27.1 (A20) designed those facts with the time away and was not built: the owner made
+the times a module for later. What is built here is the smallest part of it a game asks for, in
+the very place 29.5 gave it, so nothing is stored twice when A20 lands.
+
+```luau
+-- RecordTypes
+export type Clock = { sessions: number } -- the zone meta.clock
+export type KeyFacts = { created: number, updated: number } -- seconds, the service's clock
+
+-- PlayerDataTypes
+export type RecordInfo = {
+    isNew: boolean,
+    sessions: number,
+    created: number?,
+    updated: number?,
+}
+loaded: Signal<Id, boolean, number> -- id, isNew, sessions
+info: (id: Id) -> RecordInfo? -- no yield; nil when no session is held here
+```
+
+- **The count is a zone, not a field of the core.** `meta.clock` is the name 29.5 chose. As a
+  zone it is carried as it is by every write that does not know it: the saves, the deposits of
+  the inbox, the transactions, and a build older than this one, which keeps the zones it does
+  not know (4.1). Only write 1 changes it (`countSession`), so no other transform had to learn
+  it, and no plug-in may claim the name (`createHost`). The other fields a newer build puts in
+  the zone are kept.
+- **What counts.** Write 1 of a player's load adds one. A quiet load (a tool, `resetAsync`)
+  adds nothing, and so does the `unlocked` mode, which writes nothing at a load. A write 1 run
+  again after an error, or adopted at the next turn (E2), finds its own count already in the
+  key and adds nothing more: the count is part of the complete state of write 1.
+- **A record from before the zone** starts from its epoch, the number of acquisitions it had,
+  tools' included: a played record is never taken for a new one. 29.5 counted from the first
+  load under version 8 instead; that would have told every existing player it was their first
+  session, the one thing `isNew` must not get wrong.
+- **`isNew`** is `sessions == 1` after a counted acquisition: the load that created the record,
+  or the first player load of a record a tool or a module made first (a deposit in the inbox of
+  a player who never played). An unlocked load says new when the key was absent.
+- **The times** come from the service's key info, never from a server's clock: `created` is
+  `CreatedTime`, `updated` the `UpdatedTime` of the last write of the session that landed, or of
+  the read its record was adopted on. Nothing is stored for them. They are dates to show; the
+  time away and the last owner write stay A20's.
+- **`info` and `loaded`.** `loaded` fires with the two facts, so a starter screen needs no second
+  call; a listener that takes only the id is still a listener under both solvers. `info(id)`
+  answers from memory, frozen, and nil when this server holds no session for the id.
+
+**Proofs.** `sessionInfo.spec.luau`: a created record is new, the next load on another server is
+not and counts 2, with `created` kept and `updated` moved by the service's clock; a quiet load
+does not count and the next player load is new; an acquisition that landed and raised counts
+once; a record from before the zone with epoch 3 counts 4 and is not new; a plug-in cannot claim
+the zone. The completion case `info` under both solvers, and the fixture types `loaded`'s
+arguments.

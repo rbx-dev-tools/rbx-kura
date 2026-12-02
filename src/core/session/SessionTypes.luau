@@ -125,6 +125,11 @@ export type Session = {
     cleanups: { () -> () },
     -- The log of the replay check (design 20.2), when a slice of this instance has it on.
     replay: Replay?,
+    -- The count of sessions of the record and whether this session is its first (A31), as write 1
+    -- left them; and what the key info of the last write or read of the session said.
+    sessions: number,
+    isNew: boolean,
+    keyFacts: RecordTypes.KeyFacts?,
 }
 
 -- One write the replay check logged (design 20.2): an operation with its frozen arguments, an
@@ -284,6 +289,10 @@ export type AcquireSeen = {
     prepared: SliceTypes.Prepared?,
     -- The zones of the record this session now holds: what the memory of its plug-ins starts as.
     zones: { [string]: unknown }?,
+    -- When acquired: the count of sessions of the record, this one included, and whether this is
+    -- its first player session (A31).
+    sessions: number?,
+    isNew: boolean?,
 }
 
 export type SaveInput = {

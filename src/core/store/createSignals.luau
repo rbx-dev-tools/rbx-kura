@@ -9,6 +9,7 @@ type Id = PlayerDataTypes.Id
 -- Each signal is instantiated through a typed variable: one solver does not infer the types a
 -- signal carries from the field it is assigned to.
 local createIdSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id> = createSignal
+local createLoadedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, boolean, number> = createSignal
 local createSavedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, PlayerDataTypes.SaveOutcome, number> =
     createSignal
 local createResolvedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Signal<Id, number, PlayerDataTypes.SaveOutcome> =
@@ -23,7 +24,7 @@ local createAppliedSignal: (raise: Raise, yielded: Raise?) -> PlayerDataTypes.Si
 local function createSignals(raise: Raise, detectYields: boolean): PlayerDataTypes.PlayerDataSignals
     local yielded: Raise? = if detectYields then raise else nil
     return {
-        loaded = createIdSignal(raise, yielded),
+        loaded = createLoadedSignal(raise, yielded),
         saved = createSavedSignal(raise, yielded),
         saveResolved = createResolvedSignal(raise, yielded),
         canMoveValueChanged = createMoveSignal(raise, yielded),

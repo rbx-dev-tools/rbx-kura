@@ -51,6 +51,7 @@ local resolveKinds = require("../records/resolveKinds")
 local resolveOptions = require("../control/resolveOptions")
 local restartSessions = require("../session/restartSessions")
 local schemaOf = require("../slices/schemaOf")
+local sessionInfo = require("../session/sessionInfo")
 local startRelease = require("../session/startRelease")
 local teleportSession = require("../session/teleportSession")
 local userIdOf = require("./userIdOf")
@@ -346,6 +347,10 @@ local function createPlayerData(
         sessionOf = function(id: Id): PlayerDataTypes.Session?
             local session = context.held[id]
             return if session ~= nil then session.handle else nil
+        end,
+        info = function(id: Id): PlayerDataTypes.RecordInfo?
+            local session = context.held[id]
+            return if session ~= nil then sessionInfo(session) else nil
         end,
         observe = function(bind: (id: Id) -> PlayerDataTypes.Cleanup?): PlayerDataTypes.Cleanup
             return observe(context, bind)

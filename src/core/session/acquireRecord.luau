@@ -15,6 +15,7 @@
 -- stops with "Held" as soon as the holder moved. It writes nothing else to a key it does not
 -- take.
 local PlayerDataTypes = require("../../PlayerDataTypes")
+local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local callWithin = require("../../libraries/callWithin")
@@ -24,6 +25,7 @@ local logStep = require("../report/logStep")
 local nextBackoff = require("../../libraries/nextBackoff")
 local prepareLoad = require("../slices/prepareLoad")
 local readFresh = require("./readFresh")
+local readKeyFacts = require("../record/readKeyFacts")
 local readStamp = require("../../libraries/readStamp")
 local stampWritten = require("../record/stampWritten")
 local takeoverDue = require("./takeoverDue")
@@ -85,13 +87,14 @@ local function acquireRecord(
             return "Closing"
         end
         local record, seen = context.transforms.acquire(input, fresh.value)
+        local keyInfo: ServiceTypes.KeyInfo? = nil
         local committed = false
         local sentAt = readStamp(clocks)
         if record ~= nil then
-            local last: { seen: SessionTypes.AcquireSeen? } = {}
+            local last: { seen: SessionTypes.AcquireSeen?, info: ServiceTypes.KeyInfo? } = {}
             context.budget.spend()
             local function call(): boolean
-                local value = session.store:UpdateAsync(session.name.key, function(stored, info)
+                local value, written = session.store:UpdateAsync(session.name.key, function(stored, info)
                     local new, saw = context.transforms.acquire(input, stored)
                     last.seen = saw
                     if new == nil then
@@ -100,6 +103,7 @@ local function acquireRecord(
                     local userIds, metadata = carryKeyInfo(info, session.userId)
                     return writeRecord(new), userIds, metadata
                 end)
+                last.info = written
                 return value ~= nil
             end
             local answer = callWithin(tasks.spawn, tasks.delay, tasks.resume, SessionFormat.CALL_TIMEOUT_SECONDS, call)
@@ -110,6 +114,9 @@ local function acquireRecord(
                 continue
             end
             committed = answer.value
+            if committed then
+                keyInfo = last.info
+            end
             if not committed and saw.outcome ~= "Waiting" then
                 -- A cancel that ends the load or adopts the record: the fresh read of the next
                 -- turn decides, not a value that may come from the cache.
@@ -130,6 +137,10 @@ local function acquireRecord(
             return seen.reason or "Corrupt"
         elseif seen.outcome == "Acquired" and prepared ~= nil then
             session.epoch = seen.epoch
+            session.sessions = seen.sessions or 0
+            session.isNew = seen.isNew == true
+            -- The key info of write 1, or of the read the record was taken on with no write.
+            session.keyFacts = readKeyFacts(keyInfo or fresh.info)
             session.data = prepared.data
             session.versions = prepared.versions
             session.codecs = prepared.codecs

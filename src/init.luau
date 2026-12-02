@@ -78,6 +78,7 @@ export type OperationStep = PlayerDataTypes.OperationStep
 export type UpdateStep = PlayerDataTypes.UpdateStep
 export type Session = PlayerDataTypes.Session
 export type View = PlayerDataTypes.View
+export type RecordInfo = PlayerDataTypes.RecordInfo
 export type StorageState = ServiceTypes.StorageState
 export type StorageOption = ControlTypes.StorageOption
 export type Applied = PlayerDataTypes.Applied

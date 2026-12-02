@@ -197,7 +197,9 @@ export type Applied = {
 export type Config = ConfigTypes.Config
 
 export type PlayerDataSignals = {
-    loaded: Signal<Id>,
+    -- With whether this is the first player session of the record (`isNew`) and its count of
+    -- sessions, this one included (A31).
+    loaded: Signal<Id, boolean, number>,
     saved: Signal<Id, SaveOutcome, number>,
     -- An `Unknown` save settled by what a later write read in the key (E1): `Saved` when that
     -- very revision was there, `Failed` when it can no longer land, and `Unknown` for good when
@@ -221,6 +223,20 @@ export type View = {
     held: boolean,
     -- The value of a slice this instance declares, decoded and migrated as a load would, frozen.
     read: <T>(slice: Slice<T>) -> T?,
+}
+
+-- What a game can know about a record (A31, design 32.2), read only. Times are seconds on the clock of
+-- the data store service, never a server's: dates to show, not to measure a duration with.
+export type RecordInfo = {
+    -- The session held here is the first player session of the record: the load that created it,
+    -- or the first after a tool or a module made it. Always false in a view.
+    isNew: boolean,
+    -- The player sessions the record had, this one included. A tool's quiet load does not count;
+    -- a record from before the count started from its number of acquisitions.
+    sessions: number,
+    -- When the key was created, and its last write this server saw. Nil when no key info came.
+    created: number?,
+    updated: number?,
 }
 
 -- The calls of an instance bound to one player's profile (A24), from `forPlayer(player)`: each is
@@ -287,6 +303,9 @@ export type PlayerData = {
     waitForLoad: (id: Id, maxSeconds: number?) -> Result<Session>,
     -- The session this server holds for an id, nil when it holds none.
     sessionOf: (id: Id) -> Session?,
+    -- What this server knows of the record it holds for an id (A31), frozen; nil when it holds none.
+    -- Never yields.
+    info: (id: Id) -> RecordInfo?,
 
     -- The records of a player beyond the profile (N7, N8): its save slots and what it has in each
     -- world, of the kinds the configuration declares. `createRecordAsync` lists the record in the

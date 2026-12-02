@@ -55,6 +55,9 @@ local function createHost(context: SessionTypes.Context): PlayerDataTypes.Host
             if RecordFormat.CORE_FIELDS[zone] ~= nil then
                 error(`the plug-in "{plugin.name}" names the zone "{zone}", a field of the core`, 0)
             end
+            if zone == RecordFormat.CLOCK_ZONE then
+                error(`the plug-in "{plugin.name}" names the zone "{zone}", the clock of the core (A31)`, 0)
+            end
         end
         if #plugin.zones > 0 and plugin.merge == nil then
             error(`the plug-in "{plugin.name}" owns zones and has no merge`, 0)

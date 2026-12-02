@@ -64,6 +64,7 @@ Five notions: **slice**, **read**, **update**, **operation**, **observe**. The c
 | `teleportAsync(id, send, cancelled?)` | yes | Saves and releases the record in one write, then calls `send`, the game's call to `TeleportService`, only when that write is `Saved`. When the teleport does not happen the reason says why (`Releasing`, `Busy`, `SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`) and the player keeps a session here, the same one or the record loaded again. |
 | `viewAsync(id)` | yes, unless the record is held here or the view is kept | Reads a record without taking it (A17): one read of the key, never a write, so a profile card, a public inventory or the visit of an absent player costs no session. Answers a `View`: `exists` (false when the key holds nothing: `read` then answers `nil`, never the defaults), `held` (another server holds the record, and this is what it last saved, at most a renewal period behind its memory), and `read(slice)`, the value decoded and migrated as a load would, frozen, typed by the slice. A record held here is answered from memory. Kept `viewSeconds` for every caller of the server; calls in flight for one record share one read. Refused with `Limited` before anything is sent when the server's read budget is down to what its loads need, or past `viewReadsPerMinute`, so a view never delays a load; with a load's reasons (`NewerData`, `Corrupt`, `Erased`, `MigrationFailed`, `OtherMode`), and `ReadFailed` when the read failed. Nothing that moves value may rest on a view: it may be stale, and it grants nothing. |
 | `sessionOf(id)` | no | The session this server holds for an id, or `nil`. |
+| `info(id)` | no | What this server knows of the record it holds for an id (A31), frozen, or `nil` when it holds none: `isNew` (this session is the record's first player session), `sessions` (the player sessions it had, this one included; a tool's quiet load does not count, and a record from before the count starts from its acquisitions), `created` and `updated` (seconds on the clock of the data store service, from its key info: the creation of the key and the last write of this session that landed). Dates to show, never a duration to compute against `os.time`. Read only. |
 | `releaseAsync(session)` | yes | Saves and releases a session. |
 | `observe(bind)` | no | Calls `bind` for every held session, now and later; what it returns runs when the session ends. |
 | `nameOf(id)` | no | The store and key of a record. |
@@ -119,7 +120,7 @@ On `playerData.signals`, each with `connect(listener)` returning a cleanup:
 
 | Signal | Fires when |
 |---|---|
-| `loaded` | A session is held, after every plug-in finished its load work. |
+| `loaded` | A session is held, after every plug-in finished its load work. With `isNew`, true for the first player session of the record only, and its count of sessions, this one included (A31). |
 | `saved` | A save ended, with its outcome and revision. |
 | `saveResolved` | An `Unknown` save was settled by a later write. |
 | `canMoveValueChanged` | The answer of `canMoveValue` changed. |

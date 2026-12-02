@@ -32,6 +32,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "deleteRecordAsync",
                         "host",
                         "idOf",
+                        "info",
                         "listMembers",
                         "listRecords",
                         "loadAsync",
@@ -181,6 +182,11 @@ local cases: { CompletionTypes.Fixture } = {
                 marker = "view.read",
                 what = "the value a view gives of a slice, after a nil check (A17)",
                 expect = { items = COINS, exact = true, hover = COINS_TYPE },
+            },
+            {
+                marker = "info",
+                what = "what a game knows of a record it holds (A31)",
+                expect = { items = { "created", "isNew", "sessions", "updated" }, exact = true },
             },
             {
                 marker = "result",

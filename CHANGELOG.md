@@ -163,6 +163,10 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 - **Environments** (N3): the set `production`, `staging`, `test`, `studio` stays closed, since
   each name is a class the library acts on. [Options](docs/reference/options.md#what-is-not-an-option)
   shows how a game with several deployments names them, in `game` or in separate experiences.
+- **What a game knows of a record** (A31): `loaded` fires with `isNew`, true for the first player
+  session of the record only, and its count of sessions; `info(id)` answers them for a record held
+  here with `created` and `updated`, the service's times. Type `RecordInfo`. A listener of `loaded`
+  that takes only the id still works.
 
 ### Fixed
 
@@ -207,6 +211,9 @@ Every call that takes a function of a slice's data is a method of the handle `sl
 
 ### Changed in the stored format
 
+- **The zone `meta.clock`** (A31) keeps the count of sessions, written by the write that takes a
+  record and carried by every other. A record from before it counts from its epoch. No plug-in may
+  name a zone `clock`.
 - **Record format 2** (requirements version 9, design 30): the record keeps one migration version
   and one codec version per slice, `meta.versions` and `meta.codecs`, each omitted at 0, instead of
   the list of migration names. A record of format 1 is refused as `Corrupt`: before release the

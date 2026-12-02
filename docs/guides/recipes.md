@@ -97,6 +97,23 @@ end
 
 `beforeSave` runs when a save takes its snapshot, so the new stamp and the coins paid at the load are in the same write: a crash before it loses both, and the next load pays again, once.
 
+## A first visit
+
+<!-- example: recipes/firstVisit -->
+```luau
+-- Call it before any player is loaded. `welcome` is the game's: a tutorial, a starter screen.
+return function(playerData: PlayerData.PlayerData, welcome: (userId: number, visits: number) -> ())
+    return playerData.signals.loaded.connect(function(id, isNew, sessions)
+        -- `isNew` is true for the load that created the record, and for no other load.
+        if isNew and type(id) == "number" then
+            welcome(id, sessions)
+        end
+    end)
+end
+```
+
+`isNew` is true for the first player session of a record only: a record played before this version of the library counts its sessions from the number of times it was taken, so an existing player is never welcomed again. `playerData.info(id)` gives the same facts later, with `created` and `updated`, the times of the data store service; a grant that must happen once is still an operation with a `marker` (A26), since a welcome can fail half way.
+
 ## A purchase in a shop
 
 <!-- example: recipes/shopPurchase -->

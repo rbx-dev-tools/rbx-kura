@@ -111,6 +111,14 @@ return function(services: PlayerData.Services, userId: number)
             local _seen = seen.--[[@view.read]]balance
         end
     end
+    local info = playerData.info(userId)
+    if info ~= nil then
+        local _sessions = info.--[[@info]]sessions
+    end
+    playerData.signals.loaded.connect(function(_id, isNew, sessions)
+        local _first: boolean = isNew
+        local _count: number = sessions
+    end)
     local paid = playerData.apply(userId, spend, 10)
     local _ok = paid.--[[@result]]ok
     if paid.ok then
