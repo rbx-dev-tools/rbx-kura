@@ -4,6 +4,7 @@
 -- release) runs on a thread of that server, so a crash stops it where it stands.
 local DataStoreTypes = require("../fakes/DataStoreTypes")
 local KuraTypes = require("../../src/KuraTypes")
+local ShopTypes = require("./ShopTypes")
 local SimFormat = require("../sim/SimFormat")
 local TradeTypes = require("./TradeTypes")
 local TransferGameTypes = require("../transfers/TransferGameTypes")
@@ -23,6 +24,7 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
     local trades: { TradeTypes.Trade } = {}
     local creations: { TradeTypes.Creation } = {}
     local violations: { TradeTypes.Violation } = {}
+    local shop: ShopTypes.Shop = { purchases = {}, redemptions = {} }
 
     local function running(node: TradeTypes.Node): boolean
         return node.server.status() == "running"
@@ -77,12 +79,14 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
         nodes = nodes,
         trades = trades,
         creations = creations,
+        shop = shop,
         violations = violations,
         layout = layout,
         node = function(name: string, options: TradeTypes.NodeOptions?): TradeTypes.Node
             if #nodes == 0 and options ~= nil then
                 -- The layout of the stage is the first server's, its instances only.
                 layout.split, layout.span, layout.shareName = options.split, options.span, options.shareName
+                layout.shop = options.shop
             end
             local node = createTradeNode(world, name, library, options)
             table.insert(nodes, node)

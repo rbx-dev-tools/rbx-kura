@@ -16,6 +16,7 @@ local sameItemTwoTrades = require("./stories/sameItemTwoTrades")
 local storeSpan = require("./stories/storeSpan")
 local tradeSoup = require("./stories/tradeSoup")
 local transactionInterleaved = require("./stories/transactionInterleaved")
+local worldPurchase = require("./stories/worldPurchase")
 
 local tradeScenarios: { TradeTypes.Scenario } = {
     transactionInterleaved,
@@ -38,6 +39,7 @@ local tradeScenarios: { TradeTypes.Scenario } = {
     createFrenzyStory(true),
     deathDrop,
     storeSpan,
+    worldPurchase,
 }
 
 return tradeScenarios

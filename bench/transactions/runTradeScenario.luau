@@ -59,6 +59,7 @@ local function runTradeScenario(
         world = world,
         trades = stage.trades,
         creations = stage.creations,
+        shop = stage.shop,
         late = late,
         violations = stage.violations,
         ownerBreaches = ownerBreaches,

@@ -25,6 +25,7 @@ local CAUGHT: { [string]: { number } } = {
     chestFrenzyBatched = { 1, 2 },
     deathDrop = { 2, 3 },
     storeSpan = { 2, 4 },
+    worldPurchase = { 1, 2 },
 }
 
 local function violationsOf(scenario: TradeTypes.Scenario, library: TradeTypes.Library, seed: number): { string }
