@@ -8,12 +8,11 @@ local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
 local TransferTypes = require("../transfers/TransferTypes")
 local createPending = require("../../src/libraries/createPending")
-local groupSteps = require("../../modules/transactions/groupSteps")
 
 -- The operation that sets a slice to a whole value, by slice.
 local ADOPT: { [string]: string } = { coins = "Coins.adopt", bag = "Bag.adopt", realm = "Realm.adopt" }
 
-type Leg = { session: KuraTypes.Session, future: { KuraTypes.NamedStep } }
+type Leg = { core: TransferTypes.Core, session: KuraTypes.Session, future: { KuraTypes.NamedStep } }
 
 local started = 0
 
@@ -29,27 +28,52 @@ local function run(host: KuraTypes.Host, session: KuraTypes.Session, steps: { Ku
     return true
 end
 
-local function naiveTransact(core: TransferTypes.Core, steps: { KuraTypes.OperationStep }): TradeTypes.Pending
-    local host = core.host
+-- The instance of the server that holds the record of `id`: the first core that holds it.
+local function holderOf(cores: { TransferTypes.Core }, id: KuraTypes.Id): (TransferTypes.Core?, string)
+    for _, core in cores do
+        local record = core.host.recordOf(id)
+        if core.host.sessionOf(record) ~= nil then
+            return core, record
+        end
+    end
+    return nil, cores[1].host.recordOf(id)
+end
+
+local function naiveTransact(cores: { TransferTypes.Core }, steps: { KuraTypes.OperationStep }): TradeTypes.Pending
+    local services = cores[1].host.services
     started += 1
-    local control = createPending(`naive{started}`, host.services.tasks.resume, host.services.report.fail)
+    local control = createPending(`naive{started}`, services.tasks.resume, services.report.fail)
     local function refuse(reason: KuraTypes.Reason): TradeTypes.Pending
         control.settle("failed", { ok = false, reason = reason })
         return control.pending
     end
 
-    local ids: { [string]: KuraTypes.Id } = {}
+    -- The steps by record, each record on the instance that holds it.
+    local order: { string } = {}
+    local byRecord: { [string]: { core: TransferTypes.Core, id: KuraTypes.Id, steps: { KuraTypes.NamedStep } } } = {}
     for _, step in steps do
-        ids[host.recordOf(step.id)] = step.id
+        local core, record = holderOf(cores, step.id)
+        if core == nil then
+            return refuse("NotLoaded")
+        end
+        local entry = byRecord[record]
+        if entry == nil then
+            entry = { core = core, id = step.id, steps = {} }
+            byRecord[record] = entry
+            table.insert(order, record)
+        end
+        table.insert(entry.steps, { operation = step.operation, args = step.args })
     end
-    local grouped = groupSteps(host.recordOf, steps)
+    table.sort(order)
     local legs: { Leg } = {}
-    for _, record in grouped.participants do
+    for _, record in order do
+        local entry = byRecord[record]
+        local core, host = entry.core, entry.core.host
         local session = host.sessionOf(record)
         if session == nil then
             return refuse("NotLoaded")
         end
-        local tried = host.steps(session, grouped.steps[record], "trial", nil)
+        local tried = host.steps(session, entry.steps, "trial", nil)
         if not tried.ok then
             return refuse(tried.reason or "Refused")
         end
@@ -58,18 +82,19 @@ local function naiveTransact(core: TransferTypes.Core, steps: { KuraTypes.Operat
         local before: { KuraTypes.NamedStep } = {}
         local future: { KuraTypes.NamedStep } = {}
         for _, slice in tried.slices do
-            table.insert(before, { operation = ADOPT[slice], args = core.read(ids[record], slice) })
+            table.insert(before, { operation = ADOPT[slice], args = core.read(entry.id, slice) })
         end
-        run(host, session, grouped.steps[record])
+        run(host, session, entry.steps)
         for _, slice in tried.slices do
-            table.insert(future, { operation = ADOPT[slice], args = core.read(ids[record], slice) })
+            table.insert(future, { operation = ADOPT[slice], args = core.read(entry.id, slice) })
         end
         run(host, session, before)
-        table.insert(legs, { session = session, future = future })
+        table.insert(legs, { core = core, session = session, future = future })
     end
 
-    host.services.tasks.spawn(function()
+    services.tasks.spawn(function()
         for _, leg in legs do
+            local host = leg.core.host
             local saved = false
             if run(host, leg.session, leg.future) then
                 for _ = 1, TradeFormat.NAIVE_SAVE_TRIES do
@@ -77,7 +102,7 @@ local function naiveTransact(core: TransferTypes.Core, steps: { KuraTypes.Operat
                     if saved or not host.isHeld(leg.session) then
                         break
                     end
-                    host.services.tasks.wait(1)
+                    services.tasks.wait(1)
                 end
             end
             if not saved then

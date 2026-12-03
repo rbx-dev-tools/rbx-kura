@@ -5,7 +5,7 @@ local TradeTypes = require("./TradeTypes")
 local worldSide = require("./worldSide")
 
 local function holdWorld(node: TradeTypes.Node, worldId: string): KuraTypes.Session?
-    local core, worlds = worldSide(node)
+    local core, worlds = worldSide(node, worldId)
     local held = worlds[worldId]
     if held ~= nil and core.host.isHeld(held) then
         return held

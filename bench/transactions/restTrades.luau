@@ -9,6 +9,7 @@
 local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
 local TransferFormat = require("../transfers/TransferFormat")
+local heldWorldIds = require("./heldWorldIds")
 local readStored = require("../transfers/readStored")
 local readTrades = require("./readTrades")
 local worldSide = require("./worldSide")
@@ -50,8 +51,7 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
             for userId in table.clone(node.base.sessions) do
                 stage.leave(node, userId)
             end
-            local _, worlds = worldSide(node)
-            for worldId in table.clone(worlds) do
+            for _, worldId in heldWorldIds(node) do
                 stage.free(node, worldId)
             end
         end
@@ -63,7 +63,7 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
     end
 
     for round = 1, TradeFormat.REST_ROUNDS do
-        local rest = stage.node(`rest{round}`)
+        local rest = stage.node(`rest{round}`, stage.layout)
         local users: { number } = {}
         for _, key in world.backend.keys(TransferFormat.PLAYER_STORE) do
             local userId = userOf(key)
@@ -72,13 +72,17 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
                 stage.join(rest, userId)
             end
         end
-        -- The worlds too, by the one instance of the rest server: loading a world is what
-        -- resolves its pending transaction and credits its inbox.
+        -- The worlds too, each by the instance that holds its store on a server of the stage's
+        -- layout: loading a world is what resolves its pending transaction and credits its inbox.
         local worldIds: { string } = {}
-        for _, key in world.backend.keys(TransferFormat.WORLD_STORE) do
-            local worldId = string.sub(key, 2)
-            table.insert(worldIds, worldId)
-            stage.hold(rest, worldId)
+        for _, place in TransferFormat.RECORD_STORES do
+            if place.store ~= TransferFormat.PLAYER_STORE then
+                for _, key in world.backend.keys(place.store) do
+                    local worldId = string.sub(key, 2)
+                    table.insert(worldIds, worldId)
+                    stage.hold(rest, worldId)
+                end
+            end
         end
         waitFor(stage, TradeFormat.LOAD_SECONDS, function(): boolean
             for _, userId in users do
@@ -87,7 +91,8 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
                 end
             end
             for _, worldId in worldIds do
-                if rest.worlds[worldId] == nil then
+                local _, worlds = worldSide(rest, worldId)
+                if worlds[worldId] == nil then
                     return false
                 end
             end
@@ -115,8 +120,7 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
         rest.server.spawn(function()
             if transactions ~= nil then
                 for _, trade in stage.trades do
-                    late[trade.id] = transactions.outcomeAsync(trade.pending.id, { trade.seller, trade.buyer })
-                        or "none"
+                    late[trade.id] = transactions.outcomeAsync(trade.pending.id, { trade.payer, trade.payee }) or "none"
                 end
             end
             asked = true

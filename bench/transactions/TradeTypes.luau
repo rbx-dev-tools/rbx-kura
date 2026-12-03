@@ -27,15 +27,24 @@ export type NodeOptions = {
     host: ((host: KuraTypes.Host) -> ())?,
     maxParticipants: number?,
     abortSeconds: number?,
-    -- True for a server that holds its worlds in a second instance (`WorldInstance`), as a game
-    -- with a store of players and a store of worlds does.
+    -- True for a server that holds its worlds in a second instance (`WorldInstance`), with a store
+    -- name of its own, as a game with a store of players and a store of worlds does: the
+    -- transactions module is created over both (design 36).
     split: boolean?,
+    -- True for a server that also holds chests and loot tables in instances of their own
+    -- (`TransferFormat.EXTRA_INSTANCES`), all in the module's group: four stores. Implies `split`.
+    span: boolean?,
+    -- True for the second instance of `split` to keep the players' store name and stay out of the
+    -- group: the setup in which the inbox crosses two instances (design 11.3, 36.11).
+    shareName: boolean?,
 }
 
--- The second instance of a server that keeps players and worlds apart: the same store name, so
--- that a record name ("world/ww-1") locates the same key from either instance, and the slices,
--- operations and transfers of the test game declared again. It holds only worlds.
+-- An instance of a server beside the players': the worlds of a server made with `split`, or the
+-- chests or loot tables of one made with `span`. The slices, operations and transfers of the test
+-- game are declared again: an instance applies only what it declared, by name. It holds only
+-- string ids.
 export type WorldInstance = {
+    storeName: string,
     core: TransferTypes.Core,
     store: KuraTypes.Store,
     inbox: InboxTypes.Inbox,
@@ -52,6 +61,8 @@ export type Node = {
     server: WorldTypes.Server,
     base: TransferTypes.Node,
     library: Library,
+    -- What the server was made with: the instances it has.
+    options: NodeOptions,
     -- The module and its state, for specs. Nil on a naive node.
     transactions: TransactionTypes.Transactions?,
     state: TransactionTypes.State?,
@@ -64,6 +75,8 @@ export type Node = {
     worlds: { [string]: KuraTypes.Session },
     -- The instance of the worlds, on a server made with `split`.
     split: WorldInstance?,
+    -- The instances of chests and loot tables, on a server made with `span`, by id prefix.
+    extras: { [string]: WorldInstance },
 }
 
 -- One trade a story started: an item against coins, or a move of an item and coins between a
@@ -93,6 +106,9 @@ export type Creation = {
     pending: Pending?,
 }
 
+-- One item of a bundle and where it goes.
+export type ItemLeg = { from: KuraTypes.Id, to: KuraTypes.Id, item: string }
+
 export type Violation = { id: string, rule: string, detail: string }
 
 -- What a scenario script works with. It runs as the director thread of the world. Every action
@@ -104,6 +120,9 @@ export type Stage = {
     nodes: { Node },
     trades: { Trade },
     creations: { Creation },
+    -- The instances of the stage's servers, from the first server made: what the rest phase
+    -- makes its servers with (`split`, `span`, `shareName` only).
+    layout: NodeOptions,
     -- What a story itself found wrong.
     violations: { Violation },
     node: (name: string, options: NodeOptions?) -> Node,
@@ -124,6 +143,13 @@ export type Stage = {
     -- `from` gives `item` (when set) and `amount` coins to `to`, all or nothing, through the
     -- transactions module: a player and a world of one instance.
     move: (node: Node, from: KuraTypes.Id, to: KuraTypes.Id, item: string?, amount: number) -> Trade?,
+    -- Several items in one transaction, each leg from its giver to its receiver, with `amount` coins
+    -- from `payer` to `payee` (the leg the checks read the trade by): a death drop, a batched
+    -- session at a chest, a trade over three or four stores.
+    bundle: (node: Node, legs: { ItemLeg }, payer: KuraTypes.Id, payee: KuraTypes.Id, amount: number) -> Trade?,
+    -- Destroys an item that lies in a world, by a declared operation of the world (a despawn after
+    -- a timer): it stays in the record, marked "despawned", never silently gone. False if refused.
+    despawn: (node: Node, worldId: string, item: string) -> boolean,
     -- The same through the inbox (T3), from the instance that holds `from` to the record `to`,
     -- which may be held by the other instance of the server. Nil when refused at once.
     send: (node: Node, from: KuraTypes.Id, to: KuraTypes.Id, item: string?, amount: number) -> boolean,

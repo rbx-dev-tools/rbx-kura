@@ -6,8 +6,8 @@
 -- every player leaves and the server crashes with nobody left; the next server takes the world
 -- and a player picks up what still lies there.
 --
--- `split` keeps players and worlds in two instances and moves through the inbox; otherwise one
--- instance and one transaction per move. Checked: every item and coin across all records of
+-- `split` keeps players and worlds in two instances, one group of the transactions module (design
+-- 36); otherwise one instance. Either way one transaction per move. Checked: every item and coin across all records of
 -- players and worlds, no copy and no loss; one of the two racers gets the item, never both.
 local TradeTypes = require("../TradeTypes")
 local crashAtWrite = require("../crashAtWrite")
@@ -20,7 +20,7 @@ local function createGroundStory(split: boolean): TradeTypes.Scenario
     return {
         name = if split then "groundDropSplit" else "groundDrop",
         summary = "A player drops an item into a world record and two others race to pick it up, "
-            .. (if split then "through the inbox between two instances" else "each move one transaction")
+            .. (if split then "each move one transaction across two instances" else "each move one transaction")
             .. "; the dropper leaves mid-drop, crash at a random write, Unknown answers, and a crash "
             .. "with nobody left; the next server takes the world and the item is picked up there.",
         proves = { "T4", "T2", "T3", "T1", "I1", "P1", "T6" },
@@ -52,11 +52,7 @@ local function createGroundStory(split: boolean): TradeTypes.Scenario
             crashAtWrite(stage, a, random.integer(1, 30), if random.chance(0.5) then 0 else random.range(0.02, 0.5))
 
             local function move(node: TradeTypes.Node, from: number | string, to: number | string, item: string)
-                if split then
-                    stage.send(node, from, to, item, 1)
-                else
-                    stage.move(node, from, to, item, 1)
-                end
+                stage.move(node, from, to, item, 1)
             end
 
             local node = a

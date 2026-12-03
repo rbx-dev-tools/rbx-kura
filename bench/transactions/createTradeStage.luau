@@ -28,12 +28,12 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
         return node.server.status() == "running"
     end
 
-    -- Starts a transaction where `seller` gives `item` (when set) to `buyer` and `payer` gives
-    -- `price` coins to `payee`, and keeps it for the checks.
+    -- Starts a transaction where each leg moves its item from its giver to its receiver and `payer`
+    -- gives `price` coins to `payee`, and keeps it for the checks. `item` and `seller`, `buyer` name
+    -- the one item of a trade or a move, nil for a bundle of several.
     local function record(
         node: TradeTypes.Node,
-        seller: KuraTypes.Id,
-        buyer: KuraTypes.Id,
+        legs: { TradeTypes.ItemLeg },
         item: string?,
         price: number,
         payer: KuraTypes.Id,
@@ -48,17 +48,17 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
             local one: KuraTypes.OperationStep = { kind = "operation", id = stepId, operation = operation, args = args }
             table.insert(steps, one)
         end
-        if item ~= nil then
-            step(seller, "Bag.give", { id = item })
-            step(buyer, "Bag.receive", { id = item })
+        for _, leg in legs do
+            step(leg.from, "Bag.give", { id = leg.item })
+            step(leg.to, "Bag.receive", { id = leg.item })
         end
         local coins = { id = id, amount = price }
         step(payer, "Coins.giveGift", coins)
         step(payee, "Coins.receiveGift", coins)
         local trade: TradeTypes.Trade = {
             id = id,
-            seller = seller,
-            buyer = buyer,
+            seller = if item ~= nil then legs[1].from else payer,
+            buyer = if item ~= nil then legs[1].to else payee,
             item = item,
             price = price,
             payer = payer,
@@ -69,7 +69,8 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
         return trade
     end
 
-    return {
+    local layout: TradeTypes.NodeOptions = {}
+    local stage: TradeTypes.Stage = {
         world = world,
         random = world.scenarioRandom,
         library = library,
@@ -77,7 +78,12 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
         trades = trades,
         creations = creations,
         violations = violations,
+        layout = layout,
         node = function(name: string, options: TradeTypes.NodeOptions?): TradeTypes.Node
+            if #nodes == 0 and options ~= nil then
+                -- The layout of the stage is the first server's, its instances only.
+                layout.split, layout.span, layout.shareName = options.split, options.span, options.shareName
+            end
             local node = createTradeNode(world, name, library, options)
             table.insert(nodes, node)
             return node
@@ -132,7 +138,7 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
             item: string,
             price: number
         ): TradeTypes.Trade?
-            return record(node, seller, buyer, item, price, buyer, seller)
+            return record(node, { { from = seller, to = buyer, item = item } }, item, price, buyer, seller)
         end,
         hold = function(node: TradeTypes.Node, worldId: string)
             node.server.spawn(function()
@@ -140,7 +146,7 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
             end)
         end,
         held = function(node: TradeTypes.Node, worldId: string, timeout: number): boolean
-            local _, worlds = worldSide(node)
+            local _, worlds = worldSide(node, worldId)
             local waited = 0
             while worlds[worldId] == nil and waited < timeout and running(node) do
                 world.sleep(0.25)
@@ -149,7 +155,7 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
             return worlds[worldId] ~= nil
         end,
         free = function(node: TradeTypes.Node, worldId: string)
-            local core, worlds = worldSide(node)
+            local core, worlds = worldSide(node, worldId)
             local session = worlds[worldId]
             worlds[worldId] = nil
             if session ~= nil then
@@ -165,7 +171,21 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
             item: string?,
             amount: number
         ): TradeTypes.Trade?
-            return record(node, from, to, item, amount, from, to)
+            local legs: { TradeTypes.ItemLeg } = if item ~= nil then { { from = from, to = to, item = item } } else {}
+            return record(node, legs, item, amount, from, to)
+        end,
+        bundle = function(
+            node: TradeTypes.Node,
+            legs: { TradeTypes.ItemLeg },
+            payer: KuraTypes.Id,
+            payee: KuraTypes.Id,
+            amount: number
+        ): TradeTypes.Trade?
+            return record(node, legs, nil, amount, payer, payee)
+        end,
+        despawn = function(node: TradeTypes.Node, worldId: string, item: string): boolean
+            local core = worldSide(node, worldId)
+            return running(node) and core.apply(worldId, "Bag.despawn", { id = item }).ok
         end,
         send = function(
             node: TradeTypes.Node,
@@ -222,6 +242,7 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
             end
         end,
     }
+    return stage
 end
 
 return createTradeStage

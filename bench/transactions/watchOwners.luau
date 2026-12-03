@@ -4,8 +4,8 @@
 -- servers may write them. Returns the list the breaches are added to.
 local DataStoreTypes = require("../fakes/DataStoreTypes")
 local TradeTypes = require("./TradeTypes")
-local TransferFormat = require("../transfers/TransferFormat")
 local WorldTypes = require("../sim/WorldTypes")
+local isRecordStore = require("../transfers/isRecordStore")
 local readRecord = require("../../src/core/record/readRecord")
 local stableEncode = require("../fakes/stableEncode")
 
@@ -16,7 +16,7 @@ local function watchOwners(world: WorldTypes.World): { TradeTypes.OwnerBreach }
     local last: { [string]: Last } = {}
     local jobs: { [string]: string } = {}
     world.watchCommits(function(commit: DataStoreTypes.Commit)
-        if commit.store ~= TransferFormat.PLAYER_STORE and commit.store ~= TransferFormat.WORLD_STORE then
+        if not isRecordStore(commit.store) then
             return
         end
         local record = if commit.value ~= nil then readRecord(commit.value) else nil

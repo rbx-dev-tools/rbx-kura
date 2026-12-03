@@ -2,10 +2,11 @@
 -- the server. Yields. The id of the world is chosen by the caller from the player's record
 -- (`w<userId>-<n>`, `n` the player's next number): the idempotence key, the same at every retry.
 --
--- One instance for players and worlds: one transaction, the index and the world together
+-- One instance for players and worlds, or two in one group of the transactions module (design 36):
+-- one transaction, the index and the world together
 -- (`Realm.claim` and `Realm.found`). Its `Pending` goes into `creation`.
 --
--- Two instances, with the module: the intent first.
+-- Two instances that share a store name and no group, with the module: the intent first.
 --   1. the player's index lists the world as "creating", and that save is confirmed;
 --   2. the world is created for its owner (`Realm.found`, idempotent), and that save is confirmed;
 --   3. the player's entry turns "ready".
@@ -26,7 +27,7 @@ local function createWorldFor(node: TradeTypes.Node, userId: number, worldId: st
     if session == nil then
         return
     end
-    if node.split == nil then
+    if node.split == nil or (node.library == "ours" and not node.options.shareName) then
         if holdWorld(node, worldId) == nil then
             return
         end

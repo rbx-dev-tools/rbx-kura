@@ -48,6 +48,9 @@ local function runTradeScenario(
         if split ~= nil then
             add(split.core.counters)
         end
+        for _, extra in node.extras do
+            add(extra.core.counters)
+        end
     end
     return {
         scenario = scenario.name,
