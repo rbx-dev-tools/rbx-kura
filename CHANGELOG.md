@@ -11,6 +11,9 @@ What changes for a game that uses the library. The requirements have their own c
   not a safeguard of value. A slice that must be smaller takes a serializer of the game's own.
 - The option `returnSeconds` of the drops module: an item nobody picks up goes back to its owner
   after a fixed library constant (300 seconds), so no setting can keep it away. `maxItems` stays.
+- `shared.apply`, the shared mode with no player side (a global counter written by a server,
+  at most once): a shared value is written through a player's record with `applyFor`, exactly
+  once. `maxPending` now bounds only the erasures `forgetAsync` queues.
 - The game passes module (`kura/game_passes`) and its record zone `meta.passes`.
 - The modules `kura/rate_limit`, `kura/player_text`, `kura/audit` and `kura/switches`, the
   `channel` of transfers and transactions, and `Kura.internal.findRobloxEngine`: close a feature

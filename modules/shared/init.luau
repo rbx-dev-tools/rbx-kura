@@ -1,5 +1,5 @@
 -- The shared module of Kura, a package of its own (docs/installation.md).
--- Data several servers write at once with no owner: a guild, a global counter (P6,
+-- Data the players of several servers write together with no owner: a guild, its bank (P6,
 -- design 34). One `create` per kind of shared data.
 -- A game installs it only if it wants it, and turns it on with `create`, given the instance of
 -- the core, before any player is loaded:
@@ -32,7 +32,7 @@ export type Seen = SharedTypes.Seen
 export type State = SharedTypes.State
 
 return table.freeze({
-    -- Data several servers write at once with no owner: a guild, a global counter (P6,
+    -- Data the players of several servers write together with no owner: a guild, its bank (P6,
     -- design 34). One `create` per kind of shared data.
     create = createShared,
 })

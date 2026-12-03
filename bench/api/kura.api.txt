@@ -539,7 +539,6 @@ member shared.Sent.retry :: boolean
 member shared.Sent.seen :: number
 member shared.Sent.seq :: number
 member shared.Sent.writer :: string
-member shared.Shared.apply :: <A, R>(sharedId: string, operation: Operation<A, R, T>, args: A) -> Pending<nil>
 member shared.Shared.applyFor :: <A, R>(id: Id, sharedId: string, operation: Operation<A, R, T>, args: A) -> Pending<nil>
 member shared.Shared.default :: T
 member shared.Shared.eraseAsync :: (sharedId: string) -> Result<nil>

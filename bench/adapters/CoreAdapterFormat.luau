@@ -30,7 +30,7 @@ local CoreAdapterFormat = {
     PICK_UP_TRANSFER = "pickUp",
     DECISION_STORE = buildName({ storeName = GAME }, TransactionFormat.DECISION_KIND, nil, false).store,
     -- The shared values of the test game (capability `shared`, design 34): one guild, its bank and
-    -- its members, which holds at most `GUILD_MAX_MEMBERS`, and one counter of eggs.
+    -- its members, which holds at most `GUILD_MAX_MEMBERS`, and one counter of eggs the players add to.
     GUILD_KIND = "guild",
     GUILD_ID = "g1",
     GUILD_MAX_MEMBERS = 6,

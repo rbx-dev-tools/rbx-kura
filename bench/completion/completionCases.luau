@@ -489,7 +489,6 @@ local cases: { CompletionTypes.Fixture } = {
                 what = "the calls of a shared kind (design 34.2)",
                 expect = {
                     items = {
-                        "apply",
                         "applyFor",
                         "default",
                         "eraseAsync",

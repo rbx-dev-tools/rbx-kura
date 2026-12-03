@@ -222,14 +222,6 @@ local function createShared<T>(store: Kura.Store, definition: SharedTypes.Defini
             state.declared[SharedFormat.FORGET_OPERATION] =
                 { name = SharedFormat.FORGET_OPERATION, run = state.rules.run[SharedFormat.FORGET_OPERATION] }
         end,
-        apply = function<A, R>(sharedId: string, operation: SharedTypes.Operation<A, R, T>, args: A): Kura.Pending<nil>
-            local name = nameOf(operation)
-            local declared = state.declared[name]
-            if declared.take ~= nil or declared.give ~= nil or declared.giveBack ~= nil then
-                error(`shared {kind}: "{name}" moves value with a player: use applyFor`, 0)
-            end
-            return applyServer(state, sharedId, name, args)
-        end,
         applyFor = function<A, R>(
             id: Kura.Id,
             sharedId: string,

@@ -1,6 +1,8 @@
 -- The server path (design 34.2): an operation of a shared kind no player's record carries, at most
--- once. Never yields: it waits in the queue of its key on this server, which is lost if the server
--- crashes before it leaves. "Closing" once the server shuts down, "Limited" past `maxPending`
+-- once. Only `forgetAsync` takes it: a game writes a shared value through a player's record
+-- (`applyFor`), since the public server path was removed on 2026-12-03 by the owner. Never
+-- yields: it waits in the queue of its key on this server, which is lost if the server crashes
+-- before it leaves. "Closing" once the server shuts down, "Limited" past `maxPending`
 -- operations waiting for the key, "Invalid" for arguments a data store refuses.
 local Kura = require("./roblox_packages/Kura")
 local SharedTypes = require("./SharedTypes")

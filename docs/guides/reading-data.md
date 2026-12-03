@@ -31,7 +31,7 @@ The examples on this page use the coins of [Getting started](../getting-started.
 | To react to a change, knowing what it was | `coins.changed(fn)` | no |
 | To wait until a player who just joined is loaded | `store.waitForLoadAsync(player.UserId, seconds)` | yes |
 | The data of a player who is not on this server | `store.viewAsync(userId)` | yes |
-| A guild or a global counter | `shared.readAsync(id)` | yes |
+| A guild, or a counter the players add to | `shared.readAsync(id)` | yes |
 
 ## Read now: `read`
 
@@ -139,7 +139,7 @@ The view is a copy that grants nothing. A player playing elsewhere is seen as th
 
 ## Shared data: `readAsync`
 
-A guild or a global counter is not a player's data: it lives in a key of its own that several servers write. The [shared data module](../modules/shared.md) reads it with `shared.read(id)` (what this server saw last, no wait) and `shared.readAsync(id)` (read again when what this server saw is older than 30 seconds).
+A guild is not a player's data: it lives in a key of its own that several servers write. The [shared data module](../modules/shared.md) reads it with `shared.read(id)` (what this server saw last, no wait) and `shared.readAsync(id)` (read again when what this server saw is older than 30 seconds).
 
 ## What a read never does
 

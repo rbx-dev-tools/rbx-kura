@@ -24,7 +24,7 @@ export type Definition<T> = {
     flushSeconds: number?,
     -- How long `readAsync` answers from what this server saw before it reads the key again.
     readSeconds: number?,
-    -- Operations waiting per key on one server, beyond which `apply` answers `Limited`.
+    -- Operations of `forgetAsync` waiting per key on one server, beyond which it answers `Limited`.
     maxPending: number?,
     -- Intents waiting per player record and kind, beyond which `applyFor` answers `Limited`.
     maxIntents: number?,
@@ -75,9 +75,9 @@ export type Shared<T> = {
     withPlayer: <A, R>(operation: Operation<A, R, T>, player: PlayerSide<A>) -> (),
     -- What erasing one player from the value is (X5): pure, nil leaves the value as it is.
     forget: (fn: (data: T, userId: number) -> T?) -> (),
-    -- The server path: at most once, lost when the server crashes before it is sent. Never yields.
-    apply: <A, R>(sharedId: string, operation: Operation<A, R, T>, args: A) -> Pending<nil>,
-    -- The player path: exactly once, through an intent in the player's record. Never yields.
+    -- Exactly once, through an intent in the player's record. Never yields. A shared value is
+    -- written by players only: the server path with no player (a global counter) was removed on
+    -- 2026-12-03 by the owner, and serves only `forgetAsync`.
     applyFor: <A, R>(id: Id, sharedId: string, operation: Operation<A, R, T>, args: A) -> Pending<nil>,
     -- The value this server last saw, frozen; nil when it never saw the key. Never yields.
     read: (sharedId: string) -> T?,

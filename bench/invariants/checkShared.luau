@@ -4,7 +4,7 @@
 --
 --   bankDeposit   coins left a record for the guild's bank (`id`, `amount`)
 --   shared        an operation was accepted: "withdraw", "join", "leave" (the record side) or
---                 "hatch" (the counter, from the server)
+--                 "hatch" (the counter, through the player's record)
 --   sharedEnd     what it settled with (`result` "done", or "<status>:<reason>")
 --
 -- The guild keeps a ledger by move id. A deposit holds there what left the record and did not
@@ -12,7 +12,8 @@
 -- still waits in its record may also hold nothing yet. Every ledger entry is a move of some record,
 -- the bank is the sum of its ledger and never negative. A record is a member (`guild`) exactly when
 -- the guild lists it, unless one of its joins or leaves still waits. The counter holds every hatch
--- that settled done, and no more than were accepted and not refused.
+-- that settled done, and no more than were accepted and not refused (a hatch whose intent still
+-- waits in its record may be counted or not yet).
 local GameTypes = require("../game/GameTypes")
 local InvariantTypes = require("./InvariantTypes")
 local sortedKeys = require("../game/sortedKeys")

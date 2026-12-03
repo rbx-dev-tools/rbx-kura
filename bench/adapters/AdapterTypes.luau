@@ -102,7 +102,6 @@ export type SharedPort = {
         args: GameTypes.OperationArgs,
         settled: (result: string) -> ()
     ) -> string?,
-    apply: (settled: (result: string) -> ()) -> string?,
 }
 
 -- Where the shared values of the test game are kept, and how the checker reads one.

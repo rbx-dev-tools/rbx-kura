@@ -1,8 +1,8 @@
--- `shared`: three servers add to one shared counter at once (requirement P6, design 34), A's first
--- write landing while its call raised. The counter must hold every addition that settled done and
--- no more than were made: each is applied once, whichever server wrote and however often it was
--- sent. An addition that did not settle done is a doubt, not a failure: the server path promises
--- at most once.
+-- `shared`: three servers add to one shared counter at once (requirement P6, design 34), each
+-- through a record it loaded, A's first write landing while its call raised. The counter must hold
+-- every addition that settled done and no more than were made: each is applied once, whichever
+-- server wrote and however often it was sent. An addition that did not settle done before the task
+-- ended is a doubt, not a failure: its intent stays in the record, for the record's next load.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
 local checkScripts = require("./checkScripts")
@@ -23,6 +23,9 @@ local function checkShared(events: { CoreRunTypes.Event }, findings: CoreRunType
             return
         end
         local fields = applied.fields
+        if fields.loaded == false then
+            findings.doubt(`{role} could not load the record it writes through`)
+        end
         tried += numberOf(fields, "tried") or 0
         done += numberOf(fields, "done") or 0
         if (numberOf(fields, "done") or 0) < (numberOf(fields, "tried") or 0) then

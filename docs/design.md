@@ -5932,6 +5932,10 @@ the requirements).
 
 ## 34. The shared mode
 
+**The server path with no player (`apply`, a global counter) was removed 03/12 by the owner**: a
+shared value is written through a player's record (`applyFor`), and only `forgetAsync` keeps
+the server path inside the module. What follows on `apply` is history.
+
 Requirement P6, deferred since version 1 (29.7). Data several servers write at once with no
 single owner: a guild (its members, its bank), a global counter (eggs hatched), a custom
 leaderboard, the pot of a world event. Version 8 moved world state, a player's part of a world
@@ -6031,7 +6035,7 @@ local fresh = guilds.readAsync(guildId)                               -- Result<
   crashes. Settles `done` when the shared write applied and `give` ran; `failed` with `Refused`
   and the operation's detail, or with the reason `take` answered; `unresolved` with
   `SessionEnded` when the session ended first (the next load of the record finishes it).
-- `apply(sharedId, operation, args)`: the server path, for what no player owns (a counter, an
+- **Removed 03/12** (history): `apply(sharedId, operation, args)`: the server path, for what no player owns (a counter, an
   event pot fed by the server). At most once: an operation still queued when the server crashes
   is lost, and one that was sent may or may not have landed. An operation with `take`, `give` or
   `giveBack` raises there: value never enters a shared value from nowhere.

@@ -1,4 +1,4 @@
--- Shared data page: the smallest shared value, a counter every server adds to.
+-- Shared data page: the smallest shared value, a counter the players of every server add to.
 local Kura = require("../../../../src")
 local Shared = require("../../../../modules/shared") -- shown: local Shared = require(game:GetService("ServerStorage").Packages.Shared)
 
@@ -17,9 +17,10 @@ return function(store: Kura.Store)
         end,
     })
 
-    -- Never yields: kept in memory and written within 6 seconds, with the other servers' adds.
-    local function eggHatched()
-        counters.apply("eggs", addOne, nil)
+    -- Never yields: kept in the player's record first, then written within 6 seconds with the
+    -- other adds of this server. Exactly once, even across a crash.
+    local function eggHatched(userId: number)
+        counters.applyFor(userId, "eggs", addOne, nil)
     end
     -- Yields when this server's copy is older than 30 seconds.
     local function eggsHatched(): number?
