@@ -58,7 +58,8 @@ local function createTradeNode(
     options: TradeTypes.NodeOptions?
 ): TradeTypes.Node
     local given: TradeTypes.NodeOptions = options or {}
-    local base = createNode(world, name)
+    local budget = given.budget
+    local base = createNode(world, name, if budget then { budget = true } else nil)
     local core = base.core
     -- What the naive transaction and its sweep use; the module makes its own.
     local decisions = createDecisionStore(base.server, world)
@@ -69,7 +70,7 @@ local function createTradeNode(
     local members: { TradeTypes.WorldInstance } = {}
     if given.split or given.span or given.shareName then
         local storeName = if given.shareName then TransferFormat.GAME else TransferFormat.WORLDS_GAME
-        local worlds = createWorldInstance(base.server, world, storeName, core.services.writes)
+        local worlds = createWorldInstance(base.server, world, storeName, core.services.writes, budget)
         prepareCore(worlds.core, false)
         split = worlds
         if not given.shareName then
@@ -78,7 +79,7 @@ local function createTradeNode(
     end
     if given.span then
         for _, extra in TransferFormat.EXTRA_INSTANCES do
-            local instance = createWorldInstance(base.server, world, extra.storeName, core.services.writes)
+            local instance = createWorldInstance(base.server, world, extra.storeName, core.services.writes, budget)
             prepareCore(instance.core, false)
             extras[extra.idPrefix] = instance
             table.insert(members, instance)

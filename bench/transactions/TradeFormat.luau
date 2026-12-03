@@ -12,6 +12,17 @@ return table.freeze({
     RELEASE_SECONDS = 40,
     LOAD_SECONDS = 130,
     SETTLE_SECONDS = 400,
+    -- Past this many world records, a rest server counts `REST_PLAYERS` players for its budget
+    -- (ids from `REST_FIRST_USER`, which no record has), so it can load them all in a round.
+    REST_MANY_RECORDS = 50,
+    REST_PLAYERS = 50,
+    REST_FIRST_USER = 9000000,
+    -- The prefixes of the counters the stories of a shutdown and of a failed save measure, which
+    -- the summary of a sweep lists per scenario.
+    MEASURED = { "load.", "shutdown.", "next.", "savefail." },
+    -- The grid of `lune run transactions -- capacity`: players on the server, records it holds.
+    CAPACITY_PLAYERS = { 0, 1, 5, 10, 20 },
+    CAPACITY_RECORDS = { 5, 10, 20, 30, 50, 75, 100, 150, 200 },
     -- How long a naive coordinator keeps trying a save that does not land.
     NAIVE_SAVE_TRIES = 5,
 })

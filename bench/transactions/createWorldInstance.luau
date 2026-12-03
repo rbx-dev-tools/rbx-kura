@@ -22,9 +22,10 @@ local function createWorldInstance(
     server: WorldTypes.Server,
     world: WorldTypes.World,
     storeName: string,
-    writes: ServiceTypes.WriteWindow?
+    writes: ServiceTypes.WriteWindow?,
+    budget: boolean?
 ): TradeTypes.WorldInstance
-    local core, store = createCore(server, world, storeName, writes)
+    local core, store = createCore(server, world, storeName, writes, budget)
     local inbox = createInbox(store)
     local drops = createDrops(store, inbox)
     local coins = declareCoins(core, inbox, true)

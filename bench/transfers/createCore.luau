@@ -25,12 +25,16 @@ local function createCore(
     -- The write window of another instance of the same server, which this one shares as two
     -- instances of a live server do (`serverShareOf`): their writes, and the count of loads that
     -- numbers their session ids.
-    writes: ServiceTypes.WriteWindow?
+    writes: ServiceTypes.WriteWindow?,
+    -- True to read the request budget of the server as on Roblox (`createNodeServices`).
+    budget: boolean?
 ): (TransferTypes.Core, KuraTypes.Store)
     local counters: { [string]: number } = {}
     local warnings: { string } = {}
-    local services = createNodeServices(server, world, counters, warnings)
-    services.writes = writes
+    local services = createNodeServices(server, world, counters, warnings, budget)
+    if writes ~= nil then
+        services.writes = writes
+    end
     local store = createStore({
         services = services,
         storeName = storeName or TransferFormat.GAME,

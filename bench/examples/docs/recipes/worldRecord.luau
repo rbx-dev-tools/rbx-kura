@@ -68,7 +68,40 @@ return function(Kura: DocsTypes.Library, game: any)
         return if data ~= nil then data.regions else nil
     end
     --- end piece
+
+    --- piece chest
+    type Chest = { items: { [string]: boolean } }
+
+    -- What a world holds of value (a chest's contents, an item left on the ground) is a slice of its
+    -- record that declares it, never only a part of the region bytes.
+    local chest = worlds.slice<<Chest>>({
+        key = "chest",
+        default = { items = {} },
+        valuables = {
+            items = function(data: Chest): { [string]: boolean }
+                return data.items
+            end,
+        },
+    })
+
+    local putInChest = chest.operation({
+        name = "Chest.put",
+        run = function(data, item: string)
+            local items = table.clone(data.items)
+            items[item] = true
+            return { items = items }, nil
+        end,
+    })
+    --- end piece
     --- end
 
-    return { worlds = worlds, terrain = terrain, openWorld = openWorld, saveRegion = saveRegion, regionsOf = regionsOf }
+    return {
+        worlds = worlds,
+        terrain = terrain,
+        chest = chest,
+        putInChest = putInChest,
+        openWorld = openWorld,
+        saveRegion = saveRegion,
+        regionsOf = regionsOf,
+    }
 end

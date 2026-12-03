@@ -57,7 +57,12 @@ local function sweepTrades(
             summary.refused[reason] = (summary.refused[reason] or 0) + times
         end
         for name, amount in report.counters do
-            summary.counters[name] = (summary.counters[name] or 0) + amount
+            -- A counter named `.max` is the largest of the seeds, every other one their sum.
+            if string.sub(name, -4) == ".max" then
+                summary.counters[name] = math.max(summary.counters[name] or 0, amount)
+            else
+                summary.counters[name] = (summary.counters[name] or 0) + amount
+            end
         end
         summary.virtualSeconds += result.seconds
         summary.steps += result.steps
