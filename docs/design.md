@@ -1839,6 +1839,14 @@ export type Decision = {
 }
 ```
 
+The transaction id is `"<jobId>.<n>"`, with `n` counting the transactions this server starts,
+every instance together, on the write window the instances of the server share (23.4), as the
+session ids count the loads (7.2). A decision key keeps the decision it holds whoever wrote it, so
+two instances that share a decision store (two stores, each with `storeName = "TradeDecisions"`)
+counting apart would both name their first transaction `"<jobId>.1"`, and the second, refused at
+its prepare, would adopt the commit of the first (review m145, point 2, the last spec of
+`startTransaction.spec.luau`).
+
 **Protocol.** `transactions.transact(steps) -> Pending<nil>`.
 
 0. **Local.** Check the switch of the channel, `canMoveValue` and the absence of a `tx` for every
