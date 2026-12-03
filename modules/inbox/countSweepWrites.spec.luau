@@ -19,7 +19,9 @@ return function(spec: SpecTypes.Spec)
         expect.equal(counted.dataStores.getFresh("players", "u1234567891"), { b = 2 }, "the reads go through")
         expect.equal(budget.used(), 2, "a read is not counted")
 
-        local bare = createMemoryWorld().server("job")
+        -- Every server of the memory world carries its window, as on Roblox: take it away.
+        local bare = table.clone(createMemoryWorld().server("job"))
+        bare.writes = nil
         expect.equal(countSweepWrites(bare), bare, "no window: nothing to count in")
     end)
 end

@@ -42,8 +42,13 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     -- Servers that stopped for good, and servers whose threads are held until `thaw`.
     local stopped: { [string]: boolean } = {}
     local frozen: { [string]: boolean } = {}
+    -- What one server keeps across its instances, by job id: every call of `server` with an id is
+    -- one more instance on that server, as `serverShareOf` gives on Roblox. Its BindToClose callbacks,
+    -- its listeners of a restart, and the write window that also numbers the sessions of all its
+    -- instances, so two stores of one server never give two sessions the same id.
     local closers: { [string]: { () -> () } } = {}
     local restartListeners: { [string]: { (restartAt: number) -> () } } = {}
+    local windows: { [string]: ServiceTypes.WriteWindow } = {}
     -- The players of each server, by job id: one stage for every call of `server` with that id.
     local stages: { [string]: TestingTypes.PlayersStage } = {}
     local outage = false
@@ -167,8 +172,10 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     end
 
     local function server(jobId: string): ServiceTypes.Services
-        closers[jobId] = {}
-        restartListeners[jobId] = {}
+        closers[jobId] = closers[jobId] or {}
+        restartListeners[jobId] = restartListeners[jobId] or {}
+        local window: ServiceTypes.WriteWindow = windows[jobId] or { sent = {}, pausedUntil = 0 }
+        windows[jobId] = window
         local stage = stages[jobId] or createPlayersPort(start)
         stages[jobId] = stage
         return {
@@ -295,6 +302,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                 end,
             },
             json = json,
+            writes = window,
             -- Players a spec makes join and leave (`players(jobId)`), for `bindPlayers`.
             players = stage.port,
         }
