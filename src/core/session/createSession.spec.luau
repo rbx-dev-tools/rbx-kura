@@ -7,6 +7,7 @@ local ServiceTypes = require("../services/ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
+local bindPlayers = require("../store/bindPlayers")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("../store/createStore")
 
@@ -89,6 +90,33 @@ return function(spec: SpecTypes.Spec)
         end
         expect.equal(storedBalance(world), acknowledged, "every save a game was told of landed")
         expect.equal(ownerSession(world), "job#2", "the second instance names its session apart")
+        expect.equal(world.failures, {}, "no defect reported")
+    end)
+
+    spec.test("two feature scripts that each bind players lose nothing at the departure", function(expect)
+        local world = createMemoryWorld()
+        local services = world.server("job")
+        local first, second = feature(services), feature(services)
+        local games: { Game } = { first, second }
+        bindPlayers(first.store, nil)
+        bindPlayers(second.store, nil)
+        world.players("job").join(USER_ID)
+        local acknowledged = 0
+        for _ = 1, 6 do
+            world.advance(10)
+            for _, game in games do
+                if game.holds() then
+                    local earned = game.store.apply(USER_ID, game.earn, 3)
+                    if earned.ok and game.store.saveAsync(USER_ID) == "Saved" then
+                        acknowledged += 3
+                    end
+                end
+            end
+        end
+        world.players("job").leave(USER_ID)
+        world.advance(60)
+        expect.truthy(acknowledged > 0, "one of them held the record")
+        expect.equal(storedBalance(world), acknowledged, "every save a game was told of landed")
         expect.equal(world.failures, {}, "no defect reported")
     end)
 end
