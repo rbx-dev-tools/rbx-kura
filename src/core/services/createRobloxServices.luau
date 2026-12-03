@@ -17,6 +17,7 @@ local cancelThread = require("../../libraries/cancelThread")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local findRobloxEngine = require("./findRobloxEngine")
 local readTeleportResult = require("./readTeleportResult")
+local serverShareOf = require("./serverShareOf")
 
 type Engine = ServiceTypes.RobloxEngine
 
@@ -128,8 +129,16 @@ local function createRobloxServices(options: Options?): ServiceTypes.Services
         }
         else nil
 
+    -- One write window, one pause and one set of memory stores per engine: every instance of the
+    -- server counts against one allowance, even when each built its own services (E3).
+    local share = serverShareOf(game, function(): number
+        return os.time()
+    end)
+
     return {
         budget = budget,
+        writes = share.writes,
+        memoryStores = share.memoryStores,
         dataStores = {
             get = get,
             getFresh = function(name: string, key: string): (unknown, ServiceTypes.KeyInfo?)

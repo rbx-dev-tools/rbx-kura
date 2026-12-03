@@ -482,6 +482,82 @@ end
 
 A game may use `t.strictInterface` from the `t` library instead of writing the validator by hand; nothing here runs it, since the repository holds no third-party library. To refuse a slice no build declares, rather than a field, set `unknownSlices = "refuse"` ([options](../reference/options.md#unknownslices)).
 
+### Records that are not players
+
+A world, held by the server that runs it even with no player on it, is a record like a player's, in a second store with a name of its own. Its id is a string such as `"w-1234"`: letters, digits, `_` and `-`, never only digits (that reads as a user id that was not converted). The server loads it with `loadAsync`, changes it with operations, and the periodic saves carry it. Kura releases it at `BindToClose` with every other record, within the close budget; `releaseAsync(session)` releases it earlier, when the world closes before the server. The next server takes it as it takes a player: at once after a release, and after a crash once the crashed holder's hold has run out (about 35 seconds at the default [`renewSeconds`](../reference/options.md#renewseconds)).
+
+<!-- example: recipes/worldRecord.hold -->
+```luau
+type Terrain = { hold: string, regions: { [string]: string } }
+
+-- A second store, with a name of its own: its records are worlds, not players.
+local worlds = Kura.createStore({ storeName = "worlds" })
+local terrain = worlds.slice<<Terrain>>({ key = "terrain", default = { hold = "", regions = {} } })
+
+local takeHold = terrain.operation({
+    name = "Terrain.takeHold",
+    run = function(data, token: string)
+        return { hold = token, regions = data.regions }, nil
+    end,
+})
+
+-- The server that runs the world loads it, with no player on it. Yields. Kura releases it when
+-- the server shuts down; `worlds.releaseAsync(loaded.value)` releases it before.
+local function openWorld(worldId: string): boolean
+    local loaded = worlds.loadAsync(worldId) -- a string id: "w-1234"
+    if not loaded.ok then
+        return false
+    end
+    -- A token of this hold, made here and written by an operation.
+    local token = string.sub(game:GetService("HttpService"):GenerateGUID(false), 1, 8)
+    worlds.apply(worldId, takeHold, token)
+    return true
+end
+```
+
+The record lives in the data store `worlds.world`, under the key `ww-1234` (`worlds.nameOf("w-1234")` says so). The two stores of a server share one write budget.
+
+**Big bytes stay outside Kura.** The terrain of a world (regions of up to 4 MB a key) goes in plain DataStore keys, and a slice of the world record keeps what points at them, with the token of the hold that wrote them. The bytes are written **before** the record points at them, under a key named for the hold: a crash between the two writes leaves a key nothing points at, never a pointer to missing bytes, and a server that lost the world without knowing it writes under its own token, which the record never names, so it cannot overwrite the bytes the record points at. A key no record points at any more can be removed by a cleanup of the game.
+
+<!-- example: recipes/worldRecord.bytes -->
+```luau
+local regionStore = game:GetService("DataStoreService"):GetDataStore("worldRegions")
+
+local pointTo = terrain.operation({
+    name = "Terrain.pointTo",
+    run = function(data, args: { region: string, key: string })
+        local regions = table.clone(data.regions)
+        regions[args.region] = args.key
+        return { hold = data.hold, regions = regions }, nil
+    end,
+})
+
+-- The bytes first, under a key named for this hold; then the record points at them. Yields.
+local function saveRegion(worldId: string, region: string, bytes: buffer): boolean
+    local data = worlds.read(worldId, terrain)
+    if data == nil then
+        return false -- not held here
+    end
+    local key = `{worldId}/{region}/{data.hold}`
+    if not pcall(regionStore.SetAsync, regionStore, key, bytes) then
+        return false
+    end
+    return worlds.apply(worldId, pointTo, { region = region, key = key }).ok
+end
+
+-- One slice of a world this server does not hold: one read, never a write. Yields.
+local function regionsOf(worldId: string): { [string]: string }?
+    local view = worlds.viewAsync(worldId)
+    if not view.ok or not view.value.exists then
+        return nil
+    end
+    local data = view.value.read(terrain)
+    return if data ~= nil then data.regions else nil
+end
+```
+
+To read one slice of a world no server holds here, `viewAsync` then the slice: the same one request whatever slice is read, never a write.
+
 ## Moving players
 
 ### Teleport a player

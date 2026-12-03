@@ -32,6 +32,10 @@ local CoreAdapterFormat = {
     -- One change of the game in this many goes as a mixed `applyAll` (requirement A19, design
     -- 29.4): an update step that copies the data, then the operation on what it left.
     MIXED_STEP_EVERY = 3,
+    -- The world records of the test game (capability `worlds`): the store name of their own
+    -- instance, and the one slice of a world.
+    WORLD_STORE = "worlds",
+    WORLD_SLICE = "world",
 }
 
 return table.freeze(CoreAdapterFormat)

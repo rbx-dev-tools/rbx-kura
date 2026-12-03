@@ -66,6 +66,11 @@ What changes for a game that uses the library. The requirements have their own c
 
 - The erase recipe of [Support tools](docs/guides/support-tools.md) erased the profile when it did
   not load. With one record per player, the recipe is now one call to `eraseAsync`.
+- Two stores made with no `services` option (a store of players and a store of worlds) each took
+  the whole write allowance of the server. Every instance over one engine now counts against one
+  write window and one throttle pause, and shares the memory stores of Studio.
+- [Records that are not players](docs/guides/recipes.md#records-that-are-not-players): a world held
+  by a server with no player, with the pattern for the big bytes kept outside Kura.
 
 ### Added
 

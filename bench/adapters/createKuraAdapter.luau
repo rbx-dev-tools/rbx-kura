@@ -25,7 +25,8 @@
 -- one transaction of the transactions module (`createCoreTransact`, capability `transactions`),
 -- and a dropped item stays in its owner's record until a pick-up, a transfer of the same inbox,
 -- moves it (`createCoreDrops`, capability `drops`): the game moves no value by hand on this
--- adapter. Every server runs the orders module, so the owner of a record applies the orders of the
+-- adapter. A record of the world that no player owns is held through `worlds` (`createCoreWorlds`,
+-- capability `worlds`): a second instance with a store name of its own. Every server runs the orders module, so the owner of a record applies the orders of the
 -- tools. The tools (`createCoreTools`) are the erasure, the refunds and the orders, the
 -- restore, the repair of a corrupt record, the sweep of orphan transactions, and the rollout of a
 -- two-step deployment (a build with `rollout = "twoStep"` reads the pairs a tool switched on,
@@ -47,6 +48,7 @@ local createCoreModules = require("./createCoreModules")
 local createCoreShared = require("./createCoreShared")
 local createCoreSharedLayout = require("./createCoreSharedLayout")
 local createCoreTools = require("./createCoreTools")
+local createCoreWorlds = require("./createCoreWorlds")
 local createOrders = require("../../modules/orders/createOrders")
 local createReceipts = require("../../modules/receipts/createReceipts")
 local createRolloutSwitch = require("./createRolloutSwitch")
@@ -111,7 +113,7 @@ local function createKuraAdapter(freezeValues: boolean?, renewSeconds: number?):
     end
 
     local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
-        local _, store, gameSlice, operations = start(server, options)
+        local services, store, gameSlice, operations = start(server, options)
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The hooks of the last load of each player, and the loads the game asked for that are
@@ -374,6 +376,7 @@ local function createKuraAdapter(freezeValues: boolean?, renewSeconds: number?):
             transact = if modules then modules.transact else nil,
             drops = if modules then modules.drops else nil,
             shared = shared,
+            worlds = createCoreWorlds(services),
         }
     end
 

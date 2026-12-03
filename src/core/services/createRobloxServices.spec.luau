@@ -1,7 +1,9 @@
 -- The ports over the engine, on a fake engine: what each port asks of the engine and what it
 -- gives back. It proves the wiring of this file, not the engine: that needs a run in Roblox.
+local BudgetFormat = require("../budget/BudgetFormat")
 local ServiceTypes = require("./ServiceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local createBudget = require("../budget/createBudget")
 local createRobloxServices = require("./createRobloxServices")
 
 type Listener = (...unknown) -> ()
@@ -408,5 +410,33 @@ return function(spec: SpecTypes.Spec)
         expect.equal(failures, { "a listener raised" }, "the message as caught, with no prefix")
         expect.equal(events, { event })
         expect.equal(#printed, 2, "nothing more reached the output")
+    end)
+
+    spec.test("two instances over one engine, each with its own services, share one write window", function(expect)
+        local fake = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b20", false)
+        for _ = 1, 20 do
+            table.insert(fake.present, fake.player(1234567890))
+        end
+        -- What `createStore` builds when the game gives no `services`: new services per instance.
+        local playersServices = createRobloxServices({ engine = fake.engine })
+        local worldsServices = createRobloxServices({ engine = fake.engine })
+        local players, worlds = createBudget(playersServices, 0.5), createBudget(worldsServices, 0.5)
+        for _ = 1, 180 do
+            players.spend()
+        end
+        expect.equal(worlds.used(), 180, "the writes of the players' store count against the worlds' one")
+        expect.truthy(worlds.waitFor("renewal") >= BudgetFormat.LEAST_WAIT_SECONDS, "over 0.85 of 200")
+        expect.equal(playersServices.memoryStores, worldsServices.memoryStores, "one copy of the memory stores")
+
+        local quiet = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b21", false)
+        for _ = 1, 20 do
+            table.insert(quiet.present, quiet.player(1234567890))
+        end
+        local first = createBudget(createRobloxServices({ engine = quiet.engine }), 0.5)
+        local second = createBudget(createRobloxServices({ engine = quiet.engine }), 0.5)
+        expect.equal(first.used(), 0, "another engine counts its own writes")
+        first.throttled("server")
+        expect.truthy(second.waitFor("renewal") >= BudgetFormat.LEAST_WAIT_SECONDS, "a throttle code pauses both")
+        expect.equal(worlds.waitFor("urgent"), 0, "a write that cannot wait is never held")
     end)
 end
