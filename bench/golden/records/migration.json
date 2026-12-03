@@ -6,6 +6,12 @@
       "store": "golden",
       "value": {
         "data": {
+          "badge": {
+            "image": {
+              "$buffer": ""
+            },
+            "stars": 0
+          },
           "bag": {
             "items": {},
             "owned": {
@@ -16,9 +22,6 @@
             "balance": 0
           },
           "level": 7,
-          "packed": {
-            "$buffer": "AQgCCnN0YXJzCgp0aXRsZQYA"
-          },
           "settings": {
             "music": true,
             "volume": 5
@@ -43,7 +46,7 @@
             "renewCount": 1
           },
           "serializers": {
-            "packed": 1
+            "badge": 1
           },
           "written": {
             "owner": true

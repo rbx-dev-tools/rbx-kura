@@ -1,19 +1,7 @@
--- Types of the value measures (docs/values.md): the sizes of the compact form against JSON, and
--- the cost of freezing every value handed out.
+-- Types of the value measures (docs/values.md): the cost of freezing every value handed out.
 
 -- A slice value to measure, and where it comes from.
 export type Profile = { name: string, source: string, value: unknown }
-
--- One profile's sizes, in bytes: as JSON (measureBytes), the packed buffer, that buffer in plain
--- base64 in its JSON object, and that buffer as JSONEncode writes it (compressed when it gains).
-export type SizeRow = {
-    name: string,
-    source: string,
-    json: number,
-    packed: number,
-    base64: number,
-    stored: number,
-}
 
 -- One profile's freeze costs, in microseconds per call. `load` freezes the whole value once;
 -- `update` freezes the new parts of one typical edit; `check` is what the core already spends on

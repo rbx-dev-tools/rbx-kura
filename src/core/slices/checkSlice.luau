@@ -6,7 +6,7 @@
 -- The live value holds no buffer because table.freeze cannot freeze one: a buffer handed out could
 -- be changed in place, unseen by the totals of A3, by the old value `changed` hands out, and by
 -- the snapshot of a save. Binary data lives in an immutable string, and a serializer stores it as a
--- buffer (serializers.bytes, the compact serializer; docs/values.md).
+-- buffer (serializers.bytes; docs/values.md).
 --
 -- Only new tables are walked (design 19.4): a frozen table checked whole once is kept in the
 -- slice's weak `checked` cache with its size, and a frozen table cannot have changed since. The

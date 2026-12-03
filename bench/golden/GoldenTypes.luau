@@ -27,7 +27,7 @@ export type Coins = { balance: number }
 export type Bag = { owned: { [string]: boolean }, items: { string } }
 export type Settings = { music: boolean, volume: number }
 export type Level = { level: number }
-export type Packed = { stars: number, title: string }
+export type Badge = { stars: number, image: string }
 export type Build = { blocks: number }
 export type Plot = { score: number }
 
@@ -38,7 +38,7 @@ export type Golden = {
     coins: KuraTypes.Slice<Coins>,
     bag: KuraTypes.Slice<Bag>,
     settings: KuraTypes.Slice<Settings>,
-    packed: KuraTypes.Slice<Packed>,
+    badge: KuraTypes.Slice<Badge>,
     build: KuraTypes.Slice<Build>,
     plot: KuraTypes.Slice<Plot>,
     -- The level as this build declares it, or as the build before its migration did (`legacy`).

@@ -7,6 +7,8 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Removed
 
+- The compact serializer, `Kura.serializers.compact` and `Kura.serializers.plain`: an encoding,
+  not a safeguard of value. A slice that must be smaller takes a serializer of the game's own.
 - The game passes module (`kura/game_passes`) and its record zone `meta.passes`.
 - The modules `kura/rate_limit`, `kura/player_text`, `kura/audit` and `kura/switches`, the
   `channel` of transfers and transactions, and `Kura.internal.findRobloxEngine`: close a feature

@@ -420,7 +420,7 @@ functions of the testing entry check it from your Lune specs and your CI, before
   files. It also loads a new player, from the defaults and from the studio values.
 
 The library touches no file: you hand in the functions that read, write and list files, and your
-JSON encoder. A buffer in a stored form (`serializers.bytes`, `serializers.compact`) is kept as
+JSON encoder. A buffer in a stored form (`serializers.bytes`) is kept as
 `{ "$buffer": "<base64>" }`.
 
 <!-- example: studio/snapshots -->

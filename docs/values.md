@@ -1,4 +1,4 @@
-# Values: buffers, serializers, the compact form and freezing
+# Values: buffers, serializers and freezing
 
 What the library can store, copy and freeze, and the measures behind each choice. The figures come
 from `lune run values` (the files of `bench/values/`); sizes are exact and the same on every
@@ -91,8 +91,7 @@ The options, and the one taken:
 Binary data still reaches the data store as a buffer. In the live value it is a **string**, which
 is immutable and holds any bytes; `serializers.bytes` stores it as a buffer, so `JSONEncode` compresses
 it when that pays, and bytes that are not UTF-8, which a data store refuses in a string, are kept
-whole. The compact serializer (section 3) packs a whole slice into a buffer the same way: in the stored
-form only. A slice whose stored JSON must stay readable by tools that do not decode base64 and zstd
+whole. A slice whose stored JSON must stay readable by tools that do not decode base64 and zstd
 refuses buffers in its validator: `validate = function(value) return not Kura.containsBuffer(value) end`.
 
 The walk visits each table once, so a value that contains itself ends it and `isStorable` then
@@ -171,7 +170,6 @@ a serializer entry, and the snapshot test of the testing entry keeps it fixed (S
 | A table whose named fields have serializers | `serializers.record(shape, fields)` | the table, each named field through its serializer |
 | A list | `serializers.array(item)` | an array of the stored items |
 | A map with string keys | `serializers.map(item)` | a map of the stored items |
-| A slice packed into one buffer | `serializers.compact(inner)` | section 3 |
 
 The fields named in a record go through their serializer and the others are kept as they are. Every
 decoder raises on a malformed stored value, with the path of the field (`rooms: [2]: door: ...`),
@@ -183,7 +181,7 @@ The typing, from Luau without type functions:
   default, or one item of a list) and returns a `Serializer<T>` of the shape's type. A game writes no
   annotation: `store.slice({ key = "home", default = DEFAULT_HOME, serializer =
   serializers.record(DEFAULT_HOME, {...}) })` reads back typed, and `serializers.array(roomSerializer)` is a
-  `Serializer<{ Room }>`. `serializers.plain(shape)` does the same for the compact serializer. Checked under both
+  `Serializer<{ Room }>`. Checked under both
   solvers on a game-like file: reading a string field into a number, assigning the serializer to a
   `Serializer<number>`, a list of rooms to a `Serializer<{ number }>`, and declaring a slice whose default does
   not match its serializer are each an error, and the correct lines are not. Before, `record` returned
@@ -192,45 +190,14 @@ The typing, from Luau without type functions:
   `any` is left only in `AnySerializer`, the element type of the fields, and the game's round-trip spec
   checks the fields.
 
-## 3. The compact form
+## 3. The game-like profiles
 
-`serializers.compact(inner)` packs the stored form of a slice into one buffer of its own format
-(`src/serializers/compact/`): a version byte, a tag per value, integers below 246 in the tag
-itself, other integers as varints, a number in 4 bytes when a 32-bit float holds it exactly, and
-every string of 3 bytes or more written once and then referred to by its number, so the keys of a
-list of records cost one byte each. `inner` is `serializers.plain(DEFAULT)` for a slice of plain
-values, or a serializer of datatypes. The decoder refuses anything the encoder cannot have written (a
-cut buffer, a byte left over, an unknown tag or version, a key twice, a string that is not UTF-8, a
-number that is not finite, in 4 bytes or in 8), and accepts a stored value that is not a buffer as
-the plain form, so a slice turns it on with no migration.
-
-`JSONEncode` writes the buffer in base64, 4 bytes for 3, or compresses it with zstd at level 1 when
-the frame is 2 bytes shorter or more (section 1); plain JSON is never compressed. Measured on
-game-like profiles (`bench/values/gameProfile.luau`: counters, settings, quests, receipts and a
-list of items, each a record of seven fields) and on the profiles the bench's own game saved in a
-run of `soup` (seed 1), the largest, the median and the smallest. "JSON" and "Packed as stored" are
-lengths through the bench's emulation of `JSONEncode`, as run gh-46513061746-1 measured it (for
-packed buffers between 16 KiB and 256 KiB, the veteran one here, Roblox's frame can be a
-fraction of a percent longer, section 1); "Packed in base64" is the buffer uncompressed, the figure
-this table gave before compression was known:
-
-| Profile | Source | JSON | Packed | Packed in base64 | Packed as stored | Stored / JSON |
-|---|---|---|---|---|---|---|
-| new player | game profile, 5 items | 1092 | 568 | 795 | 704 | 0.64 |
-| regular | game profile, 150 items | 18231 | 6448 | 8635 | 4648 | 0.25 |
-| veteran | game profile, 1500 items | 178462 | 60771 | 81063 | 35212 | 0.20 |
-| u1004 | bench game, soup seed 1 | 5493 | 3913 | 5255 | 2108 | 0.38 |
-| u1010 | bench game, soup seed 1 | 4289 | 3122 | 4199 | 1724 | 0.40 |
-| u1001 | bench game, soup seed 1 | 800 | 593 | 827 | 492 | 0.61 |
-
-Uncompressed, a list of records with repeated keys stored in less than half its JSON size, and a
-slice of maps from unique ids to numbers (what the bench's game saves) gained nothing. Compressed,
-every profile stores in 0.20 to 0.64 of its JSON size, the bench's own ones included: zstd finds
-the repetitions the compact form leaves (ids that follow each other, numbers that recur). The
-default stays plain JSON (requirement S4): readable by any tool, and a slice turns the compact
-serializer on once its own data is measured to gain from it, which matters for slices that approach
-their `maxBytes` or the 4 MiB of a key. With compression confirmed on the real service, that gain
-is large enough to make the compact serializer the first remedy for a large slice.
+Section 3 described the compact serializer, which packed a slice into one buffer; it was removed on
+2026-12-03 by the owner, before version 1.0, since it changed an encoding and kept no value safer.
+A game that needs a smaller slice writes its own serializer (section 2). The measures of the next
+sections use game-like profiles (`bench/values/gameProfile.luau`: counters, settings, quests,
+receipts and a list of items, each a record of seven fields) of 5, 150 and 1,500 items, which
+weigh 1,092, 18,231 and 178,462 bytes of JSON.
 
 ## 4. Freezing in production
 

@@ -7,11 +7,9 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
 local bytesSerializer = require("../../serializers/bytesSerializer")
 local checkSlice = require("./checkSlice")
-local compactSerializer = require("../../serializers/compact/compactSerializer")
 local declareSlice = require("./declareSlice")
 local encodeSlices = require("./encodeSlices")
 local inferValidator = require("./inferValidator")
-local plainSerializer = require("../../serializers/compact/plainSerializer")
 local recordSerializer = require("../../serializers/recordSerializer")
 
 -- One step, typed where it is written: the old solver takes the shape of the first entry for a
@@ -231,10 +229,8 @@ return function(spec: SpecTypes.Spec)
             local registry = empty()
             return declareSlice(registry, erased), registry
         end
-        local packed = declare("packed", compactSerializer(plainSerializer(default)))
-        expect.equal((checkSlice(packed, { data = "x" })), nil)
-        expect.equal((checkSlice(packed, { data = buffer.create(8) })), "Invalid", "even with a serializer")
         local bytes, registry = declare("bytes", recordSerializer(default, { data = bytesSerializer }))
+        expect.equal((checkSlice(bytes, { data = buffer.create(8) })), "Invalid", "even with a serializer")
         expect.equal((checkSlice(bytes, { data = "\0\255 any bytes" })), nil, "bytes in a string")
         local stored = asTable(encodeSlices(registry, { bytes = { data = "\0\255" } }, {}).bytes)
         expect.equal(if stored then type(stored.data) else nil, "buffer", "stored as a buffer")

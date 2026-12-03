@@ -18,8 +18,8 @@ local function readSlice(golden: GoldenTypes.Golden, id: KuraTypes.Id, slice: st
         return store.read(id, golden.bag)
     elseif slice == "settings" then
         return store.read(id, golden.settings)
-    elseif slice == "packed" then
-        return store.read(id, golden.packed)
+    elseif slice == "badge" then
+        return store.read(id, golden.badge)
     elseif slice == "build" then
         return store.read(id, golden.build)
     elseif slice == "plot" then

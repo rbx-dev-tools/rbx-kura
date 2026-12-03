@@ -1,5 +1,5 @@
 -- A stored form as a snapshot file writes it (design 30.8): a copy in which every buffer (the
--- `bytes` and `compact` serializers) is `{ "$buffer": "<base64>" }`, since a JSON encoder outside
+-- `bytes` serializer) is `{ "$buffer": "<base64>" }`, since a JSON encoder outside
 -- Roblox has no form for one. `decodeSnapshot` gives the buffers back, byte for byte.
 local TestingFormat = require("./TestingFormat")
 local asTable = require("../libraries/asTable")

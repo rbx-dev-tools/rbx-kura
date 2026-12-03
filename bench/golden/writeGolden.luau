@@ -35,7 +35,7 @@ local function read(id: KuraTypes.Id, slice: string, value: unknown): GoldenType
 end
 
 -- The changes of a played record: coins earned, an item bought and the starter sold, settings
--- changed, a level reached, a packed title.
+-- changed, a level reached, a badge whose image is stored as bytes.
 local function play(golden: GoldenTypes.Golden): { GoldenTypes.Read }
     local store = golden.store
     assert(store.loadAsync(PLAYER).ok, "the golden player loads")
@@ -48,14 +48,14 @@ local function play(golden: GoldenTypes.Golden): { GoldenTypes.Read }
     golden.settings.update(PLAYER, function(_: GoldenTypes.Settings): GoldenTypes.Settings?
         return { music = false, volume = 2 }
     end)
-    golden.packed.update(PLAYER, function(_: GoldenTypes.Packed): GoldenTypes.Packed?
-        return { stars = 3, title = "ace" }
+    golden.badge.update(PLAYER, function(_: GoldenTypes.Badge): GoldenTypes.Badge?
+        return { stars = 3, image = "png" }
     end)
     return {
         read(PLAYER, "coins", store.read(PLAYER, golden.coins)),
         read(PLAYER, "bag", store.read(PLAYER, golden.bag)),
         read(PLAYER, "settings", store.read(PLAYER, golden.settings)),
-        read(PLAYER, "packed", store.read(PLAYER, golden.packed)),
+        read(PLAYER, "badge", store.read(PLAYER, golden.badge)),
     }
 end
 

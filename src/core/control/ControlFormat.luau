@@ -123,11 +123,6 @@ local ROWS: { ControlTypes.Row } = {
     { row = "Writing mode, `writes` (A10)", kind = "options", options = { "writes" } },
     { row = "Serializer of a slice (A2, S4)", kind = "elsewhere", where = "the `serializer` field of a slice" },
     {
-        row = "Compact stored form",
-        kind = "elsewhere",
-        where = "the serializer `serializers.compact` given as the `serializer` field of a slice",
-    },
-    {
         row = "Deep fill from the default, `reconcile` (A2)",
         kind = "elsewhere",
         where = "the `reconcile` field of a slice",

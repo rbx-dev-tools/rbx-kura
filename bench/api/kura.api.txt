@@ -870,9 +870,7 @@ value Kura.readPagesAsync :: readPagesAsync
 value Kura.serializers :: serializers
 value Kura.serializers.array :: arraySerializer
 value Kura.serializers.bytes :: bytesSerializer
-value Kura.serializers.compact :: compactSerializer
 value Kura.serializers.map :: mapSerializer
-value Kura.serializers.plain :: plainSerializer
 value Kura.serializers.record :: recordSerializer
 value Kura.subjectOf :: subjectOf
 value drops.create :: createDrops

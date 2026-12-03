@@ -1,6 +1,6 @@
 -- The serializers module in one require (requirement S4, design 10, 30): the mechanism, not formats.
--- Combinators compose the serializer of a slice from the serializers of its fields, `bytes` stores binary
--- data, and the opt-in `compact` form packs a slice into one buffer. The library ships no serializer of
+-- Combinators compose the serializer of a slice from the serializers of its fields, and `bytes` stores
+-- binary data. The library ships no serializer of
 -- a Roblox datatype: a stored format it shipped would bind every game that used it for its
 -- lifetime. A game writes its own serializer for a Roblox value (docs/concepts/operations.md, "Saving
 -- Roblox types"), or keeps plain numbers in the slice.
@@ -14,14 +14,11 @@
 --     store.slice({ key = "home", default = DEFAULT_HOME, serializer = homeSerializer })
 --
 -- A record takes the default of what it encodes as its shape, so the serializer, and the slice, keep
--- the type of that default with no annotation. A slice of plain values packed into one buffer
--- uses `serializers.compact(serializers.plain(DEFAULT))`. A string of bytes (`serializers.bytes`) is stored as a
+-- the type of that default with no annotation. A string of bytes (`serializers.bytes`) is stored as a
 -- buffer. Every decoder raises on a malformed stored value, which refuses the load as `Corrupt`.
 local arraySerializer = require("./arraySerializer")
 local bytesSerializer = require("./bytesSerializer")
-local compactSerializer = require("./compact/compactSerializer")
 local mapSerializer = require("./mapSerializer")
-local plainSerializer = require("./compact/plainSerializer")
 local recordSerializer = require("./recordSerializer")
 
 return table.freeze({
@@ -30,7 +27,4 @@ return table.freeze({
     record = recordSerializer,
     array = arraySerializer,
     map = mapSerializer,
-    -- The optional compact form: a slice packed into one buffer (docs/values.md).
-    compact = compactSerializer,
-    plain = plainSerializer,
 })

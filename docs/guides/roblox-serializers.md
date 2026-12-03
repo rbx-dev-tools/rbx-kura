@@ -221,30 +221,6 @@ return serialized
 
 Its format is now part of your stored data: pin its version, and when an upgrade writes other bytes, append a new entry that uses it and keep the old one for the records it wrote.
 
-## Making a big slice smaller
-
-`serializers.compact` packs a slice into one buffer (each key written once, small numbers in one byte), which Roblox also compresses when that is shorter. The game still reads and changes a plain table.
-
-<!-- example: serializers/compactInventory -->
-```luau
-local serializers = Kura.serializers
-local DEFAULT_INVENTORY = { items = {} :: { string } }
-
-local inventory = store.slice({
-    key = "inventory",
-    default = DEFAULT_INVENTORY,
-    serializer = serializers.compact(serializers.plain(DEFAULT_INVENTORY)),
-})
-```
-
-| Measured on game-like profiles | Plain JSON | Packed and compressed |
-|---|---:|---:|
-| new player, 5 items | 1 092 bytes | 704 bytes (64 %) |
-| regular, 150 items | 18 231 bytes | 4 648 bytes (25 %) |
-| veteran, 1 500 items | 178 462 bytes | 35 212 bytes (20 %) |
-
-Plain JSON stays the default, because any tool can read it. Turn `compact` on for a slice that grows toward its size limit; a slice can switch to it at any time with no migration, since it still reads the plain form saved before. For a slice with a record serializer, pack that one: `serializers.compact(homeSerializer)`.
-
 ## Why Kura ships no Roblox format
 
 A format the library shipped would be in the saved data of every game that used it, for as long as those records live: fixing or improving it would change the stored bytes of all those games at once. Your own serializer, or plain numbers, is a format only you change, by appending an entry. [Values, buffers and serializers](../values.md) has the measurements behind these choices.

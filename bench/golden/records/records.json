@@ -6,6 +6,12 @@
       "store": "golden",
       "value": {
         "data": {
+          "badge": {
+            "image": {
+              "$buffer": ""
+            },
+            "stars": 0
+          },
           "bag": {
             "items": {},
             "owned": {
@@ -17,9 +23,6 @@
           },
           "level": {
             "level": 1
-          },
-          "packed": {
-            "$buffer": "AQgCCnN0YXJzCgp0aXRsZQYA"
           },
           "settings": {
             "music": true,
@@ -56,7 +59,7 @@
             "renewCount": 3
           },
           "serializers": {
-            "packed": 1
+            "badge": 1
           },
           "versions": {
             "level": 1
@@ -105,6 +108,12 @@
       "store": "golden.world",
       "value": {
         "data": {
+          "badge": {
+            "image": {
+              "$buffer": ""
+            },
+            "stars": 0
+          },
           "bag": {
             "items": {},
             "owned": {
@@ -116,9 +125,6 @@
           },
           "level": {
             "level": 1
-          },
-          "packed": {
-            "$buffer": "AQgCCnN0YXJzCgp0aXRsZQYA"
           },
           "settings": {
             "music": true,
@@ -151,7 +157,7 @@
             "renewCount": 2
           },
           "serializers": {
-            "packed": 1
+            "badge": 1
           },
           "versions": {
             "level": 1
