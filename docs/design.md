@@ -58,6 +58,7 @@ is at the end of that list.
 31. [The developer surface after three adoptions](#31-the-developer-surface-after-three-adoptions)
 . [Orders and staged rollouts](#33-orders-and-staged-rollouts)
 34. [The shared mode](#34-the-shared-mode)
+36. [Trades across instances](#36-trades-across-instances)
 
 ## 1. Principles
 
@@ -6427,3 +6428,164 @@ Put in `valuables` what a player can buy, trade or lose; leave everything else o
   specs of this repository, the error sometimes on a later `slice` call of the same file, while
   one call alone in the completion fixture analysed clean (`valuables.untyped`). The docs
   therefore write `slice<<T>>` for every slice that has valuables.
+
+## 36. Trades across instances
+
+Owner's decision of 2026-12-03 (option B of mission 146's proposal), widened the same day to any
+number of instances: a game keeps players, worlds, and whatever stores it adds (chests, loot
+tables, guild banks) in instances of their own, and still moves value between them all or
+nothing, in one call. Requirements T2, T4, T6, A6.
+
+### 36.1 What a game writes
+
+```luau
+local transactions = Transactions.create(players, { instances = { worlds, chests } })
+local moved = transactions.transact({
+    transactions.step(userId, takeFromBag, { item = itemId }), -- declared on players
+    transactions.step(worldId, putOnGround, { item = itemId }), -- declared on worlds
+})
+```
+
+One call, the same `Pending`, the same outcomes (`done`, `failed`, `unresolved`) and the same
+reasons as on one instance. `instances` is an addition to `Config`; nothing else of the API
+changes, and a game that passes nothing gets the module of 11.4, byte for byte in its keys.
+
+### 36.2 One module over several hosts
+
+- **The group** is the instance given to `create` (the first) and every instance of `instances`.
+  It has one state, one coordinator, one counter of transaction ids and one decision store: the
+  first instance's (`<storeName>.decisions`, `config.storeName`, or `config.decisions`).
+- **The plug-in is registered on every host of the group**, one plug-in table per host, whose
+  hooks know their host: the core runs decided steps only for the plug-in that reserves their
+  slices, the very table that host registered (11.1).
+- **A store belongs to one group at most**: the core refuses a plug-in name registered twice on a
+  host, so a second `create` that names it raises.
+- **Refused at creation**: an instance named twice, and two instances of `instances` with the same
+  store name (their participants would bear the same names, 36.4).
+
+### 36.3 Which instance a step goes to
+
+A step names an operation and an id. **It goes to the instance that declares the operation**
+(`host.declares`, a member of the host added for this). Operation names are unique in a game
+(`OperationDefinition.name`), so that is one instance. When several instances of the group declare
+the name (a game that declares one slice in two stores), only those that hold a session on the
+id's record are kept, and exactly one must remain. None: `NotLoaded` when the operation is
+declared but no instance that declares it holds the record, `Invalid` with the detail
+`UnknownOperation` when no instance declares it. Several: `Invalid` with the detail `Ambiguous`.
+This is the only refusal at `transact` that a group adds, and it is truly ambiguous: two
+instances that both declare the operation and both hold the record.
+
+No kind of record is assumed. A store of chests, of loot tables, or a guild bank keyed by user id
+beside the players' store is routed the same way: two stores keyed by user ids both hold
+`player/u1`, and the operation tells them apart. Routing by the kind of the record name
+(`player/`, `world/`), as proposed, caps a group at two kinds and fails the first game with a
+second store keyed by user id; routing by the instance that holds a session fails the same game.
+
+### 36.4 The names of the participants
+
+A participant is named, in the decision key and in the pending state each record stores, by its
+record name (`player/u1`) when it belongs to the first instance, and by `<storeName>:<record>`
+when it belongs to another (`Worlds:world/ww-1`). So:
+
+- a trade on the first instance alone writes exactly what 11.4 writes, and a record a build before
+  this one prepared reads the same: nothing existing changes;
+- two records of the same name in two stores are two participants;
+- the name tells a sweep which instance opens the record (36.7).
+
+`:` is in no store name (`PART_PATTERN`) and in no record name. The first instance may share its
+store name with one other instance (the inbox crosses two instances only then, 11.3): its names
+carry no prefix, so they never meet another's.
+
+### 36.5 The protocol does not change
+
+Steps 0 to 5 of 11.4, each participant handled by its own host: the trial of step 0, the prepare
+(a write 2 of that host's session), the check before the commit (`canMoveValue` of every
+participant and `closing` of every host that holds one), the resolve, the report from what the
+saved writes of the participants found. The decision is one key of the group's decision store.
+For k participants: k prepares, one decision, k resolves, one removal, whatever the instances.
+Crossing instances adds no write and no step to the protocol, so the model of
+`spec/Transfer.tla` and every row of the failure table of 11.4 hold as they are.
+
+### 36.6 A load on another server, the creator gone
+
+A record that holds a pending transaction is resolved by the instance that loads it, on any
+server, through the `resolveOnLoad` of the plug-in on that host: the abort first, then the
+decision the key holds, then the acknowledgement under its own participant name, as in 11.4. The
+plug-in of every instance reaches the group's decision store, because every server of the game
+runs the same `create` call: the group, and so its decision store, is part of the game's code,
+like its store names. Nothing waits for the first instance to hold anything, nor for the
+coordinator's server to live.
+
+**The one rule this adds: a group's decision store never changes while a record of the group may
+hold a pending transaction**, as the store names never change (N3). It is checked where it can
+be: a load whose own participant name is not among the participants of the pending state (an
+instance moved into a group or out of one, another instance made the first) does not resolve it,
+fails the load, counts `transactions.loadForeign` and warns. Resolving through a store other than
+the one the transaction was decided in could abort one side of a committed trade. To change a
+group, empty its decision store first (the sweep), or keep the old group until it is empty.
+
+No field naming the decision store is added to the stored pending state. Considered and left: a
+build before this one carries a pending state through its merge by the fields it knows
+(`readPrepared`), so it would drop such a field from the records of the first instance, and a
+store the game gives (`config.decisions`) has no name to write.
+
+### 36.7 The sweep
+
+`sweepTransactionsAsync(ports, ids)` does not change. `ports.open(record)` is given the
+participant names of the decision key, so a tool that sweeps a group opens a name with a prefix
+on the instance of that store name, and a name without one on the first instance; the bench's
+sweep ports do so (`sweepPortsOf`).
+
+### 36.8 One instance closing, the other still holding a participant
+
+Every instance binds its own close (7.7). An instance that begins to close while a trade in
+flight has a participant on it:
+
+- before the decision, the check before the commit sees its host `closing`, and the coordinator
+  asks for the abort;
+- after the decision, its participant's release waits for the reservation (7.2) and carries the
+  outcome, as on one instance, while the participants of the other instances are resolved by
+  their own writes.
+
+The `beforeClose` of every host waits for the transactions in flight of the whole group, within
+the few seconds the core gives it. A trade cut by a shutdown is never applied on one side alone.
+
+### 36.9 Budget and cost
+
+The instances of one server share one write window and one throttle pause (`serverShareOf`, E3),
+and the writes of the decision store count against it. A trade of k participants makes 2k record
+writes and two calls to the decision store (the decision, the removal), plus one acknowledgement
+for each participant resolved by another server. Each record write is a full save that renews the
+lease and moves the next periodic save of its session a period later, so over a minute a trade
+adds less than two writes per participant ([`transactions.md`](transactions.md), "What a trade
+costs", gives the measure). **The cost does not depend on the number of steps**: forty items moved
+in one `transact` cost what one item costs. One more participant costs two record writes, which
+is why `maxParticipants` keeps its default of 4.
+
+### 36.10 Ids
+
+Session ids and transaction ids carry a nonce of their instance (requirement P1, mission 149), so
+the holds of the group, kept by session id, never mix two instances, and a group's one counter of
+transaction ids never meets another group's that writes to the same decision store.
+
+### 36.11 What does not cross: the inbox between two store names
+
+The inbox still crosses two instances only when they share the store name (11.3). It is not
+changed here because it is not a small step. An entry is written into the target's key, which the
+sender locates with its own naming; and the sender's `sent` and the target's `applied` are kept by
+the record name of the partner, so two stores keyed by user id would share their counters: an
+entry from one would be taken for a replay of the other, and refused or parked. Fixing it means
+naming the partners with their store in the stored inbox (a change of its stored form) and
+routing the target to the instance that declares its credit. On one server the transaction now
+makes every move the inbox crossing made; between servers a game keeps one store name for the two
+instances, or sends through the instance that names both sides.
+
+### 36.12 Proof
+
+Specs next to the files: routing over three and four instances, the refusals, the participant
+names, a member that resolves at its load with the first instance gone, the refusal of a pending
+state from another group, a trade with forty steps that costs the writes of one. Bench: the
+scenarios `worldChestSplit`, `groundDropSplit` and `worldCreationSplit` with their moves as
+trades across two instances, `chestFrenzy`, `deathDrop`, and `storeSpan` over three and four
+stores, forty seeds each, checked over every record of every store
+([`transactions.md`](transactions.md), "Results across instances").
