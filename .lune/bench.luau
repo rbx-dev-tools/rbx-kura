@@ -18,7 +18,7 @@
 -- of heap before it is abandoned. The adapters are those of `adapterFactories`: `profilestore`
 -- (the default), `profilestore-60`, `naive`, `naive-transact`, `naive-modules`, and the core,
 -- `kura`, `kura-unfrozen`, `kura-modules`,
--- `kura-renew20` and `kura-renew30`. `--cache off` runs without the
+-- `kura-renew20`, `kura-renew30` and `kura-renew60`. `--cache off` runs without the
 -- read cache of the servers, to tell what the cache changes; its files are named `-nocache`.
 -- Exits with 1 on a breach, 3 when a run failed (it is listed, and left out of the summaries) or
 -- when the bench itself raised an error, and 2 when the command is refused. With `--expected`, a
