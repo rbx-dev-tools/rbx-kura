@@ -10,14 +10,25 @@ An admin resets a player to the defaults with `resetAsync`, and a request to era
 ```luau
 -- Yields. Call it from the tool or the webhook handler that receives the request.
 local function erasePlayer(store: Kura.Store, userId: number): string
-    -- A player's slots and member records go first, while the profile still lists them.
-    local loaded = store.loadAsync(userId, nil, "quiet")
-    if loaded.ok then
-        for _, listed in store.listRecords(userId) do
-            local erased = store.eraseAsync(listed.id)
-            if not erased.ok then
-                return `Not erased: {erased.reason}, try again later.`
+    -- The profile lists the player's slots and member records, which go first: erasing it without
+    -- having read that list would leave them behind for ever.
+    local taken: Kura.Session? = nil
+    if store.sessionOf(userId) == nil then
+        local loaded = store.loadAsync(userId, nil, "quiet")
+        if loaded.ok then
+            taken = loaded.value
+        elseif loaded.reason ~= "Erased" then
+            return `Not erased: the profile did not load ({loaded.reason}), so nothing was erased.`
+        end
+        -- "Erased": an earlier run stopped on the profile, which it erases after every other record.
+    end
+    for _, listed in store.listRecords(userId) do
+        local erased = store.eraseAsync(listed.id)
+        if not erased.ok then
+            if taken ~= nil then
+                store.releaseAsync(taken) -- the player is not kept waiting for this tool
             end
+            return `Not erased: {erased.reason}, try again later.`
         end
     end
     local erased = store.eraseAsync(userId)
@@ -58,7 +69,50 @@ end
 
     The key holds nothing: `GetAsync` answers `nil`. A player who joins again starts from the defaults.
 
+A player's slots and member records are erased before the profile, which lists them. When the profile does not load (`Held`, `ReadFailed`, `NewerData`, `Corrupt`...), the recipe erases nothing and says why: erasing the profile alone would leave those records behind for ever. Fix the cause and run it again (a newer build for `NewerData`, [a repair](#repair-a-corrupt-record) for `Corrupt`). A run that stopped half way is finished by the next one.
+
 An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the templates of `generateErasureTemplates` ([Several records per player](../reference/api.md#several-records-per-player)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
+
+## From an Open Cloud task
+
+The library itself is tested in real Open Cloud Luau Execution tasks by its CI: several tasks play several servers on the real data stores, and one scenario restores and erases a record from them. So a one-off support action needs no server of your game with an admin on it: a task is one more server, with no player.
+
+<!-- example: recipes/resetFromTask -->
+```luau
+-- Yields. The task makes the store as the game does: the same `storeName`, kinds and slices.
+-- `services` is nil in a task.
+local function resetFromTask(userId: number, services: Kura.Services?): string
+    local store = Kura.createStore({ services = services, storeName = "docs" })
+    declareCoins(store)
+    -- Read first: a run before this one may have landed with its answer lost.
+    local viewed = store.viewAsync(userId)
+    if not viewed.ok then
+        return `Not read: {viewed.reason}.`
+    elseif not viewed.value.exists then
+        return "No record."
+    elseif viewed.value.held then
+        return "Not reset: the player is playing, kick them and run again."
+    end
+    local reset = store.resetAsync(userId)
+    return if reset.ok then `Reset (save: {reset.value}).` else `Not reset: {reset.reason}.`
+end
+```
+
+=== "Answer"
+
+    ```lua
+    resetFromTask(userId) --> "Reset (save: Saved)."
+    -- While the player plays:
+    --> "Not reset: the player is playing, kick them and run again."
+    ```
+
+**What to submit.** A script sent to the Open Cloud endpoint that creates a Luau Execution task on a place of your game, with a key allowed to run tasks there: the code above, then `return resetFromTask(1234567890)` with the user id. Run it on the version of the place your servers run, with the same library and the same declarations: another build may refuse the record as `NewerData`, or write a format your servers cannot read yet ([Deploying a format change](deploying-a-format-change.md)). `restoreAsync`, `eraseAsync`, `exportAsync` and [the recipes above](#reset-or-erase-a-player) run the same way.
+
+**The 5-minute limit.** Roblox stops a task after 5 minutes at most. Handle one player, or a few, per task. A call against a record another server holds takes some seconds to answer `Held`, and one against a server that crashed waits for its lease to end first.
+
+**A write whose result is unknown.** When the task fails or times out, when its answer never reaches you, or when a call answers `SaveFailed` or `SaveUnknown`, the write may have landed. Read the record again (`viewAsync`, or `exportAsync`) before you retry. An erasure cut half way leaves the record marked: loads answer `Erased`, and running `eraseAsync` again removes the key. A restore run again after the player played would put the old data back over what they did since.
+
+**While the player is online.** The task never takes a record a live server holds: reset, restore and erasure answer `Held` and write nothing. `viewAsync` and `exportAsync` give what that server last saved. Kick the player and run again, or, to give or take back value while they play, send an [order](../modules/orders.md).
 
 ## Repair a corrupt record
 
