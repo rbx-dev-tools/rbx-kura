@@ -60,7 +60,8 @@ local function createExampleGame(services: Kura.Services?)
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, data.balance + amount
+            data.balance += amount
+            return data, nil
         end,
     })
     local spend = coins.operation({
@@ -69,7 +70,8 @@ local function createExampleGame(services: Kura.Services?)
             if amount <= 0 or data.balance < amount then
                 return nil, data.balance
             end
-            return { balance = data.balance - amount }, data.balance - amount
+            data.balance -= amount
+            return data, data.balance
         end,
     })
     local addItem = inventory.operation({
@@ -78,9 +80,8 @@ local function createExampleGame(services: Kura.Services?)
             if data.items[item.id] ~= nil then
                 return nil, "AlreadyOwned"
             end
-            local items = table.clone(data.items)
-            items[item.id] = { kind = item.kind, level = 1 }
-            return { items = items }, item.id
+            data.items[item.id] = { kind = item.kind, level = 1 }
+            return data, item.id
         end,
     })
 
@@ -97,7 +98,8 @@ local function createExampleGame(services: Kura.Services?)
     local purchase = coins.operation({
         name = "Coins.purchase",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, data.balance + amount
+            data.balance += amount
+            return data, data.balance
         end,
     })
     receipts.handle(COINS_PRODUCT, purchase, function(_receipt)
@@ -112,13 +114,15 @@ local function createExampleGame(services: Kura.Services?)
             if gift.amount <= 0 or data.balance < gift.amount then
                 return nil, "NotEnough"
             end
-            return { balance = data.balance - gift.amount }, nil
+            data.balance -= gift.amount
+            return data, nil
         end,
     })
     local receive = coins.operation({
         name = "Coins.receive",
         run = function(data, gift: { amount: number })
-            return { balance = data.balance + gift.amount }, nil
+            data.balance += gift.amount
+            return data, nil
         end,
     })
     local giftCoins = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })

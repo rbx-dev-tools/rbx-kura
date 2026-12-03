@@ -44,17 +44,31 @@ The steps run on a copy, before the player is loaded. If one fails (it raises, o
 -- Inventory:12: attempt to perform arithmetic (add) on nil and number
 ```
 
-## Adding a field needs nothing
+## Adding a field
 
-Add the field to the `default`, and that is all:
+Loading needs nothing: add the field to the `default`, and every player saved before gets it at their next load. **Your operations must keep the fields they receive.** An operation that builds a new table, such as `return { balance = data.balance + amount }, nil`, drops `level`, and the call answers `Invalid`:
+
+```text
+Coins.earn returned a table without level: change the table you received and return it, instead of building a new one
+```
+
+Write every operation the way this one is, and a new field costs one line:
 
 <!-- example: migrations/addField -->
 ```luau
-type Coins = { balance: number, gems: number }
+type Coins = { balance: number, level: number }
 local coins = store.slice<<Coins>>({
     key = "coins",
-    -- `gems` is new in this build. A player saved before it gets `gems = 0` at their next load.
-    default = { balance = 0, gems = 0 },
+    -- `level` is new in this build. A player saved before it gets `level = 1` at their next load.
+    default = { balance = 0, level = 1 },
+})
+
+local earn = coins.operation({
+    name = "Coins.earn",
+    run = function(data, amount: number)
+        data.balance += amount -- changes what it received: `level` stays
+        return data, nil
+    end,
 })
 ```
 
@@ -69,42 +83,42 @@ At every load, a **top-level field** of the slice that the saved data lacks gets
 === "Stored after"
 
     ```json
-    { "data": { "coins": { "balance": 5, "gems": 0 } } }
+    { "data": { "coins": { "balance": 5, "level": 1 } } }
     ```
 
 ### A field inside a nested table: `reconcile`
 
-A field added **inside** a table the record already holds, `settings.sfx` below, is not filled by default. Say the default went from the first form to the second, and a player was saved before:
+A field added **inside** a table the record already holds, `profile.options.sfx` below, is not filled by default. Say the default went from the first form to the second, and a player was saved before:
 
 === "Default before"
 
     ```text
-    { title = "", settings = { music = true, volume = 1 } }
+    { title = "", options = { music = true, volume = 1 } }
     ```
 
 === "Default after"
 
     ```text
-    { title = "", settings = { music = true, volume = 1, sfx = true } }
+    { title = "", options = { music = true, volume = 1, sfx = true } }
     ```
 
 === "Stored record"
 
     ```json
-    { "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5 } } } }
+    { "data": { "profile": { "title": "Builder", "options": { "music": false, "volume": 0.5 } } } }
     ```
 
-Without a fix, the load answers `{ ok = false, reason = "MissingField", detail = "profile: settings.sfx is missing" }`. Nothing is written, the record is not copied to quarantine and `signals.corrupt` does not fire, since nothing is wrong with it. The output warns with the two fixes at each refusal, and in Studio and tests the same text is also raised once, so you see it before you publish. A record that also holds a wrong value is `Corrupt`.
+Without a fix, the load answers `{ ok = false, reason = "MissingField", detail = "profile: options.sfx is missing" }`. Nothing is written, the record is not copied to quarantine and `signals.corrupt` does not fire, since nothing is wrong with it. The output warns with the two fixes at each refusal, and in Studio and tests the same text is also raised once, so you see it before you publish. A record that also holds a wrong value is `Corrupt`.
 
 **Fix 1:** set `reconcile = true` on the slice to fill inside nested tables too, as ProfileStore's `Reconcile`:
 
 <!-- example: migrations/reconcileSettings -->
 ```luau
-type Profile = { title: string, settings: { music: boolean, volume: number, sfx: boolean } }
+type Profile = { title: string, options: { music: boolean, volume: number, sfx: boolean } }
 local profile = store.slice<<Profile>>({
     key = "profile",
-    -- `settings.sfx` is new in this build: `reconcile` fills it inside `settings` too.
-    default = { title = "", settings = { music = true, volume = 1, sfx = true } },
+    -- `options.sfx` is new in this build: `reconcile` fills it inside `options` too.
+    default = { title = "", options = { music = true, volume = 1, sfx = true } },
     reconcile = true,
 })
 ```
@@ -112,28 +126,28 @@ local profile = store.slice<<Profile>>({
 === "Stored before"
 
     ```json
-    { "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5 } } } }
+    { "data": { "profile": { "title": "Builder", "options": { "music": false, "volume": 0.5 } } } }
     ```
 
 === "Stored after"
 
     ```json
-    { "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5, "sfx": true } } } }
+    { "data": { "profile": { "title": "Builder", "options": { "music": false, "volume": 0.5, "sfx": true } } } }
     ```
 
 **Fix 2:** add a [migration step](#your-first-step) that sets the field, when the value is not simply the default or the slice must not use `reconcile`:
 
 <!-- example: migrations/setSettingsField -->
 ```luau
-type OldProfile = { title: string, settings: { music: boolean, sfx: boolean? } }
-type Profile = { title: string, settings: { music: boolean, sfx: boolean } }
+type OldProfile = { title: string, options: { music: boolean, sfx: boolean? } }
+type Profile = { title: string, options: { music: boolean, sfx: boolean } }
 local profile = store.slice<<Profile>>({
     key = "profile",
-    default = { title = "", settings = { music = true, sfx = true } },
+    default = { title = "", options = { music = true, sfx = true } },
     migrations = {
         {
             up = function(old: OldProfile)
-                old.settings.sfx = true
+                old.options.sfx = true
                 return old
             end,
         },

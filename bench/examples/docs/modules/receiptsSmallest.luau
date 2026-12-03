@@ -27,7 +27,8 @@ return function(
     local addCoins = coins.operation({
         name = "Coins.add",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, nil
+            data.balance += amount
+            return data, nil
         end,
     })
 

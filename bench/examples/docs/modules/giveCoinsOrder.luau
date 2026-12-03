@@ -11,7 +11,8 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     local giveCoins = coins.operation({
         name = "Coins.give",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, nil
+            data.balance += amount
+            return data, nil
         end,
     })
 

@@ -41,7 +41,8 @@ return function(
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, nil
+            data.balance += amount
+            return data, nil
         end,
     })
 
@@ -51,10 +52,11 @@ return function(
     local spend = coins.operation({
         name = "Coins.spend",
         run = function(data, price: number): ({ balance: number }?, string?)
-            if data.balance < price then
+            if not (price > 0) or data.balance < price then
                 return nil, "NotEnough"
             end
-            return { balance = data.balance - price }, nil
+            data.balance -= price
+            return data, nil
         end,
     })
 
@@ -74,24 +76,7 @@ return function(
         return 500
     end)
 
-    local give = coins.operation({
-        name = "Coins.give",
-        run = function(data, gift: { amount: number }): ({ balance: number }?, string?)
-            if gift.amount <= 0 or gift.amount % 1 ~= 0 or data.balance < gift.amount then
-                return nil, "NotEnough"
-            end
-            return { balance = data.balance - gift.amount }, nil
-        end,
-    })
-
-    local receive = coins.operation({
-        name = "Coins.receive",
-        run = function(data, gift: { amount: number })
-            return { balance = data.balance + gift.amount }, nil
-        end,
-    })
-
-    local giftCoins = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })
+    local giftCoins = inbox.transfer({ name = "Coins.gift", debit = spend, credit = earn })
 
     Kura.bindPlayersAsync(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
@@ -104,27 +89,16 @@ return function(
             else Enum.ProductPurchaseDecision.NotProcessedYet
     end
 
-    -- Each loaded player gets leaderstats, kept up to date, removed when their session ends.
-    store.observe(function(id)
+    -- The leaderboard: each loaded player's coins, then each change.
+    coins.observe(function(id, data)
         local player = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
         if player == nil then
-            return nil
+            return
         end
-        local leaderstats = Instance.new("Folder")
-        leaderstats.Name = "leaderstats"
-        local shown = Instance.new("IntValue")
-        shown.Name = "Coins"
-        shown.Parent = leaderstats
-        leaderstats.Parent = player
-        local stop = coins.observe(function(changedId, data)
-            if changedId == id then
-                shown.Value = data.balance
-            end
-        end)
-        return function()
-            stop()
-            leaderstats:Destroy()
-        end
+        local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+        stats.Name, stats.Parent = "leaderstats", player
+        local shown = stats:FindFirstChild("Coins") or Instance.new("IntValue")
+        shown.Name, shown.Value, shown.Parent = "Coins", data.balance, stats
     end)
 
     local SWORD_PRICE = 100
@@ -153,11 +127,22 @@ return function(
     end)
     --- end piece
 
+    -- A whole, positive number: a client can send text, a fraction, a negative number or NaN.
+    local function isCount(value: unknown): boolean
+        return type(value) == "number" and value > 0 and value % 1 == 0
+    end
+
     ReplicatedStorage.GiftCoins.OnServerEvent:Connect(function(player, toUserId, amount)
-        if type(toUserId) ~= "number" or type(amount) ~= "number" then
+        if not isCount(toUserId) or not isCount(amount) then
             return
         end
-        inbox.send(player.UserId, toUserId, giftCoins, { amount = amount })
+        -- Does this account exist? Only Roblox knows, and asking waits.
+        local found = pcall(function()
+            return Players:GetNameFromUserIdAsync(toUserId)
+        end)
+        if found then
+            inbox.send(player.UserId, toUserId, giftCoins, amount)
+        end
     end)
 
     while true do

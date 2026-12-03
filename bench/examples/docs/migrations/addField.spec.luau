@@ -20,7 +20,9 @@ return function(spec: SpecTypes.Spec)
         before.leave()
 
         local after = playBuild(world, "b", USER, addField)
-        expect.equal(after.store.read(USER, after.handles), { balance = 5, gems = 0 })
+        expect.equal(after.store.read(USER, after.handles.coins), { balance = 5, level = 1 })
+        local earned = after.store.apply(USER, after.handles.earn, 2)
+        expect.equal(if earned.ok then earned.data else nil, { balance = 7, level = 1 })
         expect.equal(world.failures, {})
     end)
 end

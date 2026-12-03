@@ -25,7 +25,8 @@ return function(store: Kura.Store, receipts: Receipts.Receipts, prompt: (userId:
     local receive = gems.operation({
         name = "Gems.receive",
         run = function(data, gift: { amount: number })
-            return { count = data.count + gift.amount }, nil
+            data.count += gift.amount
+            return data, nil
         end,
     })
     local gemsGift = inbox.transfer({ name = "Gems.gift", debit = give, credit = receive })

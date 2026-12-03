@@ -50,7 +50,7 @@ Nothing in `run`, `edit`, a validator, a serializer, a valuable or a listener ma
 ```luau
 return function(
     store: Kura.Store,
-    earn: Kura.Operation<number, number>,
+    earn: Kura.Operation<number, nil>,
     rewardFor: (userId: number) -> number -- yields: a web request, a data store read
 )
     return function(userId: number)
@@ -149,8 +149,9 @@ return function(store: Kura.Store)
     local visits = store.slice({ key = "visits", default = { last = 0 } })
     local mark = visits.operation({
         name = "Visits.mark",
-        run = function(_data, now: number) -- not `os.time()` in here
-            return { last = now }, nil
+        run = function(data, now: number) -- not `os.time()` in here
+            data.last = now
+            return data, nil
         end,
     })
     return function(userId: number)
@@ -199,4 +200,5 @@ Keep numbers, or give the slice a serializer: [Saving Roblox types](roblox-seria
 | `late slice: "pets" at Pets.luau:4 is declared after the first load, of 1234567890 at Main.server.luau:30`, or `... after bindPlayersAsync at Main.server.luau:12` | Every slice is declared before the first load, the first view and `bindPlayersAsync`, which check the moves between slices once. Require the file that declares it before the call the message names. |
 | `the slice "coins" was not declared on this instance` | A handle of another instance: pass the handle this instance returned. |
 | `the store name "..." derives names over 50 characters, the longest a data store name may be: "..." (choose a shorter storeNames.quarantine, or shorten storeName)` | Each name listed is too long. Give that store a short name of your own in `storeNames` ([Options](../reference/options.md#what-is-not-an-option)), or shorten `storeName`. |
-| `the user id must be a whole number that is not negative, got -1` | A Studio test with several players: [play solo](studio-and-testing.md#test-players-in-studio). |
+| `the user id must be a whole number that is not negative, got -1` | A Studio test with several players: [play solo](studio-and-testing.md#test-players-in-studio). The same message with another number (`1.5`, `-5`) is an id your own code passed, often one a client sent: check what a client sends. The calls that take another player's id (gifts, transfers, trades, orders) answer `Invalid` instead. |
+| `Invalid` with `Coins.earn returned a table without level: change the table you received and return it, instead of building a new one` | An operation or an edit built a new table and left out a field of the default, often one added after the operation was written: change `data` and return it ([Adding a field](migrations.md#adding-a-field)). |

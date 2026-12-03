@@ -7,6 +7,13 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Added
 
+- `host.checkTarget(id)`, for modules: why an id cannot name the record a call writes into.
+- An `Invalid` refusal of an operation or an update that returns a table without a field its
+  data had now says which field and what to write
+  ([Migrations](docs/guides/migrations.md#adding-a-field)).
+- `inbox.send`, `gifts.prepareAsync`, `drops.pickUp`, `transactions.transact` and the calls of
+  `orders` answer `Invalid` for an id no player can have (`0`, `-5`, `1.5`, NaN, more than
+  twelve digits, a number sent as a string, nothing), where they raised or sent value to nobody.
 - **What the library changes on its own is visible**, with `debug` off too:
   - `info(id).cleared` is true for a session whose load cleared the record under `freshOnJoin`;
     the load counts `load.cleared` and writes an event of the log at the level `info` (`fresh`);

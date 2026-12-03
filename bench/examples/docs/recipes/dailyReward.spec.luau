@@ -19,7 +19,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(first.ok, "a first session has a stamp too")
         local values = if first.ok then first.value else {}
         expect.equal(values[1], nil, "the claim returns no value")
-        expect.equal(values[2], 100, "the answer the page shows")
+        expect.equal(values[2], nil, "the earn returns no value")
         local again = claim(USER)
         expect.equal(again, {
             ok = false,
@@ -33,6 +33,18 @@ return function(spec: SpecTypes.Spec)
             },
         }, "the refusal the page shows")
         expect.equal(store.read(USER, shared.coins), { balance = 100 })
+        expect.equal(world.failures, {})
+    end)
+
+    spec.test("a session that crosses midnight claims again once the record is saved", function(expect)
+        local world = Testing.createMemoryWorld()
+        local store = Kura.createStore({ services = world.server("a"), storeName = "docs" })
+        local shared = declareCoins(store)
+        local claim = dailyReward(store, shared.earn)
+        expect.truthy(store.loadAsync(USER).ok)
+        expect.truthy(claim(USER).ok)
+        world.advance(DAY)
+        expect.truthy(claim(USER).ok)
         expect.equal(world.failures, {})
     end)
 

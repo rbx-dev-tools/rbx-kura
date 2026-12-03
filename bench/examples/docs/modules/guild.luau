@@ -18,13 +18,15 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
             if data.balance < amount then
                 return nil, data.balance
             end
-            return { balance = data.balance - amount }, data.balance - amount
+            data.balance -= amount
+            return data, data.balance
         end,
     })
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, nil
+            data.balance += amount
+            return data, nil
         end,
     })
 

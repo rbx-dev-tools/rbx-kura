@@ -4,7 +4,7 @@ local Kura = require("../../../../src")
 --- page
 return function(
     store: Kura.Store,
-    earn: Kura.Operation<number, number>,
+    earn: Kura.Operation<number, nil>,
     rewardFor: (userId: number) -> number -- yields: a web request, a data store read
 )
     return function(userId: number)

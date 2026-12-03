@@ -19,7 +19,8 @@ local function declareCoins(store: Kura.Store)
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, data.balance + amount
+            data.balance += amount
+            return data, nil
         end,
     })
     -- An operation that can refuse states its results: nil refuses, the second value says why.
@@ -29,7 +30,8 @@ local function declareCoins(store: Kura.Store)
             if amount <= 0 or data.balance < amount then
                 return nil, data.balance
             end
-            return { balance = data.balance - amount }, data.balance - amount
+            data.balance -= amount
+            return data, data.balance
         end,
     })
     return { coins = coins, earn = earn, spend = spend }

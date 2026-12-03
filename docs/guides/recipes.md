@@ -26,7 +26,8 @@ local function declareCoins(store: Kura.Store)
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, data.balance + amount
+            data.balance += amount
+            return data, nil
         end,
     })
     -- An operation that can refuse states its results: nil refuses, the second value says why.
@@ -36,7 +37,8 @@ local function declareCoins(store: Kura.Store)
             if amount <= 0 or data.balance < amount then
                 return nil, data.balance
             end
-            return { balance = data.balance - amount }, data.balance - amount
+            data.balance -= amount
+            return data, data.balance
         end,
     })
     return { coins = coins, earn = earn, spend = spend }
@@ -47,69 +49,7 @@ end
 
 ### Daily reward
 
-<!-- example: recipes/dailyReward -->
-```luau
-return function(store: Kura.Store, earn: Kura.Operation<number, number>)
-    local daily = store.slice({ key = "daily", default = { lastDay = 0 } })
-    -- The day is an argument: an operation never reads a clock.
-    local claim = daily.operation({
-        name = "Daily.claim",
-        run = function(data, today: number): ({ lastDay: number }?, string?)
-            if data.lastDay >= today then
-                return nil, "AlreadyClaimed"
-            end
-            return { lastDay = today }, nil
-        end,
-    })
-    return function(userId: number): Kura.StepsResult
-        -- "Now" is a stamp of the data store service, never `os.time()`: the stamp of this load.
-        local info = store.info(userId)
-        local now = if info ~= nil then info.loaded or info.updated else nil
-        if now == nil then
-            return { ok = false, reason = "NotLoaded", detail = "the record has no stamp yet" }
-        end
-        -- All or nothing: the day is marked and the coins arrive, or neither happens.
-        return store.applyAll({
-            store.step(userId, claim, now // 86400),
-            store.step(userId, earn, 100),
-        })
-    end
-end
-```
-
-=== "Answer"
-
-    ```lua
-    -- The first claim of the day: one result per step, in order (`claim` returns no value),
-    -- and in `data` the value each step left in its slice.
-    { ok = true, value = { [2] = 100 }, data = { { lastDay = 20833 }, { balance = 100 } } }
-    -- A second claim the same day: nothing changed, and `step` says which step refused.
-    {
-        ok = false,
-        reason = "Refused",
-        detail = "AlreadyClaimed",
-        step = {
-            index = 1,
-            operation = "Daily.claim",
-            slice = "daily",
-            cause = { kind = "refused", result = "AlreadyClaimed" },
-        },
-    }
-    ```
-
-=== "Stored before"
-
-    ```json
-    { "data": { "coins": { "balance": 0 }, "daily": { "lastDay": 0 } } }
-    ```
-
-=== "Stored after"
-
-    ```json
-    { "data": { "coins": { "balance": 100 }, "daily": { "lastDay": 20833 } } }
-    ```
-
-The function it returns refuses a second claim on the same day with `Refused`. A server's clock is never used here: a calendar day needs a date, and the service gives only stamps, so "now" is `info.loaded` (the service's stamp of the write that took the record), or `info.updated` on a first session, and the reward changes at midnight UTC of that stamp. A session that crosses midnight claims again at its next load.
+A reward claimed once a day has a [page of its own](daily-reward.md).
 
 ### Offline earnings
 
@@ -118,7 +58,7 @@ The function it returns refuses a second claim on the same day with `Refused`. A
 local PER_SECOND, MAX_AWAY_SECONDS = 1, 8 * 3600
 
 -- Call it before any player is loaded.
-return function(store: Kura.Store, earn: Kura.Operation<number, number>)
+return function(store: Kura.Store, earn: Kura.Operation<number, nil>)
     -- At each load, the time away the data store service measured is paid, once per session.
     return store.observe(function(id)
         -- World records are observed too, and their id is a string.
@@ -310,7 +250,8 @@ local receipts = Receipts.create(store) -- before any player is loaded
 local purchase = coins.operation({
     name = "Coins.purchase",
     run = function(data, amount: number)
-        return { balance = data.balance + amount }, data.balance + amount
+        data.balance += amount
+        return data, data.balance
     end,
 })
 -- The coins and the purchase id are saved in the same write.
@@ -330,6 +271,8 @@ More in [Receipts](../modules/receipts.md).
 
 ### A gift to a friend
 
+Check the recipient first, as the [gifts page](../modules/transfers.md#the-smallest-gift) says: a gift to an account that never plays waits for good.
+
 <!-- example: recipes/giftToFriend -->
 ```luau
 -- Call it before any player is loaded.
@@ -345,7 +288,8 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local receive = coins.operation({
         name = "Coins.receive",
         run = function(data, gift: { amount: number })
-            return { balance = data.balance + gift.amount }, nil
+            data.balance += gift.amount
+            return data, nil
         end,
     })
     local coinGift = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })
@@ -371,7 +315,8 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local giveCoins = coins.operation({
         name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, data.balance + amount
+            data.balance += amount
+            return data, data.balance
         end,
     })
     local orders = Orders.create(store) -- before the first load
@@ -504,7 +449,8 @@ return function(services: Kura.Services)
     -- Never yields. The last server to save a change of this slice wins.
     local function setMusic(userId: number, volume: number): Kura.Reason?
         local changed = settings.update(userId, function(data)
-            return { music = math.clamp(volume, 0, 1), language = data.language }
+            data.music = math.clamp(volume, 0, 1)
+            return data
         end)
         return if changed.ok then nil else changed.reason
     end

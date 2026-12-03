@@ -13,7 +13,8 @@ local orders = Orders.create(store) -- before any player is loaded, on every ser
 local giveCoins = coins.operation({
     name = "Coins.give",
     run = function(data, amount: number)
-        return { balance = data.balance + amount }, nil
+        data.balance += amount
+        return data, nil
     end,
 })
 
@@ -84,7 +85,8 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     local refundPack = coins.operation({
         name = "Shop.refundPack",
         run = function(data, amount: number)
-            return { balance = math.max(data.balance - amount, 0) }, nil
+            data.balance = math.max(data.balance - amount, 0)
+            return data, nil
         end,
     })
     local orders = Orders.create(store) -- before the first load

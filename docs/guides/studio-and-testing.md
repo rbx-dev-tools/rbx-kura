@@ -170,6 +170,50 @@ The library ships its simulated services in an entry the game's own code never l
 
 Lune has no Roblox engine, so every instance a spec makes is given the services of one server of the world, `services = world.server("server-a")`. An instance made without them raises ``no Roblox engine here: pass `services` ``.
 
+The test requires the module your server Script requires. Here it is whole:
+
+<!-- example: studio/declareCoins -->
+```luau
+-- src/server/declareCoins.luau
+local Kura = require("../../roblox_packages/Kura")
+
+type Coins = { balance: number }
+
+return function(store: Kura.Store)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
+    local earn = coins.operation({
+        name = "Coins.earn",
+        run = function(data, amount: number)
+            data.balance += amount
+            return data, nil
+        end,
+    })
+    local spend = coins.operation({
+        name = "Coins.spend",
+        run = function(data, price: number): (Coins?, string?)
+            if not (price > 0) or data.balance < price then
+                return nil, "NotEnough"
+            end
+            data.balance -= price
+            return data, nil
+        end,
+    })
+    return { coins = coins, earn = earn, spend = spend }
+end
+```
+
+Lune has no `game`: a module that calls `game:GetService` fails there (`attempt to index nil with 'GetService'`). Keep engine calls in your Script, and hand a module what it needs as an argument (`return function(store, marketplace)`); the test passes a table with the same functions.
+
+And the test, `tests/coins.luau`:
+
 <!-- example: studio/memoryWorld -->
 ```luau
 local Kura = require("../roblox_packages/Kura")

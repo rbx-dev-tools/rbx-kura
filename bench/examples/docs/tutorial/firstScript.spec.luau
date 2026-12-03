@@ -46,7 +46,7 @@ return function(spec: SpecTypes.Spec)
 
         a.leave(ALICE)
         world.advance(10)
-        expect.equal(a.leaderstatsOf(ALICE), 0, "the cleanup of the binder ran when the session ended")
+        expect.equal(a.leaderstatsOf(ALICE), 1, "the folder stays under the Player, which Roblox removes")
         a.minute()
         expect.equal(a.stat(BOB, "Coins"), 20, "the other player is still kept up to date")
         expect.equal(world.failures, {})

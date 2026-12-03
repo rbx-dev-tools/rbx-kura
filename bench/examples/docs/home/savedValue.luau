@@ -12,7 +12,8 @@ return function(Kura: TutorialTypes.Library, player: { UserId: number })
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, nil
+            data.balance += amount
+            return data, nil
         end,
     })
 

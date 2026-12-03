@@ -16,7 +16,8 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local receive = coins.operation({
         name = "Coins.receive",
         run = function(data, gift: { amount: number })
-            return { balance = data.balance + gift.amount }, nil
+            data.balance += gift.amount
+            return data, nil
         end,
     })
     local coinGift = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })

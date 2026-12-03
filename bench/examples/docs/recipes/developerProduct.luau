@@ -12,7 +12,8 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, game:
     local purchase = coins.operation({
         name = "Coins.purchase",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, data.balance + amount
+            data.balance += amount
+            return data, data.balance
         end,
     })
     -- The coins and the purchase id are saved in the same write.

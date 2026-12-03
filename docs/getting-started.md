@@ -32,7 +32,8 @@ local coins = store.slice({ key = "coins", default = { balance = 0 } })
 local earn = coins.operation({
     name = "Coins.earn",
     run = function(data, amount: number)
-        return { balance = data.balance + amount }, nil
+        data.balance += amount
+        return data, nil
     end,
 })
 
@@ -41,27 +42,16 @@ Kura.bindPlayersAsync(store, {
     sessionLost = "You joined another server.",
 })
 
--- Each loaded player gets leaderstats, kept up to date, removed when their session ends.
-store.observe(function(id)
+-- The leaderboard: each loaded player's coins, then each change.
+coins.observe(function(id, data)
     local player = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
     if player == nil then
-        return nil
+        return
     end
-    local leaderstats = Instance.new("Folder")
-    leaderstats.Name = "leaderstats"
-    local shown = Instance.new("IntValue")
-    shown.Name = "Coins"
-    shown.Parent = leaderstats
-    leaderstats.Parent = player
-    local stop = coins.observe(function(changedId, data)
-        if changedId == id then
-            shown.Value = data.balance
-        end
-    end)
-    return function()
-        stop()
-        leaderstats:Destroy()
-    end
+    local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+    stats.Name, stats.Parent = "leaderstats", player
+    local shown = stats:FindFirstChild("Coins") or Instance.new("IntValue")
+    shown.Name, shown.Value, shown.Parent = "Coins", data.balance, stats
 end)
 
 while true do
@@ -95,10 +85,9 @@ Each minute, `store.apply(player.UserId, earn, 10)` answers `{ ok = true, data =
 
 - **`createStore`** creates the store of your game. `storeName` is the name of its data store, used as is. A new name starts every player from empty data: that is how you reset everything before release.
 - **A slice** is one part of a player's data, owned by one feature: here the coins. It has a key and a default. A new player starts with the default, `{ balance = 0 }`. A slice holds numbers, strings, booleans and tables of them; for a `Vector3` or another Roblox type, see [Saving Roblox types](guides/roblox-serializers.md).
-- **An operation** is a named change of a slice. Its `run` function gets the current data and returns the new data. It must not wait, and it must not read anything but its arguments: the library may run it twice to check it. `store.apply(player.UserId, earn, 10)` runs it on one player, at once, in memory; the library saves a few seconds later. [Slices and operations](concepts/operations.md) shows both in detail.
+- **An operation** is a named change of a slice. Its `run` function gets a copy of the current data, changes it and returns it. Change that table, never build a new one: a field you add to the default later would be missing from it, and the call would answer `Invalid`. It must not wait, and it must not read anything but its arguments: the library may run it twice to check it. `store.apply(player.UserId, earn, 10)` runs it on one player, at once, in memory; the library saves a few seconds later. [Slices and operations](concepts/operations.md) shows both in detail.
 - **`bindPlayersAsync`** loads the data of each player who joins and saves it when they leave. While a server holds a player's data, no other server can change it. If the data cannot be loaded, or another server takes the player over, the player is sent away with the message you gave.
-- **`store.observe`** calls your function once for each player loaded, and calls what it returns when that player's session ends (they leave, or another server takes them). The leaderstats are built there once and destroyed in that cleanup.
-- **`coins.observe`** calls its function with the coins of every player loaded, at once, then after every change. Inside `store.observe` the player is already loaded, so their coins show at once; the function keeps only the changes of its own player, and `stop()` ends it with the session.
+- **`coins.observe`** calls your function with the coins of every player loaded, at once, then after every change. The leaderboard is built the first time and updated after that; Roblox removes it with the `Player`.
 - **When the server shuts down**, the library saves every player. There is nothing to write.
 
 ## 3. An inventory and a shop
@@ -113,10 +102,11 @@ local inventory = store.slice<<Inventory>>({ key = "inventory", default = { item
 local spend = coins.operation({
     name = "Coins.spend",
     run = function(data, price: number): ({ balance: number }?, string?)
-        if data.balance < price then
+        if not (price > 0) or data.balance < price then
             return nil, "NotEnough"
         end
-        return { balance = data.balance - price }, nil
+        data.balance -= price
+        return data, nil
     end,
 })
 
@@ -132,9 +122,9 @@ local addItem = inventory.operation({
 })
 ```
 
-An operation can say no: it returns `nil` instead of new data, and a second value that says why. Such an operation states what it returns, as in `: ({ balance: number }?, string?)`. `<<Inventory>>` names the type of the slice, so the default `{ items = {} }` is not read as an empty table. `addItem` changes `data` in place and returns it: `run` gets a copy, never the saved value.
+An operation can say no: it returns `nil` instead of new data, and a second value that says why. Such an operation states what it returns, as in `: ({ balance: number }?, string?)`. `<<Inventory>>` names the type of the slice, so the default `{ items = {} }` is not read as an empty table. `run` gets a copy, never the saved value, so `addItem` and `spend` change it and return it.
 
-Now the shop. Put a Part named `Shop` in Workspace with a ProximityPrompt inside, and a RemoteEvent named `ShopMessage` in ReplicatedStorage (a LocalScript of yours shows its text). Add `local ReplicatedStorage = game:GetService("ReplicatedStorage")` at the top, and this after the leaderboard code:
+Now the shop. Put a Part named `Shop` in Workspace with a ProximityPrompt inside, and a RemoteEvent named `ShopMessage` in ReplicatedStorage. Add `local ReplicatedStorage = game:GetService("ReplicatedStorage")` at the top, and this after the leaderboard code:
 
 <!-- example: tutorial/shop.buy -->
 ```luau
@@ -149,6 +139,17 @@ workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
     if result.ok then
         ShopMessage:FireClient(player, "You bought a sword!")
     end
+end)
+```
+
+The message shows on the player's screen with this LocalScript in StarterPlayerScripts:
+
+<!-- example: tutorial/shopClient -->
+```luau
+local ShopMessage = game:GetService("ReplicatedStorage"):WaitForChild("ShopMessage")
+
+ShopMessage.OnClientEvent:Connect(function(text: string)
+    game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Shop", Text = text })
 end)
 ```
 
@@ -200,17 +201,19 @@ end
 
 `receipts.processAsync(receiptInfo)` answers `"PurchaseGranted"` once the grant is saved, or `"NotProcessedYet"` when Roblox should ask again later.
 
-=== "Stored before the purchase"
+??? note "What the key holds"
 
-    ```json
-    { "data": { "coins": { "balance": 20 } } }
-    ```
+    === "Stored before the purchase"
 
-=== "Stored after"
+        ```json
+        { "data": { "coins": { "balance": 20 } } }
+        ```
 
-    ```json
-    { "data": { "coins": { "balance": 520 } }, "meta": { "receipts": { "a1b2c3": 1 } } }
-    ```
+    === "Stored after"
+
+        ```json
+        { "data": { "coins": { "balance": 520 } }, "meta": { "receipts": { "a1b2c3": 1 } } }
+        ```
 
 `meta.receipts` keeps the `PurchaseId` of each purchase granted (here `"a1b2c3"`), with its order of arrival. A purchase is never lost and never granted twice. The coins and the id of the purchase are saved together, and Roblox hears that the purchase went through only once that save has landed. If anything fails before that, Roblox asks again later, on this server or another, and the library knows from the saved id whether it was already granted.
 
@@ -242,7 +245,7 @@ local coins = store.slice<<Coins>>({
 - **A plain `update` that lowers the coins is an error** in Studio and in tests (in a live game it is applied and reported). Coins leave through an operation, which has a name the logs can show.
 - **The audit module counts them**: every operation reports how many coins it moved and the balance after, under the name `coins`.
 
-The one rule: put in `valuables` what a player can buy, trade or lose, and nothing else. A setting or a quest flag stays out. A valuable gives a number (an amount, like coins) or a set of ids (unique items, such as numbered pets). `<<Coins>>` names the type of the slice, so `data` is typed in those functions. `valuables` adds nothing to the key: the stored coins stay `{ "balance": 20 }`. It only changes what the library checks.
+The one rule: put in `valuables` what a player can spend, trade or lose, and nothing else. A setting or a quest flag stays out. The sword stays out too: this game never takes it from a player. Once your game lets players sell, trade or lose items, give the inventory its own valuable. A valuable gives a number (an amount, like coins) or a set of ids (unique items, such as numbered pets). `<<Coins>>` names the type of the slice, so `data` is typed in those functions. `valuables` adds nothing to the key: the stored coins stay `{ "balance": 20 }`. It only changes what the library checks.
 
 ### Send the gift
 
@@ -253,77 +256,75 @@ The **inbox** module carries the gift. Add `local Inbox = require(ServerStorage.
 local inbox = Inbox.create(store)
 ```
 
-A gift is two operations: one takes the coins from the sender, the other gives them to the receiver. Both get the same arguments. Add them before `bindPlayersAsync`:
+A gift is two operations: one takes the coins from the sender, the other gives them to the receiver, and both get the same arguments. You have them already: `spend` takes, `earn` gives. Add this before `bindPlayersAsync`:
 
 <!-- example: tutorial/gifts.transfer -->
 ```luau
-local give = coins.operation({
-    name = "Coins.give",
-    run = function(data, gift: { amount: number }): ({ balance: number }?, string?)
-        if gift.amount <= 0 or gift.amount % 1 ~= 0 or data.balance < gift.amount then
-            return nil, "NotEnough"
-        end
-        return { balance = data.balance - gift.amount }, nil
-    end,
-})
-
-local receive = coins.operation({
-    name = "Coins.receive",
-    run = function(data, gift: { amount: number })
-        return { balance = data.balance + gift.amount }, nil
-    end,
-})
-
-local giftCoins = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })
+local giftCoins = inbox.transfer({ name = "Coins.gift", debit = spend, credit = earn })
 ```
 
-The client asks for a gift through a RemoteEvent named `GiftCoins` in ReplicatedStorage. Anything a client sends can be wrong or made up, so check its type first. `give` refuses an amount the sender does not have.
+The client asks for a gift through a RemoteEvent named `GiftCoins` in ReplicatedStorage. Anything a client sends can be wrong or made up, so check all of it before the library sees it. `spend` refuses an amount the sender does not have.
 
 <!-- example: tutorial/gifts.send -->
 ```luau
+-- A whole, positive number: a client can send text, a fraction, a negative number or NaN.
+local function isCount(value: unknown): boolean
+    return type(value) == "number" and value > 0 and value % 1 == 0
+end
+
 ReplicatedStorage.GiftCoins.OnServerEvent:Connect(function(player, toUserId, amount)
-    if type(toUserId) ~= "number" or type(amount) ~= "number" then
+    if not isCount(toUserId) or not isCount(amount) then
         return
     end
-    inbox.send(player.UserId, toUserId, giftCoins, { amount = amount })
+    -- Does this account exist? Only Roblox knows, and asking waits.
+    local found = pcall(function()
+        return Players:GetNameFromUserIdAsync(toUserId)
+    end)
+    if found then
+        inbox.send(player.UserId, toUserId, giftCoins, amount)
+    end
 end)
 ```
+
+The library refuses a recipient id that no player can have (`Invalid`), but it cannot know whether an account exists without waiting, so ask Roblox with `GetNameFromUserIdAsync`, or only let players pick people they met in your game. **A gift to an account that never plays your game waits in that account's key, for good**: the coins have left the sender and they do not come back by themselves.
 
 The coins leave the sender at once. They reach the receiver exactly once: right away if the receiver is on this server, or when their data is next loaded, wherever that is. `inbox.send` answers a handle of the gift: `gift.status()` is `"pending"` while it is on its way and `"done"` once delivered, and `gift.result()` then answers `{ ok = true }`.
 
 A gift of 30 coins to a player who is offline:
 
-=== "Sender, stored"
+??? note "What the two keys hold"
 
-    ```json
-    { "data": { "coins": { "balance": 70 } }, "meta": { "sent": { "player/u3": 1800000001000 } } }
-    ```
+    === "Sender, stored"
 
-=== "Receiver, stored while offline"
+        ```json
+        { "data": { "coins": { "balance": 70 } }, "meta": { "sent": { "player/u3": 1800000001000 } } }
+        ```
 
-    ```json
-    {
-      "data": {},
-      "meta": {
-        "inbox": {
-          "player/u1#1800000001000": {
-            "operation": "Coins.receive",
-            "args": { "amount": 30 },
-            "amounts": { "coins": 30 },
-            "after": 0
+    === "Receiver, stored while offline"
+
+        ```json
+        {
+          "data": {},
+          "meta": {
+            "inbox": {
+              "player/u1#1800000001000": {
+                "operation": "Coins.earn",
+                "args": 30,
+                "amounts": { "coins": 30 },
+                "after": 0
+              }
+            }
           }
         }
-      }
-    }
-    ```
+        ```
 
-=== "Receiver, after their next load"
+    === "Receiver, after their next load"
 
-    ```json
-    { "data": { "coins": { "balance": 30 } }, "meta": { "applied": { "player/u1": 1800000001000 } } }
-    ```
+        ```json
+        { "data": { "coins": { "balance": 30 } }, "meta": { "applied": { "player/u1": 1800000001000 } } }
+        ```
 
-The sender's `meta.sent` and the receiver's `meta.applied` keep the number of the last gift between the two players (here `1800000001000`), which is how a gift is never applied twice. The gift waits in the receiver's `meta.inbox` until their data is loaded, and `Coins.receive` then runs on it.
+The sender's `meta.sent` and the receiver's `meta.applied` keep the number of the last gift between the two players (here `1800000001000`), which is how a gift is never applied twice. The gift waits in the receiver's `meta.inbox` until their data is loaded, and `Coins.earn` then runs on it.
 
 ## 6. When the shop says no
 
@@ -429,7 +430,8 @@ Every step put together, as the tests of the library run it:
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, nil
+            data.balance += amount
+            return data, nil
         end,
     })
 
@@ -439,10 +441,11 @@ Every step put together, as the tests of the library run it:
     local spend = coins.operation({
         name = "Coins.spend",
         run = function(data, price: number): ({ balance: number }?, string?)
-            if data.balance < price then
+            if not (price > 0) or data.balance < price then
                 return nil, "NotEnough"
             end
-            return { balance = data.balance - price }, nil
+            data.balance -= price
+            return data, nil
         end,
     })
 
@@ -462,24 +465,7 @@ Every step put together, as the tests of the library run it:
         return 500
     end)
 
-    local give = coins.operation({
-        name = "Coins.give",
-        run = function(data, gift: { amount: number }): ({ balance: number }?, string?)
-            if gift.amount <= 0 or gift.amount % 1 ~= 0 or data.balance < gift.amount then
-                return nil, "NotEnough"
-            end
-            return { balance = data.balance - gift.amount }, nil
-        end,
-    })
-
-    local receive = coins.operation({
-        name = "Coins.receive",
-        run = function(data, gift: { amount: number })
-            return { balance = data.balance + gift.amount }, nil
-        end,
-    })
-
-    local giftCoins = inbox.transfer({ name = "Coins.gift", debit = give, credit = receive })
+    local giftCoins = inbox.transfer({ name = "Coins.gift", debit = spend, credit = earn })
 
     local settings = store.slice({ key = "settings", default = { music = true } })
 
@@ -494,27 +480,16 @@ Every step put together, as the tests of the library run it:
             else Enum.ProductPurchaseDecision.NotProcessedYet
     end
 
-    -- Each loaded player gets leaderstats, kept up to date, removed when their session ends.
-    store.observe(function(id)
+    -- The leaderboard: each loaded player's coins, then each change.
+    coins.observe(function(id, data)
         local player = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
         if player == nil then
-            return nil
+            return
         end
-        local leaderstats = Instance.new("Folder")
-        leaderstats.Name = "leaderstats"
-        local shown = Instance.new("IntValue")
-        shown.Name = "Coins"
-        shown.Parent = leaderstats
-        leaderstats.Parent = player
-        local stop = coins.observe(function(changedId, data)
-            if changedId == id then
-                shown.Value = data.balance
-            end
-        end)
-        return function()
-            stop()
-            leaderstats:Destroy()
-        end
+        local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+        stats.Name, stats.Parent = "leaderstats", player
+        local shown = stats:FindFirstChild("Coins") or Instance.new("IntValue")
+        shown.Name, shown.Value, shown.Parent = "Coins", data.balance, stats
     end)
 
     local SWORD_PRICE = 100
@@ -541,11 +516,22 @@ Every step put together, as the tests of the library run it:
         end
     end)
 
+    -- A whole, positive number: a client can send text, a fraction, a negative number or NaN.
+    local function isCount(value: unknown): boolean
+        return type(value) == "number" and value > 0 and value % 1 == 0
+    end
+
     ReplicatedStorage.GiftCoins.OnServerEvent:Connect(function(player, toUserId, amount)
-        if type(toUserId) ~= "number" or type(amount) ~= "number" then
+        if not isCount(toUserId) or not isCount(amount) then
             return
         end
-        inbox.send(player.UserId, toUserId, giftCoins, { amount = amount })
+        -- Does this account exist? Only Roblox knows, and asking waits.
+        local found = pcall(function()
+            return Players:GetNameFromUserIdAsync(toUserId)
+        end)
+        if found then
+            inbox.send(player.UserId, toUserId, giftCoins, amount)
+        end
     end)
 
     ReplicatedStorage.ToggleMusic.OnServerEvent:Connect(function(player)

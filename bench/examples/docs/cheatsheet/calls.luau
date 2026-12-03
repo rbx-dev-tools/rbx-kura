@@ -27,7 +27,8 @@ return function(Kura: DocsTypes.Library, player: Player, receiptInfo: Receipts.R
     local earn = coins.operation({ -- a named change
         name = "Coins.earn",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, nil
+            data.balance += amount
+            return data, nil
         end,
     })
 
@@ -37,7 +38,8 @@ return function(Kura: DocsTypes.Library, player: Player, receiptInfo: Receipts.R
             if data.balance < price then
                 return nil, "NotEnough"
             end
-            return { balance = data.balance - price }, nil
+            data.balance -= price
+            return data, nil
         end,
     })
 
@@ -79,13 +81,15 @@ return function(Kura: DocsTypes.Library, player: Player, receiptInfo: Receipts.R
 
     local both = store.applyAll({ -- all or nothing
         store.step(userId, earn, 5),
-        store.edit(userId, settings, function(data)
-            return { music = not data.music }
+        store.edit(userId, settings, function(data: { music: boolean })
+            data.music = not data.music
+            return data
         end),
     })
 
     settings.update(userId, function(data) -- a plain change, no name
-        return { music = not data.music }
+        data.music = not data.music
+        return data
     end)
     --- end piece
     --- piece read
