@@ -32,7 +32,7 @@ local TRANSIENT: { [string]: boolean } = {
 table.freeze(TRANSIENT)
 
 return table.freeze({
-    -- The format of a shared key (34.3): neither a session record nor an unlocked one.
+    -- The format of a shared key (34.3): not a record of a session.
     FORMAT = 1,
     -- The store of a kind: `<game>.shared-<kind>.<env>.v<n>`, through `buildName`.
     STORE_PREFIX = "shared-",

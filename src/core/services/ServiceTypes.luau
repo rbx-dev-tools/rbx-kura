@@ -84,7 +84,7 @@ export type Server = {
     restartScheduled: ((announced: (restartAt: number) -> ()) -> ())?,
 }
 
--- Only bindPlayersAsync uses it. Nothing in the core is keyed by a Player.
+-- Only bindPlayers uses it. Nothing in the core is keyed by a Player.
 export type PlayersPort = {
     -- Calls `joined` for each player present and each arrival. `left` registers what to call when
     -- that visit ends. Returns the function that stops observing.
@@ -131,8 +131,6 @@ export type LogStep =
     | "storage"
     -- A value of a `beforeSave` collector refused: the slice kept as it was (A27).
     | "collect"
-    -- A load cleared its record under `freshOnJoin` (A34).
-    | "fresh"
     -- A plain update or a collected value lowered an amount, applied in production (A3).
     | "lowered"
 
@@ -246,8 +244,6 @@ export type Services = {
     -- The request budget (E3). When absent (a memory world), nothing is read and no write waits
     -- for a budget.
     budget: BudgetPort?,
-    -- Reserved. Version 1 sends and receives no message (P5).
-    messaging: unknown?,
 }
 
 export type RobloxEngine = {

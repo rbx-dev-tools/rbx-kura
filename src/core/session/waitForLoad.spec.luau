@@ -3,7 +3,7 @@
 local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local StoreTypes = require("../store/StoreTypes")
-local bindPlayersAsync = require("../store/bindPlayers")
+local bindPlayers = require("../store/bindPlayers")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayersPort = require("../../testing/createPlayersPort")
@@ -76,10 +76,10 @@ return function(spec: SpecTypes.Spec)
         local other = createCoinsGame(world, "job-b")
         other.store.loadAsync(USER_ID)
         local game = createCoinsGame(world, "job-a")
-        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayersAsync(game.store, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
 
         local answer: Answer? = nil
         services.tasks.spawn(function()

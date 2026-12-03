@@ -13,10 +13,6 @@ export type Environment = "studio" | "test" | "live"
 -- sets, or a setting taken as it is.
 export type Development = "forced" | "asSet"
 
--- The rules a kind of record keeps (C3): `session` (owner, lease, epoch: sections 6 to 8 of the
--- design), or `unlocked` (no owner, no lease, the last complete state wins).
-export type Mode = "session" | "unlocked"
-
 -- What `run` and `edit` get (A10, design 19.2): `copy`, a private deep copy they may change in place
 -- and return, whose sharing with the old value is restored by origin; `clone`, the frozen value
 -- itself, which they clone along the path they change.
@@ -43,14 +39,14 @@ export type UnknownKeys = "keep" | "refuse"
 -- The kind of value an option takes.
 -- A `share` is a number from 0 to under 1.
 -- `period` is a renewal period, in seconds, within the range the bench proved (`renewSeconds`).
-export type Kind = "boolean" | "number" | "share" | "period" | "mode" | "writes" | "storage" | "rollout" | "unknownKeys"
+export type Kind = "boolean" | "number" | "share" | "period" | "writes" | "storage" | "rollout" | "unknownKeys"
 
 -- One option, declared once in `ControlFormat`.
 export type Option = {
     scopes: { Scope },
     kind: Kind,
     -- What a game that sets nothing gets (C1).
-    default: boolean | number | Mode | Writes | StorageOption | Rollout | UnknownKeys,
+    default: boolean | number | Writes | StorageOption | Rollout | UnknownKeys,
     development: Development,
 }
 
@@ -64,7 +60,6 @@ export type Row =
 
 -- The settings in force for an instance, or for one slice of it: every option resolved.
 export type Settings = {
-    mode: Mode,
     freezeValues: boolean,
     strictUpdates: boolean,
     maxBytes: number,
@@ -80,7 +75,6 @@ export type Settings = {
     viewReadsPerMinute: number,
     storage: StorageOption,
     unknownSlices: UnknownKeys,
-    freshOnJoin: boolean,
 }
 
 return nil

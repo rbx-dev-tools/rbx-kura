@@ -6,8 +6,7 @@
 --   local deposit = guilds.operation({ name = "Guild.deposit", run = ..., take = takeCoins })
 --   guilds.applyFor(player.UserId, guildId, deposit, { amount = 50 })
 --
--- Before any record is loaded, as every module. An `unlocked` instance refuses it: the kind moves
--- value between a player's record and the shared key (C3).
+-- Before any record is loaded, as every module.
 local Kura = require("./roblox_packages/Kura")
 local SharedFormat = require("./SharedFormat")
 local SharedTypes = require("./SharedTypes")
@@ -121,7 +120,6 @@ local function createShared<T>(store: Kura.Store, definition: SharedTypes.Defini
 
     host.register({
         name = state.zone,
-        movesValue = true,
         zones = { state.zone },
         -- An owner zone: what memory holds is what the record keeps.
         merge = function(_zone: string, _stored: unknown, memory: unknown): unknown

@@ -1,6 +1,6 @@
 -- Control at the level of an instance (requirements C2 to C4): unknown names refused where they
 -- are given, the development checks still firing in Studio and tests when an option turns them
--- off, and a slice that declares value refused in an `unlocked` instance.
+-- off.
 local ControlTypes = require("../control/ControlTypes")
 local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
@@ -72,18 +72,6 @@ return function(spec: SpecTypes.Spec)
             store.slice((slice :: unknown) :: any) -- any: a typo the type of a slice refuses
         end)
         expect.truthy(string.find(refused, '"maxbytes"', 1, true) ~= nil, refused)
-    end)
-
-    spec.test("an unlocked instance refuses a slice that declares valuables", function(expect)
-        local world = createMemoryWorld()
-        local store = createStore({ services = world.server("job-a"), storeName = "spec", mode = "unlocked" })
-        local empty: Coins = { balance = 0 }
-        local message = expect.fails(function()
-            store.slice<<Coins>>({ key = "coins", default = empty, valuables = { coins = balanceOf } })
-        end)
-        expect.truthy(string.find(message, "unlocked", 1, true) ~= nil, message)
-        local settings = store.slice({ key = "settings", default = { music = true } })
-        expect.equal(settings.key, "settings", "a slice with no value is accepted")
     end)
 
     spec.test("a slice and the zone of a plug-in never share a name, in either order", function(expect)

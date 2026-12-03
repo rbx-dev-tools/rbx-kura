@@ -7,7 +7,6 @@
 -- read, because the transform may have been given a cached value (design 6.5): when the fresh
 -- read disagrees, nothing was written and the save counts as failed, to be tried again.
 local KuraTypes = require("../../KuraTypes")
-local RecordTypes = require("../record/RecordTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
@@ -19,7 +18,6 @@ local checkReplay = require("./checkReplay")
 local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
 local endSession = require("./endSession")
-local findNewerData = require("../slices/findNewerData")
 local logStep = require("../report/logStep")
 local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
@@ -112,11 +110,6 @@ local function saveSession(
             1
         )
         local slices = encoded.stored
-        -- A release asked for meanwhile replaced the reason: only a teleport's write marks it.
-        local handoff = release and session.releaseReason == "Teleported"
-        if handoff then
-            session.handoffSent = true
-        end
         local versions: { [string]: number } = table.clone(session.versions)
         local serializers: { [string]: number } = table.clone(session.serializers)
         for key, form in encoded.forms do
@@ -138,15 +131,10 @@ local function saveSession(
             lease = context.times.lease,
             revision = revision,
             slices = slices,
-            changed = changed,
             versions = versions,
             serializers = serializers,
-            isNewerData = function(meta: RecordTypes.Meta): boolean
-                return findNewerData(context.slices, meta) ~= nil
-            end,
             removed = session.removed,
             release = release,
-            handoff = handoff,
             releaseRevisions = session.releaseRevisions,
             savedRevision = session.savedRevision,
             written = stampWritten(),

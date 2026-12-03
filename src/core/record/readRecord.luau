@@ -20,14 +20,11 @@ local function readOwner(value: unknown): RecordTypes.Owner?
     local holder: string? = if type(sessionId) == "string" then sessionId else nil
     -- A lease that is not a positive number is no lease: the taker then waits its own.
     local lease: number? = if type(fields.lease) == "number" and fields.lease > 0 then fields.lease else nil
-    -- The mark of a teleport is only read on a released record: a holder's would mean nothing.
-    local handoff: boolean? = if holder == nil and fields.handoff == true then true else nil
     return {
         sessionId = holder,
         epoch = epoch,
         renewCount = renewCount,
         lease = if holder ~= nil then lease else nil,
-        handoff = handoff,
     }
 end
 

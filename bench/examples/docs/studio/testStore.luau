@@ -12,11 +12,11 @@ return function(game: any, library: TutorialTypes.Library): Library.Store
     local TEST_PLACE_ID = 1234567890 -- the id of your test place
 
     local store = Kura.createStore({
-        -- Studio keeps its own data, apart from the live game's.
-        storeName = if RunService:IsStudio() then "mygame-studio" else "mygame",
-        -- On the test place, every player who joins starts from the defaults; teleports between
-        -- the game's places keep what they did.
-        freshOnJoin = game.PlaceId == TEST_PLACE_ID,
+        -- Studio and the test place keep their own data, apart from the live game's.
+        storeName = if RunService:IsStudio()
+            then "mygame-studio"
+            elseif game.PlaceId == TEST_PLACE_ID then "mygame-test"
+            else "mygame",
     })
     --- end
     return store

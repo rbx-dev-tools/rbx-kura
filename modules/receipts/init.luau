@@ -6,19 +6,17 @@
 --   local Receipts = require(ServerStorage.Packages.Receipts)
 --   local receipts = Receipts.create(store)
 --
--- Every type of `ReceiptTypes.luau` is named through this entry. The module reaches the core only
--- through the entry of Kura, as a third-party plug-in would (design 11.1).
+-- The types a game names are exported here; the module's other types are its own, outside
+-- the 1.0 promise. The module reaches the core only through the entry of Kura, as a
+-- third-party plug-in would (design 11.1).
 local ReceiptTypes = require("@self/ReceiptTypes")
 local createReceipts = require("@self/createReceipts")
 
-export type Id = ReceiptTypes.Id
 export type ReceiptInfo = ReceiptTypes.ReceiptInfo
 export type Answer = ReceiptTypes.Answer
 export type Decision = ReceiptTypes.Decision
 export type Grant = ReceiptTypes.Grant
 export type Config = ReceiptTypes.Config
-export type SessionState = ReceiptTypes.SessionState
-export type Context = ReceiptTypes.Context
 export type Receipts = ReceiptTypes.Receipts
 
 return table.freeze({

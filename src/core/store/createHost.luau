@@ -62,15 +62,10 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
             end
             if zone == RecordFormat.CLOCK_ZONE then
                 error(`the plug-in "{plugin.name}" names the zone "{zone}", the clock of the core (A31)`, 0)
-            elseif zone == RecordFormat.FRESH_ZONE then
-                error(`the plug-in "{plugin.name}" names the zone "{zone}", the visit of the core (A34)`, 0)
             end
         end
         if #plugin.zones > 0 and plugin.merge == nil then
             error(`the plug-in "{plugin.name}" owns zones and has no merge`, 0)
-        end
-        if plugin.movesValue == true and context.mode == "unlocked" then
-            error(`the plug-in "{plugin.name}" moves value: an unlocked instance holds none (C3)`, 0)
         end
         for _, zone in plugin.zones do
             if context.slices.slices[zone] ~= nil then

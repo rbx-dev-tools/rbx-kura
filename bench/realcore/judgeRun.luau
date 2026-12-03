@@ -17,7 +17,6 @@ local checkRenewals = require("./checks/checkRenewals")
 local checkShared = require("./checks/checkShared")
 local checkSupport = require("./checks/checkSupport")
 local checkTrade = require("./checks/checkTrade")
-local checkUnlocked = require("./checks/checkUnlocked")
 local checkView = require("./checks/checkView")
 local createFindings = require("./checks/createFindings")
 local pickEvents = require("./checks/pickEvents")
@@ -38,7 +37,6 @@ local CHECKS: { [string]: Check } = {
     budgetHold = checkBudgetHold,
     shared = checkShared,
     support = checkSupport,
-    unlocked = checkUnlocked,
 }
 
 local function judgeRun(events: { CoreRunTypes.Event }): CoreRunTypes.Judgement
@@ -51,7 +49,6 @@ local function judgeRun(events: { CoreRunTypes.Event }): CoreRunTypes.Judgement
         local apart = scenario == CoreRunFormat.RENEWALS
             or scenario == CoreRunFormat.BUDGET_HOLD
             or scenario == CoreRunFormat.SHARED
-            or scenario == "unlocked"
         if not apart then
             checkOwners(events, scenario, findings)
             checkRecords(events, scenario, findings)

@@ -44,7 +44,7 @@ A **Stored** tab shows `data` and the `meta` field the change touches; the other
 === "Answer (on a build 1 server)"
 
     ```lua
-    -- store.loadAsync(userId), or the load bindPlayersAsync runs:
+    -- store.loadAsync(userId), or the load bindPlayers runs:
     { ok = false, reason = "NewerData" }
     -- and in the output:
     -- the load of u1234567890 is refused (NewerData): the record holds slice "inventory"
@@ -69,7 +69,7 @@ A **Stored** tab shows `data` and the `meta` field the change touches; the other
 |---|---|---|
 | You publish build 2 | New servers start on build 2; the old ones keep running build 1. | Nothing. |
 | The player joins a build 2 server | The step runs; their data is saved at version 1. | They play normally. |
-| They move to a build 1 server (a friend's server, a teleport) | The load answers `NewerData`; nothing is written. `bindPlayersAsync` sends them away with your `loadFailed` message. | "Your data could not be loaded. Please rejoin." They rejoin, and land on a new server. |
+| They move to a build 1 server (a friend's server, a teleport) | The load answers `NewerData`; nothing is written. `bindPlayers` sends them away with your `loadFailed` message. | "Your data could not be loaded. Please rejoin." They rejoin, and land on a new server. |
 | A few minutes later | The old servers have closed as they emptied, or when you restarted them for the update. | Nothing: every server reads version 1. |
 
 Nothing is lost at any moment: a server never writes over data it does not understand. The cost is a player who may be turned away once while old servers remain. A **rollback** to build 1 has the same cost, for longer: every player that build 2 saved is turned away until you publish a build that has the step again.

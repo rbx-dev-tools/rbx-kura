@@ -20,7 +20,7 @@ local add = coins.operation({
     end,
 })
 
-Kura.bindPlayersAsync(store) -- loads each player who joins, saves when they leave
+Kura.bindPlayers(store) -- loads each player who joins, saves when they leave
 coins.observe(function(userId, balance) -- each loaded player, then each change
     local player = Players:GetPlayerByUserId(userId)
     local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
@@ -100,7 +100,7 @@ local giftCoins = inbox.transfer({ name = "Coins.gift", debit = spend, credit = 
 
 <!-- example: cheatsheet/calls.players -->
 ```luau
-Kura.bindPlayersAsync(store, { -- load on join, save on leave
+Kura.bindPlayers(store, { -- load on join, save on leave
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -226,9 +226,8 @@ Pages: [Saving Roblox types](guides/roblox-serializers.md), [Migrations](guides/
 <!-- example: cheatsheet/formats.options -->
 ```luau
 local store = Kura.createStore({
-    storeName = "mygame",
+    storeName = if isTestPlace then "mygame-test" else "mygame", -- a test place keeps its own data
     storage = if isStudio then "readOnly" else "auto", -- Studio reads the live data and never writes it
-    freshOnJoin = isTestPlace, -- on a test place, every player starts from the defaults
 })
 
 local where = store.storage() -- "roblox", or "memory" in Studio without access

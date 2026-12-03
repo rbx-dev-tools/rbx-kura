@@ -31,7 +31,7 @@ receipts.handle(COINS_100, addCoins, function(_receipt)
     return 100
 end)
 
-Kura.bindPlayersAsync(store, {
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -159,7 +159,7 @@ local declareShop = require(ServerStorage.Game.shop) -- the module above
 
 local store = Kura.createStore({ storeName = "mygame" })
 local shop = declareShop(store) -- before any player is loaded
-Kura.bindPlayersAsync(store, {
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })

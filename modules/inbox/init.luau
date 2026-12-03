@@ -6,8 +6,9 @@
 --   local Inbox = require(ServerStorage.Packages.Inbox)
 --   local inbox = Inbox.create(store)
 --
--- Every type of `InboxTypes.luau` is named through this entry. The module reaches the core only
--- through the entry of Kura, as a third-party plug-in would (design 11.1).
+-- The types a game names are exported here; the module's other types are its own, outside
+-- the 1.0 promise. The module reaches the core only through the entry of Kura, as a
+-- third-party plug-in would (design 11.1).
 local InboxTypes = require("@self/InboxTypes")
 local createInbox = require("@self/createInbox")
 local sweepOutboxAsync = require("@self/sweepOutbox")
@@ -16,16 +17,8 @@ export type Delivery = InboxTypes.Delivery
 export type OperationRef = InboxTypes.OperationRef
 export type TransferDefinition = InboxTypes.TransferDefinition
 export type Transfer = InboxTypes.Transfer
-export type Limits = InboxTypes.Limits
 export type Config = InboxTypes.Config
-export type DepositOutcome = InboxTypes.DepositOutcome
-export type DeliveryAnswer = InboxTypes.DeliveryAnswer
-export type DepositDecision = InboxTypes.DepositDecision
-export type CreditOutcome = InboxTypes.CreditOutcome
-export type Source = InboxTypes.Source
-export type State = InboxTypes.State
 export type Inbox = InboxTypes.Inbox
-export type DepositSeen = InboxTypes.DepositSeen
 export type Swept = InboxTypes.Swept
 
 return table.freeze({

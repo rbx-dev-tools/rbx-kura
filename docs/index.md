@@ -70,7 +70,7 @@ local earn = coins.operation({
     end,
 })
 
-store.loadAsync(player.UserId) -- in a game, `bindPlayersAsync` loads each player who joins
+store.loadAsync(player.UserId) -- in a game, `bindPlayers` loads each player who joins
 local result = store.apply(player.UserId, earn, 10) -- { ok = true, data = { balance = 10 } }
 ```
 
@@ -100,7 +100,7 @@ local add = coins.operation({
     end,
 })
 
-Kura.bindPlayersAsync(store) -- loads each player who joins, saves when they leave
+Kura.bindPlayers(store) -- loads each player who joins, saves when they leave
 coins.observe(function(userId, balance) -- each loaded player, then each change
     local player = Players:GetPlayerByUserId(userId)
     local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")

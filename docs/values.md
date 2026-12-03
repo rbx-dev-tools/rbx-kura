@@ -192,12 +192,9 @@ The typing, from Luau without type functions:
 
 ## 3. The game-like profiles
 
-Section 3 described the compact serializer, which packed a slice into one buffer; it was removed on
-2026-12-03 by the owner, before version 1.0, since it changed an encoding and kept no value safer.
-A game that needs a smaller slice writes its own serializer (section 2). The measures of the next
-sections use game-like profiles (`bench/values/gameProfile.luau`: counters, settings, quests,
-receipts and a list of items, each a record of seven fields) of 5, 150 and 1,500 items, which
-weigh 1,092, 18,231 and 178,462 bytes of JSON.
+The measures of the next sections use game-like profiles (`bench/values/gameProfile.luau`:
+counters, settings, quests, receipts and a list of items, each a record of seven fields) of 5, 150
+and 1,500 items, which weigh 1,092, 18,231 and 178,462 bytes of JSON.
 
 ## 4. Freezing in production
 

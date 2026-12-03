@@ -65,8 +65,7 @@ lune run overhead                               what each library keeps in a rec
   program the `LUNE` environment variable names, else the Lune binary rokit installed (never its
   shim), else `lune` on the path. Its report is the one a single process writes, byte for byte.
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
-  60 seconds), `kura` and `kura-unlocked` (the core of this repository in each of its
-  two modes), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and its
+  60 seconds), `kura` (the core of this repository), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and its
   variants, see below).
 - `bench-out/` is ignored by git.
 - The specs of `bench/sweep` start worker processes too, found the same way: Lune must be
@@ -76,7 +75,7 @@ lune run overhead                               what each library keeps in a rec
 
 | Tier | Command | When | Takes |
 |---|---|---|---|
-| Quick | `sweep --quick --expected`, on `kura`, `kura-unlocked`, `profilestore` and `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
+| Quick | `sweep --quick --expected`, on `kura`, `profilestore` and `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
 | Full | `sweep`, on every adapter, and once with `--cache off` | Before a merge, and after any change to the model, the game or the checks | 1 to 1.5 min per adapter with 8 workers, 6 min for all of them |
 | Fingerprint | `fingerprint` before and after, on every adapter | After a change meant only to make the bench faster: every line must stay the same | 7.5 min for every adapter, 8 processes at once |
 
@@ -113,7 +112,7 @@ every push to any branch and on every pull request, with no secret, in four jobs
 | `specs` | `lune run spec` | any exit code but 0: a failed spec (1), a spec file that did not finish (3) |
 | `analysis` | `lune setup`, `lune run analyze -- old`, `-- new`, `stylua --check`, `selene` | any diagnostic; every step runs even when an earlier one failed |
 | `commits` | `lune run commits -- <base> <head>`: the commits of the pull request, or those the push added (from origin/main for the push that creates a branch) | a message `committed` refuses |
-| `bench` | the quick sweep with `--expected` on `kura`, `kura-unlocked`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a breach outside the list of expected breaches (exit 1), a run that crashed or hung, or an error of the bench itself (3), or a refused command (2) |
+| `bench` | the quick sweep with `--expected` on `kura`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a breach outside the list of expected breaches (exit 1), a run that crashed or hung, or an error of the bench itself (3), or a refused command (2) |
 
 A breach fails the `bench` job unless the list of expected breaches holds it
 (`bench/sweep/ExpectedBreachFormat.luau`, section "Expected breaches" below). Only the baselines
@@ -306,7 +305,7 @@ run records it when it happens (`takenFromLive`, `bench/scenarios/watchTakeovers
 
 | Member | What it is |
 |---|---|
-| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `limits`, `teleport`, `restart` (it acts on an announced restart), `view` (it reads a record without a session), and those of its tools (`erasure`, `refunds`, `orders`, `restore`, `repair`, `switches`, `naming`, `sweep`), and `freshOnJoin` (a build can start every player who joins from the defaults, A34) |
+| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `limits`, `teleport`, `restart` (it acts on an announced restart), `view` (it reads a record without a session), and those of its tools (`erasure`, `refunds`, `orders`, `restore`, `repair`, `switches`, `naming`, `sweep`) |
 | `boot(server, { build })` | Starts the library on one simulated server, with the build of the game, and returns the functions below |
 | `load(userId, hooks)` | Loads a profile and takes the session; nil when it failed, was refused or the player left, with the reason of a refusal (`NewerData`, `MigrationFailed`, `Corrupt`) |
 | `session.read()` | The data as it is in memory. The game only reads it |
@@ -377,7 +376,7 @@ Adapters today:
   of a corrupt record from its quarantined copy (`repair`). It has no
   limit of its own.
 - `--adapter kura-renew20` and `kura-renew30`: the core with the option `renewSeconds` at 20 and 30 s, for the lease and renewal scenarios (see "The renewal period" below).
-- `createKuraAdapter("unlocked")` (`--adapter kura-unlocked`): the same core in the
+- Removed 03/12, owner, with the `unlocked` mode: `createKuraAdapter("unlocked")` (`--adapter kura-unlocked`), the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
   refuses. The game plays on whatever `canMoveValue` says, since the data holds no value the mode
   protects. The adapter declares in `states` what the mode keeps (E1, E2, S1 to S6): the sweep
@@ -580,7 +579,6 @@ it resolved stay counted (`preparedAtRest`).
 | S2, S3, I4 | A refused load changes nothing | After a load refused with `MigrationFailed`, `NewerData` or `Corrupt`, no write of that server changes the player data of the key. No server writes over a record migrated by a build it does not know (S3). No session is opened on data the game cannot read, and such data is never replaced (I4) |
 | S3 | A two-step deployment never makes a record unreadable to the build its switch stands for | From the tools `rollOut` and `rollBack` (capability `twoStep`) and the pair of versions each write stored the game's data in (`StoredProfile.pair`): once a pair is switched on, no load is refused with `NewerData` until a newer pair is; no game server writes a pair above the newest one switched on (a higher serializer version or migration version), except within `SWITCH_BOUND_SECONDS` (60 s, a poll of the switches and more) of a rollback that took the newest pair off (`checkTwoStep`). That a record a build refused stays as it was is the row above |
 | X5 | Erased means erased | A session opened before an erasure never writes the player's data again. What an erased player owned is neither lost data nor a broken transfer |
-| A34 | A player who joins a server with `freshOnJoin` starts from the defaults | The first load after a join on a server whose build has the option, a teleport arrival excepted, shows no earn. What the player had is then gone on purpose, as after an erasure: the loss measure starts again there, and the transfers of that player are not judged; what a teleport keeps is judged by the loss measure (`checkFreshJoins`) |
 | N1, N5 | Names | A player's key reads back as that player. No session is opened under a new data version without a stated reset |
 | N8 | The list of a player's records is right | removed 03/12, owner |
 | - | Data lost | Progress the real player saw and that the next load, or the final state, does not have, in actions and in seconds of play |
@@ -639,7 +637,6 @@ capabilities without which it is not run.
 | `teleportSaveFailed` | E9, E1 | teleport | The write that saves and releases a teleported player is dropped before it leaves (a full throttle queue): the teleport is cancelled, the player plays on, and is sent later. |
 | `teleportSaveUnknown` | E9, E1, E2 | teleport | The write that saves and releases a teleported player raises, landed or not: the teleport is cancelled, and the player keeps a session here, loaded again when the release had landed. |
 | `teleportInitFailed` | E9, P4 | teleport | A teleport fails after the record was released: the call to the platform raises, or it returns and TeleportInitFailed follows. The player never left and is loaded again here. |
-| `teleportFreshOnJoin` | A34, E9, P4 | teleport, freshOnJoin | A test place with freshOnJoin: players who played on a live server join it and start from the defaults, keep everything through teleports between its servers, failed ones included, and start fresh again when they leave and join. |
 | `viewWhileHeld` | A17 | view | Ten players hold, change, move and release their records on three servers while an instance of the library on each server views them and 290 keys that hold nothing, ten views a second on the server with two players: fast enough to drain its read budget to the floor of the loads. Reads of the viewing server fail 30 % of the time and saves of another fail as often for a minute, then a server freezes and its players move. |
 | `sharedBank` | P6 | shared | Eight players on three servers earn coins, then deposit into and withdraw from one guild bank, the coins moving with their records through `applyFor` (design 34). For 100 s every write of the shared keys fails a quarter of the time before it lands and a quarter of the time after; one server crashes and its players move; another freezes with its players gone elsewhere, then thaws. At the end every player comes back to a fresh server long enough for what waits in their record to be answered. |
 | `sharedCounter` | P6 | shared | The same story, where the players hatch eggs that a counter adds through each player's record (`applyFor`); the server path with no player was removed on 2026-12-03. |
@@ -996,7 +993,7 @@ completes only if the core wakes that thread through the engine. Everything else
 the simulation runs.
 
 - **No player is needed.** A role drives sessions by record id through the public API of the core
-  (`loadAsync`, `update`, `saveAsync`, `releaseAsync`, `canMoveValue`, the signals). `bindPlayersAsync` is
+  (`loadAsync`, `update`, `saveAsync`, `releaseAsync`, `canMoveValue`, the signals). `bindPlayers` is
   not exercised.
 - **The tasks share nothing but the data stores and their clocks.** A role leaves a mark in a
   store of the run when a step is done, and the other waits for it with reads without the cache

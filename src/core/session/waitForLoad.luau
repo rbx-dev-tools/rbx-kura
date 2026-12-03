@@ -1,6 +1,6 @@
 -- Yields until this server holds the record of an id, and answers its session, or says why not
 -- (requirement A23): a load refused, with the load's reason; `Left`, its load was given up by its
--- caller because the player left (`bindPlayersAsync` gives it up when the visit ends); `Timeout`,
+-- caller because the player left (`bindPlayers` gives it up when the visit ends); `Timeout`,
 -- `maxSeconds` passed; `Closing`, the server shuts down. It never polls: it is woken by the load
 -- itself (`loadSession`, `answerLoadRefused`) or by its own time limit.
 --

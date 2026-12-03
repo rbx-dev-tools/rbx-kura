@@ -29,6 +29,38 @@ What changes for a game that uses the library. The requirements have their own c
   with `store.allow`; `rollout = "twoStep"` now takes the option `rolloutSwitch`.
 - `store.host` leaves `Store`, and `Kura.plugin` is renamed `Kura.internal`, whose `hostOf(store)`
   gives the modules of this repository the host. Both stay outside the 1.0 promise.
+- The module types a game never names leave the entries of the modules, so they stay outside the
+  1.0 promise: `Drops.Grounded`, `Drops.Dropped`, `Drops.State`; `Gifts.Intent`,
+  `Gifts.Context`; `Inbox.Limits`, `Inbox.DepositOutcome`, `Inbox.DeliveryAnswer`,
+  `Inbox.DepositDecision`, `Inbox.CreditOutcome`, `Inbox.DepositSeen`, `Inbox.Source`,
+  `Inbox.State`; `Orders.OrderRequest`, `Orders.Refund`, `Orders.Limits`, `Orders.PlaceDecision`,
+  `Orders.PlaceSeen`, `Orders.ApplyOutcome`, `Orders.State`; `Receipts.Id` (use `Kura.Id`),
+  `Receipts.SessionState`, `Receipts.Context`; `Shared.WriterLog`, `Shared.Refusal`,
+  `Shared.Stored`, `Shared.Sent`, `Shared.Answer`, `Shared.Rules`, `Shared.Declared`,
+  `Shared.Intent`, `Shared.Zone`, `Shared.Waiting`, `Shared.Queue`, `Shared.Seen`,
+  `Shared.State`; `Transactions.OperationRef`, `Transactions.Grouped`,
+  `Transactions.DecisionState`, `Transactions.Decision`, `Transactions.Prepared`,
+  `Transactions.Recorded`, `Transactions.Zone`, `Transactions.Memory`, `Transactions.Phase`,
+  `Transactions.Hold`, `Transactions.Run`, `Transactions.Limits`, `Transactions.State`,
+  `Transactions.SweepPorts`.
+- `Kura.callGame`, `Kura.readPagesAsync`, `Kura.buildName` and `Kura.parseName` move to
+  `Kura.internal`, outside the 1.0 promise: a game names the store and key of a record with
+  `store.nameOf(id)` and checks that its code does not yield with `Testing.checkGameCode`.
+- `store.exportAsync` answers `{ userId, record }` instead of `{ userId, records }`: a player has
+  one record. `ExportedRecord` loses `id` (the `userId` beside it) and `kind` (always
+  `"player"`), and the type `Kura.RecordKind`, which nothing public used any more, leaves the
+  entry.
+- The reserved field `Services.messaging`: the library sends and receives no message (P5).
+- The `unlocked` mode: the option `mode` itself goes, since `"session"` would be its only value,
+  with the reason `OtherMode`, which nothing else answered. Every instance keeps one owner per
+  record and a lease. Data with no value (settings) is a slice of the profile like any other.
+  For modules: the `Plugin` field `movesValue`, which only served that mode, is gone too.
+- `freshOnJoin`, the fresh start of a player who joins a test place: the option, the mark
+  `handoff` a teleport left in the stored owner, the zone `meta.fresh`, `RecordInfo.cleared`
+  (`info(id).cleared`), the counter `load.cleared` and the log step `fresh`. A test place that
+  must start from the defaults gives itself its own `storeName`
+  ([Studio and testing](docs/guides/studio-and-testing.md)). A stored record that still holds a
+  `handoff` field or a `fresh` zone loads as before: the field is ignored, the zone carried.
 
 ### Fixed
 
@@ -46,13 +78,9 @@ What changes for a game that uses the library. The requirements have their own c
 - `inbox.send`, `gifts.prepareAsync`, `drops.pickUp`, `transactions.transact` and the calls of
   `orders` answer `Invalid` for an id no player can have (`0`, `1.5`, NaN, a negative id outside Studio, more than
   twelve digits, a number sent as a string, nothing), where they raised or sent value to nobody.
-- **What the library changes on its own is visible**, with `debug` off too:
-  - `info(id).cleared` is true for a session whose load cleared the record under `freshOnJoin`;
-    the load counts `load.cleared` and writes an event of the log at the level `info` (`fresh`);
-  - each value a plain update lowers in production writes an event of the log at the level
-    `warn` (`lowered`), beside the one warning per slice;
-  - each repair a load makes of a player's index of slots or of a world's members counts
-    `records.repaired` and writes an event of the log at the level `info` (`repair`).
+- **What the library changes on its own is visible**, with `debug` off too: each value a plain
+  update lowers in production writes an event of the log at the level `warn` (`lowered`), beside
+  the one warning per slice.
 - `Request.mandatory`: the `allow` hooks are now asked about a credit, a receipt grant and a
   support order too, with `mandatory = true`; the answer is ignored, and a reason given is counted
   (`allow.ignored`).
@@ -126,8 +154,9 @@ What changes for a game that uses the library. The requirements have their own c
 - **Every function that yields ends with `Async`**, as in Roblox, and no other does. Renamed with
   no alias:
   - core: `store.waitForLoad` and `forPlayer(player).waitForLoad` to `waitForLoadAsync`,
-    `bindPlayers` to `bindPlayersAsync`, `readPages` to `readPagesAsync`, `Pending.await` to
-    `awaitAsync`;
+    `readPages` to `readPagesAsync` (now in `Kura.internal`), `Pending.await` to `awaitAsync`.
+    `bindPlayers` keeps its name: it never yields (it was `bindPlayersAsync` for a while before
+    1.0);
   - for modules: `host.save` to `host.saveAsync`, and the `await` and `awaitFor` of a `Gate` to
     `awaitAsync` and `awaitForAsync`;
   - receipts: `process` and `processBound` to `processAsync` and `processBoundAsync`;
@@ -178,11 +207,11 @@ No alias and no compatibility path: no game ships yet.
   `TooMany` for markers). A grant a player gets once keeps a field of its slice, checked in `run`
   ([Once per player](docs/concepts/operations.md#once-per-player)).
 - **The manifest** (`kura.manifest`, `acknowledgedReset`, `store.checkManifestAsync`):
-  `bindPlayersAsync` no longer writes a fixed store at each start. A rename is a line of your code.
+  `bindPlayers` no longer writes a fixed store at each start. A rename is a line of your code.
   `erasurePatterns(storeNames)` and `generateErasureTemplates(storeNames, chosen?)` take the store
   names of players you used, instead of the manifest and the tester names.
 - **`testers`**, the per-player profile override, and the `.t<tester>` part of keys and stores.
-  Start a test place fresh with `freshOnJoin`, or give Studio another `storeName`.
+  Give a test place or Studio its own `storeName`.
 - **The options `freshReadBeforeWrite`, `viewSeconds` and `viewEntries`**: a view is kept 30
   seconds, for 200 records at most, constants of the core.
 - **`Kura.advice` and `Kura.Advice`**: the [Reasons](docs/reference/reasons.md) page says what to

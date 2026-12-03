@@ -32,7 +32,6 @@
 -- `createRolloutSwitch`). Not mapped yet (design 12): the data version of the build in the naming
 -- context.
 local AdapterTypes = require("./AdapterTypes")
-local ControlTypes = require("../../src/core/control/ControlTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local GameTypes = require("../game/GameTypes")
@@ -72,28 +71,18 @@ type Held = {
     -- The value the last save took, and the values of the saves whose outcome is unknown.
     collected: GameTypes.GameData?,
     unresolved: { [number]: GameTypes.GameData },
-    -- The unlocked mode writes the slice only with a save that carries a change of it (C3): the
-    -- changes made, those the last collected snapshot holds, and those a reported save carried.
-    changes: number,
-    collectedChanges: number,
-    savedChanges: number,
     -- The revision of the last save whose outcome was unknown, and the one of a teleport whose
     -- write is not settled yet: when that one turns out saved, the record is loaded again.
     lastUnknown: number?,
     teleportRevision: number?,
 }
 
--- `mode` is the rules of the records (C3). `freezeValues` is the option of the core: nil keeps its
+-- `freezeValues` is the option of the core: nil keeps its
 -- default, which freezes every value handed out; false turns it off (docs/values.md compares the
 -- two). The bench marks its servers as the test world, which forces the freeze (C4): with false,
 -- the servers are left unmarked so the option is taken as set, as on a live server.
 -- `renewSeconds` is the option of the core: nil keeps its default period.
-local function createKuraAdapter(
-    mode: ControlTypes.Mode,
-    freezeValues: boolean?,
-    renewSeconds: number?
-): AdapterTypes.Adapter
-    local unlocked = mode == "unlocked"
+local function createKuraAdapter(freezeValues: boolean?, renewSeconds: number?): AdapterTypes.Adapter
     local naming: NamingTypes.Context = {
         storeName = CoreAdapterFormat.GAME,
     }
@@ -109,14 +98,12 @@ local function createKuraAdapter(
         local store = createStore({
             services = services,
             storeName = CoreAdapterFormat.GAME,
-            mode = mode,
             freezeValues = freezeValues,
             rollout = options.build.rollout,
             -- A build that writes in two steps asks which pairs a tool switched on.
             rolloutSwitch = if options.build.rollout == "twoStep" then createRolloutSwitch(services, naming) else nil,
             budgetReserve = options.budgetReserve,
             renewSeconds = options.build.renewSeconds or renewSeconds,
-            freshOnJoin = if unlocked then nil else options.build.freshOnJoin,
             viewReadsPerMinute = options.viewReadsPerMinute,
         })
         local gameSlice = declareCoreSlice(store, options.build)
@@ -133,30 +120,23 @@ local function createKuraAdapter(
         local loading: { [number]: boolean } = {}
         -- The receipts module of the library (design 11.2). The grant of a purchase is the named
         -- operation the game hands over with the receipt being processed.
-        -- An unlocked instance holds no value, and refuses the modules that move it (C3): no
-        -- receipts and no transfers there.
-        local receipts = if unlocked then nil else createReceipts(store)
+        local receipts = createReceipts(store)
         -- The orders of support and of the refunds (T3, X4, T6), applied by the owner of a record.
-        -- Not in the unlocked mode.
-        if not unlocked then
-            createOrders(store)
-        end
+        createOrders(store)
         local grants: { [string]: () -> boolean } = {}
-        if receipts ~= nil then
-            receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
-                local grant = grants[receipt.PurchaseId]
-                return grant ~= nil and grant()
-            end)
-        end
+        receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
+            local grant = grants[receipt.PurchaseId]
+            return grant ~= nil and grant()
+        end)
         -- The modules that move value (design 11.3, 11.4): gifts and chest deposits through the
         -- inbox, trades through a transaction, dropped items kept in their owner's record.
         local function userOfSession(session: AdapterTypes.Session): number?
             local held = bySession[session]
             return if held ~= nil and current[held.userId] == held then held.userId else nil
         end
-        local modules = if unlocked then nil else createCoreModules(store, operations, userOfSession)
+        local modules = createCoreModules(store, operations, userOfSession)
         -- The shared values of the test game (P6, design 34), which move value with the records.
-        local shared = if unlocked then nil else createCoreShared(store, operations, userOfSession)
+        local shared = createCoreShared(store, operations, userOfSession)
 
         -- The changes the game made on this server, which picks those that go as mixed steps.
         local applies = 0
@@ -170,27 +150,9 @@ local function createKuraAdapter(
             local held = heldOf(id)
             if held ~= nil then
                 held.collected = data
-                held.collectedChanges = held.changes
             end
             return nil
         end)
-        gameSlice.changed(function(id: KuraTypes.Id)
-            local held = heldOf(id)
-            if held ~= nil then
-                held.changes += 1
-            end
-        end)
-        -- What a save stored: the snapshot, or, in the unlocked mode, nothing of the slice when no
-        -- change of it was left to carry, since that mode then keeps the key's value (C3).
-        local function claimed(held: Held, snapshot: GameTypes.GameData?): GameTypes.GameData?
-            if not unlocked then
-                return snapshot
-            elseif held.collectedChanges > held.savedChanges then
-                held.savedChanges = held.collectedChanges
-                return snapshot
-            end
-            return nil
-        end
         store.signals.saved.connect(function(id, outcome, revision)
             local held = heldOf(id)
             if held == nil then
@@ -203,7 +165,7 @@ local function createKuraAdapter(
             if outcome == "Unknown" and snapshot ~= nil then
                 held.unresolved[revision] = snapshot
             end
-            held.hooks.onSave(outcome, if outcome == "Saved" then claimed(held, snapshot) else nil, tostring(revision))
+            held.hooks.onSave(outcome, if outcome == "Saved" then snapshot else nil, tostring(revision))
         end)
         store.signals.saveResolved.connect(function(id, revision, outcome)
             local held = heldOf(id)
@@ -213,7 +175,7 @@ local function createKuraAdapter(
             local snapshot = held.unresolved[revision]
             held.unresolved[revision] = nil
             if outcome == "Saved" and snapshot ~= nil then
-                held.hooks.onSave("Saved", claimed(held, snapshot), tostring(revision))
+                held.hooks.onSave("Saved", snapshot, tostring(revision))
             end
             if held.teleportRevision == revision then
                 -- The write of a cancelled teleport: when it had landed, the session ends on that
@@ -265,9 +227,6 @@ local function createKuraAdapter(
                 ended = false,
                 collected = nil,
                 unresolved = {},
-                changes = 0,
-                collectedChanges = 0,
-                savedChanges = 0,
                 lastUnknown = nil,
                 teleportRevision = nil,
             }
@@ -305,9 +264,7 @@ local function createKuraAdapter(
                     return mixed.ok
                 end,
                 isActive = function(): boolean
-                    -- Unlocked data has no lease: the player plays on, and the moves of value the
-                    -- core blocks only matter to value, which the mode does not promise.
-                    return not held.ended and (unlocked or store.canMoveValue(userId))
+                    return not held.ended and store.canMoveValue(userId)
                 end,
                 save = function(): AdapterTypes.SaveResult
                     if held.ended then
@@ -421,10 +378,8 @@ local function createKuraAdapter(
     end
 
     return {
-        name = `Kura core ({mode} mode)`,
-        capabilities = coreCapabilities(unlocked),
-        -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
-        states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
+        name = "Kura core",
+        capabilities = coreCapabilities(),
         store = playerStore,
         keyOf = function(userId: number): string
             return nameRecord(naming, userId, false).key
@@ -433,14 +388,14 @@ local function createKuraAdapter(
             local _, _, subject = parseName({ store = playerStore, key = key })
             return if subject ~= nil and subject.kind == "player" then subject.userId else nil
         end,
-        locksInKey = not unlocked,
+        locksInKey = true,
         renewSeconds = renewSeconds,
         readStored = readCoreStored,
         tamper = tamperCoreRecord,
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
-        decisions = if unlocked then nil else CoreAdapterFormat.DECISION_STORE,
-        shared = if unlocked then nil else createCoreSharedLayout(naming),
-        tools = if unlocked then {} else createCoreTools(naming, start),
+        decisions = CoreAdapterFormat.DECISION_STORE,
+        shared = createCoreSharedLayout(naming),
+        tools = createCoreTools(naming, start),
         boot = boot,
     }
 end

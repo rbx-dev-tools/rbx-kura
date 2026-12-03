@@ -160,7 +160,7 @@ local function createExampleGame(services: Kura.Services?)
         processReceipt = receipts.processAsync,
         -- Loads each player who arrives and releases each player who leaves.
         start = function(): Kura.Cleanup
-            return Kura.bindPlayersAsync(store, {
+            return Kura.bindPlayers(store, {
                 loadFailed = "Your data could not be loaded. Please rejoin.",
                 sessionLost = "You joined another server.",
             })

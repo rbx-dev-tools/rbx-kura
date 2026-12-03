@@ -14,7 +14,7 @@ How to read the entries:
 | Call | Yields | What it is for |
 |---|---|---|
 | [`Kura.createStore(config)`](#kuracreatestore) | no | Create the store, once per game |
-| [`Kura.bindPlayersAsync(store, messages?)`](#kurabindplayersasync) | yes | Load players on join, save them on leave |
+| [`Kura.bindPlayers(store, messages?)`](#kurabindplayers) | no | Load players on join, save them on leave |
 | [`store.slice(definition)`](#storeslice) | no | Declare a part of every player's data |
 | [`coins.operation(definition)`](#sliceoperation), [`coins.action(definition)`](#sliceaction) | no | Declare a named change |
 | [`store.retiredSlice(definition)`](#storeretiredslice) | no | Keep a removed slice readable by a migration |
@@ -69,21 +69,21 @@ Creates the store: the registry of your data, the sessions of this server and it
 local store = Kura.createStore({ storeName = "mygame" }) -- one per game, in a server Script
 ```
 
-- `storeName` is the name of the data store the records live in. The options (`mode`, `maxBytes`, `freshOnJoin`...) are listed in [Options](options.md).
+- `storeName` is the name of the data store the records live in. The options (`maxBytes`, `storage`, `renewSeconds`...) are listed in [Options](options.md).
 - An unknown name in the config raises, with the names that exist, so a typo never keeps a default silently.
 - On Roblox the store finds the engine itself. In a Lune spec, pass the services of a memory world (see [Testing](#testing)).
 
-### `Kura.bindPlayersAsync`
+### `Kura.bindPlayers`
 
 ```lua
-Kura.bindPlayersAsync(store: Kura.Store, messages: { loadFailed: string?, sessionLost: string? }?)
+Kura.bindPlayers(store: Kura.Store, messages: { loadFailed: string?, sessionLost: string? }?)
 ```
 
 Loads each player who joins, saves and releases them when they leave, and kicks a player whose load failed or whose session was lost, with your message (a default text when absent).
 
 <!-- example: reference/apiKura.bindPlayers -->
 ```luau
-Kura.bindPlayersAsync(store, { -- load on join, save and release on leave
+Kura.bindPlayers(store, { -- load on join, save and release on leave
     loadFailed = "Your data could not be loaded. Please rejoin.", -- the kick messages
     sessionLost = "You joined another server.",
 })
@@ -304,11 +304,11 @@ Only for a [format change rolled out in two steps](../guides/deploying-a-format-
 store.loadAsync(id: Kura.Id, cancelled: (() -> boolean)?, mode: Kura.LoadMode?): Kura.ResultOf<Kura.Session, Kura.LoadReason>
 ```
 
-Loads a record and holds it for this server: its session. [`bindPlayersAsync`](#kurabindplayersasync) calls it for each player who joins.
+Loads a record and holds it for this server: its session. [`bindPlayers`](#kurabindplayers) calls it for each player who joins.
 
 <!-- example: reference/apiUse.loadAsync -->
 ```luau
-local loaded = store.loadAsync(userId) -- what bindPlayersAsync does when a player joins
+local loaded = store.loadAsync(userId) -- what bindPlayers does when a player joins
 if not loaded.ok then
     print("not loaded:", loaded.reason) -- "Held", "NewerData", "Corrupt"...
 end
@@ -427,7 +427,7 @@ What each outcome means: [Saves](../concepts/sessions.md#saves).
 store.releaseAsync(session: Kura.Session, reason: ("Left" | "Released")?): Kura.SaveOutcome
 ```
 
-Saves and lets go of a session, so another server can load the record. [`bindPlayersAsync`](#kurabindplayersasync) calls it when a player leaves.
+Saves and lets go of a session, so another server can load the record. [`bindPlayers`](#kurabindplayers) calls it when a player leaves.
 
 <!-- example: reference/apiUse.releaseAsync -->
 ```luau
@@ -528,7 +528,7 @@ if info ~= nil and info.isNew then
 end
 ```
 
-The fields: `isNew`, `sessions`, `cleared`, `created`, `updated`, `loaded`, `lastOwnerWrite`, `awaySeconds`, `format`, `versions`, `serializers`, `userIds`, `metadata`. A field the record cannot tell is `nil`, never guessed. [Time away and offline earnings](../concepts/sessions.md#time-away-and-offline-earnings).
+The fields: `isNew`, `sessions`, `created`, `updated`, `loaded`, `lastOwnerWrite`, `awaySeconds`, `format`, `versions`, `serializers`, `userIds`, `metadata`. A field the record cannot tell is `nil`, never guessed. [Time away and offline earnings](../concepts/sessions.md#time-away-and-offline-earnings).
 
 ### `store.saveInfo`
 
@@ -800,9 +800,8 @@ A player's data, read only, for a data-access request: each slice in its stored 
 ```luau
 local exported = store.exportAsync(userId) -- for a data-access request
 if exported.ok then
-    for _, record in exported.value.records do
-        print(record.status, record.data) -- "found", each slice as stored
-    end
+    local record = exported.value.record
+    print(record.status, record.data) -- "found", each slice as stored
 end
 ```
 
@@ -1247,7 +1246,7 @@ world.failNext("UpdateAsync", store.nameOf(userId).key, "after") -- the next sav
 local outcome = store.saveAsync(userId) -- "Unknown"
 ```
 
-A world gives `server(jobId)`, `players(jobId)` (players who join and leave, for `bindPlayersAsync`), `advance(seconds)`, `failNext(op, key, when)`, `setOutage`, `stop`, `freeze`, `thaw`, `close`, `announceRestart`, `put`, `stored`, and what the servers reported: `warnings`, `failures`, `counts`, `logs`.
+A world gives `server(jobId)`, `players(jobId)` (players who join and leave, for `bindPlayers`), `advance(seconds)`, `failNext(op, key, when)`, `setOutage`, `stop`, `freeze`, `thaw`, `close`, `announceRestart`, `put`, `stored`, and what the servers reported: `warnings`, `failures`, `counts`, `logs`.
 
 ### `Testing.checkDeclarations`
 
@@ -1320,10 +1319,7 @@ local store = Kura.createStore({
 
 ### Other exports of `Kura`
 
-- `Kura.buildName(...)` and `Kura.parseName(name, context?)`: the one place an id becomes a store name and a key, and back. A game uses [`store.nameOf`](#storenameof).
-- `Kura.callGame(detect, fn, ...)`: runs a function that must not yield and answers its failure first (a raise or a yield, with its stack), as the library does for every function of the game. A game uses [`Testing.checkGameCode`](#testingcheckgamecode).
-- `Kura.readPagesAsync(...)`: every page of a data store listing, with a retry per page.
-- `Kura.internal`: the parts of the core the modules of this repository build on (the host of a store, the stored record, generic helpers). Outside the 1.0 promise: [Internals](../internals.md#how-the-modules-of-this-library-plug-in).
+- `Kura.internal`: the parts of the core the modules of this repository build on (the host of a store, the stored record, the naming of stores and keys, the yield check of game code, generic helpers). Outside the 1.0 promise. Where a game would reach for one, it has its own call: [`store.nameOf`](#storenameof) for the store and key of a record, [`Testing.checkGameCode`](#testingcheckgamecode) for game code that must not yield: [Internals](../internals.md#how-the-modules-of-this-library-plug-in).
 
 ### Exported types
 

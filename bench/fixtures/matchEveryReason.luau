@@ -61,8 +61,6 @@ local function explain(result: KuraTypes.Result<number>): string
         return "your data holds something this version does not know"
     elseif reason == "Erased" then
         return "your data was erased"
-    elseif reason == "OtherMode" then
-        return "your data is kept by another part of the game"
     elseif reason == "SaveFailed" then
         return "the trip was cancelled, try again"
     elseif reason == "SaveUnknown" then

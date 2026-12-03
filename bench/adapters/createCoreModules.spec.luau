@@ -45,10 +45,6 @@ return function(spec: SpecTypes.Spec)
         local capabilities = adapterFactories.kura().capabilities
         expect.truthy(capabilities.transactions, "transactions")
         expect.truthy(capabilities.drops, "drops")
-        -- The unlocked mode refuses every module that moves value (C3).
-        local unlocked = adapterFactories["kura-unlocked"]().capabilities
-        expect.equal(unlocked.transactions, nil, "no transactions unlocked")
-        expect.equal(unlocked.drops, nil, "no drops unlocked")
     end)
 
     spec.test("a crash after a trade leaves it whole or absent (once T1)", function(expect)

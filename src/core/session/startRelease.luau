@@ -42,6 +42,7 @@ local function startRelease(
     announceCanMoveValue(context, session)
     local gate = lane.ask("release")
     session.releaseGate = gate
+
     return gate
 end
 

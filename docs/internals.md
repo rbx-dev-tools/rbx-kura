@@ -55,7 +55,6 @@ The code is `modules/receipts`. The rules every module follows:
 - **`merge` is pure and never waits.** It runs inside the save, and the data store may run it again. `nil` removes the zone.
 - **A zone and a slice never share a name**, and a zone never takes a name of the core.
 - **A server that does not load the module keeps its zones as they are.**
-- **A module that moves value says so** (`movesValue = true`): a store with `mode = "unlocked"` refuses it.
 
 The other points a module can answer (before the server closes, to block moves of value or changes) are in the type `Plugin` of `src/HostTypes.luau`.
 
@@ -91,7 +90,6 @@ Every field the library writes beside the slices of a game, who writes it, and t
 | `meta.lastSession` | core | the session and revision of the owner's last write | one entry, about 80 bytes | E1 | before the first owner write |
 | `meta.written` | core | whether the last write was the owner's | one entry, about 25 bytes | A20 | never |
 | `meta.clock` | core | the count of sessions, the holder, the service's stamp of the last owner write | one entry, about 160 bytes | A31, A20 | never once a player loaded it |
-| `meta.fresh` | core | the visit the slices started from their defaults in, under `freshOnJoin` | one entry, about 50 bytes | A34 | unless `freshOnJoin` cleared the record |
 | `meta.release` | core | a request to the holder to save and release | one entry, about 125 bytes | P4 | while no server asks |
 | `meta.versions` | core | the migration version of each slice | one number per slice | S2, S3 | while no slice has a migration |
 | `meta.serializers` | core | the serializer version of each slice | one number per slice | S4 | while no slice has a serializer |

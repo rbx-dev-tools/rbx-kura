@@ -15,15 +15,9 @@ local function input(revision: number, release: boolean): SessionTypes.SaveInput
         lease = 30,
         revision = revision,
         slices = { coins = { balance = revision } },
-        -- The session mode writes every declared slice, changed or not.
-        changed = {},
         versions = { coins = 2 },
         serializers = { coins = 1 },
-        isNewerData = function(_: RecordTypes.Meta): boolean
-            return false
-        end,
         release = release,
-        handoff = false,
         releaseRevisions = if release then { [revision] = true } else {},
         savedRevision = 0,
         written = WRITTEN,
@@ -69,17 +63,6 @@ return function(spec: SpecTypes.Spec)
     spec.test("a save that releases removes the owner and keeps the epoch", function(expect)
         local record = saveTransform(input(5, true), stored(MINE, 3, nil))
         expect.equal(if record then record.meta.owner else nil, { epoch = 3, renewCount = 8 })
-    end)
-
-    spec.test("only the release of a teleport marks the owner handoff (design 35.4)", function(expect)
-        local teleport = input(5, true)
-        teleport.handoff = true
-        local record = saveTransform(teleport, stored(MINE, 3, nil))
-        expect.equal(if record then record.meta.owner else nil, { epoch = 3, renewCount = 8, handoff = true })
-        local save = input(5, false)
-        save.handoff = true
-        local kept = saveTransform(save, stored(MINE, 3, nil))
-        expect.equal(if kept then kept.meta.owner.handoff else nil, nil, "a save that keeps the record")
     end)
 
     spec.test("an absent value, another session, another epoch or an absent lock is not owned", function(expect)

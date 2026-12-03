@@ -1,8 +1,8 @@
 -- The record of format 2 a sample of a `v<m>.json` file stands for (design 30.8): the sample at
 -- position `position` under its slice, at the file's version and serializer, and each slice of `others`
 -- at its version, with the first sample of that slice's own `v<version>.json` (`kept`) as its data
--- and that file's serializer. A slice of `others` with no such file keeps its numbers and no data, as a
--- record of the unlocked mode can (C3). With no file, the record of a new player: no data at all.
+-- and that file's serializer. A slice of `others` with no such file keeps its numbers and no data. With no
+-- file, the record of a new player: no data at all.
 local RecordFormat = require("../core/record/RecordFormat")
 local RecordTypes = require("../core/record/RecordTypes")
 local TestingTypes = require("./TestingTypes")

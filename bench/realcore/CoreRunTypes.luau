@@ -50,8 +50,6 @@ export type Event = {
 -- The one slice of the run.
 export type Progress = { coins: number, visits: { string } }
 
--- The slice of the instance in the `unlocked` mode (C3): data with no value, no owner, no lease.
-export type Settings = { volume: number, by: string }
 -- The value of the `shared` scenario: a counter every role adds to (requirement P6).
 export type Counter = { count: number }
 
@@ -85,9 +83,6 @@ export type Stage = {
     engine: Engine,
     store: KuraTypes.Store,
     progress: KuraTypes.Slice<Progress>,
-    -- A second instance of the core on the same server, in the `unlocked` mode, and its slice.
-    unlocked: KuraTypes.Store,
-    settings: KuraTypes.Slice<Settings>,
     wire: Wire,
     sync: Sync,
     emit: (scenario: string, name: string, fields: Fields) -> (),

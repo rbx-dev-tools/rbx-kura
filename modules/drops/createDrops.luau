@@ -28,7 +28,6 @@ local function createDrops(store: Kura.Store, inbox: Inbox.Inbox, config: DropTy
 
     host.register({
         name = "drops",
-        movesValue = true,
         zones = { DropFormat.ZONE_GROUND },
         -- An owner zone: the snapshot's, and no zone at all when nothing is on the ground.
         merge = function(_: string, _: unknown, memory: unknown, _: Kura.SaveContext): unknown

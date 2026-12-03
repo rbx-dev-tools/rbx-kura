@@ -90,8 +90,8 @@ local function collectSlices(
                 if refusal ~= nil then
                     refuseCollected(context, session, key, refusal, detail)
                 elseif value ~= nil then
-                    -- A change like any other: the unlocked mode writes it (C3), and the listeners
-                    -- of `changed` are told, with no operation (A5, A27).
+                    -- A change like any other: the listeners of `changed` are told, with no
+                    -- operation (A5, A27).
                     local old = session.data[key]
                     session.changed[key] = session.revision
                     session.data[key] = value

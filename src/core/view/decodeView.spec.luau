@@ -3,7 +3,6 @@
 -- never saved, and values that are frozen and typed by their slice. A view decodes a record of
 -- format 2 exactly as a load does (design 30.3): `NewerData` from the stored numbers, the serializer
 -- entry the record names, the steps above the stored version, the seal before the first view.
-local ControlTypes = require("../control/ControlTypes")
 local KuraTypes = require("../../KuraTypes")
 local RecordFormat = require("../record/RecordFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
@@ -18,7 +17,7 @@ type Coins = { balance: number }
 local USER = 1234567890
 local STORE, KEY = "spec", "u1234567890"
 
--- A record of the session mode as a save leaves it, `coins` stored at migration version `version`
+-- A record as a save leaves it, `coins` stored at migration version `version`
 -- and serializer version `serializer` (0 omitted, as a save omits it).
 local function storedRecord(
     coins: unknown,
@@ -43,15 +42,8 @@ local function double(old: unknown): unknown
 end
 
 -- An instance that only views, with a coins slice whose one step doubles the balance.
-local function startViewer(
-    world: TestingTypes.MemoryWorld,
-    mode: ControlTypes.Mode?
-): (KuraTypes.Store, KuraTypes.Slice<Coins>)
-    local store = createStore({
-        services = world.server("job-view"),
-        storeName = "spec",
-        mode = mode,
-    })
+local function startViewer(world: TestingTypes.MemoryWorld): (KuraTypes.Store, KuraTypes.Slice<Coins>)
+    local store = createStore({ services = world.server("job-view"), storeName = "spec" })
     local coins = store.slice<<Coins>>({
         key = "coins",
         default = { balance = 0 },
@@ -195,13 +187,6 @@ return function(spec: SpecTypes.Spec)
         world.put(STORE, "u5", erased)
         expect.equal(reasonOf(viewer.viewAsync(5)), "Erased")
         expect.equal(world.stored(STORE, "u5"), erased, "nothing was quarantined or written")
-    end)
-
-    spec.test("an unlocked instance refuses a record of the session mode, as its load does", function(expect)
-        local world = createMemoryWorld()
-        world.put(STORE, KEY, storedRecord({ balance = 2 }, 0, "job-a#1"))
-        local viewer = startViewer(world, "unlocked")
-        expect.equal(reasonOf(viewer.viewAsync(USER)), "OtherMode")
     end)
 
     spec.test("a slice another instance declares cannot be read from a view", function(expect)

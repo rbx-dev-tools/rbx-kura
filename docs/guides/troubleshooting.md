@@ -73,7 +73,7 @@ settings step 1 reads "settng", which is not a declared slice
 ## 4. An unknown option or field
 
 ```text
-createStore: "freezeValue" is not an option; known here: budgetReserve, debug, detectYields, doubleRun, freezeValues, freshOnJoin, maxBytes, mode, renewSeconds, replayCheck, rollout, rolloutSwitch, services, storage, storeName, storeNames, strictUpdates, unknownSlices, validateEveryWrite, viewReadsPerMinute, writes
+createStore: "freezeValue" is not an option; known here: budgetReserve, debug, detectYields, doubleRun, freezeValues, maxBytes, renewSeconds, replayCheck, rollout, rolloutSwitch, services, storage, storeName, storeNames, strictUpdates, unknownSlices, validateEveryWrite, viewReadsPerMinute, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:
@@ -82,7 +82,7 @@ A typo never keeps a default silently: the declaration raises and lists the name
 the slice "nil": "kye" is not an option
 ```
 
-An option set where it means nothing says `cannot be set per slice` (or per operation). A value of the wrong kind reads `the option "writes" takes a writes, not cloned`: `writes` is `"copy"` or `"clone"`, `mode` is `"session"` or `"unlocked"`. The full list is in [Options](../reference/options.md).
+An option set where it means nothing says `cannot be set per slice` (or per operation). A value of the wrong kind reads `the option "writes" takes a writes, not cloned`: `writes` is `"copy"` or `"clone"`. The full list is in [Options](../reference/options.md).
 
 ## 5. A slice over its size limit
 
@@ -108,7 +108,7 @@ end
 
 ## 6. Nobody loads the players
 
-Every call answers `{ ok = false, reason = "NotLoaded" }` and `read` answers `nil`. **No message.** Declaring is not loading: call `bindPlayersAsync` (or `loadAsync` yourself) once everything is declared. Here `declareCoins` is the setup of [the recipes](recipes.md#the-setup):
+Every call answers `{ ok = false, reason = "NotLoaded" }` and `read` answers `nil`. **No message.** Declaring is not loading: call `bindPlayers` (or `loadAsync` yourself) once everything is declared. Here `declareCoins` is the setup of [the recipes](recipes.md#the-setup):
 
 <!-- example: troubleshooting/startupOrder -->
 ```luau
@@ -119,7 +119,7 @@ local inbox = Inbox.create(store)
 local shared = declareCoins(store)
 -- 2. Only then load players. Without this line (or your own `loadAsync`), every call answers
 --    "NotLoaded" and `read` answers nil.
-Kura.bindPlayersAsync(store, {
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -166,7 +166,7 @@ end
 the plug-in "receipts" must register before any record is loaded
 ```
 
-Receipts, transfers, drops and trades take part in every load and save, so each is created before the first player is loaded: create the modules right after the instance, with no wait before `bindPlayersAsync`, as in [the start order above](#6-nobody-loads-the-players).
+Receipts, transfers, drops and trades take part in every load and save, so each is created before the first player is loaded: create the modules right after the instance, with no wait before `bindPlayers`, as in [the start order above](#6-nobody-loads-the-players).
 
 ## 10. The data stores cannot be reached
 
@@ -197,7 +197,7 @@ Keep numbers, or give the slice a serializer: [Saving Roblox types](roblox-seria
 |---|---|
 | `the slice "coins" is declared twice` | Declare each slice once; the message names both places. [`checkDeclarations`](studio-and-testing.md#check-the-declarations) finds it before Studio. |
 | `the operation "Coins.earn" is declared twice` | Operation names are unique in the game. |
-| `late slice: "pets" at Pets.luau:4 is declared after the first load, of 1234567890 at Main.server.luau:30`, or `... after bindPlayersAsync at Main.server.luau:12` | Every slice is declared before the first load, the first view and `bindPlayersAsync`, which check the moves between slices once. Require the file that declares it before the call the message names. |
+| `late slice: "pets" at Pets.luau:4 is declared after the first load, of 1234567890 at Main.server.luau:30`, or `... after bindPlayers at Main.server.luau:12` | Every slice is declared before the first load, the first view and `bindPlayers`, which check the moves between slices once. Require the file that declares it before the call the message names. |
 | `the slice "coins" was not declared on this instance` | A handle of another instance: pass the handle this instance returned. |
 | `the store name "..." derives names over 50 characters, the longest a data store name may be: "..." (choose a shorter storeNames.quarantine, or shorten storeName)` | Each name listed is too long. Give that store a short name of your own in `storeNames` ([Options](../reference/options.md#what-is-not-an-option)), or shorten `storeName`. |
 | `the user id must be a whole number that is not negative, got -1` | A Studio test with several players: [play solo](studio-and-testing.md#test-players-in-studio). The same message with another number (`1.5`, `-5`) is an id your own code passed, often one a client sent: check what a client sends. The calls that take another player's id (gifts, transfers, trades, orders) answer `Invalid` instead. |

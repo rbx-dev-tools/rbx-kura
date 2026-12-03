@@ -141,7 +141,7 @@ export type Registry = {
     -- Set once, at the first load or check (`sealDeclarations`); no slice is declared after it.
     seal: Seal?,
     -- What sealed the declarations, for the error of a slice declared later (A15): "the first
-    -- load, of 1234567890 at Main.server:12", "bindPlayersAsync at Main.server:9", "checkMigrations".
+    -- load, of 1234567890 at Main.server:12", "bindPlayers at Main.server:9", "checkMigrations".
     sealedBy: string?,
     -- The kind of each valuable name any slice declares (design 35.7): a name adds up across
     -- slices, so it has one kind in the whole registry. Nil until a slice declares one.
@@ -188,8 +188,7 @@ export type Prepared = {
     -- (`writePair`).
     held: { [string]: Pair },
     -- The keys of the slices whose steps this load ran, and of the retired slices whose stored
-    -- number is not yet one above their list: the unlocked mode writes them with its first save
-    -- (C3).
+    -- number is not yet one above their list: changes the first save carries.
     migrated: { string },
     -- The keys the next save removes from the key, with their numbers from `versions` and `serializers`:
     -- every retired slice (design 30.3, step 7), whether or not the record held its data.

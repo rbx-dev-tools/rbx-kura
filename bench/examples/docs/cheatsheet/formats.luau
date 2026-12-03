@@ -14,9 +14,8 @@ return function(
     --- page
     --- piece options
     local store = Kura.createStore({
-        storeName = "mygame",
+        storeName = if isTestPlace then "mygame-test" else "mygame", -- a test place keeps its own data
         storage = if isStudio then "readOnly" else "auto", -- Studio reads the live data and never writes it
-        freshOnJoin = isTestPlace, -- on a test place, every player starts from the defaults
     })
     --- end piece
     --- piece formats

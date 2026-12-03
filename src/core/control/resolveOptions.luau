@@ -14,7 +14,6 @@ local takesScope = require("./takesScope")
 type Value =
     boolean
     | number
-    | ControlTypes.Mode
     | ControlTypes.Writes
     | ControlTypes.StorageOption
     | ControlTypes.Rollout
@@ -40,10 +39,6 @@ local function checked(name: string, option: ControlTypes.Option, value: unknown
             return value
         end
         error(`the option "{name}" takes a number of seconds from {low} to {high}, not {tostring(value)}`, 0)
-    elseif kind == "mode" then
-        if value == "session" or value == "unlocked" then
-            return value
-        end
     elseif kind == "writes" then
         if value == "copy" or value == "clone" then
             return value
@@ -108,7 +103,6 @@ local function resolveOptions(
         local value = values[name]
         return if type(value) == "number" then value else 0
     end
-    local mode: ControlTypes.Mode = if values.mode == "unlocked" then "unlocked" else "session"
     local writes: ControlTypes.Writes = if values.writes == "clone" then "clone" else "copy"
     local storage: ControlTypes.StorageOption = if values.storage == "roblox"
         then "roblox"
@@ -118,7 +112,6 @@ local function resolveOptions(
     local unknownSlices: ControlTypes.UnknownKeys = if values.unknownSlices == "refuse" then "refuse" else "keep"
     local rollout: ControlTypes.Rollout = if values.rollout == "twoStep" then "twoStep" else "atOnce"
     return {
-        mode = mode,
         freezeValues = flag("freezeValues"),
         strictUpdates = flag("strictUpdates"),
         maxBytes = amount("maxBytes"),
@@ -134,7 +127,6 @@ local function resolveOptions(
         viewReadsPerMinute = amount("viewReadsPerMinute"),
         storage = storage,
         unknownSlices = unknownSlices,
-        freshOnJoin = flag("freshOnJoin"),
     }
 end
 

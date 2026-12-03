@@ -14,7 +14,6 @@ local function sessionInfo(session: SessionTypes.Session): KuraTypes.RecordInfo
     local info: KuraTypes.RecordInfo = {
         isNew = session.isNew,
         sessions = session.sessions,
-        cleared = session.cleared,
         created = if facts ~= nil then facts.created else nil,
         updated = if facts ~= nil then facts.updated else nil,
         loaded = session.loaded,

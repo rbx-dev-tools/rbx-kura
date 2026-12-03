@@ -37,7 +37,6 @@ export type Reason =
     | "UnknownKeys" -- opt-in (A21): the record holds a slice or a field this build does not declare
     | "Erased"
     | "Unresolved" -- a plug-in could not settle what the record held
-    | "OtherMode" -- the record belongs to an instance of another mode (C3)
     | "Held" -- a quiet load found a holder that lives, or a session of this server (`LoadMode`)
     | "Left" -- the player left before their record was loaded (`waitForLoadAsync`)
     -- The core, on a view (A17).
@@ -112,7 +111,6 @@ export type AcquireReason =
     | "Yielded"
     | "UnknownKeys"
     | "Erased"
-    | "OtherMode"
     | "Held"
     | "Unresolved"
 -- `loadAsync`: an acquisition's reasons.
@@ -131,7 +129,6 @@ export type ViewReason =
     | "Yielded"
     | "UnknownKeys"
     | "Erased"
-    | "OtherMode"
 -- `resetAsync` (A28): a quiet load and a release when no session is held here.
 export type ResetReason = AcquireReason | "Releasing" | "Busy" | "SaveFailed" | "SaveUnknown"
 -- `eraseAsync` (X5).

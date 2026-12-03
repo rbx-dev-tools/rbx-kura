@@ -9,8 +9,6 @@ local SliceFormat = require("../slices/SliceFormat")
 local ViewFormat = require("../view/ViewFormat")
 
 local OPTIONS: { [string]: ControlTypes.Option } = {
-    -- The rules of the kind of record this instance holds (C3).
-    mode = { scopes = { "instance" }, kind = "mode", default = "session", development = "asSet" },
     -- Every value handed out is deep-frozen (A10). On everywhere by default: it costs under 2% of the
     -- check every edit already pays (docs/values.md), and a change in place would otherwise escape
     -- the totals of A3. A slice may turn it off in production only.
@@ -77,9 +75,6 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
         default = "auto",
         development = "asSet",
     },
-    -- A player who joins starts from the defaults of every slice, kept across teleports (A34,
-    -- design 35.4). The game sets it where it wants it, a test place.
-    freshOnJoin = { scopes = { "instance" }, kind = "boolean", default = false, development = "asSet" },
     -- A load refuses a record that holds a slice its build does not declare (A21, design 29.6).
     unknownSlices = { scopes = { "instance" }, kind = "unknownKeys", default = "keep", development = "asSet" },
 }
@@ -116,7 +111,6 @@ table.freeze(FIELDS)
 
 -- Each row of the table of tunables in the requirements, in its order, and where it lives.
 local ROWS: { ControlTypes.Row } = {
-    { row = "Mode of a kind of record (C3)", kind = "options", options = { "mode" } },
     { row = "Freeze of values handed out (A10)", kind = "options", options = { "freezeValues" } },
     { row = "Writing mode, `writes` (A10)", kind = "options", options = { "writes" } },
     { row = "Serializer of a slice (A2, S4)", kind = "elsewhere", where = "the `serializer` field of a slice" },
@@ -202,7 +196,6 @@ local ROWS: { ControlTypes.Row } = {
         options = { "rollout" },
     },
     { row = "Unknown slices at load, `unknownSlices` (A21)", kind = "options", options = { "unknownSlices" } },
-    { row = "Fresh start of a player who joins, `freshOnJoin` (A34)", kind = "options", options = { "freshOnJoin" } },
 }
 table.freeze(ROWS)
 

@@ -71,7 +71,6 @@ local LOAD: { ResultTypes.LoadReason } = {
     "Yielded",
     "UnknownKeys",
     "Erased",
-    "OtherMode",
     "Held",
     "Unresolved",
     "NotLoaded",
@@ -89,7 +88,6 @@ local WAIT: { ResultTypes.WaitReason } = {
     "Yielded",
     "UnknownKeys",
     "Erased",
-    "OtherMode",
     "Held",
     "Unresolved",
     "NotLoaded",
@@ -107,7 +105,6 @@ local VIEW: { ResultTypes.ViewReason } = {
     "Yielded",
     "UnknownKeys",
     "Erased",
-    "OtherMode",
 }
 
 local TELEPORT: { ResultTypes.TeleportRefusal } = {
@@ -134,7 +131,6 @@ local RESET: { ResultTypes.ResetReason } = {
     "Yielded",
     "UnknownKeys",
     "Erased",
-    "OtherMode",
     "Held",
     "Unresolved",
     "Releasing",
@@ -155,7 +151,6 @@ local ERASE: { ResultTypes.EraseReason } = {
     "Yielded",
     "UnknownKeys",
     "Erased",
-    "OtherMode",
     "Held",
     "Unresolved",
     "Busy",
@@ -183,7 +178,6 @@ local RESTORE: { ResultTypes.RestoreReason } = {
     "Yielded",
     "UnknownKeys",
     "Erased",
-    "OtherMode",
     "Held",
     "Unresolved",
     "Invalid",

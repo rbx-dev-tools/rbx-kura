@@ -57,7 +57,7 @@ return function(
     })
     --- end piece
 
-    Kura.bindPlayersAsync(store, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })

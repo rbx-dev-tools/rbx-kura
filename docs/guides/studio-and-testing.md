@@ -24,7 +24,7 @@ The `storage` option of `createStore` says where the data of a test goes. It app
 
 With `"readOnly"`, a player another server is playing loads at once, and every change you make is kept in memory and dropped at the end.
 
-Keep Studio data apart from the live game's by giving Studio its own store name, and use `freshOnJoin` on a test place where every player should start from the defaults:
+Keep Studio data and a test place apart from the live game's by giving each its own store name:
 
 <!-- example: studio/testStore -->
 ```luau
@@ -35,31 +35,15 @@ local Kura = require(ServerStorage.Packages.Kura)
 local TEST_PLACE_ID = 1234567890 -- the id of your test place
 
 local store = Kura.createStore({
-    -- Studio keeps its own data, apart from the live game's.
-    storeName = if RunService:IsStudio() then "mygame-studio" else "mygame",
-    -- On the test place, every player who joins starts from the defaults; teleports between
-    -- the game's places keep what they did.
-    freshOnJoin = game.PlaceId == TEST_PLACE_ID,
+    -- Studio and the test place keep their own data, apart from the live game's.
+    storeName = if RunService:IsStudio()
+        then "mygame-studio"
+        elseif game.PlaceId == TEST_PLACE_ID then "mygame-test"
+        else "mygame",
 })
 ```
 
-A join with `freshOnJoin` on:
-
-=== "Stored before the join"
-
-    ```json
-    { "data": { "coins": { "balance": 50 } }, "meta": {} }
-    ```
-
-=== "Stored after the first save"
-
-    ```json
-    { "data": { "coins": { "balance": 0 } }, "meta": { "fresh": { "visit": "the id of this session" } } }
-    ```
-
-`store.info(player.UserId).cleared` is `true` for that session, and the output logs it. `meta.fresh` names the visit, so a teleport to another place of the game keeps what the player did since.
-
-`freshOnJoin` clears a player's data when they **join** the place where it is on, and keeps what they do across **teleports** between the game's servers, so a test of a multi-place flow starts fresh once and then behaves like the live game. It clears the data in the store the place uses: if your test place shares the store of the live game, as in this example, a tester who joins it loses their live progress (Roblox's version history of the key still holds it). Give the test place its own store name when that matters. Purchases granted and gifts on their way are not data of a slice and are never cleared. Details: [Options](../reference/options.md#freshonjoin).
+To start the test place over, change its store name.
 
 ## Starting over
 
@@ -69,7 +53,7 @@ A join with `freshOnJoin` on:
 | Reset **one** player in Studio | [Reset a player in Studio](#reset-a-player-in-studio) |
 | Reset or erase **one** player in a live game (support, a deletion request) | [Reset or erase a player](support-tools.md#reset-or-erase-a-player) |
 | Start from the defaults at every Play | `storage = "memory"` |
-| Start from the defaults at every join of a test place | `freshOnJoin` |
+| Start a test place over | Give it its own `storeName`, as above, and change it |
 
 After release, a store name is never changed again: a new name starts every player from the defaults, and the old records stay where they were. Change the shape of the data with a [migration](migrations.md) instead.
 
@@ -79,18 +63,12 @@ Stop the playtest, then in the command bar (the session needs [a universe](#stud
 
 <!-- example: recipes/resetStudioPlayer -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Packages.Kura)
-
--- The same `storeName` as your `createStore` in Studio. The last argument says "this is
--- Studio", which lets the negative ids of a local playtest name a key.
-local name = Kura.buildName(
-    { storeName = "mygame-studio" },
-    "player",
-    { kind = "player", userId = 1234567890 },
-    true
-)
-game:GetService("DataStoreService"):GetDataStore(name.store):RemoveAsync(name.key)
-print("reset", name.store, name.key)
+-- The same `storeName` as your `createStore` in Studio, and the key of the player: `u` then
+-- the user id (`store.nameOf(userId)` gives both), `u-1` for the first test player of a
+-- local playtest.
+local storeName, key = "mygame-studio", "u1234567890"
+game:GetService("DataStoreService"):GetDataStore(storeName):RemoveAsync(key)
+print("reset", storeName, key)
 ```
 
 The next load finds no record and starts from the default of each slice. To reset everyone at once, change `storeName`.
@@ -115,7 +93,7 @@ local declareCoins = require(ServerStorage.Game.declareCoins)
 local store = Kura.createStore({ storeName = "mygame" })
 declareCoins(store) -- every slice, operation and module, before any player is loaded
 
-Kura.bindPlayersAsync(store, {
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -125,16 +103,15 @@ Kura.bindPlayersAsync(store, {
 
 <!-- example: recipes/readStudioRecord -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Packages.Kura)
-
 -- A place file opened from disk has no universe: give the session the ids of your experience.
 game:SetUniverseId(1234567890)
 game:SetPlaceId(1234567890)
 
-local name = Kura.buildName({ storeName = "mygame" }, "player", { kind = "player", userId = 1234567890 }, true)
-local record = game:GetService("DataStoreService"):GetDataStore(name.store):GetAsync(name.key)
+-- Your `storeName`, and the key of the player: `u` then the user id (`store.nameOf(userId)`).
+local storeName, key = "mygame", "u1234567890"
+local record = game:GetService("DataStoreService"):GetDataStore(storeName):GetAsync(key)
 -- { format = 2, data = { coins = ..., ... }, meta = { owner = ..., ... } }, or nil
-print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))
+print(storeName, key, game:GetService("HttpService"):JSONEncode(record))
 ```
 
 It reads the record as it is stored: what each serializer encodes, with the `meta` fields of the library. A read may be served from the cache for a few seconds.
@@ -288,7 +265,7 @@ What to know when writing them:
 
 ### Test your player loader
 
-Each server of the world has players. Give its services to the instance, which `bindPlayersAsync` uses, and make players join and leave: the loads, saves and releases run as on a live server, and `kicks` tells who was sent away and why.
+Each server of the world has players. Give its services to the instance, which `bindPlayers` uses, and make players join and leave: the loads, saves and releases run as on a live server, and `kicks` tells who was sent away and why.
 
 <!-- example: studio/players -->
 ```luau
@@ -301,22 +278,22 @@ local world = Testing.createMemoryWorld()
 local services = world.server("server-a") -- its players port is `world.players("server-a")`
 local store = Kura.createStore({ services = services, storeName = "mygame" })
 local game = declareCoins(store)
-Kura.bindPlayersAsync(store, {
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
 
 local players = world.players("server-a")
-players.join(USER) -- PlayerAdded: bindPlayersAsync loads the profile
+players.join(USER) -- PlayerAdded: bindPlayers loads the profile
 assert(store.forPlayer({ UserId = USER }).apply(game.earn, 25).ok, "earned")
-players.leave(USER) -- PlayerRemoving: bindPlayersAsync saves and releases it
+players.leave(USER) -- PlayerRemoving: bindPlayers saves and releases it
 assert(store.sessionOf(USER) == nil, "released")
 
 -- The same player on another server finds what the first one saved.
 local servicesB = world.server("server-b")
 local b = Kura.createStore({ services = servicesB, storeName = "mygame" })
 local again = declareCoins(b)
-Kura.bindPlayersAsync(b, { loadFailed = "Rejoin.", sessionLost = "Moved." })
+Kura.bindPlayers(b, { loadFailed = "Rejoin.", sessionLost = "Moved." })
 world.players("server-b").join(USER)
 local held = b.read(USER, again.coins)
 assert(held ~= nil and held.balance == 25, "saved at the departure")

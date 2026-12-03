@@ -96,7 +96,7 @@ end
     { ok = false, reason = "Left" }       -- the player left before their data was loaded
     ```
 
-`bindPlayersAsync` starts loading a player as soon as they join; the load takes a moment. Code that runs in `PlayerAdded`, or a remote the client fires right after joining, can wait for it. `waitForLoadAsync` never polls: it wakes when the load ends. Without a time limit it waits until the load answers.
+`bindPlayers` starts loading a player as soon as they join; the load takes a moment. Code that runs in `PlayerAdded`, or a remote the client fires right after joining, can wait for it. `waitForLoadAsync` never polls: it wakes when the load ends. Without a time limit it waits until the load answers.
 
 Most code does not need it: `observe` runs when the player is loaded, and a click handler can simply do nothing when `read` answers `nil`.
 
@@ -143,6 +143,6 @@ A guild is not a player's data: it lives in a key of its own that several server
 
 ## What a read never does
 
-- It never loads a player: only `bindPlayersAsync` (or `loadAsync`) does.
+- It never loads a player: only `bindPlayers` (or `loadAsync`) does.
 - It never answers the default for a player who is not loaded: `nil` means "not here".
 - It never gives you a table you can change in place.

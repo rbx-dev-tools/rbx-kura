@@ -18,7 +18,7 @@ export type StoreNames = { world: string?, quarantine: string? }
 -- records beyond them, slots and member records, were removed on 2026-12-03 by the owner).
 export type RecordKind = "player" | "world"
 
--- What a record is about: `subjectOf` reads it from the id the API takes.
+-- What a record is about, which `buildName` turns into a key.
 export type Subject = { kind: "player", userId: number } | { kind: "world", id: string }
 
 export type Name = { store: string, key: string }

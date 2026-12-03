@@ -28,7 +28,7 @@ return function(
         end,
     })
 
-    Kura.bindPlayersAsync(store) -- loads each player who joins, saves when they leave
+    Kura.bindPlayers(store) -- loads each player who joins, saves when they leave
     coins.observe(function(userId, balance) -- each loaded player, then each change
         local player = Players:GetPlayerByUserId(userId)
         local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")

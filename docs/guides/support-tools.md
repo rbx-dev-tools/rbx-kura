@@ -141,11 +141,10 @@ local function exportPlayer(store: Kura.Store, userId: number, encode: (unknown)
     if not exported.ok then
         return `Not exported: {exported.reason}, try again later.` -- "Closing": the server is stopping
     end
-    for _, record in exported.value.records do
-        if record.status == "refused" then
-            -- A record that could not be read: say which, rather than hand over part of the data.
-            return `Not exported: {record.id} gave {record.reason}, try again later.`
-        end
+    local record = exported.value.record
+    if record.status == "refused" then
+        -- A record that could not be read: say so, rather than hand over nothing.
+        return `Not exported: {userId} gave {record.reason}, try again later.`
     end
     return encode(exported.value)
 end

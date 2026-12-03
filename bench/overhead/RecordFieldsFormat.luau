@@ -46,14 +46,6 @@ local FIELDS: { OverheadTypes.Field } = {
         empty = "never once a player loaded it",
     },
     {
-        path = "meta.fresh",
-        owner = "core",
-        holds = "the visit the slices started from their defaults in, under `freshOnJoin`",
-        bound = "one entry, about 50 bytes",
-        requirement = "A34",
-        empty = "unless `freshOnJoin` cleared the record",
-    },
-    {
         path = "meta.release",
         owner = "core",
         holds = "a request to the holder to save and release, from the server that wants the record",

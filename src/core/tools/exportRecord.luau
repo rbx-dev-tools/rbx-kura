@@ -1,4 +1,4 @@
--- One record of an export (requirement X5, design 32.8): its slices in their stored form, the
+-- The record of an export (requirement X5, design 32.8): its slices in their stored form, the
 -- form the data store keeps, at the versions of this build. A record this server holds is taken from memory,
 -- with no request. Any other is read once, fresh, and decoded as a load decodes it
 -- (`decodeView`): a record another server holds gives what that server last saved. Nothing is
@@ -7,7 +7,6 @@
 -- A read is refused with "Limited" before it is sent when the server's read budget is down to
 -- what its loads need, as a view is (`viewRefusal`): an export never delays a load.
 local KuraTypes = require("../../KuraTypes")
-local NamingTypes = require("../naming/NamingTypes")
 local SessionTypes = require("../session/SessionTypes")
 local ToolTypes = require("./ToolTypes")
 local ViewFormat = require("../view/ViewFormat")
@@ -19,14 +18,12 @@ local nameRecord = require("../naming/nameRecord")
 local readKey = require("./readKey")
 
 local function entry(
-    id: KuraTypes.Id,
-    kind: NamingTypes.RecordKind,
     status: ToolTypes.ExportStatus,
     data: { [string]: unknown },
     reason: KuraTypes.Reason?,
     detail: string?
 ): ToolTypes.ExportedRecord
-    return { id = id, kind = kind, status = status, data = data, reason = reason, detail = detail }
+    return { status = status, data = data, reason = reason, detail = detail }
 end
 
 -- The stored form of the slices, as a copy the caller may change or encode.
@@ -39,19 +36,15 @@ local function storedOf(context: SessionTypes.Context, data: { [string]: unknown
     return copy
 end
 
-local function exportRecord(
-    context: SessionTypes.Context,
-    id: KuraTypes.Id,
-    kind: NamingTypes.RecordKind
-): ToolTypes.ExportedRecord
+local function exportRecord(context: SessionTypes.Context, id: KuraTypes.Id): ToolTypes.ExportedRecord
     local session = context.held[id]
     if session ~= nil then
-        return entry(id, kind, "found", storedOf(context, session.data), nil, nil)
+        return entry("found", storedOf(context, session.data), nil, nil)
     end
     local services = context.services
     local port = services.budget
     if port ~= nil and port.available("GetAsync") - 1 < ViewFormat.BUDGET_FLOOR then
-        return entry(id, kind, "refused", {}, "Limited", "the read budget is kept for the loads")
+        return entry("refused", {}, "Limited", "the read budget is kept for the loads")
     end
     local isStudio = services.server.isStudio
     local name = nameRecord(context.naming, id, isStudio)
@@ -60,15 +53,15 @@ local function exportRecord(
         return (services.dataStores.getFresh(name.store, name.key))
     end)
     if problem ~= nil then
-        return entry(id, kind, "refused", {}, "ReadFailed", problem)
+        return entry("refused", {}, "ReadFailed", problem)
     end
-    local decoded = decodeView(context.slices, context.mode, value)
+    local decoded = decodeView(context.slices, value)
     if decoded.kind == "absent" then
-        return entry(id, kind, "absent", {}, nil, nil)
+        return entry("absent", {}, nil, nil)
     elseif decoded.kind == "refused" then
-        return entry(id, kind, "refused", {}, decoded.reason, decoded.detail)
+        return entry("refused", {}, decoded.reason, decoded.detail)
     elseif decoded.kind == "found" then
-        return entry(id, kind, "found", storedOf(context, decoded.data), nil, nil)
+        return entry("found", storedOf(context, decoded.data), nil, nil)
     end
     return exhaustiveMatch(decoded.kind)
 end

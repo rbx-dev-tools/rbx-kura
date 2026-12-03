@@ -24,9 +24,6 @@ export type Config = {
     storeNames: NamingTypes.StoreNames?,
     -- The options below are declared with their scopes and defaults in `ControlFormat` (C1, C2);
     -- an unknown name is refused. "Forced": always on in Studio and under the test world (C4).
-    -- The rules of the records of this instance (C3): "session" by default, or "unlocked" for data
-    -- with no value (settings), with no owner and no lease.
-    mode: ControlTypes.Mode?,
     -- Where the records live (A18): "auto" by default, Roblox's data stores, and memory stores when
     -- one probing read in Studio says Studio has no access to them; "roblox", the data stores
     -- whatever Studio says (a load then fails as on an outage); "memory", memory stores, in Studio
@@ -34,11 +31,6 @@ export type Config = {
     -- records read from Roblox and never written (no lease, no save, no release), changes kept in
     -- memory and dropped, in Studio and tests only. Never memory nor readOnly on a live server.
     storage: ControlTypes.StorageOption?,
-    -- A player who joins starts from the defaults of every slice (design 35.4): the load that
-    -- takes their record clears its slices, unless the record was released by a teleport of one
-    -- of the game's servers, so what they do is kept across teleports. The game decides where, for a test place:
-    -- `freshOnJoin = game.PlaceId == DEV_PLACE_ID`. Off by default; refused with "unlocked".
-    freshOnJoin: boolean?,
     -- How new serializer entries and migration steps reach the stored data (S3, design 30.5): "atOnce",
     -- the default, writes every slice with its last serializer entry and at its last migration version,
     -- and an older server refuses those records before the lock. "twoStep" writes each slice in the

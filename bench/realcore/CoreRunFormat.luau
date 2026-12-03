@@ -10,7 +10,6 @@ local PLAYERS: { [string]: number } = {
     crashTakeover = 1234567894,
     taskEnd = 1234567895,
     view = 1234567896,
-    unlocked = 1234567898,
     trade = 1234567897,
     support = 1234567899,
 }
@@ -65,7 +64,6 @@ return table.freeze({
         "crashTakeover",
         "trade",
         "renewals",
-        "unlocked",
         "budgetHold",
         "shared",
         "support",
@@ -106,11 +104,6 @@ return table.freeze({
     TRADE_PRICE = 12,
     DECISION_WAIT_SECONDS = 15,
     SLICE_KEY = "progress",
-    -- The slice of the `unlocked` instance (scenario `unlocked`, C3).
-    SETTINGS_KEY = "settings",
-    UNLOCKED_VOLUME = 7,
-    -- The longest a load of an unlocked record may take: a few calls, never a lease.
-    UNLOCKED_LOAD_SECONDS = 10,
 
     -- A role stops starting scenarios when less than their need is left of this. Open Cloud stops
     -- a task at 300 seconds.

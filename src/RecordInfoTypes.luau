@@ -20,7 +20,7 @@ export type RecordState = "None" | "Loading" | "Held" | "Teleporting" | "Releasi
 -- is taken, while the plug-ins resolve it before `loaded`.
 export type LoadPhase = "Reading" | "Waiting" | "Resolving"
 -- Why a session ends on this server (A30, design 32.1), told by `released` and by the last call
--- of the `beforeSave` hooks: "Left", the player left (`bindPlayersAsync`, or a game's
+-- of the `beforeSave` hooks: "Left", the player left (`bindPlayers`, or a game's
 -- `releaseAsync(session, "Left")`); "Released", the game released it; "Shutdown"; "Teleported",
 -- the write of a teleport released it; "Requested", another server asked for it; "Replaced", a
 -- newer load of the same record on this server; "Erased", by `eraseAsync` or the deletion of a
@@ -87,10 +87,6 @@ export type RecordInfo = {
     -- The player sessions the record had, this one included. A tool's quiet load does not count;
     -- a record from before the count started from its number of acquisitions.
     sessions: number,
-    -- The load of this session cleared the record under `freshOnJoin` (A34): every slice started
-    -- from its default, and what the key held before is gone (the versions Roblox keeps still
-    -- hold it). False otherwise, and in a view.
-    cleared: boolean,
     -- When the key was created, and its last write this server saw. Nil when no key info came.
     created: number?,
     updated: number?,
@@ -99,7 +95,7 @@ export type RecordInfo = {
     -- it, and `awaySeconds` the difference, never below 0. Over the true time away by one renewal
     -- period at most (a crash, a session of an older build), never under. Nil when the record
     -- cannot say, never guessed: a first session, a last session by a build older than A20, a
-    -- tool's quiet load, the `unlocked` mode, and in a view.
+    -- tool's quiet load, and in a view.
     loaded: number?,
     lastOwnerWrite: number?,
     awaySeconds: number?,

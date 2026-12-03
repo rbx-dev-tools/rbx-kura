@@ -67,7 +67,6 @@ On a live server your value is used. What decides is where the code runs, as the
 
 | Option | Scopes | Default | Studio and tests |
 |---|---|---|---|
-| [`mode`](#mode) | instance | `"session"` | as set |
 | [`writes`](#writes) | instance, slice, operation | `"copy"` | as set |
 | [`maxBytes`](#maxbytes) | instance, slice | 262,144 | as set |
 | [`budgetReserve`](#budgetreserve) | instance | 0.5 | as set |
@@ -83,16 +82,6 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`viewReadsPerMinute`](#viewreadsperminute) | instance | 60 | as set |
 | [`storage`](#storage) | instance | `"auto"` | as set |
 | [`unknownSlices`](#unknownslices) | instance | `"keep"` | as set |
-| [`freshOnJoin`](#freshonjoin) | instance | off | as set |
-
-### `mode`
-
-The rules the records of this instance follow.
-
-- `"session"`: one server owns a record at a time, and value is protected. **Keep it** for anything a player owns.
-- `"unlocked"`: no owner, for data with no value, such as settings. A save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. `canMoveValue` is always false, and a slice with `valuables` or a module that moves value is refused.
-
-An `unlocked` instance never takes a record a `session` instance wrote (the load answers `OtherMode`): a game that uses both gives each instance its own `storeName`.
 
 ### `writes`
 
@@ -205,7 +194,7 @@ These fields describe a declaration; they are not trade-offs.
     Each entry is the full name, used as is, with the characters of `storeName`: `storeNames = { world = "PD-w", quarantine = "PD-q" }`, one or two characters if you like. An entry left out keeps its default. Two stores may not share a name, nor take `storeName`. `createStore` checks every name. **A chosen name does not follow `storeName`**: if your Studio uses another `storeName`, give its derived stores other names too, `storeNames = if isStudio then { quarantine = "PDs-q" } else { quarantine = "PD-q" }`, or Studio copies land beside the live ones. A module's own store is named in the module's settings (`storeName` of [trades](../modules/trades.md) and [shared kinds](../modules/shared.md)).
 - `reconcile = true` on a slice fills, at each load, the fields its stored value lacks inside nested tables too, from the default, as ProfileStore's `Reconcile`. Without it, only a missing top-level field gets a copy of its default, and a stored slice that lacks a field inside a nested table is refused as [`MissingField`](reasons.md#a-load). For a record such as `settings` that gains a field later; never for a table of owned items, which a deep fill gives back after the player sold one ([Adding a field](../guides/migrations.md#adding-a-field)).
 - `rolloutSwitch` answers, with `rollout = "twoStep"`, whether a pair of versions is switched on (see [`rollout`](#rollout)).
-- `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createStore` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `Kura.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#kuracreaterobloxservices)). `bindPlayersAsync` and the modules use the services of the instance.
+- `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createStore` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `Kura.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#kuracreaterobloxservices)). `bindPlayers` and the modules use the services of the instance.
 
 Each module takes its own settings in its `create` call: see [receipts](../modules/receipts.md), [transfers](../modules/transfers.md) and [trades](../modules/trades.md).
 
@@ -214,21 +203,11 @@ Each module takes its own settings in its `create` call: see [receipts](../modul
 What a load does with a record that holds a slice this build does not declare, live or retired.
 
 - `"keep"`: the record loads as it is and the next save keeps the key. A build never touches what it does not know.
-- `"refuse"`: the load answers `UnknownKeys` before the lock is taken, nothing is written (not even a release request), and `bindPlayersAsync` sends the player away like any failed load. The zones of the modules are not slices, and a slice renamed by a move (`retiredSlice`) is declared, so neither is unknown.
+- `"refuse"`: the load answers `UnknownKeys` before the lock is taken, nothing is written (not even a release request), and `bindPlayers` sends the player away like any failed load. The zones of the modules are not slices, and a slice renamed by a move (`retiredSlice`) is declared, so neither is unknown.
 
 **Turn it on** to find a slice removed by mistake, or a record another build wrote, in Studio and in your specs first. With places published apart, or a deployment in two steps, a refusing build turns away the records a newer build wrote: that is what the option asks for ([Deploying a format change](../guides/deploying-a-format-change.md#refusing-slices-the-build-does-not-know)).
 
 **A closed shape for one slice** is not an option: the type says which fields a slice has, but types are erased at run time, so a game that wants to refuse a stored value with a field it does not know gives that slice a strict `validate` ([A strict shape for a slice](../guides/recipes.md#a-strict-shape-for-a-slice)). A load whose slice fails its `validate` is refused as `Corrupt` or `MigrationFailed`, never reset.
-
-### `freshOnJoin`
-
-A player who joins starts from the defaults of every slice, and keeps what they do across teleports between the game's servers. For a test place that shares the store of the live places: `freshOnJoin = game.PlaceId == DEV_PLACE_ID`. What the record holds before and after: [Testing and resetting](../guides/studio-and-testing.md#where-your-test-data-lives).
-
-- **A clearing is never silent**: the load that clears answers `info(id).cleared = true`, counts `load.cleared`, and writes an event of the log at the level `info` (step `fresh`), with `debug` off too.
-
-- **A join clears the record in the key**: the load that takes the player's profile writes it with no slice, so what they had there before is gone (the versions Roblox keeps of the key still hold it). Turn it on only where that is wanted.
-- **A teleport keeps everything**: the write of a teleport through `teleportAsync` marks the record, and the destination's load keeps it as it is. A teleport that fails after its release loads the data again on this server, with everything.
-- The zones of the modules (purchases granted, transfers, trades, orders) are not slices and stay. A tool's load (`"quiet"` mode) and a world record are never cleared. Refused with `mode = "unlocked"`.
 
 ## Options of a shared kind
 
@@ -240,5 +219,5 @@ A player who joins starts from the defaults of every slice, and keeps what they 
 | `maxWriters` | 1000 | The writers whose log a key keeps. The one silent longest is forgotten first; an operation of a forgotten writer that may have landed answers `Unresolved`. |
 | `flushSeconds` | 6 | The least time between two writes of one key by one server: every operation that waited goes in the next one. |
 | `readSeconds` | 30 | How long `readAsync` answers from what this server saw before it reads the key again. |
-| `maxPending` | 200 | Operations of `apply` waiting for one key on one server. Past it, `apply` answers `Limited`. |
+| `maxPending` | 200 | Erasures of `forgetAsync` waiting for one key on one server. Past it, `forgetAsync` answers `Limited`. |
 | `maxIntents` | 20 | Intents of `applyFor` waiting in one record for one kind. Past it, `applyFor` answers `Limited`. |

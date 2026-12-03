@@ -20,18 +20,14 @@ local NamingTypes = require("@self/core/naming/NamingTypes")
 local RecordTypes = require("@self/core/record/RecordTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
 local TestingTypes = require("@self/testing/TestingTypes")
-local bindPlayersAsync = require("@self/core/store/bindPlayers")
-local buildName = require("@self/core/naming/buildName")
-local callGame = require("@self/libraries/callGame")
+local bindPlayers = require("@self/core/store/bindPlayers")
 local containsBuffer = require("@self/libraries/containsBuffer")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
 local createStore = require("@self/core/store/createStore")
 local erasurePatterns = require("@self/core/naming/erasurePatterns")
 local loadTesting = require("@self/core/store/loadTesting")
-local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 local pluginSurface = require("@self/core/plugin/pluginSurface")
-local readPagesAsync = require("@self/libraries/readPages")
 local serializers = require("@self/serializers/serializers")
 
 export type Store = KuraTypes.Store
@@ -121,7 +117,6 @@ export type RobloxEngine = ServiceTypes.RobloxEngine
 export type RobloxOptions = ServiceTypes.RobloxOptions
 export type LoadMode = KuraTypes.LoadMode
 export type Name = NamingTypes.Name
-export type RecordKind = KuraTypes.RecordKind
 export type PlayerExport = KuraTypes.PlayerExport
 export type ExportedRecord = KuraTypes.ExportedRecord
 export type ExportStatus = KuraTypes.ExportStatus
@@ -159,21 +154,13 @@ return {
     -- The services over the engine with the game's own sinks, for `services` in the options:
     -- `createRobloxServices({ count = ..., fail = ..., log = ... })`.
     createRobloxServices = createRobloxServices,
-    bindPlayersAsync = bindPlayersAsync,
-    buildName = buildName,
-    parseName = parseName,
+    bindPlayers = bindPlayers,
     -- The key patterns to declare for Roblox's automatic erasure, from the store names used (N6).
     erasurePatterns = erasurePatterns,
     -- An amount summed over the items of a list, cached per frozen item (A10, design 19.3, 35.7).
     perItem = perItem,
-    -- Serializers of Roblox datatypes and their combinators, for the `serializer` of a slice (S4).
+    -- The serializer combinators (record, array, map) and `bytes`, for the `serializer` of a slice (S4).
     serializers = serializers,
-    -- Runs a function that must not yield (A12): `callGame(true, fn, ...)` answers the failure
-    -- (a raise or a yield, with its stack) first, as the library does for every function of the
-    -- game it calls.
-    callGame = callGame,
-    -- Every page of a data store listing, with a retry per page (ListKeysAsync, ListVersionsAsync).
-    readPagesAsync = readPagesAsync,
     -- Whether a value holds a buffer anywhere, for a slice whose `validate` refuses buffers.
     containsBuffer = containsBuffer,
     -- For the modules of this repository, outside the 1.0 promise (design 11.1): the host of a

@@ -20,6 +20,7 @@ local foldClock = require("../record/foldClock")
 local readFresh = require("./readFresh")
 local readKeyFacts = require("../record/readKeyFacts")
 local recordBytes = require("../record/recordBytes")
+local saveTransform = require("./saveTransform")
 local tellCall = require("../health/tellCall")
 local watchRecordSize = require("./watchRecordSize")
 local writeRecord = require("../record/writeRecord")
@@ -40,7 +41,7 @@ local function sendSave(
     context.budget.spend()
     local function call(): boolean
         local value, keyInfo = session.store:UpdateAsync(session.name.key, function(stored, info)
-            local record, seen = context.transforms.save(input, foldClock(stored, info))
+            local record, seen = saveTransform(input, foldClock(stored, info))
             last.seen = seen
             if record == nil then
                 return nil, nil, nil
@@ -100,7 +101,7 @@ local function sendSave(
     if fresh == nil then
         return { seen = nil, committed = false, outcome = "Failed" }
     end
-    local record, confirmed = context.transforms.save(input, fresh.value)
+    local record, confirmed = saveTransform(input, fresh.value)
     if record == nil and confirmed.outcome == "NotOwned" then
         if confirmed.lost then
             services.report.count("write.lost", 1)

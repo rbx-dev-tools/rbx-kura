@@ -210,7 +210,6 @@ local cases: { CompletionTypes.Fixture } = {
                     items = {
                         "awaySeconds",
                         "serializers",
-                        "cleared",
                         "created",
                         "format",
                         "holder",
@@ -323,14 +322,12 @@ local cases: { CompletionTypes.Fixture } = {
                 what = "the options of `createStore({ services = services, ... })` not written yet",
                 expect = {
                     items = {
-                        "mode",
                         "freezeValues",
                         "strictUpdates",
                         "writes",
                         "maxBytes",
                         "debug",
                         "detectYields",
-                        "freshOnJoin",
                     },
                 },
                 -- The old solver's autocomplete offers no field of the options table, though the
