@@ -145,8 +145,6 @@ export type State = {
     limits: Limits,
     -- By session id.
     holds: { [string]: Hold },
-    -- Transactions started here.
-    started: number,
     -- Transactions whose coordinator thread has not finished.
     active: number,
 }

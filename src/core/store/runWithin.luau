@@ -8,6 +8,7 @@ local LibraryTypes = require("../../libraries/LibraryTypes")
 local SessionTypes = require("../session/SessionTypes")
 local callGame = require("../../libraries/callGame")
 local safeCall = require("../../libraries/safeCall")
+local withinRuns = require("./withinRuns")
 
 local function runWithin(
     context: SessionTypes.Context,
@@ -24,6 +25,7 @@ local function runWithin(
         inner = thread
         context.origins[thread] = origin
         context.moved[thread] = false
+        withinRuns[thread] = context
         run()
     end)
     local moved = false
@@ -32,6 +34,7 @@ local function runWithin(
         moved = context.moved[thread] == true
         context.origins[thread] = nil
         context.moved[thread] = nil
+        withinRuns[thread] = nil
     end
     -- `settle` is library code; should it raise, the saves are still let go before the error.
     local broken: LibraryTypes.Failure? = if settle ~= nil then safeCall(settle, failure, moved) else nil

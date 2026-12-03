@@ -12,6 +12,8 @@
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
+local budgetIsLow = require("./budgetIsLow")
+local countSweepWrites = require("./countSweepWrites")
 local deposit = require("./deposit")
 local readDeliveries = require("./readDeliveries")
 local sortedEntries = require("./sortedEntries")
@@ -27,7 +29,9 @@ local function sweepOutboxAsync(
     source: string,
     given: Kura.Services?
 ): Swept
-    local services: Kura.Services = given or createRobloxServices()
+    -- Its deposits count against the window of the server (E3): a tool on a game server draws on
+    -- the budget its saves draw on.
+    local services: Kura.Services = countSweepWrites(given or createRobloxServices())
     local place = locate(source)
     if place == nil then
         return { outcome = "Absent", delivered = 0, waiting = 0 }
@@ -55,6 +59,10 @@ local function sweepOutboxAsync(
     for _, entry in sortedEntries(readDeliveries(record.zones[InboxFormat.ZONE_OUTBOX], source, true), true) do
         local target = locate(entry.to)
         if stopped[entry.to] or target == nil then
+            waiting += 1
+        elseif budgetIsLow(services) then
+            -- A write that can wait (E3): left for the next sweep while the budget is low.
+            stopped[entry.to] = true
             waiting += 1
         elseif deposit(services, target, entry, limits) == "Delivered" then
             delivered += 1

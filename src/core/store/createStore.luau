@@ -1,8 +1,9 @@
 -- Builds one instance of the library over the services of its options (design 3, 9): its registry
 -- of slices and operations, its sessions, its signals. Two instances share nothing but what the
 -- server has once (its write window and its memory stores, `serverShareOf`), and no other module
--- has state at require time. Everything comes in as a port: the services given, or, when none is,
--- the ones `createRobloxServices` builds over the engine the script runs on (design 3.1).
+-- has state at require time but `withinRuns`, the runs of `host.within` under way by thread.
+-- Everything comes in as a port: the services given, or, when none is, the ones
+-- `createRobloxServices` builds over the engine the script runs on (design 3.1).
 --
 -- The registries keep declarations with their types erased, so one table holds the slices of
 -- every feature. A slice comes back as its typed handle (`createSliceHandle`), which carries the
@@ -81,12 +82,15 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         environment,
         { store = naming.storeName, key = StorageFormat.PROBE_KEY }
     )
+    -- The window is made before the copy, so the copy carries the very table the other instances of
+    -- the server count on: their writes, and the loads that number their session ids.
+    local budget = createBudget(services, settings.budgetReserve)
     local stored: ServiceTypes.Services = table.clone(services)
     stored.dataStores = storage.dataStores
     local context: SessionTypes.Context = {
         noAccess = createNoAccessCheck(environment, services.report.warn),
         services = stored,
-        budget = createBudget(services, settings.budgetReserve),
+        budget = budget,
         naming = naming,
         slices = {
             slices = {},
@@ -104,7 +108,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         acquired = {},
         plugins = {},
         endListeners = {},
-        loads = 0,
         closing = false,
         closeStart = nil,
         averageWarned = false,

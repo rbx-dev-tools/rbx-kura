@@ -49,6 +49,8 @@ export type SessionState = {
 -- What `processReceipt` works with: the state `createReceipts` holds.
 export type Context = {
     host: Kura.Host,
+    -- The store the module was made on: what a warning names (`warnMisrouted`).
+    store: Kura.Store,
     -- By session id.
     states: { [string]: SessionState },
     grants: { [number]: Grant },
@@ -66,7 +68,9 @@ export type Receipts = {
         argsOf: (receipt: ReceiptInfo) -> A
     ) -> () -> (),
     -- Binds a product to a grant the game writes itself: for someone else, or outside the profile.
-    -- Replaces and removes as `handle` does.
+    -- Replaces and removes as `handle` does. The grant changes records of this store only: a change
+    -- of another instance is refused (it raises there, the grant changes nothing, NotProcessedYet),
+    -- since its save could not carry the purchase id (`refuseForeignChange` in the core).
     handleWith: (productId: number, grant: Grant) -> () -> (),
     -- What the game gives to ProcessReceipt. Yields.
     processAsync: (receipt: ReceiptInfo) -> Answer,

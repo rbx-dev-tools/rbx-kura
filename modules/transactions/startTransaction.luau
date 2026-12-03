@@ -15,8 +15,17 @@ local createPending = Kura.internal.createPending
 local function startTransaction(state: TransactionTypes.State, steps: { Kura.OperationStep }): Kura.Pending<nil>
     local host = state.host
     local services = host.services
-    state.started += 1
-    local id = `{services.server.jobId}{TransactionFormat.ID_SEPARATOR}{string.format("%d", state.started)}`
+    -- Counted on the write window every instance of this server shares, as the core counts its
+    -- loads (`createSession`), never per instance: two instances that share a decision store
+    -- would otherwise give two transactions one id, and the second would adopt the decision of the
+    -- first (decideTransform keeps the decision a key holds, whoever wrote it). The module reaches
+    -- the window through the services of its host, which `createStore` always gives one: the
+    -- plug-in surface carries no helper for it.
+    local window = services.writes
+    assert(window ~= nil, "the services of the host carry no write window: make the host with createStore")
+    local started = (window.transactions or 0) + 1
+    window.transactions = started
+    local id = `{services.server.jobId}{TransactionFormat.ID_SEPARATOR}{string.format("%d", started)}`
     local control = createPending(id, services.tasks.resume, state.raise)
 
     local function refuse(reason: Kura.Reason, detail: unknown?): Kura.Pending<nil>

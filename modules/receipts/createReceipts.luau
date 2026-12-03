@@ -19,6 +19,21 @@
 --           else Enum.ReceiptDecision.NotProcessedYet
 --   end, receipts.products())
 --
+-- A server has ONE ProcessReceipt: a second assignment replaces the first. A game with two stores,
+-- each with its receipts module, assigns it once, with a function that hands each receipt to the
+-- module whose `products()` holds its product (docs/modules/receipts.md, "Two stores on one
+-- server"):
+--
+--   MarketplaceService.ProcessReceipt = function(receipt)
+--       local receipts = if table.find(petReceipts.products(), receipt.ProductId)
+--           then petReceipts
+--           else playerReceipts
+--       return if receipts.processAsync(receipt) == "PurchaseGranted" then ... else ...
+--   end
+--
+-- A receipt handed to a module that has no handler for it, while another module of the server
+-- has one, answers NotProcessedYet with a warning naming both stores (`warnMisrouted`).
+--
 -- The purchase id and the grant go in the same write, and the answer is PurchaseGranted only
 -- after that write is `Saved`: the pattern is ProfileStore's (MadStudio), made safe by an awaited
 -- save as in Scribe (ericplane).
@@ -29,6 +44,7 @@ local ReceiptTypes = require("./ReceiptTypes")
 local answerReceipt = require("./answerReceipt")
 local decisionOf = require("./decisionOf")
 local mergeReceipts = require("./mergeReceipts")
+local serverReceipts = require("./serverReceipts")
 local readNumbers = Kura.internal.readNumbers
 
 type Session = Kura.Session
@@ -43,7 +59,17 @@ local function createReceipts(store: Kura.Store, config: ReceiptTypes.Config?): 
         error(`receipts: retrySaves must be a whole number that is not negative, got {retrySaves}`, 2)
     end
     local context: ReceiptTypes.Context =
-        { host = host, states = states, grants = grants, kept = kept, retrySaves = retrySaves }
+        { host = host, store = store, states = states, grants = grants, kept = kept, retrySaves = retrySaves }
+    -- Known to the other receipts modules of the server, for the warning of a receipt routed to the
+    -- wrong one (`warnMisrouted`).
+    local window = host.services.writes
+    if window ~= nil then
+        if serverReceipts[window] == nil then
+            serverReceipts[window] = {}
+            setmetatable(serverReceipts[window], { __mode = "v" })
+        end
+        table.insert(serverReceipts[window], context)
+    end
 
     host.register({
         name = ReceiptFormat.PLUGIN_NAME,
@@ -125,6 +151,9 @@ local function createReceipts(store: Kura.Store, config: ReceiptTypes.Config?): 
         -- id is in memory too (`host.within` holds every snapshot until the grant is settled), so
         -- the entry and the purchase id leave in the same write, and the delivery follows T3. An
         -- entry is a change of memory: a grant that sends and then fails keeps its purchase id.
+        -- The grant changes records of this store only: another instance refuses a change made
+        -- inside it (the core's `refuseForeignChange`), since no write could carry that change with
+        -- the purchase id, and a crash between two saves would lose the purchase or grant it twice.
         handleWith = handleWith,
         processAsync = function(receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
             return answerReceipt(context, receipt)

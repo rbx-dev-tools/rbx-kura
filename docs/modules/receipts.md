@@ -178,10 +178,21 @@ end
 | Call | Yields | What it does |
 |---|---|---|
 | `handle(productId, operation, argsOf)` | no | Grants the product by applying `operation` to the buyer, with the arguments `argsOf(receipt)` returns. Returns the function that removes this handler. |
-| `handleWith(productId, grant)` | no | Grants it with a function of yours, `grant(receipt)`, which returns whether it granted. For a purchase that is not one operation on the buyer. Returns the function that removes this handler. |
+| `handleWith(productId, grant)` | no | Grants it with a function of yours, `grant(receipt)`, which returns whether it granted. For a purchase that is not one operation on the buyer. Returns the function that removes this handler. **It changes the records of this store only** (below). |
 | `processAsync(receipt)` | yes | What you give to `ProcessReceipt`. Answers the name of the decision, `"PurchaseGranted"` or `"NotProcessedYet"`, since the library names no Roblox global. |
 | `processBoundAsync(receipt)` | yes | What you give to the per-product handlers of `BindReceiptHandler`. Answers in the terms of `Enum.ReceiptDecision`, `"Processed"` or `"NotProcessedYet"`. |
 | `products()` | no | The products that have a handler, for the filter of `BindReceiptHandler`. |
+
+!!! warning "A grant changes the records of its own store, never those of another store"
+    The purchase id is saved in the buyer's record, in the same write as what the grant changed,
+    and that write belongs to the store `Receipts.create` was given. A grant that changed a record
+    of another store (a world of your worlds store, a pet of a second store) would leave in a write
+    of that other store: a server that crashes between the two saves loses the purchase, or grants
+    it again on the next server. So the library refuses it: the other store raises
+    `the instance "worlds" refuses a change made in a grant of another instance`, the grant changes
+    nothing and the receipt answers `NotProcessedYet` until the game is fixed. Grant the purchase to
+    the buyer's own record (a credit, a token), and let the game spend it from there.
+    A thread the grant spawns escapes the check, and the guarantee with it: a grant never spawns.
 
 `processAsync` and `processBoundAsync` read and write the same purchase ids, so a purchase delivered through one and then the other is granted once: a game can move from `ProcessReceipt` to bound handlers, or use both. Bind after every `handle`; without the filter, the handler catches every developer product no other handler claims.
 
@@ -195,6 +206,70 @@ end, receipts.products())
 ```
 
 A product has one handler at a time. Binding it again replaces its handler, with the warning `receipts: the product 1234567890 had a handler, which this one replaces`, so a game that reads its product ids from place attributes binds again when they change. The function a binding returns removes that binding only: once another replaced it, it does nothing. A product with no handler is never granted: its receipt answers `NotProcessedYet`, and Roblox asks again until a handler exists. A purchase already granted still answers `PurchaseGranted` after its handler was removed or replaced, because the purchase ids are checked before any handler is looked up. After a change of the products, call `BindReceiptHandler` again with the new `products()`.
+
+## Two stores on one server: one ProcessReceipt
+
+**A server has one `ProcessReceipt`.** Assigning it again replaces the function before: a game whose players' script and pets' script each assign it keeps only the one that ran last, and the products of the other answer `NotProcessedYet` until the game hands them to their module (Roblox asks again; nothing is lost, nothing is granted). Make one function that hands each receipt to the module that sells its product, through `products()`:
+
+<!-- example: modules/receiptsTwoStores -->
+```luau
+local ServerStorage = game:GetService("ServerStorage")
+local Kura = require(ServerStorage.Packages.Kura)
+local Receipts = require(ServerStorage.Packages.Receipts)
+
+local COINS_100, PET_EGG = 1234567890, 1234567891 -- the ids of your developer products
+
+-- Two stores: the players' coins, and their pets in a store of its own.
+local players = Kura.createStore({ storeName = "players" })
+local pets = Kura.createStore({ storeName = "pets" })
+local playerReceipts = Receipts.create(players) -- before any player is loaded
+local petReceipts = Receipts.create(pets)
+
+local coins = players.slice({ key = "coins", default = { balance = 0 } })
+local addCoins = coins.operation({
+    name = "Coins.add",
+    run = function(data, amount: number)
+        data.balance += amount
+        return data, nil
+    end,
+})
+playerReceipts.handle(COINS_100, addCoins, function(_receipt)
+    return 100
+end)
+
+local eggs = pets.slice({ key = "eggs", default = { count = 0 } })
+local addEgg = eggs.action({
+    name = "Eggs.add",
+    run = function(data)
+        data.count += 1
+        return data, nil
+    end,
+})
+petReceipts.handle(PET_EGG, addEgg, function(_receipt)
+    return nil
+end)
+
+local messages = {
+    loadFailed = "Your data could not be loaded. Please rejoin.",
+    sessionLost = "You joined another server.",
+}
+Kura.bindPlayers(players, messages)
+Kura.bindPlayers(pets, messages)
+
+-- A server has ONE ProcessReceipt: a second assignment replaces the first. So one function
+-- hands each receipt to the module that sells its product.
+game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
+    local receipts = playerReceipts
+    if table.find(petReceipts.products(), receiptInfo.ProductId) ~= nil then
+        receipts = petReceipts
+    end
+    return if receipts.processAsync(receiptInfo) == "PurchaseGranted"
+        then Enum.ProductPurchaseDecision.PurchaseGranted
+        else Enum.ProductPurchaseDecision.NotProcessedYet
+end
+```
+
+A receipt handed to the wrong module is not granted, and the module warns `receipts: the product 1234567890 is handled by the receipts of the store "players", but the receipt reached those of the store "pets": a server has one ProcessReceipt...`. Per-product handlers (`BindReceiptHandler` with each module's `products()`) avoid the question: each module binds its own products.
 
 ## Gifts bought for another player
 

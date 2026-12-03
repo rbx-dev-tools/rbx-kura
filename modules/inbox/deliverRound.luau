@@ -11,6 +11,7 @@ local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
 local acknowledge = require("./acknowledge")
+local budgetIsLow = require("./budgetIsLow")
 local deliverEntry = require("./deliverEntry")
 local entryKey = require("./entryKey")
 local readDeliveries = require("./readDeliveries")
@@ -66,6 +67,14 @@ local function deliverRound(state: InboxTypes.State, source: InboxTypes.Source):
         local now = services.clocks.clock()
         if due ~= nil and now < due then
             wait = math.min(wait, due - now)
+            continue
+        end
+
+        -- A write that can wait (E3): put off while the budget of the server is low, before the
+        -- entry can no longer be withdrawn.
+        if budgetIsLow(services) then
+            services.report.count("inbox.deposit.deferred", 1)
+            wait = math.min(wait, InboxFormat.BUDGET_RECHECK_SECONDS)
             continue
         end
 

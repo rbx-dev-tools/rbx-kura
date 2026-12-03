@@ -812,8 +812,14 @@ released by the game or the shutdown like a held one.
 | `Releasing` | `NotOwned` | | ended | `released("NotOwned")` |
 
 Each load makes a new session with a new id, `"<jobId>#<n>"` with `n` counting the loads of this
-server. A release takes the session, not the key, so the handler of an old visit can never release
-the session of a new one (scenario `rejoinOldPlayerReferenced`).
+server, every instance together: the count lives on the write window the instances of a server
+share (`services.writes`, 23.4), never in one instance. Two instances of one store name on one
+server (two feature scripts that each call `createStore`) would otherwise both name their first
+load `"<jobId>#1"`, and the second would adopt the lease of the first as its own: two holders of
+one record, each told its saves landed while the other's revision check dropped them
+(`createSession.spec.luau`). With distinct ids they meet as two servers do: the second asks for a
+release and waits. A release takes the session, not the key, so the handler of an old visit can
+never release the session of a new one (scenario `rejoinOldPlayerReferenced`).
 
 **A release and the collectors.** The save that releases is the last call of the `beforeSave`
 collectors, and a slice a plug-in reserves is not collected (11.1). So the first write of a
@@ -1191,7 +1197,7 @@ collisions on `bench/fixtures/declareGames.luau`.
 
 | Reviewer's shape | Here | Why |
 |---|---|---|
-| free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createStore`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share no registry, and no module has state at require time but one: the write window and memory stores of the server, kept per engine (`serverShareOf`, 23.4). On the handle, `run` gets the type of its data with no annotation (9.4). |
+| free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createStore`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share no registry, and no module has state at require time but two: the write window and memory stores of the server, kept per engine (`serverShareOf`, 23.4), and the runs of `host.within` under way, by thread (`withinRuns`, 11.2). On the handle, `run` gets the type of its data with no annotation (9.4). |
 | first argument `key` | `id` | "Key" already means the slice's key and the data store key. The game gives a player id; only the naming function turns it into a key (N1). |
 | `update(...) -> boolean` | `-> Result<T>` | A refusal has a reason the game must tell apart: not loaded, invalid, too large. A6 asks for readable results. |
 | `apply(key, op, args, id?)` | `once` in the operation's definition | An idempotency id that a call site can forget will be forgotten. Declared with the operation, it cannot be, and it is in the audit event. |
@@ -1661,7 +1667,28 @@ Kampfkarren's advice.
 the outbox entry is in the same write as the receipt. The answer is `PurchaseGranted` once that
 write is `Saved`; the delivery follows T3.
 
-**Refund (T6).** The refund webhook is outside the game. It ends as a support order
+**A grant that reaches another instance is refused.** The one write of step 4 belongs to the
+instance the module was made on. A grant that changed a record of another instance (a world of the
+worlds store, from the receipts of the players store) would leave in a write of that instance:
+a crash between the two saves loses the purchase once acknowledged, and a session of the first
+lost after the second saved grants it again on the next server. No write can carry both without a
+cross-instance transaction, so the change is refused where it is made: `runWithin` records its
+thread with its instance (`withinRuns`), and every other instance raises before it keeps a slice
+or a zone from that thread (`refuseForeignChange`). The grant changed nothing, the receipt answers
+`NotProcessedYet` and the warning names both instances (review m145, point 3, the last spec of
+`processReceipt.spec.luau`). A thread the grant spawns is not seen; the documentation of
+`handleWith` says a grant never spawns.
+
+**One ProcessReceipt per server.** Roblox keeps one callback: a second assignment replaces the
+first, so two stores whose scripts each assign it leave the products of one with no module. The
+game assigns it once and hands each receipt to the module whose `products()` holds its product
+(the receipts page, example `receiptsTwoStores`). A receipt handed to a module with no handler
+for its product, while another receipts module of the server has one, answers `NotProcessedYet`
+and warns, naming both stores (`warnMisrouted`, the modules of a server known by their shared
+window, `serverReceipts`). The assignment itself is the game's and the library cannot see it.
+
+**Refund (T6).**
+ The refund webhook is outside the game. It ends as a support order
 `{ kind = "apply", operation = "<withdrawal>", args }` in `meta.orders`, keyed by the refund id.
 The owner applies an order like an inbox entry (below): effect and removal in one write. Built
 in 33.1: `orders.refundAsync` places the order `refund/<purchase>`, so a refund delivered twice is one
@@ -1832,6 +1859,14 @@ export type Decision = {
     at: number,
 }
 ```
+
+The transaction id is `"<jobId>.<n>"`, with `n` counting the transactions this server starts,
+every instance together, on the write window the instances of the server share (23.4), as the
+session ids count the loads (7.2). A decision key keeps the decision it holds whoever wrote it, so
+two instances that share a decision store (two stores, each with `storeName = "TradeDecisions"`)
+counting apart would both name their first transaction `"<jobId>.1"`, and the second, refused at
+its prepare, would adopt the commit of the first (review m145, point 2, the last spec of
+`startTransaction.spec.luau`).
 
 **Protocol.** `transactions.transact(steps) -> Pending<nil>`.
 
@@ -3104,6 +3139,19 @@ that a request refused with one never landed.
 renewal period, and none while the allowance has no room for a save that carries changes. A
 refused save answers `Failed`, sends nothing and freezes nothing: the periodic save writes the
 changes. The saves of the modules do not come through it.
+
+**The writes of the modules count too** (review m145, point 4). A module writes through the data
+store port of its host, `host.services.dataStores`, which counts each write against the same
+window as it leaves (`countWrites`): the inbox deposit, the decisions of a transaction, a support
+order, the shared pump. The core's own writes count themselves where they are sent and do not go
+through it, so a write is counted once. The sweep of an outbox runs outside any instance and
+counts in the window its services carry (`countSweepWrites`). A delivery, a write that can wait,
+first reads the server's budgets through the port and is put off while either is under
+`BUDGET_FLOOR` (`budgetIsLow`): the delivery loop looks again two seconds later, and the sweep
+leaves the target for its next pass, as the shared pump waits before it sends. The decisions and
+the prepares of a transaction never wait: a transaction under way has a deadline. Spec
+`deliverRound.spec`: a burst of transfers under a fake budget port, every write counted once,
+no delivery while the budget is low.
 
 **What the period trades.** The renewal is the periodic save, so one number sets what a player
 costs, what a crash loses and how long a record left by a crashed server stays out of reach

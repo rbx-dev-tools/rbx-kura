@@ -97,7 +97,6 @@ local function registerTransactions(
             maxParticipants = given.maxParticipants or TransactionFormat.MAX_PARTICIPANTS,
         },
         holds = {},
-        started = 0,
         active = 0,
     }
 
