@@ -8,6 +8,7 @@ local SliceTypes = require("../slices/SliceTypes")
 local StoreTypes = require("./StoreTypes")
 local checkSlice = require("../slices/checkSlice")
 local deepFreeze = require("../../libraries/deepFreeze")
+local explainDroppedField = require("./explainDroppedField")
 local findLowered = require("../slices/findLowered")
 local runWrite = require("../operations/runWrite")
 
@@ -30,6 +31,10 @@ local function runEdit(
         deepFreeze(new)
     end
     edited.refusal, edited.detail = checkSlice(entry, new)
+    if edited.refusal == "Invalid" then
+        local who = `an update of slice "{entry.key}"`
+        edited.detail = explainDroppedField(who, entry, old, new) or edited.detail
+    end
     if edited.refusal == nil then
         edited.lowered = findLowered(entry, old, new)
     end
