@@ -29,6 +29,20 @@ What changes for a game that uses the library. The requirements have their own c
   with `store.allow`; `rollout = "twoStep"` now takes the option `rolloutSwitch`.
 - `store.host` leaves `Store`, and `Kura.plugin` is renamed `Kura.internal`, whose `hostOf(store)`
   gives the modules of this repository the host. Both stay outside the 1.0 promise.
+- The module types a game never names leave the entries of the modules, so they stay outside the
+  1.0 promise: `Drops.Grounded`, `Drops.Dropped`, `Drops.State`; `Gifts.Intent`,
+  `Gifts.Context`; `Inbox.Limits`, `Inbox.DepositOutcome`, `Inbox.DeliveryAnswer`,
+  `Inbox.DepositDecision`, `Inbox.CreditOutcome`, `Inbox.DepositSeen`, `Inbox.Source`,
+  `Inbox.State`; `Orders.OrderRequest`, `Orders.Refund`, `Orders.Limits`, `Orders.PlaceDecision`,
+  `Orders.PlaceSeen`, `Orders.ApplyOutcome`, `Orders.State`; `Receipts.Id` (use `Kura.Id`),
+  `Receipts.SessionState`, `Receipts.Context`; `Shared.WriterLog`, `Shared.Refusal`,
+  `Shared.Stored`, `Shared.Sent`, `Shared.Answer`, `Shared.Rules`, `Shared.Declared`,
+  `Shared.Intent`, `Shared.Zone`, `Shared.Waiting`, `Shared.Queue`, `Shared.Seen`,
+  `Shared.State`; `Transactions.OperationRef`, `Transactions.Grouped`,
+  `Transactions.DecisionState`, `Transactions.Decision`, `Transactions.Prepared`,
+  `Transactions.Recorded`, `Transactions.Zone`, `Transactions.Memory`, `Transactions.Phase`,
+  `Transactions.Hold`, `Transactions.Run`, `Transactions.Limits`, `Transactions.State`,
+  `Transactions.SweepPorts`.
 
 ### Fixed
 

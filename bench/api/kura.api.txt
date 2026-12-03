@@ -313,19 +313,11 @@ member Kura.View.held :: boolean
 member Kura.View.info :: RecordInfo?
 member Kura.View.read :: <T>(slice: Slice<T>) -> T?
 member drops.Config.maxItems :: number?
-member drops.Dropped.args :: unknown
-member drops.Dropped.cancel :: () -> ()
-member drops.Dropped.id :: Kura.Id
-member drops.Dropped.item :: string
-member drops.Dropped.kind :: Stored
-member drops.Dropped.session :: Kura.Session
 member drops.Drops.drop :: <A>(id: Kura.Id, kind: Kind<A>, item: string, args: A) -> Kura.Result<nil>
 member drops.Drops.kind :: <A, D, R>(definition: KindDefinition<A, D, R>) -> Kind<A>
 member drops.Drops.onGround :: () -> {[string]: Kura.Id}
 member drops.Drops.pickUp :: (pickerId: Kura.Id, item: string) -> Kura.Pending<nil>
 member drops.Drops.takeBack :: (item: string) -> Kura.Result<nil>
-member drops.Grounded.args :: unknown
-member drops.Grounded.kind :: string
 member drops.Kind.accepts :: (args: A) -> ()
 member drops.Kind.name :: string
 member drops.Kind.stored :: Stored
@@ -333,23 +325,15 @@ member drops.KindDefinition.drop :: Kura.Operation<A, D>
 member drops.KindDefinition.name :: string
 member drops.KindDefinition.restore :: Kura.Operation<A, R>
 member drops.KindDefinition.transfer :: Inbox.Transfer
-member drops.State.ground :: {[string]: Dropped}
-member drops.State.inbox :: Inbox.Inbox
-member drops.State.kinds :: {[string]: Stored}
-member drops.State.maxItems :: number
 member drops.Stored.drop :: string
 member drops.Stored.name :: string
 member drops.Stored.restore :: string
 member drops.Stored.transfer :: Inbox.Transfer
-member gifts.Context.inbox :: Inbox.Inbox
-member gifts.Context.products :: {[number]: GiftProduct}
-member gifts.Context.store :: Kura.Store
 member gifts.GiftProduct.argsOf :: (receipt: Receipts.ReceiptInfo, receiverId: Kura.Id) -> unknown
 member gifts.GiftProduct.transfer :: Inbox.Transfer
 member gifts.Gifts.intended :: (giverId: Kura.Id, productId: number) -> Kura.Id?
 member gifts.Gifts.prepareAsync :: (giverId: Kura.Id, receiverId: Kura.Id, productId: number) -> Kura.Result<nil>
 member gifts.Gifts.product :: (productId: number, transfer: Inbox.Transfer, argsOf: (receipt: Receipts.ReceiptInfo, receiverId: Kura.Id) -> unknown) -> () -> ()
-member gifts.Intent.to :: Kura.Id
 member inbox.Config.appliedKeepSeconds :: number?
 member inbox.Config.appliedMaxPartners :: number?
 member inbox.Config.inboxMaxEntries :: number?
@@ -365,39 +349,12 @@ member inbox.Delivery.operation :: string
 member inbox.Delivery.seq :: number
 member inbox.Delivery.to :: string
 member inbox.Delivery.uniques :: {string}?
-member inbox.DepositSeen.decision :: DepositDecision?
-member inbox.DepositSeen.problem :: string?
 member inbox.Inbox.outgoing :: (id: Kura.Id) -> {[string]: Delivery}
 member inbox.Inbox.parked :: (id: Kura.Id) -> {[string]: Delivery}
 member inbox.Inbox.send :: (fromId: Kura.Id, toId: Kura.Id, transfer: Transfer, args: unknown) -> Kura.Pending<nil>
 member inbox.Inbox.transfer :: (definition: TransferDefinition) -> Transfer
 member inbox.Inbox.withdraw :: (id: Kura.Id, key: string) -> Kura.Result<nil>
-member inbox.Limits.appliedKeepSeconds :: number
-member inbox.Limits.appliedMaxPartners :: number
-member inbox.Limits.inboxMaxEntries :: number
-member inbox.Limits.inboxMaxPerSender :: number
-member inbox.Limits.outboxMaxEntries :: number
-member inbox.Limits.parkedMaxEntries :: number
-member inbox.Limits.sentKept :: number
 member inbox.OperationRef.name :: string
-member inbox.Source.attempts :: {[string]: number}
-member inbox.Source.blocked :: {[string]: boolean}
-member inbox.Source.durable :: {[string]: boolean}
-member inbox.Source.pendings :: {[string]: Kura.PendingControl<nil>}
-member inbox.Source.retryAt :: {[string]: number}
-member inbox.Source.running :: boolean
-member inbox.Source.saving :: boolean
-member inbox.Source.session :: Kura.Session
-member inbox.Source.stirred :: boolean
-member inbox.Source.unsent :: {[string]: boolean}
-member inbox.Source.wake :: Kura.Gate<boolean>?
-member inbox.State.creditedAt :: {[string]: {[string]: number}}
-member inbox.State.firstSeq :: (id: Kura.Id) -> number
-member inbox.State.limits :: Limits
-member inbox.State.raise :: (message: string) -> ()
-member inbox.State.savedApplied :: {[string]: {[string]: number}}
-member inbox.State.sources :: {[string]: Source}
-member inbox.State.transfers :: {[string]: Transfer}
 member inbox.Swept.delivered :: number
 member inbox.Swept.outcome :: "Swept" | "Unreadable" | "Absent" | Kura.RecordProblem | "Erased" | "Held"
 member inbox.Swept.waiting :: number
@@ -413,14 +370,6 @@ member orders.Config.maxPerSender :: number?
 member orders.Hold.by :: string
 member orders.Hold.note :: string?
 member orders.Hold.order :: string
-member orders.Limits.maxBytes :: number
-member orders.Limits.maxPending :: number
-member orders.Limits.maxPerSender :: number
-member orders.OrderRequest.args :: unknown?
-member orders.OrderRequest.by :: string
-member orders.OrderRequest.kind :: OrderKind
-member orders.OrderRequest.note :: string?
-member orders.OrderRequest.operation :: string?
 member orders.Orders.applyAsync :: <A, R>(id: Kura.Id, orderId: string, operation: Kura.Operation<A, R>, args: A, from: Sender) -> Kura.Result<nil>
 member orders.Orders.holdAsync :: (id: Kura.Id, orderId: string, from: Sender) -> Kura.Result<nil>
 member orders.Orders.liftAsync :: (id: Kura.Id, orderId: string, from: Sender) -> Kura.Result<nil>
@@ -429,13 +378,6 @@ member orders.Orders.refundAsync :: <A, R>(id: Kura.Id, purchase: string, operat
 member orders.OrdersView.hold :: Hold?
 member orders.OrdersView.pending :: {[string]: SupportOrder}
 member orders.OrdersView.refused :: {[string]: RefusedOrder}
-member orders.PlaceSeen.decision :: PlaceDecision?
-member orders.PlaceSeen.problem :: string?
-member orders.Refund.args :: unknown?
-member orders.Refund.by :: string
-member orders.Refund.note :: string?
-member orders.Refund.operation :: string
-member orders.Refund.purchase :: string
 member orders.RefusedOrder.at :: number
 member orders.RefusedOrder.by :: string
 member orders.RefusedOrder.kind :: OrderKind
@@ -444,8 +386,6 @@ member orders.RefusedOrder.operation :: string?
 member orders.RefusedOrder.reason :: Kura.Reason
 member orders.Sender.by :: string
 member orders.Sender.note :: string?
-member orders.State.applying :: {[Kura.Session]: boolean}
-member orders.State.limits :: Limits
 member orders.SupportOrder.args :: unknown?
 member orders.SupportOrder.by :: string
 member orders.SupportOrder.kind :: OrderKind
@@ -455,10 +395,6 @@ member orders.SupportOrder.purchase :: string?
 member orders.SupportOrder.seq :: number
 member receipts.Config.kept :: number?
 member receipts.Config.retrySaves :: number?
-member receipts.Context.grants :: {[number]: Grant}
-member receipts.Context.kept :: number
-member receipts.Context.retrySaves :: number
-member receipts.Context.states :: {[string]: SessionState}
 member receipts.ReceiptInfo.CurrencySpent :: number?
 member receipts.ReceiptInfo.PlaceIdWherePurchased :: number?
 member receipts.ReceiptInfo.PlayerId :: number
@@ -469,13 +405,6 @@ member receipts.Receipts.handleWith :: (productId: number, grant: Grant) -> () -
 member receipts.Receipts.processAsync :: (receipt: ReceiptInfo) -> Answer
 member receipts.Receipts.processBoundAsync :: (receipt: ReceiptInfo) -> Decision
 member receipts.Receipts.products :: () -> {number}
-member receipts.SessionState.next :: number
-member receipts.SessionState.saved :: {[string]: boolean}
-member shared.Declared.give :: string?
-member shared.Declared.giveBack :: string?
-member shared.Declared.name :: string
-member shared.Declared.run :: (data: unknown, args: unknown) -> (unknown, unknown)
-member shared.Declared.take :: string?
 member shared.Definition.default :: T
 member shared.Definition.flushSeconds :: number?
 member shared.Definition.kind :: string
@@ -485,10 +414,6 @@ member shared.Definition.maxPending :: number?
 member shared.Definition.maxWriters :: number?
 member shared.Definition.readSeconds :: number?
 member shared.Definition.storeName :: string?
-member shared.Intent.args :: unknown
-member shared.Intent.key :: string
-member shared.Intent.operation :: string
-member shared.Intent.seen :: number
 member shared.Operation.dataSample :: () -> T
 member shared.Operation.kind :: string
 member shared.Operation.name :: string
@@ -498,31 +423,6 @@ member shared.OperationDefinition.run :: (data: T, args: A) -> (T?, R)
 member shared.PlayerSide.give :: Kura.Operation<A, any>?
 member shared.PlayerSide.giveBack :: Kura.Operation<A, any>?
 member shared.PlayerSide.take :: Kura.Operation<A, any>?
-member shared.Queue.failures :: number
-member shared.Queue.key :: string
-member shared.Queue.lastSent :: number?
-member shared.Queue.planned :: boolean
-member shared.Queue.sending :: boolean
-member shared.Queue.waiting :: {Waiting}
-member shared.Refusal.detail :: unknown
-member shared.Refusal.reason :: Reason
-member shared.Rules.default :: unknown
-member shared.Rules.maxBytes :: number
-member shared.Rules.maxWriters :: number
-member shared.Rules.measure :: (value: unknown) -> number
-member shared.Rules.run :: {[string]: (data: unknown, args: unknown) -> (unknown, unknown)}
-member shared.Rules.validate :: (value: unknown) -> boolean
-member shared.Seen.at :: number
-member shared.Seen.data :: unknown
-member shared.Seen.erased :: boolean
-member shared.Seen.version :: number
-member shared.Sent.ack :: number
-member shared.Sent.args :: unknown
-member shared.Sent.operation :: string
-member shared.Sent.retry :: boolean
-member shared.Sent.seen :: number
-member shared.Sent.seq :: number
-member shared.Sent.writer :: string
 member shared.Shared.applyFor :: <A, R>(id: Id, sharedId: string, operation: Operation<A, R, T>, args: A) -> Pending<nil>
 member shared.Shared.default :: T
 member shared.Shared.eraseAsync :: (sharedId: string) -> Result<nil>
@@ -533,101 +433,14 @@ member shared.Shared.operation :: <A, R>(definition: OperationDefinition<T, A, R
 member shared.Shared.read :: (sharedId: string) -> T?
 member shared.Shared.readAsync :: (sharedId: string) -> Result<T>
 member shared.Shared.withPlayer :: <A, R>(operation: Operation<A, R, T>, player: PlayerSide<A>) -> ()
-member shared.State.acks :: {[string]: number}
-member shared.State.closing :: boolean
-member shared.State.controls :: {[string]: PendingControl<nil>}
-member shared.State.declared :: {[string]: Declared}
-member shared.State.forget :: ((data: unknown, userId: number) -> unknown)?
-member shared.State.handles :: {[string]: unknown}
-member shared.State.keyOf :: (sharedId: string) -> string
-member shared.State.kind :: string
-member shared.State.limits :: {flushSeconds: number, readSeconds: number, maxPending: number, maxIntents: number}
-member shared.State.newWriter :: () -> string
-member shared.State.nextSeq :: number
-member shared.State.queued :: {[string]: {[string]: boolean}}
-member shared.State.queues :: {[string]: Queue}
-member shared.State.raise :: (message: string) -> ()
-member shared.State.reading :: {[string]: Kura.Gate<Result<unknown>>}
-member shared.State.requeue :: (session: Session) -> ()
-member shared.State.rules :: Rules
-member shared.State.saving :: {[string]: boolean}
-member shared.State.seen :: {[string]: Seen}
-member shared.State.settled :: {[number]: boolean}
-member shared.State.store :: string
-member shared.State.writer :: string
-member shared.State.zone :: string
-member shared.Stored.data :: unknown
-member shared.Stored.erased :: boolean?
-member shared.Stored.floor :: number
-member shared.Stored.shared :: number
-member shared.Stored.version :: number
-member shared.Stored.writers :: {[string]: WriterLog}
-member shared.Waiting.control :: PendingControl<nil>?
-member shared.Waiting.sent :: Sent
-member shared.Waiting.session :: Session?
-member shared.WriterLog.at :: number
-member shared.WriterLog.refused :: {[string]: Refusal}
-member shared.WriterLog.seq :: number
-member shared.Zone.intents :: {[string]: Intent}
-member shared.Zone.next :: number
-member shared.Zone.writer :: string
 member transactions.Config.abortSeconds :: number?
 member transactions.Config.decisions :: DecisionStore?
 member transactions.Config.maxParticipants :: number?
 member transactions.Config.outcomesKept :: number?
 member transactions.Config.storeName :: string?
-member transactions.Decision.acknowledged :: {[string]: boolean}
-member transactions.Decision.at :: number
-member transactions.Decision.by :: string
-member transactions.Decision.participants :: {string}
-member transactions.Decision.state :: DecisionState
 member transactions.DecisionStore.read :: (id: string) -> unknown
 member transactions.DecisionStore.remove :: (id: string) -> ()
 member transactions.DecisionStore.update :: (id: string, transform: (stored: unknown) -> unknown) -> ()
-member transactions.Grouped.participants :: {string}
-member transactions.Grouped.steps :: {[string]: {Kura.NamedStep}}
-member transactions.Hold.decision :: DecisionState?
-member transactions.Hold.found :: Outcome?
-member transactions.Hold.phase :: Phase
-member transactions.Hold.prepared :: Prepared
-member transactions.Hold.run :: Run?
-member transactions.Hold.session :: Kura.Session
-member transactions.Limits.abortSeconds :: number
-member transactions.Limits.maxParticipants :: number
-member transactions.Limits.outcomesKept :: number
-member transactions.Memory.count :: number
-member transactions.Memory.foreign :: unknown?
-member transactions.Memory.pending :: Prepared?
-member transactions.Memory.prepare :: Prepared?
-member transactions.Memory.resolve :: {id: string, outcome: Outcome}?
-member transactions.Memory.resolved :: {[string]: Recorded}
-member transactions.OperationRef.name :: string
-member transactions.Prepared.at :: number
-member transactions.Prepared.by :: string
-member transactions.Prepared.id :: string
-member transactions.Prepared.participants :: {string}
-member transactions.Prepared.slices :: {string}
-member transactions.Prepared.steps :: {Kura.NamedStep}
-member transactions.Recorded.n :: number
-member transactions.Recorded.outcome :: Outcome
-member transactions.Run.control :: Kura.PendingControl<nil>
-member transactions.Run.finished :: boolean
-member transactions.Run.holds :: {Hold}
-member transactions.Run.id :: string
-member transactions.Run.participants :: {string}
-member transactions.Run.reported :: boolean
-member transactions.State.active :: number
-member transactions.State.decisionStore :: string?
-member transactions.State.decisions :: DecisionStore
-member transactions.State.holds :: {[string]: Hold}
-member transactions.State.limits :: Limits
-member transactions.State.raise :: (message: string) -> ()
-member transactions.State.started :: number
-member transactions.SweepPorts.close :: (session: Kura.Session) -> ()
-member transactions.SweepPorts.decisions :: DecisionStore
-member transactions.SweepPorts.open :: (record: string) -> (Kura.Session?, string?)
-member transactions.SweepPorts.wait :: (seconds: number) -> number
-member transactions.SweepPorts.zone :: (session: Kura.Session, name: string) -> unknown
 member transactions.SweepReport.absent :: {string}
 member transactions.SweepReport.left :: {string}
 member transactions.SweepReport.removed :: {string}
@@ -635,9 +448,6 @@ member transactions.Transactions.busy :: (id: Kura.Id, slice: string?) -> boolea
 member transactions.Transactions.outcomeAsync :: (id: string, ids: {Kura.Id}) -> Outcome?
 member transactions.Transactions.step :: <A, R, T>(id: Kura.Id, operation: Kura.Operation<A, R, T>, args: A) -> Kura.OperationStep
 member transactions.Transactions.transact :: (steps: {Kura.OperationStep}) -> Kura.Pending<nil>
-member transactions.Zone.count :: number
-member transactions.Zone.pending :: unknown
-member transactions.Zone.resolved :: {[string]: Recorded}
 type Kura.AcquireReason :: "Closing" | "Cancelled" | "Timeout" | "ReadFailed" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode" | "Held" | "Unresolved"
 type Kura.AllowHook :: (request: Request) -> AllowReason?
 type Kura.AllowReason :: "Limited" | "Closed" | "Refused"
@@ -741,94 +551,44 @@ type Kura.View :: table
 type Kura.ViewReason :: "Closing" | "Limited" | "ReadFailed" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode"
 type Kura.WaitReason :: LoadReason | "Left"
 type drops.Config :: table
-type drops.Dropped :: table
 type drops.Drops :: table
-type drops.Grounded :: table
 type drops.Kind<A> :: table
 type drops.KindDefinition<A, D, R> :: table
-type drops.State :: table
 type drops.Stored :: table
-type gifts.Context :: table
 type gifts.GiftProduct :: table
 type gifts.Gifts :: table
-type gifts.Intent :: table
 type inbox.Config :: table
-type inbox.CreditOutcome :: "Applied" | "Parked" | "Later"
 type inbox.Delivery :: table
-type inbox.DeliveryAnswer :: DepositOutcome | "Later"
-type inbox.DepositDecision :: "Added" | "AlreadyApplied" | "AlreadyThere" | "InboxFull" | "Erased" | "TooOld" | "Corrupt"
-type inbox.DepositOutcome :: "Delivered" | "InboxFull" | "Erased" | "TooOld" | "Failed"
-type inbox.DepositSeen :: table
 type inbox.Inbox :: table
-type inbox.Limits :: table
 type inbox.OperationRef :: table
-type inbox.Source :: table
-type inbox.State :: table
 type inbox.Swept :: table
 type inbox.Transfer :: table
 type inbox.TransferDefinition :: table
-type orders.ApplyOutcome :: "Applied" | "Refused" | "Later"
 type orders.Config :: table
 type orders.Hold :: table
-type orders.Limits :: table
 type orders.OrderKind :: "apply" | "hold" | "lift"
-type orders.OrderRequest :: table
 type orders.Orders :: table
 type orders.OrdersView :: table
-type orders.PlaceDecision :: "Added" | "AlreadyThere" | "AlreadyDone" | "Full" | "Erased" | Kura.RecordProblem
-type orders.PlaceSeen :: table
-type orders.Refund :: table
 type orders.RefusedOrder :: table
 type orders.Sender :: table
-type orders.State :: table
 type orders.SupportOrder :: table
 type receipts.Answer :: "PurchaseGranted" | "NotProcessedYet"
 type receipts.Config :: table
-type receipts.Context :: table
 type receipts.Decision :: "Processed" | "NotProcessedYet"
 type receipts.Grant :: (receipt: ReceiptInfo) -> boolean
-type receipts.Id :: number | string
 type receipts.ReceiptInfo :: table
 type receipts.Receipts :: table
-type receipts.SessionState :: table
-type shared.Answer :: {kind: "applied"} | {kind: "refused", refusal: Refusal} | {kind: "unknown", floor: number}
-type shared.Declared :: table
 type shared.Definition<T> :: table
-type shared.Intent :: table
 type shared.Operation<A, R, T> :: table
 type shared.OperationDefinition<T, A, R> :: table
 type shared.PlayerSide<A> :: table
-type shared.Queue :: table
-type shared.Refusal :: table
-type shared.Rules :: table
-type shared.Seen :: table
-type shared.Sent :: table
 type shared.Shared<T> :: table
-type shared.State :: table
-type shared.Stored :: table
-type shared.Waiting :: table
-type shared.WriterLog :: table
-type shared.Zone :: table
 type transactions.Config :: table
-type transactions.Decision :: table
-type transactions.DecisionState :: "committed" | "aborted"
 type transactions.DecisionStore :: table
-type transactions.Grouped :: table
-type transactions.Hold :: table
-type transactions.Limits :: table
-type transactions.Memory :: table
-type transactions.OperationRef :: table
 type transactions.Outcome :: "applied" | "aborted"
-type transactions.Phase :: "reserved" | "prepared" | "decided" | "applying" | "asked" | "resolved"
-type transactions.Prepared :: table
-type transactions.Recorded :: table
-type transactions.Run :: table
-type transactions.State :: table
-type transactions.SweepPorts :: table
 type transactions.SweepReport :: table
 type transactions.SweepResult :: "removed" | "left" | "absent"
 type transactions.Transactions :: table
-type transactions.Zone :: table
 value Kura.bindPlayersAsync :: bindPlayersAsync
 value Kura.buildName :: buildName
 value Kura.callGame :: callGame
@@ -907,14 +667,6 @@ member Kura.Tried.detail :: unknown?
 member Kura.Tried.ok :: boolean
 member Kura.Tried.reason :: Reason?
 member Kura.Tried.slices :: {string}
-member drops.State.host :: Kura.Host
-member gifts.Context.host :: Kura.Host
-member inbox.State.host :: Kura.Host
-member orders.State.host :: Kura.Host
-member receipts.Context.host :: Kura.Host
-member shared.State.host :: Kura.Host
-member transactions.State.host :: Kura.Host
-member transactions.State.plugin :: Kura.Plugin
 type Kura.Host :: table
 type Kura.Moved :: table
 type Kura.NamedStep :: table

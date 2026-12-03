@@ -6,14 +6,13 @@
 --   local Gifts = require(ServerStorage.Packages.Gifts)
 --   local gifts = Gifts.create(store, receipts, inbox, { products = giftProducts })
 --
--- Every type of `GiftTypes.luau` is named through this entry. The module reaches the core only
--- through the entry of Kura, as a third-party plug-in would (design 11.1).
+-- The types a game names are exported here; the module's other types are its own, outside
+-- the 1.0 promise. The module reaches the core only through the entry of Kura, as a
+-- third-party plug-in would (design 11.1).
 local GiftTypes = require("@self/GiftTypes")
 local createGifts = require("@self/createGifts")
 
-export type Intent = GiftTypes.Intent
 export type GiftProduct = GiftTypes.GiftProduct
-export type Context = GiftTypes.Context
 export type Gifts = GiftTypes.Gifts
 
 return table.freeze({

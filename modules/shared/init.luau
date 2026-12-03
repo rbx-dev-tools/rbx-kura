@@ -7,8 +7,9 @@
 --   local Shared = require(ServerStorage.Packages.Shared)
 --   local guilds = Shared.create(store, { kind = "guild", default = { bank = 0 } })
 --
--- Every type of `SharedTypes.luau` is named through this entry. The module reaches the core only
--- through the entry of Kura, as a third-party plug-in would (design 11.1).
+-- The types a game names are exported here; the module's other types are its own, outside
+-- the 1.0 promise. The module reaches the core only through the entry of Kura, as a
+-- third-party plug-in would (design 11.1).
 local SharedTypes = require("@self/SharedTypes")
 local createShared = require("@self/createShared")
 
@@ -17,19 +18,6 @@ export type OperationDefinition<T, A, R> = SharedTypes.OperationDefinition<T, A,
 export type PlayerSide<A> = SharedTypes.PlayerSide<A>
 export type Operation<A, R, T> = SharedTypes.Operation<A, R, T>
 export type Shared<T> = SharedTypes.Shared<T>
-export type WriterLog = SharedTypes.WriterLog
-export type Refusal = SharedTypes.Refusal
-export type Stored = SharedTypes.Stored
-export type Sent = SharedTypes.Sent
-export type Answer = SharedTypes.Answer
-export type Rules = SharedTypes.Rules
-export type Declared = SharedTypes.Declared
-export type Intent = SharedTypes.Intent
-export type Zone = SharedTypes.Zone
-export type Waiting = SharedTypes.Waiting
-export type Queue = SharedTypes.Queue
-export type Seen = SharedTypes.Seen
-export type State = SharedTypes.State
 
 return table.freeze({
     -- Data the players of several servers write together with no owner: a guild, its bank (P6,

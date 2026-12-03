@@ -7,24 +7,18 @@
 --   local Orders = require(ServerStorage.Packages.Orders)
 --   local orders = Orders.create(store)
 --
--- Every type of `OrdersTypes.luau` is named through this entry. The module reaches the core only
--- through the entry of Kura, as a third-party plug-in would (design 11.1).
+-- The types a game names are exported here; the module's other types are its own, outside
+-- the 1.0 promise. The module reaches the core only through the entry of Kura, as a
+-- third-party plug-in would (design 11.1).
 local OrdersTypes = require("@self/OrdersTypes")
 local createOrders = require("@self/createOrders")
 
 export type OrderKind = OrdersTypes.OrderKind
-export type OrderRequest = OrdersTypes.OrderRequest
 export type SupportOrder = OrdersTypes.SupportOrder
 export type RefusedOrder = OrdersTypes.RefusedOrder
 export type Hold = OrdersTypes.Hold
 export type OrdersView = OrdersTypes.OrdersView
-export type Refund = OrdersTypes.Refund
-export type Limits = OrdersTypes.Limits
 export type Config = OrdersTypes.Config
-export type PlaceDecision = OrdersTypes.PlaceDecision
-export type PlaceSeen = OrdersTypes.PlaceSeen
-export type ApplyOutcome = OrdersTypes.ApplyOutcome
-export type State = OrdersTypes.State
 export type Sender = OrdersTypes.Sender
 export type Orders = OrdersTypes.Orders
 
